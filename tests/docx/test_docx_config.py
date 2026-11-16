@@ -203,6 +203,27 @@ def test_all_builtin_structures_load() -> None:
     assert any(item.id == "appendices" for item in thesis.back_matter)
 
 
+def test_proposal_chapter_structure_uses_chapter_numbering_and_lists() -> None:
+    """Proposal bab memuat struktur proposal dengan heading romawi dan dua daftar."""
+
+    structure = load_structure("proposal-bab")
+
+    assert structure.format_id == "undip-msi"
+    assert structure.toc is True
+    assert structure.numbering.body == "BAB_ROMAN"
+    assert structure.numbering.sub_dot is True
+    assert structure.numbering.subsub_dot is True
+    assert structure.lists.figures is True
+    assert structure.lists.tables is True
+    assert [chapter.title for chapter in structure.body] == [
+        "Pendahuluan",
+        "Tinjauan Pustaka",
+        "Metode Penelitian",
+        "Jadwal Penelitian",
+    ]
+    assert [item.id for item in structure.back_matter] == ["bibliography"]
+
+
 def test_unknown_format_key_rejected(tmp_path: Path) -> None:
     data_root = _copy_format(tmp_path)
     format_yaml = data_root / "formats" / "undip-msi" / "format.yaml"

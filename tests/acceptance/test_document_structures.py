@@ -96,14 +96,26 @@ def _build_example(
     name: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    *,
+    structure: str | None = None,
 ) -> DocumentPackage:
-    """Salin contoh ke ``tmp_path``, bangun DOCX, lalu muat paketnya."""
+    """Salin contoh ke ``tmp_path``, bangun DOCX, lalu muat paketnya.
+
+    ``structure`` opsional menimpa nilai ``structure`` di front matter salinan
+    sementara tanpa menyentuh contoh asli.
+    """
 
     source = EXAMPLES_ROOT / f"{name}-single"
     if _requires_plantuml(source):
         _ensure_plantuml(monkeypatch)
     project = tmp_path / name
     shutil.copytree(source, project, ignore=shutil.ignore_patterns(".laporan*", "out"))
+    if structure is not None:
+        document = project / "document.md"
+        text = document.read_text(encoding="utf-8")
+        rewritten = re.sub(r"(?m)^structure: .*$", f"structure: {structure}", text, count=1)
+        assert rewritten != text, "front matter contoh tidak memuat structure"
+        document.write_text(rewritten, encoding="utf-8", newline="\n")
     result = build_docx(project / "document.md", out=tmp_path / f"{name}-out")
     assert result.docx.is_file(), f"DOCX tidak terbentuk: {result.docx}"
     return DocumentPackage.load(result.docx)
@@ -311,6 +323,33 @@ def test_proposal_structure_has_toc_without_lists_and_arabic_numbering(
         for element in numbering.iter(qn("w:lvlText"))
         if element.get(qn("w:val")) == "BAB %1"
     ]
+
+
+def test_proposal_chapter_structure_has_chapter_numbering_and_both_lists(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Proposal bab memakai numbering romawi serta daftar tabel dan gambar."""
+
+    package = _build_example("proposal", tmp_path, monkeypatch, structure="proposal-bab")
+
+    toc_fields = _toc_fields(package)
+    assert len(toc_fields) == 3
+    assert any(_has_switch(instruction, "\\o") for instruction in toc_fields)
+    assert _list_toc_labels(package) == ("Tabel", "Gambar")
+    for instruction in _list_toc_instructions(package):
+        assert 'TOC \\c "' in instruction
+        assert _has_switch(instruction, "\\h")
+        assert _has_switch(instruction, "\\z")
+
+    lvl_text, num_fmt = _heading_level_zero(package)
+    assert lvl_text == "BAB %1"
+    assert num_fmt == "upperRoman"
+
+    numbering = package.xml("word/numbering.xml")
+    level_texts = {element.get(qn("w:val")) for element in numbering.iter(qn("w:lvlText"))}
+    assert "%1.%2." in level_texts
+    assert "%1.%2.%3." in level_texts
 
 
 def test_assignment_structure_is_compact_without_toc(

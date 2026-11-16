@@ -57,7 +57,7 @@ report_name: "Tugas"
 | `title` | teks | Tidak kosong. |
 | `author` | teks, mapping, atau daftar | Minimal satu; setiap entri punya `name`. |
 | `report_name` | teks | Tidak kosong; nama berkas output tanpa ekstensi. |
-| `structure` | ID | `assignment`, `proposal`, atau `thesis`. |
+| `structure` | ID | `assignment`, `proposal`, `proposal-bab`, atau `thesis`. |
 | `format` | ID | Saat ini hanya `undip-msi`. |
 
 ### Kunci opsional
