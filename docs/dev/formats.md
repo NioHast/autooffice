@@ -28,6 +28,7 @@ src/autooffice/docx/data/
 |-- structures/
 |   |-- assignment/structure.yaml
 |   |-- proposal/structure.yaml
+|   |-- proposal-bab/structure.yaml
 |   `-- thesis/structure.yaml
 `-- glossary/istilah.tsv
 ```
@@ -169,6 +170,14 @@ mengikuti `numbering.body`.
 - Back matter: bibliography.
 - `toc: true`; daftar tabel/gambar tidak aktif.
 - Numbering: `ARABIC_DOTTED`.
+
+### `proposal-bab`
+
+- Front matter: ditulis di `document.md` (sampul dan halaman persetujuan).
+- Body: Pendahuluan, Tinjauan Pustaka, Metode Penelitian, Jadwal Penelitian.
+- Back matter: bibliography.
+- `toc: true`; daftar tabel dan gambar aktif.
+- Numbering: `BAB_ROMAN`.
 
 ### `thesis`
 

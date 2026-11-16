@@ -29,6 +29,7 @@ front matter (sampul dan halaman pendahulu) ditulis di `document.md`.
 | --- | --- | ---: | --- |
 | `assignment` | Tugas kuliah | 3 | `1.`, `1.1`, `1.1.1` |
 | `proposal` | Proposal tesis | 4 | `1.`, `1.1`, `1.1.1` |
+| `proposal-bab` | Proposal tesis dengan heading bab | 4 | `BAB I`, `1.1`, `1.1.1` |
 | `thesis` | Tesis atau skripsi | 5 | `BAB I`, `1.1`, `1.1.1` |
 
 Contoh `thesis` memuat halaman pengesahan, pernyataan, kata pengantar, abstrak

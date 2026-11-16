@@ -128,6 +128,7 @@ docx/data/
 |-- structures/
 |   |-- assignment/structure.yaml
 |   |-- proposal/structure.yaml
+|   |-- proposal-bab/structure.yaml
 |   `-- thesis/structure.yaml
 `-- glossary/istilah.tsv
 ```
