@@ -15,7 +15,8 @@ from typing import cast
 
 from lxml import etree
 
-from ..package import DOCUMENT_PART, paragraphs
+from ..markdown.fences import find_marker_spans, inline_code_text, masked_lines
+from ..package import DOCUMENT_PART, names, paragraphs
 from ..package.fields import FieldMarkerKind, field_marker_kind, iter_field_markers
 from ..package.names import (
     STYLE_BIBLIOGRAPHY,
@@ -34,6 +35,7 @@ from ..package.names import (
     W_VAL,
     W,
 )
+from ..package.tables import is_code_paragraph
 from ..package.xml import is_on, iter_paragraphs, qn
 from .glossary import Glossary, GlossaryEntry, TermsError
 
@@ -50,7 +52,6 @@ BIBLIOGRAPHY_STYLE = STYLE_BIBLIOGRAPHY
 BARRIER = "\ufffc"
 MARKER_PREFIX = "{{?"
 MARKER_SUFFIX = "?}}"
-MARKER_RE = re.compile(r"\{\{\?((?:(?!\{\{|\}\}|\r|\n).)+?)\?\}\}")
 
 
 class MarkerError(TermsError):
@@ -121,15 +122,14 @@ class Marker:
 def iter_markers(text: str) -> Iterator[Marker]:
     """Satu-satunya parser penanda ``{{?…?}}``."""
 
-    valid_matches = list(MARKER_RE.finditer(text))
-    spans = [(match.start(), match.end()) for match in valid_matches]
+    spans = find_marker_spans(text)
     markers: list[Marker] = []
 
-    for match in valid_matches:
-        content = match.group(1)
+    for start, end in spans:
+        content = text[start + len(MARKER_PREFIX) : end - len(MARKER_SUFFIX)]
         if not content.strip():
             raise MarkerError("Penanda {{?…?}} kosong tidak diperbolehkan.")
-        markers.append(Marker(match.start(), match.end(), content))
+        markers.append(Marker(start, end, content))
 
     def inside_valid(position: int) -> bool:
         return any(start <= position < end for start, end in spans)
@@ -139,20 +139,20 @@ def iter_markers(text: str) -> Iterator[Marker]:
         start = text.find(MARKER_PREFIX, position)
         if start == -1:
             break
-        if not any(match.start() == start for match in valid_matches):
-            if text.startswith("{{??}}", start):
-                raise MarkerError("Penanda {{??}} kosong tidak diperbolehkan.")
-            snippet = text[start : start + 40].splitlines()[0]
-            raise MarkerError(
-                f"Penanda tidak valid atau tidak ditutup: {snippet!r}. "
-                "Gunakan {{?…?}}; isi marker tidak boleh memuat '{{', '}}', "
-                "atau newline."
-            )
-        position = start + 1
+        if inside_valid(start):
+            position = start + 1
+            continue
+        if text.startswith("{{??}}", start):
+            raise MarkerError("Penanda {{??}} kosong tidak diperbolehkan.")
+        snippet = text[start : start + 40].splitlines()[0]
+        raise MarkerError(
+            f"Penanda tidak valid atau tidak ditutup: {snippet!r}. "
+            "Gunakan {{?…?}}; isi marker tidak boleh memuat newline."
+        )
 
-    for match in re.finditer(r"\?\?", text):
+    for match in re.finditer(r"\?\?\}\}", text):
         if not inside_valid(match.start()):
-            raise MarkerError("Penanda '??' kosong tidak diperbolehkan. Gunakan {{?istilah?}}.")
+            raise MarkerError("Penanda '??}}' kosong tidak diperbolehkan. Gunakan {{?istilah?}}.")
 
     yield from markers
 
@@ -187,9 +187,31 @@ def write_review_file(path: str | Path, terms: Sequence[str]) -> Path:
 
 
 def collect_markdown_terms(text: str) -> tuple[str, ...]:
-    """Validasi penanda Markdown dan kembalikan istilahnya."""
+    """Validasi penanda Markdown di luar kode dan kembalikan istilahnya.
 
-    return tuple(unique_terms([marker.content for marker in iter_markers(text)]))
+    ``masked_lines`` menyamarkan blok kode dan inline code di luar marker,
+    tetapi mempertahankan code span di dalam marker yang valid.
+    """
+
+    masked = "\n".join(masked_lines(text, preserve_marker_code=True))
+    return tuple(
+        unique_terms([inline_code_text(marker.content) for marker in iter_markers(masked)])
+    )
+
+
+def marker_review_text(model: ParagraphModel, marker: Marker) -> str:
+    """Teks review penanda dengan isi inline code dikembalikan sebagai teks."""
+
+    pieces: list[str] = []
+    for position in range(marker.content_start, marker.content_end):
+        code_text = model.code_texts.get(position)
+        if code_text is not None:
+            pieces.append(code_text)
+            continue
+        value = model.text[position]
+        if value != BARRIER:
+            pieces.append(value)
+    return "".join(pieces).strip()
 
 
 # ---------------------------------------------------------------------------
@@ -210,6 +232,7 @@ class ParagraphModel:
     text: str
     chars: list[TextChar | None]
     ignored_texts: list[str] = field(default_factory=list)
+    code_texts: dict[int, str] = field(default_factory=dict)
 
 
 def _relation_index(package: object) -> dict[str, object]:
@@ -244,22 +267,52 @@ def _text_of_ignored(element: etree._Element) -> str:
     return "".join(pieces)
 
 
+def _is_inline_code_run(
+    run: etree._Element,
+    detect_styles: Sequence[str] | None,
+) -> bool:
+    """True bila run memakai style karakter kode, minimal ``VerbatimChar``."""
+
+    rpr = run.find(W_RPR)
+    if rpr is None:
+        return False
+    rstyle = rpr.find(W_RSTYLE)
+    if rstyle is None:
+        return False
+    style_id = rstyle.get(W_VAL)
+    if names.is_code_style(style_id):
+        return True
+    if detect_styles is None:
+        return False
+    normalized = names.normalize_style_id(style_id)
+    return any(normalized == names.normalize_style_id(name) for name in detect_styles)
+
+
 def build_paragraph_model(
     paragraph: etree._Element,
     relations: Mapping[str, object],
+    *,
+    detect_styles: Sequence[str] | None = None,
 ) -> ParagraphModel:
-    """Ambil teks paragraf beserta peta balik ke setiap ``w:t``."""
+    """Ambil teks paragraf beserta peta balik ke setiap ``w:t``.
+
+    Run dengan style karakter kode menjadi barrier yang tidak dapat dicocokkan
+    atau diubah oleh transformasi istilah.
+    """
 
     parts: list[str] = []
     chars: list[TextChar | None] = []
     ignored_texts: list[str] = []
+    code_texts: dict[int, str] = {}
     field_text: list[str] = []
     field_depth = 0
     marker_elements = tuple(iter_field_markers(paragraph))
     markers = {id(marker): field_marker_kind(marker) for marker in marker_elements}
     marker_ids = set(markers)
 
-    def append_barrier() -> None:
+    def append_barrier(code_text: str | None = None) -> None:
+        if code_text is not None:
+            code_texts[len(parts)] = code_text
         parts.append(BARRIER)
         chars.append(None)
 
@@ -349,7 +402,14 @@ def build_paragraph_model(
                 append_barrier()
                 continue
 
-            walk(child, child if tag == W_R else current_run)
+            if tag == W_R:
+                if _is_inline_code_run(child, detect_styles):
+                    append_barrier(_text_of_ignored(child))
+                    continue
+                walk(child, child)
+                continue
+
+            walk(child, current_run)
 
     walk(paragraph)
     flush_field_text()
@@ -358,6 +418,7 @@ def build_paragraph_model(
         text="".join(parts),
         chars=chars,
         ignored_texts=ignored_texts,
+        code_texts=code_texts,
     )
 
 
@@ -368,21 +429,35 @@ def iter_ignored_markers(model: ParagraphModel) -> Iterator[Marker]:
 
 def _iter_all_paragraphs(
     package: object,
-) -> Iterator[tuple[etree._Element, dict[str, object], bool]]:
+    *,
+    detect_styles: Sequence[str] | None = None,
+) -> Iterator[tuple[etree._Element, dict[str, object], bool, bool]]:
+    """Iterasi semua paragraf body beserta status bibliography dan kode.
+
+    Pemanggil tetap menerima paragraf kode agar nomor paragraf yang dipakai
+    pesan error menunjuk posisi asli di dokumen.
+    """
+
     root = package.xml(DOCUMENT_PART)  # type: ignore[attr-defined]
     relations = _relation_index(package)
     for paragraph in iter_paragraphs(root):
         skipped = paragraphs.paragraph_style_id(paragraph) == BIBLIOGRAPHY_STYLE
-        yield paragraph, relations, skipped
+        code = is_code_paragraph(paragraph, detect_styles)
+        yield paragraph, relations, skipped, code
 
 
 def iter_document_paragraphs(
     package: object,
+    *,
+    detect_styles: Sequence[str] | None = None,
 ) -> Iterator[tuple[etree._Element, dict[str, object]]]:
-    """Paragraf body yang dapat diproses; ``Bibliography`` dilewati."""
+    """Paragraf body yang dapat diproses; kode dan ``Bibliography`` dilewati."""
 
-    for paragraph, relations, skipped in _iter_all_paragraphs(package):
-        if skipped:
+    for paragraph, relations, skipped, code in _iter_all_paragraphs(
+        package,
+        detect_styles=detect_styles,
+    ):
+        if skipped or code:
             continue
         yield paragraph, relations
 
@@ -573,21 +648,27 @@ def styled_spans(model: ParagraphModel, style: str) -> list[str]:
     return spans
 
 
-def list_review_items(package: object) -> tuple[ReviewItem, ...]:
-    """Daftar istilah review yang belum diputuskan."""
+def list_review_items(
+    package: object,
+    *,
+    detect_styles: Sequence[str] | None = None,
+) -> tuple[ReviewItem, ...]:
+    """Daftar istilah review yang belum diputuskan di luar paragraf kode."""
 
     items: list[ReviewItem] = []
-    for number, (paragraph, relations) in enumerate(
-        iter_document_paragraphs(package),
+    for number, (paragraph, relations, skipped, code) in enumerate(
+        _iter_all_paragraphs(package, detect_styles=detect_styles),
         start=1,
     ):
-        model = build_paragraph_model(paragraph, relations)
+        if skipped or code:
+            continue
+        model = build_paragraph_model(paragraph, relations, detect_styles=detect_styles)
         if not model.text and not model.ignored_texts:
             continue
         for span in styled_spans(model, REVIEW_TERM_STYLE):
             items.append(ReviewItem(span, number))
         for marker in iter_markers(model.text):
-            items.append(ReviewItem(marker.content.strip(), number))
+            items.append(ReviewItem(marker_review_text(model, marker), number))
         for marker in iter_ignored_markers(model):
             items.append(ReviewItem(marker.content.strip(), number))
     return tuple(items)

@@ -16,25 +16,23 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..errors import DocgenError
+from markdown_it import MarkdownIt
+from markdown_it.token import Token
 
-HEADING_RE = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
-FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-LIST_RE = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)])[ \t]+")
-TABLE_RE = re.compile(r"^ {0,3}\|")
-QUOTE_RE = re.compile(r"^ {0,3}>")
-HORIZONTAL_RULE_RE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
-FOOTNOTE_DEFINITION_RE = re.compile(r"^ {0,3}\[\^[^\]]+\]:")
-LINK_DEFINITION_RE = re.compile(r"^ {0,3}\[[^\]]+\]:[ \t]*\S+")
+from ..errors import DocgenError
+from .fences import inline_code_text
+
+_MARKDOWN = MarkdownIt("commonmark").enable("table")
 YAML_DELIMITER_RE = re.compile(r"^(---|\.\.\.)\s*$")
 CHECKBOX_RE = re.compile(r"^\[[ xX]\][ \t]+")
+_FOOTNOTE_DEFINITION_RE = re.compile(r"^\[\^[^\]]+\]:")
 
 _INLINE_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
 _INLINE_LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 _REFERENCE_LINK_RE = re.compile(r"\[([^\]]*)\]\[[^\]]*\]")
 _FOOTNOTE_REF_RE = re.compile(r"\[\^[^\]]+\]")
 _CITATION_RE = re.compile(r"\[@[^\]]*\]")
-_CODE_SPAN_RE = re.compile(r"`([^`]*)`")
+
 _STRONG_STAR_RE = re.compile(r"\*\*(.+?)\*\*")
 _STRONG_UNDERSCORE_RE = re.compile(r"__(.+?)__")
 _STRIKE_RE = re.compile(r"~~(.+?)~~")
@@ -48,7 +46,6 @@ _HEADING_NUMBER_RE = re.compile(
 _DOTTED_NUMBER_RE = re.compile(r"^(?:\d+(?:\.\d+)+|\d+)[.)]?\s+")
 _ROMAN_NUMBER_RE = re.compile(r"(?i)^[ivxlcdm]+\.\s+")
 _HEADING_TRIM = " \t.:;,\u2013\u2014-"
-_TABLE_SEPARATOR_CELL_RE = re.compile(r":?-{3,}:?")
 
 
 class MarkdownError(DocgenError):
@@ -90,7 +87,7 @@ def normalize_inline(text: str) -> str:
     text = _REFERENCE_LINK_RE.sub(r"\1", text)
     text = _FOOTNOTE_REF_RE.sub("", text)
     text = _CITATION_RE.sub("", text)
-    text = _CODE_SPAN_RE.sub(r"\1", text)
+    text = inline_code_text(text)
     text = _STRONG_STAR_RE.sub(r"\1", text)
     text = _STRONG_UNDERSCORE_RE.sub(r"\1", text)
     text = _STRIKE_RE.sub(r"\1", text)
@@ -127,53 +124,6 @@ def normalize_for_match(text: str) -> str:
     text = clean_text(text)
     text = re.sub(r"\s+", " ", text)
     return text.casefold().strip()
-
-
-def split_table_cells(line: str) -> list[str]:
-    """Pecah satu baris tabel Markdown, menghormati pipe yang di-escape."""
-
-    stripped = line.strip()
-    if stripped.startswith("|"):
-        stripped = stripped[1:]
-    if stripped.endswith("|") and not stripped.endswith("\\|"):
-        stripped = stripped[:-1]
-    cells: list[str] = []
-    current: list[str] = []
-    escaped = False
-    for character in stripped:
-        if escaped:
-            current.append(character)
-            escaped = False
-        elif character == "\\":
-            current.append(character)
-            escaped = True
-        elif character == "|":
-            cells.append("".join(current))
-            current = []
-        else:
-            current.append(character)
-    cells.append("".join(current))
-    return [cell.strip() for cell in cells if cell.strip()]
-
-
-def is_table_separator(line: str) -> bool:
-    """True bila baris adalah baris pemisah header tabel Markdown."""
-
-    stripped = line.strip()
-    if "|" not in stripped:
-        return False
-    cells = split_table_cells(line)
-    return bool(cells) and all(
-        _TABLE_SEPARATOR_CELL_RE.fullmatch(cell) is not None for cell in cells
-    )
-
-
-def _plain_list_item(lines: list[str]) -> str:
-    first = LIST_RE.sub("", lines[0], count=1)
-    rest = [line.strip() for line in lines[1:]]
-    text = " ".join([first, *rest])
-    text = CHECKBOX_RE.sub("", text)
-    return normalize_inline(text)
 
 
 def _append(
@@ -220,178 +170,151 @@ def parse_markdown_blocks(text: str, path: str | Path) -> list[MarkdownBlock]:
 
     source = Path(path)
     lines = text.splitlines()
+    start_line = _front_matter_end(lines)
+    body = "\n".join(lines[start_line:])
+    body_lines = body.splitlines()
+    tokens = _MARKDOWN.parse(body)
     blocks: list[MarkdownBlock] = []
     heading_stack: list[tuple[int, str]] = []
-    index = _front_matter_end(lines)
+    containers: list[str] = []
+    skipping_footnote = False
 
     def current_path() -> tuple[str, ...]:
         return tuple(raw for _, raw in heading_stack)
 
-    while index < len(lines):
-        line = lines[index]
+    def line_for(token: Token) -> int:
+        return (token.map[0] if token.map else 0) + start_line + 1
 
-        if not line.strip():
-            index += 1
-            continue
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        token_line = token.map[0] if token.map is not None else 0
+        indented = bool(body_lines) and body_lines[token_line].startswith(("    ", "\t"))
 
-        if HORIZONTAL_RULE_RE.fullmatch(line):
-            index += 1
-            continue
+        if skipping_footnote:
+            if indented:
+                if token.type == "paragraph_open":
+                    while index < len(tokens) and tokens[index].type != "paragraph_close":
+                        index += 1
+                    index += 1
+                else:
+                    index += 1
+                continue
+            skipping_footnote = False
 
-        if FOOTNOTE_DEFINITION_RE.match(line) or LINK_DEFINITION_RE.match(line):
-            index += 1
-            while index < len(lines) and lines[index].startswith((" ", "\t")):
-                index += 1
-            continue
-
-        heading = HEADING_RE.match(line)
-        if heading is not None:
-            level = len(heading.group(1))
-            title = heading.group(2).strip()
-            heading_stack = [entry for entry in heading_stack if entry[0] < level]
+        if token.type == "heading_open":
+            level = int(token.tag[1:])
+            inline = tokens[index + 1] if index + 1 < len(tokens) else None
+            title = inline.content if inline is not None and inline.type == "inline" else ""
+            heading_stack[:] = [entry for entry in heading_stack if entry[0] < level]
             heading_stack.append((level, title))
             _append(
                 blocks,
                 path=source,
                 heading_path=normalize_path(current_path()),
                 text=normalize_inline(title),
-                line=index + 1,
+                line=line_for(token),
                 kind="heading",
                 heading_level=level,
             )
+            while index < len(tokens) and tokens[index].type != "heading_close":
+                index += 1
             index += 1
             continue
 
-        fence = FENCE_RE.match(line)
-        if fence is not None:
-            marker = fence.group(1)
-            fence_char = marker[0]
-            fence_length = len(marker)
-            start_line = index + 1
-            index += 1
-            content: list[str] = []
-            while index < len(lines):
-                closing = re.match(
-                    rf"^ {{0,3}}{re.escape(fence_char)}{{{fence_length},}}[ \t]*$",
-                    lines[index],
-                )
-                if closing is not None:
+        if token.type == "paragraph_open":
+            inline = tokens[index + 1] if index + 1 < len(tokens) else None
+            raw_value = inline.content if inline is not None and inline.type == "inline" else ""
+            value = normalize_inline(raw_value)
+            if _FOOTNOTE_DEFINITION_RE.match(raw_value.strip()):
+                skipping_footnote = True
+                while index < len(tokens) and tokens[index].type != "paragraph_close":
                     index += 1
-                    break
-                content.append(lines[index])
                 index += 1
+                continue
+            if "quote" in containers:
+                kind = "quote"
+            elif "list" in containers:
+                kind = "list"
+                value = CHECKBOX_RE.sub("", value)
+            else:
+                kind = "paragraph"
             _append(
                 blocks,
                 path=source,
                 heading_path=normalize_path(current_path()),
-                text=clean_text("\n".join(content)),
-                line=start_line,
+                text=value,
+                line=line_for(token),
+                kind=kind,
+            )
+            while index < len(tokens) and tokens[index].type != "paragraph_close":
+                index += 1
+            index += 1
+            continue
+
+        if token.type in {"fence", "code_block"}:
+            _append(
+                blocks,
+                path=source,
+                heading_path=normalize_path(current_path()),
+                text=clean_text(token.content),
+                line=line_for(token),
                 kind="code",
             )
+            index += 1
             continue
 
-        if TABLE_RE.match(line):
-            start_line = index + 1
+        if token.type == "table_open":
+            start = line_for(token)
             rows: list[str] = []
-            while index < len(lines) and TABLE_RE.match(lines[index]):
-                rows.append(lines[index])
+            cells: list[str] = []
+            current_row: list[str] = []
+            index += 1
+            while index < len(tokens) and tokens[index].type != "table_close":
+                item = tokens[index]
+                if item.type == "tr_open":
+                    current_row = []
+                elif item.type == "tr_close":
+                    if current_row:
+                        rows.append(" ".join(current_row))
+                elif item.type == "inline":
+                    value = normalize_inline(item.content)
+                    if value:
+                        current_row.append(value)
+                        cells.append(value)
                 index += 1
-            text_rows: list[str] = []
-            all_cells: list[str] = []
-            for row in rows:
-                if is_table_separator(row):
-                    continue
-                cells = split_table_cells(row)
-                plain_cells = [normalize_inline(cell) for cell in cells]
-                plain_cells = [cell for cell in plain_cells if cell]
-                all_cells.extend(plain_cells)
-                if plain_cells:
-                    text_rows.append(" ".join(plain_cells))
+            index += 1
             _append(
                 blocks,
                 path=source,
                 heading_path=normalize_path(current_path()),
-                text="\n".join(text_rows),
-                line=start_line,
+                text="\n".join(rows),
+                line=start,
                 kind="table",
-                cells=tuple(all_cells),
+                cells=tuple(cells),
             )
             continue
 
-        if QUOTE_RE.match(line):
-            start_line = index + 1
-            quoted: list[str] = []
-            while index < len(lines) and QUOTE_RE.match(lines[index]):
-                quoted.append(re.sub(r"^ {0,3}>\s?", "", lines[index]))
-                index += 1
-            _append(
-                blocks,
-                path=source,
-                heading_path=normalize_path(current_path()),
-                text=normalize_inline(" ".join(quoted)),
-                line=start_line,
-                kind="quote",
-            )
-            continue
-
-        if LIST_RE.match(line):
-            start_line = index + 1
-            item_lines = [lines[index]]
+        if token.type == "blockquote_open":
+            containers.append("quote")
             index += 1
-            while index < len(lines):
-                candidate = lines[index]
-                if not candidate.strip():
-                    break
-                if (
-                    HEADING_RE.match(candidate)
-                    or FENCE_RE.match(candidate)
-                    or LIST_RE.match(candidate)
-                    or TABLE_RE.match(candidate)
-                    or QUOTE_RE.match(candidate)
-                    or HORIZONTAL_RULE_RE.fullmatch(candidate)
-                    or FOOTNOTE_DEFINITION_RE.match(candidate)
-                    or LINK_DEFINITION_RE.match(candidate)
-                ):
-                    break
-                item_lines.append(candidate)
-                index += 1
-            _append(
-                blocks,
-                path=source,
-                heading_path=normalize_path(current_path()),
-                text=_plain_list_item(item_lines),
-                line=start_line,
-                kind="list",
-            )
+            continue
+        if token.type == "blockquote_close":
+            if containers and containers[-1] == "quote":
+                containers.pop()
+            index += 1
+            continue
+        if token.type in {"bullet_list_open", "ordered_list_open"}:
+            containers.append("list")
+            index += 1
+            continue
+        if token.type in {"bullet_list_close", "ordered_list_close"}:
+            if containers and containers[-1] == "list":
+                containers.pop()
+            index += 1
             continue
 
-        start_line = index + 1
-        paragraph_lines: list[str] = []
-        while index < len(lines):
-            candidate = lines[index]
-            if not candidate.strip():
-                break
-            if (
-                HEADING_RE.match(candidate)
-                or FENCE_RE.match(candidate)
-                or LIST_RE.match(candidate)
-                or TABLE_RE.match(candidate)
-                or QUOTE_RE.match(candidate)
-                or HORIZONTAL_RULE_RE.fullmatch(candidate)
-                or FOOTNOTE_DEFINITION_RE.match(candidate)
-                or LINK_DEFINITION_RE.match(candidate)
-            ):
-                break
-            paragraph_lines.append(candidate.strip())
-            index += 1
-        _append(
-            blocks,
-            path=source,
-            heading_path=normalize_path(current_path()),
-            text=normalize_inline(" ".join(paragraph_lines)),
-            line=start_line,
-            kind="paragraph",
-        )
+        index += 1
 
     return blocks
 
@@ -462,18 +385,9 @@ def iter_candidate_texts(block: MarkdownBlock) -> tuple[str, ...]:
 
 
 __all__ = [
-    "FENCE_RE",
-    "FOOTNOTE_DEFINITION_RE",
-    "HEADING_RE",
-    "HORIZONTAL_RULE_RE",
-    "LINK_DEFINITION_RE",
-    "LIST_RE",
-    "QUOTE_RE",
-    "TABLE_RE",
     "MarkdownBlock",
     "MarkdownError",
     "clean_text",
-    "is_table_separator",
     "iter_candidate_texts",
     "load_markdown_blocks",
     "load_markdown_directory",
@@ -482,5 +396,4 @@ __all__ = [
     "normalize_inline",
     "normalize_path",
     "parse_markdown_blocks",
-    "split_table_cells",
 ]

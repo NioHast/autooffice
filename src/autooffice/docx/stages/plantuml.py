@@ -45,6 +45,8 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from markdown_it import MarkdownIt
+
 from ..errors import DocgenError, StageError, ToolMissingError
 from ..pipeline import BaseStage, StageName, StageResult
 
@@ -79,7 +81,7 @@ _PNG_BIT_DEPTHS = {
     6: frozenset({8, 16}),
 }
 
-_FENCE_OPEN_RE = re.compile(r"^(?P<indent>[ \t]*)(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
+_MARKDOWN = MarkdownIt("commonmark")
 _LANGUAGE_RE = re.compile(r"^\.?plantuml(?=$|[\s{])", re.IGNORECASE)
 _CAPTION_RE = re.compile(
     r"""(?<![\w-])caption\s*=\s*(?:"(?P<double>(?:\\.|[^"\\])*)"|'(?P<single>(?:\\.|[^'\\])*)')""",
@@ -135,6 +137,7 @@ class _PlantUmlBlock:
     caption: str
     info: str
     indent: str
+    container_prefix: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,8 +221,31 @@ def _caption_from_attributes(attributes: str) -> str | None:
     return value.replace('\\"', '"').replace("\\'", "'").strip()
 
 
-def _closing_fence_re(fence_character: str, minimum: int) -> re.Pattern[str]:
-    return re.compile(rf"^[ \t]*{re.escape(fence_character)}{{{minimum},}}[ \t]*$")
+def _is_closing_fence(line: str, markup: str) -> bool:
+    """True bila baris sumber adalah penutup fence ``markup``."""
+
+    content = line.strip()
+    while content.startswith(">"):
+        content = content[1:].lstrip()
+    if not content or content[0] != markup[0]:
+        return False
+    length = len(content) - len(content.lstrip(markup[0]))
+    return length >= len(markup) and not content[length:].strip()
+
+
+def _indented_plantuml_attributes(content: str) -> str | None:
+    """Atribut PlantUML bila code_block adalah fence yang diindentasi 4 spasi/tab."""
+
+    content_lines = content.splitlines()
+    if not content_lines:
+        return None
+    first = content_lines[0].strip()
+    if not first or first[0] not in "`~":
+        return None
+    fence_length = len(first) - len(first.lstrip(first[0]))
+    if fence_length < 3:
+        return None
+    return _plantuml_attributes(first[fence_length:])
 
 
 def extract_blocks(
@@ -229,79 +255,79 @@ def extract_blocks(
     """Ekstrak seluruh blok PlantUML dari ``text``.
 
     ``PlantUmlError`` dilempar bila caption wajib tidak ada, caption kosong,
-    isi diagram kosong, atau blok PlantUML tidak ditutup. Fence non-PlantUML
-    diabaikan sepenuhnya.
+    isi diagram kosong, fence PlantUML diindentasi 4 spasi/tab, atau blok
+    PlantUML tidak ditutup. Fence non-PlantUML diabaikan sepenuhnya.
     """
 
-    lines = text.splitlines(keepends=True)
+    plain_lines = text.splitlines()
+    source = "\n".join(plain_lines)
     blocks: list[_PlantUmlBlock] = []
-    index = 0
 
-    while index < len(lines):
-        opener = _FENCE_OPEN_RE.match(_strip_eol(lines[index]))
-        if opener is None:
-            index += 1
+    for token in _MARKDOWN.parse(source):
+        if token.map is None:
             continue
 
-        fence = opener.group("fence")
-        closing = _closing_fence_re(fence[0], len(fence))
-        info = opener.group("info")
-        start = index
-        content: list[str] = []
-        index += 1
-        closed = False
+        if token.type == "code_block":
+            if _indented_plantuml_attributes(token.content) is not None:
+                raise PlantUmlError(
+                    f"{_location(path, token.map[0] + 1)}blok PlantUML diindentasi "
+                    "4 spasi/tab; gunakan fence 0-3 spasi atau container "
+                    "blockquote/list.",
+                    code="PLANTUML-INPUT",
+                )
+            continue
 
-        while index < len(lines):
-            current = _strip_eol(lines[index])
-            if closing.fullmatch(current):
-                closed = True
-                break
-            content.append(current)
-            index += 1
+        if token.type != "fence":
+            continue
+        attributes = _plantuml_attributes(token.info)
+        if attributes is None:
+            continue
 
-        attributes = _plantuml_attributes(info)
+        start, end = token.map
         line = start + 1
-
-        if not closed:
-            if attributes is not None:
-                raise PlantUmlError(
-                    f"{_location(path, line)}blok PlantUML tidak ditutup; "
-                    f"tambahkan fence penutup {fence}.",
-                    code="PLANTUML-INPUT",
-                )
-            break
-
-        end = index + 1
-        if attributes is not None:
-            code = "\n".join(content)
-            if not code.strip():
-                raise PlantUmlError(
-                    f"{_location(path, line)}isi diagram PlantUML kosong.",
-                    code="PLANTUML-INPUT",
-                )
-
-            caption = _caption_from_attributes(attributes)
-            if not caption:
-                raise PlantUmlError(
-                    f"{_location(path, line)}blok PlantUML wajib memiliki "
-                    'caption; tulis caption="..." pada pembuka blok, mis. '
-                    '```{.plantuml caption="Diagram pipeline"}.',
-                    code="PLANTUML-INPUT",
-                )
-
-            blocks.append(
-                _PlantUmlBlock(
-                    start=start,
-                    end=end,
-                    line=line,
-                    code=code,
-                    caption=caption,
-                    info=info.strip(),
-                    indent=opener.group("indent"),
-                )
+        if not _is_closing_fence(plain_lines[end - 1], token.markup):
+            raise PlantUmlError(
+                f"{_location(path, line)}blok PlantUML tidak ditutup; "
+                f"tambahkan fence penutup {token.markup}.",
+                code="PLANTUML-INPUT",
             )
 
-        index = end
+        source_indent = plain_lines[start][
+            : len(plain_lines[start]) - len(plain_lines[start].lstrip(" \t"))
+        ]
+        marker_index = plain_lines[start].find(token.markup)
+        container_prefix = plain_lines[start][:marker_index] if marker_index >= 0 else ""
+        content_lines = token.content.splitlines()
+        code = "\n".join(
+            f"{source_indent}{content}" if source_indent else content for content in content_lines
+        )
+        if not code.strip():
+            raise PlantUmlError(
+                f"{_location(path, line)}isi diagram PlantUML kosong.",
+                code="PLANTUML-INPUT",
+            )
+
+        caption = _caption_from_attributes(attributes)
+        if not caption:
+            raise PlantUmlError(
+                f"{_location(path, line)}blok PlantUML wajib memiliki "
+                'caption; tulis caption="..." pada pembuka blok, mis. '
+                '```{.plantuml caption="Diagram pipeline"}.',
+                code="PLANTUML-INPUT",
+            )
+
+        blocks.append(
+            _PlantUmlBlock(
+                start=start,
+                end=end,
+                line=line,
+                code=code,
+                caption=caption,
+                info=token.info.strip(),
+                indent=source_indent,
+                container_prefix=container_prefix,
+            )
+        )
 
     return blocks
 
@@ -778,7 +804,7 @@ def _rewrite_markdown(text: str, plans: list[_BlockPlan]) -> str:
         ending = _line_ending(lines[block.start]) or default_ending
         if block.end == len(lines) and not _line_ending(lines[block.end - 1]):
             ending = ""
-        pieces.append(f"{block.indent}{plan.markdown}{ending}")
+        pieces.append(f"{block.container_prefix}{plan.markdown}{ending}")
         cursor = block.end
 
     pieces.extend(lines[cursor:])

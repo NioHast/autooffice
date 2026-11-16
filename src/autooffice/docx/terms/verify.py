@@ -20,10 +20,10 @@ from .model import (
     StyleResolver,
     TermMatch,
     TextChar,
+    _iter_all_paragraphs,
     build_paragraph_model,
     direct_en_us,
     direct_style_id,
-    iter_document_paragraphs,
     iter_ignored_markers,
     iter_markers,
     match_terms,
@@ -69,8 +69,13 @@ def _term_status(
     return "plain"
 
 
-def verify_terms(package: object, glossary: Glossary) -> TermsVerifyReport:
-    """Periksa seluruh invariant istilah pada package."""
+def verify_terms(
+    package: object,
+    glossary: Glossary,
+    *,
+    detect_styles: Sequence[str] | None = None,
+) -> TermsVerifyReport:
+    """Periksa seluruh invariant istilah pada package di luar teks kode."""
 
     resolver = StyleResolver(package)
     violations: list[str] = []
@@ -78,11 +83,13 @@ def verify_terms(package: object, glossary: Glossary) -> TermsVerifyReport:
     known_terms = {entry.term.casefold() for entry in glossary.entries.values()}
     language_failures: set[int] = set()
 
-    for number, (paragraph, relations) in enumerate(
-        iter_document_paragraphs(package),
+    for number, (paragraph, relations, skipped, code) in enumerate(
+        _iter_all_paragraphs(package, detect_styles=detect_styles),
         start=1,
     ):
-        model = build_paragraph_model(paragraph, relations)
+        if skipped or code:
+            continue
+        model = build_paragraph_model(paragraph, relations, detect_styles=detect_styles)
         if not model.text and not model.ignored_texts:
             continue
 

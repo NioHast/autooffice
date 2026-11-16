@@ -22,13 +22,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..errors import DocgenError, StageError, ValidationError
+from ..markdown.fences import masked_lines
 from ..pipeline import BaseStage, StageName, StageResult
 
-FENCE_RE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})")
 CAPTION_LINE_RE = re.compile(r"^\s*:\s+\S")
 IMAGE_START_RE = re.compile(r"(?<!\\)!\[(?P<alt>[^\]]*)\]")
 DELIMITER_CELL_RE = re.compile(r"^:?-{3,}:?$")
-INLINE_CODE_RE = re.compile(r"(`+)(?:(?!\1).)*?\1")
 HTML_CODE_RE = re.compile(r"<code\b[^>]*>.*?</code>", re.IGNORECASE)
 HTML_BLOCK_OPEN_RE = re.compile(r"<(pre|code)\b[^>]*>", re.IGNORECASE)
 
@@ -46,11 +45,10 @@ class CaptionIssue:
         return f"{self.path}:{self.line}: {self.kind} {self.message}"
 
 
-def _mask_inline_code(line: str) -> str:
-    """Ganti isi code span dan ``<code>`` sebaris dengan spasi."""
+def _mask_html_code(line: str) -> str:
+    """Ganti ``<code>`` sebaris dengan spasi; code span sudah disamarkan."""
 
-    masked = INLINE_CODE_RE.sub(lambda match: " " * len(match.group(0)), line)
-    return HTML_CODE_RE.sub(lambda match: " " * len(match.group(0)), masked)
+    return HTML_CODE_RE.sub(lambda match: " " * len(match.group(0)), line)
 
 
 def _mask_html_block(
@@ -94,39 +92,9 @@ def _mask_html_block(
 
 
 def _masked_lines(text: str) -> list[str]:
-    """Kembalikan baris dengan code fence, code span, dan HTML code disamarkan."""
+    """Kembalikan baris dengan code block, code span, dan HTML code disamarkan."""
 
-    masked: list[str] = []
-    fence_character = ""
-    fence_length = 0
-    in_fence = False
-
-    for line in text.splitlines():
-        if in_fence:
-            stripped = line.lstrip()
-            if (
-                stripped
-                and stripped[0] == fence_character
-                and len(stripped) - len(stripped.lstrip(fence_character)) >= fence_length
-                and not stripped.lstrip(fence_character).strip()
-            ):
-                in_fence = False
-                fence_character = ""
-                fence_length = 0
-            masked.append("")
-            continue
-
-        match = FENCE_RE.match(line)
-        if match is not None:
-            fence = match.group("fence")
-            in_fence = True
-            fence_character = fence[0]
-            fence_length = len(fence)
-            masked.append("")
-            continue
-
-        masked.append(_mask_inline_code(line))
-
+    masked = [_mask_html_code(line) for line in masked_lines(text)]
     index = 0
     while index < len(masked):
         index = _mask_html_block(masked, index) + 1

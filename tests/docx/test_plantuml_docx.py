@@ -344,6 +344,35 @@ def test_extract_indentation_is_preserved() -> None:
     assert blocks[0].code == "  @startuml\n    Alice -> Bob\n  @enduml"
 
 
+def test_extract_blockquote_container_prefix() -> None:
+    source = '> ```{.plantuml caption="Q"}\n> @startuml\n> A -> B\n> @enduml\n> ```\n'
+
+    blocks = extract_blocks(source)
+
+    assert len(blocks) == 1
+    assert blocks[0].container_prefix == "> "
+    assert blocks[0].code == "@startuml\nA -> B\n@enduml"
+
+
+def test_extract_list_container_prefix() -> None:
+    source = '- ```{.plantuml caption="L"}\n  @startuml\n  A -> B\n  @enduml\n  ```\n'
+
+    blocks = extract_blocks(source)
+
+    assert len(blocks) == 1
+    assert blocks[0].container_prefix == "- "
+    assert blocks[0].code == "@startuml\nA -> B\n@enduml"
+
+
+def test_extract_four_space_indented_fence_rejected() -> None:
+    source = '    ```{.plantuml caption="Indent"}\n    @startuml\n    @enduml\n    ```\n'
+
+    with pytest.raises(PlantUmlError, match="diindentasi") as error:
+        extract_blocks(source)
+
+    assert error.value.code == "PLANTUML-INPUT"
+
+
 def test_extract_multiple_blocks_in_order() -> None:
     source = plantuml_fence("Satu", CODE_SEQUENCE) + "\n" + plantuml_fence("Dua", CODE_OTHER)
 
@@ -1460,6 +1489,21 @@ def test_fence_indentation_preserved(tmp_path: Path, monkeypatch: pytest.MonkeyP
     result = render_blocks(source, base, plantuml=fake_plantuml)
 
     assert result.startswith("  ![Diagram](gambar/plantuml-")
+
+
+def test_container_prefix_preserved_in_rewrite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = tmp_path / "tugas"
+    fake_plantuml, _log = make_fake_plantuml(tmp_path, monkeypatch)
+    quote = '> ```{.plantuml caption="Q"}\n> @startuml\n> A -> B\n> @enduml\n> ```\n'
+    bullet = '- ```{.plantuml caption="L"}\n  @startuml\n  A -> B\n  @enduml\n  ```\n'
+
+    quote_result = render_blocks(quote, base / "quote", plantuml=fake_plantuml)
+    bullet_result = render_blocks(bullet, base / "bullet", plantuml=fake_plantuml)
+
+    assert quote_result.startswith("> ![Q](gambar/plantuml-")
+    assert bullet_result.startswith("- ![L](gambar/plantuml-")
 
 
 def test_caption_with_square_brackets_escaped(

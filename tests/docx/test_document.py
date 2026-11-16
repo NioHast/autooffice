@@ -351,6 +351,46 @@ def test_image_escape_rejected(tmp_path: Path) -> None:
     assert error.value.code == "CFG-PATH-ESCAPE"
 
 
+def test_image_in_list_continuation_is_checked(tmp_path: Path) -> None:
+    body = _ASSIGNMENT_BODY.replace(
+        "Teks.\n\n# Pembahasan",
+        "- langkah\n\n    ![Diagram](gambar/tidak-ada.png)\n\n# Pembahasan",
+        1,
+    )
+    path = _write_document(tmp_path, _assignment_front_matter(), body)
+
+    with pytest.raises(DocgenError) as error:
+        load_project(path)
+
+    assert error.value.code == "CFG-ASSET-MISSING"
+
+
+def test_image_inside_marker_inline_code_is_ignored(tmp_path: Path) -> None:
+    body = _ASSIGNMENT_BODY.replace(
+        "Teks.",
+        "Teks {{?`![Diagram](gambar/tidak-ada.png)`?}} selesai.",
+        1,
+    )
+    path = _write_document(tmp_path, _assignment_front_matter(), body)
+
+    project = load_project(path)
+
+    assert project.document is not None
+
+
+def test_image_inside_indented_code_block_is_ignored(tmp_path: Path) -> None:
+    body = _ASSIGNMENT_BODY.replace(
+        "Teks.\n\n# Pembahasan",
+        "Teks.\n\n    ![Diagram](gambar/tidak-ada.png)\n\n# Pembahasan",
+        1,
+    )
+    path = _write_document(tmp_path, _assignment_front_matter(), body)
+
+    project = load_project(path)
+
+    assert project.document is not None
+
+
 def test_image_in_images_directory_accepted(tmp_path: Path) -> None:
     (tmp_path / "gambar").mkdir()
     (tmp_path / "gambar" / "diagram.png").write_bytes(b"\x89PNG\r\n\x1a\n")

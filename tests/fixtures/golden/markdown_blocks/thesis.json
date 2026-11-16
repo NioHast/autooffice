@@ -1,0 +1,372 @@
+[
+ {
+  "kind": "heading",
+  "text": "Pendahuluan",
+  "line": 47,
+  "heading_level": 1,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Latar Belakang",
+  "line": 49,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Laporan akademik menuntut struktur, penomoran, dan sitasi yang konsisten. Penulisan langsung di pengolah kata sering membuat format berpindah saat dokumen disunting ulang. Pemisahan naskah dan presentasi mengurangi masalah tersebut karena naskah ditulis dalam Markdown lalu dikonversi oleh Pandoc menjadi DOCX atau PDF.",
+  "line": 51,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Rumusan Masalah",
+  "line": 57,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "list",
+  "text": "Bagaimana menyusun naskah tesis dalam struktur bab yang baku?",
+  "line": 59,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "list",
+  "text": "Bagaimana memastikan format, metadata, dan sitasi konsisten saat build?",
+  "line": 60,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Tujuan",
+  "line": 62,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Tujuan penelitian ini adalah menghasilkan pipeline build yang dapat menghasilkan DOCX dan PDF dari satu berkas Markdown.",
+  "line": 64,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Tinjauan Pustaka",
+  "line": 67,
+  "heading_level": 1,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Landasan Teori",
+  "line": 69,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Pandoc memisahkan penulisan naskah dari presentasi visual . Pendekatan ini memudahkan peninjauan melalui Git karena perubahan teks tampil sebagai diff baris, bukan berkas biner.",
+  "line": 71,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Penelitian Terdahulu",
+  "line": 75,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Penelitian sebelumnya membahas otomatisasi dokumen dan pemisahan konten dari aturan visual. Pada penelitian ini, pemisahan tersebut diterapkan pada struktur tesis.",
+  "line": 77,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Kerangka Pemikiran",
+  "line": 81,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Kerangka pemikiran penelitian ini menghubungkan naskah Markdown, aturan format, dan pipeline build.",
+  "line": 83,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Batasan Penelitian",
+  "line": 86,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Penelitian dibatasi pada dokumen tesis program magister dan platform Windows dengan Microsoft Word.",
+  "line": 88,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": ": Perbandingan pendekatan penulisan dokumen",
+  "line": 91,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "table",
+  "text": "Pendekatan Kelebihan Kekurangan\nMarkdown Diff mudah dibaca Perlu pipeline build\nPengolah kata WYSIWYG Format mudah bergeser",
+  "line": 93,
+  "heading_level": null,
+  "cells": [
+   "Pendekatan",
+   "Kelebihan",
+   "Kekurangan",
+   "Markdown",
+   "Diff mudah dibaca",
+   "Perlu pipeline build",
+   "Pengolah kata",
+   "WYSIWYG",
+   "Format mudah bergeser"
+  ]
+ },
+ {
+  "kind": "paragraph",
+  "text": "Naskah tetap berupa Markdown, sedangkan aturan visual disimpan di berkas YAML yang dapat dipakai ulang.",
+  "line": 98,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Persamaan berikut menjelaskan hubungan antara jumlah stage dan waktu build:",
+  "line": 101,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "$$ T = \\sum_{i=1}^{n} t_i $$",
+  "line": 103,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Arsitektur pipeline build{width=10cm}",
+  "line": 105,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Contoh potongan kode pipeline:",
+  "line": 107,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "code",
+  "text": "def build(document):\n    return Pipeline().run(document, BuildOptions(target=\"both\"))",
+  "line": 109,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Metodologi",
+  "line": 114,
+  "heading_level": 1,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Rancangan Penelitian",
+  "line": 116,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Penelitian menggunakan rancangan eksperimen pipeline dengan satu sumber Markdown dan dua target keluaran.",
+  "line": 118,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Tahapan Penelitian",
+  "line": 121,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Penelitian dilakukan melalui tahapan identifikasi kebutuhan, perancangan pipeline, implementasi, dan evaluasi.",
+  "line": 123,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Identifikasi Kebutuhan",
+  "line": 126,
+  "heading_level": 3,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Kebutuhan dikumpulkan dari format tesis program studi.",
+  "line": 128,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Perancangan Pipeline",
+  "line": 130,
+  "heading_level": 3,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Pipeline dirancang sebagai urutan stage yang idempoten.",
+  "line": 132,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Evaluasi",
+  "line": 134,
+  "heading_level": 3,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Evaluasi membandingkan invariant DOCX dan PDF hasil build.",
+  "line": 136,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Hasil dan Pembahasan",
+  "line": 138,
+  "heading_level": 1,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Hasil Build",
+  "line": 140,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Pipeline berhasil menghasilkan DOCX dan PDF dari satu berkas Markdown.",
+  "line": 142,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": ": Perbandingan keluaran DOCX dan PDF",
+  "line": 144,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "table",
+  "text": "Keluaran Status Keterangan\nDOCX Berhasil Memuat field TOC native\nPDF Berhasil Diekspor Microsoft Word",
+  "line": 146,
+  "heading_level": null,
+  "cells": [
+   "Keluaran",
+   "Status",
+   "Keterangan",
+   "DOCX",
+   "Berhasil",
+   "Memuat field TOC native",
+   "PDF",
+   "Berhasil",
+   "Diekspor Microsoft Word"
+  ]
+ },
+ {
+  "kind": "heading",
+  "text": "Pembahasan",
+  "line": 151,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Hasil menunjukkan bahwa pemisahan naskah dan presentasi visual menjaga konsistensi format. Sitasi diproses oleh Pandoc .",
+  "line": 153,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Penutup",
+  "line": 156,
+  "heading_level": 1,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Kesimpulan",
+  "line": 158,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Pipeline dokumen berbasis Markdown menghasilkan DOCX dan PDF yang konsisten untuk struktur tesis.",
+  "line": 160,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Saran",
+  "line": 163,
+  "heading_level": 2,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Pengembangan berikutnya adalah memperluas pengujian ke platform Linux dengan keluaran DOCX saja.",
+  "line": 165,
+  "heading_level": null,
+  "cells": []
+ },
+ {
+  "kind": "heading",
+  "text": "Lampiran",
+  "line": 168,
+  "heading_level": 1,
+  "cells": []
+ },
+ {
+  "kind": "paragraph",
+  "text": "Lampiran berisi contoh konfigurasi build yang dipakai pada penelitian ini.",
+  "line": 170,
+  "heading_level": null,
+  "cells": []
+ }
+]

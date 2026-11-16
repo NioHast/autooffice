@@ -241,11 +241,11 @@ Aturan front matter Markdown:
 | Abstrak Inggris | div `::: {custom-style="AbstractBodyEn" lang="en-US"}`. |
 | Kata kunci | div `::: {custom-style="AbstractKeywords"}` dan span `[teks]{custom-style="AbstractKeywordText"}`. |
 
-Stage `front_matter` mengganti setiap baris `<!-- section-break -->` dengan raw
-OpenXML `w:sectPr`; ukuran halaman, margin, jarak header/footer, dan gutter
-berasal dari `format.yaml`. Stage yang sama tetap menyiapkan Heading 1 body
-(uppercase dan `w:br` untuk `BAB_ROMAN`) serta menandai `# Lampiran` sebagai
-unnumbered.
+Stage `front_matter` mengganti baris `<!-- section-break -->` dengan raw
+OpenXML `w:sectPr`; baris di dalam fenced code block tidak diproses. Ukuran
+halaman, margin, jarak header/footer, dan gutter berasal dari `format.yaml`.
+Stage yang sama tetap menyiapkan Heading 1 body (uppercase dan `w:br` untuk
+`BAB_ROMAN`) serta menandai `# Lampiran` sebagai unnumbered.
 
 Heading sebelum Heading 1 bab pertama adalah front matter dan wajib memakai
 `{-}` (atau `.unnumbered`). Heading body tetap mengikuti urutan `body` dan
