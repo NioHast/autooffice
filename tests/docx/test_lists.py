@@ -1,12 +1,16 @@
 """Tes unit stage ``lists``: field daftar, field ``SEQ`` caption, idempotensi."""
 
 import html
+import shutil
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from ruamel.yaml import YAML
 
+from autooffice.docx import paths
+from autooffice.docx.config import load_format
 from autooffice.docx.errors import StageError
 from autooffice.docx.package.fields import (
     FieldKind,
@@ -409,7 +413,7 @@ def test_list_entry_style_wrong_based_on_fails(tmp_path: Path) -> None:
         ListsStage().run(_ctx(package))
 
 
-def test_caption_seq_fields_are_hybrid_chapter(tmp_path: Path) -> None:
+def test_caption_seq_fields_use_explicit_reset(tmp_path: Path) -> None:
     package = _build_package(tmp_path)
     ListsStage().run(_ctx(package))
 
@@ -423,8 +427,8 @@ def test_caption_seq_fields_are_hybrid_chapter(tmp_path: Path) -> None:
     ]
     assert len(table_fields) == 1
     assert len(figure_fields) == 1
-    assert "SEQ Tabel \\* ARABIC \\s 1" in field_instruction(table_fields[0])
-    assert "SEQ Gambar \\* ARABIC \\s 1" in field_instruction(figure_fields[0])
+    assert field_instruction(table_fields[0]) == "SEQ Tabel \\* ARABIC \\r 1"
+    assert field_instruction(figure_fields[0]) == "SEQ Gambar \\* ARABIC \\r 1"
     assert paragraph_text(table) == "Tabel 2.1 Judul Tabel Satu"
     assert paragraph_text(figure) == "Gambar 2.1 Diagram Alur"
 
@@ -465,8 +469,8 @@ def test_caption_seq_uses_canonical_insert_field(monkeypatch, tmp_path: Path) ->
     ListsStage().run(_ctx(package))
 
     assert calls == [
-        (("SEQ", "Tabel", "\\*", "ARABIC", "\\s", "1"), "1"),
-        (("SEQ", "Gambar", "\\*", "ARABIC", "\\s", "1"), "1"),
+        (("SEQ", "Tabel", "\\*", "ARABIC", "\\r", "1"), "1"),
+        (("SEQ", "Gambar", "\\*", "ARABIC", "\\r", "1"), "1"),
     ]
 
 
@@ -567,3 +571,626 @@ def test_dry_run_skips_without_mutation(tmp_path: Path) -> None:
     assert result.status == "skipped"
     assert result.changed is False
     assert sha256_c14n(package.xml(DOCUMENT_PART)) == before
+
+
+# ---------------------------------------------------------------------------
+# Field SEQ memakai \r eksplisit sesuai angka yang tercetak
+# ---------------------------------------------------------------------------
+
+
+def _caption_paragraph(package: DocumentPackage):
+    for paragraph in package.xml(DOCUMENT_PART).iter(qn("w:p")):
+        style = paragraph.find(f"{qn('w:pPr')}/{qn('w:pStyle')}")
+        if style is not None and style.get(qn("w:val")) == "TableCaption":
+            return paragraph
+    raise AssertionError("paragraf caption tabel tidak ditemukan")
+
+
+def _caption_seq_instruction(package: DocumentPackage, text: str) -> str:
+    caption = _caption(package, text)
+    fields = [field for field in iter_fields_in_paragraph(caption) if field.kind is FieldKind.SEQ]
+    assert len(fields) == 1
+    return field_instruction(fields[0])
+
+
+def _run_lists(package: DocumentPackage, *, tables: bool = True, figures: bool = False):
+    return ListsStage().run(_ctx(package, tables=tables, figures=figures))
+
+
+def test_caption_seq_resets_to_printed_counter(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("Pendahuluan", style="Heading1"),
+            _paragraph("Tabel 1.1 Tabel Satu", style="TableCaption"),
+            _paragraph("Tabel 1.2 Tabel Dua", style="TableCaption"),
+            _paragraph("Hasil", style="Heading1"),
+            _paragraph("Lampiran", style="Heading1"),
+            _paragraph("Tabel 5.1 Tabel Lampiran", style="TableCaption"),
+            _paragraph("Tabel 5.2 Tabel Lampiran Dua", style="TableCaption"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    _run_lists(package)
+
+    assert _caption_seq_instruction(package, "Tabel 1.1 Tabel Satu") == (
+        "SEQ Tabel \\* ARABIC \\r 1"
+    )
+    assert _caption_seq_instruction(package, "Tabel 1.2 Tabel Dua") == (
+        "SEQ Tabel \\* ARABIC \\r 2"
+    )
+    assert _caption_seq_instruction(package, "Tabel 5.1 Tabel Lampiran") == (
+        "SEQ Tabel \\* ARABIC \\r 1"
+    )
+    assert _caption_seq_instruction(package, "Tabel 5.2 Tabel Lampiran Dua") == (
+        "SEQ Tabel \\* ARABIC \\r 2"
+    )
+    instructions = [
+        field_instruction(field) for field in iter_fields(package) if field.kind is FieldKind.SEQ
+    ]
+    assert all("\\s" not in instruction for instruction in instructions)
+
+
+def test_caption_seq_counters_are_independent_per_label(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("Pendahuluan", style="Heading1"),
+            _paragraph("Tabel 1.1 Tabel Satu", style="TableCaption"),
+            _paragraph("Gambar 1.1 Diagram Satu", style="ImageCaption"),
+            _paragraph("Tabel 1.2 Tabel Dua", style="TableCaption"),
+            _paragraph("Gambar 1.2 Diagram Dua", style="ImageCaption"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    _run_lists(package)
+
+    assert _caption_seq_instruction(package, "Tabel 1.2 Tabel Dua") == (
+        "SEQ Tabel \\* ARABIC \\r 2"
+    )
+    assert _caption_seq_instruction(package, "Gambar 1.1 Diagram Satu") == (
+        "SEQ Gambar \\* ARABIC \\r 1"
+    )
+    assert _caption_seq_instruction(package, "Gambar 1.2 Diagram Dua") == (
+        "SEQ Gambar \\* ARABIC \\r 2"
+    )
+
+
+def test_caption_seq_two_appendices_keep_printed_counter(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("Pendahuluan", style="Heading1"),
+            _paragraph("Tabel 1.1 Tabel Bab", style="TableCaption"),
+            _paragraph("Lampiran", style="Heading1"),
+            _paragraph("Tabel 5.1 Tabel Lampiran", style="TableCaption"),
+            _paragraph("Lampiran Kedua", style="Heading1"),
+            _paragraph("Tabel 5.2 Tabel Lampiran Dua", style="TableCaption"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    _run_lists(package)
+
+    assert _caption_seq_instruction(package, "Tabel 1.1 Tabel Bab") == (
+        "SEQ Tabel \\* ARABIC \\r 1"
+    )
+    assert _caption_seq_instruction(package, "Tabel 5.1 Tabel Lampiran") == (
+        "SEQ Tabel \\* ARABIC \\r 1"
+    )
+    assert _caption_seq_instruction(package, "Tabel 5.2 Tabel Lampiran Dua") == (
+        "SEQ Tabel \\* ARABIC \\r 2"
+    )
+
+
+def test_caption_seq_before_first_chapter_uses_printed_counter(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("Tabel 1.1 Tabel Depan", style="TableCaption"),
+            _paragraph("Pendahuluan", style="Heading1"),
+            _paragraph("Tabel 1.2 Tabel Bab", style="TableCaption"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    _run_lists(package)
+
+    assert _caption_seq_instruction(package, "Tabel 1.1 Tabel Depan") == (
+        "SEQ Tabel \\* ARABIC \\r 1"
+    )
+    assert _caption_seq_instruction(package, "Tabel 1.2 Tabel Bab") == (
+        "SEQ Tabel \\* ARABIC \\r 2"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Offset teks caption dari segmen run nyata (tab dan line break)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("markup", "expected", "element"),
+    [
+        (
+            '<w:r><w:t xml:space="preserve">Tabel 2.1 </w:t></w:r>'
+            "<w:r><w:tab/></w:r>"
+            "<w:r><w:t>Judul Tabel</w:t></w:r>",
+            "Tabel 2.1 \tJudul Tabel",
+            "w:tab",
+        ),
+        (
+            '<w:r><w:t xml:space="preserve">Tabel 2.1 </w:t></w:r>'
+            "<w:r><w:br/></w:r>"
+            "<w:r><w:t>Judul Tabel</w:t></w:r>",
+            "Tabel 2.1 \nJudul Tabel",
+            "w:br",
+        ),
+        (
+            "<w:r><w:t>Tabel</w:t></w:r>"
+            "<w:r><w:tab/></w:r>"
+            '<w:r><w:t xml:space="preserve">2.1 Judul Tabel</w:t></w:r>',
+            "Tabel\t2.1 Judul Tabel",
+            "w:tab",
+        ),
+        (
+            "<w:r><w:t>Tabel 2.1 Judul Tabel</w:t></w:r><w:r><w:tab/></w:r>",
+            "Tabel 2.1 Judul Tabel\t",
+            "w:tab",
+        ),
+        (
+            "<w:r><w:tab/></w:r><w:r><w:t>Tabel 2.1 Judul Tabel</w:t></w:r>",
+            "\tTabel 2.1 Judul Tabel",
+            "w:tab",
+        ),
+        (
+            "<w:r><w:t>Tabel</w:t></w:r>"
+            "<w:r><w:tab/></w:r>"
+            "<w:r><w:tab/></w:r>"
+            '<w:r><w:t xml:space="preserve">2.1 Judul Tabel</w:t></w:r>',
+            "Tabel\t\t2.1 Judul Tabel",
+            "w:tab",
+        ),
+    ],
+)
+def test_caption_seq_preserves_tab_and_break_without_duplication(
+    tmp_path: Path,
+    markup: str,
+    expected: str,
+    element: str,
+) -> None:
+    body = f'<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>{markup}</w:p>'
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    caption = _caption_paragraph(package)
+    assert paragraph_text(caption) == expected
+
+    _run_lists(package)
+
+    assert paragraph_text(caption) == expected
+    assert caption.find(f".//{qn(element)}") is not None
+    fields = [field for field in iter_fields_in_paragraph(caption) if field.kind is FieldKind.SEQ]
+    assert len(fields) == 1
+
+
+def test_caption_seq_preserves_break_attributes(tmp_path: Path) -> None:
+    body = (
+        '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        '<w:r><w:t xml:space="preserve">Tabel 2.1 </w:t></w:r>'
+        '<w:r><w:br w:type="page"/></w:r>'
+        "<w:r><w:t>Judul Tabel</w:t></w:r>"
+        "</w:p>"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    caption = _caption_paragraph(package)
+    assert paragraph_text(caption) == "Tabel 2.1 \nJudul Tabel"
+
+    _run_lists(package)
+
+    assert paragraph_text(caption) == "Tabel 2.1 \nJudul Tabel"
+    breaks = list(caption.iter(qn("w:br")))
+    assert [item.get(qn("w:type")) for item in breaks] == ["page"]
+
+
+def test_caption_seq_removes_nested_runs_without_duplication(tmp_path: Path) -> None:
+    body = (
+        '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        '<w:ins w:id="1" w:author="reviewer">'
+        '<w:r><w:t xml:space="preserve">Tabel 2.1 </w:t></w:r>'
+        "</w:ins>"
+        "<w:r><w:t>Judul Tabel</w:t></w:r>"
+        "</w:p>"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    caption = _caption_paragraph(package)
+    assert paragraph_text(caption) == "Tabel 2.1 Judul Tabel"
+
+    _run_lists(package)
+
+    assert paragraph_text(caption) == "Tabel 2.1 Judul Tabel"
+
+
+def test_caption_seq_splits_single_run_keeping_run_attributes(tmp_path: Path) -> None:
+    body = (
+        '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        '<w:r><w:rPr><w:b/><w:i/><w:color w:val="FF0000"/></w:rPr>'
+        "<w:t>Tabel 2.1 Judul Tabel</w:t></w:r>"
+        "</w:p>"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    caption = _caption_paragraph(package)
+
+    _run_lists(package)
+
+    assert paragraph_text(caption) == "Tabel 2.1 Judul Tabel"
+    for run in caption.findall(qn("w:r")):
+        rpr = run.find(qn("w:rPr"))
+        assert rpr is not None
+        assert rpr.find(qn("w:b")) is not None
+        assert rpr.find(qn("w:i")) is not None
+        color = rpr.find(qn("w:color"))
+        assert color is not None
+        assert color.get(qn("w:val")) == "FF0000"
+
+
+# ---------------------------------------------------------------------------
+# Regex caption dibangun dari separator yang dikonfigurasi
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("separator", [": ", " - ", ".", "(", "|", "  ", "", "\\"])
+def test_caption_seq_uses_configured_separator(tmp_path: Path, separator: str) -> None:
+    caption_text = f"Tabel{separator}2.1 Judul Tabel Satu"
+    body = "".join(
+        [
+            _paragraph("BAB II", style="Heading1"),
+            _paragraph(caption_text, style="TableCaption"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    ctx = _ctx(package, tables=True, figures=False)
+    ctx.format.captions.table = SimpleNamespace(label="Tabel", separator=separator)
+
+    result = ListsStage().run(ctx)
+
+    assert result.metrics["seq_fields"] == 1
+    caption = _caption(package, caption_text)
+    fields = [field for field in iter_fields_in_paragraph(caption) if field.kind is FieldKind.SEQ]
+    assert len(fields) == 1
+    assert field_instruction(fields[0]) == "SEQ Tabel \\* ARABIC \\r 1"
+    assert any(item.startswith('TOC \\c "Tabel"') for item in _instructions(package))
+
+
+# ---------------------------------------------------------------------------
+# Label caption harus satu token utuh
+# ---------------------------------------------------------------------------
+
+
+def test_caption_seq_requires_whole_label_token(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("BAB II", style="Heading1"),
+            _paragraph("GambarKerja 1.1 Diagram", style="TableCaption"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    result = _run_lists(package)
+
+    assert result.metrics["seq_fields"] == 0
+    assert paragraph_text(_caption(package, "GambarKerja 1.1 Diagram")) == (
+        "GambarKerja 1.1 Diagram"
+    )
+
+
+def test_caption_seq_matches_configured_multi_character_label(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("BAB II", style="Heading1"),
+            _paragraph("GambarKerja 2.1 Diagram", style="TableCaption"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    ctx = _ctx(package, tables=True, figures=False)
+    ctx.format.captions.table = SimpleNamespace(label="GambarKerja", separator=" ")
+
+    result = ListsStage().run(ctx)
+
+    assert result.metrics["seq_fields"] == 1
+    field = next(
+        field
+        for field in iter_fields_in_paragraph(_caption(package, "GambarKerja 2.1 Diagram"))
+        if field.kind is FieldKind.SEQ
+    )
+    assert field_instruction(field) == "SEQ GambarKerja \\* ARABIC \\r 1"
+
+
+# ---------------------------------------------------------------------------
+# Label field harus sama dengan label kind paragraf
+# ---------------------------------------------------------------------------
+
+
+def test_caption_seq_rejects_mismatched_label_for_style(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("BAB II", style="Heading1"),
+            _paragraph("Gambar 1.1 Diagram di caption tabel", style="TableCaption"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    result = _run_lists(package, tables=True, figures=True)
+
+    caption = _caption(package, "Gambar 1.1 Diagram di caption tabel")
+    assert result.metrics["seq_fields"] == 0
+    assert not [field for field in iter_fields_in_paragraph(caption) if field.kind is FieldKind.SEQ]
+    instructions = _instructions(package)
+    assert any(item.startswith('TOC \\c "Tabel"') for item in instructions)
+    assert any(item.startswith('TOC \\c "Gambar"') for item in instructions)
+
+
+# ---------------------------------------------------------------------------
+# Field SEQ lama (tanpa \r atau dengan \s 1) dimigrasikan
+# ---------------------------------------------------------------------------
+
+
+def _caption_with_field(instruction: str) -> str:
+    return (
+        '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        '<w:r><w:t xml:space="preserve">Tabel 2.</w:t></w:r>'
+        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+        f'<w:r><w:instrText xml:space="preserve">{html.escape(instruction)}</w:instrText></w:r>'
+        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+        "<w:r><w:t>1</w:t></w:r>"
+        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+        '<w:r><w:t xml:space="preserve"> Judul Tabel Satu</w:t></w:r>'
+        "</w:p>"
+    )
+
+
+def _only_seq_instruction_for(package: DocumentPackage, text: str) -> str:
+    caption = _caption(package, text)
+    fields = [field for field in iter_fields_in_paragraph(caption) if field.kind is FieldKind.SEQ]
+    assert len(fields) == 1
+    return field_instruction(fields[0])
+
+
+def _only_seq_instruction(package: DocumentPackage) -> str:
+    return _only_seq_instruction_for(package, "Tabel 2.1 Judul Tabel Satu")
+
+
+def test_caption_seq_replaces_legacy_section_switch(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("BAB II", style="Heading1"),
+            _caption_with_field(" SEQ Tabel \\* ARABIC \\s 1 "),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    assert "\\s" in _only_seq_instruction(package)
+
+    result = _run_lists(package, tables=True, figures=False)
+
+    assert result.metrics["seq_fields"] == 1
+    assert _only_seq_instruction(package) == "SEQ Tabel \\* ARABIC \\r 1"
+    assert paragraph_text(_caption(package, "Tabel 2.1 Judul Tabel Satu")) == (
+        "Tabel 2.1 Judul Tabel Satu"
+    )
+
+
+def test_caption_seq_normalizes_bare_existing_seq_field(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("BAB II", style="Heading1"),
+            _caption_with_field(" SEQ Tabel "),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    _run_lists(package, tables=True, figures=False)
+
+    assert _only_seq_instruction(package) == "SEQ Tabel \\* ARABIC \\r 1"
+
+
+def test_caption_seq_replaces_simple_legacy_field(tmp_path: Path) -> None:
+    field = (
+        f'<w:fldSimple w:instr="{html.escape(" SEQ Tabel \\* ARABIC \\s 1 ")}">'
+        "<w:r><w:t>1</w:t></w:r></w:fldSimple>"
+    )
+    body = (
+        _paragraph("BAB II", style="Heading1")
+        + '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        + '<w:r><w:t xml:space="preserve">Tabel 2.</w:t></w:r>'
+        + field
+        + '<w:r><w:t xml:space="preserve"> Judul Tabel Satu</w:t></w:r>'
+        + "</w:p>"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    _run_lists(package, tables=True, figures=False)
+
+    assert _only_seq_instruction(package) == "SEQ Tabel \\* ARABIC \\r 1"
+
+
+# ---------------------------------------------------------------------------
+# Wrapper run kosong dibersihkan, sdt bermakna dipertahankan
+# ---------------------------------------------------------------------------
+
+
+def test_caption_seq_removes_empty_run_wrappers(tmp_path: Path) -> None:
+    body = (
+        '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        '<w:ins w:id="1" w:author="reviewer">'
+        '<w:r><w:t xml:space="preserve">Tabel 2.1 </w:t></w:r>'
+        "</w:ins>"
+        '<w:smartTag w:uri="urn:autooffice" w:element="judul">'
+        "<w:r><w:t>Judul Tabel</w:t></w:r>"
+        "</w:smartTag>"
+        "</w:p>"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    caption = _caption_paragraph(package)
+
+    _run_lists(package)
+
+    assert paragraph_text(caption) == "Tabel 2.1 Judul Tabel"
+    assert caption.find(f".//{qn('w:ins')}") is None
+    assert caption.find(f".//{qn('w:smartTag')}") is None
+
+
+def test_caption_seq_removes_empty_plain_sdt(tmp_path: Path) -> None:
+    body = (
+        '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        "<w:sdt><w:sdtPr><w:rPr><w:i/></w:rPr></w:sdtPr>"
+        '<w:sdtContent><w:r><w:t xml:space="preserve">Tabel 2.1 </w:t></w:r></w:sdtContent>'
+        "</w:sdt>"
+        "<w:r><w:t>Judul Tabel</w:t></w:r>"
+        "</w:p>"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    caption = _caption_paragraph(package)
+
+    _run_lists(package)
+
+    assert paragraph_text(caption) == "Tabel 2.1 Judul Tabel"
+    assert caption.find(qn("w:sdt")) is None
+
+
+def test_caption_seq_keeps_sdt_with_meaningful_properties(tmp_path: Path) -> None:
+    body = (
+        '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        '<w:sdt><w:sdtPr><w:tag w:val="caption"/><w:rPr><w:i/></w:rPr></w:sdtPr>'
+        '<w:sdtContent><w:r><w:t xml:space="preserve">Tabel 2.1 </w:t></w:r></w:sdtContent>'
+        "</w:sdt>"
+        "<w:r><w:t>Judul Tabel</w:t></w:r>"
+        "</w:p>"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    caption = _caption_paragraph(package)
+
+    _run_lists(package)
+
+    assert paragraph_text(caption) == "Tabel 2.1 Judul Tabel"
+    sdt = caption.find(qn("w:sdt"))
+    assert sdt is not None
+    assert sdt.find(f"{qn('w:sdtPr')}/{qn('w:tag')}") is not None
+
+
+# ---------------------------------------------------------------------------
+# Run yang dihapus/dipindah tidak menggeser offset
+# ---------------------------------------------------------------------------
+
+
+def test_caption_seq_ignores_move_from_runs(tmp_path: Path) -> None:
+    body = (
+        '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        '<w:moveFrom w:id="1" w:author="reviewer">'
+        '<w:r><w:t xml:space="preserve">Tabel 9.9 </w:t></w:r>'
+        "</w:moveFrom>"
+        "<w:r><w:t>Tabel 2.1 Judul Tabel</w:t></w:r>"
+        "</w:p>"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    caption = _caption_paragraph(package)
+    assert paragraph_text(caption) == "Tabel 2.1 Judul Tabel"
+
+    _run_lists(package)
+
+    assert paragraph_text(caption) == "Tabel 2.1 Judul Tabel"
+    fields = [field for field in iter_fields_in_paragraph(caption) if field.kind is FieldKind.SEQ]
+    assert len(fields) == 1
+    assert field_instruction(fields[0]) == "SEQ Tabel \\* ARABIC \\r 1"
+
+
+# ---------------------------------------------------------------------------
+# Child non-teks pada run tidak hilang saat rebuild
+# ---------------------------------------------------------------------------
+
+
+def test_caption_seq_keeps_non_text_run_children(tmp_path: Path) -> None:
+    body = (
+        '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        '<w:r><w:t xml:space="preserve">Tabel 2.1 </w:t>'
+        '<w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/'
+        'drawingml/2006/wordprocessingDrawing"><wp:extent cx="9525" cy="9525"/>'
+        "</wp:inline></w:drawing>"
+        '<w:footnoteReference w:id="7"/>'
+        "<w:t>Judul Tabel</w:t></w:r>"
+        "</w:p>"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    caption = _caption_paragraph(package)
+
+    _run_lists(package)
+
+    assert paragraph_text(caption) == "Tabel 2.1 Judul Tabel"
+    drawing = caption.find(f".//{qn('w:drawing')}")
+    assert drawing is not None
+    inline = drawing.find(
+        "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}inline"
+    )
+    assert inline is not None
+    assert caption.find(f".//{qn('w:footnoteReference')}") is not None
+
+
+# ---------------------------------------------------------------------------
+# Caption di dalam sel tabel
+# ---------------------------------------------------------------------------
+
+
+def test_caption_seq_inside_table_cell(tmp_path: Path) -> None:
+    body = (
+        _paragraph("BAB II", style="Heading1")
+        + '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>'
+        "<w:tr><w:tc><w:tcPr/>"
+        '<w:p><w:pPr><w:pStyle w:val="TableCaption"/></w:pPr>'
+        "<w:r><w:t>Tabel 2.1 Judul Tabel Sel</w:t></w:r></w:p>"
+        "</w:tc></w:tr></w:tbl>"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    result = _run_lists(package, tables=True, figures=False)
+
+    assert result.metrics["seq_fields"] == 1
+    caption = _caption(package, "Tabel 2.1 Judul Tabel Sel")
+    fields = [field for field in iter_fields_in_paragraph(caption) if field.kind is FieldKind.SEQ]
+    assert len(fields) == 1
+    assert field_instruction(fields[0]) == "SEQ Tabel \\* ARABIC \\r 1"
+
+
+# ---------------------------------------------------------------------------
+# Label kustom end-to-end dari format.yaml ke SEQ dan TOC \c
+# ---------------------------------------------------------------------------
+
+
+def _format_with_table_label(tmp_path: Path, label: str, separator: str = ""):
+    root = tmp_path / "data"
+    target = root / "formats" / "undip-msi"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(paths.format_dir("undip-msi"), target)
+    path = target / "format.yaml"
+    yaml = YAML()
+    data = yaml.load(path)
+    data["captions"]["table"]["label"] = label
+    data["captions"]["table"]["separator"] = separator
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        yaml.dump(data, handle)
+    return load_format("undip-msi", root=root)
+
+
+def test_caption_seq_custom_label_from_loaded_format(tmp_path: Path) -> None:
+    format_ = _format_with_table_label(tmp_path, "Grafik")
+    body = "".join(
+        [
+            _paragraph("BAB II", style="Heading1"),
+            _paragraph("Grafik2.1 Diagram alur", style="TableCaption"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    ctx = _ctx(package, tables=True, figures=False)
+    ctx.format = format_
+
+    result = ListsStage().run(ctx)
+
+    assert result.metrics["seq_fields"] == 1
+    assert _only_seq_instruction_for(package, "Grafik2.1 Diagram alur") == (
+        "SEQ Grafik \\* ARABIC \\r 1"
+    )
+    assert any(item.startswith('TOC \\c "Grafik"') for item in _instructions(package))

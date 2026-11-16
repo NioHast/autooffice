@@ -1,6 +1,7 @@
 """Tes unit stage ``captions`` dengan fixture DOCX."""
 
 import importlib.util
+import shutil
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,13 +12,20 @@ from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.shared import Pt
+from ruamel.yaml import YAML
 
+from autooffice.docx import paths
+from autooffice.docx.config import load_format
 from autooffice.docx.package.captions import (
     CaptionError,
     CaptionKind,
+    CaptionSpec,
+    CaptionSpecs,
+    caption_specs_from_format,
     caption_style,
     ensure_caption,
     iter_captions,
+    renumber_captions,
     set_caption,
 )
 from autooffice.docx.package.package import DOCUMENT_PART, DocumentPackage
@@ -568,3 +576,184 @@ def test_caption_stage_metadata():
     assert stage.order == 70
     assert stage.mutates == frozenset({"word/document.xml"})
     assert stage.idempotent is True
+
+
+# ---------------------------------------------------------------------------
+# 6. Label caption kustom tidak menambah prefix dua kali
+# ---------------------------------------------------------------------------
+
+
+def test_renumber_uses_configured_custom_label(tmp_path):
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Table Caption")
+    document.add_paragraph("BAB I PENDAHULUAN", style="Heading 1")
+    document.add_paragraph("Grafik 1.1 Diagram alur", style="Table Caption")
+    source = tmp_path / "label_kustom.docx"
+    document.save(source)
+
+    package = DocumentPackage.load(source)
+    specs = CaptionSpecs(
+        figure=CaptionSpec(label="Grafik", alignment="center"),
+        table=CaptionSpec(label="Grafik", alignment="left"),
+    )
+
+    report = renumber_captions(package, spec=specs)
+
+    assert report.table_captions == 1
+    paragraph = next(
+        item
+        for item in package.xml(DOCUMENT_PART).iter(qn("w:p"))
+        if item.find(qn("w:pPr")) is not None
+        and item.find(f"{qn('w:pPr')}/{qn('w:pStyle')}").get(qn("w:val")) == "TableCaption"
+    )
+    assert "".join(node.text or "" for node in paragraph.iter(qn("w:t"))) == (
+        "Grafik 1.1 Diagram alur"
+    )
+
+
+# ---------------------------------------------------------------------------
+# 7. Separator config dipakai saat membaca prefix caption
+# ---------------------------------------------------------------------------
+
+CAPTION_STYLES = frozenset({"TableCaption", "ImageCaption", "Caption"})
+
+
+def _caption_paragraphs(package):
+    paragraphs = []
+    for paragraph in package.xml(DOCUMENT_PART).iter(qn("w:p")):
+        style = paragraph.find(f"{qn('w:pPr')}/{qn('w:pStyle')}")
+        style_id = style.get(qn("w:val")) if style is not None else None
+        if style_id in CAPTION_STYLES:
+            paragraphs.append(paragraph)
+    return paragraphs
+
+
+def _caption_text(paragraph) -> str:
+    return "".join(node.text or "" for node in paragraph.iter(qn("w:t")))
+
+
+def _simple_caption_document(tmp_path, text: str, *, style: str = "Table Caption"):
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, style)
+    document.add_paragraph("BAB I PENDAHULUAN", style="Heading 1")
+    document.add_paragraph(text, style=style)
+    source = tmp_path / "caption.docx"
+    document.save(source)
+    return DocumentPackage.load(source)
+
+
+@pytest.mark.parametrize("separator", [":", ".", "(", "|", "  ", "", "\\"])
+def test_apply_captions_custom_separator_is_idempotent(tmp_path, separator):
+    text = f"Tabel{separator}1.1 Judul"
+    package = _simple_caption_document(tmp_path, text)
+    specs = CaptionSpecs(
+        figure=CaptionSpec(label="Gambar", separator=separator),
+        table=CaptionSpec(label="Tabel", separator=separator),
+    )
+
+    first = apply_captions(package, caption_specs=specs)
+    assert first.changed is True
+    assert [_caption_text(item) for item in _caption_paragraphs(package)] == [text]
+
+    second = apply_captions(package, caption_specs=specs)
+    assert second.changed is False
+    assert [_caption_text(item) for item in _caption_paragraphs(package)] == [text]
+
+
+# ---------------------------------------------------------------------------
+# 8. Label kustom ditemukan find_caption/ensure_caption tanpa caption baru
+# ---------------------------------------------------------------------------
+
+
+def test_generic_caption_with_custom_label_is_not_duplicated(tmp_path):
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    document.add_paragraph("BAB I PENDAHULUAN", style="Heading 1")
+    document.add_paragraph("Grafik 1.1 Diagram alur", style="Caption")
+    table = document.add_table(rows=2, cols=2)
+    table.style = "Table Grid"
+    _builder._fill_table(table, [["A", "B"], ["C", "D"]])
+    _builder._set_table_caption(table, "Diagram alur")
+    source = tmp_path / "label_generic.docx"
+    document.save(source)
+
+    package = DocumentPackage.load(source)
+    specs = CaptionSpecs(
+        figure=CaptionSpec(label="Diagram", alignment="center"),
+        table=CaptionSpec(label="Grafik", alignment="left"),
+    )
+
+    report = apply_captions(package, caption_specs=specs)
+
+    captions = _caption_paragraphs(package)
+    assert len(captions) == 1
+    assert _caption_text(captions[0]) == "Grafik 1.1 Diagram alur"
+    assert report.table_captions == 1
+
+
+def test_generic_caption_label_requires_token_boundary(tmp_path):
+    package = _simple_caption_document(tmp_path, "GambarKerja 1.1 Diagram", style="Caption")
+
+    report = renumber_captions(package)
+
+    assert report.image_captions == 0
+    assert report.table_captions == 0
+    assert _caption_text(_caption_paragraphs(package)[0]) == "GambarKerja 1.1 Diagram"
+
+
+def test_generic_caption_uses_custom_multi_character_label(tmp_path):
+    package = _simple_caption_document(tmp_path, "GambarKerja 1.1 Diagram", style="Caption")
+    specs = CaptionSpecs(figure=CaptionSpec(label="GambarKerja", alignment="center"))
+
+    report = renumber_captions(package, spec=specs)
+
+    assert report.image_captions == 1
+    assert _caption_text(_caption_paragraphs(package)[0]) == "GambarKerja 1.1 Diagram"
+
+
+# ---------------------------------------------------------------------------
+# 9. Config -> specs -> caption: label/separator kustom end-to-end
+# ---------------------------------------------------------------------------
+
+
+def _format_with_table_caption(tmp_path, *, label: str, separator: str):
+    root = tmp_path / "data"
+    target = root / "formats" / "undip-msi"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(paths.format_dir("undip-msi"), target)
+    path = target / "format.yaml"
+    yaml = YAML()
+    data = yaml.load(path)
+    data["captions"]["table"]["label"] = label
+    data["captions"]["table"]["separator"] = separator
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        yaml.dump(data, handle)
+    return load_format("undip-msi", root=root)
+
+
+def test_custom_label_and_empty_separator_from_loaded_format(tmp_path):
+    format_ = _format_with_table_caption(tmp_path, label="Grafik", separator="")
+    specs = caption_specs_from_format(format_)
+    assert specs.table.label == "Grafik"
+    assert specs.table.separator == ""
+
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Table Caption")
+    document.add_paragraph("BAB I PENDAHULUAN", style="Heading 1")
+    table = document.add_table(rows=2, cols=2)
+    table.style = "Table Grid"
+    _builder._fill_table(table, [["A", "B"], ["C", "D"]])
+    _builder._set_table_caption(table, "Diagram alur")
+    source = tmp_path / "label_config.docx"
+    document.save(source)
+
+    package = DocumentPackage.load(source)
+    report = apply_captions(package, caption_specs=specs, require_captions=False)
+
+    captions = _caption_paragraphs(package)
+    assert report.table_captions == 1
+    assert len(captions) == 1
+    assert _caption_text(captions[0]) == "Grafik1.1 Diagram alur"

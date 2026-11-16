@@ -18,8 +18,8 @@ saat dokumen dibuka.
 | `TOC \o "1-3" \h \z \u` | Daftar isi native di dalam `w:sdt`. |
 | `TOC \c "Tabel"` | Daftar tabel. |
 | `TOC \c "Gambar"` | Daftar gambar. |
-| `SEQ Tabel \* ARABIC \s 1` | Nomor urut caption tabel per bab. |
-| `SEQ Gambar \* ARABIC \s 1` | Nomor urut caption gambar per bab. |
+| `SEQ Tabel \* ARABIC \r <indeks>` | Nomor urut caption tabel per bagian. |
+| `SEQ Gambar \* ARABIC \r <indeks>` | Nomor urut caption gambar per bagian. |
 | `PAGEREF` | Rujukan halaman bila diperlukan. |
 | `PAGE` | Nomor halaman di header/footer. |
 | `NUMPAGES` | Jumlah halaman bila diperlukan. |
@@ -28,7 +28,9 @@ Header body hanya memuat field `PAGE`; tidak ada field header berjalan
 (running header). Judul bab tidak disalin ke header.
 
 Daftar tabel/gambar memakai hybrid: prefix bab literal dari caption, lalu field
-`SEQ`. Detail keputusan ada di
+`SEQ` dengan reset eksplisit `\r <indeks>` yang sama dengan angka tercetak,
+sehingga `Fields.Update()` tidak menggeser nomor. `insert_seq` hanya untuk
+field non-caption; caption memakai jalur stage `lists`. Detail keputusan ada di
 [../decisions/0007-seq-hybrid.md](../decisions/0007-seq-hybrid.md).
 
 ## Referensi resmi
