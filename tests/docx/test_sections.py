@@ -6,14 +6,18 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from docx import Document
+from lxml import etree
 
 from autooffice.docx.errors import StageError
 from autooffice.docx.package.fields import FieldKind, iter_fields, iter_fields_in_part
 from autooffice.docx.package.heading_numbering import (
     NumberingSpec,
+    _set_table_heading_body_text,
     apply_heading_numbering,
     heading_bookmark_name,
     is_unnumbered,
+    iter_chapter_candidates,
     iter_headings,
 )
 from autooffice.docx.package.native_numbering import paragraph_numbering
@@ -28,6 +32,7 @@ from autooffice.docx.package.package import (
 from autooffice.docx.package.paragraphs import paragraph_text
 from autooffice.docx.package.sections import (
     HEADER_CONTENT_TYPE,
+    SectionError,
     add_section_break,
     clear_header_footer_references,
     create_header_footer_part,
@@ -141,6 +146,23 @@ def _document(body: str, *, final_sect: str | None = None) -> bytes:
     return (
         f'<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body>{body}{sect}</w:body></w:document>'
     ).encode()
+
+
+def _table_with_paragraphs(*paragraphs: str) -> str:
+    return "<w:tbl><w:tblPr/><w:tr><w:tc>" + "".join(paragraphs) + "</w:tc></w:tr></w:tbl>"
+
+
+def _wrapped_paragraphs(kind: str, *paragraphs: str) -> str:
+    content = "".join(paragraphs)
+    if kind == "sdt":
+        return "<w:sdt><w:sdtPr/><w:sdtContent>" + content + "</w:sdtContent></w:sdt>"
+    if kind == "ins":
+        return '<w:ins w:id="1" w:author="tester">' + content + "</w:ins>"
+    if kind == "moveTo":
+        return '<w:moveTo w:id="1" w:author="tester">' + content + "</w:moveTo>"
+    if kind == "customXml":
+        return '<w:customXml w:element="test" w:id="1">' + content + "</w:customXml>"
+    raise ValueError(f"wrapper tidak dikenal: {kind!r}")
 
 
 def _write_package(
@@ -462,6 +484,42 @@ def test_remove_empty_sections_removes_empty_break(tmp_path: Path) -> None:
     assert remove_empty_sections(package) == 0
 
 
+def test_remove_empty_sections_keeps_wrapped_break_with_text(tmp_path: Path) -> None:
+    document = _document(
+        _wrapped_paragraphs("sdt", _paragraph("Teks pemutus", extra_ppr=_sect_pr()))
+        + _paragraph("Isi setelah section.")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    assert len(iter_sections(package)) == 2
+
+    assert remove_empty_sections(package) == 0
+    assert len(iter_sections(package)) == 2
+
+
+def test_remove_empty_sections_keeps_visible_content_before_wrapped_break(
+    tmp_path: Path,
+) -> None:
+    inner = _paragraph("Isi terlihat.") + _break_paragraph(_sect_pr())
+    document = _document(_wrapped_paragraphs("sdt", inner) + _paragraph("Isi setelah section."))
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    assert len(iter_sections(package)) == 2
+
+    assert remove_empty_sections(package) == 0
+    assert len(iter_sections(package)) == 2
+
+
+def test_remove_empty_sections_removes_wrapped_break(tmp_path: Path) -> None:
+    document = _document(
+        _wrapped_paragraphs("sdt", _break_paragraph(_sect_pr()))
+        + _paragraph("Isi setelah section kosong.")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    assert len(iter_sections(package)) == 2
+    assert remove_empty_sections(package) == 1
+    assert len(iter_sections(package)) == 1
+    assert remove_empty_sections(package) == 0
+
+
 def test_create_header_footer_part_sets_part_relationship_and_content_type(
     tmp_path: Path,
 ) -> None:
@@ -601,6 +659,412 @@ def test_sections_stage_splits_sections_for_numbered_headings(
         "front_matter",
         "body",
     ]
+
+
+def test_sections_stage_ignores_table_heading_in_real_docx(tmp_path: Path) -> None:
+    document = Document()
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+    table = document.add_table(rows=1, cols=1)
+    cell_paragraph = table.cell(0, 0).paragraphs[0]
+    cell_paragraph.text = "Judul di tabel"
+    cell_paragraph.style = "Heading 1"
+    document.add_paragraph("Pembahasan", style="Heading 1")
+    source_path = tmp_path / "table-heading.docx"
+    document.save(source_path)
+
+    package = DocumentPackage.load(source_path)
+    ctx = _fake_ctx(package)
+
+    result = SectionsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["breaks_added"] == 1
+    assert result.metrics["sections_after"] == 2
+    assert [heading.text for heading in iter_chapter_candidates(package)] == [
+        "Pendahuluan",
+        "Pembahasan",
+    ]
+
+
+def test_sections_stage_skips_heading_inside_table(tmp_path: Path) -> None:
+    table = (
+        "<w:tbl><w:tblPr/><w:tr><w:tc>"
+        + _paragraph("Judul di tabel", style="Heading1")
+        + "</w:tc></w:tr></w:tbl>"
+    )
+    document = _document(
+        _paragraph("Pendahuluan", style="Heading1")
+        + table
+        + _paragraph("Latar Belakang", style="Heading2")
+        + _paragraph("Pembahasan", style="Heading1")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    ctx = _fake_ctx(
+        package,
+        numbering=SimpleNamespace(body="BAB_ROMAN", sub_dot=True, subsub_dot=True),
+    )
+
+    result = SectionsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["headings_numbered"] == 3
+    assert result.metrics["breaks_added"] == 1
+    assert result.metrics["sections_after"] == 2
+    assert len(iter_sections(package)) == 2
+    headings = iter_headings(package)
+    assert [heading.text for heading in headings] == [
+        "Pendahuluan",
+        "Latar Belakang",
+        "Pembahasan",
+    ]
+    table_heading = next(
+        paragraph
+        for paragraph in package.xml(DOCUMENT_PART).iter(qn("w:p"))
+        if paragraph_text(paragraph).strip() == "Judul di tabel"
+    )
+    assert paragraph_numbering(table_heading) == (None, 0)
+    table_outline = table_heading.find(f"{qn('w:pPr')}/{qn('w:outlineLvl')}")
+    assert table_outline is not None
+    assert table_outline.get(qn("w:val")) == "9"
+    assert all(paragraph_numbering(heading.paragraph) is None for heading in headings)
+    for heading in headings:
+        assert heading.paragraph.find(f"{qn('w:pPr')}/{qn('w:outlineLvl')}") is None
+
+
+@pytest.mark.parametrize("wrapper", ["ins", "moveTo", "customXml"])
+def test_sections_stage_numbers_heading_inside_transparent_wrapper(
+    tmp_path: Path,
+    wrapper: str,
+) -> None:
+    document = _document(
+        _paragraph("Pendahuluan", style="Heading1")
+        + _wrapped_paragraphs(wrapper, _paragraph("Bab Sisipan", style="Heading1"))
+        + _paragraph("Pembahasan", style="Heading1")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    ctx = _fake_ctx(
+        package,
+        numbering=SimpleNamespace(body="BAB_ROMAN", sub_dot=True, subsub_dot=True),
+    )
+
+    result = SectionsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["headings_numbered"] == 3
+    assert [heading.text for heading in iter_chapter_candidates(package)] == [
+        "Pendahuluan",
+        "Bab Sisipan",
+        "Pembahasan",
+    ]
+    headings = iter_headings(package)
+    assert [heading.text for heading in headings] == [
+        "Pendahuluan",
+        "Bab Sisipan",
+        "Pembahasan",
+    ]
+    inserted = next(
+        paragraph
+        for paragraph in package.xml(DOCUMENT_PART).iter(qn("w:p"))
+        if paragraph_text(paragraph).strip() == "Bab Sisipan"
+    )
+    assert paragraph_numbering(inserted) is None
+    assert inserted.find(f"{qn('w:pPr')}/{qn('w:outlineLvl')}") is None
+
+
+def test_sections_stage_numbers_headings_inside_body_sdt(tmp_path: Path) -> None:
+    body_content = (
+        _paragraph("Pendahuluan", style="Heading1")
+        + _paragraph("Latar Belakang", style="Heading2")
+        + _paragraph("Pembahasan", style="Heading1")
+    )
+    document = _document(_wrapped_paragraphs("sdt", body_content))
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    ctx = _fake_ctx(
+        package,
+        numbering=SimpleNamespace(body="BAB_ROMAN", sub_dot=True, subsub_dot=True),
+    )
+
+    result = SectionsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["headings_numbered"] == 3
+    headings = iter_headings(package)
+    assert [heading.text for heading in headings] == [
+        "Pendahuluan",
+        "Latar Belakang",
+        "Pembahasan",
+    ]
+    assert [heading.text for heading in iter_chapter_candidates(package)] == [
+        "Pendahuluan",
+        "Pembahasan",
+    ]
+    for heading in headings:
+        assert heading.paragraph.find(f"{qn('w:pPr')}/{qn('w:outlineLvl')}") is None
+    sections = iter_sections(package)
+    assert [section.kind for section in sections] == ["body"]
+    assert result.metrics["breaks_added"] == 0
+    assert result.metrics["sections_after"] == 1
+
+
+@pytest.mark.parametrize("wrapper", ["sdt", "ins", "moveTo", "customXml"])
+def test_sections_stage_detects_sectpr_inside_wrapper(
+    tmp_path: Path,
+    wrapper: str,
+) -> None:
+    document = _document(
+        _paragraph("Pendahuluan", style="Heading1")
+        + _wrapped_paragraphs(wrapper, _break_paragraph(_sect_pr()))
+        + _paragraph("Pembahasan", style="Heading1")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+
+    sections_before = iter_sections(package)
+    assert len(sections_before) == 2
+    assert sections_before[1].start == 2
+
+    result = SectionsStage().run(_fake_ctx(package))
+
+    assert result.status == "ok"
+    assert result.metrics["breaks_added"] == 0
+    assert result.metrics["sections_after"] == 2
+    assert len(iter_sections(package)) == 2
+
+
+def test_wrapper_with_multiple_sectpr_is_rejected(tmp_path: Path) -> None:
+    inner = _break_paragraph(_sect_pr()) + _break_paragraph(_sect_pr())
+    document = _document(_wrapped_paragraphs("sdt", inner) + _paragraph("Isi setelah section."))
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+
+    with pytest.raises(SectionError, match="lebih dari satu"):
+        iter_sections(package)
+
+
+def test_sections_stage_handles_nested_wrappers(tmp_path: Path) -> None:
+    inner = _wrapped_paragraphs("customXml", _break_paragraph(_sect_pr()))
+    document = _document(
+        _paragraph("Pendahuluan", style="Heading1")
+        + _wrapped_paragraphs("sdt", inner)
+        + _paragraph("Pembahasan", style="Heading1")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    ctx = _fake_ctx(
+        package,
+        numbering=SimpleNamespace(body="BAB_ROMAN", sub_dot=True, subsub_dot=True),
+    )
+
+    sections_before = iter_sections(package)
+    assert len(sections_before) == 2
+    assert sections_before[1].start == 2
+
+    result = SectionsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["headings_numbered"] == 2
+    assert result.metrics["breaks_added"] == 0
+    assert result.metrics["sections_after"] == 2
+
+
+def test_sections_stage_sees_heading_inside_nested_wrapper(tmp_path: Path) -> None:
+    inner = _wrapped_paragraphs("customXml", _paragraph("Bab Bersarang", style="Heading1"))
+    document = _document(
+        _paragraph("Pendahuluan", style="Heading1")
+        + _wrapped_paragraphs("sdt", inner)
+        + _paragraph("Pembahasan", style="Heading1")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    ctx = _fake_ctx(
+        package,
+        numbering=SimpleNamespace(body="BAB_ROMAN", sub_dot=True, subsub_dot=True),
+    )
+
+    result = SectionsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["headings_numbered"] == 3
+    assert [heading.text for heading in iter_chapter_candidates(package)] == [
+        "Pendahuluan",
+        "Bab Bersarang",
+        "Pembahasan",
+    ]
+
+
+def test_section_with_cover_note_at_third_paragraph_is_body(tmp_path: Path) -> None:
+    document = _document(
+        _paragraph("Pendahuluan", style="Heading1")
+        + _paragraph("Isi pertama.")
+        + _paragraph("Catatan sampul.", style="CoverNote")
+        + _paragraph("Isi kedua.")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+
+    sections = iter_sections(package)
+
+    assert [section.kind for section in sections] == ["body"]
+
+
+def test_section_with_cover_majority_is_cover(tmp_path: Path) -> None:
+    document = _document(
+        _paragraph("Pembuka.")
+        + _paragraph("Sampul satu.", style="CoverTitle")
+        + _paragraph("Sampul dua.", style="CoverName")
+        + _paragraph("Sampul tiga.", style="CoverInstitution")
+        + _paragraph("Penutup.")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+
+    sections = iter_sections(package)
+
+    assert [section.kind for section in sections] == ["cover"]
+
+
+def test_sections_stage_creates_break_before_wrapped_cover(tmp_path: Path) -> None:
+    document = _document(
+        _wrapped_paragraphs("sdt", _paragraph("Sampul", style="CoverTitle"))
+        + _paragraph("Pendahuluan", style="Heading1")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    ctx = _fake_ctx(package)
+
+    result = SectionsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["breaks_added"] == 1
+    assert [section.kind for section in iter_sections(package)] == ["cover", "body"]
+
+
+def test_sections_stage_ignores_deleted_heading(tmp_path: Path) -> None:
+    deleted = (
+        '<w:del w:id="1" w:author="tester">'
+        + _paragraph("Bab Dihapus", style="Heading1")
+        + "</w:del>"
+    )
+    document = _document(
+        _paragraph("Pendahuluan", style="Heading1")
+        + deleted
+        + _paragraph("Pembahasan", style="Heading1")
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    ctx = _fake_ctx(
+        package,
+        numbering=SimpleNamespace(body="BAB_ROMAN", sub_dot=True, subsub_dot=True),
+    )
+
+    result = SectionsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["headings_numbered"] == 2
+    assert result.metrics["breaks_added"] == 1
+    assert [heading.text for heading in iter_chapter_candidates(package)] == [
+        "Pendahuluan",
+        "Pembahasan",
+    ]
+    deleted_heading = next(
+        paragraph
+        for paragraph in package.xml(DOCUMENT_PART).iter(qn("w:p"))
+        if paragraph_text(paragraph).strip() == "Bab Dihapus"
+    )
+    assert paragraph_numbering(deleted_heading) is None
+    assert deleted_heading.find(f"{qn('w:pPr')}/{qn('w:outlineLvl')}") is None
+    assert len(iter_sections(package)) == 2
+
+
+def test_sections_stage_opens_one_section_for_two_headings_in_body_sdt(
+    tmp_path: Path,
+) -> None:
+    sdt = _wrapped_paragraphs(
+        "sdt",
+        _paragraph("Pendahuluan", style="Heading1") + _paragraph("Pembahasan", style="Heading1"),
+    )
+    document = _document(_paragraph("Sampul", style="CoverTitle") + sdt)
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    ctx = _fake_ctx(
+        package,
+        numbering=SimpleNamespace(body="BAB_ROMAN", sub_dot=True, subsub_dot=True),
+    )
+
+    result = SectionsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["headings_numbered"] == 2
+    assert result.metrics["breaks_added"] == 1
+    sections = iter_sections(package)
+    assert len(sections) == 2
+    assert [section.kind for section in sections] == ["cover", "body"]
+    body = package.xml(DOCUMENT_PART).find(qn("w:body"))
+    assert body is not None
+    children = [child for child in body if isinstance(child.tag, str)]
+    host = next(child for child in children if child.tag == qn("w:sdt"))
+    assert sections[1].start == children.index(host)
+
+
+def test_table_heading_body_text_creates_missing_paragraph_properties() -> None:
+    paragraph = etree.Element(qn("w:p"))
+
+    _set_table_heading_body_text(paragraph)
+
+    ppr = paragraph.find(qn("w:pPr"))
+    assert ppr is not None
+    number = ppr.find(qn("w:numPr"))
+    assert number is not None
+    assert number.find(qn("w:numId")).get(qn("w:val")) == "0"
+    outline = ppr.find(qn("w:outlineLvl"))
+    assert outline is not None
+    assert outline.get(qn("w:val")) == "9"
+
+
+def test_apply_heading_numbering_adds_outline_to_explicit_table_numbering(
+    tmp_path: Path,
+) -> None:
+    explicit = '<w:numPr><w:ilvl w:val="2"/><w:numId w:val="7"/></w:numPr>'
+    table = _table_with_paragraphs(
+        _paragraph("Judul bernomor", style="Heading1", extra_ppr=explicit)
+    )
+    document = _document(_paragraph("Pendahuluan", style="Heading1") + table)
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    table_heading = next(
+        paragraph
+        for paragraph in package.xml(DOCUMENT_PART).iter(qn("w:p"))
+        if paragraph_text(paragraph).strip() == "Judul bernomor"
+    )
+    number = table_heading.find(f"{qn('w:pPr')}/{qn('w:numPr')}")
+    assert number is not None
+    number_before = sha256_c14n(number)
+
+    apply_heading_numbering(package, NumberingSpec(body="BAB_ROMAN"))
+
+    number_after = table_heading.find(f"{qn('w:pPr')}/{qn('w:numPr')}")
+    assert number_after is not None
+    assert sha256_c14n(number_after) == number_before
+    assert paragraph_numbering(table_heading) == (2, 7)
+    outline = table_heading.find(f"{qn('w:pPr')}/{qn('w:outlineLvl')}")
+    assert outline is not None
+    assert outline.get(qn("w:val")) == "9"
+
+
+def test_apply_heading_numbering_skips_deleted_table_heading(tmp_path: Path) -> None:
+    deleted = (
+        '<w:del w:id="1" w:author="tester">'
+        + _paragraph("Judul dihapus", style="Heading1")
+        + "</w:del>"
+    )
+    document = _document(
+        _paragraph("Pendahuluan", style="Heading1") + _table_with_paragraphs(deleted)
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, document))
+    deleted_heading = next(
+        paragraph
+        for paragraph in package.xml(DOCUMENT_PART).iter(qn("w:p"))
+        if paragraph_text(paragraph).strip() == "Judul dihapus"
+    )
+    before = sha256_c14n(deleted_heading)
+
+    apply_heading_numbering(package, NumberingSpec(body="BAB_ROMAN"))
+
+    assert sha256_c14n(deleted_heading) == before
+    ppr = deleted_heading.find(qn("w:pPr"))
+    assert ppr is not None
+    assert ppr.find(qn("w:numPr")) is None
+    assert ppr.find(qn("w:outlineLvl")) is None
 
 
 def test_sections_stage_arabic_dotted_body_starts_at_chapter(

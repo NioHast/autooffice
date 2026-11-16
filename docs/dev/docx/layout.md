@@ -15,6 +15,22 @@ lain. Kontrak ada di [contracts/docx.md](../../contracts/docx.md).
 Tidak ada I/O ZIP di modul ini. Semua mutasi part dilakukan lewat
 `DocumentPackage` agar aturan satu load/satu save tetap berlaku.
 
+## Normalisasi layout
+
+`normalize_layout` menulis spacing dan perataan body ke paragraf yang tidak
+dikecualikan. `preserves_layout` memeriksa style, sedangkan
+`_preserves_paragraph_layout` yang dipakai normalisasi juga memeriksa konteks
+`w:tc`. `Compact` di dalam sel tabel mempertahankan spacing langsung dari
+style (before/after 60 twip dan line 240 twip) serta perataan style,
+sedangkan `Compact` di luar tabel mengikuti body 1,5 baris dan justify.
+Style lain yang dipertahankan adalah `BlockText` (blockquote 1,0 baris).
+Indentasi (`w:ind`) tidak pernah ditulis oleh normalisasi.
+
+Pemisahan predikat menjaga perilaku bold: `preserves_layout` hanya melewati
+penulisan spacing/jc, sedangkan `exempt_from_bold_strip` menentukan style yang
+bold langsungnya dipertahankan. Paragraf seperti `Compact`, `BlockText`, dan
+`Bibliography` tetap menjalani penghapusan bold.
+
 ## Referensi resmi
 
 Label registry yang dipakai halaman ini: `WordprocessingML API reference`,

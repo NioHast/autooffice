@@ -17,7 +17,7 @@ Referensi: https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.w
 import copy
 import posixpath
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -25,8 +25,8 @@ from lxml import etree
 
 from ..errors import DocgenError
 from . import paragraphs
-from .heading_numbering import classify_chapters, iter_chapter_candidates
-from .names import R_ID, W_P, W_PPR, W_SECTPR, W, local_name
+from .heading_numbering import body_host, classify_chapters, iter_chapter_candidates
+from .names import R_ID, W_P, W_PPR, W_SECTPR, W_TBL, W, local_name
 from .package import (
     DOCUMENT_PART,
     REL_TYPE_FOOTER,
@@ -34,7 +34,7 @@ from .package import (
     DocumentPackage,
     Relationship,
 )
-from .xml import SECTPR_ORDER, get_or_add, insert_ordered, serialize_xml
+from .xml import SECTPR_ORDER, get_or_add, insert_ordered, iter_paragraphs, serialize_xml
 
 SectionKind = Literal["cover", "front_matter", "body", "back_matter"]
 SectionType = Literal["nextPage", "continuous", "evenPage", "oddPage"]
@@ -140,6 +140,61 @@ def _has_visible_content(child: etree._Element) -> bool:
     return False
 
 
+def _host_paragraphs(host: etree._Element) -> Iterator[etree._Element]:
+    """Paragraf struktur di dalam satu host body.
+
+    Wrapper transparan ditembus; ``w:tbl`` tetap batas struktur dan konten
+    terhapus dilewati.
+    """
+
+    from .layout import has_deleted_ancestor
+
+    candidates: Iterable[etree._Element]
+    if host.tag == W_P:
+        candidates = (host,)
+    elif host.tag == W_TBL:
+        return
+    else:
+        candidates = iter_paragraphs(host, include_tables=False)
+    for paragraph in candidates:
+        if has_deleted_ancestor(paragraph):
+            continue
+        yield paragraph
+
+
+def _section_break_paragraphs(host: etree._Element) -> tuple[etree._Element, ...]:
+    """Semua paragraf ber-``w:sectPr`` di dalam satu host body."""
+
+    return tuple(
+        paragraph
+        for paragraph in _host_paragraphs(host)
+        if _paragraph_sect_pr(paragraph) is not None
+    )
+
+
+def _section_break_paragraph(host: etree._Element) -> etree._Element | None:
+    """Paragraf ber-``w:sectPr`` di dalam satu host body, atau ``None``.
+
+    Satu wrapper hanya boleh memuat satu break karena ``Section`` memakai
+    indeks child langsung ``w:body``; lebih dari satu break ditolak.
+    """
+
+    breaks = _section_break_paragraphs(host)
+    if len(breaks) > 1:
+        raise SectionError("Satu host body memuat lebih dari satu w:sectPr")
+    return breaks[0] if breaks else None
+
+
+def _section_paragraphs(
+    children: list[etree._Element],
+    start: int,
+    end: int,
+) -> list[etree._Element]:
+    """Paragraf struktur dalam rentang child langsung ``w:body``."""
+
+    return [paragraph for child in children[start:end] for paragraph in _host_paragraphs(child)]
+
+
 def _section_kind(
     children: list[etree._Element],
     index: int,
@@ -148,15 +203,15 @@ def _section_kind(
     body_start: int | None,
     back_start: int | None,
 ) -> SectionKind:
-    section_paragraphs = [
-        child for child in children[start:end] if isinstance(child.tag, str) and child.tag == W_P
-    ]
-    styles = {
-        style
+    section_paragraphs = _section_paragraphs(children, start, end)
+    cover_flags = [
+        (style := paragraphs.paragraph_style_id(paragraph)) is not None
+        and style.casefold().startswith("cover")
         for paragraph in section_paragraphs
-        if (style := paragraphs.paragraph_style_id(paragraph)) is not None
-    }
-    has_cover_style = any(style.casefold().startswith("cover") for style in styles)
+    ]
+    cover_at_start = bool(cover_flags and cover_flags[0])
+    cover_majority = bool(cover_flags) and sum(cover_flags) * 2 > len(cover_flags)
+    has_cover_style = cover_at_start or cover_majority
     if index == 0 and has_cover_style:
         return "cover"
     if body_start is not None and start >= body_start:
@@ -190,7 +245,10 @@ def iter_sections(
     boundaries: list[tuple[int, etree._Element, int]] = []
     start = 0
     for index, child in enumerate(children):
-        sect = _paragraph_sect_pr(child) if child.tag == W_P else None
+        break_paragraph = _section_break_paragraph(child)
+        if break_paragraph is None:
+            continue
+        sect = _paragraph_sect_pr(break_paragraph)
         if sect is not None:
             boundaries.append((start, sect, index + 1))
             start = index + 1
@@ -201,14 +259,15 @@ def iter_sections(
         body_titles=body_titles,
         has_back_matter=has_back_matter,
     )
+    from .layout import has_deleted_ancestor
+
     body_start: int | None = None
     back_start: int | None = None
     for heading in iter_chapter_candidates(package):
-        role = roles.get(heading.paragraph)
-        try:
-            index = children.index(heading.paragraph)
-        except ValueError:
+        if has_deleted_ancestor(heading.paragraph):
             continue
+        role = roles.get(heading.paragraph)
+        index = children.index(body_host(heading.paragraph))
         if role == "body" and body_start is None:
             body_start = index
         elif role == "back_matter" and body_start is not None and back_start is None:
@@ -387,10 +446,21 @@ def _section_is_empty(
         child = children[index]
         if _has_visible_content(child):
             return False
-    break_child = children[break_index]
-    # Paragraf pemutus itu sendiri kosong; paragraf berisi page break adalah
-    # konten yang sah dan tidak boleh dihapus.
-    return not (break_child.tag == W_P and _has_visible_content(break_child))
+    break_host = children[break_index]
+    break_paragraph = _section_break_paragraph(break_host)
+    if break_paragraph is None:
+        return True
+    if break_paragraph is not break_host:
+        for paragraph in _host_paragraphs(break_host):
+            if paragraph is break_paragraph:
+                break
+            if _has_visible_content(paragraph):
+                return False
+        if break_host.find(".//" + W_TBL) is not None:
+            return False
+    # Paragraf pemutus boleh kosong, tetapi teks/gambar/page break di dalamnya
+    # adalah konten yang sah dan tidak boleh ikut dihapus.
+    return not _has_visible_content(break_paragraph)
 
 
 def remove_empty_sections(package: DocumentPackage) -> int:
@@ -398,7 +468,9 @@ def remove_empty_sections(package: DocumentPackage) -> int:
 
     Paragraf pemutus yang hanya berisi ``w:sectPr`` dihapus bila section
     sebelum pemutus tidak punya teks, gambar, tabel, field, atau page break.
-    Section terakhir tidak dihapus. Mengembalikan jumlah section dihapus.
+    Pemutus boleh berada di dalam wrapper transparan; isi wrapper sebelum
+    pemutus dan teks pada paragraf pemutus ikut diperiksa. Section terakhir
+    tidak dihapus. Mengembalikan jumlah section dihapus.
     """
 
     removed = 0
@@ -414,11 +486,13 @@ def remove_empty_sections(package: DocumentPackage) -> int:
         if candidate is None:
             return removed
         break_index = candidate.end - 1
-        break_child = children[break_index]
-        sect = _paragraph_sect_pr(break_child) if break_child.tag == W_P else None
-        if sect is None or break_child.getparent() is not body:
+        break_child = _section_break_paragraph(children[break_index])
+        if break_child is None:
             return removed
-        body.remove(break_child)
+        parent = break_child.getparent()
+        if parent is None:
+            return removed
+        parent.remove(break_child)
         removed += 1
 
 
