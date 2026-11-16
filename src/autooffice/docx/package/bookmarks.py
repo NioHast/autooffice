@@ -89,7 +89,7 @@ def paragraph_kind(paragraph: etree._Element) -> str:
 
     style = paragraphs.paragraph_style_id(paragraph)
     if is_heading_style(style):
-        return "heading"
+        return "table" if _in_table(paragraph) else "heading"
     if is_caption_style(style):
         return "caption"
     if is_style(style, "Bibliography"):

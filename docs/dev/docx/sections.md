@@ -16,8 +16,10 @@ geometri halaman. Nomor heading sendiri dihasilkan `native_numbering.py`.
 
 Section pada OOXML diakhiri `w:sectPr`; section terakhir memakai `w:sectPr` di
 akhir `w:body`, sedangkan section lain memakai `w:sectPr` di dalam `w:pPr`
-paragraf pemutus. Model `Section` memakai indeks child langsung `w:body` agar
-stabil untuk pembacaan dan penyisipan.
+paragraf pemutus. Boundary juga boleh berada di dalam wrapper transparan
+(`w:sdt`, `w:ins`, `w:moveTo`, `w:customXml`); `w:tbl` tetap batas struktur.
+Model `Section` memakai indeks child langsung `w:body` agar stabil untuk
+pembacaan dan penyisipan, sehingga host wrapper dipakai sebagai indeks.
 
 ## Referensi resmi
 

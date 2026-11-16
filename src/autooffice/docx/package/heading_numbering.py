@@ -16,24 +16,26 @@ tidak ada di teks heading. Word yang menampilkan label tersebut.
 """
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Literal
 
 from lxml import etree
 
 from . import DocxError, paragraphs
-from .names import normalize_style_id
+from .names import W_BODY, W_PPR, W_TBL, W_VAL, normalize_style_id
 from .native_numbering import (
     NumberingSpec,
     paragraph_numbering,
     set_paragraph_unnumbered,
 )
 from .package import DOCUMENT_PART, DocumentPackage
-from .xml import iter_paragraphs, tree_digest
+from .xml import PPR_ORDER, ensure_ppr, get_or_add, iter_paragraphs, qn, tree_digest
 
 ChapterRole = Literal["front_matter", "body", "back_matter", "unnumbered"]
 
 _CHAPTER_STYLES = frozenset({"heading1", "chaptertitle"})
+_W_NUMPR = qn("w:numPr")
+_W_OUTLINE_LVL = qn("w:outlineLvl")
 
 
 def _is_chapter_style(style_id: str | None) -> bool:
@@ -142,6 +144,28 @@ def _normalized(text: str) -> str:
     return " ".join(text.split())
 
 
+def _in_table(paragraph: etree._Element) -> bool:
+    """True bila paragraf berada di dalam ``w:tbl``."""
+
+    return any(ancestor.tag == W_TBL for ancestor in paragraph.iterancestors())
+
+
+def body_host(paragraph: etree._Element) -> etree._Element:
+    """Nenek moyang yang merupakan child langsung ``w:body``.
+
+    Paragraf body langsung mengembalikan dirinya sendiri. Paragraf di dalam
+    wrapper seperti ``w:ins`` atau ``w:sdt`` mengembalikan wrapper terluar
+    yang menjadi child langsung body.
+    """
+
+    node = paragraph
+    while True:
+        parent = node.getparent()
+        if parent is None or parent.tag == W_BODY:
+            return node
+        node = parent
+
+
 def is_unnumbered(paragraph: etree._Element) -> bool:
     """True untuk heading yang tidak boleh mendapat nomor bab.
 
@@ -184,11 +208,21 @@ def is_numbered_heading(paragraph: etree._Element) -> bool:
 
 
 def iter_chapter_candidates(package: DocumentPackage) -> tuple[Heading, ...]:
-    """H1 dan ``ChapterTitle`` dalam urutan dokumen."""
+    """H1 dan ``ChapterTitle`` body dalam urutan dokumen.
+
+    Heading di dalam tabel bukan bagian struktur dokumen dan dilewati. Wrapper
+    lain seperti sdt dan tracked change ditembus.
+    """
+
+    from .layout import has_deleted_ancestor
 
     root = package.xml(DOCUMENT_PART)
     candidates: list[Heading] = []
     for paragraph in iter_paragraphs(root):
+        if has_deleted_ancestor(paragraph):
+            continue
+        if _in_table(paragraph):
+            continue
         style = paragraphs.paragraph_style_id(paragraph)
         level = paragraphs.heading_level(paragraph)
         if level != 1 and not _is_chapter_style(style):
@@ -274,11 +308,21 @@ def iter_chapter_headings(
 
 
 def iter_headings(package: DocumentPackage) -> tuple[Heading, ...]:
-    """Iterasi heading body dalam urutan dokumen."""
+    """Iterasi heading body dalam urutan dokumen.
+
+    Heading di dalam tabel bukan bagian struktur dokumen dan dilewati. Wrapper
+    lain seperti sdt dan tracked change ditembus.
+    """
+
+    from .layout import has_deleted_ancestor
 
     root = package.xml(DOCUMENT_PART)
     headings: list[Heading] = []
     for paragraph in iter_paragraphs(root):
+        if has_deleted_ancestor(paragraph):
+            continue
+        if _in_table(paragraph):
+            continue
         level = paragraphs.heading_level(paragraph)
         if level is None:
             continue
@@ -291,6 +335,39 @@ def iter_headings(package: DocumentPackage) -> tuple[Heading, ...]:
             )
         )
     return tuple(headings)
+
+
+def _iter_table_headings(package: DocumentPackage) -> Iterator[etree._Element]:
+    """Heading level 1-3 di dalam sel tabel, tanpa peran struktur dokumen."""
+
+    from .layout import has_deleted_ancestor
+
+    root = package.xml(DOCUMENT_PART)
+    for paragraph in iter_paragraphs(root):
+        if has_deleted_ancestor(paragraph):
+            continue
+        if not _in_table(paragraph):
+            continue
+        if paragraphs.heading_level(paragraph) not in _HEADING_LEVELS:
+            continue
+        yield paragraph
+
+
+def _set_table_heading_body_text(paragraph: etree._Element) -> None:
+    """Keluarkan heading tabel dari numbering dan TOC.
+
+    Override ``numId=0`` mematikan numbering dari style Heading, sedangkan
+    ``outlineLvl=9`` menjadikan paragraf body text sehingga tidak masuk TOC
+    atau navigation pane. Numbering eksplisit yang sudah ada dibiarkan agar
+    pilihan penulis tidak hilang.
+    """
+
+    ppr = paragraph.find(W_PPR)
+    if ppr is None or ppr.find(_W_NUMPR) is None:
+        set_paragraph_unnumbered(paragraph)
+    ppr = ensure_ppr(paragraph)
+    outline = get_or_add(ppr, _W_OUTLINE_LVL, PPR_ORDER)
+    outline.set(W_VAL, "9")
 
 
 def apply_heading_numbering(
@@ -312,12 +389,16 @@ def apply_heading_numbering(
     if not isinstance(spec, NumberingSpec):
         raise HeadingError("spec penomoran heading tidak valid")
 
+    from .layout import has_deleted_ancestor
+
     before = tree_digest(package.xml(DOCUMENT_PART))
     roles = classify_chapters(
         package,
         body_titles=body_titles,
         has_back_matter=has_back_matter,
     )
+    for paragraph in _iter_table_headings(package):
+        _set_table_heading_body_text(paragraph)
     chapter = 0
     numbered = 0
     unnumbered = 0
@@ -325,6 +406,8 @@ def apply_heading_numbering(
     in_unnumbered_section = False
 
     for heading in iter_headings(package):
+        if has_deleted_ancestor(heading.paragraph):
+            continue
         if heading.level not in _HEADING_LEVELS:
             continue
         paragraph = heading.paragraph
@@ -375,6 +458,7 @@ __all__ = [
     "HeadingReport",
     "NumberingSpec",
     "apply_heading_numbering",
+    "body_host",
     "classify_chapters",
     "heading_bookmark_name",
     "is_numbered_heading",
