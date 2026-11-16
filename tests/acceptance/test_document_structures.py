@@ -28,7 +28,7 @@ EXAMPLES_ROOT = REPO_ROOT / "examples"
 DEFAULT_PLANTUML_DIR = Path("C:/Users/nioha/AppData/Local/Programs/autooffice-plantuml")
 CAPTION_RE = re.compile(r"^(Tabel|Gambar) \d+\.\d+\b")
 LIST_TOC_RE = re.compile(r'\\c\s+"([^"]+)"')
-SEQ_CHAPTER_SWITCH_RE = re.compile(r"\\s\s+1\b")
+SEQ_RESET_RE = re.compile(r"\\r\s+\d+\b")
 JAVA_STARTUP_OPTIONS = "-XX:TieredStopAtLevel=1"
 EXPECTED_SECTION_COUNTS = {"thesis": 13, "proposal": 7, "assignment": 5}
 EXPECTED_NUM_PR_PATTERNS = {
@@ -173,12 +173,16 @@ def _heading_numpr_pattern(package: DocumentPackage) -> str:
     return "".join(pattern)
 
 
-def _has_chapter_seq(package: DocumentPackage) -> bool:
-    r"""True bila ada field ``SEQ`` dengan switch nomor bab ``\s 1``."""
+def _has_seq_reset(package: DocumentPackage) -> bool:
+    r"""True bila setiap field ``SEQ`` memakai switch reset eksplisit ``\r``."""
 
-    return any(
-        instruction.startswith("SEQ ") and SEQ_CHAPTER_SWITCH_RE.search(instruction) is not None
+    instructions = [
+        instruction
         for instruction in _field_instructions(package)
+        if instruction.startswith("SEQ ")
+    ]
+    return bool(instructions) and all(
+        SEQ_RESET_RE.search(instruction) is not None for instruction in instructions
     )
 
 
@@ -278,7 +282,7 @@ def test_thesis_structure_has_front_matter_lists_and_chapter_captions(
     texts = _paragraph_texts(package)
     assert any(text.startswith("Tabel 2.1") for text in texts)
     assert any(text.startswith("Gambar 3.1") for text in texts)
-    assert _has_chapter_seq(package)
+    assert _has_seq_reset(package)
 
 
 def test_proposal_structure_has_toc_without_lists_and_arabic_numbering(

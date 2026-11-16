@@ -142,12 +142,6 @@ class CaptionReport:
 EMU_PER_CM = 360_000
 MAX_IMAGE_WIDTH_EMU = 14 * EMU_PER_CM
 
-CAPTION_PREFIX_RE = re.compile(
-    r"^\s*(Gambar|Tabel)\s+\d+(?:\.\d+)?\.?\s*",
-    re.IGNORECASE,
-)
-CAPTION_LABEL_RE = re.compile(r"^\s*(Gambar|Tabel)\b", re.IGNORECASE)
-_LABEL_PREFIX_RE = re.compile(r"^\s*(Gambar|Tabel)\b[ \t]*", re.IGNORECASE)
 W_P = names.W_P
 W_PPR = names.W_PPR
 W_PSTYLE = names.W_PSTYLE
@@ -293,25 +287,129 @@ def _prefix_overlaps_field(
     return False
 
 
-def _prefix_end(text: str) -> int:
-    match = CAPTION_PREFIX_RE.match(text)
+def caption_separator_pattern(separator: str) -> str:
+    r"""Pola regex separator caption; setiap run whitespace menjadi ``\s+``."""
+
+    parts: list[str] = []
+    pending_space = False
+    for char in separator:
+        if char.isspace():
+            pending_space = True
+            continue
+        if pending_space:
+            parts.append(r"\s+")
+            pending_space = False
+        parts.append(re.escape(char))
+    if pending_space:
+        parts.append(r"\s+")
+    return "".join(parts)
+
+
+def _specs(specs: CaptionSpecs | None) -> CaptionSpecs:
+    return CaptionSpecs() if specs is None else specs
+
+
+def _label_alternation(specs: CaptionSpecs, *, allow_digits: bool) -> str:
+    r"""Alternasi label dengan batas token eksplisit, bukan ``\b``.
+
+    ``allow_digits`` dipakai pola prefix saat separator boleh kosong: label
+    langsung diikuti angka nomor caption tetap satu token.
+    """
+
+    labels = sorted(
+        dict.fromkeys((specs.figure.label, specs.table.label)),
+        key=len,
+        reverse=True,
+    )
+    boundary = r"(?![A-Za-z_])" if allow_digits else r"(?![A-Za-z0-9_])"
+    return "|".join(f"{re.escape(label)}{boundary}" for label in labels)
+
+
+def caption_label_re(specs: CaptionSpecs | None = None) -> re.Pattern[str]:
+    """Regex label caption di awal teks dengan batas token eksplisit."""
+
+    return re.compile(
+        rf"^\s*(?P<label>{_label_alternation(_specs(specs), allow_digits=False)})[ \t]*",
+        re.IGNORECASE,
+    )
+
+
+def caption_prefix_re(specs: CaptionSpecs | None = None) -> re.Pattern[str]:
+    """Regex ``label + separator + nomor`` dari ``CaptionSpec`` aktif."""
+
+    resolved = _specs(specs)
+    separators = dict.fromkeys(
+        (
+            caption_separator_pattern(resolved.figure.separator),
+            caption_separator_pattern(resolved.table.separator),
+        )
+    )
+    separator_alternation = "|".join(f"(?:{pattern})" for pattern in separators)
+    allow_digits = "" in (resolved.figure.separator, resolved.table.separator)
+    return re.compile(
+        rf"^\s*(?P<label>{_label_alternation(resolved, allow_digits=allow_digits)})"
+        rf"(?P<separator>{separator_alternation})\s*"
+        rf"(?P<number>\d+(?:\.\d+)*)\.?\s*",
+        re.IGNORECASE,
+    )
+
+
+def caption_kind_from_text(
+    text: str,
+    specs: CaptionSpecs | None = None,
+) -> CaptionKind | None:
+    """Jenis caption dari label di awal ``text``, atau ``None``."""
+
+    resolved = _specs(specs)
+    match = caption_label_re(resolved).match(text)
+    if match is None:
+        return None
+    matched = match.group("label").casefold()
+    for kind in CaptionKind:
+        if resolved.for_kind(kind).label.casefold() == matched:
+            return kind
+    return None
+
+
+def caption_specs_from_format(format_value: object | None) -> CaptionSpecs:
+    """Bangun ``CaptionSpecs`` dari ``format.captions`` (duck typed)."""
+
+    captions = getattr(format_value, "captions", None)
+
+    def spec(kind: CaptionKind) -> CaptionSpec:
+        default = FIGURE_CAPTION_SPEC if kind is CaptionKind.FIGURE else TABLE_CAPTION_SPEC
+        style = getattr(captions, kind.value, None)
+        label = getattr(style, "label", None) if style is not None else None
+        separator = getattr(style, "separator", None) if style is not None else None
+        return CaptionSpec(
+            label=str(label or default.label),
+            separator=default.separator if separator is None else str(separator),
+        )
+
+    return CaptionSpecs(figure=spec(CaptionKind.FIGURE), table=spec(CaptionKind.TABLE))
+
+
+def _prefix_end(text: str, specs: CaptionSpecs | None = None) -> int:
+    resolved = _specs(specs)
+    match = caption_prefix_re(resolved).match(text)
     if match is not None:
         return match.end()
-    match = _LABEL_PREFIX_RE.match(text)
+    match = caption_label_re(resolved).match(text)
     return match.end() if match is not None else 0
 
 
-def _caption_parts(text: str) -> tuple[str, str]:
+def _caption_parts(
+    text: str,
+    specs: CaptionSpecs | None = None,
+) -> tuple[str, str]:
     """Pisahkan caption menjadi ``(nomor, judul)`` tanpa prefix label."""
 
-    match = CAPTION_PREFIX_RE.match(text)
+    resolved = _specs(specs)
+    match = caption_prefix_re(resolved).match(text)
     if match is not None:
-        label = match.group(1)
-        number = text[match.start(1) + len(label) : match.end()].strip()
-        number = number.rstrip(".").strip()
-        return number, text[match.end() :].strip()
+        return match.group("number"), text[match.end() :].strip()
 
-    match = _LABEL_PREFIX_RE.match(text)
+    match = caption_label_re(resolved).match(text)
     if match is not None:
         return "", text[match.end() :].strip()
     return "", text.strip()
@@ -354,6 +452,7 @@ def _replace_caption_prefix(
 def _caption_kind(
     style_id: str | None,
     text: str,
+    specs: CaptionSpecs | None = None,
 ) -> CaptionKind | None:
     normalized = names.normalize_style_id(style_id)
     if normalized == "imagecaption":
@@ -361,9 +460,7 @@ def _caption_kind(
     if normalized == "tablecaption":
         return CaptionKind.TABLE
     if normalized == "caption":
-        match = CAPTION_LABEL_RE.match(text)
-        if match is not None:
-            return CaptionKind.FIGURE if match.group(1).lower() == "gambar" else CaptionKind.TABLE
+        return caption_kind_from_text(text, specs)
     return None
 
 
@@ -376,6 +473,8 @@ def caption_style(kind: CaptionKind) -> str:
 def is_caption_paragraph(
     paragraph: etree._Element,
     kind: CaptionKind | None = None,
+    *,
+    specs: CaptionSpecs | None = None,
 ) -> bool:
     """True bila paragraf adalah caption (opsional untuk jenis tertentu)."""
 
@@ -391,15 +490,16 @@ def is_caption_paragraph(
         return True
     if normalized != "caption":
         return False
-    return _caption_kind(style_id, _caption_text(paragraph)) is kind
+    return _caption_kind(style_id, _caption_text(paragraph), specs) is kind
 
 
 def _caption_from(
     kind: CaptionKind,
     paragraph: etree._Element,
     anchor: etree._Element,
+    specs: CaptionSpecs | None = None,
 ) -> Caption:
-    number, title = _caption_parts(_caption_text(paragraph))
+    number, title = _caption_parts(_caption_text(paragraph), specs)
     return Caption(
         kind=kind,
         paragraph=paragraph,
@@ -685,14 +785,15 @@ def table_caption_text(table: etree._Element) -> str:
 
 def _table_caption_candidate(
     table: etree._Element,
+    specs: CaptionSpecs | None = None,
 ) -> tuple[etree._Element, list[etree._Element], str] | None:
     before, before_empties = _previous_meaningful_sibling(table)
-    if is_caption_paragraph(before, CaptionKind.TABLE):
+    if is_caption_paragraph(before, CaptionKind.TABLE, specs=specs):
         assert before is not None
         return before, before_empties, "above"
 
     after, after_empties = _next_meaningful_sibling(table)
-    if is_caption_paragraph(after, CaptionKind.TABLE):
+    if is_caption_paragraph(after, CaptionKind.TABLE, specs=specs):
         assert after is not None
         following, _ = _next_meaningful_sibling(after)
         # Caption yang langsung diikuti tabel lain lebih mungkin milik tabel
@@ -704,14 +805,15 @@ def _table_caption_candidate(
 
 def _figure_caption_candidate(
     paragraph: etree._Element,
+    specs: CaptionSpecs | None = None,
 ) -> tuple[etree._Element, list[etree._Element], str] | None:
     after, after_empties = _next_meaningful_sibling(paragraph)
-    if is_caption_paragraph(after, CaptionKind.FIGURE):
+    if is_caption_paragraph(after, CaptionKind.FIGURE, specs=specs):
         assert after is not None
         return after, after_empties, "below"
 
     before, before_empties = _previous_meaningful_sibling(paragraph)
-    if is_caption_paragraph(before, CaptionKind.FIGURE):
+    if is_caption_paragraph(before, CaptionKind.FIGURE, specs=specs):
         assert before is not None
         previous_object, _ = _previous_meaningful_sibling(before)
         belongs_to_previous_image = (
@@ -758,22 +860,24 @@ def find_caption(
     *,
     kind: CaptionKind,
     anchor: etree._Element,
+    specs: CaptionSpecs | None = None,
 ) -> Caption | None:
     """Cari caption yang sudah menempel pada anchor, tanpa membuat baru."""
 
     if kind is CaptionKind.TABLE:
-        candidate = _table_caption_candidate(anchor)
+        candidate = _table_caption_candidate(anchor, specs)
     else:
-        candidate = _figure_caption_candidate(anchor)
+        candidate = _figure_caption_candidate(anchor, specs)
     if candidate is None:
         return None
     paragraph, _, _ = candidate
-    return _caption_from(kind, paragraph, anchor)
+    return _caption_from(kind, paragraph, anchor, specs)
 
 
 def _caption_candidate(
     kind: CaptionKind,
     anchor: etree._Element,
+    specs: CaptionSpecs | None = None,
 ) -> tuple[etree._Element, list[etree._Element], str] | None:
     if kind is CaptionKind.TABLE:
         if anchor.tag != W_TBL:
@@ -786,13 +890,13 @@ def _caption_candidate(
                 "tabel kode tidak boleh diberi caption tabel data",
                 code="CAPTION-CODE-TABLE",
             )
-        return _table_caption_candidate(anchor)
+        return _table_caption_candidate(anchor, specs)
     if anchor.tag != W_P:
         raise CaptionError(
             "anchor caption gambar harus paragraf bergambar",
             code="CAPTION-ANCHOR",
         )
-    return _figure_caption_candidate(anchor)
+    return _figure_caption_candidate(anchor, specs)
 
 
 def _move_caption(
@@ -821,11 +925,12 @@ def ensure_caption(
     kind: CaptionKind,
     anchor: etree._Element,
     text: str,
+    specs: CaptionSpecs | None = None,
 ) -> Caption:
     """Pastikan anchor memiliki caption; pakai teks sumber bila masih kosong."""
 
     source = (text or "").strip()
-    candidate = _caption_candidate(kind, anchor)
+    candidate = _caption_candidate(kind, anchor, specs)
 
     if candidate is not None:
         paragraph, empties, side = candidate
@@ -838,7 +943,7 @@ def ensure_caption(
             )
         _remove_elements(empties)
         _move_caption(kind, anchor, paragraph, side)
-        return _caption_from(kind, paragraph, anchor)
+        return _caption_from(kind, paragraph, anchor, specs)
 
     if not source:
         raise CaptionError(
@@ -851,7 +956,7 @@ def ensure_caption(
         anchor.addprevious(paragraph)
     else:
         anchor.addnext(paragraph)
-    return _caption_from(kind, paragraph, anchor)
+    return _caption_from(kind, paragraph, anchor, specs)
 
 
 # ---------------------------------------------------------------------------
@@ -883,19 +988,22 @@ def _anchor_for_caption(
     return None
 
 
-def iter_captions(package: DocumentPackage) -> tuple[Caption, ...]:
+def iter_captions(
+    package: DocumentPackage,
+    specs: CaptionSpecs | None = None,
+) -> tuple[Caption, ...]:
     """Iterasi caption body beserta anchor dan nomor yang terbaca."""
 
     captions: list[Caption] = []
     for paragraph in _body(package).iter(W_P):
         text = _caption_text(paragraph)
-        kind = _caption_kind(paragraph_style_id(paragraph), text)
+        kind = _caption_kind(paragraph_style_id(paragraph), text, specs)
         if kind is None or not text.strip():
             continue
         anchor = _anchor_for_caption(kind, paragraph)
         if anchor is None:
             continue
-        captions.append(_caption_from(kind, paragraph, anchor))
+        captions.append(_caption_from(kind, paragraph, anchor, specs))
     return tuple(captions)
 
 
@@ -918,7 +1026,7 @@ def set_caption(
 
     paragraph = caption.paragraph
     current = _caption_text(paragraph)
-    match_end = _prefix_end(current)
+    match_end = _prefix_end(current, specs)
     if _prefix_overlaps_field(match_end, field_text_ranges(paragraph)):
         raise CaptionError(
             "caption memuat field pada prefix; field dibiarkan utuh",
@@ -963,7 +1071,7 @@ def _number_caption(
     report: CaptionReport,
 ) -> None:
     text = _caption_text(paragraph)
-    kind = _caption_kind(style_id, text)
+    kind = _caption_kind(style_id, text, specs)
     if kind is None or not text.strip():
         return
 
@@ -977,7 +1085,7 @@ def _number_caption(
     counters[kind] += 1
     number = f"{current_chapter}.{counters[kind]}"
     prefix = f"{caption_spec.label}{caption_spec.separator}{number}"
-    match_end = _prefix_end(text)
+    match_end = _prefix_end(text, specs)
     if _prefix_overlaps_field(match_end, field_text_ranges(paragraph)):
         report.skipped_field += 1
         return
@@ -1041,6 +1149,11 @@ __all__ = [
     "CaptionSpec",
     "CaptionSpecs",
     "FigureLayoutSpec",
+    "caption_kind_from_text",
+    "caption_label_re",
+    "caption_prefix_re",
+    "caption_separator_pattern",
+    "caption_specs_from_format",
     "caption_style",
     "ensure_caption",
     "find_caption",

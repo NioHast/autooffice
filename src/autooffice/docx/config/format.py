@@ -11,6 +11,7 @@ modul ini tidak menulis berkas dan tidak menyediakan fallback format.
 Kontrak data ada di ``docs/dev/formats.md``.
 """
 
+import re
 import zipfile
 from collections.abc import Mapping
 from dataclasses import replace
@@ -147,6 +148,10 @@ _TOC_HEADING_KEYS = frozenset(
 )
 _CAPTIONS_KEYS = frozenset({"figure", "table"})
 _CAPTION_KEYS = frozenset({"label", "separator", "keep_next", "font"})
+_CAPTION_LABEL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+_CAPTION_LABEL_RULE = (
+    "label caption harus satu token: diawali huruf, lalu hanya huruf, angka, atau underscore"
+)
 _CAPTION_FONT_KEYS = frozenset(
     {
         "family",
@@ -671,6 +676,63 @@ def _parse_caption_font(
     )
 
 
+def _caption_label(
+    value: Any,
+    *,
+    path: Path,
+    key: str,
+    default: str,
+) -> str:
+    r"""Baca label caption dan pastikan berupa satu token identifier.
+
+    ``SEQ`` dan ``TOC \c`` memakai label sebagai identifier, bukan teks bebas;
+    label dengan spasi/tanda baca membuat daftar kosong atau field terpotong.
+    """
+
+    if isinstance(value, str) and not value.strip():
+        raise _err(
+            f"'{key}' tidak boleh kosong: {_CAPTION_LABEL_RULE}",
+            code="CFG-REQUIRED",
+            path=path,
+            key=key,
+        )
+    label = _text(value, path=path, key=key, default=default, allow_empty=True)
+    if _CAPTION_LABEL_RE.fullmatch(label) is None:
+        raise _err(
+            f"'{key}' bernilai {label!r}: {_CAPTION_LABEL_RULE}",
+            code="CFG-TYPE",
+            path=path,
+            key=key,
+        )
+    return label
+
+
+def _caption_separator(
+    value: Any,
+    *,
+    path: Path,
+    key: str,
+    default: str = " ",
+) -> str:
+    """Baca separator caption tanpa men-trim whitespace yang signifikan.
+
+    Separator adalah teks yang ditulis apa adanya di antara label dan nomor.
+    Nilai yang tidak diisi memakai default spasi; string kosong eksplisit
+    dihormati sebagai "tanpa separator".
+    """
+
+    if value is None:
+        return default
+    if not isinstance(value, str):
+        raise _err(
+            f"'{key}' harus berupa teks",
+            code="CFG-TYPE",
+            path=path,
+            key=key,
+        )
+    return value
+
+
 def _parse_captions(
     data: Mapping[str, Any] | None,
     *,
@@ -744,32 +806,30 @@ def _parse_captions(
         )
 
     figure = CaptionStyle(
-        label=_text(
+        label=_caption_label(
             figure_raw.get("label"),
             path=path,
             key="captions.figure.label",
             default="Gambar",
         ),
-        separator=_text(
-            figure_raw.get("separator", " "),
+        separator=_caption_separator(
+            figure_raw.get("separator"),
             path=path,
             key="captions.figure.separator",
-            allow_empty=True,
         ),
         font=figure_font,
     )
     table = CaptionStyle(
-        label=_text(
+        label=_caption_label(
             table_raw.get("label"),
             path=path,
             key="captions.table.label",
             default="Tabel",
         ),
-        separator=_text(
-            table_raw.get("separator", " "),
+        separator=_caption_separator(
+            table_raw.get("separator"),
             path=path,
             key="captions.table.separator",
-            allow_empty=True,
         ),
         font=table_font,
         keep_next=table_keep_next,

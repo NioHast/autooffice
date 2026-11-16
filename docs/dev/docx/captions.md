@@ -12,8 +12,14 @@ di [contracts/docx.md](../../contracts/docx.md).
 
 Nomor bab pada caption dihitung dari urutan heading bernomor di dokumen
 (`heading_numbering.is_unnumbered`), bukan dibaca dari teks heading. Field
-`SEQ` ditulis oleh `fields.py`, dan daftar tabel/gambar memakai hybrid prefix
-bab literal ditambah field `SEQ`.
+`SEQ` ditulis oleh `fields.py` dengan reset eksplisit `\r <indeks>`; `<indeks>`
+adalah angka urut yang sama dengan angka yang tercetak, sehingga
+`Fields.Update()` di Word tidak menggeser nomor, termasuk di back matter dan
+lampiran berurutan. Label caption wajib satu token (diawali huruf, lalu
+huruf/angka/underscore) karena `SEQ` dan `TOC \c` memakai label sebagai
+identifier. `captions.*.separator` ditulis apa adanya: nilai kosong `""`
+berarti tanpa separator (mis. `Tabel1.1`), dan spasi di dalam separator
+dipertahankan.
 Detail keputusan ada di [../decisions/0007-seq-hybrid.md](../decisions/0007-seq-hybrid.md).
 
 ## Referensi resmi

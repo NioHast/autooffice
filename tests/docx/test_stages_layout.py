@@ -663,6 +663,38 @@ def test_stage_order_normalize_equations_numbering_blank_lines() -> None:
     assert StageName.NUMBERING in blank_lines.BlankLinesStage.requires
 
 
+def test_blank_lines_uses_configured_caption_labels(tmp_path: Path) -> None:
+    document = Document()
+    document.add_paragraph("BAB I PENDAHULUAN", style="Heading 1")
+    caption = document.add_paragraph("Grafik 1.1 Data")
+    _set_style(caption, "Caption")
+    table = document.add_table(rows=2, cols=1)
+    table.style = "Table Grid"
+    document.add_paragraph("Isi setelah tabel.")
+    source = tmp_path / "label_blank_lines.docx"
+    document.save(source)
+
+    package = DocumentPackage.load(source)
+    ctx = SimpleNamespace(
+        package=package,
+        format=SimpleNamespace(
+            captions=SimpleNamespace(
+                figure=SimpleNamespace(label="Diagram"),
+                table=SimpleNamespace(label="Grafik"),
+            )
+        ),
+    )
+
+    blank_lines.BlankLinesStage().run(ctx)
+
+    _, children = _body_children(package)
+    caption_index = _child_index(children, "Grafik 1.1 Data")
+    table_index = next(index for index, child in enumerate(children) if child.tag == W_TBL)
+    assert _is_blank(children[caption_index - 1])
+    assert not _is_blank(children[table_index - 1])
+    assert _is_blank(children[table_index + 1])
+
+
 def test_stage_blank_lines_metadata(tracked_docx: Path) -> None:
     assert blank_lines.BlankLinesStage.order == 110
     assert blank_lines.BlankLinesStage.name is StageName.BLANK_LINES

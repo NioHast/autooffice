@@ -18,6 +18,7 @@
 - [Bukti](#bukti)
 - [Status](#status)
 - [Amandemen: STYLEREF dihapus](#amandemen-styleref-dihapus)
+- [Amandemen: reset SEQ caption](#amandemen-reset-seq-caption)
 
 ## Konteks
 
@@ -74,7 +75,8 @@ setiap paragraf.
    `STYLEREF "heading 1"` untuk judul. Section back matter memakai header
    `PAGE` saja karena `\n` pada heading tak bernomor menghasilkan `0`.
 6. **Caption tidak ikut dipindah ke list numbering.** Caption tetap
-   `SEQ <label> \* ARABIC \s 1` + teks literal.
+   `SEQ <label> \* ARABIC \r <indeks>` + teks literal (lihat
+   [Amandemen: reset SEQ caption](#amandemen-reset-seq-caption)).
 7. **Judul H1 `BAB_ROMAN` tetap dua baris.** `finalize_markdown_headings`
    menyisipkan raw inline `w:br` sebelum judul, dan level numbering memakai
    `w:suff="nothing"` sehingga label `BAB N` berada di baris pertama.
@@ -184,5 +186,16 @@ berubah. Konsekuensinya, header body kembali tanpa teks (hanya field `PAGE`),
 tanpa salinan nomor atau judul bab. `PageFormat.header_style_ref`, pembangkit
 field `STYLEREF`, dan helper `resolve_style_name` dihapus. Pencabutan ini
 tidak memakai ADR baru; amandemen ini bagian dari ADR 0015.
+
+## Amandemen: reset SEQ caption
+
+- Tanggal: 2026-11-16
+
+Switch `\s 1` pada field `SEQ` caption diganti reset eksplisit
+`SEQ <label> \* ARABIC \r <indeks>`. `<indeks>` adalah angka counter yang sama
+dengan angka yang dicetak caption, sehingga Word tidak menurunkan nomor dari
+heading atau field sebelumnya. Hasil `Fields.Update()` kini identik dengan teks
+caption, termasuk di back matter dan pada lampiran berurutan. Keputusan hybrid
+prefix bab literal pada ADR ini tetap berlaku.
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
