@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 from docx import Document
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from lxml import etree
 
 from autooffice.docx.adeu.manifest import load_manifest, sha256_text
@@ -385,3 +387,56 @@ def test_write_prepared_manifest_defaults_to_report_directory(tmp_path: Path) ->
     assert destination == tmp_path / ".laporan" / "manifest.json"
     assert destination.is_file()
     assert load_manifest(destination) == prepared
+
+
+def test_manifest_table_heading_is_not_heading(tmp_path: Path) -> None:
+    document = Document()
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+    table = document.add_table(rows=1, cols=1)
+    cell_paragraph = table.cell(0, 0).paragraphs[0]
+    cell_paragraph.text = "Judul tabel"
+    cell_paragraph.style = "Heading 1"
+    document.add_paragraph("Isi body setelah tabel.")
+    source_path = tmp_path / "table-heading.docx"
+    document.save(source_path)
+
+    manifest, _, _ = run_tool(source_path, tmp_path, stem="table-heading-out")
+
+    assert manifest is not None
+    kinds = {paragraph.text: paragraph.kind for paragraph in manifest.paragraphs}
+    assert kinds["Judul tabel"] == "table"
+    following = next(
+        paragraph
+        for paragraph in manifest.paragraphs
+        if paragraph.text == "Isi body setelah tabel."
+    )
+    assert following.heading_path == ("Pendahuluan",)
+
+
+def test_manifest_deleted_heading_not_in_heading_path(tmp_path: Path) -> None:
+    document = Document()
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+    deleted = document.add_paragraph("Bab Dihapus", style="Heading 1")
+    document.add_paragraph("Isi setelah heading terhapus.")
+    deletion = OxmlElement("w:del")
+    deletion.set(qn("w:id"), "1")
+    deletion.set(qn("w:author"), "tester")
+    deleted._p.addprevious(deletion)
+    deletion.append(deleted._p)
+    source_path = tmp_path / "deleted-heading.docx"
+    document.save(source_path)
+
+    manifest, _, _ = run_tool(source_path, tmp_path, stem="deleted-heading-out")
+
+    assert manifest is not None
+    deleted_entry = next(
+        paragraph for paragraph in manifest.paragraphs if paragraph.text == "Bab Dihapus"
+    )
+    assert deleted_entry.kind == "heading"
+    assert deleted_entry.heading_path == ("Pendahuluan",)
+    following = next(
+        paragraph
+        for paragraph in manifest.paragraphs
+        if paragraph.text == "Isi setelah heading terhapus."
+    )
+    assert following.heading_path == ("Pendahuluan",)

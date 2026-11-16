@@ -26,7 +26,7 @@ from typing import Literal, NamedTuple
 from lxml import etree
 
 from . import DocxError
-from .names import W_SECTPR, W
+from .names import W_SECTPR, W, is_heading_style
 from .page import PAGE_SIZES
 from .page import page_size as resolve_page_size
 from .xml import PPR_ORDER, RPR_ORDER, SECTPR_ORDER, get_or_add, sha256_c14n
@@ -175,6 +175,98 @@ def get_style_element(package: object, style_id: str) -> etree._Element:
             key=style_id,
         )
     return style
+
+
+def _outline_level(style: etree._Element) -> int | None:
+    ppr = style.find(W_PPR_TAG)
+    outline = ppr.find(W + "outlineLvl") if ppr is not None else None
+    if outline is None:
+        return None
+    try:
+        return int(outline.get(W + "val") or "")
+    except ValueError:
+        return None
+
+
+def verify_toc_heading_style(package: object, *, style_id: str) -> None:
+    """Validasi style judul TOC untuk ADR 0019.
+
+    Style wajib ada, bertipe paragraph, tidak memakai ``outlineLvl`` efektif
+    0--8, tidak diturunkan dari style heading, dan rantai ``basedOn`` tidak
+    boleh siklik. Pelanggaran melempar :class:`StyleError` berkode
+    ``TOC-STYLE`` dengan nama style pada pesan.
+    """
+
+    if is_heading_style(style_id):
+        raise StyleError(
+            f"style '{style_id}' tidak boleh memakai style heading; "
+            "judul TOC tidak boleh masuk daftar isi sendiri",
+            code="TOC-STYLE",
+            key=style_id,
+        )
+    try:
+        style = get_style_element(package, style_id)
+    except StyleError as exc:
+        raise StyleError(
+            f"style '{style_id}' wajib ada di word/styles.xml",
+            code="TOC-STYLE",
+            key=style_id,
+        ) from exc
+    if style.get(W_TYPE) != "paragraph":
+        raise StyleError(
+            f"style '{style_id}' harus bertipe paragraph",
+            code="TOC-STYLE",
+            key=style_id,
+        )
+    seen: set[str] = set()
+    current = style
+    outline_checked = False
+    while True:
+        current_id = (current.get(W_STYLE_ID) or "").strip()
+        key = current_id.casefold()
+        if key and key in seen:
+            raise StyleError(
+                f"style '{style_id}' memiliki siklus basedOn pada '{current_id}'",
+                code="TOC-STYLE",
+                key=style_id,
+            )
+        if key:
+            seen.add(key)
+        name = current.find(W_NAME)
+        name_value = name.get(W + "val") if name is not None else None
+        if is_heading_style(current_id) or is_heading_style(name_value):
+            raise StyleError(
+                f"style '{style_id}' diturunkan dari style heading '{current_id or name_value}'",
+                code="TOC-STYLE",
+                key=style_id,
+            )
+        if not outline_checked:
+            level = _outline_level(current)
+            if level is not None:
+                outline_checked = True
+                if 0 <= level <= 8:
+                    raise StyleError(
+                        f"style '{style_id}' memakai outlineLvl {level}; "
+                        "judul TOC tidak boleh masuk daftar isi sendiri",
+                        code="TOC-STYLE",
+                        key=style_id,
+                    )
+        based_on = current.find(W + "basedOn")
+        if based_on is None:
+            break
+        based_id = based_on.get(W + "val") or ""
+        if not based_id:
+            break
+        if is_heading_style(based_id):
+            raise StyleError(
+                f"style '{style_id}' diturunkan dari style heading '{based_id}'",
+                code="TOC-STYLE",
+                key=style_id,
+            )
+        try:
+            current = get_style_element(package, based_id)
+        except StyleError:
+            break
 
 
 def _find_style(root: etree._Element, style_id: str) -> etree._Element | None:
@@ -1000,4 +1092,5 @@ __all__ = [
     "style_exists",
     "style_numbering",
     "verify_style_contract",
+    "verify_toc_heading_style",
 ]

@@ -3,11 +3,11 @@ r"""Stage ``lists``: daftar tabel/gambar native dan field ``SEQ`` caption.
 Stage ini tidak menulis caption dari nol. Caption dan nomor bab sudah dibuat
 oleh stage ``captions``; stage ini mengganti angka urutan terakhir menjadi
 field ``SEQ`` agar Word dapat memperbarui daftar. Prefix bab literal
-dipertahankan dan switch ``\s 1`` tetap dipakai: Word mereset counter ``SEQ``
-pada heading level 1, dan heading kini memakai numbering native ``w:numPr``
-(style ``Heading1``) sehingga level 1 tetap dikenali. Pengukuran Word 16 pada
-contoh tesis: setelah field diperbarui, caption tetap ``Tabel 2.1``,
-``Gambar 3.1``, dan ``Tabel 4.1`` (identik baseline). Style entri
+dipertahankan. Setiap field memakai reset eksplisit ``\r <indeks>``, dengan
+``<indeks>`` adalah angka counter yang sudah tercetak pada caption. Word tidak
+perlu menurunkan nomor dari heading atau dari field sebelumnya, sehingga hasil
+``Fields.Update()`` selalu sama dengan teks yang dicetak Python — termasuk di
+back matter seperti ``Lampiran`` dan pada dua lampiran berurutan. Style entri
 ``TableofFigures`` sudah dibekukan di ``reference.docx`` sumber dan hanya
 diverifikasi: flush left dengan tab leader dot selebar konten. Semua field
 daftar ditulis lewat :mod:`autooffice.docx.package.fields`.
@@ -16,12 +16,19 @@ daftar ditulis lewat :mod:`autooffice.docx.package.fields`.
 import re
 import time
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
 from typing import TYPE_CHECKING
 
 from lxml import etree
 
 from ..errors import StageError
-from ..package.captions import CaptionKind, is_caption_paragraph
+from ..package.captions import (
+    CaptionKind,
+    CaptionSpecs,
+    caption_prefix_re,
+    caption_specs_from_format,
+    is_caption_paragraph,
+)
 from ..package.fields import (
     FieldError,
     FieldKind,
@@ -34,11 +41,30 @@ from ..package.fields import (
     iter_fields_in_root,
 )
 from ..package.names import (
+    W_BR,
+    W_CR,
+    W_CUSTOM_XML,
+    W_DEL,
+    W_DELTEXT,
+    W_FLDCHAR,
+    W_FLDSIMPLE,
     W_HYPERLINK,
+    W_INS,
+    W_INSTR,
+    W_INSTRTEXT,
+    W_MOVE_TO,
+    W_MOVEFROM,
+    W_NO_BREAK_HYPHEN,
+    W_P,
+    W_PPR,
+    W_PTAB,
     W_R,
     W_RPR,
     W_SDT,
+    W_SDT_CONTENT,
     W_T,
+    W_TAB,
+    W_TXBXCONTENT,
     W_VAL,
     W,
 )
@@ -48,9 +74,8 @@ from ..package.paragraphs import (
     ParagraphError,
     document_body,
     paragraph_text,
-    remove_direct_children,
 )
-from ..package.runs import build_run
+from ..package.runs import append_text_run, make_run
 from ..package.styles import StyleError, get_style_element
 from ..package.xml import (
     iter_paragraphs,
@@ -64,19 +89,29 @@ from .toc import format_tab_fallback
 if TYPE_CHECKING:  # pragma: no cover - hanya anotasi
     from ..package.package import DocumentPackage
 
-CAPTION_LABEL_DEFAULTS = {"table": "Tabel", "figure": "Gambar"}
 LIST_ENTRY_STYLE_ID = "TableofFigures"
 LIST_TITLES = {
     "list_of_tables": ("tables", "DAFTAR TABEL"),
     "list_of_figures": ("figures", "DAFTAR GAMBAR"),
 }
-_CAPTION_NUMBER_RE = re.compile(
-    r"^\s*(?P<label>{label})(?P<separator>[\s.:]*)"
-    r"(?P<number>\d+(?:\.\d+)*)(?P<rest>\s+.*|$)",
-    re.IGNORECASE,
-)
 _LIST_INSTRUCTION_RE = re.compile(r"\\c\b")
 _SDT_ID_BASE = 1180696142
+_XML_SPACE = qn("xml:space")
+_W_SDT_PR = qn("w:sdtPr")
+_W_SMART_TAG = qn("w:smartTag")
+_RUN_WRAPPER_TAGS = frozenset({W_INS, W_MOVE_TO, W_CUSTOM_XML, _W_SMART_TAG, W_SDT})
+_CAPTION_TEXT_SKIP_TAGS = frozenset(
+    {
+        W_PPR,
+        W_RPR,
+        W_FLDCHAR,
+        W_TXBXCONTENT,
+        W_P,
+        W_DEL,
+        W_MOVEFROM,
+        W_DELTEXT,
+    }
+)
 
 
 def _body(package: DocumentPackage) -> etree._Element:
@@ -156,41 +191,22 @@ def _list_requests(structure: object | None) -> tuple[tuple[str, str], ...]:
     return tuple(request for request in requests if enabled[request[0]])
 
 
-def _caption_settings(format_value: object | None) -> dict[str, str]:
-    captions = getattr(format_value, "captions", None)
-
-    def label(kind: str) -> str:
-        style = getattr(captions, kind, None)
-        value = getattr(style, "label", None) if style is not None else None
-        return str(value or CAPTION_LABEL_DEFAULTS[kind])
-
-    return {
-        "table": label("table"),
-        "figure": label("figure"),
-    }
-
-
-def _caption_pattern(label: str) -> re.Pattern[str]:
-    return re.compile(
-        _CAPTION_NUMBER_RE.pattern.replace("{label}", re.escape(label)),
-        re.IGNORECASE,
-    )
-
-
 def _caption_prefix(
     text: str,
-    label: str,
-) -> tuple[str, str, str, int, int] | None:
-    """Pisahkan caption menjadi ``(before, counter, after, start, end)``.
+    specs: CaptionSpecs,
+) -> tuple[str, str, str, str, int, int] | None:
+    """Pisahkan caption menjadi ``(label, before, counter, after, start, end)``.
 
-    ``before`` mempertahankan label dan prefix bab literal; ``counter`` adalah
-    angka yang akan diganti field ``SEQ``. ``start`` dan ``end`` adalah offset
-    ``counter`` di dalam ``text``.
+    ``label`` adalah label yang benar-benar tertulis di ``text`` (bisa berbeda
+    dari label ``kind`` paragraf). ``before`` mempertahankan label dan prefix
+    bab literal; ``counter`` adalah angka yang akan diganti field ``SEQ``.
+    ``start`` dan ``end`` adalah offset ``counter`` di dalam ``text``.
     """
 
-    match = _caption_pattern(label).match(text)
+    match = caption_prefix_re(specs).match(text)
     if match is None:
         return None
+    label = match.group("label")
     number = match.group("number")
     start = match.start("number")
     if "." in number:
@@ -199,9 +215,10 @@ def _caption_prefix(
         prefix = text[:counter_start]
         counter = text[counter_start : start + len(number)]
         after = text[start + len(number) :]
-        return prefix, counter, after, counter_start, start + len(number)
+        return label, prefix, counter, after, counter_start, start + len(number)
     counter_start = start
     return (
+        label,
         text[:counter_start],
         number,
         text[start + len(number) :],
@@ -210,104 +227,301 @@ def _caption_prefix(
     )
 
 
-def _run_text(run: etree._Element) -> str:
-    return "".join(node.text or "" for node in run.iter(W_T))
+_RunPart = tuple[etree._Element | None, etree._Element | None, str]
+
+
+def _run_segments(run: etree._Element) -> list[tuple[etree._Element | None, str]]:
+    """Pecah run menjadi segmen ``(elemen, teks)`` urut dokumen.
+
+    ``elemen`` adalah node sumber yang disalin beserta atributnya, atau
+    ``None`` untuk teks ``w:t``. ``w:tab``/``w:br``/``w:noBreakHyphen``
+    menyumbang satu karakter seperti pada :func:`paragraph_text`; elemen
+    non-teks lain (mis. ``w:drawing``, ``w:footnoteReference``, ``w:sym``)
+    menjadi segmen nol-panjang agar tetap ikut dibangun ulang. Dengan begitu
+    offset caption tidak meleset dan isi run tidak hilang.
+    """
+
+    segments: list[tuple[etree._Element | None, str]] = []
+
+    def walk(node: etree._Element) -> None:
+        for child in node:
+            tag = child.tag
+            if not isinstance(tag, str):
+                continue
+            if tag == W_T:
+                segments.append((None, child.text or ""))
+            elif tag in (W_TAB, W_PTAB):
+                segments.append((child, "\t"))
+            elif tag in (W_BR, W_CR):
+                segments.append((child, "\n"))
+            elif tag == W_NO_BREAK_HYPHEN:
+                segments.append((child, "\u2011"))
+            elif tag == W_INSTRTEXT or tag in _CAPTION_TEXT_SKIP_TAGS:
+                continue
+            else:
+                segments.append((child, ""))
+
+    walk(run)
+    return segments
+
+
+def _run_in_removed_content(run: etree._Element) -> bool:
+    """True bila run berada di dalam ``w:del``/``w:moveFrom``."""
+
+    node = run.getparent()
+    while node is not None:
+        if node.tag in (W_DEL, W_MOVEFROM):
+            return True
+        node = node.getparent()
+    return False
 
 
 def _caption_run_segments(
-    paragraph: etree._Element,
+    runs: Sequence[etree._Element],
     *,
     counter_start: int,
     counter_end: int,
-) -> tuple[list[tuple[etree._Element | None, str]], list[tuple[etree._Element | None, str]]]:
+) -> tuple[list[_RunPart], list[_RunPart], list[etree._Element]]:
     """Potong teks run caption menjadi bagian sebelum/sesudah nomor.
 
-    ``w:rPr`` setiap run dipertahankan agar style karakter (mis.
-    ``IstilahAsing``) pada teks caption tidak hilang saat nomor diganti field
-    ``SEQ``.
+    Offset dihitung dari segmen run yang sesungguhnya (termasuk ``w:tab`` dan
+    ``w:br``), bukan dari asumsi satu karakter per elemen. ``w:rPr`` setiap
+    segmen dipertahankan agar style karakter (mis. ``IstilahAsing``) pada teks
+    caption tidak hilang saat nomor diganti field ``SEQ``. Run di dalam
+    ``w:del``/``w:moveFrom`` tidak dihitung karena ``paragraph_text`` juga
+    melewatinya. Run yang dipakai dikembalikan agar dapat dihapus dari wrapper
+    mana pun (``w:ins``, ``w:sdt``, ``w:smartTag``) sebelum dibangun ulang.
     """
 
-    before: list[tuple[etree._Element | None, str]] = []
-    after: list[tuple[etree._Element | None, str]] = []
+    before: list[_RunPart] = []
+    after: list[_RunPart] = []
+    consumed: list[etree._Element] = []
     offset = 0
-    for run in iter_runs(paragraph):
-        value = _run_text(run)
-        if not value:
+    for run in runs:
+        if _run_in_removed_content(run):
             continue
-        run_start = offset
-        run_end = offset + len(value)
-        offset = run_end
-        if run_end <= counter_start:
-            before.append((run.find(W_RPR), value))
+        segments = _run_segments(run)
+        if not segments:
             continue
-        if run_start >= counter_end:
-            after.append((run.find(W_RPR), value))
+        consumed.append(run)
+        rpr = run.find(W_RPR)
+        for element, value in segments:
+            if element is None and not value:
+                continue
+            if not value:
+                if offset <= counter_start:
+                    before.append((rpr, element, value))
+                else:
+                    after.append((rpr, element, value))
+                continue
+            run_start = offset
+            run_end = offset + len(value)
+            offset = run_end
+            if run_end <= counter_start:
+                before.append((rpr, element, value))
+                continue
+            if run_start >= counter_end:
+                after.append((rpr, element, value))
+                continue
+            local_start = max(counter_start - run_start, 0)
+            local_end = min(counter_end - run_start, len(value))
+            if local_start > 0:
+                before.append((rpr, element, value[:local_start]))
+            if local_end < len(value):
+                after.append((rpr, element, value[local_end:]))
+    return before, after, consumed
+
+
+def _sdt_properties_meaningful(sdt: etree._Element) -> bool:
+    """True bila ``w:sdtPr`` memuat properti selain ``w:rPr``."""
+
+    properties = sdt.find(_W_SDT_PR)
+    if properties is None:
+        return False
+    return any(isinstance(child.tag, str) and child.tag != W_RPR for child in properties)
+
+
+def _prune_empty_run_wrappers(element: etree._Element | None) -> None:
+    """Hapus wrapper run-level yang kosong setelah run dibangun ulang.
+
+    ``w:sdt`` hanya dihapus bila ``w:sdtPr`` tidak bermakna (mis. hanya
+    ``w:rPr``); content control dengan ``w:tag``/properti lain dipertahankan.
+    """
+
+    node = element
+    while node is not None:
+        parent = node.getparent()
+        if parent is None:
+            return
+        if node.tag == W_SDT_CONTENT:
+            if len(node) or (node.text or "").strip():
+                return
+            parent.remove(node)
+            node = parent
             continue
-        local_start = max(counter_start - run_start, 0)
-        local_end = min(counter_end - run_start, len(value))
-        if local_start > 0:
-            before.append((run.find(W_RPR), value[:local_start]))
-        if local_end < len(value):
-            after.append((run.find(W_RPR), value[local_end:]))
-    return before, after
+        if node.tag not in _RUN_WRAPPER_TAGS:
+            return
+        if node.tag == W_SDT:
+            if _sdt_properties_meaningful(node):
+                return
+            content = node.find(W_SDT_CONTENT)
+            if content is not None:
+                if len(content) or (content.text or "").strip():
+                    return
+                node.remove(content)
+        elif node.find(f".//{W_R}") is not None:
+            return
+        parent.remove(node)
+        node = parent
+
+
+def _append_caption_part(
+    paragraph: etree._Element,
+    part: _RunPart,
+) -> None:
+    """Bangun ulang satu segmen run caption tanpa kehilangan atribut."""
+
+    rpr, element, value = part
+    if element is None:
+        append_text_run(paragraph, value, rpr=rpr)
+        return
+    run = make_run(paragraph, rpr=rpr)
+    run.append(deepcopy(element))
+
+
+def _field_instruction_nodes(
+    paragraph: etree._Element,
+    field: object,
+) -> list[etree._Element]:
+    """Node ``w:instrText`` milik satu field kompleks, urut dokumen."""
+
+    begin = getattr(field, "begin", None)
+    end = getattr(field, "end", None)
+    separate = getattr(field, "separate", None)
+    if begin is None or end is None:
+        return []
+    nodes: list[etree._Element] = []
+    started = False
+    for element in paragraph.iter():
+        if element is begin:
+            started = True
+            continue
+        if element is end:
+            break
+        if not started:
+            continue
+        if separate is not None and element is separate:
+            break
+        if element.tag == W_INSTRTEXT:
+            nodes.append(element)
+    return nodes
+
+
+def _rewrite_seq_field(
+    paragraph: etree._Element,
+    *,
+    label: str,
+    counter: str,
+) -> bool:
+    r"""Ganti instruksi field ``SEQ`` lama menjadi reset eksplisit ``\r``.
+
+    Caption hasil build lama dapat memuat ``SEQ <label>`` polos atau
+    ``SEQ <label> ... \s 1``. Field seperti itu tidak ditulis ulang oleh Word
+    menjadi nomor yang sama dengan teks, jadi instruksinya dinormalkan.
+    """
+
+    fields = iter_fields_in_paragraph(paragraph)
+    if len(fields) != 1 or fields[0].kind is not FieldKind.SEQ:
+        return False
+    field = fields[0]
+    tokens = field_instruction(field).split()
+    if len(tokens) < 2:
+        return False
+    if tokens[0].casefold() != "seq" or tokens[1].casefold() != label.casefold():
+        return False
+    expected = ["SEQ", label, "\\*", "ARABIC", "\\r", counter]
+    if len(tokens) == len(expected) and all(
+        left.casefold() == right.casefold() for left, right in zip(tokens, expected, strict=True)
+    ):
+        return False
+    instruction = f" {' '.join(expected)} "
+    if field.begin.tag == W_FLDSIMPLE:
+        field.begin.set(W_INSTR, instruction)
+        return True
+    nodes = _field_instruction_nodes(paragraph, field)
+    if not nodes:
+        return False
+    nodes[0].text = instruction
+    nodes[0].set(_XML_SPACE, "preserve")
+    for node in nodes[1:]:
+        node.text = ""
+    return True
 
 
 def _ensure_caption_seq(
     paragraph: etree._Element,
     *,
-    label: str,
+    kind: CaptionKind,
+    specs: CaptionSpecs,
 ) -> bool:
-    """Ganti angka urutan caption dengan field ``SEQ`` bila belum ada."""
+    r"""Ganti angka urutan caption dengan field ``SEQ ... \r <indeks>``."""
 
-    if iter_fields_in_paragraph(paragraph):
-        return False
     if paragraph.find(f".//{W_HYPERLINK}") is not None:
         return False
 
     text = paragraph_text(paragraph)
-    parts = _caption_prefix(text, label)
+    parts = _caption_prefix(text, specs)
     if parts is None:
         return False
-    _before, counter, _after, counter_start, counter_end = parts
+    matched_label, _before, counter, _after, counter_start, counter_end = parts
+    label = specs.for_kind(kind).label
+    if matched_label.casefold() != label.casefold():
+        return False
 
-    before_runs, after_runs = _caption_run_segments(
-        paragraph,
+    if iter_fields_in_paragraph(paragraph):
+        return _rewrite_seq_field(paragraph, label=label, counter=counter)
+
+    before_runs, after_runs, consumed = _caption_run_segments(
+        list(iter_runs(paragraph)),
         counter_start=counter_start,
         counter_end=counter_end,
     )
-    template_rpr = before_runs[-1][0] if before_runs else None
-    remove_direct_children(paragraph, W_R)
+    template_rpr = next(
+        (rpr for rpr, element, _value in reversed(before_runs) if element is None),
+        None,
+    )
+    for run in consumed:
+        parent = run.getparent()
+        if parent is not None:
+            parent.remove(run)
+            _prune_empty_run_wrappers(parent)
 
-    switches = ["SEQ", label, "\\*", "ARABIC", "\\s", "1"]
+    switches = ["SEQ", label, "\\*", "ARABIC", "\\r", counter]
 
-    for rpr, value in before_runs:
-        paragraph.append(build_run(text=value, rpr=rpr))
+    for part in before_runs:
+        _append_caption_part(paragraph, part)
     insert_field(
         switches,
         FieldPosition(paragraph=paragraph, rpr=template_rpr),
         counter,
     )
-    for rpr, value in after_runs:
-        paragraph.append(build_run(text=value, rpr=rpr))
+    for part in after_runs:
+        _append_caption_part(paragraph, part)
     return True
 
 
 def _ensure_caption_seq_fields(
     package: DocumentPackage,
-    labels: dict[str, str],
+    specs: CaptionSpecs,
 ) -> int:
     count = 0
     for paragraph in iter_paragraphs(_body(package)):
-        if is_caption_paragraph(paragraph, CaptionKind.TABLE):
-            if _ensure_caption_seq(
-                paragraph,
-                label=labels["table"],
-            ):
+        if is_caption_paragraph(paragraph, CaptionKind.TABLE, specs=specs):
+            if _ensure_caption_seq(paragraph, kind=CaptionKind.TABLE, specs=specs):
                 count += 1
             continue
-        if is_caption_paragraph(paragraph, CaptionKind.FIGURE) and _ensure_caption_seq(
-            paragraph,
-            label=labels["figure"],
+        if is_caption_paragraph(paragraph, CaptionKind.FIGURE, specs=specs) and (
+            _ensure_caption_seq(paragraph, kind=CaptionKind.FIGURE, specs=specs)
         ):
             count += 1
     return count
@@ -459,7 +673,7 @@ def verify_list_entry_style(package: DocumentPackage, *, tab_pos: int | None) ->
 def _insert_list_fields(
     package: DocumentPackage,
     requests: Sequence[tuple[str, str]],
-    labels: dict[str, str],
+    specs: CaptionSpecs,
     *,
     tab_pos: int | None,
 ) -> int:
@@ -475,11 +689,11 @@ def _insert_list_fields(
 
     next_id = _next_sdt_id(body)
     for index, (key, title) in enumerate(requests):
-        caption_label = labels["table" if key == "tables" else "figure"]
+        kind = CaptionKind.TABLE if key == "tables" else CaptionKind.FIGURE
         field = insert_toc(
             package,
             title=title,
-            caption=caption_label,
+            caption=specs.for_kind(kind).label,
             keep_existing=True,
             page_break_before=True,
         )
@@ -532,14 +746,14 @@ class ListsStage(BaseStage):
             )
 
         before_document = tree_digest(package.xml(DOCUMENT_PART))
-        labels = _caption_settings(getattr(ctx, "format", None))
+        specs = caption_specs_from_format(getattr(ctx, "format", None))
         try:
             tab_pos = _list_tab_position(package, ctx)
-            seq_fields = _ensure_caption_seq_fields(package, labels)
+            seq_fields = _ensure_caption_seq_fields(package, specs)
             list_fields = _insert_list_fields(
                 package,
                 requests,
-                labels,
+                specs,
                 tab_pos=tab_pos,
             )
         except FieldError as exc:
@@ -563,7 +777,6 @@ class ListsStage(BaseStage):
 
 
 __all__ = [
-    "CAPTION_LABEL_DEFAULTS",
     "LIST_ENTRY_STYLE_ID",
     "LIST_TITLES",
     "ListsStage",

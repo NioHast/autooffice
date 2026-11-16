@@ -204,7 +204,9 @@ Langkah:
    manual di stage;
 2. untuk TOC, gunakan `insert_toc` dan opsi `before`/`keep_existing` yang
    sudah ada;
-3. untuk `SEQ`, gunakan `insert_seq` atau helper caption;
+3. untuk `SEQ` caption, gunakan helper stage `lists`
+   (`SEQ <label> \* ARABIC \r <indeks>`); `insert_seq` hanya untuk field
+   non-caption;
 4. tambahkan tes di `tests/docx/test_toc.py`, `test_page_numbers.py`, atau
    `test_stages_captions.py` sesuai pemilik;
 5. jangan menambahkan marker Word atau Windows; field diuji sebagai struktur

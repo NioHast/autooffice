@@ -17,6 +17,8 @@ import math
 import re
 from dataclasses import dataclass
 
+from .fences import INLINE_CODE_RE, masked_lines
+
 __all__ = [
     "MarkdownHeading",
     "balance_title",
@@ -32,9 +34,7 @@ _SUPPORTED_BODY = frozenset({"BAB_ROMAN", "ARABIC_DOTTED"})
 _HEADING_RE = re.compile(r"^(?P<indent> {0,3})(?P<hashes>#{1,6})(?P<space>[ \t]+)(?P<body>.*)$")
 _CLOSING_HASHES_RE = re.compile(r"[ \t]+#+[ \t]*$")
 _ATTRIBUTE_RE = re.compile(r"(?P<space>[ \t]+)(?P<attributes>\{[^{}]*\})[ \t]*$")
-_FENCE_RE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})")
 _LINK_RE = re.compile(r"(?P<open>!?\[)(?P<label>[^\]]*)(?P<close>\]\([^)]*\))")
-_CODE_SPAN_RE = re.compile(r"(?P<ticks>`+)(?:(?!(?P=ticks)).)*?(?P=ticks)")
 _HTML_TAG_RE = re.compile(r"<[^>]*>")
 
 # Raw inline OpenXML yang menjadi ``w:br`` setelah Pandoc.
@@ -62,7 +62,7 @@ def _protect_inline(text: str) -> tuple[str, list[str]]:
         protected.append(value)
         return f"\x00{len(protected) - 1}\x00"
 
-    text = _CODE_SPAN_RE.sub(lambda match: store(match.group(0)), text)
+    text = INLINE_CODE_RE.sub(lambda match: store(match.group(0)), text)
     text = _HTML_TAG_RE.sub(lambda match: store(match.group(0)), text)
     text = _LINK_RE.sub(
         lambda match: (
@@ -144,19 +144,6 @@ def _strip_line_ending(line: str) -> tuple[str, str]:
     return content, line[len(content) :]
 
 
-def _fence_opening(line: str) -> tuple[str, int] | None:
-    match = _FENCE_RE.match(line)
-    if match is None:
-        return None
-    fence = match.group("fence")
-    return fence[0], len(fence)
-
-
-def _fence_closing(line: str, character: str, length: int) -> bool:
-    pattern = re.compile(rf"^ {{0,3}}{re.escape(character)}{{{length},}}[ \t]*$")
-    return pattern.match(line) is not None
-
-
 def _render_numbered_h1(text: str, body: str) -> str:
     upper = uppercase_markdown(text)
     if body == "BAB_ROMAN":
@@ -169,29 +156,22 @@ def finalize_markdown_headings(markdown: str, *, body: str = "BAB_ROMAN") -> str
 
     H1 bernomor di-uppercase; ``BAB_ROMAN`` juga mendapat raw inline
     ``<w:br/>`` sebelum judul. H2-H6 dan heading ``unnumbered`` tidak diubah,
-    termasuk atributnya. Fenced code block dilewati.
+    termasuk atributnya. Blok kode dilewati dengan aturan ``masked_lines``
+    bersama.
     """
 
     if body not in _SUPPORTED_BODY:
         raise ValueError(f"format penomoran body tidak dikenal: {body!r}")
 
     output: list[str] = []
-    fence_character: str | None = None
-    fence_length = 0
-
-    for line in markdown.splitlines(keepends=True):
+    for line, masked_line in zip(
+        markdown.splitlines(keepends=True),
+        masked_lines(markdown),
+        strict=True,
+    ):
         content, ending = _strip_line_ending(line)
 
-        if fence_character is not None:
-            output.append(line)
-            if _fence_closing(content, fence_character, fence_length):
-                fence_character = None
-                fence_length = 0
-            continue
-
-        opening = _fence_opening(content)
-        if opening is not None:
-            fence_character, fence_length = opening
+        if not masked_line.strip():
             output.append(line)
             continue
 

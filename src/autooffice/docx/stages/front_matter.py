@@ -5,9 +5,9 @@ dan kata kunci) ditulis langsung di ``document.md``. Stage ini hanya:
 
 - membaca artifact ``plantuml.markdown`` milik stage plantuml;
 - menyiapkan heading body untuk numbering native Word;
-- mengganti marker ``<!-- section-break -->`` dengan raw OpenXML ``w:sectPr``
-  yang ukuran halaman, margin, dan jarak header/footer-nya berasal dari
-  ``format.yaml``;
+- mengganti marker ``<!-- section-break -->`` di luar fenced code block dengan
+  raw OpenXML ``w:sectPr`` yang ukuran halaman, margin, dan jarak
+  header/footer-nya berasal dari ``format.yaml``;
 - menulis ``front_matter.md``.
 
 TOC dan daftar gambar/tabel **tidak** ditulis di sini; keduanya milik stage
@@ -23,6 +23,7 @@ from typing import Any, ClassVar
 
 from ..config import Format
 from ..errors import DocgenError
+from ..markdown.fences import masked_lines
 from ..markdown.headings import (
     finalize_markdown_headings,
     parse_heading,
@@ -80,8 +81,8 @@ def section_break(format: Format) -> str:
     )
 
 
-def _mark_appendix_unnumbered(markdown: str) -> str:
-    """Tandai Heading 1 ``Lampiran`` dan turunannya sebagai unnumbered.
+def _prepare_markdown(markdown: str, format: Format) -> str:
+    """Ganti section break dan tandai Lampiran hanya di luar fenced code block.
 
     ``# Lampiran`` adalah back matter yang mengikuti
     ``structure.back_matter.appendices``. Marker ``{-}``/``.unnumbered``
@@ -89,6 +90,11 @@ def _mark_appendix_unnumbered(markdown: str) -> str:
     Lampiran; DOCX kemudian memasang override ``numId=0`` sehingga Lampiran
     tidak mendapat label ``BAB``. Heading 2/3 di bawah Lampiran juga tidak
     boleh mewarisi numbering subbab bab terakhir.
+
+    Baris di dalam blok kode adalah isi literal dan tidak pernah menjadi
+    heading maupun marker section break. Deteksi memakai :func:`masked_lines`
+    bersama sehingga fence di blockquote/list, indentasi tab, fence bersarang,
+    dan indented code block mengikuti aturan yang sama di seluruh pipeline.
     """
 
     def with_marker(parsed: Any, line: str) -> str:
@@ -104,8 +110,19 @@ def _mark_appendix_unnumbered(markdown: str) -> str:
 
     lines: list[str] = []
     in_appendix = False
-    for line in markdown.splitlines(keepends=True):
+    source_lines = markdown.splitlines(keepends=True)
+    for line, masked_line in zip(source_lines, masked_lines(markdown), strict=True):
         content = line.rstrip("\r\n")
+        ending = line[len(content) :]
+
+        if not masked_line.strip():
+            lines.append(line)
+            continue
+
+        if _SECTION_BREAK_RE.fullmatch(content) is not None:
+            lines.append(f"{section_break(format)}{ending}")
+            continue
+
         parsed = parse_heading(content)
         if parsed is None or not parsed.text:
             lines.append(line)
@@ -131,14 +148,13 @@ def render_front_matter(
     """Ganti marker section break dan siapkan heading body untuk Pandoc.
 
     ``markdown`` adalah isi ``document.md`` setelah front matter YAML,
-    termasuk front matter Markdown dan body. Setiap baris yang hanya berisi
-    ``<!-- section-break -->`` diganti dengan raw OpenXML dari
-    :func:`section_break`. Heading H1 bernomor tetap di-uppercase dan Lampiran
-    tetap unnumbered seperti sebelum fase 3b.
+    termasuk front matter Markdown dan body. Setiap baris di luar fenced code
+    block yang hanya berisi ``<!-- section-break -->`` diganti dengan raw
+    OpenXML dari :func:`section_break`. Heading H1 bernomor tetap di-uppercase
+    dan Lampiran tetap unnumbered; isi fenced code block tidak diubah.
     """
 
-    prepared = _mark_appendix_unnumbered(markdown)
-    prepared = _SECTION_BREAK_RE.sub(lambda _match: section_break(format), prepared)
+    prepared = _prepare_markdown(markdown, format)
     return finalize_markdown_headings(prepared, body=numbering_body)
 
 

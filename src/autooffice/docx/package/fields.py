@@ -15,6 +15,7 @@ halaman tidak memakainya.
 Referensi: https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing?view=openxml-3.0.1
 """
 
+import hashlib
 import re
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
@@ -125,6 +126,14 @@ class Field:
 
 
 @dataclass(frozen=True, slots=True)
+class FieldScan:
+    """Hasil pemindaian field toleran beserta jumlah field malformed."""
+
+    fields: tuple[Field, ...]
+    malformed: int = 0
+
+
+@dataclass(frozen=True, slots=True)
 class FieldPosition:
     """Posisi penulisan field kompleks.
 
@@ -149,6 +158,7 @@ class _Builder:
     instruction: list[str] = dataclass_field(default_factory=list)
     separate: etree._Element | None = None
     nested: list[Field] = dataclass_field(default_factory=list)
+    invalid: bool = False
 
 
 def _nearest_paragraph(element: etree._Element) -> etree._Element:
@@ -254,6 +264,101 @@ def field_name(instruction: str) -> str | None:
 
     match = FIELD_NAME_RE.match(instruction)
     return match.group(1).upper() if match else None
+
+
+def is_list_toc_instruction(instruction: str) -> bool:
+    r"""True bila instruksi ``TOC`` memakai switch ``\c`` (daftar tabel/gambar).
+
+    Switch di dalam tanda kutip, misalnya caption ``"Tabel \c"``, bukan
+    switch. Bentuk tanpa spasi seperti ``\c"Tabel"`` tetap dikenali.
+    """
+
+    return any(name == "c" for name, _value in _iter_field_switches(instruction))
+
+
+def _read_quoted(text: str, start: int) -> tuple[int, str]:
+    """Baca token kutip Word mulai ``start``; kembalikan indeks akhir dan isi."""
+
+    parts: list[str] = []
+    index = start + 1
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and index + 1 < len(text) and text[index + 1] in ('"', "\\"):
+            parts.append(text[index + 1])
+            index += 2
+            continue
+        if char == '"':
+            return index + 1, "".join(parts)
+        parts.append(char)
+        index += 1
+    return index, "".join(parts)
+
+
+def _iter_field_switches(instruction: str) -> Iterator[tuple[str, str | None]]:
+    """Hasilkan ``(nama, nilai)`` untuk setiap switch field di luar kutipan."""
+
+    text = instruction or ""
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == '"':
+            index, _quoted = _read_quoted(text, index)
+            continue
+        if char != "\\":
+            index += 1
+            continue
+        name_start = index + 1
+        name_end = name_start
+        while name_end < len(text) and text[name_end].isalpha():
+            name_end += 1
+        name = text[name_start:name_end]
+        if not name:
+            index += 1
+            continue
+        value_start = name_end
+        while value_start < len(text) and text[value_start].isspace():
+            value_start += 1
+        value: str | None = None
+        if value_start < len(text) and text[value_start] == '"':
+            next_index, value = _read_quoted(text, value_start)
+        else:
+            next_index = value_start
+            while (
+                next_index < len(text)
+                and not text[next_index].isspace()
+                and text[next_index] != "\\"
+            ):
+                next_index += 1
+            if next_index > value_start:
+                value = text[value_start:next_index]
+        yield name.casefold(), value
+        index = next_index if next_index > index else index + 1
+
+
+def _toc_caption_label(instruction: str) -> str | None:
+    r"""Nilai switch ``\c`` pada instruksi TOC, atau ``None``."""
+
+    for name, value in _iter_field_switches(instruction):
+        if name == "c":
+            return value
+    return None
+
+
+def _normalize_caption(caption: object) -> str:
+    """Validasi caption TOC dan rapatkan spasi pinggir maupun internal."""
+
+    if not isinstance(caption, str):
+        raise FieldError("Caption TOC harus berupa teks")
+    normalized = " ".join(caption.split())
+    if not normalized:
+        raise FieldError("Caption TOC tidak boleh kosong")
+    return normalized
+
+
+def _caption_key(caption: str) -> str:
+    """Kunci perbandingan caption: spasi dirapatkan dan casefold."""
+
+    return " ".join(caption.split()).casefold()
 
 
 def has_field(paragraph: etree._Element) -> bool:
@@ -448,6 +553,81 @@ def _parse_simple_fields(root: etree._Element) -> list[Field]:
             )
         )
     return parsed
+
+
+def _parse_complex_fields_tolerant(root: etree._Element) -> tuple[list[Field], int]:
+    """Parse field kompleks secara toleran; lewati field malformed per field."""
+
+    stack: list[_Builder] = []
+    completed: list[Field] = []
+    malformed = 0
+
+    def promote(builder: _Builder) -> None:
+        for nested in builder.nested:
+            if stack:
+                stack[-1].nested.append(nested)
+            else:
+                completed.append(nested)
+
+    for element in root.iter():
+        marker_kind = field_marker_kind(element)
+        if marker_kind is FieldMarkerKind.INSTRUCTION:
+            if stack:
+                stack[-1].instruction.append(element.text or "")
+            continue
+        if marker_kind is FieldMarkerKind.BEGIN:
+            stack.append(
+                _Builder(
+                    begin=element,
+                    paragraph=_nearest_paragraph(element),
+                )
+            )
+        elif marker_kind is FieldMarkerKind.SEPARATE:
+            if not stack:
+                malformed += 1
+                continue
+            if stack[-1].separate is not None:
+                stack[-1].invalid = True
+                continue
+            stack[-1].separate = element
+        elif marker_kind is FieldMarkerKind.END:
+            if not stack:
+                malformed += 1
+                continue
+            builder = stack.pop()
+            if builder.invalid or builder.separate is None:
+                malformed += 1
+                promote(builder)
+                continue
+            instruction = "".join(builder.instruction)
+            parsed = Field(
+                kind=field_kind(instruction),
+                instruction=instruction,
+                paragraph=builder.paragraph,
+                begin=builder.begin,
+                separate=builder.separate,
+                end=element,
+                nested=tuple(builder.nested),
+            )
+            if stack:
+                stack[-1].nested.append(parsed)
+            else:
+                completed.append(parsed)
+    while stack:
+        builder = stack.pop()
+        malformed += 1
+        promote(builder)
+    return completed, malformed
+
+
+def scan_fields_in_root(root: etree._Element) -> FieldScan:
+    """Pindai field secara toleran; field malformed dilewati dan dihitung."""
+
+    complex_fields, malformed = _parse_complex_fields_tolerant(root)
+    fields = complex_fields + _parse_simple_fields(root)
+    order = {element: index for index, element in enumerate(root.iter())}
+    fields.sort(key=lambda item: order.get(item.begin, 0))
+    return FieldScan(tuple(fields), malformed)
 
 
 def iter_fields_in_root(root: etree._Element) -> tuple[Field, ...]:
@@ -656,12 +836,158 @@ def _remove_element(element: etree._Element) -> None:
         parent.remove(element)
 
 
-def _remove_toc_sdts(root: etree._Element) -> int:
+def _is_toc_gallery_sdt(sdt: etree._Element) -> bool:
+    pr = sdt.find(W + "sdtPr")
+    gallery = pr.find(".//" + qn("w:docPartGallery")) if pr is not None else None
+    return gallery is not None and gallery.get(W + "val") == _TOC_GALLERY
+
+
+def _sdt_instructions(sdt: etree._Element) -> Iterator[str]:
+    for paragraph in sdt.iter(W_P):
+        yield from iter_field_instructions(paragraph)
+
+
+def _sdt_has_list_toc(sdt: etree._Element) -> bool:
+    return any(is_list_toc_instruction(instruction) for instruction in _sdt_instructions(sdt))
+
+
+def _sdt_has_main_toc_instruction(sdt: etree._Element) -> bool:
+    return any(
+        field_kind(instruction) is FieldKind.TOC and not is_list_toc_instruction(instruction)
+        for instruction in _sdt_instructions(sdt)
+    )
+
+
+def _sdt_has_any_field(sdt: etree._Element) -> bool:
+    return any(has_field(paragraph) for paragraph in sdt.iter(W_P))
+
+
+def _sdt_has_extra_content(
+    sdt: etree._Element,
+    title: str,
+    heading_style: str,
+) -> bool:
+    """True bila SDT gallery memuat konten selain judul dan field TOC."""
+
+    content = sdt.find(W_SDT_CONTENT)
+    if content is None:
+        return False
+    for child in content:
+        if child.tag != W_P:
+            return True
+    title_styles = ("TOCHeading", "Heading1", heading_style)
+    for paragraph in content.iter(W_P):
+        if has_field(paragraph):
+            continue
+        text = _normalized_text(paragraph)
+        if not text:
+            continue
+        if text == title and paragraph_style_id(paragraph) in title_styles:
+            continue
+        return True
+    return False
+
+
+def _body_child(element: etree._Element, body: etree._Element) -> etree._Element | None:
+    """Nenek moyang ``element`` yang merupakan child langsung ``body``."""
+
+    node: etree._Element | None = element
+    while node is not None and node.getparent() is not body:
+        node = node.getparent()
+    if node is None or node.getparent() is not body:
+        return None
+    return node
+
+
+def _sdt_list_caption(sdt: etree._Element) -> str | None:
+    """Caption daftar dari SDT gallery TOC, atau ``None``.
+
+    Hanya ``w:sdt`` dengan ``docPartGallery`` = ``Table of Contents`` yang
+    dianggap SDT daftar. Wrapper generik tidak pernah dihapus sebagai SDT
+    daftar; field di dalamnya dibersihkan tanpa membuang isi wrapper.
+    """
+
+    if not _is_toc_gallery_sdt(sdt):
+        return None
+    for instruction in _sdt_instructions(sdt):
+        if not is_list_toc_instruction(instruction):
+            continue
+        label = _toc_caption_label(instruction)
+        if label is not None:
+            return label
+    return None
+
+
+def _list_toc_sdts(root: etree._Element, caption_key: str) -> tuple[etree._Element, ...]:
+    matches: list[etree._Element] = []
+    for sdt in root.iter(W_SDT):
+        label = _sdt_list_caption(sdt)
+        if label is not None and _caption_key(label) == caption_key:
+            matches.append(sdt)
+    return tuple(matches)
+
+
+def _main_toc_fields(root: etree._Element) -> tuple[Field, ...]:
+    return tuple(
+        field
+        for field in scan_fields_in_root(root).fields
+        if field.kind is FieldKind.TOC and not is_list_toc_instruction(field.instruction)
+    )
+
+
+def _list_toc_fields(root: etree._Element, caption_key: str) -> tuple[Field, ...]:
+    """Field daftar dengan caption sama di luar SDT gallery."""
+
+    matches: list[Field] = []
+    for field in scan_fields_in_root(root).fields:
+        if field.kind is not FieldKind.TOC:
+            continue
+        if not is_list_toc_instruction(field.instruction):
+            continue
+        sdt = _nearest_sdt(field.begin)
+        if sdt is not None and _is_toc_gallery_sdt(sdt):
+            continue
+        label = _toc_caption_label(field.instruction)
+        if label is not None and _caption_key(label) == caption_key:
+            matches.append(field)
+    return tuple(matches)
+
+
+def _remove_toc_sdts(
+    root: etree._Element,
+    *,
+    title: str,
+    heading_style: str,
+) -> int:
+    r"""Hapus SDT gallery TOC yang bukan SDT daftar.
+
+    SDT gallery kosong atau hanya berisi judul ikut dihapus. SDT gallery yang
+    memuat field daftar ``\c`` dipertahankan. SDT gallery dengan TOC utama dan
+    konten lain di dalamnya dipertahankan sebagai wrapper; hanya judul dan
+    field TOC yang dibersihkan agar konten lain tidak hilang.
+    """
+
     removed = 0
     for sdt in list(root.iter(W_SDT)):
-        pr = sdt.find(W + "sdtPr")
-        gallery = pr.find(".//" + qn("w:docPartGallery")) if pr is not None else None
-        if gallery is None or gallery.get(W + "val") != _TOC_GALLERY:
+        if not _is_toc_gallery_sdt(sdt):
+            continue
+        if _sdt_has_list_toc(sdt):
+            continue
+        if _sdt_has_main_toc_instruction(sdt) and _sdt_has_extra_content(sdt, title, heading_style):
+            continue
+        _remove_element(sdt)
+        removed += 1
+    return removed
+
+
+def _remove_empty_gallery_toc_sdts(root: etree._Element) -> int:
+    """Hapus SDT gallery TOC tanpa field apa pun (kosong atau judul saja)."""
+
+    removed = 0
+    for sdt in list(root.iter(W_SDT)):
+        if not _is_toc_gallery_sdt(sdt):
+            continue
+        if _sdt_has_any_field(sdt):
             continue
         _remove_element(sdt)
         removed += 1
@@ -669,7 +995,11 @@ def _remove_toc_sdts(root: etree._Element) -> int:
 
 
 def _remove_field(field: Field) -> None:
-    """Hapus elemen field beserta run hasil dan cache-nya dari tree."""
+    """Hapus elemen field beserta run hasil dan cache-nya dari tree.
+
+    Paragraf yang menjadi kosong setelah pembersihan tidak dihapus; pemanggil
+    mengatur struktur blok.
+    """
 
     if field.begin.tag == W_FLDSIMPLE:
         _remove_element(field.begin)
@@ -724,26 +1054,113 @@ def _remove_field(field: Field) -> None:
 
 
 def _remove_toc_fields(root: etree._Element) -> int:
+    r"""Hapus field TOC utama; field daftar ``TOC \c`` selalu dipertahankan.
+
+    Pemindaian toleran: field malformed dilewati satu per satu, field valid
+    lain tetap dibersihkan. Paragraf yang menjadi kosong setelah field
+    dihapus dibiarkan; pemanggil mengatur struktur blok.
+    """
+
     removed = 0
-    for field in iter_fields_in_root(root):
+    for field in scan_fields_in_root(root).fields:
         if field.kind is not FieldKind.TOC:
+            continue
+        if is_list_toc_instruction(field.instruction):
             continue
         _remove_field(field)
         removed += 1
     return removed
 
 
-def _remove_existing_toc(root: etree._Element, title: str) -> None:
-    _remove_toc_sdts(root)
+def _main_toc_title_targets(
+    root: etree._Element,
+    title: str,
+    heading_style: str,
+) -> tuple[etree._Element, ...]:
+    """Paragraf judul di host TOC lama atau tepat sebelum host.
+
+    Judul yang dipisahkan paragraf kosong dari host dianggap bukan bagian TOC
+    dan tidak dihapus.
+    """
+
+    title_styles = ("TOCHeading", "Heading1", heading_style)
+    targets: list[etree._Element] = []
+    for field in _main_toc_fields(root):
+        host = _body_child(field.begin, root)
+        if host is None:
+            continue
+        elements = list(host.iter())
+        field_order = next(
+            (index for index, element in enumerate(elements) if element is field.paragraph),
+            None,
+        )
+        if field_order is None:
+            continue
+        for paragraph in host.iter(W_P):
+            paragraph_order = next(
+                (index for index, element in enumerate(elements) if element is paragraph),
+                None,
+            )
+            if paragraph_order is None or paragraph_order >= field_order:
+                continue
+            if _normalized_text(paragraph) != title:
+                continue
+            if paragraph_style_id(paragraph) not in title_styles:
+                continue
+            if paragraph not in targets:
+                targets.append(paragraph)
+        previous = host.getprevious()
+        if (
+            previous is not None
+            and previous.tag == W_P
+            and _normalized_text(previous) == title
+            and paragraph_style_id(previous) in title_styles
+            and previous not in targets
+        ):
+            targets.append(previous)
+    return tuple(targets)
+
+
+def _remove_existing_toc(
+    root: etree._Element,
+    title: str,
+    heading_style: str = "TOCHeading",
+) -> None:
+    title_targets = _main_toc_title_targets(root, title, heading_style)
+    _remove_toc_sdts(root, title=title, heading_style=heading_style)
     _remove_toc_fields(root)
-    for paragraph in list(root.iter(W_P)):
-        if _normalized_text(paragraph) != title:
+    for paragraph in title_targets:
+        if paragraph.getparent() is not None:
+            _remove_element(paragraph)
+
+
+def _toc_sdt_id(title: str, switches: Sequence[str]) -> int:
+    """ID SDT deterministik dari judul dan switch TOC."""
+
+    seed = "\x1f".join((title, *switches)).encode("utf-8")
+    digest = hashlib.sha256(seed).digest()
+    return 0x70000000 | (int.from_bytes(digest[:4], "big") & 0x00FFFFFF)
+
+
+def _unique_sdt_id(root: etree._Element, candidate: int) -> int:
+    """Naikkan ``candidate`` sampai tidak bentrok dengan ID SDT lain."""
+
+    used: set[int] = set()
+    for sdt in root.iter(W_SDT):
+        pr = sdt.find(W + "sdtPr")
+        identifier = pr.find(qn("w:id")) if pr is not None else None
+        if identifier is None:
             continue
-        if paragraph_style_id(paragraph) not in ("TOCHeading", "Heading1"):
+        try:
+            used.add(int(identifier.get(W + "val") or ""))
+        except ValueError:
             continue
-        if _nearest_sdt(paragraph) is not None:
-            continue
-        _remove_element(paragraph)
+    value = candidate
+    while value in used:
+        value += 1
+        if value > 0x7FFFFFFF:
+            value = 0x70000000
+    return value
 
 
 def _sdt_toc(
@@ -752,14 +1169,20 @@ def _sdt_toc(
     *,
     gap_after_title: bool,
     page_break_before: bool,
+    heading_style: str = "TOCHeading",
+    sdt_id: int,
 ) -> tuple[etree._Element, Field]:
     """Bangun ``w:sdt`` TOC berisi paragraf judul dan field TOC.
 
     ``gap_after_title`` menyisipkan satu paragraf kosong kanonis di dalam
     ``w:sdtContent`` tepat setelah paragraf judul. ``page_break_before``
     menambahkan ``w:pageBreakBefore`` pada paragraf judul agar daftar dimulai
-    di halaman baru. Mengembalikan elemen ``sdt`` dan ``Field`` yang disisipkan
-    agar pemanggil dapat memberi ID atau memverifikasinya.
+    di halaman baru; ini satu-satunya direct formatting judul dan merupakan
+    pengecualian layout yang eksplisit. ``heading_style`` menentukan
+    ``w:pStyle`` paragraf judul; tampilan lain sepenuhnya berasal dari style
+    itu. ``sdt_id`` menjadi ``w:id`` unik SDT.
+    Mengembalikan elemen ``sdt`` dan ``Field`` yang disisipkan agar pemanggil
+    dapat memberi ID atau memverifikasinya.
     """
 
     sdt = etree.Element(W_SDT)
@@ -770,7 +1193,7 @@ def _sdt_toc(
     bold_cs = etree.SubElement(rpr, qn("w:bCs"))
     bold_cs.set(W + "val", "0")
     identifier = etree.SubElement(sdt_pr, qn("w:id"))
-    identifier.set(W + "val", "1180696141")
+    identifier.set(W + "val", str(sdt_id))
     doc_part = etree.SubElement(sdt_pr, qn("w:docPartObj"))
     gallery = etree.SubElement(doc_part, qn("w:docPartGallery"))
     gallery.set(W + "val", _TOC_GALLERY)
@@ -782,26 +1205,13 @@ def _sdt_toc(
 
     content = etree.SubElement(sdt, W_SDT_CONTENT)
 
-    title_paragraph = _new_paragraph("TOCHeading")
+    title_paragraph = _new_paragraph(heading_style)
     title_ppr = title_paragraph.find(W + "pPr")
     assert title_ppr is not None
     if page_break_before:
-        # Urutan child w:pPr: pStyle, pageBreakBefore, ..., jc, outlineLvl.
         index = 1 if title_ppr.find(W_PSTYLE) is not None else 0
         title_ppr.insert(index, etree.Element(qn("w:pageBreakBefore")))
-    jc = etree.SubElement(title_ppr, qn("w:jc"))
-    jc.set(W + "val", "center")
-    outline = etree.SubElement(title_ppr, qn("w:outlineLvl"))
-    outline.set(W + "val", "9")
-    title_rpr = etree.Element(qn("w:rPr"))
-    etree.SubElement(title_rpr, qn("w:b"))
-    sz = etree.SubElement(title_rpr, qn("w:sz"))
-    sz.set(W + "val", "24")
-    sz_cs = etree.SubElement(title_rpr, qn("w:szCs"))
-    sz_cs.set(W + "val", "24")
-    title_run = make_run(title_paragraph, rpr=title_rpr)
-    title_text = etree.SubElement(title_run, W_T)
-    title_text.text = title
+    make_run(title_paragraph, text=title)
     content.append(title_paragraph)
     if gap_after_title:
         # Satu paragraf kosong fisik agar jarak judul ke entri sama dengan
@@ -883,6 +1293,16 @@ def _remove_blank_breaks_after(body: etree._Element, sdt: etree._Element) -> int
     return removed
 
 
+def _ensure_toc_heading_style(package: object, style_id: str) -> None:
+    from .styles import StyleError
+    from .styles import verify_toc_heading_style as validate
+
+    try:
+        validate(package, style_id=style_id)
+    except StyleError as exc:
+        raise FieldError(str(exc), code="TOC-STYLE", key=style_id) from exc
+
+
 def insert_toc(
     package: DocumentPackage,
     *,
@@ -893,63 +1313,111 @@ def insert_toc(
     keep_existing: bool = False,
     gap_after_title: bool = True,
     page_break_before: bool = False,
+    heading_style: str = "TOCHeading",
 ) -> Field:
     r"""Tulis field TOC native di dalam ``w:sdt``.
 
-    Secara default field TOC lama diganti, bukan ditambah. Bila
-    ``keep_existing`` benar, TOC lama dipertahankan dan field baru tetap
-    disisipkan; pemanggil bertanggung jawab memilih posisi ``before`` agar
-    tidak ada duplikat yang tidak disengaja. Bila ``before`` adalah bagian TOC
-    lama yang ikut dihapus, field baru diletakkan pada posisi anchor itu
-    (sebelum sibling berikutnya) alih-alih membuang anchor lebih dulu.
-    ``caption`` mengubah instruksi
-    menjadi ``TOC \c "..."`` untuk daftar gambar/tabel. Bila ``before``
-    tidak diberikan, TOC diletakkan sebelum Heading1 bernomor pertama,
-    atau di akhir body sebelum ``w:sectPr``.
+    Secara default field TOC utama lama diganti, bukan ditambah; daftar
+    tabel/gambar ber-switch ``\c`` tidak ikut dihapus. Bila ``keep_existing``
+    benar, TOC lama juga dipertahankan dan field baru tetap disisipkan;
+    pemanggil bertanggung jawab memilih posisi ``before`` agar tidak ada
+    duplikat yang tidak disengaja. Bila ``before`` adalah bagian TOC lama yang
+    ikut dihapus, field baru diletakkan pada posisi anchor itu (sebelum sibling
+    berikutnya) alih-alih membuang anchor lebih dulu.
+    ``caption`` mengubah instruksi menjadi ``TOC \c "..."`` untuk daftar
+    gambar/tabel. Caption dinormalisasi (spasi pinggir/internal dirapatkan),
+    dibandingkan tanpa memandang huruf besar-kecil, dan backslash di-escape.
+    Field daftar lama dengan caption yang sama diganti pada posisinya; SDT
+    gallery daftar dihapus sebagai satu blok, sedangkan field daftar di wrapper
+    non-gallery atau paragraf biasa hanya rentang field-nya yang dihapus agar
+    isi lain tetap utuh. ``heading_style`` menentukan style paragraf judul dan
+    default-nya ``TOCHeading``. Bila ``before`` tidak diberikan, TOC diletakkan
+    sebelum Heading1 bernomor pertama, atau di akhir body sebelum ``w:sectPr``.
 
     ``gap_after_title`` (default benar) menambahkan satu paragraf kosong
     kanonis TNR 12 pt line 360 di dalam ``w:sdtContent`` tepat setelah
     paragraf judul, sehingga jarak judul ke entri sama dengan jarak setelah
     Heading1 bab. ``page_break_before`` menambahkan ``w:pageBreakBefore`` pada
-    paragraf judul agar daftar dimulai di halaman baru; tidak ada paragraf
-    page-break tambahan setelah ``w:sdt``.
+    paragraf judul agar daftar dimulai di halaman baru; ini satu-satunya direct
+    formatting judul dan merupakan pengecualian layout yang eksplisit. Tidak
+    ada paragraf page-break tambahan setelah ``w:sdt``.
     """
 
     if not isinstance(title, str) or not title.strip():
         raise FieldError("Judul TOC tidak boleh kosong")
+    if not isinstance(heading_style, str) or not heading_style.strip():
+        raise FieldError("Style judul TOC tidak boleh kosong")
     low, high = levels
     if not (1 <= low <= high <= 9):
         raise FieldError("levels TOC harus 1 <= low <= high <= 9")
-    if caption is not None and not caption.strip():
-        raise FieldError("Caption TOC tidak boleh kosong")
+    normalized_caption: str | None = None
+    caption_key: str | None = None
+    if caption is not None:
+        normalized_caption = _normalize_caption(caption)
+        caption_key = _caption_key(normalized_caption)
 
     body = _body(package)
+    _ensure_toc_heading_style(package, heading_style.strip())
     anchor_index: int | None = None
     anchor_previous: etree._Element | None = None
     anchor_next: etree._Element | None = None
+    main_host: etree._Element | None = None
+    main_host_next: etree._Element | None = None
+    list_host: etree._Element | None = None
+    list_host_next: etree._Element | None = None
+    list_toc_matches: tuple[etree._Element, ...] = ()
+    list_field_matches: tuple[Field, ...] = ()
+    if not keep_existing and normalized_caption is not None:
+        assert caption_key is not None
+        list_toc_matches = _list_toc_sdts(body, caption_key)
+        list_field_matches = _list_toc_fields(body, caption_key)
+        if list_toc_matches:
+            list_host = _body_child(list_toc_matches[0], body)
+        elif list_field_matches:
+            list_host = _body_child(list_field_matches[0].begin, body)
+        if list_host is not None:
+            list_host_next = list_host.getnext()
+
     if before is not None:
         if before.getparent() is not body:
             raise FieldError("Target penyisipan TOC bukan child langsung w:body")
         anchor_index = body.index(before)
         anchor_previous = before.getprevious()
         anchor_next = before.getnext()
+    elif not keep_existing and normalized_caption is None:
+        main_fields = _main_toc_fields(body)
+        if main_fields:
+            main_host = _body_child(main_fields[0].begin, body)
+            if main_host is not None:
+                main_host_next = main_host.getnext()
 
     if not keep_existing:
-        _remove_existing_toc(body, title.strip())
+        if normalized_caption is None:
+            _remove_existing_toc(body, title.strip(), heading_style.strip())
+        else:
+            for existing in list_toc_matches:
+                _remove_element(existing)
+            for field in list_field_matches:
+                _remove_field(field)
+            _remove_empty_gallery_toc_sdts(body)
 
-    if caption is None:
+    if normalized_caption is None:
         switches: tuple[str, ...] = ("TOC", f'\\o "{low}-{high}"', "\\h", "\\z", "\\u")
     else:
-        escaped = caption.replace('"', '\\"')
+        escaped = normalized_caption.replace("\\", "\\\\").replace('"', '\\"')
         switches = ("TOC", f'\\c "{escaped}"', "\\h", "\\z")
 
+    sdt_id = _unique_sdt_id(body, _toc_sdt_id(title.strip(), switches))
     sdt, field = _sdt_toc(
         title.strip(),
         switches,
         gap_after_title=gap_after_title,
         page_break_before=page_break_before,
+        heading_style=heading_style.strip(),
+        sdt_id=sdt_id,
     )
 
+    inserted = False
     if before is not None:
         if before.getparent() is body:
             _insert_before(body, before, sdt)
@@ -961,7 +1429,22 @@ def insert_toc(
             body.insert(body.index(anchor_previous) + 1, sdt)
         else:
             body.insert(min(anchor_index or 0, len(body)), sdt)
-    else:
+        inserted = True
+    elif main_host is not None:
+        if main_host.getparent() is body:
+            body.insert(body.index(main_host), sdt)
+            inserted = True
+        elif main_host_next is not None and main_host_next.getparent() is body:
+            body.insert(body.index(main_host_next), sdt)
+            inserted = True
+    elif list_host is not None:
+        if list_host_next is not None and list_host_next.getparent() is body:
+            body.insert(body.index(list_host_next), sdt)
+            inserted = True
+        elif list_host.getparent() is body:
+            body.insert(body.index(list_host) + 1, sdt)
+            inserted = True
+    if not inserted:
         target = _first_body_chapter(body)
         if target is not None:
             anchor = _section_break_before(target)
@@ -1043,6 +1526,7 @@ __all__ = [
     "FieldKind",
     "FieldMarkerKind",
     "FieldPosition",
+    "FieldScan",
     "ensure_no_blank_page_after_toc",
     "field_has_result",
     "field_instruction",
@@ -1059,6 +1543,7 @@ __all__ = [
     "insert_toc",
     "is_bold_exempt",
     "is_field_run",
+    "is_list_toc_instruction",
     "iter_field_instructions",
     "iter_field_markers",
     "iter_field_runs",
@@ -1066,4 +1551,5 @@ __all__ = [
     "iter_fields_in_paragraph",
     "iter_fields_in_part",
     "iter_fields_in_root",
+    "scan_fields_in_root",
 ]

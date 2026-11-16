@@ -168,6 +168,122 @@ def test_missing_marker_is_left_untouched() -> None:
     assert output.strip() == "teks tanpa marker"
 
 
+@pytest.mark.parametrize(
+    ("fence", "info"),
+    [
+        ("```", ""),
+        ("```", "markdown"),
+        ("~~~", "{.plantuml}"),
+    ],
+)
+def test_fenced_block_keeps_section_break_marker_literal(fence: str, info: str) -> None:
+    body = f"{fence}{info}\n{SECTION_BREAK_MARKER}\n{fence}\n"
+
+    output = _render(body=body)
+
+    assert output.count(SECTION_BREAK_MARKER) == 1
+    assert "<w:sectPr>" not in output
+
+
+def test_fenced_block_keeps_appendix_heading_literal() -> None:
+    body = "```markdown\n# Lampiran\n\n## Berkas\n```\n"
+
+    output = _render(body=body)
+
+    assert "# Lampiran\n" in output
+    assert "## Berkas" in output
+    assert "{-}" not in output
+    assert "LAMPIRAN" not in output
+
+
+def test_nested_fence_with_longer_backticks_keeps_content_literal() -> None:
+    body = f"````markdown\n```\n{SECTION_BREAK_MARKER}\n# Lampiran\n```\n````\n"
+
+    output = _render(body=body)
+
+    assert output.count(SECTION_BREAK_MARKER) == 1
+    assert "# Lampiran\n" in output
+    assert "{-}" not in output
+    assert "<w:sectPr>" not in output
+
+
+def test_marker_outside_fence_is_still_replaced() -> None:
+    body = f"```markdown\n{SECTION_BREAK_MARKER}\n```\n\n{SECTION_BREAK_MARKER}\n"
+
+    output = _render(body=body)
+
+    assert output.count(SECTION_BREAK_MARKER) == 1
+    assert output.count("<w:sectPr>") == 1
+
+
+@pytest.mark.parametrize("indent", [" ", "   "])
+def test_space_indented_fence_keeps_content_literal(indent: str) -> None:
+    body = f"{indent}```markdown\n{SECTION_BREAK_MARKER}\n# Lampiran\n{indent}```\n"
+
+    output = _render(body=body)
+
+    assert output.count(SECTION_BREAK_MARKER) == 1
+    assert "# Lampiran\n" in output
+    assert "{-}" not in output
+    assert "<w:sectPr>" not in output
+
+
+@pytest.mark.parametrize("indent", ["    ", "\t"])
+def test_four_space_or_tab_top_level_opener_is_not_fence(indent: str) -> None:
+    body = f"{indent}```markdown\n{SECTION_BREAK_MARKER}\n# Lampiran\n{indent}```\n"
+
+    output = _render(body=body)
+
+    assert SECTION_BREAK_MARKER not in output
+    assert "<w:sectPr>" in output
+    assert "# Lampiran {-}" in output
+
+
+def test_unclosed_fence_keeps_rest_literal() -> None:
+    body = f"```markdown\n{SECTION_BREAK_MARKER}\n# Lampiran\n"
+
+    output = _render(body=body)
+
+    assert output.count(SECTION_BREAK_MARKER) == 1
+    assert "# Lampiran\n" in output
+    assert "{-}" not in output
+    assert "<w:sectPr>" not in output
+
+
+@pytest.mark.parametrize("closing", ["```   ", "```\t"])
+def test_closing_fence_with_trailing_whitespace(closing: str) -> None:
+    body = f"```markdown\n{SECTION_BREAK_MARKER}\n{closing}\n\n{SECTION_BREAK_MARKER}\n"
+
+    output = _render(body=body)
+
+    assert output.count(SECTION_BREAK_MARKER) == 1
+    assert output.count("<w:sectPr>") == 1
+
+
+def test_marker_and_appendix_with_crlf() -> None:
+    body = f"Sebelum\r\n{SECTION_BREAK_MARKER}\r\n# Lampiran\r\n\r\n## Berkas\r\n"
+
+    output = _render(body=body)
+
+    assert SECTION_BREAK_MARKER not in output
+    assert "<w:sectPr>" in output
+    assert "# Lampiran {-}\r\n" in output
+    assert "## Berkas {-}\r\n" in output
+
+
+@pytest.mark.parametrize(
+    "heading",
+    ["# Lampiran {-}", "# Lampiran {.unnumbered}"],
+)
+def test_appendix_already_unnumbered_is_not_duplicated(heading: str) -> None:
+    body = f"{heading}\n\n## Berkas\n"
+
+    output = _render(body=body)
+
+    assert f"{heading}\n" in output
+    assert "# LAMPIRAN" not in output
+
+
 def test_cover_markdown_is_not_rendered_from_metadata() -> None:
     output = _render(body='::: {custom-style="CoverTitle"}\nJUDUL MANUAL\n:::\n')
 

@@ -134,7 +134,28 @@ def test_append_text_run_preserves_tabs_and_edge_spaces_per_segment() -> None:
     assert [child.tag for child in run] == [W_T, W_TAB, W_T, W_TAB]
     nodes = run.findall(W_T)
     assert [node.text for node in nodes] == ["a", " b"]
-    assert all(node.get(XML_SPACE) == "preserve" for node in nodes)
+    assert [node.get(XML_SPACE) for node in nodes] == [None, "preserve"]
+
+
+def test_append_text_run_xml_space_only_for_edge_spaces() -> None:
+    paragraph = _paragraph()
+
+    inner = append_text_run(paragraph, "teks biasa")
+    leading = append_text_run(paragraph, " awal")
+    trailing = append_text_run(paragraph, "akhir ")
+
+    assert inner.find(W_T).get(XML_SPACE) is None
+    assert leading.find(W_T).get(XML_SPACE) == "preserve"
+    assert trailing.find(W_T).get(XML_SPACE) == "preserve"
+
+
+def test_append_text_run_matches_build_run_for_plain_text() -> None:
+    paragraph = _paragraph()
+
+    appended = append_text_run(paragraph, "teks")
+    built = build_run(text="teks")
+
+    assert etree.tostring(appended) == etree.tostring(built)
 
 
 def test_append_text_run_empty_segments_produce_no_t() -> None:

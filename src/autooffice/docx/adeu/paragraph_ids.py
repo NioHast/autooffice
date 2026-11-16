@@ -26,6 +26,7 @@ from ..markdown.blocks import (
 from ..package import DOCUMENT_PART
 from ..package import bookmarks as bookmark_mod
 from ..package.fields import FieldMarkerKind, field_marker_kind, field_name, iter_field_markers
+from ..package.layout import has_deleted_ancestor
 from ..package.names import W_INSTR, W_P, W_PPR, W_SECTPR
 from ..package.package import DocumentPackage
 from ..package.paragraphs import ParagraphError, document_body, heading_level, paragraph_text
@@ -220,7 +221,8 @@ def analyze_manifest(
             kind = "toc"
         text = paragraph_text(paragraph)
         level = heading_level(paragraph)
-        if kind == "heading" and level is not None:
+        deleted = has_deleted_ancestor(paragraph)
+        if kind == "heading" and level is not None and not deleted:
             for existing in list(heading_state):
                 if existing >= level:
                     del heading_state[existing]

@@ -7,6 +7,7 @@ package induk ``terms`` agar arah dependensi tetap satu arah.
 """
 
 import copy
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from .model import (
     direct_style_id,
     iter_ignored_markers,
     iter_markers,
+    marker_review_text,
     match_terms,
     styled_spans,
     unique_terms,
@@ -237,8 +239,14 @@ def apply_terms(
     glossary: Glossary,
     *,
     review_path: Path | None = None,
+    detect_styles: Sequence[str] | None = None,
 ) -> TermsReport:
-    """Terapkan ``IstilahAsing``/``IstilahReview`` ke package target."""
+    """Terapkan ``IstilahAsing``/``IstilahReview`` ke package target.
+
+    Paragraf bergaya blok kode dan run bergaya karakter kode dilewati; teks
+    contoh di dalam kode tidak diubah, tidak di-review, dan tidak dihapus
+    penandanya.
+    """
 
     styles_changed = ensure_styles(package)
     review_terms: list[str] = []
@@ -247,14 +255,16 @@ def apply_terms(
     skipped_bibliography = 0
     document_changed = False
 
-    for number, (paragraph, relations, skipped) in enumerate(
-        _iter_all_paragraphs(package),
+    for number, (paragraph, relations, skipped, code) in enumerate(
+        _iter_all_paragraphs(package, detect_styles=detect_styles),
         start=1,
     ):
         if skipped:
             skipped_bibliography += 1
             continue
-        model = build_paragraph_model(paragraph, relations)
+        if code:
+            continue
+        model = build_paragraph_model(paragraph, relations, detect_styles=detect_styles)
         if not model.text and not model.ignored_texts:
             continue
 
@@ -273,7 +283,7 @@ def apply_terms(
             delete_ranges.append((marker.start, marker.content_start))
             delete_ranges.append((marker.content_end, marker.end))
             review_ranges.append((marker.content_start, marker.content_end))
-            review_terms.append(marker.content)
+            review_terms.append(marker_review_text(model, marker))
 
         actions = [DEFAULT_ACTION] * len(model.text)
 

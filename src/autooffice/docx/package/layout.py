@@ -23,6 +23,7 @@ from lxml import etree
 from . import DocxError, fields, paragraphs, runs
 from .names import (
     W_DEL,
+    W_DRAWING,
     W_MOVE_TO,
     W_MOVEFROM,
     W_P,
@@ -31,6 +32,7 @@ from .names import (
     W_SDT,
     W_SECTPR,
     W_TBL,
+    W_TC,
     W_VAL,
     normalize_style_id,
 )
@@ -62,6 +64,7 @@ __all__ = [
     "document_root",
     "ensure_ppr",
     "ensure_rpr",
+    "exempt_from_bold_strip",
     "get_or_add",
     "has_bold_field",
     "has_deleted_ancestor",
@@ -79,6 +82,7 @@ __all__ = [
     "normalize_layout",
     "normalize_paragraph",
     "preserve_tabs",
+    "preserves_layout",
     "read_part",
     "set_document_root",
     "strip_bold_from_run",
@@ -122,8 +126,10 @@ class LayoutSpec:
             raise LayoutError("line spacing pengali harus lebih dari 0")
         if self.space_before < 0 or self.space_after < 0:
             raise LayoutError("spacing before/after tidak boleh negatif")
-        if self.alignment not in {"left", "right", "center", "both", "justify"}:
+        alignment = "both" if self.alignment == "justify" else self.alignment
+        if alignment not in {"left", "right", "center", "both"}:
             raise LayoutError(f"alignment tidak dikenal: {self.alignment!r}")
+        object.__setattr__(self, "alignment", alignment)
 
     @property
     def effective_line_spacing_twips(self) -> int:
@@ -175,6 +181,12 @@ ABSTRACT_BOLD_STRIP_STYLES = frozenset({"abstractbody", "abstractbodyen"})
 FIGURE_STYLES = frozenset({"figure", "captionedfigure", "figurecaption"})
 CUSTOM_HEADING_STYLES = frozenset({"chaptertitle"})
 CHAPTER_HEADING_STYLES = frozenset({"heading1", "chaptertitle"})
+PRESERVE_LAYOUT_STYLES = frozenset(
+    {
+        "blocktext",
+        "compact",
+    }
+)
 TOC_STYLE_RE = re.compile(r"^toc[1-9]$|^tocheading$")
 HEADING_STYLE_RE = re.compile(r"^heading([1-9])$")
 COVER_PREFIX = "cover"
@@ -275,8 +287,8 @@ def strip_paragraph_bold(
 # ---------------------------------------------------------------------------
 
 
-def is_exempt_style(style_id: str | None) -> bool:
-    """True untuk style yang tidak boleh dinormalisasi."""
+def _fixed_layout_style(style_id: str | None) -> bool:
+    """True untuk style yang layout-nya diatur di luar normalisasi body."""
 
     normalized = normalize_style_id(style_id)
     if not normalized:
@@ -294,17 +306,66 @@ def is_exempt_style(style_id: str | None) -> bool:
     return TOC_STYLE_RE.fullmatch(normalized) is not None
 
 
+is_exempt_style = _fixed_layout_style
+
+
+def preserves_layout(style_id: str | None) -> bool:
+    """True bila normalisasi tidak boleh menulis spacing/jc pada style ini."""
+
+    normalized = normalize_style_id(style_id)
+    if not normalized:
+        return False
+    return normalized in PRESERVE_LAYOUT_STYLES or _fixed_layout_style(style_id)
+
+
+def _in_table_cell(paragraph: etree._Element) -> bool:
+    """True bila paragraf berada di dalam sel tabel ``w:tc``."""
+
+    return any(ancestor.tag == W_TC for ancestor in paragraph.iterancestors())
+
+
+def _preserves_paragraph_layout(
+    paragraph: etree._Element,
+    style_id: str | None = None,
+) -> bool:
+    """True bila layout paragraf ini harus dipertahankan.
+
+    ``Compact`` dipakai untuk sel tabel dan butir list. Hanya sel tabel yang
+    mempertahankan layout Compact; butir list mengikuti normalisasi body.
+    """
+
+    if style_id is None:
+        style_id = paragraphs.paragraph_style_id(paragraph)
+    if not preserves_layout(style_id):
+        return False
+    if normalize_style_id(style_id) != "compact":
+        return True
+    return _in_table_cell(paragraph)
+
+
 def is_exempt(paragraph: etree._Element) -> bool:
     """True bila paragraf dikecualikan dari normalisasi layout."""
 
-    return is_exempt_style(paragraphs.paragraph_style_id(paragraph)) or fields.has_exempt_field(
-        paragraph
-    )
+    return _preserves_paragraph_layout(paragraph) or fields.has_exempt_field(paragraph)
 
 
 def _cover_bold_to_strip(style_id: str | None) -> bool:
     normalized = normalize_style_id(style_id)
     return normalized.startswith(COVER_PREFIX) and normalized != COVER_TITLE_STYLE
+
+
+def exempt_from_bold_strip(style_id: str | None) -> bool:
+    """True bila bold langsung pada style ini dipertahankan.
+
+    Heading, caption, kode, TOC, dan cover utama mempertahankan bold. Cover
+    selain judul dan body abstrak tetap dibersihkan seperti sebelumnya.
+    """
+
+    if not _fixed_layout_style(style_id):
+        return False
+    if _cover_bold_to_strip(style_id):
+        return False
+    return normalize_style_id(style_id) not in ABSTRACT_BOLD_STRIP_STYLES
 
 
 def is_chapter_heading(value: str | etree._Element | None) -> bool:
@@ -466,6 +527,25 @@ def preserve_tabs(
     insert_ordered(ppr, tabs, PPR_ORDER)
 
 
+def _has_drawing(paragraph: etree._Element) -> bool:
+    """True bila paragraf memuat ``w:drawing`` inline atau anchored."""
+
+    return paragraph.find(f".//{W_DRAWING}") is not None
+
+
+def _preserves_table_alignment(paragraph: etree._Element, current: str) -> bool:
+    """True bila perataan eksplisit ``current`` milik kolom sel tabel.
+
+    Pandoc memetakan ``:---``, ``:---:``, dan ``---:`` menjadi
+    ``left``/``center``/``right`` pada paragraf sel. Semua nilai ``jc``
+    eksplisit dipertahankan; sel tanpa ``jc`` tetap dinormalisasi.
+    """
+
+    if not current:
+        return False
+    return _in_table_cell(paragraph)
+
+
 def normalize_paragraph(
     paragraph: etree._Element,
     spec: LayoutSpec | None = None,
@@ -491,10 +571,16 @@ def normalize_paragraph(
     ):
         spacing.attrib.pop(attribute, None)
 
-    justification = get_or_add(ppr, "w:jc", PPR_ORDER)
-    current = (justification.get(W_VAL) or "").strip().lower()
-    if not (spec.preserve_right_alignment and current == "right"):
-        justification.set(W_VAL, spec.alignment)
+    if not _has_drawing(paragraph):
+        justification = ppr.find(qn("w:jc"))
+        current = (
+            (justification.get(W_VAL) or "").strip().lower() if justification is not None else ""
+        )
+        keep_right = spec.preserve_right_alignment and current == "right"
+        if not (keep_right or _preserves_table_alignment(paragraph, current)):
+            if justification is None:
+                justification = get_or_add(ppr, "w:jc", PPR_ORDER)
+            justification.set(W_VAL, spec.alignment)
 
     preserve_tabs(paragraph, old_ppr)
     after: bytes = etree.tostring(ppr)
@@ -527,12 +613,8 @@ def normalize_layout(
             continue
         style_id = paragraphs.paragraph_style_id(paragraph)
 
-        if is_exempt_style(style_id):
-            normalized_style = normalize_style_id(style_id)
-            bold_to_strip = (
-                _cover_bold_to_strip(style_id) or normalized_style in ABSTRACT_BOLD_STRIP_STYLES
-            )
-            if bold_to_strip and spec.strip_bold:
+        if _preserves_paragraph_layout(paragraph, style_id):
+            if not exempt_from_bold_strip(style_id) and spec.strip_bold:
                 removed = strip_paragraph_bold(paragraph)
                 if removed:
                     bold_paragraphs += 1

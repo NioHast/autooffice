@@ -177,13 +177,16 @@ mengarang hasil field.
 
 Helper tipis di atasnya:
 
-- `insert_seq(package, paragraph=..., label="Tabel")` menulis `SEQ <label>`;
+- `insert_seq(package, paragraph=..., label="Tabel")` menulis
+  `SEQ <label>` untuk field non-caption; caption memakai stage `lists`
+  dengan `SEQ <label> \* ARABIC \r <indeks>`;
 - `insert_pageref(package, paragraph=..., bookmark=...)` menulis
   `PAGEREF <bookmark> \h`;
 - `insert_toc(package, title=..., levels=(1, 3), caption=None,
   before=None, keep_existing=False, gap_after_title=True,
-  page_break_before=False)` menulis field TOC di dalam `w:sdt`;
-  `gap_after_title` menyisipkan paragraf kosong setelah judul dan
+  page_break_before=False, heading_style="TOCHeading")` menulis field TOC
+  di dalam `w:sdt`; `heading_style` menentukan style paragraf judul,
+  `gap_after_title` menyisipkan paragraf kosong setelah judul, dan
   `page_break_before` memulai daftar di halaman baru.
 
 ### Halaman, nomor, dan heading
@@ -236,8 +239,8 @@ Field yang ditulis pipeline:
 | `TOC \o "1-3" \h \z \u` | Daftar isi utama. |
 | `TOC \c "Tabel"` | Daftar tabel. |
 | `TOC \c "Gambar"` | Daftar gambar. |
-| `SEQ Tabel \* ARABIC \s 1` | Nomor caption tabel per bab. |
-| `SEQ Gambar \* ARABIC \s 1` | Nomor caption gambar per bab. |
+| `SEQ Tabel \* ARABIC \r <indeks>` | Nomor caption tabel per bagian. |
+| `SEQ Gambar \* ARABIC \r <indeks>` | Nomor caption gambar per bagian. |
 | `PAGEREF` | Rujukan nomor halaman. |
 | `PAGE` | Nomor halaman di header/footer. |
 | `NUMPAGES` | Jumlah halaman bila diperlukan. |

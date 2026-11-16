@@ -75,8 +75,9 @@ def append_text_run(
 
     ``w:rPr`` ditulis tepat satu kali di awal run bila ``rpr`` diberikan.
     Teks dipecah pada setiap karakter tab; setiap potongan non-kosong menjadi
-    satu ``w:t`` dengan ``xml:space="preserve"``, sedangkan potongan kosong
-    (mis. teks yang diawali atau diakhiri tab) tidak menghasilkan ``w:t``.
+    satu ``w:t``, sedangkan potongan kosong (mis. teks yang diawali atau
+    diakhiri tab) tidak menghasilkan ``w:t``. ``xml:space="preserve"`` hanya
+    ditulis bila potongan punya spasi di tepi, sama seperti :func:`build_run`.
     """
 
     run = make_run(paragraph, rpr=rpr)
@@ -86,8 +87,9 @@ def append_text_run(
         if not part:
             continue
         node = etree.SubElement(run, W_T)
-        node.set(XML_SPACE, "preserve")
         node.text = part
+        if part[:1].isspace() or part[-1:].isspace():
+            node.set(XML_SPACE, "preserve")
     return run
 
 

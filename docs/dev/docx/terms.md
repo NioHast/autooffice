@@ -107,6 +107,10 @@ Perilaku penanda:
 - kurung `{{?` dan `?}}` dihapus dari teks;
 - isi penanda diberi style `IstilahReview`;
 - isi penanda masuk daftar review;
+- paragraf kode dan run inline code dilewati: penanda di dalam kode tidak
+  dihapus, tidak masuk daftar review, dan tidak dianggap pelanggaran;
+- marker yang isinya inline code masuk daftar review sebagai teks isi kode
+  tanpa backtick, mis. ``{{?`request_id`?}}`` menjadi `request_id`;
 - build tidak otomatis gagal hanya karena ada penanda.
 
 Style:
@@ -123,7 +127,8 @@ Style:
 - istilah `italic: yes` harus memakai style `IstilahAsing`;
 - run `IstilahAsing` harus efektif italic dan memakai `en-US`;
 - run `IstilahAsing` harus berisi istilah yang ada di glosarium;
-- penanda yang masih tersisa adalah pelanggaran;
+- penanda yang masih tersisa adalah pelanggaran, kecuali penanda di paragraf
+  kode atau inline code yang memang tidak diproses;
 - formatting italic manual tanpa style dilaporkan sebagai peringatan.
 
 Entri `italic: no` dilewati oleh verifikasi. Pemeriksaan lama yang mewajibkan
@@ -169,6 +174,8 @@ posisi stage.
 ## Batasan
 
 - Glosarium hanya mengatur italic istilah, bukan padanan atau definisi.
+- Paragraf kode dan run inline code dilewati; isinya tidak diberi style dan
+  penanda di dalamnya bukan pelanggaran.
 - Istilah di dalam field atau hyperlink eksternal tidak diubah; penanda di
   sana dilaporkan sebagai peringatan atau pelanggaran.
 - Bibliografi dilewati agar sitasi tidak diubah.

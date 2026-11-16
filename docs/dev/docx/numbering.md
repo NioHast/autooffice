@@ -12,9 +12,11 @@ tidak boleh bernomor dan mengatur tampilan Markdown.
 
 Mekanisme ini ditetapkan oleh
 [ADR 0015](../../decisions/0015-native-heading-numbering.md) (numbering heading
-native Word). Perubahan pada `numbering.xml`, `w:numPr`, atau override
-`numId=0` memerlukan ADR baru. Dokumen ini menjelaskan kontrak teknisnya; ADR
-memuat alasan dan alternatif yang ditolak.
+native Word). Struktur heading di dalam wrapper ditetapkan oleh
+[ADR 0021](../../decisions/0021-table-heading-structure.md). Perubahan pada
+`numbering.xml`, `w:numPr`, atau override `numId=0` memerlukan ADR baru.
+Dokumen ini menjelaskan kontrak teknisnya; ADR memuat alasan dan alternatif
+yang ditolak.
 
 ## `numbering.py`
 
@@ -74,6 +76,16 @@ dan pada output setelah Pandoc (stage `sections`).
 - `apply_heading_numbering` memasang override `w:numPr` `numId=0` pada
   heading tak bernomor, H2/H3 sebelum H1 bernomor, dan H2/H3 di bawah H1
   tak bernomor. Tidak ada run atau teks heading yang dibangun ulang.
+
+Heading di dalam `w:tbl` bukan struktur dokumen: paragraph-nya mendapat
+`numId=0` (bila belum punya `w:numPr` eksplisit) dan `w:outlineLvl w:val="9"`
+agar tidak muncul di TOC atau navigation pane. Wrapper `w:ins`, `w:moveTo`,
+`w:sdt`, dan `w:customXml` tetap transparan; section break dan
+`iter_sections` memakai `body_host` agar indeks tetap menunjuk child langsung
+`w:body`. Boundary `w:sectPr` di dalam wrapper juga dikenali. Heading di dalam
+`w:del`/`w:moveFrom` tidak diproses, dan manifest mengikuti aturan yang sama:
+heading tabel tidak diklasifikasikan sebagai `heading`, sedangkan heading
+terhapus tidak masuk `heading_path`.
 
 Batas `.unnumbered`: atribut `{.unnumbered}`/`{-}` dari Markdown dibuang
 Pandoc, jadi status unnumbered tidak terbawa ke DOCX. Untuk dokumen nyata,

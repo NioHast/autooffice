@@ -11,18 +11,25 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, Twips
 
+from autooffice.docx.config import load_format
 from autooffice.docx.package import DOCUMENT_PART, DocumentPackage
 from autooffice.docx.package.layout import (
+    LayoutError,
+    LayoutSpec,
+    exempt_from_bold_strip,
     has_bold_field,
     is_chapter_heading,
     is_exempt,
+    is_exempt_style,
     iter_body_units,
     normalize_layout,
+    preserves_layout,
 )
 from autooffice.docx.package.numbering import to_roman
 from autooffice.docx.package.paragraphs import heading_level, paragraph_text
 from autooffice.docx.pipeline import BuildOptions, StageName
 from autooffice.docx.stages import blank_lines, equations, normalize, numbering
+from autooffice.docx.stages.style_reference import build_reference_docx
 
 W_BODY = qn("w:body")
 W_P = qn("w:p")
@@ -388,6 +395,418 @@ def test_normalize_spacing_bold_tab_and_exception(layout_docx: Path, tmp_path: P
     assert page.find(f"{W_PPR}/{W_SPACING}").get(W_LINE) == "360"
 
 
+def test_normalize_preserves_explicit_table_column_alignment(tmp_path: Path) -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=4)
+    alignments = (
+        None,
+        WD_ALIGN_PARAGRAPH.LEFT,
+        WD_ALIGN_PARAGRAPH.CENTER,
+        WD_ALIGN_PARAGRAPH.RIGHT,
+    )
+    for index, (cell, alignment) in enumerate(zip(table.rows[0].cells, alignments, strict=True)):
+        cell.text = f"Kolom {index + 1}"
+        cell.paragraphs[0].alignment = alignment
+
+    source_path = tmp_path / "table.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "table-out.docx"))
+
+    expected = ("both", "left", "center", "right")
+    for index, alignment in enumerate(expected, start=1):
+        paragraph = _paragraph_by_text(result, f"Kolom {index}")
+        justification = paragraph.find(f"{W_PPR}/{W_JC}")
+        assert justification is not None
+        assert justification.get(W_VAL) == alignment
+        spacing = paragraph.find(f"{W_PPR}/{W_SPACING}")
+        assert spacing is not None
+        assert spacing.get(W_LINE) == "360"
+
+
+def test_normalize_centers_body_paragraph_outside_table_to_both(tmp_path: Path) -> None:
+    document = Document()
+    paragraph = document.add_paragraph("Paragraf tengah di body.")
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    source_path = tmp_path / "body-center.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "body-center-out.docx"))
+
+    body = _paragraph_by_text(result, "Paragraf tengah di body.")
+    justification = body.find(f"{W_PPR}/{W_JC}")
+    assert justification is not None
+    assert justification.get(W_VAL) == "both"
+
+
+def test_layout_spec_normalizes_justify_alignment_to_both() -> None:
+    spec = LayoutSpec(alignment="justify")
+    assert spec.alignment == "both"
+
+
+def test_layout_spec_rejects_unknown_alignment() -> None:
+    with pytest.raises(LayoutError, match="alignment"):
+        LayoutSpec(alignment="middle")
+
+
+def test_derived_reference_styles_with_custom_layout_are_preserved(tmp_path: Path) -> None:
+    format_spec = load_format("undip-msi")
+    spec = LayoutSpec.from_format(format_spec)
+    derived = tmp_path / "reference.docx"
+    build_reference_docx(Path(format_spec.assets.reference_docx), derived, format_spec)
+    package = DocumentPackage.load(derived)
+    root = package.xml("word/styles.xml")
+    footnote_styles = frozenset({"FootnoteText", "FootnoteBlockText", "FootnoteReference"})
+    inert_styles = footnote_styles | frozenset(
+        {"Abstract", "AbstractTitle", "Author", "Date", "Subtitle", "TableofFigures"}
+    )
+    violations: list[str] = []
+    for style in root.findall(qn("w:style")):
+        if style.get(qn("w:type")) != "paragraph":
+            continue
+        style_id = style.get(qn("w:styleId"))
+        if style_id is None or style_id in inert_styles:
+            continue
+        ppr = style.find(qn("w:pPr"))
+        if ppr is None:
+            continue
+        differs = False
+        spacing = ppr.find(qn("w:spacing"))
+        if spacing is not None:
+            for attribute, expected in (
+                ("w:before", spec.space_before),
+                ("w:after", spec.space_after),
+                ("w:line", spec.effective_line_spacing_twips),
+            ):
+                value = spacing.get(qn(attribute))
+                if value is not None and int(value) != expected:
+                    differs = True
+        justification = ppr.find(qn("w:jc"))
+        if justification is not None:
+            value = justification.get(qn("w:val"))
+            if value is not None and value.casefold() != spec.alignment:
+                differs = True
+        if differs and not preserves_layout(style_id):
+            violations.append(style_id)
+    assert violations == [], f"style dengan layout sendiri belum dipertahankan: {violations}"
+    for style_id in ("Normal", "BodyText", "FirstParagraph"):
+        assert preserves_layout(style_id) is False
+
+    pinned = {
+        "Compact": (True, ("0", "0", None, "0")),
+        "BlockText": (True, ("720", "720", None, "0")),
+        "Bibliography": (False, ("720", None, "720", None)),
+        "Caption": (True, (None, None, None, None)),
+        "BodyText": (False, (None, None, None, "709")),
+        "FirstParagraph": (False, (None, None, None, "709")),
+    }
+    for style_id, (preserved, indent) in pinned.items():
+        assert preserves_layout(style_id) is preserved, style_id
+        style = next(
+            item for item in root.findall(qn("w:style")) if item.get(qn("w:styleId")) == style_id
+        )
+        ppr = style.find(qn("w:pPr"))
+        assert ppr is not None, style_id
+        indentation = ppr.find(qn("w:ind"))
+        actual = tuple(
+            indentation.get(qn(attribute)) if indentation is not None else None
+            for attribute in ("w:left", "w:right", "w:hanging", "w:firstLine")
+        )
+        assert actual == indent, style_id
+    for style_id in ("Abstract", "AbstractTitle", "Author", "Date", "Subtitle", "TableofFigures"):
+        assert preserves_layout(style_id) is False, style_id
+
+
+def test_bold_strip_exemption_is_separate_from_layout_preservation() -> None:
+    assert preserves_layout("Compact") is True
+    assert exempt_from_bold_strip("Compact") is False
+    assert preserves_layout("Caption") is True
+    assert exempt_from_bold_strip("Caption") is True
+    assert preserves_layout("Bibliography") is False
+    assert exempt_from_bold_strip("Bibliography") is False
+    assert is_exempt_style("Caption") is True
+    assert is_exempt_style("Compact") is False
+
+
+def test_normalize_preserves_compact_style_layout(tmp_path: Path) -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    paragraph = table.cell(0, 0).paragraphs[0]
+    _set_style(paragraph, "Compact")
+    paragraph.paragraph_format.space_before = Pt(3)
+    paragraph.paragraph_format.space_after = Pt(3)
+    paragraph.paragraph_format.line_spacing = 1.0
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    paragraph.add_run("Sel tabel rapat")
+
+    source_path = tmp_path / "compact.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "compact-out.docx"))
+
+    compact = _paragraph_by_text(result, "Sel tabel rapat")
+    spacing = compact.find(f"{W_PPR}/{W_SPACING}")
+    assert spacing is not None
+    assert spacing.get(W_BEFORE) == "60"
+    assert spacing.get(W_AFTER) == "60"
+    assert spacing.get(W_LINE) == "240"
+    justification = compact.find(f"{W_PPR}/{W_JC}")
+    assert justification is not None
+    assert justification.get(W_VAL) == "left"
+
+
+def test_normalize_leaves_compact_table_cell_without_direct_spacing(tmp_path: Path) -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    paragraph = table.cell(0, 0).paragraphs[0]
+    _set_style(paragraph, "Compact")
+    paragraph.add_run("Sel tabel rapat")
+
+    source_path = tmp_path / "compact-style-only.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "compact-style-only-out.docx"))
+
+    compact = _paragraph_by_text(result, "Sel tabel rapat")
+    assert compact.find(f"{W_PPR}/{W_SPACING}") is None
+    assert compact.find(f"{W_PPR}/{W_JC}") is None
+
+
+def test_normalize_applies_body_layout_to_compact_list_paragraph(tmp_path: Path) -> None:
+    document = Document()
+    paragraph = document.add_paragraph()
+    _set_style(paragraph, "Compact")
+    paragraph.add_run("Butir daftar rapat")
+
+    source_path = tmp_path / "compact-list.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "compact-list-out.docx"))
+
+    compact = _paragraph_by_text(result, "Butir daftar rapat")
+    spacing = compact.find(f"{W_PPR}/{W_SPACING}")
+    assert spacing is not None
+    assert spacing.get(W_BEFORE) == "0"
+    assert spacing.get(W_AFTER) == "0"
+    assert spacing.get(W_LINE) == "360"
+    justification = compact.find(f"{W_PPR}/{W_JC}")
+    assert justification is not None
+    assert justification.get(W_VAL) == "both"
+
+
+def test_normalize_preserves_blocktext_layout(tmp_path: Path) -> None:
+    document = Document()
+    paragraph = document.add_paragraph("Kutipan blok.")
+    _set_style(paragraph, "BlockText")
+    paragraph.paragraph_format.space_before = Pt(6)
+    paragraph.paragraph_format.space_after = Pt(6)
+    paragraph.paragraph_format.line_spacing = 1.0
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+
+    source_path = tmp_path / "blocktext.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "blocktext-out.docx"))
+
+    block = _paragraph_by_text(result, "Kutipan blok.")
+    spacing = block.find(f"{W_PPR}/{W_SPACING}")
+    assert spacing is not None
+    assert spacing.get(W_BEFORE) == "120"
+    assert spacing.get(W_AFTER) == "120"
+    assert spacing.get(W_LINE) == "240"
+    justification = block.find(f"{W_PPR}/{W_JC}")
+    assert justification is not None
+    assert justification.get(W_VAL) == "both"
+
+
+def test_normalize_preserves_blocktext_inside_table_cell(tmp_path: Path) -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    paragraph = table.cell(0, 0).paragraphs[0]
+    _set_style(paragraph, "BlockText")
+    paragraph.paragraph_format.space_before = Pt(6)
+    paragraph.paragraph_format.space_after = Pt(6)
+    paragraph.paragraph_format.line_spacing = 1.0
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    paragraph.add_run("Kutipan dalam tabel")
+
+    source_path = tmp_path / "blocktext-table.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "blocktext-table-out.docx"))
+
+    block = _paragraph_by_text(result, "Kutipan dalam tabel")
+    spacing = block.find(f"{W_PPR}/{W_SPACING}")
+    assert spacing is not None
+    assert spacing.get(W_BEFORE) == "120"
+    assert spacing.get(W_AFTER) == "120"
+    assert spacing.get(W_LINE) == "240"
+
+
+def test_normalize_strips_bold_from_blocktext_paragraph(tmp_path: Path) -> None:
+    document = Document()
+    paragraph = document.add_paragraph()
+    _set_style(paragraph, "BlockText")
+    _add_bold_run(paragraph, "Kutipan tebal")
+
+    source_path = tmp_path / "blocktext-bold.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "blocktext-bold-out.docx"))
+
+    block = _paragraph_by_text(result, "Kutipan tebal")
+    assert not _has_bold(_run_by_text(block, "Kutipan tebal"))
+
+
+def test_normalize_strips_bold_from_bibliography_paragraph(tmp_path: Path) -> None:
+    document = Document()
+    paragraph = document.add_paragraph()
+    _set_style(paragraph, "Bibliography")
+    _add_bold_run(paragraph, "Pustaka tebal")
+
+    source_path = tmp_path / "bibliography-bold.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "bibliography-bold-out.docx"))
+
+    bibliography = _paragraph_by_text(result, "Pustaka tebal")
+    assert not _has_bold(_run_by_text(bibliography, "Pustaka tebal"))
+
+
+def test_normalize_strips_bold_from_compact_paragraph(tmp_path: Path) -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    paragraph = table.cell(0, 0).paragraphs[0]
+    _set_style(paragraph, "Compact")
+    _add_bold_run(paragraph, "Teks tebal compact")
+
+    source_path = tmp_path / "compact-bold.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "compact-bold-out.docx"))
+
+    compact = _paragraph_by_text(result, "Teks tebal compact")
+    assert not _has_bold(_run_by_text(compact, "Teks tebal compact"))
+
+
+def test_normalize_keeps_bold_in_caption_paragraph(tmp_path: Path) -> None:
+    document = Document()
+    paragraph = document.add_paragraph()
+    _set_style(paragraph, "Caption")
+    _add_bold_run(paragraph, "Caption tebal")
+
+    source_path = tmp_path / "caption-bold.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "caption-bold-out.docx"))
+
+    caption = _paragraph_by_text(result, "Caption tebal")
+    assert _has_bold(_run_by_text(caption, "Caption tebal"))
+
+
+def test_normalize_applies_body_layout_to_bibliography(tmp_path: Path) -> None:
+    document = Document()
+    paragraph = document.add_paragraph("Entri pustaka.")
+    _set_style(paragraph, "Bibliography")
+    paragraph.paragraph_format.space_before = Pt(3)
+    paragraph.paragraph_format.space_after = Pt(6)
+    paragraph.paragraph_format.line_spacing = 2.0
+    paragraph.paragraph_format.left_indent = Twips(720)
+    paragraph.paragraph_format.first_line_indent = Twips(-720)
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    source_path = tmp_path / "bibliography.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "bibliography-out.docx"))
+
+    bibliography = _paragraph_by_text(result, "Entri pustaka.")
+    spacing = bibliography.find(f"{W_PPR}/{W_SPACING}")
+    assert spacing is not None
+    assert spacing.get(W_BEFORE) == "0"
+    assert spacing.get(W_AFTER) == "0"
+    assert spacing.get(W_LINE) == "360"
+    justification = bibliography.find(f"{W_PPR}/{W_JC}")
+    assert justification is not None
+    assert justification.get(W_VAL) == "both"
+    indentation = bibliography.find(f"{W_PPR}/{qn('w:ind')}")
+    assert indentation is not None
+    assert indentation.get(qn("w:left")) == "720"
+    assert indentation.get(qn("w:hanging")) == "720"
+
+
+def test_normalize_still_formats_unstyled_body_paragraph(tmp_path: Path) -> None:
+    document = Document()
+    document.add_paragraph("Isi body tanpa style.")
+
+    source_path = tmp_path / "body.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "body-out.docx"))
+
+    body = _paragraph_by_text(result, "Isi body tanpa style.")
+    spacing = body.find(f"{W_PPR}/{W_SPACING}")
+    assert spacing is not None
+    assert spacing.get(W_BEFORE) == "0"
+    assert spacing.get(W_AFTER) == "0"
+    assert spacing.get(W_LINE) == "360"
+    justification = body.find(f"{W_PPR}/{W_JC}")
+    assert justification is not None
+    assert justification.get(W_VAL) == "both"
+
+
+def test_normalize_preserves_image_paragraph_center_alignment(tmp_path: Path) -> None:
+    document = Document()
+    paragraph = document.add_paragraph()
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = paragraph.add_run()
+    run._r.append(OxmlElement("w:drawing"))
+    document.add_paragraph("Isi setelah gambar.")
+
+    source_path = tmp_path / "image.docx"
+    document.save(source_path)
+    package = DocumentPackage.load(source_path)
+
+    normalize_layout(package)
+    result = DocumentPackage.load(_save(package, tmp_path / "image-out.docx"))
+
+    image = next(
+        candidate
+        for candidate in _paragraphs(result)
+        if candidate.find(f".//{qn('w:drawing')}") is not None
+    )
+    justification = image.find(f"{W_PPR}/{W_JC}")
+    assert justification is not None
+    assert justification.get(W_VAL) == "center"
+
+
 def test_normalize_abstract_spacing_exempt_and_bold(tmp_path: Path) -> None:
     document = Document()
 
@@ -661,6 +1080,38 @@ def test_stage_order_normalize_equations_numbering_blank_lines() -> None:
     assert StageName.NORMALIZE in equations.EquationsStage.requires
     assert StageName.EQUATIONS in numbering.NumberingStage.requires
     assert StageName.NUMBERING in blank_lines.BlankLinesStage.requires
+
+
+def test_blank_lines_uses_configured_caption_labels(tmp_path: Path) -> None:
+    document = Document()
+    document.add_paragraph("BAB I PENDAHULUAN", style="Heading 1")
+    caption = document.add_paragraph("Grafik 1.1 Data")
+    _set_style(caption, "Caption")
+    table = document.add_table(rows=2, cols=1)
+    table.style = "Table Grid"
+    document.add_paragraph("Isi setelah tabel.")
+    source = tmp_path / "label_blank_lines.docx"
+    document.save(source)
+
+    package = DocumentPackage.load(source)
+    ctx = SimpleNamespace(
+        package=package,
+        format=SimpleNamespace(
+            captions=SimpleNamespace(
+                figure=SimpleNamespace(label="Diagram"),
+                table=SimpleNamespace(label="Grafik"),
+            )
+        ),
+    )
+
+    blank_lines.BlankLinesStage().run(ctx)
+
+    _, children = _body_children(package)
+    caption_index = _child_index(children, "Grafik 1.1 Data")
+    table_index = next(index for index, child in enumerate(children) if child.tag == W_TBL)
+    assert _is_blank(children[caption_index - 1])
+    assert not _is_blank(children[table_index - 1])
+    assert _is_blank(children[table_index + 1])
 
 
 def test_stage_blank_lines_metadata(tracked_docx: Path) -> None:

@@ -5,6 +5,13 @@
 > `STYLEREF` pada ADR ini (heading nomor literal) tidak lagi berlaku setelah
 > numbering heading dipindah ke `w:numPr` native. Header berjalan `STYLEREF`
 > kemudian dihapus lewat amandemen ADR 0015; header body kembali tanpa teks.
+>
+> **Amandemen 2026-11-16:** switch reset `\s 1` diganti reset eksplisit
+> `SEQ <Label> \* ARABIC \r <indeks>`. Dengan nilai eksplisit, hasil
+> `Fields.Update()` selalu sama dengan angka yang tercetak Python, termasuk di
+> back matter seperti `Lampiran` dan pada lampiran berurutan. Label caption
+> wajib satu token identifier (huruf/angka/underscore) karena `SEQ` dan
+> `TOC \c` memakai label, bukan teks bebas.
 
 - Status: diterima; analisis STYLEREF hanya catatan historis, header berjalan dihapus
 - Tanggal: 2026-11-09
@@ -30,7 +37,7 @@ Caption tabel dan gambar memakai hybrid:
 1. Stage `captions/figures` menulis nomor bab literal dan nomor urut, misalnya
    `Tabel 2.1`.
 2. Stage `lists` mengganti angka urut terakhir dengan field
-   `SEQ <Label> \* ARABIC \s 1`.
+   `SEQ <Label> \* ARABIC \r <indeks>` (lihat amandemen di atas).
 3. Prefix bab tetap literal, misalnya `Tabel 2.`.
 4. Daftar memakai field `TOC \c "Tabel"` atau `TOC \c "Gambar"`.
 

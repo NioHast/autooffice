@@ -22,9 +22,11 @@ from ..package.heading_numbering import (
     HeadingError,
     NumberingSpec,
     apply_heading_numbering,
+    body_host,
     classify_chapters,
     iter_chapter_candidates,
 )
+from ..package.layout import has_deleted_ancestor
 from ..package.native_numbering import (
     NUMBERING_PART,
     NumberingError,
@@ -46,7 +48,7 @@ from ..package.sections import (
     set_page_size,
     set_section_type,
 )
-from ..package.xml import tree_digest
+from ..package.xml import iter_paragraphs, tree_digest
 from ..pipeline import BaseStage, StageName, StageResult, canonical_prefix
 
 
@@ -61,26 +63,34 @@ def _document_hash(package: DocumentPackage) -> str:
 
 
 def _first_heading_after_cover(package: DocumentPackage) -> etree._Element | None:
-    """Heading1 pertama setelah paragraf bergaya Cover*."""
+    """Heading1 pertama setelah paragraf bergaya Cover*.
 
-    from ..package.names import W_P
+    Paragraf ditelusuri menembus wrapper transparan; tabel tetap batas
+    struktur. Indeks section memakai ``body_host``.
+    """
 
     sections = iter_sections(package)
     if not sections:
         return None
     first = sections[0]
-    children = body_children(document_body(package))
-    last_cover = -1
-    for index in range(first.start, first.end):
-        child = children[index] if index < len(children) else None
-        if child is not None and child.tag == W_P:
-            style = paragraph_style_id(child)
-            if style is not None and style.casefold().startswith("cover"):
-                last_cover = index
-    for index in range(max(last_cover + 1, first.start), first.end):
-        child = children[index] if index < len(children) else None
-        if child is not None and child.tag == W_P and heading_level(child) == 1:
-            return child
+    body = document_body(package)
+    children = body_children(body)
+    seen_cover = False
+    for paragraph in iter_paragraphs(body, include_tables=False):
+        if has_deleted_ancestor(paragraph):
+            continue
+        host = body_host(paragraph)
+        index = children.index(host)
+        if index < first.start:
+            continue
+        if index >= first.end:
+            break
+        style = paragraph_style_id(paragraph)
+        if style is not None and style.casefold().startswith("cover"):
+            seen_cover = True
+            continue
+        if seen_cover and heading_level(paragraph) == 1:
+            return paragraph
     return None
 
 
@@ -153,14 +163,16 @@ def _ensure_breaks(
         sections = iter_sections(package)
         first = sections[0]
         children = body_children(document_body(package))
-        index = children.index(cover_heading)
+        cover_host = body_host(cover_heading)
+        index = children.index(cover_host)
         if first.start < index < first.end:
-            add_section_break(package, before=cover_heading, kind="nextPage")
+            add_section_break(package, before=cover_host, kind="nextPage")
             added += 1
 
     for heading in _break_headings(package, body_titles, has_back_matter):
         children = body_children(document_body(package))
-        index = children.index(heading)
+        host = body_host(heading)
+        index = children.index(host)
         sections = iter_sections(package)
         section = next(
             (item for item in sections if item.start <= index < item.end),
@@ -170,7 +182,7 @@ def _ensure_breaks(
             raise SectionsError("Heading tidak berada di section mana pun")
         if section.start == index:
             continue
-        add_section_break(package, before=heading, kind="nextPage")
+        add_section_break(package, before=host, kind="nextPage")
         added += 1
     return added
 

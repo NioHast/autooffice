@@ -57,6 +57,13 @@ def _caption_font(font: object | None, *, alignment: str) -> CaptionFontSpec:
     )
 
 
+def _caption_separator(style: object | None, default: str = " ") -> str:
+    """Separator dari config; string kosong dihormati apa adanya."""
+
+    value = getattr(style, "separator", None) if style is not None else None
+    return default if value is None else str(value)
+
+
 def _caption_specs_from_format(
     format_value: object | None,
 ) -> tuple[CaptionSpecs, FigureLayoutSpec]:
@@ -75,14 +82,14 @@ def _caption_specs_from_format(
 
     figure = CaptionSpec(
         label=str(getattr(figure_style, "label", "Gambar") or "Gambar"),
-        separator=str(getattr(figure_style, "separator", " ")) or " ",
+        separator=_caption_separator(figure_style),
         alignment=figure_alignment,
         keep_next=bool(getattr(figure_style, "keep_next", False)),
         font=_caption_font(figure_font, alignment=figure_alignment),
     )
     table = CaptionSpec(
         label=str(getattr(table_style, "label", "Tabel") or "Tabel"),
-        separator=str(getattr(table_style, "separator", " ")) or " ",
+        separator=_caption_separator(table_style),
         alignment=table_alignment,
         keep_next=bool(getattr(table_style, "keep_next", True)),
         font=_caption_font(table_font, alignment=table_alignment),
@@ -112,6 +119,7 @@ def _missing_image(index: int) -> str:
 def _ensure_table_captions(
     package: DocumentPackage,
     report: CaptionReport,
+    specs: CaptionSpecs,
     code_spec: CodeSpec | None = None,
 ) -> None:
     index = 0
@@ -122,7 +130,7 @@ def _ensure_table_captions(
         index += 1
         element = info.element
         source = table_caption_text(element)
-        existing = find_caption(package, kind=CaptionKind.TABLE, anchor=element)
+        existing = find_caption(package, kind=CaptionKind.TABLE, anchor=element, specs=specs)
 
         if existing is not None and existing.text.strip():
             ensure_caption(
@@ -130,6 +138,7 @@ def _ensure_table_captions(
                 kind=CaptionKind.TABLE,
                 anchor=element,
                 text=source,
+                specs=specs,
             )
             continue
         if not source:
@@ -142,6 +151,7 @@ def _ensure_table_captions(
                 kind=CaptionKind.TABLE,
                 anchor=element,
                 text=source,
+                specs=specs,
             )
         except CaptionError:
             report.missing_captions.append(_missing_table(index))
@@ -152,12 +162,13 @@ def _ensure_table_captions(
 def _ensure_image_captions(
     package: DocumentPackage,
     report: CaptionReport,
+    specs: CaptionSpecs,
 ) -> None:
     index = 0
     for paragraph in iter_image_paragraphs(package):
         index += 1
         alt_text = image_alt_text(paragraph)
-        existing = find_caption(package, kind=CaptionKind.FIGURE, anchor=paragraph)
+        existing = find_caption(package, kind=CaptionKind.FIGURE, anchor=paragraph, specs=specs)
 
         if existing is not None and existing.text.strip():
             ensure_caption(
@@ -165,6 +176,7 @@ def _ensure_image_captions(
                 kind=CaptionKind.FIGURE,
                 anchor=paragraph,
                 text=alt_text,
+                specs=specs,
             )
             continue
         if not alt_text:
@@ -177,6 +189,7 @@ def _ensure_image_captions(
                 kind=CaptionKind.FIGURE,
                 anchor=paragraph,
                 text=alt_text,
+                specs=specs,
             )
         except CaptionError:
             report.missing_captions.append(_missing_image(index))
@@ -187,12 +200,13 @@ def _ensure_image_captions(
 def _ensure_captions(
     package: DocumentPackage,
     report: CaptionReport,
+    specs: CaptionSpecs,
     code_spec: CodeSpec | None = None,
 ) -> None:
     """Buat caption dari sumber Pandoc dan catat objek tanpa caption."""
 
-    _ensure_table_captions(package, report, code_spec)
-    _ensure_image_captions(package, report)
+    _ensure_table_captions(package, report, specs, code_spec)
+    _ensure_image_captions(package, report, specs)
 
 
 def _merge_renumber(report: CaptionReport, numbered: CaptionReport) -> None:
@@ -258,7 +272,7 @@ def apply_captions(
     report.tables = format_tables(package, code_spec=code_spec)
     report.image_paragraphs, report.images_clamped = format_images(package, spec=layout)
 
-    _ensure_captions(package, report, code_spec)
+    _ensure_captions(package, report, specs, code_spec)
     _merge_renumber(
         report,
         renumber_captions(

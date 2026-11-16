@@ -10,6 +10,7 @@ from ruamel.yaml import YAML
 from autooffice.docx import config, paths
 from autooffice.docx.config import load_format, load_structure
 from autooffice.docx.errors import ConfigError
+from autooffice.docx.package.captions import caption_specs_from_format
 
 _EXPECTED_CONFIG_EXPORTS = frozenset(
     {
@@ -214,6 +215,23 @@ def test_unknown_format_key_rejected(tmp_path: Path) -> None:
     with pytest.raises(ConfigError) as error:
         load_format("undip-msi", root=data_root)
     assert error.value.code == "CFG-UNKNOWN-KEY"
+
+
+def test_toc_heading_style_rejects_heading_style(tmp_path: Path) -> None:
+    data_root = _copy_format(tmp_path)
+    format_yaml = data_root / "formats" / "undip-msi" / "format.yaml"
+    yaml = YAML()
+    data = yaml.load(format_yaml)
+    data["toc_heading"]["heading_style"] = "Heading1"
+    with format_yaml.open("w", encoding="utf-8", newline="\n") as handle:
+        yaml.dump(data, handle)
+
+    with pytest.raises(ConfigError) as error:
+        load_format("undip-msi", root=data_root)
+
+    assert error.value.code == "CFG-TOC-HEADING"
+    assert error.value.key == "toc_heading.heading_style"
+    assert "Heading1" in error.value.message
 
 
 def test_legacy_format_key_rejected(tmp_path: Path) -> None:
@@ -502,3 +520,83 @@ def test_structure_body_unique(tmp_path: Path) -> None:
     with pytest.raises(ConfigError) as error:
         load_structure("contoh", root=data_root)
     assert error.value.code == "CFG-DUPLICATE"
+
+
+def _set_format_value(tmp_path: Path, key: str, value: object) -> Path:
+    """Salin format lalu ganti satu nilai teks dengan ``value``."""
+
+    data_root = _copy_format(tmp_path)
+    format_yaml = data_root / "formats" / "undip-msi" / "format.yaml"
+    yaml = YAML()
+    data = yaml.load(format_yaml)
+    node = data
+    *parents, child = key.split(".")
+    for part in parents:
+        node = node[part]
+    node[child] = value
+    with format_yaml.open("w", encoding="utf-8", newline="\n") as handle:
+        yaml.dump(data, handle)
+    return data_root
+
+
+@pytest.mark.parametrize("label", ["Grafik", "Gambar2", "Tabel_1"])
+def test_caption_label_single_token_accepted(tmp_path: Path, label: str) -> None:
+    data_root = _set_format_value(tmp_path, "captions.table.label", label)
+
+    format_ = load_format("undip-msi", root=data_root)
+
+    assert format_.captions.table.label == label
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Grafik (a)", "Gbr.", "Grafik-1", "1Grafik", "Grafik/dua", "Grafik Tabel"],
+)
+def test_caption_label_single_token_rejected(tmp_path: Path, label: str) -> None:
+    data_root = _set_format_value(tmp_path, "captions.table.label", label)
+
+    with pytest.raises(ConfigError) as error:
+        load_format("undip-msi", root=data_root)
+
+    assert error.value.code == "CFG-TYPE"
+    assert error.value.key == "captions.table.label"
+    assert "satu token" in str(error.value)
+
+
+def test_caption_label_empty_rejected_with_rule_message(tmp_path: Path) -> None:
+    data_root = _set_empty_format_value(tmp_path, "captions.table.label")
+
+    with pytest.raises(ConfigError) as error:
+        load_format("undip-msi", root=data_root)
+
+    assert error.value.code == "CFG-REQUIRED"
+    assert error.value.key == "captions.table.label"
+    assert "satu token" in str(error.value)
+
+
+def test_caption_empty_separator_is_preserved(tmp_path: Path) -> None:
+    data_root = _set_format_value(tmp_path, "captions.table.separator", "")
+
+    format_ = load_format("undip-msi", root=data_root)
+
+    assert format_.captions.table.separator == ""
+    assert caption_specs_from_format(format_).table.separator == ""
+
+
+def test_caption_backslash_separator_is_preserved(tmp_path: Path) -> None:
+    data_root = _set_format_value(tmp_path, "captions.table.separator", "\\")
+
+    format_ = load_format("undip-msi", root=data_root)
+
+    assert format_.captions.table.separator == "\\"
+    assert caption_specs_from_format(format_).table.separator == "\\"
+
+
+def test_caption_specs_from_format_uses_loaded_label(tmp_path: Path) -> None:
+    data_root = _set_format_value(tmp_path, "captions.table.label", "Grafik")
+
+    format_ = load_format("undip-msi", root=data_root)
+
+    specs = caption_specs_from_format(format_)
+    assert specs.table.label == "Grafik"
+    assert specs.figure.label == "Gambar"

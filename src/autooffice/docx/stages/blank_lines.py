@@ -23,6 +23,12 @@ from dataclasses import dataclass
 from lxml import etree
 
 from ..errors import DocgenError
+from ..package.captions import (
+    CaptionKind,
+    CaptionSpecs,
+    caption_kind_from_text,
+    caption_specs_from_format,
+)
 from ..package.fields import field_name, iter_field_instructions
 from ..package.layout import (
     COVER_PREFIX,
@@ -80,7 +86,6 @@ EMPTY_HALF_POINTS = EMPTY_PARAGRAPH_HALF_POINTS
 EMPTY_LINE_TWIPS = EMPTY_PARAGRAPH_LINE_TWIPS
 
 HEADING_STYLE_RE = re.compile(r"^heading([1-9])$")
-CAPTION_LABEL_RE = re.compile(r"^\s*(tabel|table|gambar|figure)\b", re.I)
 EQUATION_NUMBER_RE = re.compile(r"\(\d+\.\d+\)")
 
 IMAGE_CAPTION_STYLES = frozenset({"imagecaption", "figurecaption"})
@@ -234,16 +239,21 @@ def _is_equation_paragraph(paragraph: etree._Element) -> bool:
     return not text or EQUATION_NUMBER_RE.fullmatch(text) is not None
 
 
-def _caption_kind(paragraph: etree._Element, style_id: str) -> str | None:
+def _caption_kind(
+    paragraph: etree._Element,
+    style_id: str,
+    specs: CaptionSpecs | None = None,
+) -> str | None:
     if style_id in IMAGE_CAPTION_STYLES:
         return "image"
     if style_id in TABLE_CAPTION_STYLES:
         return "table"
     if style_id in GENERIC_CAPTION_STYLES:
-        match = CAPTION_LABEL_RE.match(paragraph_text(paragraph))
-        if match is not None:
-            label = match.group(1).lower()
-            return "image" if label in {"gambar", "figure"} else "table"
+        kind = caption_kind_from_text(paragraph_text(paragraph), specs)
+        if kind is CaptionKind.FIGURE:
+            return "image"
+        if kind is CaptionKind.TABLE:
+            return "table"
     return None
 
 
@@ -259,7 +269,12 @@ def _sdt_is_toc(element: etree._Element) -> bool:
     return False
 
 
-def classify(element: etree._Element, *, deleted: bool = False) -> str:
+def classify(
+    element: etree._Element,
+    *,
+    deleted: bool = False,
+    specs: CaptionSpecs | None = None,
+) -> str:
     """Klasifikasikan satu unit body."""
 
     if deleted or element.tag in (W_DEL, W_MOVEFROM, W_INS):
@@ -291,7 +306,7 @@ def classify(element: etree._Element, *, deleted: bool = False) -> str:
             return EQUATION
         if _is_empty_paragraph(element):
             return EMPTY
-        caption = _caption_kind(element, style_id)
+        caption = _caption_kind(element, style_id, specs)
         if caption == "table":
             return CAPTION_TABLE
         if caption == "image":
@@ -452,6 +467,7 @@ def insert_blank_lines(
     package: DocumentPackage,
     *,
     spec: BlankLineSpec | None = None,
+    specs: CaptionSpecs | None = None,
 ) -> BlankLineReport:
     """Sisipkan paragraf kosong pada ``DocumentPackage`` hidup."""
 
@@ -459,7 +475,7 @@ def insert_blank_lines(
     root = document_root(package)
     body = document_body(package)
     units = list(iter_body_units(body))
-    kinds = [classify(unit.element, deleted=unit.deleted) for unit in units]
+    kinds = [classify(unit.element, deleted=unit.deleted, specs=specs) for unit in units]
     blocks = _build_blocks(units, kinds)
 
     report = BlankLineReport(blocks=len(blocks))
@@ -523,9 +539,10 @@ class BlankLinesStage(BaseStage):
         if package is None:
             raise BlankLineError("stage blank_lines membutuhkan DocumentPackage dari stage pandoc")
 
+        specs = caption_specs_from_format(getattr(ctx, "format", None))
         try:
             before = tree_digest(document_root(package))
-            report = insert_blank_lines(package, spec=BlankLineSpec())
+            report = insert_blank_lines(package, spec=BlankLineSpec(), specs=specs)
             changed = tree_digest(document_root(package)) != before
         except BlankLineError:
             raise
