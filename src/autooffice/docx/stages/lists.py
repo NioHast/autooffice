@@ -13,7 +13,6 @@ diverifikasi: flush left dengan tab leader dot selebar konten. Semua field
 daftar ditulis lewat :mod:`autooffice.docx.package.fields`.
 """
 
-import re
 import time
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
@@ -38,7 +37,7 @@ from ..package.fields import (
     insert_field,
     insert_toc,
     iter_fields_in_paragraph,
-    iter_fields_in_root,
+    remove_list_toc_entries,
 )
 from ..package.names import (
     W_BR,
@@ -94,7 +93,6 @@ LIST_TITLES = {
     "list_of_tables": ("tables", "DAFTAR TABEL"),
     "list_of_figures": ("figures", "DAFTAR GAMBAR"),
 }
-_LIST_INSTRUCTION_RE = re.compile(r"\\c\b")
 _SDT_ID_BASE = 1180696142
 _XML_SPACE = qn("xml:space")
 _W_SDT_PR = qn("w:sdtPr")
@@ -119,22 +117,6 @@ def _body(package: DocumentPackage) -> etree._Element:
         return document_body(package)
     except ParagraphError as exc:
         raise FieldError(str(exc)) from exc
-
-
-def _list_toc_sdts(body: etree._Element) -> tuple[etree._Element, ...]:
-    r"""SDT TOC daftar (``TOC \c``) yang menjadi child langsung ``w:body``."""
-
-    found: list[etree._Element] = []
-    for child in body:
-        if not isinstance(child.tag, str) or child.tag != W_SDT:
-            continue
-        if any(
-            field.kind is FieldKind.TOC
-            and _LIST_INSTRUCTION_RE.search(field_instruction(field)) is not None
-            for field in iter_fields_in_root(child)
-        ):
-            found.append(child)
-    return tuple(found)
 
 
 def _sdt_ancestor(element: etree._Element) -> etree._Element:
@@ -676,14 +658,19 @@ def _insert_list_fields(
     specs: CaptionSpecs,
     *,
     tab_pos: int | None,
-) -> int:
-    """Tulis semua field daftar tanpa menghapus TOC utama yang sudah ada."""
+    heading_style: str,
+) -> tuple[int, int]:
+    """Tulis semua field daftar tanpa menghapus TOC utama yang sudah ada.
+
+    Mengembalikan ``(jumlah field daftar ditulis, jumlah field malformed)``.
+    """
 
     body = _body(package)
-    for sdt in _list_toc_sdts(body):
-        parent = sdt.getparent()
-        if parent is not None:
-            parent.remove(sdt)
+    _, malformed = remove_list_toc_entries(
+        body,
+        titles=tuple(title for _key, title in LIST_TITLES.values()),
+        heading_style=heading_style,
+    )
 
     verify_list_entry_style(package, tab_pos=tab_pos)
 
@@ -696,11 +683,12 @@ def _insert_list_fields(
             caption=specs.for_kind(kind).label,
             keep_existing=True,
             page_break_before=True,
+            heading_style=heading_style,
         )
         _set_sdt_id(_sdt_ancestor(field.begin), next_id + index)
 
     ensure_no_blank_page_after_toc(package)
-    return len(requests)
+    return len(requests), malformed
 
 
 class ListsStage(BaseStage):
@@ -747,14 +735,17 @@ class ListsStage(BaseStage):
 
         before_document = tree_digest(package.xml(DOCUMENT_PART))
         specs = caption_specs_from_format(getattr(ctx, "format", None))
+        toc_heading = getattr(getattr(ctx, "format", None), "toc_heading", None)
+        heading_style = str(getattr(toc_heading, "heading_style", "") or "TOCHeading")
         try:
             tab_pos = _list_tab_position(package, ctx)
             seq_fields = _ensure_caption_seq_fields(package, specs)
-            list_fields = _insert_list_fields(
+            list_fields, list_malformed = _insert_list_fields(
                 package,
                 requests,
                 specs,
                 tab_pos=tab_pos,
+                heading_style=heading_style,
             )
         except FieldError as exc:
             raise StageError(
@@ -763,13 +754,18 @@ class ListsStage(BaseStage):
                 cause=exc,
                 code=exc.code,
             ) from exc
+        warnings: tuple[str, ...] = ()
+        if list_malformed:
+            warnings = (f"{list_malformed} field malformed dilewati saat pemindaian daftar.",)
         return StageResult(
             stage=self.name.value,
             status="ok",
             changed=tree_digest(package.xml(DOCUMENT_PART)) != before_document,
             duration_ms=int((time.monotonic() - started) * 1000),
+            warnings=warnings,
             metrics={
                 "list_fields": list_fields,
+                "list_fields_malformed": list_malformed,
                 "seq_fields": seq_fields,
                 "list_styles": 1,
             },

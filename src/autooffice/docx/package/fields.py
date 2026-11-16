@@ -864,7 +864,7 @@ def _sdt_has_any_field(sdt: etree._Element) -> bool:
 
 def _sdt_has_extra_content(
     sdt: etree._Element,
-    title: str,
+    title: str | Sequence[str],
     heading_style: str,
 ) -> bool:
     """True bila SDT gallery memuat konten selain judul dan field TOC."""
@@ -875,6 +875,7 @@ def _sdt_has_extra_content(
     for child in content:
         if child.tag != W_P:
             return True
+    titles = (title,) if isinstance(title, str) else tuple(title)
     title_styles = ("TOCHeading", "Heading1", heading_style)
     for paragraph in content.iter(W_P):
         if has_field(paragraph):
@@ -882,7 +883,7 @@ def _sdt_has_extra_content(
         text = _normalized_text(paragraph)
         if not text:
             continue
-        if text == title and paragraph_style_id(paragraph) in title_styles:
+        if text in titles and paragraph_style_id(paragraph) in title_styles:
             continue
         return True
     return False
@@ -1051,6 +1052,97 @@ def _remove_field(field: Field) -> None:
                 run = run.getparent()
             if run is not None:
                 _remove_element(run)
+
+
+def _sdt_has_only_list_toc_fields(sdt: etree._Element) -> bool:
+    r"""True bila seluruh field di SDT adalah field daftar ``TOC \c``.
+
+    SDT dengan field malformed, field non-TOC, atau TOC utama tidak dianggap
+    blok daftar murni agar isi lain tidak ikut terhapus.
+    """
+
+    scan = scan_fields_in_root(sdt)
+    if scan.malformed or not scan.fields:
+        return False
+    return all(
+        field.kind is FieldKind.TOC and is_list_toc_instruction(field.instruction)
+        for field in scan.fields
+    )
+
+
+def _list_toc_title_targets(
+    sdt: etree._Element,
+    field: Field,
+    titles: Sequence[str],
+    heading_style: str,
+) -> tuple[etree._Element, ...]:
+    """Paragraf judul daftar sebelum field di dalam satu SDT gallery."""
+
+    content = sdt.find(W_SDT_CONTENT)
+    if content is None:
+        return ()
+    title_styles = ("TOCHeading", "Heading1", heading_style)
+    targets: list[etree._Element] = []
+    for paragraph in content.iter(W_P):
+        if paragraph is field.paragraph:
+            break
+        if has_field(paragraph):
+            continue
+        if _normalized_text(paragraph) not in titles:
+            continue
+        if paragraph_style_id(paragraph) not in title_styles:
+            continue
+        targets.append(paragraph)
+    return tuple(targets)
+
+
+def remove_list_toc_entries(
+    root: etree._Element,
+    *,
+    titles: Sequence[str],
+    heading_style: str = "TOCHeading",
+) -> tuple[int, int]:
+    r"""Hapus entri daftar ``TOC \c`` dari ``root`` secara toleran.
+
+    SDT gallery yang hanya berisi judul daftar dan field daftar dihapus sebagai
+    satu blok. SDT gallery yang memuat konten lain dipertahankan sebagai
+    wrapper; judul daftar dan field daftar dibersihkan agar isi lain tidak
+    hilang. SDT non-gallery, wrapper, dan paragraf lain juga dipertahankan;
+    hanya rentang field daftar yang dihapus. Pemindaian memakai
+    :func:`scan_fields_in_root`, sehingga field malformed dilewati tanpa
+    menggagalkan pemanggil. Mengembalikan ``(jumlah entri dihapus, jumlah field
+    malformed)``.
+    """
+
+    scan = scan_fields_in_root(root)
+    list_fields = tuple(
+        field
+        for field in scan.fields
+        if field.kind is FieldKind.TOC and is_list_toc_instruction(field.instruction)
+    )
+    blocks: list[etree._Element] = []
+    title_targets: list[etree._Element] = []
+    for field in list_fields:
+        sdt = _nearest_sdt(field.begin)
+        if sdt is not None and _is_toc_gallery_sdt(sdt):
+            if any(sdt is block for block in blocks):
+                continue
+            has_extra = _sdt_has_extra_content(sdt, titles, heading_style)
+            if _sdt_has_only_list_toc_fields(sdt) and not has_extra:
+                blocks.append(sdt)
+                continue
+            _remove_field(field)
+            if has_extra:
+                for paragraph in _list_toc_title_targets(sdt, field, titles, heading_style):
+                    if all(paragraph is not target for target in title_targets):
+                        title_targets.append(paragraph)
+            continue
+        _remove_field(field)
+    for sdt in blocks:
+        _remove_element(sdt)
+    for paragraph in title_targets:
+        _remove_element(paragraph)
+    return len(list_fields), scan.malformed
 
 
 def _remove_toc_fields(root: etree._Element) -> int:
@@ -1551,5 +1643,6 @@ __all__ = [
     "iter_fields_in_paragraph",
     "iter_fields_in_part",
     "iter_fields_in_root",
+    "remove_list_toc_entries",
     "scan_fields_in_root",
 ]

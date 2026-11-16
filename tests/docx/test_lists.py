@@ -17,8 +17,10 @@ from autooffice.docx.package.fields import (
     field_instruction,
     insert_seq,
     insert_toc,
+    is_list_toc_instruction,
     iter_fields,
     iter_fields_in_paragraph,
+    scan_fields_in_root,
 )
 from autooffice.docx.package.package import (
     CONTENT_TYPES_PART,
@@ -1194,3 +1196,168 @@ def test_caption_seq_custom_label_from_loaded_format(tmp_path: Path) -> None:
         "SEQ Grafik \\* ARABIC \\r 1"
     )
     assert any(item.startswith('TOC \\c "Grafik"') for item in _instructions(package))
+
+
+# ---------------------------------------------------------------------------
+# Pembersihan daftar lama peka huruf, menembus wrapper, dan tidak menghapus isi
+# ---------------------------------------------------------------------------
+
+CUSTOM_HEADING_STYLE = (
+    b'<w:style w:type="paragraph" w:styleId="JudulDaftar">'
+    b'<w:name w:val="Judul Daftar"/><w:basedOn w:val="Normal"/>'
+    b'<w:pPr><w:jc w:val="left"/></w:pPr>'
+    b'<w:rPr><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr>'
+    b"</w:style>"
+)
+
+
+def _styles_with_custom_heading() -> bytes:
+    return STYLES_XML.replace(b"</w:styles>", CUSTOM_HEADING_STYLE + b"</w:styles>")
+
+
+def _field_paragraph(instruction: str, result: str = "") -> str:
+    result_run = f"<w:r><w:t>{html.escape(result)}</w:t></w:r>" if result else ""
+    return (
+        "<w:p>"
+        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+        f'<w:r><w:instrText xml:space="preserve"> {html.escape(instruction)} </w:instrText></w:r>'
+        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+        f"{result_run}"
+        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+        "</w:p>"
+    )
+
+
+def _gallery_sdt(content: str) -> str:
+    return (
+        '<w:sdt><w:sdtPr><w:docPartGallery w:val="Table of Contents"/></w:sdtPr>'
+        f"<w:sdtContent>{content}</w:sdtContent></w:sdt>"
+    )
+
+
+def _list_toc_instructions(package: DocumentPackage) -> list[str]:
+    scan = scan_fields_in_root(package.xml(DOCUMENT_PART))
+    return [
+        field_instruction(field)
+        for field in scan.fields
+        if field.kind is FieldKind.TOC and is_list_toc_instruction(field.instruction)
+    ]
+
+
+def _list_toc_count(package: DocumentPackage, caption: str) -> int:
+    return sum(f'\\c "{caption}"' in item for item in _list_toc_instructions(package))
+
+
+def _document_texts(package: DocumentPackage) -> list[str]:
+    return [
+        paragraph_text(paragraph).strip()
+        for paragraph in package.xml(DOCUMENT_PART).iter(qn("w:p"))
+    ]
+
+
+def test_uppercase_list_switch_removes_old_list(tmp_path: Path) -> None:
+    r"""Switch ``\C`` tetap dikenali sehingga daftar lama tidak terduplikasi."""
+
+    old = _gallery_sdt(_field_paragraph('TOC \\C "Tabel"', "Tabel 1"))
+    package = DocumentPackage.load(
+        _write_package(tmp_path, old + _paragraph("BAB II", style="Heading1"))
+    )
+
+    result = ListsStage().run(_ctx(package, tables=True, figures=False))
+
+    assert result.status == "ok"
+    assert len(_list_toc_instructions(package)) == 1
+
+
+def test_list_inside_block_wrapper_is_removed_without_losing_wrapper_content(
+    tmp_path: Path,
+) -> None:
+    """Field daftar di dalam wrapper blok non-gallery dibersihkan tanpa data hilang."""
+
+    wrapper = (
+        "<w:customXml>"
+        '<w:sdt><w:sdtPr><w:tag w:val="list"/></w:sdtPr><w:sdtContent>'
+        + _field_paragraph('TOC \\c "Tabel"', "Tabel 1")
+        + "</w:sdtContent></w:sdt>"
+        "</w:customXml>"
+    )
+    body = wrapper + _paragraph("Pengantar") + _paragraph("BAB II", style="Heading1")
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    result = ListsStage().run(_ctx(package, tables=True, figures=False))
+
+    assert result.status == "ok"
+    assert _list_toc_count(package, "Tabel") == 1
+    assert package.xml(DOCUMENT_PART).find(f".//{qn('w:customXml')}") is not None
+    assert package.xml(DOCUMENT_PART).find(f".//{qn('w:tag')}") is not None
+    assert "Pengantar" in _document_texts(package)
+
+
+def test_gallery_list_sdt_with_extra_content_keeps_other_paragraphs(tmp_path: Path) -> None:
+    """SDT gallery berisi judul, field daftar, dan isi lain tidak dihapus utuh."""
+
+    gallery = _gallery_sdt(
+        _paragraph("DAFTAR TABEL", style="TOCHeading")
+        + _field_paragraph('TOC \\c "Tabel"', "Tabel 1")
+        + _paragraph("Pengantar")
+    )
+    package = DocumentPackage.load(
+        _write_package(tmp_path, gallery + _paragraph("BAB II", style="Heading1"))
+    )
+
+    result = ListsStage().run(_ctx(package, tables=True, figures=False))
+
+    assert result.status == "ok"
+    assert _list_toc_count(package, "Tabel") == 1
+    texts = _document_texts(package)
+    assert "Pengantar" in texts
+    assert texts.count("DAFTAR TABEL") == 1
+
+
+def test_list_headings_use_configured_heading_style(tmp_path: Path) -> None:
+    """Judul daftar memakai style judul TOC dari format, bukan default."""
+
+    body = "".join(
+        [
+            _paragraph("BAB II", style="Heading1"),
+            _paragraph("Tabel 2.1 Judul Tabel", style="TableCaption"),
+        ]
+    )
+    package = DocumentPackage.load(
+        _write_package(tmp_path, body, styles=_styles_with_custom_heading())
+    )
+    ctx = _ctx(package, tables=True, figures=False)
+    ctx.format.toc_heading = SimpleNamespace(heading_style="JudulDaftar")
+
+    result = ListsStage().run(ctx)
+
+    assert result.status == "ok"
+    sdts = _toc_sdts(package)
+    assert [_sdt_title(sdt) for sdt in sdts] == ["DAFTAR TABEL"]
+    style = _sdt_heading(sdts[0]).find(f"{qn('w:pPr')}/{qn('w:pStyle')}")
+    assert style.get(qn("w:val")) == "JudulDaftar"
+
+
+def test_malformed_field_does_not_fail_list_cleanup(tmp_path: Path) -> None:
+    """Field malformed dilewati, daftar lama dibersihkan, dan warning dilaporkan."""
+
+    malformed = (
+        "<w:p>"
+        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+        "<w:r><w:instrText> PAGE </w:instrText></w:r>"
+        "</w:p>"
+    )
+    old = _gallery_sdt(
+        _paragraph("DAFTAR TABEL", style="TOCHeading")
+        + _field_paragraph('TOC \\c "Tabel"', "Tabel 1")
+        + malformed
+    )
+    body = old + _paragraph("BAB II", style="Heading1")
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    result = ListsStage().run(_ctx(package, tables=True, figures=False))
+
+    assert result.status == "ok"
+    assert result.metrics["list_fields_malformed"] == 1
+    assert result.warnings
+    assert _list_toc_count(package, "Tabel") == 1
