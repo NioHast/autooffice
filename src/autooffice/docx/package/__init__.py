@@ -84,6 +84,7 @@ from .fields import (  # noqa: E402
     iter_fields_in_paragraph,
     iter_fields_in_part,
     iter_fields_in_root,
+    remove_list_toc_entries,
     scan_fields_in_root,
 )
 from .heading_numbering import (  # noqa: E402
@@ -268,6 +269,7 @@ __all__ = [
     "iter_fields_in_paragraph",
     "iter_fields_in_part",
     "iter_fields_in_root",
+    "remove_list_toc_entries",
     "scan_fields_in_root",
     # Heading numbering API
     "ChapterRole",
