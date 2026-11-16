@@ -539,13 +539,24 @@ def _parse_toc_heading(
             path=path,
             key="toc_heading.font",
         )
-    return TocHeadingStyle(
-        heading_style=_text(
-            data.get("heading_style"),
+    heading_style = _text(
+        data.get("heading_style"),
+        path=path,
+        key="toc_heading.heading_style",
+        default="TOCHeading",
+    )
+    if heading_style.replace(" ", "").replace("_", "").replace("-", "").casefold() in {
+        f"heading{level}" for level in range(1, 10)
+    }:
+        raise _err(
+            f"'toc_heading.heading_style' tidak boleh memakai style heading "
+            f"'{heading_style}'; judul TOC tidak boleh masuk daftar isi sendiri",
+            code="CFG-TOC-HEADING",
             path=path,
             key="toc_heading.heading_style",
-            default="TOCHeading",
-        ),
+        )
+    return TocHeadingStyle(
+        heading_style=heading_style,
         font_family=_text(
             font_raw,
             path=path,

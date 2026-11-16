@@ -15,15 +15,17 @@ from ..errors import StageError
 from ..package.fields import (
     FieldError,
     FieldKind,
+    FieldScan,
     ensure_no_blank_page_after_toc,
     insert_toc,
-    iter_fields,
+    scan_fields_in_root,
 )
 from ..package.names import W
 from ..package.package import DOCUMENT_PART, DocumentPackage
 from ..package.page import PAGE_SIZES, page_size
 from ..package.sections import SectionError, iter_sections
 from ..package.styles import StyleError, get_style_element
+from ..package.styles import verify_toc_heading_style as _verify_toc_heading_style
 from ..package.xml import tree_digest
 from ..pipeline import BaseStage, StageName, StageResult, canonical_prefix
 
@@ -156,12 +158,30 @@ def verify_toc_styles(package: DocumentPackage, *, tab_pos: int | None = None) -
             )
 
 
+def verify_toc_heading_style(package: DocumentPackage, *, style_id: str) -> None:
+    """Pastikan style paragraf judul TOC valid dan bukan style heading.
+
+    Validasi bersama ada di :func:`autooffice.docx.package.styles.verify_toc_heading_style`;
+    pelanggaran dipetakan ke :class:`TocError` berkode ``TOC-STYLE`` agar build
+    gagal alih-alih membiarkan Word memakai style default.
+    """
+
+    try:
+        _verify_toc_heading_style(package, style_id=style_id)
+    except StyleError as exc:
+        raise TocError(str(exc), code="TOC-STYLE", key=style_id) from exc
+
+
 def _document_hash(package: object) -> str:
     return tree_digest(package.xml(DOCUMENT_PART))  # type: ignore[attr-defined]
 
 
-def _toc_field_count(package: object) -> int:
-    return sum(1 for field in iter_fields(package) if field.kind is FieldKind.TOC)
+def _toc_field_metrics(package: object) -> tuple[int, int]:
+    """Kembalikan ``(jumlah TOC valid, jumlah field malformed)``."""
+
+    scan: FieldScan = scan_fields_in_root(package.xml(DOCUMENT_PART))  # type: ignore[attr-defined]
+    valid = sum(1 for field in scan.fields if field.kind is FieldKind.TOC)
+    return valid, scan.malformed
 
 
 def format_tab_fallback(ctx: object) -> tuple[int, int, int, int] | None:
@@ -231,11 +251,19 @@ class TocStage(BaseStage):
                 code="STAGE-PACKAGE",
             )
         before_document = _document_hash(package)
+        toc_heading = getattr(getattr(ctx, "format", None), "toc_heading", None)
+        heading_style = str(getattr(toc_heading, "heading_style", "") or "TOCHeading")
+        toc_fields = 0
+        toc_malformed = 0
+        changed = False
         try:
             position = tab_position(package, fallback=format_tab_fallback(ctx))
             verify_toc_styles(package, tab_pos=position)
-            insert_toc(package, title=TOC_TITLE)
+            verify_toc_heading_style(package, style_id=heading_style)
+            insert_toc(package, title=TOC_TITLE, heading_style=heading_style)
             ensure_no_blank_page_after_toc(package)
+            toc_fields, toc_malformed = _toc_field_metrics(package)
+            changed = _document_hash(package) != before_document
         except FieldError as exc:
             raise StageError(
                 self.name.value,
@@ -243,13 +271,18 @@ class TocStage(BaseStage):
                 cause=exc,
                 code=exc.code,
             ) from exc
+        warnings: tuple[str, ...] = ()
+        if toc_malformed:
+            warnings = (f"{toc_malformed} field malformed dilewati saat pemindaian TOC.",)
         return StageResult(
             stage=self.name.value,
             status="ok",
-            changed=_document_hash(package) != before_document,
+            changed=changed,
             duration_ms=int((time.monotonic() - started) * 1000),
+            warnings=warnings,
             metrics={
-                "toc_fields": _toc_field_count(package),
+                "toc_fields": toc_fields,
+                "toc_fields_malformed": toc_malformed,
                 "toc_styles": len(TOC_ENTRY_STYLE_IDS),
                 "tab_pos": position,
             },
@@ -263,5 +296,6 @@ __all__ = [
     "TocStage",
     "format_tab_fallback",
     "tab_position",
+    "verify_toc_heading_style",
     "verify_toc_styles",
 ]

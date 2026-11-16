@@ -28,6 +28,7 @@ from autooffice.docx.package.fields import (
     insert_toc,
     is_bold_exempt,
     is_field_run,
+    is_list_toc_instruction,
     iter_field_instructions,
     iter_field_markers,
     iter_field_runs,
@@ -58,7 +59,9 @@ STYLES_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocess
 STYLES_XML = (
     f'<w:styles xmlns:w="{W_NS}">'
     '<w:style w:type="paragraph" w:styleId="Heading1">'
-    '<w:name w:val="heading 1"/></w:style></w:styles>'
+    '<w:name w:val="heading 1"/></w:style>'
+    '<w:style w:type="paragraph" w:styleId="TOCHeading">'
+    '<w:name w:val="TOC Heading"/></w:style></w:styles>'
 ).encode()
 
 
@@ -149,6 +152,22 @@ def test_field_kind_and_name_handle_empty_and_unknown_instructions() -> None:
     assert field_name("  \t") is None
     assert field_name("  PAGEREF _Ref1 \\h") == "PAGEREF"
     assert FIELD_NAME_RE.pattern.startswith(r"\s*")
+
+
+@pytest.mark.parametrize(
+    ("instruction", "expected"),
+    [
+        ('TOC \\c "Tabel"', True),
+        ('TOC \\c"Tabel"', True),
+        ('TOC \\c "Tabel Lampiran"', True),
+        ('TOC \\C "Tabel"', True),
+        ("TOC \\c", True),
+        ('TOC \\o "1-3" \\h \\z \\u', False),
+        ('TOC \\o "1-3" "caption \\c"', False),
+    ],
+)
+def test_is_list_toc_instruction_matrix(instruction: str, expected: bool) -> None:
+    assert is_list_toc_instruction(instruction) is expected
 
 
 def test_field_marker_kind_ignores_unknown_fldchar_and_other_elements() -> None:
@@ -460,13 +479,45 @@ def test_insert_toc_replaces_legacy_fields_and_keeps_titles_inside_sdt(
     insert_toc(package, title="DAFTAR ISI")
 
     instructions = [field_instruction(field) for field in iter_fields_in_root(body)]
-    assert len(instructions) == 1
-    assert instructions[0].strip().startswith("TOC")
+    assert len(instructions) == 2
+    main = [value for value in instructions if "\\c" not in value]
+    lists = [value for value in instructions if "\\c" in value]
+    assert len(main) == 1
+    assert main[0].strip().startswith("TOC")
+    assert len(lists) == 1
+    assert 'TOC \\c "Gambar"' in lists[0]
     assert preserved_sdt.getparent() is body
     preserved_title = preserved_sdt.find(f".//{qn('w:p')}")
     assert preserved_title is not None
     assert paragraph_text(preserved_title) == "DAFTAR ISI"
     assert "Entri lama" not in "".join(node.text or "" for node in body.iter(qn("w:t")))
+    assert "Gambar 1" in "".join(node.text or "" for node in body.iter(qn("w:t")))
+
+
+def test_insert_toc_keeps_list_field_outside_sdt(tmp_path: Path) -> None:
+    main_field = (
+        "<w:p>"
+        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+        '<w:r><w:instrText> TOC \\o "1-3" </w:instrText></w:r>'
+        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+        "<w:r><w:t>Entri lama</w:t></w:r>"
+        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+        "</w:p>"
+    )
+    list_field = (
+        '<w:p><w:fldSimple w:instr="TOC \\c &quot;Gambar&quot;">'
+        "<w:r><w:t>Gambar 1</w:t></w:r></w:fldSimple></w:p>"
+    )
+    path = _write_package(tmp_path, main_field + list_field + _heading("BAB I"))
+    package = DocumentPackage.load(path)
+
+    insert_toc(package, title="DAFTAR ISI")
+
+    instructions = [
+        field_instruction(field) for field in iter_fields_in_root(package.xml(DOCUMENT_PART))
+    ]
+    assert len(instructions) == 2
+    assert any('TOC \\c "Gambar"' in value for value in instructions)
 
 
 def test_insert_toc_appends_when_body_has_no_chapter_or_section(
