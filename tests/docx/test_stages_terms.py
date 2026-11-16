@@ -1,16 +1,20 @@
 """Tes unit ``docx/terms.py`` dan stage ``stages/terms.py``."""
 
 import dataclasses
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from docx import Document
+from docx.enum.style import WD_STYLE_TYPE
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
 from autooffice.docx import paths
+from autooffice.docx.command import build_docx
+from autooffice.docx.config import load_format
 from autooffice.docx.errors import AssetError
 from autooffice.docx.package import DocumentPackage, InvalidPackageError
 from autooffice.docx.package.paragraphs import paragraph_text
@@ -25,6 +29,7 @@ from autooffice.docx.terms import (
     TermsError,
     TermsVerifyReport,
     apply_terms,
+    collect_markdown_terms,
     ensure_styles,
     iter_markers,
     load_glossary,
@@ -34,9 +39,11 @@ from autooffice.docx.terms import (
     verify_terms,
 )
 from autooffice.docx.terms.model import _relation_index
+from tests._helpers.pandoc import pandoc_available
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 R_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+MINIMAL_FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "docx" / "minimal"
 
 
 def write_glossary(
@@ -71,6 +78,13 @@ def run_style(run) -> str | None:
     if rstyle is None:
         return None
     return rstyle.get(f"{W}val")
+
+
+def add_style(document, name: str, style_type: WD_STYLE_TYPE):
+    try:
+        return document.styles[name]
+    except KeyError:
+        return document.styles.add_style(name, style_type)
 
 
 def style_spans(package: DocumentPackage, style_id: str) -> list[str]:
@@ -127,6 +141,14 @@ def add_complex_field(paragraph, result_text: str) -> None:
     end_run._r.append(end)
 
 
+def code_format_with_detect_styles(*styles: str):
+    base = load_format("undip-msi")
+    return dataclasses.replace(
+        base,
+        code=dataclasses.replace(base.code, detect_styles=styles),
+    )
+
+
 def context(
     tmp_path: Path,
     package: DocumentPackage,
@@ -134,12 +156,14 @@ def context(
     terms: bool = True,
     body: str = "",
     glossary: Path | None = None,
+    format_value: object | None = None,
 ) -> SimpleNamespace:
     return SimpleNamespace(
         document=SimpleNamespace(path=tmp_path / "document.md", body=body),
         options=BuildOptions(terms=terms),
         package=package,
         glossary=glossary,
+        format=format_value,
     )
 
 
@@ -304,6 +328,207 @@ def test_marker_becomes_review_and_text_intact(tmp_path: Path) -> None:
     assert verify_terms(package, glossary).violations == ()
 
 
+def test_apply_terms_ignores_code_block_paragraphs(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("training data", "yes")]))
+    document = Document()
+    code_style = add_style(document, "SourceCode", WD_STYLE_TYPE.PARAGRAPH)
+    document.add_paragraph("training data di blok kode", style=code_style)
+    document.add_paragraph("training data di teks biasa")
+    source = tmp_path / "blok-kode.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = apply_terms(package, glossary)
+
+    assert report.applied == 1
+    assert style_spans(package, "IstilahAsing") == ["training data"]
+    texts = [
+        paragraph_text(paragraph) for paragraph in iter_paragraphs(package.xml("word/document.xml"))
+    ]
+    assert texts[0] == "training data di blok kode"
+    assert verify_terms(package, glossary).violations == ()
+
+
+def test_apply_terms_ignores_inline_code_runs(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("training data", "yes")]))
+    document = Document()
+    inline_style = add_style(document, "VerbatimChar", WD_STYLE_TYPE.CHARACTER)
+    paragraph = document.add_paragraph("Awal ")
+    inline = paragraph.add_run("training data")
+    inline.style = inline_style
+    paragraph.add_run(" akhir")
+    source = tmp_path / "inline-kode.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = apply_terms(package, glossary)
+
+    assert report.applied == 0
+    assert style_spans(package, "IstilahAsing") == []
+    runs = [
+        run
+        for paragraph in iter_paragraphs(package.xml("word/document.xml"))
+        for run in iter_runs(paragraph)
+    ]
+    assert [
+        ("".join(node.text or "" for node in run.findall(f"{W}t")), run_style(run)) for run in runs
+    ] == [
+        ("Awal ", None),
+        ("training data", "VerbatimChar"),
+        (" akhir", None),
+    ]
+    assert verify_terms(package, glossary).violations == ()
+
+
+def test_apply_terms_styles_term_after_inline_code(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("training data", "yes")]))
+    document = Document()
+    inline_style = add_style(document, "VerbatimChar", WD_STYLE_TYPE.CHARACTER)
+    paragraph = document.add_paragraph("Awal ")
+    inline = paragraph.add_run("kode contoh")
+    inline.style = inline_style
+    paragraph.add_run(" lalu training data akhir.")
+    source = tmp_path / "offset-inline-kode.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = apply_terms(package, glossary)
+
+    assert report.applied == 1
+    assert style_spans(package, "IstilahAsing") == ["training data"]
+    texts = [
+        paragraph_text(paragraph) for paragraph in iter_paragraphs(package.xml("word/document.xml"))
+    ]
+    assert texts[0] == "Awal kode contoh lalu training data akhir."
+    assert verify_terms(package, glossary).violations == ()
+
+
+def test_apply_terms_marker_with_tab_review_keeps_text(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, []))
+    document = Document()
+    paragraph = document.add_paragraph()
+    paragraph.add_run("{{?a")
+    paragraph.add_run().add_tab()
+    paragraph.add_run("b?}}")
+    source = tmp_path / "marker-tab.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+    review = tmp_path / ".laporan" / "istilah-baru.txt"
+
+    report = apply_terms(package, glossary, review_path=review)
+
+    assert report.reviews == ("a\tb",)
+    content = review.read_text(encoding="utf-8")
+    assert content == "a\tb\n"
+    assert "\ufffc" not in content
+
+
+def test_apply_terms_marker_with_field_review_omits_barrier(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, []))
+    document = Document()
+    paragraph = document.add_paragraph()
+    paragraph.add_run("{{?a")
+    add_complex_field(paragraph, "FIELD")
+    paragraph.add_run("b?}}")
+    source = tmp_path / "marker-field.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+    review = tmp_path / ".laporan" / "istilah-baru.txt"
+
+    report = apply_terms(package, glossary, review_path=review)
+
+    assert report.reviews == ("ab",)
+    content = review.read_text(encoding="utf-8")
+    assert content == "ab\n"
+    assert "\ufffc" not in content
+
+
+def test_apply_terms_ignores_marker_inside_code_block(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, []))
+    document = Document()
+    code_style = add_style(document, "SourceCode", WD_STYLE_TYPE.PARAGRAPH)
+    document.add_paragraph("{{?validation dataset?}}", style=code_style)
+    document.add_paragraph("Teks {{?istilah baru?}} biasa.")
+    source = tmp_path / "marker-kode.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+    review = tmp_path / ".laporan" / "istilah-baru.txt"
+
+    report = apply_terms(package, glossary, review_path=review)
+
+    texts = [
+        paragraph_text(paragraph) for paragraph in iter_paragraphs(package.xml("word/document.xml"))
+    ]
+    assert texts[0] == "{{?validation dataset?}}"
+    assert texts[1] == "Teks istilah baru biasa."
+    assert report.reviews == ("istilah baru",)
+    assert review.read_text(encoding="utf-8") == "istilah baru\n"
+    assert verify_terms(package, glossary).violations == ()
+
+
+def test_collect_markdown_terms_ignores_fenced_code() -> None:
+    body = "Teks dengan {{?istilah luar?}}.\n\n```markdown\n{{?contoh kode?}}\n```\n"
+
+    assert collect_markdown_terms(body) == ("istilah luar",)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "> ```markdown\n> {{?validation dataset?}}\n> ```\n\n{{?istilah luar?}}\n",
+        (
+            "- langkah\n"
+            "    ```markdown\n"
+            "    {{?validation dataset?}}\n"
+            "    ```\n\n"
+            "{{?istilah luar?}}\n"
+        ),
+        "Teks.\n\n    {{?validation dataset?}}\n\n{{?istilah luar?}}\n",
+        "\t```markdown\n\t{{?validation dataset?}}\n\t```\n\n{{?istilah luar?}}\n",
+    ],
+)
+def test_collect_markdown_terms_ignores_code_containers(body: str) -> None:
+    assert collect_markdown_terms(body) == ("istilah luar",)
+
+
+def test_collect_markdown_terms_ignores_marker_inside_inline_code() -> None:
+    body = "Contoh `{{?contoh kode?}}` dan {{?istilah luar?}}."
+
+    assert collect_markdown_terms(body) == ("istilah luar",)
+
+
+def test_collect_markdown_terms_accepts_inline_code_inside_marker() -> None:
+    assert collect_markdown_terms("Gunakan {{?`request_id`?}}.") == ("request_id",)
+
+
+def test_apply_terms_uses_configured_code_styles(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("training data", "yes")]))
+    document = Document()
+    code_style = add_style(document, "Kode", WD_STYLE_TYPE.PARAGRAPH)
+    document.add_paragraph("training data", style=code_style)
+    inline_style = add_style(document, "KodeChar", WD_STYLE_TYPE.CHARACTER)
+    paragraph = document.add_paragraph("Awal ")
+    inline = paragraph.add_run("training data")
+    inline.style = inline_style
+    paragraph.add_run(" akhir")
+    source = tmp_path / "kode-kustom.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = apply_terms(package, glossary, detect_styles=("Kode", "KodeChar"))
+
+    assert report.applied == 0
+    assert style_spans(package, "IstilahAsing") == []
+    assert (
+        verify_terms(
+            package,
+            glossary,
+            detect_styles=("Kode", "KodeChar"),
+        ).violations
+        == ()
+    )
+
+
 def test_verify_fails_for_plain_text(tmp_path: Path) -> None:
     glossary = load_glossary(write_glossary(tmp_path, [("training data", "yes")]))
     package = DocumentPackage.load(make_docx(tmp_path, ["training data"]))
@@ -312,6 +537,22 @@ def test_verify_fails_for_plain_text(tmp_path: Path) -> None:
 
     assert report.violations
     assert "tanpa style IstilahAsing" in report.violations[0]
+
+
+def test_verify_paragraph_number_counts_code_paragraphs(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("training data", "yes")]))
+    document = Document()
+    code_style = add_style(document, "SourceCode", WD_STYLE_TYPE.PARAGRAPH)
+    document.add_paragraph("contoh kode", style=code_style)
+    document.add_paragraph("training data")
+    source = tmp_path / "nomor-paragraf.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = verify_terms(package, glossary)
+
+    assert report.violations
+    assert report.violations[0].startswith("Paragraf 2:")
 
 
 def test_verify_fails_for_remaining_marker(tmp_path: Path) -> None:
@@ -370,9 +611,35 @@ def test_external_hyperlink_and_field_untouched(tmp_path: Path) -> None:
 
 def test_marker_validation() -> None:
     assert [marker.content for marker in iter_markers("{{?satu?}}")] == ["satu"]
-    for value in ("{{??}}", "{{? ?}}", "{{?tanpa penutup", "{{?a\nb?}}"):
+    for value in (
+        "{{??}}",
+        "{{? ?}}",
+        "{{?tanpa penutup",
+        "{{?a\nb?}}",
+        "{{?`a\nb`?}}",
+        "teks ??}}",
+    ):
         with pytest.raises(MarkerError):
             list(iter_markers(value))
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("{{?a??b?}}", "a??b"),
+        ("{{?`a??b`?}}", "`a??b`"),
+        ("{{?`{{x}}`?}}", "`{{x}}`"),
+        ("{{?`x` dan y?}}", "`x` dan y"),
+    ],
+)
+def test_marker_allows_question_marks_and_braces_in_code(value: str, expected: str) -> None:
+    assert [marker.content for marker in iter_markers(value)] == [expected]
+
+
+def test_collect_markdown_terms_with_code_markers() -> None:
+    body = "{{?a??b?}} dan {{?`a??b`?}} dan {{?`{{x}}`?}} dan {{?`x` dan y?}}"
+
+    assert collect_markdown_terms(body) == ("a??b", "{{x}}", "x dan y")
 
 
 def test_resolver_unified_style(tmp_path: Path) -> None:
@@ -423,6 +690,144 @@ def test_stage_terms_on_override_user_wins(tmp_path: Path) -> None:
     assert verify_terms(package, load_glossary(glossary_path)).violations == ()
 
 
+def test_stage_review_ignores_marker_inside_code_block(tmp_path: Path) -> None:
+    glossary_path = write_glossary(tmp_path, [])
+    document = Document()
+    code_style = add_style(document, "SourceCode", WD_STYLE_TYPE.PARAGRAPH)
+    document.add_paragraph("{{?validation dataset?}}", style=code_style)
+    source = tmp_path / "marker-kode.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+    body = "```markdown\n{{?validation dataset?}}\n```\n"
+    ctx = context(tmp_path, package, terms=True, body=body, glossary=glossary_path)
+
+    result = TermsStage().run(ctx)
+
+    assert result.status == "ok"
+    review = review_path_for(tmp_path / "document.md")
+    assert review.read_text(encoding="utf-8") == ""
+    text = paragraph_text(next(iter_paragraphs(package.xml("word/document.xml"))))
+    assert text == "{{?validation dataset?}}"
+
+
+def test_stage_review_excludes_markers_inside_all_code_forms(tmp_path: Path) -> None:
+    glossary_path = write_glossary(tmp_path, [])
+    package = DocumentPackage.load(make_docx(tmp_path, ["Teks biasa."]))
+    body = (
+        "> ```markdown\n> {{?satu?}}\n> ```\n\n"
+        "- langkah\n"
+        "    ```markdown\n"
+        "    {{?dua?}}\n"
+        "    ```\n\n"
+        "Teks.\n\n"
+        "    {{?tiga?}}\n\n"
+        "\t```markdown\n\t{{?empat?}}\n\t```\n"
+    )
+    ctx = context(tmp_path, package, terms=True, body=body, glossary=glossary_path)
+
+    result = TermsStage().run(ctx)
+
+    assert result.status == "ok"
+    review = review_path_for(tmp_path / "document.md")
+    assert review.read_text(encoding="utf-8") == ""
+
+
+def test_stage_uses_format_code_detect_styles(tmp_path: Path) -> None:
+    glossary_path = write_glossary(tmp_path, [("training data", "yes")])
+    document = Document()
+    code_style = add_style(document, "KodeKustom", WD_STYLE_TYPE.PARAGRAPH)
+    document.add_paragraph("training data {{?istilah kode?}}", style=code_style)
+    document.add_paragraph("training data di teks biasa")
+    source = tmp_path / "kode-kustom-stage.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+    body = "```text\n{{?istilah kode?}}\n```\n"
+    ctx = context(
+        tmp_path,
+        package,
+        terms=True,
+        body=body,
+        glossary=glossary_path,
+        format_value=code_format_with_detect_styles("KodeKustom"),
+    )
+
+    result = TermsStage().run(ctx)
+
+    assert result.status == "ok"
+    texts = [
+        paragraph_text(paragraph) for paragraph in iter_paragraphs(package.xml("word/document.xml"))
+    ]
+    assert texts[0] == "training data {{?istilah kode?}}"
+    assert texts[1] == "training data di teks biasa"
+    assert style_spans(package, "IstilahAsing") == ["training data"]
+    review = review_path_for(tmp_path / "document.md")
+    assert review.read_text(encoding="utf-8") == ""
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not pandoc_available(),
+    reason="Pandoc diperlukan untuk build end-to-end",
+)
+@pytest.mark.parametrize(
+    ("marker", "expected", "inline_text"),
+    [
+        ("{{?`request_id`?}}", "request_id", "request_id"),
+        ("{{?a??b?}}", "a??b", None),
+        ("{{?`a??b`?}}", "a??b", "a??b"),
+        ("{{?`{{x}}`?}}", "{{x}}", "{{x}}"),
+        ("{{?`x` dan y?}}", "x dan y", "x"),
+    ],
+)
+def test_stage_terms_marker_with_inline_code_end_to_end(
+    tmp_path: Path,
+    marker: str,
+    expected: str,
+    inline_text: str | None,
+) -> None:
+    project = tmp_path / "project"
+    shutil.copytree(MINIMAL_FIXTURE, project)
+    document = project / "document.md"
+    document.write_text(
+        document.read_text(encoding="utf-8").replace(
+            "Isi pembahasan dengan `inline code`.",
+            f"Gunakan {marker}.",
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    result = build_docx(document, out=tmp_path / "out", terms=True)
+
+    assert result.terms is not None
+    review = result.terms.read_text(encoding="utf-8")
+    assert review == f"{expected}\n"
+    assert "\ufffc" not in review
+    package = DocumentPackage.load(result.docx)
+    runs = [
+        run
+        for paragraph in iter_paragraphs(package.xml("word/document.xml"))
+        for run in iter_runs(paragraph)
+    ]
+    texts = [
+        (
+            "".join(node.text or "" for node in run.findall(f"{W}t")),
+            run_style(run),
+        )
+        for run in runs
+    ]
+    assert ("Gunakan ", None) in texts
+    if inline_text is None:
+        assert (expected, "IstilahReview") in texts
+    else:
+        assert (inline_text, "VerbatimChar") in texts
+        assert all(
+            style not in {"IstilahAsing", "IstilahReview"}
+            for text, style in texts
+            if text == inline_text
+        )
+
+
 def test_stage_terms_gate_verify_fails(tmp_path: Path, monkeypatch) -> None:
     glossary_path = write_glossary(tmp_path, [("training data", "yes")])
     package = DocumentPackage.load(make_docx(tmp_path, ["training data"]))
@@ -431,7 +836,7 @@ def test_stage_terms_gate_verify_fails(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(
         terms_stage,
         "verify_terms",
-        lambda package, glossary: TermsVerifyReport(
+        lambda package, glossary, *, detect_styles=None: TermsVerifyReport(
             violations=("pelanggaran uji",),
             warnings=(),
         ),

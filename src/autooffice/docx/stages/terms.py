@@ -38,6 +38,15 @@ def _same_path(first: Path, second: Path) -> bool:
         return first == second
 
 
+def _code_detect_styles(ctx: object) -> tuple[str, ...] | None:
+    """Daftar style kode dari ``ctx.format.code.detect_styles``."""
+
+    format_value = getattr(ctx, "format", None)
+    code_value = getattr(format_value, "code", None) if format_value is not None else None
+    styles = getattr(code_value, "detect_styles", None) if code_value is not None else None
+    return tuple(styles) if styles is not None else None
+
+
 def resolve_glossary(
     document_path: str | Path,
     override: str | Path | Glossary | None = None,
@@ -131,9 +140,10 @@ class TermsStage(BaseStage):
             getattr(ctx, "glossary", None),
         )
         markdown_terms = collect_markdown_terms(document.body)
+        detect_styles = _code_detect_styles(ctx)
 
-        report = apply_terms(package, glossary)
-        verification = verify_terms(package, glossary)
+        report = apply_terms(package, glossary, detect_styles=detect_styles)
+        verification = verify_terms(package, glossary, detect_styles=detect_styles)
 
         reviews = unique_terms((*report.reviews, *markdown_terms))
         review_path = review_path_for(document.path)

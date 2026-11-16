@@ -12,9 +12,8 @@ from pathlib import Path
 from . import paths as path_mod
 from .config import Format, Structure
 from .errors import AssetError
+from .markdown.fences import masked_lines
 
-_FENCE_RE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})")
-_INLINE_CODE_RE = re.compile(r"(`+)(?:(?!\1).)*?\1")
 _IMAGE_RE = re.compile(
     r"!\[(?P<alt>[^\]]*)\]\(\s*"
     r"(?P<dest><[^>]*>|[^)\s]+)"
@@ -39,39 +38,6 @@ class Assets:
     glossary: Path
     glossary_is_override: bool
     images: tuple[ImageReference, ...] = ()
-
-
-def masked_lines(text: str) -> list[str]:
-    """Samarkan fenced code dan inline code sebelum memindai Markdown."""
-
-    masked: list[str] = []
-    fence_character = ""
-    fence_length = 0
-    in_fence = False
-    for line in text.splitlines():
-        if in_fence:
-            stripped = line.lstrip()
-            if (
-                stripped
-                and stripped[0] == fence_character
-                and len(stripped) - len(stripped.lstrip(fence_character)) >= fence_length
-                and not stripped.lstrip(fence_character).strip()
-            ):
-                in_fence = False
-                fence_character = ""
-                fence_length = 0
-            masked.append("")
-            continue
-        match = _FENCE_RE.match(line)
-        if match is not None:
-            fence = match.group("fence")
-            in_fence = True
-            fence_character = fence[0]
-            fence_length = len(fence)
-            masked.append("")
-            continue
-        masked.append(_INLINE_CODE_RE.sub(lambda found: " " * len(found.group(0)), line))
-    return masked
 
 
 def iter_image_references(body: str, *, base: Path) -> tuple[ImageReference, ...]:

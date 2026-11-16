@@ -18,7 +18,7 @@ from types import MappingProxyType
 from typing import Any
 
 from . import paths as path_mod
-from .assets import Assets, masked_lines, resolve_assets
+from .assets import Assets, resolve_assets
 from .config import (
     Format,
     Structure,
@@ -28,6 +28,7 @@ from .config import (
     parse_yaml_mapping,
 )
 from .errors import ConfigError, DocumentError
+from .markdown.fences import masked_lines
 from .markdown.headings import parse_heading
 from .metadata import Metadata, normalize_metadata
 

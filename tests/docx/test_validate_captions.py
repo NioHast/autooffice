@@ -108,6 +108,37 @@ def test_example_inside_code_span_and_code_fence_ignored(tmp_path):
     assert check_markdown(path) == []
 
 
+def test_blockquote_and_indented_code_examples_ignored(tmp_path):
+    path = write_markdown(
+        tmp_path,
+        "container-code.md",
+        "# BAB I\n\n"
+        "> ```markdown\n"
+        "> | A | B |\n"
+        "> | --- | --- |\n"
+        "> | 1 | 2 |\n"
+        "> ![](x.png)\n"
+        "> ```\n\n"
+        "    | A | B |\n"
+        "    | --- | --- |\n"
+        "    | 1 | 2 |\n"
+        "    ![](x.png)\n",
+    )
+
+    assert check_markdown(path) == []
+
+
+def test_marker_inline_code_with_image_is_ignored() -> None:
+    assert check_text("Teks {{?`![](x.png)`?}} selesai.") == []
+
+
+def test_fence_with_backtick_info_string_is_not_fence() -> None:
+    issues = check_text("``` `x`\n| A | B |\n| --- | --- |\n| 1 | 2 |\n")
+
+    assert len(issues) == 1
+    assert issues[0].kind == "tabel"
+
+
 def test_html_code_and_pre_ignored(tmp_path):
     inline = write_markdown(
         tmp_path,
