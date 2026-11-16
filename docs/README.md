@@ -44,6 +44,7 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | [dev/f3-cleanup.md](dev/f3-cleanup.md) | Status pembersihan legacy F3, verifikasi, dan tautan ke ADR 0011. |
 | [dev/testing.md](dev/testing.md) | Golden invariant dan cara menjalankan tes. |
 | [dev/quality-gates.md](dev/quality-gates.md) | Gate lokal AutoOffice, checker, dan urutan verifikasi. |
+| [dev/audit-plan.md](dev/audit-plan.md) | Rencana audit DOCX: 9 rubrik, invarian, lane, checker, baseline, dan gerbang 3c. |
 | [dev/test-quality.md](dev/test-quality.md) | Prinsip memilih kasus test dan hasil audit suite. |
 | [dev/code-style.md](dev/code-style.md) | Konfigurasi Ruff, mypy, dan tabel rule. |
 | [dev/python-315-style.md](dev/python-315-style.md) | Anotasi lazy PEP 649/749, fitur Python 3.13 sampai 3.15, API deprecated, dan checker gaya. |
