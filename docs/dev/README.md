@@ -82,6 +82,7 @@ Kontrak internal lama sudah dihapus. Acuan aktif berada di
 | [performance.md](performance.md) | Tes performa deck besar, marker `slow`, dan batas waktu. |
 | [visual-testing.md](visual-testing.md) | Status harness visual PPTX setelah penghapusan COM. |
 | [quality-gates.md](quality-gates.md) | Gate lokal AutoOffice, checker, dan urutan verifikasi. |
+| [audit-plan.md](audit-plan.md) | Rencana audit 9 rubrik, sub-rubrik invarian, enam lane, delapan checker, baseline, dan gerbang sebelum 3c. |
 | [f3-cleanup.md](f3-cleanup.md) | Status pembersihan legacy F3, verifikasi, dan tautan ke ADR 0011. |
 | [roadmap-simplification.md](roadmap-simplification.md) | Rencana bertahap penyederhanaan DOCX: bake style, reference, front matter, dan filter JSON. |
 | [test-quality.md](test-quality.md) | Prinsip memilih kasus test dan alat pemeriksa deterministik. |
