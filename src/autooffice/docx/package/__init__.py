@@ -59,6 +59,7 @@ from .fields import (  # noqa: E402
     FieldKind,
     FieldMarkerKind,
     FieldPosition,
+    FieldScan,
     ensure_no_blank_page_after_toc,
     field_has_result,
     field_instruction,
@@ -75,6 +76,7 @@ from .fields import (  # noqa: E402
     insert_toc,
     is_bold_exempt,
     is_field_run,
+    is_list_toc_instruction,
     iter_field_instructions,
     iter_field_markers,
     iter_field_runs,
@@ -82,6 +84,7 @@ from .fields import (  # noqa: E402
     iter_fields_in_paragraph,
     iter_fields_in_part,
     iter_fields_in_root,
+    scan_fields_in_root,
 )
 from .heading_numbering import (  # noqa: E402
     ChapterRole,
@@ -240,6 +243,7 @@ __all__ = [
     "FieldKind",
     "FieldMarkerKind",
     "FieldPosition",
+    "FieldScan",
     "ensure_no_blank_page_after_toc",
     "field_has_result",
     "field_instruction",
@@ -256,6 +260,7 @@ __all__ = [
     "insert_toc",
     "is_bold_exempt",
     "is_field_run",
+    "is_list_toc_instruction",
     "iter_field_instructions",
     "iter_field_markers",
     "iter_field_runs",
@@ -263,6 +268,7 @@ __all__ = [
     "iter_fields_in_paragraph",
     "iter_fields_in_part",
     "iter_fields_in_root",
+    "scan_fields_in_root",
     # Heading numbering API
     "ChapterRole",
     "Heading",

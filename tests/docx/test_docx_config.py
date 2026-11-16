@@ -216,6 +216,23 @@ def test_unknown_format_key_rejected(tmp_path: Path) -> None:
     assert error.value.code == "CFG-UNKNOWN-KEY"
 
 
+def test_toc_heading_style_rejects_heading_style(tmp_path: Path) -> None:
+    data_root = _copy_format(tmp_path)
+    format_yaml = data_root / "formats" / "undip-msi" / "format.yaml"
+    yaml = YAML()
+    data = yaml.load(format_yaml)
+    data["toc_heading"]["heading_style"] = "Heading1"
+    with format_yaml.open("w", encoding="utf-8", newline="\n") as handle:
+        yaml.dump(data, handle)
+
+    with pytest.raises(ConfigError) as error:
+        load_format("undip-msi", root=data_root)
+
+    assert error.value.code == "CFG-TOC-HEADING"
+    assert error.value.key == "toc_heading.heading_style"
+    assert "Heading1" in error.value.message
+
+
 def test_legacy_format_key_rejected(tmp_path: Path) -> None:
     data_root = _copy_format(tmp_path)
     format_yaml = data_root / "formats" / "undip-msi" / "format.yaml"

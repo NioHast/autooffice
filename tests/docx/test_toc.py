@@ -71,6 +71,8 @@ def _styles_xml(
     styles = [
         '<w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/></w:style>',
         '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>',
+        '<w:style w:type="paragraph" w:styleId="TOCHeading">'
+        '<w:name w:val="TOC Heading"/></w:style>',
     ]
     for level, style_id in enumerate(TOC_ENTRY_STYLE_IDS, start=1):
         if style_id in omit:
@@ -425,10 +427,9 @@ def test_insert_toc_page_break_before_on_heading_in_ppr_order(tmp_path: Path) ->
     ppr = heading.find(qn("w:pPr"))
     assert ppr is not None
     tags = [child.tag for child in ppr if isinstance(child.tag, str)]
-    break_index = tags.index(qn("w:pageBreakBefore"))
-    assert break_index == 1
-    assert break_index < tags.index(qn("w:jc"))
-    assert break_index < tags.index(qn("w:outlineLvl"))
+    assert tags == [qn("w:pStyle"), qn("w:pageBreakBefore")]
+    assert ppr.find(qn("w:jc")) is None
+    assert ppr.find(qn("w:outlineLvl")) is None
 
 
 def test_insert_toc_page_break_before_default_absent(tmp_path: Path) -> None:

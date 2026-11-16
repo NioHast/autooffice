@@ -63,7 +63,8 @@ struktur field dan part, bukan hasil field yang sudah dihitung.
 ### Invariant DOCX
 
 - Tepat **1 field TOC** dengan instruksi `TOC \o "1-3" \h \z \u`.
-- Tepat **1 `w:sdt`** dengan gallery `Table of Contents`.
+- Tepat **3 `w:sdt`** dengan gallery `Table of Contents`: satu TOC utama dan
+  dua daftar tabel/gambar.
 - TOC berisi 44 entri; style `TOC1`, `TOC2`, dan `TOC3` tersedia sebagai
   paragraph style.
 - Entri `2.6.1` memiliki tab leader titik, field `PAGEREF`, dan nomor halaman
