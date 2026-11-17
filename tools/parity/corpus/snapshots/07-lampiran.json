@@ -1,0 +1,852 @@
+{
+  "schema_version": 1,
+  "document": "docs/07-lampiran.md",
+  "source_sha256": "b72d1f95cc14cb82e450cf687c39ab03163128e538e1d4e6419eb4e48e5dfc9e",
+  "build": {
+    "status": "ok"
+  },
+  "docx_sha256": "5e897ecfc8b49b73d0b2aae010425080d622290bc9b906ae42ffe5c3d724e452",
+  "docx_file": "07-lampiran.docx",
+  "paragraph_count": 47,
+  "table_count": 1,
+  "caption_count": 1,
+  "captions": [
+    "Tabel 5.1 Kamus data lampiran"
+  ],
+  "paragraphs": [
+    {
+      "index": 1,
+      "style": "TOCHeading",
+      "text": "DAFTAR ISI",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 2,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 3,
+      "style": "TOC1",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [
+        "TOC \\o \"1-3\" \\h \\z \\u"
+      ],
+      "in_table": false
+    },
+    {
+      "index": 4,
+      "style": "TOC1",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 5,
+      "style": "TOCHeading",
+      "text": "DAFTAR TABEL",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 6,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 7,
+      "style": "TOC1",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [
+        "TOC \\c \"Tabel\" \\h \\z"
+      ],
+      "in_table": false
+    },
+    {
+      "index": 8,
+      "style": "TOC1",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 9,
+      "style": "TOCHeading",
+      "text": "DAFTAR GAMBAR",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 10,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 11,
+      "style": "TOC1",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [
+        "TOC \\c \"Gambar\" \\h \\z"
+      ],
+      "in_table": false
+    },
+    {
+      "index": 12,
+      "style": "TOC1",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 13,
+      "style": "Heading1",
+      "text": "\nPENDAHULUAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 14,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 15,
+      "style": "FirstParagraph",
+      "text": "Paragraf pengantar pada struktur tesis.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 16,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 17,
+      "style": "Heading1",
+      "text": "\nTINJAUAN PUSTAKA",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 18,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 19,
+      "style": "FirstParagraph",
+      "text": "Paragraf tinjauan pustaka.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 20,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 21,
+      "style": "Heading1",
+      "text": "\nMETODOLOGI",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 22,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 23,
+      "style": "FirstParagraph",
+      "text": "Paragraf metodologi.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 24,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 25,
+      "style": "Heading1",
+      "text": "\nHASIL DAN PEMBAHASAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 26,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 27,
+      "style": "FirstParagraph",
+      "text": "Paragraf hasil dan pembahasan.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 28,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 29,
+      "style": "Heading1",
+      "text": "\nPENUTUP",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 30,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 31,
+      "style": "FirstParagraph",
+      "text": "Paragraf penutup.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 32,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 33,
+      "style": "Heading1",
+      "text": "Lampiran 1 Data Dictionary",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 34,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 35,
+      "style": "TableCaption",
+      "text": "Tabel 5.1 Kamus data lampiran",
+      "jc": "left",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "240",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [
+        "SEQ Tabel \\* ARABIC \\r 1"
+      ],
+      "in_table": false
+    },
+    {
+      "index": 36,
+      "style": "Compact",
+      "text": "Field",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 37,
+      "style": "Compact",
+      "text": "Tipe",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 38,
+      "style": "Compact",
+      "text": "id",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 39,
+      "style": "Compact",
+      "text": "integer",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 40,
+      "style": "Compact",
+      "text": "nama",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 41,
+      "style": "Compact",
+      "text": "string",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 42,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 43,
+      "style": "FirstParagraph",
+      "text": "Lampiran pertama memuat tabel dengan caption.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 44,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 45,
+      "style": "Heading1",
+      "text": "Lampiran 2 Kuesioner",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 46,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 47,
+      "style": "FirstParagraph",
+      "text": "Lampiran kedua hanya memuat paragraf.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    }
+  ],
+  "sections": [
+    {
+      "index": 1,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "lowerRoman",
+        "start": "1"
+      },
+      "titlePg": false,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rId9",
+          "target": "word/footer2.xml"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal",
+        "start": "1"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId12",
+          "target": "word/footer3.xml"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId15",
+          "target": "word/footer4.xml"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId18",
+          "target": "word/footer5.xml"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId21",
+          "target": "word/footer6.xml"
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId24",
+          "target": "word/footer7.xml"
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId27",
+          "target": "word/footer8.xml"
+        }
+      ]
+    }
+  ],
+  "footnotes": []
+}

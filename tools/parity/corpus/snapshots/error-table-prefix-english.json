@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "document": "errors/table-prefix-english.md",
+  "source_sha256": "0d7de8ab783b588bcc853d37409314c00c5abb23d8ab169b5252da1ff7cee836",
+  "build": {
+    "status": "error",
+    "exit_code": 1,
+    "error_code": "CAPTION-PREFIX-UNKNOWN",
+    "message": "[ERROR] prefix caption tidak dikenal: 'Table 1.1' (label 'Table'); label yang dikenal: Gambar, Tabel (CAPTION-PREFIX-UNKNOWN)"
+  },
+  "docx_sha256": null,
+  "docx_file": null,
+  "paragraph_count": 0,
+  "table_count": 0,
+  "caption_count": 0,
+  "captions": [],
+  "paragraphs": [],
+  "sections": [],
+  "footnotes": []
+}

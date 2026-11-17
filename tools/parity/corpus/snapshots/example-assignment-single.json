@@ -1,0 +1,1178 @@
+{
+  "schema_version": 1,
+  "document": "examples/assignment-single/document.md",
+  "source_sha256": "e1ac0b669e0f99a4bffc3ef2125c8fd9651bb5d5b7518bc4a87b1ea3eefbcaaa",
+  "build": {
+    "status": "ok"
+  },
+  "docx_sha256": "ddb1e84f0d3e0f73247eb6abd7510ea7b8808751c8133fcf84fa153d8e40b5fe",
+  "docx_file": "Tugas.docx",
+  "paragraph_count": 77,
+  "table_count": 2,
+  "caption_count": 2,
+  "captions": [
+    "Tabel 2.1 Peran berkas dalam pipeline satu berkas",
+    "Gambar 2.1 Alur check dan build satu berkas"
+  ],
+  "paragraphs": [
+    {
+      "index": 1,
+      "style": "CoverTitle",
+      "text": "ANALISIS PIPELINE MARKDOWN UNTUK LAPORAN TUGAS",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 2,
+      "style": "CoverCourse",
+      "text": "Penulisan Laporan Akademik",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 3,
+      "style": "FirstParagraph",
+      "text": "\n",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 4,
+      "style": "CoverImage",
+      "text": "",
+      "jc": "center",
+      "spacing": {
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "firstLine": "0"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 5,
+      "style": "BodyText",
+      "text": "\n",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 6,
+      "style": "CoverLine",
+      "text": "Disusun oleh:",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 7,
+      "style": "CoverName",
+      "text": "Nama Mahasiswa",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 8,
+      "style": "CoverLine",
+      "text": "30000000000000",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 9,
+      "style": "BodyText",
+      "text": "\n",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 10,
+      "style": "CoverInstitution",
+      "text": "PROGRAM STUDI MAGISTER SISTEM INFORMASI",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 11,
+      "style": "CoverInstitution",
+      "text": "UNIVERSITAS DIPONEGORO",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 12,
+      "style": "CoverInstitution",
+      "text": "2026",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 13,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 14,
+      "style": "Heading1",
+      "text": "PENDAHULUAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 15,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 16,
+      "style": "Heading2",
+      "text": "Latar Belakang",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 17,
+      "style": "FirstParagraph",
+      "text": "Laporan akademik menuntut struktur, penomoran, dan sitasi yang konsisten. Penulisan langsung di pengolah kata sering membuat format berpindah saat dokumen disunting ulang. Pemisahan antara naskah dan presentasi mengurangi masalah tersebut: naskah ditulis dalam Markdown, lalu dikonversi oleh Pandoc (MacFarlane, 2024) menjadi DOCX. PDF dapat diekspor manual dari DOCX setelah review.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 18,
+      "style": "BodyText",
+      "text": "Pendekatan ini juga memudahkan peninjauan melalui Git. Perubahan teks tampil sebagai diff baris, bukan sebagai berkas biner yang tidak terbaca. Aturan keluaran dapat diganti tanpa menulis ulang isi laporan.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 19,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 20,
+      "style": "Heading2",
+      "text": "Rumusan Masalah",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 21,
+      "style": "Compact",
+      "text": "Bagaimana menyusun naskah tugas dalam struktur bab yang baku?",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 22,
+      "style": "Compact",
+      "text": "Bagaimana memastikan format, front matter, dan sitasi konsisten saat build?",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 23,
+      "style": "Compact",
+      "text": "Bagaimana memisahkan konten dari aturan visual agar mudah dipakai ulang?",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 24,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 25,
+      "style": "Heading2",
+      "text": "Tujuan",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 26,
+      "style": "FirstParagraph",
+      "text": "Tujuan tugas ini adalah menghasilkan contoh laporan yang dibangun dari struktur assignment, format undip-msi, dan pipeline Python autooffice.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 27,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 28,
+      "style": "Heading1",
+      "text": "PEMBAHASAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 29,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 30,
+      "style": "Heading2",
+      "text": "Lapisan Format",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 31,
+      "style": "FirstParagraph",
+      "text": "Format menyimpan aturan visual yang tidak bergantung pada isi, misalnya margin, tipografi, dan gaya caption. Pada contoh ini format undip-msi dibaca dari src/autooffice/docx/data/formats/undip-msi/format.yaml; berkas itu juga menunjuk CSL citation.csl. Path bibliografi ditulis di front matter document.md, sedangkan nilai visual tetap berada di format.yaml.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 32,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 33,
+      "style": "Heading2",
+      "text": "Lapisan Struktur",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 34,
+      "style": "FirstParagraph",
+      "text": "Struktur menentukan urutan bagian dan aturan penomoran. Struktur assignment dibaca dari src/autooffice/docx/data/structures/assignment/structure.yaml dan memakai penomoran Arab bertitik dengan tiga bab:",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 35,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 36,
+      "style": "TableCaption",
+      "text": "Tabel 2.1 Peran berkas dalam pipeline satu berkas",
+      "jc": "left",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "240",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 37,
+      "style": "Compact",
+      "text": "Lapisan",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 38,
+      "style": "Compact",
+      "text": "Berkas",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 39,
+      "style": "Compact",
+      "text": "Peran",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 40,
+      "style": "Compact",
+      "text": "Format",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 41,
+      "style": "Compact",
+      "text": "src/autooffice/docx/data/formats/undip-msi/format.yaml",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 42,
+      "style": "Compact",
+      "text": "Margin, tipografi, caption, dan citation.csl",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 43,
+      "style": "Compact",
+      "text": "Struktur",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 44,
+      "style": "Compact",
+      "text": "src/autooffice/docx/data/structures/assignment/structure.yaml",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 45,
+      "style": "Compact",
+      "text": "Urutan bab, TOC, dan penomoran",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 46,
+      "style": "Compact",
+      "text": "Konten",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 47,
+      "style": "Compact",
+      "text": "document.md",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 48,
+      "style": "Compact",
+      "text": "Front matter, naskah, tabel, gambar, dan sitasi",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 49,
+      "style": "Compact",
+      "text": "Aset",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 50,
+      "style": "Compact",
+      "text": "references.bib, gambar/",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 51,
+      "style": "Compact",
+      "text": "Entri BibTeX dan gambar lokal",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 52,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 53,
+      "style": "FirstParagraph",
+      "text": "Struktur tidak menyimpan teks naskah. Dengan begitu, struktur yang sama dapat dipakai banyak proyek konten.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 54,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 55,
+      "style": "Heading2",
+      "text": "Lapisan Konten dan Pipeline",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 56,
+      "style": "FirstParagraph",
+      "text": "Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah autooffice check memvalidasi front matter, format, struktur, template, aset, dan urutan bab. Perintah autooffice build menjalankan pipeline Python: render PlantUML, materialisasi front matter, konversi Pandoc, lalu stage DOCX untuk caption, persamaan, penomoran, daftar isi, dan nomor halaman.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 57,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 58,
+      "style": "SourceCode",
+      "text": "uv run --project . autooffice check examples/assignment-single/document.md",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "240",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "0",
+        "right": "0",
+        "firstLine": "0"
+      },
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 59,
+      "style": "SourceCode",
+      "text": "uv run --project . autooffice build examples/assignment-single/document.md --target docx",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "240",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "0",
+        "right": "0",
+        "firstLine": "0"
+      },
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 60,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 61,
+      "style": "CaptionedFigure",
+      "text": "",
+      "jc": "center",
+      "spacing": {
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "firstLine": "0"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 62,
+      "style": "ImageCaption",
+      "text": "Gambar 2.1 Alur check dan build satu berkas",
+      "jc": "center",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "240",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 63,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 64,
+      "style": "FirstParagraph",
+      "text": "Pandoc menangani konversi dokumen (MacFarlane, 2024), sedangkan stage Python bekerja pada paket Office Open XML (ISO/IEC 29500, 2021) untuk merapikan caption, persamaan, dan penomoran. Sumber Markdown yang sama dipakai untuk DOCX. PDF diekspor manual dari DOCX melalui Microsoft Word setelah pengguna memperbarui field dengan Ctrl+A lalu F9.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 65,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 66,
+      "style": "Heading1",
+      "text": "PENUTUP",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 67,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 68,
+      "style": "Heading2",
+      "text": "Kesimpulan",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 69,
+      "style": "FirstParagraph",
+      "text": "Pemisahan format, struktur, dan konten membuat laporan lebih mudah diperiksa dan dibangun ulang. Naskah tetap berupa Markdown, sedangkan aturan visual serta urutan bab disimpan di berkas YAML yang dapat dipakai ulang. Pipeline Python autooffice menjalankan validasi dan seluruh stage DOCX tanpa memerlukan skrip build terpisah.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 70,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 71,
+      "style": "Heading2",
+      "text": "Saran",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 72,
+      "style": "FirstParagraph",
+      "text": "Langkah berikutnya adalah menambah format institusi lain dan memperluas pemeriksaan paritas keluaran DOCX. Contoh juga dapat diperluas dengan studi kasus yang memakai tabel dan gambar dalam jumlah lebih banyak.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 73,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 74,
+      "style": "Heading1",
+      "text": "DAFTAR PUSTAKA",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 75,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 76,
+      "style": "Bibliography",
+      "text": "ISO/IEC 29500:2021 Information technology – Document description and processing languages – Office Open XML File Formats (2021).",
+      "jc": "both",
+      "spacing": {
+        "line": "360",
+        "lineRule": "auto",
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 77,
+      "style": "Bibliography",
+      "text": "MacFarlane, J. (2024). Pandoc: A Universal Document Converter. https://pandoc.org/MANUAL.html",
+      "jc": "both",
+      "spacing": {
+        "line": "360",
+        "lineRule": "auto",
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    }
+  ],
+  "sections": [
+    {
+      "index": 1,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": null,
+      "titlePg": false,
+      "footer_references": []
+    },
+    {
+      "index": 2,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal",
+        "start": "1"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId31",
+          "target": "word/footer2.xml"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId34",
+          "target": "word/footer3.xml"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId37",
+          "target": "word/footer4.xml"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId40",
+          "target": "word/footer5.xml"
+        }
+      ]
+    }
+  ],
+  "footnotes": []
+}

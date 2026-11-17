@@ -1,0 +1,14 @@
+[
+  {
+    "id": "thesis-single",
+    "document": "examples/thesis-single/document.md"
+  },
+  {
+    "id": "proposal-single",
+    "document": "examples/proposal-single/document.md"
+  },
+  {
+    "id": "assignment-single",
+    "document": "examples/assignment-single/document.md"
+  }
+]

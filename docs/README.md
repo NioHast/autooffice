@@ -49,6 +49,13 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | [dev/code-style.md](dev/code-style.md) | Konfigurasi Ruff, mypy, dan tabel rule. |
 | [dev/python-315-style.md](dev/python-315-style.md) | Anotasi lazy PEP 649/749, fitur Python 3.13 sampai 3.15, API deprecated, dan checker gaya. |
 
+## Format
+
+| Dokumen | Isi |
+| --- | --- |
+| [format/README.md](format/README.md) | Indeks bahan acuan format: teks panduan, ringkasan aturan, dan korpus uji. |
+| [format/corpus.md](format/corpus.md) | Korpus dokumen uji, contoh nyata, snapshot DOCX, dan kegagalan yang diharapkan. |
+
 ## Konsep deck
 
 | Dokumen | Isi |
