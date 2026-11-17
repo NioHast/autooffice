@@ -54,6 +54,7 @@ tanpa menjalankannya. Nama langkah yang tidak dikenal ditolak dengan exit 2.
 | `python-style` | `uv run python tools/quality/check_python.py` | Future import, alias typing warisan, dan API stdlib deprecated. |
 | `identifiers` | `uv run python tools/quality/check_identifiers.py` | Identifier definisi dan referensi wajib bahasa Inggris. |
 | `source-style` | `uv run python tools/quality/check_source_style.py` | Komentar dan docstring bebas bahasa rencana atau riwayat. |
+| `contracts` | `uv run python tools/quality/check_contracts.py` | Konsistensi kontrak kode: ekspor `CONTRACT`, kasus minimum, cakupan, dan jumlah kasus dokumen. |
 | `lane-contracts` | `uv run python tools/quality/check_lane_contracts.py` | Struktur kontrak kerja: heading wajib, kasus minimum, path kepemilikan, dan ID register. |
 
 Langkah `coverage-policy` membaca `.coverage` hasil langkah `tests` tanpa
@@ -78,6 +79,13 @@ dibiarkan sebagai peringatan.
 Langkah `identifiers` memeriksa nama definisi dan referensi wajib bahasa
 Inggris. Langkah `source-style` menolak komentar dan docstring yang memakai
 bahasa rencana, fase, atau riwayat. Keduanya blocking.
+
+Langkah `contracts` bersifat blocking dan memeriksa kontrak kode di
+`src/autooffice/docx_next/contracts/`: setiap modul wajib mengekspor
+`CONTRACT`, nama lane unik, minimal enam kasus dengan satu kasus error, cakupan
+path relatif repo, serta jumlah kasus yang sama dengan
+`docs/dev/lanes/<lane>.md`. Checker mencetak pelanggaran yang menyebut berkas
+dan cara memperbaikinya.
 
 Langkah `lane-contracts` membaca indeks `docs/dev/lanes/README.md` dan
 memeriksa kontrak aktif: sembilan heading wajib berurutan, minimal enam baris
