@@ -31,10 +31,16 @@ kosong di antaranya boleh.
 
 Tabel header-only, yaitu header dan delimiter tanpa baris data, tetap wajib
 caption. Caption `: Judul tabel` di bawah tabel header-only dikaitkan tepat ke
-tabel itu; satu baris caption tidak dipakai bersama oleh dua tabel berurutan.
-Baris data yang kebetulan diawali `:` (mis. tabel tanpa pipa pembuka) tetap
-dihitung sebagai isi tabel, bukan caption. Tabel di dalam code fence bukan
-tabel dan tidak menghasilkan issue.
+tabel itu. Satu tabel mengklaim paling banyak satu caption: caption atas yang
+belum diklaim dipilih lebih dulu, lalu caption bawah yang belum diklaim. Tabel
+ber-marker tidak mengklaim caption apa pun, sehingga caption yang tidak
+terpakai tetap tersedia untuk tabel berikutnya.
+
+Caption tabel adalah baris yang diawali `: ` dan tidak mengandung `|`. Baris
+yang mengandung `|` tetap dianggap isi tabel (termasuk baris data tanpa pipa
+pembuka), sehingga caption dengan pipa tidak dikenali dan tabel dianggap tanpa
+caption. Aturan ini berlaku untuk caption atas maupun bawah. Tabel di dalam
+code fence bukan tabel dan tidak menghasilkan issue.
 
 Stage `validate` dan `captions` sama-sama melewati gambar di dalam sel tabel:
 alt text tidak diwajibkan di sel karena caption tabel menjadi konteksnya.

@@ -119,6 +119,74 @@ def test_two_header_only_tables_do_not_share_one_caption():
     assert issues[0].line == 7
 
 
+def test_two_tables_with_caption_above_accepted():
+    text = (
+        ": Tabel satu\n\n"
+        "| A | B |\n"
+        "| --- | --- |\n"
+        "| 1 | 2 |\n\n"
+        ": Tabel dua\n\n"
+        "| C | D |\n"
+        "| --- | --- |\n"
+        "| 3 | 4 |\n"
+    )
+
+    assert check_text(text) == []
+
+
+def test_marker_table_does_not_claim_caption_below():
+    text = (
+        "<!-- tabel-transparan -->\n\n"
+        "| A | B |\n"
+        "| --- | --- |\n"
+        ": Tabel dua\n\n"
+        "| C | D |\n"
+        "| --- | --- |\n"
+        "| 1 | 2 |\n"
+    )
+
+    assert check_text(text) == []
+
+
+def test_three_tables_with_mixed_captions_accepted():
+    text = (
+        ": Tabel satu\n\n"
+        "| A | B |\n"
+        "| --- | --- |\n"
+        "| 1 | 2 |\n\n"
+        ": Tabel dua\n\n"
+        "| C | D |\n"
+        "| --- | --- |\n"
+        "| 3 | 4 |\n\n"
+        "| E | F |\n"
+        "| --- | --- |\n"
+        "| 5 | 6 |\n"
+        ": Tabel tiga\n"
+    )
+
+    assert check_text(text) == []
+
+
+def test_caption_above_with_pipe_rejected():
+    text = "# BAB I\n\n: Tabel | Data\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+
+    issues = check_text(text)
+
+    assert len(issues) == 1
+    assert issues[0].kind == "tabel"
+    assert issues[0].line == 5
+
+
+def test_caption_below_with_pipe_rejected():
+    text = "# BAB I\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n: Tabel | Data\n"
+
+    issues = check_text(text)
+
+    assert len(issues) == 1
+    assert issues[0].kind == "tabel"
+    assert issues[0].line == 3
+
+
 @pytest.mark.parametrize(
     "text",
     [

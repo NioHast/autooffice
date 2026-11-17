@@ -85,7 +85,7 @@ def _caption_before_index(masked: Sequence[str], header_index: int) -> int | Non
     index = _skip_blank_lines(masked, header_index - 1, -1)
     if index < 0:
         return None
-    return index if CAPTION_LINE_RE.match(masked[index]) else None
+    return index if _is_caption_line(masked[index]) else None
 
 
 def _has_skip_marker_before(masked: Sequence[str], header_index: int) -> bool:
@@ -102,16 +102,14 @@ def _has_skip_marker_before(masked: Sequence[str], header_index: int) -> bool:
 
 
 def _is_caption_line(line: str) -> bool:
-    """True bila baris adalah caption tabel, bukan baris data yang diawali ``:``.
+    """True bila baris adalah caption tabel: diawali ``: `` tanpa ``|``.
 
-    Tabel GFM boleh ditulis tanpa pipa pembuka. Baris data seperti
-    ``: Nilai | 1`` karena itu berbentuk seperti caption; pemisah sel membuat
-    baris tersebut tetap dihitung sebagai isi tabel.
+    Tabel GFM boleh ditulis tanpa pipa pembuka dan baris data boleh diawali
+    ``:``. Baris yang mengandung ``|`` karena itu selalu dianggap isi tabel,
+    bukan caption; aturan ini berlaku untuk caption atas maupun bawah.
     """
 
-    if CAPTION_LINE_RE.match(line) is None:
-        return False
-    return len(_split_row(line)) < 2
+    return CAPTION_LINE_RE.match(line) is not None and "|" not in line
 
 
 def _table_end(masked: Sequence[str], delimiter_index: int) -> int:
@@ -119,7 +117,8 @@ def _table_end(masked: Sequence[str], delimiter_index: int) -> int:
 
     Tabel header-only, yaitu header dan delimiter tanpa baris data, tetap
     berakhir tepat setelah delimiter sehingga caption di bawahnya dapat
-    dikaitkan. Baris caption dan baris tanpa pemisah sel mengakhiri tabel.
+    dikaitkan. Baris kosong atau baris tanpa pemisah sel (termasuk baris
+    caption) mengakhiri tabel.
     """
 
     index = delimiter_index + 1
@@ -128,8 +127,6 @@ def _table_end(masked: Sequence[str], delimiter_index: int) -> int:
         if not line.strip():
             break
         if "|" not in line:
-            break
-        if _is_caption_line(line):
             break
         index += 1
     return index
@@ -158,6 +155,28 @@ def _caption_after_index(masked: Sequence[str], delimiter_index: int) -> int | N
     if index >= len(masked):
         return None
     return index if _is_caption_line(masked[index]) else None
+
+
+def _claim_caption(
+    masked: Sequence[str],
+    header_index: int,
+    delimiter_index: int,
+    claimed: set[int],
+) -> int | None:
+    """Klaim paling banyak satu caption: atas dulu, lalu bawah.
+
+    Caption yang sudah diklaim tabel sebelumnya tidak dipakai lagi. Caption
+    yang tidak terpakai tetap tersedia untuk tabel berikutnya.
+    """
+
+    for candidate in (
+        _caption_before_index(masked, header_index),
+        _caption_after_index(masked, delimiter_index),
+    ):
+        if candidate is not None and candidate not in claimed:
+            claimed.add(candidate)
+            return candidate
+    return None
 
 
 def _looks_like_image(line: str, match: re.Match[str]) -> bool:
@@ -191,15 +210,11 @@ def check_text(
     for index, line in enumerate(masked):
         if _is_table_start(masked, index):
             header_index = index - 1
-            caption_before = _caption_before_index(masked, header_index)
-            caption_after = _caption_after_index(masked, index)
-            candidates = (caption_before, caption_after)
-            has_own_caption = any(
-                candidate is not None and candidate not in claimed_captions
-                for candidate in candidates
-            )
-            claimed_captions.update(candidate for candidate in candidates if candidate is not None)
-            if not _has_skip_marker_before(masked, header_index) and not has_own_caption:
+            skipped = _has_skip_marker_before(masked, header_index)
+            if (
+                not skipped
+                and _claim_caption(masked, header_index, index, claimed_captions) is None
+            ):
                 issues.append(
                     CaptionIssue(
                         path=resolved,

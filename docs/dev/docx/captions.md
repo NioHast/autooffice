@@ -11,7 +11,11 @@ di [contracts/docx.md](../../contracts/docx.md).
 - Caption wajib ada; tabel tanpa caption menggagalkan stage. Ini termasuk
   tabel header-only (header dan delimiter tanpa baris data); caption
   `: Judul tabel` di bawah tabel header-only diterima dan dikaitkan ke tabel
-  itu, bukan ke tabel berikutnya.
+  itu, bukan ke tabel berikutnya. Satu tabel mengklaim paling banyak satu
+  caption (atas dulu, lalu bawah); tabel ber-marker tidak mengklaim caption.
+- Baris caption diawali `: ` dan tidak mengandung `|`. Baris ber-`|` tetap
+  dianggap isi tabel, sehingga caption dengan pipa tidak dikenali dan tabel
+  dianggap tanpa caption.
 - Front matter sebelum Heading 1 bab body pertama tidak diberi caption dan
   tidak divalidasi caption. Tanpa Heading 1 body, seluruh dokumen diperlakukan
   sebagai body.
