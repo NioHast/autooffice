@@ -49,6 +49,7 @@ autooffice = [
     "assets/**/*",
     "design/data/**/*",
     "docx/data/**/*",
+    "docx_next/data/**/*",
 ]
 
 [tool.ruff]

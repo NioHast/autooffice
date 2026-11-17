@@ -5,10 +5,10 @@ Kontrak:
 
 - Masukan adalah ``base.docx`` hasil
   ``pandoc --print-default-data-file reference.docx``.
-- Keluaran memakai ukuran halaman, margin, empat style, tiga footer, dan
-  ``sectPr`` yang nilainya didefinisikan di :class:`ReferenceSpec`.
-- Setiap nilai tampilan merujuk halaman ``docs/format/panduan-teks.md``.
-  Nomor halaman mengacu pada heading ``## Halaman N`` di berkas itu.
+- Keluaran memakai ukuran halaman, margin, style inti, numbering heading, tiga
+  footer, dan ``sectPr`` yang nilainya didefinisikan di :class:`ReferenceSpec`.
+- Setiap nilai tampilan merujuk halaman ``docs/format/panduan.md``. Nomor
+  halaman mengikuti konvensi ``hal. N`` di berkas itu.
 - ZIP keluaran memakai timestamp tetap dan urutan part tetap sehingga dua
   build dari masukan yang sama menghasilkan byte identik.
 - Jangan mengedit ``reference.docx`` secara langsung; ubah nilai di berkas ini
@@ -16,6 +16,7 @@ Kontrak:
 """
 
 import argparse
+import sys
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,12 +32,25 @@ XML_NS = "http://www.w3.org/XML/1998/namespace"
 FOOTER_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer"
 FOOTER_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"
 
+NUMBERING_PART = "word/numbering.xml"
+STYLES_PART = "word/styles.xml"
+DOCUMENT_PART = "word/document.xml"
+DOCUMENT_RELS_PART = "word/_rels/document.xml.rels"
+CONTENT_TYPES_PART = "[Content_Types].xml"
+
 HERE = Path(__file__).resolve().parent
 DEFAULT_BASE = HERE / "base.docx"
 DEFAULT_OUTPUT = HERE / "reference.docx"
 
 STATIC_ZIP_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
 ZIP_COMPRESSION_LEVEL = 9
+
+# Id numbering heading harus di bawah batas Pandoc. Pandoc membuang entri
+# reference dengan abstractNumId >= 990 atau numId >= 1000.
+HEADING_ABSTRACT_ID = 1
+HEADING_NUM_ID = 1
+HEADING_ABSTRACT_NSID = "0A0015A0"
+HEADING_ABSTRACT_TMPL = "0A0015A0"
 
 # Urutan child ``w:sectPr`` menurut ECMA-376. Urutan ini dijaga agar Word
 # tidak menolak part saat dibuka.
@@ -65,65 +79,224 @@ SECTPR_ORDER = (
     "sectPrChange",
 )
 
+# Urutan child ``w:pPr`` menurut ECMA-376. Properti baru disisipkan sesuai
+# urutan ini, bukan sekadar append.
+PPR_ORDER = (
+    "pStyle",
+    "keepNext",
+    "keepLines",
+    "pageBreakBefore",
+    "framePr",
+    "widowControl",
+    "numPr",
+    "suppressLineNumbers",
+    "pBdr",
+    "shd",
+    "tabs",
+    "suppressAutoHyphens",
+    "kinsoku",
+    "wordWrap",
+    "overflowPunct",
+    "topLinePunct",
+    "autoSpaceDE",
+    "autoSpaceDN",
+    "bidi",
+    "adjustRightInd",
+    "snapToGrid",
+    "spacing",
+    "ind",
+    "contextualSpacing",
+    "mirrorIndents",
+    "suppressOverlap",
+    "jc",
+    "textDirection",
+    "textAlignment",
+    "textboxTightWrap",
+    "outlineLvl",
+    "divId",
+    "cnfStyle",
+    "rPr",
+    "sectPr",
+    "pPrChange",
+)
+
+# Urutan child ``w:lvl`` menurut ECMA-376.
+LVL_ORDER = (
+    "start",
+    "numFmt",
+    "lvlRestart",
+    "pStyle",
+    "isLgl",
+    "suff",
+    "lvlText",
+    "lvlPicBulletId",
+    "legacy",
+    "lvlJc",
+    "pPr",
+    "rPr",
+)
+
+# Urutan child ``w:style`` menurut ECMA-376.
+STYLE_ORDER = (
+    "name",
+    "aliases",
+    "basedOn",
+    "next",
+    "link",
+    "autoRedefine",
+    "hidden",
+    "uiPriority",
+    "semiHidden",
+    "unhideWhenUsed",
+    "qFormat",
+    "locked",
+    "personal",
+    "personalCompose",
+    "personalReply",
+    "rsid",
+    "pPr",
+    "rPr",
+    "tblPr",
+    "trPr",
+    "tcPr",
+    "tblStylePr",
+)
+
+
+class ReferenceInputError(FileNotFoundError):
+    """Input reference tidak ditemukan atau tidak dapat dibaca."""
+
+    code = "REF-INPUT"
+
+
+class ReferenceBuildError(RuntimeError):
+    """Part reference tidak dapat dibangun sesuai spesifikasi."""
+
+    code = "REF-BUILD"
+
 
 @dataclass(frozen=True)
 class ReferenceSpec:
     """Nilai tampilan reference yang dirujuk ke halaman panduan teks."""
 
-    # Lebar A4 210 mm = 11906 twip; panduan-teks.md hal. 5.
+    # Lebar A4 210 mm = 11906 twip; panduan.md hal. 5 (KRT-01).
     page_width_twips: int = 11906
-    # Tinggi A4 297 mm = 16838 twip; panduan-teks.md hal. 5.
+    # Tinggi A4 297 mm = 16838 twip; panduan.md hal. 5 (KRT-01).
     page_height_twips: int = 16838
-    # Batas kiri 4 cm = 2268 twip; panduan-teks.md hal. 5.
+    # Batas kiri 4 cm = 2268 twip; panduan.md hal. 5 (KRT-02).
     margin_left_twips: int = 2268
-    # Batas kanan 3 cm = 1701 twip; panduan-teks.md hal. 5.
+    # Batas kanan 3 cm = 1701 twip; panduan.md hal. 5 (KRT-03).
     margin_right_twips: int = 1701
-    # Batas atas 4 cm = 2268 twip; panduan-teks.md hal. 5.
+    # Batas atas 4 cm = 2268 twip; panduan.md hal. 5 (KRT-04).
     margin_top_twips: int = 2268
-    # Batas bawah 3 cm = 1701 twip; panduan-teks.md hal. 5.
+    # Batas bawah 3 cm = 1701 twip; panduan.md hal. 5 (KRT-05).
     margin_bottom_twips: int = 1701
-    # Jarak header 1,27 cm = 720 twip; panduan-teks.md hal. 5 tidak
-    # menyebut angka, nilai mengikuti kontrak format.
+    # Jarak header 1,27 cm = 720 twip; panduan.md hal. 5 tidak menetapkan
+    # angka ini, nilai mengikuti kontrak format.
     header_distance_twips: int = 720
-    # Jarak footer 1,27 cm = 720 twip; panduan-teks.md hal. 5 tidak
-    # menyebut angka, nilai mengikuti kontrak format.
+    # Jarak footer 1,27 cm = 720 twip; panduan.md hal. 5 tidak menetapkan
+    # angka ini, nilai mengikuti kontrak format.
     footer_distance_twips: int = 720
-    # Gutter 0; panduan-teks.md hal. 5.
+    # Gutter 0; panduan.md hal. 5 tidak mengatur gutter.
     gutter_twips: int = 0
-    # Huruf badan Times New Roman; panduan-teks.md hal. 6.
+    # Huruf badan Times New Roman; panduan.md hal. 5, 6 (FNT-01).
     body_font: str = "Times New Roman"
-    # Ukuran badan 12 pt = 24 setengah poin; panduan-teks.md hal. 6.
+    # Ukuran badan 12 pt = 24 setengah poin; panduan.md hal. 5, 6 (FNT-02).
     body_size_half_points: int = 24
-    # Spasi 1,5 baris = 360 twip; panduan-teks.md hal. 6.
+    # Spasi 1,5 baris = 360 twip; panduan.md hal. 6 (FNT-03).
     body_line_twips: int = 360
     # Indentasi baris pertama 8 karakter normal = 1,25 cm = 709 twip;
-    # panduan-teks.md hal. 6.
+    # panduan.md hal. 6 (FNT-05).
     body_first_line_indent_twips: int = 709
-    # Judul bab 12 pt = 24 setengah poin; panduan-teks.md hal. 6.
+    # Judul bab 12 pt = 24 setengah poin; panduan.md hal. 6 (FNT-02).
     heading1_size_half_points: int = 24
-    # Caption 12 pt = 24 setengah poin; panduan-teks.md hal. 9.
+    # Subjudul dan anak subjudul 12 pt = 24 setengah poin; panduan.md hal. 6
+    # (FNT-02) tidak membedakan ukuran heading.
+    heading2_size_half_points: int = 24
+    # Anak subjudul 12 pt = 24 setengah poin; panduan.md hal. 6 (FNT-02).
+    heading3_size_half_points: int = 24
+    # Jarak sebelum subjudul 240 twip = 1 baris; panduan.md hal. 6 tidak
+    # menetapkan angka ini, nilai mengikuti kontrak format.
+    heading_space_before_twips: int = 240
+    # Caption 12 pt = 24 setengah poin; panduan.md hal. 8 (GMB-03) dan
+    # hal. 9 (TBL-04).
     caption_size_half_points: int = 24
-    # Caption satu spasi = 240 twip; panduan-teks.md hal. 9.
+    # Caption satu spasi = 240 twip; panduan.md hal. 9 (TBL-07, GMB-06).
     caption_line_twips: int = 240
-    # Nomor halaman footer 12 pt = 24 setengah poin; panduan-teks.md hal. 6.
+    # Nomor halaman footer 12 pt = 24 setengah poin; panduan.md hal. 6
+    # (FNT-02).
     footer_size_half_points: int = 24
     # Halaman pertama section memakai footer berbeda agar awal bab rata
-    # tengah; panduan-teks.md hal. 6.
+    # tengah; panduan.md hal. 6 (HLM-03, HLM-06).
     title_page: bool = True
+    # Font kode Courier New 10 pt; panduan.md tidak menetapkan font kode,
+    # nilai mengikuti kontrak format dan panduan.md hal. 5 (FNT-01).
+    code_font: str = "Courier New"
+    # Ukuran kode 10 pt = 20 setengah poin; panduan.md tidak menetapkan
+    # ukuran kode, nilai mengikuti kontrak format.
+    code_size_half_points: int = 20
+    # Abstrak 10 pt = 20 setengah poin; panduan.md hal. 14 (FRT-29) tidak
+    # menetapkan ukuran, nilai mengikuti kontrak format.
+    abstract_size_half_points: int = 20
+    # Abstrak satu spasi = 240 twip; panduan.md hal. 6 (FNT-04).
+    abstract_line_twips: int = 240
+    # Tab kanan daftar isi = lebar teks A4 dikurangi margin kiri dan kanan:
+    # 11906 - 2268 - 1701 = 7937 twip; panduan.md hal. 5 dan hal. 27
+    # (DFT-07).
+    toc_right_tab_twips: int = 7937
+    # Indentasi tingkat daftar isi 240 twip per tingkat; panduan.md hal. 14
+    # tidak menetapkan angka ini, nilai mengikuti kontrak format.
+    toc_indent_twips: int = 240
+    # Indentasi butir daftar 720 twip; panduan.md tidak menetapkan angka ini,
+    # nilai mengikuti kontrak format.
+    list_indent_twips: int = 720
+    # Indentasi daftar pustaka 709 twip dengan hanging 709 twip;
+    # panduan.md hal. 12 tidak menetapkan indentasi, nilai mengikuti
+    # kontrak format.
+    bibliography_indent_twips: int = 709
+    # Jarak antar-entri daftar pustaka 120 twip; panduan.md hal. 12 tidak
+    # menetapkan angka ini, nilai mengikuti kontrak format.
+    bibliography_after_twips: int = 120
 
 
 SPEC = ReferenceSpec()
 
 FOOTER_PARTS = {
-    # Footer halaman biasa, nomor di kanan bawah; panduan-teks.md hal. 6.
+    # Footer halaman biasa, nomor di kanan bawah; panduan.md hal. 6 (HLM-05).
     "default": "word/footer-right.xml",
-    # Footer halaman pertama bab, nomor di tengah bawah; panduan-teks.md hal. 6.
+    # Footer halaman pertama section, nomor di tengah bawah; panduan.md
+    # hal. 6 (HLM-06).
     "first": "word/footer-center.xml",
-    # Footer kosong untuk sampul yang tidak bernomor; panduan-teks.md hal. 6.
-    # Part ini dirujuk sebagai even agar tetap terdaftar di package;
-    # evenAndOddHeaders tidak diaktifkan pada base.
+    # Footer kosong untuk halaman tanpa nomor; panduan.md hal. 6 (HLM-03).
+    # Part ini tetap dirujuk sebagai even agar terdaftar di package;
+    # evenAndOddHeaders tidak diaktifkan.
     "even": "word/footer-empty.xml",
 }
+
+REQUIRED_STYLE_IDS = (
+    "Normal",
+    "BodyText",
+    "Heading1",
+    "Heading2",
+    "Heading3",
+    "TableCaption",
+    "ImageCaption",
+    "SourceCode",
+    "VerbatimChar",
+    "TOC1",
+    "TOC2",
+    "TOC3",
+    "TOCHeading",
+    "TableofFigures",
+    "Table",
+    "Figure",
+    "ListParagraph",
+    "Hyperlink",
+    "Bibliography",
+    "ForeignTerm",
+    "AbstractBody",
+    "AbstractKeywords",
+)
 
 
 def _w(local_name: str) -> str:
@@ -154,13 +327,16 @@ def _read_parts(path: Path) -> dict[str, bytes]:
     """Baca seluruh part DOCX dalam urutan arsip asal."""
 
     if not path.is_file():
-        raise FileNotFoundError(f"base reference tidak ditemukan: {path}")
-    with zipfile.ZipFile(path) as archive:
-        return {
-            info.filename: archive.read(info.filename)
-            for info in archive.infolist()
-            if not info.is_dir()
-        }
+        raise ReferenceInputError(f"REF-INPUT: base reference tidak ditemukan: {path}")
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return {
+                info.filename: archive.read(info.filename)
+                for info in archive.infolist()
+                if not info.is_dir()
+            }
+    except zipfile.BadZipFile as error:
+        raise ReferenceInputError(f"REF-INPUT: base reference bukan DOCX: {path}") from error
 
 
 def _write_parts(parts: dict[str, bytes], path: Path) -> None:
@@ -181,6 +357,34 @@ def _write_parts(parts: dict[str, bytes], path: Path) -> None:
             archive.writestr(info, parts[name])
 
 
+def _insert_ordered(
+    parent: etree._Element,
+    child: etree._Element,
+    order: tuple[str, ...],
+) -> None:
+    """Sisipkan child sesuai urutan schema, bukan sekadar append."""
+
+    rank = order.index(etree.QName(child).localname)
+    for index, existing in enumerate(list(parent)):
+        local_name = etree.QName(existing).localname
+        if local_name in order and order.index(local_name) > rank:
+            parent.insert(index, child)
+            return
+    parent.append(child)
+
+
+def _sectpr_insert(sect_pr: etree._Element, child: etree._Element) -> None:
+    """Sisipkan child ``sectPr`` dengan urutan schema yang dijaga."""
+
+    rank = SECTPR_ORDER.index(etree.QName(child).localname)
+    for index, existing in enumerate(list(sect_pr)):
+        local_name = etree.QName(existing).localname
+        if local_name in SECTPR_ORDER and SECTPR_ORDER.index(local_name) > rank:
+            sect_pr.insert(index, child)
+            return
+    sect_pr.append(child)
+
+
 def _add_style_name(style: etree._Element, value: str) -> None:
     """Tambahkan ``w:name`` pada elemen style."""
 
@@ -188,49 +392,112 @@ def _add_style_name(style: etree._Element, value: str) -> None:
     name.set(_w("val"), value)
 
 
-def _add_ppr_property(
-    ppr: etree._Element,
+def _add_style_child(style: etree._Element, local_name: str, value: str) -> None:
+    """Tambahkan child style sederhana berisi ``w:val``."""
+
+    child = etree.SubElement(style, _w(local_name))
+    child.set(_w("val"), value)
+
+
+def _new_style(
+    style_id: str,
+    *,
+    style_type: str = "paragraph",
+    custom: bool = False,
+) -> etree._Element:
+    """Buat kerangka ``w:style`` baru."""
+
+    style = etree.Element(_w("style"))
+    style.set(_w("type"), style_type)
+    if style_type == "paragraph" and style_id == "Normal":
+        style.set(_w("default"), "1")
+    if custom:
+        style.set(_w("customStyle"), "1")
+    style.set(_w("styleId"), style_id)
+    return style
+
+
+def _add_bool(element: etree._Element, local_name: str) -> None:
+    """Tambahkan properti boolean tanpa atribut nilai."""
+
+    etree.SubElement(element, _w(local_name))
+
+
+def _add_property(
+    parent: etree._Element,
     local_name: str,
     values: dict[str, str],
 ) -> etree._Element:
     """Tambahkan satu properti paragraf dengan atribut ``w:*``."""
 
-    element = etree.SubElement(ppr, _w(local_name))
+    element = etree.SubElement(parent, _w(local_name))
     for key, value in values.items():
         element.set(_w(key), value)
     return element
 
 
-def _add_rpr(
+def _add_run_properties(
     rpr: etree._Element,
-    font: str,
-    size_half_points: int,
+    *,
+    font: str | None = None,
+    size_half_points: int | None = None,
+    bold: bool = False,
+    italic: bool = False,
+    color: str | None = None,
+    underline: str | None = None,
+    language: str | None = None,
 ) -> None:
-    """Isi run properties dengan font dan ukuran yang sama untuk semua script."""
+    """Isi run properties sesuai urutan schema ``w:rPr``."""
 
-    fonts = etree.SubElement(rpr, _w("rFonts"))
-    fonts.set(_w("ascii"), font)
-    fonts.set(_w("hAnsi"), font)
-    fonts.set(_w("cs"), font)
-    size = etree.SubElement(rpr, _w("sz"))
-    size.set(_w("val"), str(size_half_points))
-    size_cs = etree.SubElement(rpr, _w("szCs"))
-    size_cs.set(_w("val"), str(size_half_points))
+    if font is not None:
+        fonts = etree.SubElement(rpr, _w("rFonts"))
+        fonts.set(_w("ascii"), font)
+        fonts.set(_w("hAnsi"), font)
+        fonts.set(_w("cs"), font)
+    if bold:
+        _add_bool(rpr, "b")
+        _add_bool(rpr, "bCs")
+    if italic:
+        _add_bool(rpr, "i")
+        _add_bool(rpr, "iCs")
+    if color is not None:
+        _add_property(rpr, "color", {"val": color})
+    if size_half_points is not None:
+        _add_property(rpr, "sz", {"val": str(size_half_points)})
+        _add_property(rpr, "szCs", {"val": str(size_half_points)})
+    if underline is not None:
+        _add_property(rpr, "u", {"val": underline})
+    if language is not None:
+        _add_property(rpr, "lang", {"val": language})
+
+
+def _add_numbering(
+    ppr: etree._Element,
+    *,
+    level: int | None,
+    num_id: int,
+) -> None:
+    """Tambahkan ``w:numPr`` pada style atau paragraf."""
+
+    num_pr = etree.Element(_w("numPr"))
+    if level is not None:
+        ilvl = etree.SubElement(num_pr, _w("ilvl"))
+        ilvl.set(_w("val"), str(level))
+    num = etree.SubElement(num_pr, _w("numId"))
+    num.set(_w("val"), str(num_id))
+    _insert_ordered(ppr, num_pr, PPR_ORDER)
 
 
 def _style_normal(spec: ReferenceSpec) -> etree._Element:
     """Buat style ``Normal``: TNR 12 pt, spasi 1,5, rata kiri-kanan."""
 
-    style = etree.Element(_w("style"))
-    style.set(_w("type"), "paragraph")
-    style.set(_w("default"), "1")
-    style.set(_w("styleId"), "Normal")
+    style = _new_style("Normal")
     _add_style_name(style, "Normal")
-    etree.SubElement(style, _w("qFormat"))
+    _add_bool(style, "qFormat")
 
     ppr = etree.SubElement(style, _w("pPr"))
-    # Spasi 1,5 baris dan tanpa jarak tambahan; panduan-teks.md hal. 6.
-    _add_ppr_property(
+    # Spasi 1,5 baris dan tanpa jarak tambahan; panduan.md hal. 6 (FNT-03).
+    _add_property(
         ppr,
         "spacing",
         {
@@ -240,42 +507,30 @@ def _style_normal(spec: ReferenceSpec) -> etree._Element:
             "lineRule": "auto",
         },
     )
-    # Awal paragraf menjorok 8 karakter normal; panduan-teks.md hal. 6.
-    _add_ppr_property(
-        ppr,
-        "ind",
-        {"firstLine": str(spec.body_first_line_indent_twips)},
-    )
-    # Paragraf rata kiri-kanan; panduan-teks.md hal. 6.
-    _add_ppr_property(ppr, "jc", {"val": "both"})
+    # Paragraf rata kiri-kanan; panduan.md hal. 6 (FNT-06).
+    _add_property(ppr, "jc", {"val": "both"})
 
     rpr = etree.SubElement(style, _w("rPr"))
-    _add_rpr(rpr, spec.body_font, spec.body_size_half_points)
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=spec.body_size_half_points,
+    )
     return style
 
 
-def _style_heading1(spec: ReferenceSpec) -> etree._Element:
-    """Buat style ``Heading1``: judul bab tebal, rata tengah, 12 pt."""
+def _style_body_text(spec: ReferenceSpec) -> etree._Element:
+    """Buat style ``BodyText``: badan berindentasi awal paragraf."""
 
-    style = etree.Element(_w("style"))
-    style.set(_w("type"), "paragraph")
-    style.set(_w("styleId"), "Heading1")
-    _add_style_name(style, "heading 1")
-    based_on = etree.SubElement(style, _w("basedOn"))
-    based_on.set(_w("val"), "Normal")
-    next_style = etree.SubElement(style, _w("next"))
-    next_style.set(_w("val"), "BodyText")
-    link = etree.SubElement(style, _w("link"))
-    link.set(_w("val"), "Heading1Char")
-    priority = etree.SubElement(style, _w("uiPriority"))
-    priority.set(_w("val"), "9")
-    etree.SubElement(style, _w("qFormat"))
+    style = _new_style("BodyText")
+    _add_style_name(style, "Body Text")
+    _add_style_child(style, "basedOn", "Normal")
+    _add_style_child(style, "link", "BodyTextChar")
+    _add_bool(style, "qFormat")
 
     ppr = etree.SubElement(style, _w("pPr"))
-    etree.SubElement(ppr, _w("keepNext"))
-    etree.SubElement(ppr, _w("keepLines"))
-    # Spasi 1,5 baris dan tanpa jarak tambahan; panduan-teks.md hal. 6.
-    _add_ppr_property(
+    # Spasi 1,5 baris dan tanpa jarak tambahan; panduan.md hal. 6 (FNT-03).
+    _add_property(
         ppr,
         "spacing",
         {
@@ -285,27 +540,75 @@ def _style_heading1(spec: ReferenceSpec) -> etree._Element:
             "lineRule": "auto",
         },
     )
-    # Judul bab tidak memakai indentasi baris pertama; panduan-teks.md hal. 6.
-    _add_ppr_property(ppr, "ind", {"firstLine": "0"})
-    # Judul bab simetris terhadap batas kiri dan kanan; panduan-teks.md hal. 6.
-    _add_ppr_property(ppr, "jc", {"val": "center"})
-    outline = etree.SubElement(ppr, _w("outlineLvl"))
-    outline.set(_w("val"), "0")
+    # Awal paragraf menjorok 8 karakter normal; panduan.md hal. 6 (FNT-05).
+    _add_property(ppr, "ind", {"firstLine": str(spec.body_first_line_indent_twips)})
+    # Paragraf rata kiri-kanan; panduan.md hal. 6 (FNT-06).
+    _add_property(ppr, "jc", {"val": "both"})
 
     rpr = etree.SubElement(style, _w("rPr"))
-    fonts = etree.SubElement(rpr, _w("rFonts"))
-    fonts.set(_w("ascii"), spec.body_font)
-    fonts.set(_w("hAnsi"), spec.body_font)
-    fonts.set(_w("cs"), spec.body_font)
-    etree.SubElement(rpr, _w("b"))
-    etree.SubElement(rpr, _w("bCs"))
-    # Judul dicetak tebal dan hitam; panduan-teks.md hal. 6.
-    color = etree.SubElement(rpr, _w("color"))
-    color.set(_w("val"), "000000")
-    size = etree.SubElement(rpr, _w("sz"))
-    size.set(_w("val"), str(spec.heading1_size_half_points))
-    size_cs = etree.SubElement(rpr, _w("szCs"))
-    size_cs.set(_w("val"), str(spec.heading1_size_half_points))
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=spec.body_size_half_points,
+    )
+    return style
+
+
+def _style_heading(spec: ReferenceSpec, level: int) -> etree._Element:
+    """Buat style ``Heading1`` sampai ``Heading3`` dengan numbering native."""
+
+    sizes = {
+        1: spec.heading1_size_half_points,
+        2: spec.heading2_size_half_points,
+        3: spec.heading3_size_half_points,
+    }
+    style = _new_style(f"Heading{level}")
+    _add_style_name(style, f"heading {level}")
+    _add_style_child(style, "basedOn", "Normal")
+    _add_style_child(style, "next", "BodyText")
+    _add_style_child(style, "link", f"Heading{level}Char")
+    _add_style_child(style, "uiPriority", "9")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    _add_bool(ppr, "keepNext")
+    _add_bool(ppr, "keepLines")
+    # Numbering BAB I, 1.1., dan 1.1.1.; panduan.md hal. 6 (HDG-01, HDG-03).
+    _add_numbering(ppr, level=level - 1, num_id=HEADING_NUM_ID)
+    before = "0" if level == 1 else str(spec.heading_space_before_twips)
+    # Spasi 1,5 baris; panduan.md hal. 6 (FNT-03, HDG-06).
+    _add_property(
+        ppr,
+        "spacing",
+        {
+            "before": before,
+            "after": "0",
+            "line": str(spec.body_line_twips),
+            "lineRule": "auto",
+        },
+    )
+    if level == 1:
+        # Judul bab tidak memakai indentasi baris pertama; panduan.md hal. 6
+        # (HDG-04).
+        _add_property(ppr, "ind", {"firstLine": "0"})
+        # Judul bab simetris terhadap batas kiri dan kanan; panduan.md hal. 6
+        # (HDG-04).
+        _add_property(ppr, "jc", {"val": "center"})
+    else:
+        # Subjudul rata kiri; panduan.md hal. 6 tidak menetapkan perataan
+        # subjudul, nilai mengikuti kontrak format.
+        _add_property(ppr, "jc", {"val": "left"})
+    _add_property(ppr, "outlineLvl", {"val": str(level - 1)})
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    # Judul bab tebal dan hitam; panduan.md hal. 6 (HDG-06).
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=sizes[level],
+        bold=True,
+        color="000000",
+    )
     return style
 
 
@@ -319,20 +622,16 @@ def _style_caption(
 ) -> etree._Element:
     """Buat style caption tabel atau gambar berukuran 12 pt."""
 
-    style = etree.Element(_w("style"))
-    style.set(_w("type"), "paragraph")
-    style.set(_w("customStyle"), "1")
-    style.set(_w("styleId"), style_id)
+    style = _new_style(style_id, custom=True)
     _add_style_name(style, name)
-    based_on = etree.SubElement(style, _w("basedOn"))
-    based_on.set(_w("val"), "Normal")
-    etree.SubElement(style, _w("qFormat"))
+    _add_style_child(style, "basedOn", "Normal")
+    _add_bool(style, "qFormat")
 
     ppr = etree.SubElement(style, _w("pPr"))
     if keep_next:
-        etree.SubElement(ppr, _w("keepNext"))
-    # Caption satu spasi; panduan-teks.md hal. 9.
-    _add_ppr_property(
+        _add_bool(ppr, "keepNext")
+    # Caption satu spasi; panduan.md hal. 9 (TBL-07, GMB-06).
+    _add_property(
         ppr,
         "spacing",
         {
@@ -342,29 +641,451 @@ def _style_caption(
             "lineRule": "auto",
         },
     )
-    # Caption tidak memakai indentasi; panduan-teks.md hal. 9.
-    _add_ppr_property(
+    # Caption tidak memakai indentasi; panduan.md hal. 9 (TBL-03).
+    _add_property(
         ppr,
         "ind",
         {"left": "0", "right": "0", "firstLine": "0"},
     )
-    # Judul tabel rapat kiri, judul gambar di bawah gambar; hal. 9.
-    _add_ppr_property(ppr, "jc", {"val": alignment})
+    # Judul tabel rapat kiri; panduan.md hal. 9 (TBL-03). Judul gambar
+    # mengikuti perataan gambar; panduan.md hal. 8 (GMB-01).
+    _add_property(ppr, "jc", {"val": alignment})
 
     rpr = etree.SubElement(style, _w("rPr"))
-    _add_rpr(rpr, spec.body_font, spec.caption_size_half_points)
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=spec.caption_size_half_points,
+    )
     return style
 
 
-def _patch_styles(parts: dict[str, bytes], spec: ReferenceSpec) -> None:
-    """Ganti empat style target tanpa mengubah urutan style lain."""
+def _style_source_code(spec: ReferenceSpec) -> etree._Element:
+    """Buat style blok kode monokrom."""
 
-    root = etree.fromstring(parts["word/styles.xml"])
-    replacements = {
+    style = _new_style("SourceCode")
+    _add_style_name(style, "Source Code")
+    _add_style_child(style, "basedOn", "Normal")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    # Blok kode satu spasi; panduan.md tidak menetapkan spasi kode, nilai
+    # mengikuti kontrak format.
+    _add_property(
+        ppr,
+        "spacing",
+        {"before": "0", "after": "0", "line": "240", "lineRule": "auto"},
+    )
+    # Blok kode tidak memakai indentasi; panduan.md tidak menetapkan
+    # indentasi kode, nilai mengikuti kontrak format.
+    _add_property(
+        ppr,
+        "ind",
+        {"left": "0", "right": "0", "firstLine": "0"},
+    )
+    # Blok kode rata kiri; panduan.md tidak menetapkan perataan kode, nilai
+    # mengikuti kontrak format.
+    _add_property(ppr, "jc", {"val": "left"})
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    _add_run_properties(
+        rpr,
+        font=spec.code_font,
+        size_half_points=spec.code_size_half_points,
+        color="000000",
+    )
+    return style
+
+
+def _style_verbatim_char(spec: ReferenceSpec) -> etree._Element:
+    """Buat style karakter kode sebaris monokrom."""
+
+    style = _new_style("VerbatimChar", style_type="character", custom=True)
+    _add_style_name(style, "Verbatim Char")
+    _add_style_child(style, "basedOn", "BodyTextChar")
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    # Kode sebaris memakai font dan ukuran yang sama dengan blok kode;
+    # panduan.md tidak menetapkan font kode, nilai mengikuti kontrak format
+    # dan panduan.md hal. 5 (FNT-01).
+    _add_run_properties(
+        rpr,
+        font=spec.code_font,
+        size_half_points=spec.code_size_half_points,
+        color="000000",
+    )
+    return style
+
+
+def _style_toc_entry(spec: ReferenceSpec, level: int) -> etree._Element:
+    """Buat style ``TOC1`` sampai ``TOC3`` dengan tab pemandu titik."""
+
+    style = _new_style(f"TOC{level}")
+    _add_style_name(style, f"toc {level}")
+    _add_style_child(style, "basedOn", "Normal" if level == 1 else f"TOC{level - 1}")
+    _add_style_child(style, "next", "Normal")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    tabs = etree.SubElement(ppr, _w("tabs"))
+    if level > 1:
+        # Tab kiri untuk indentasi bertingkat; panduan.md hal. 14 tidak
+        # menetapkan angka ini, nilai mengikuti kontrak format.
+        left = etree.SubElement(tabs, _w("tab"))
+        left.set(_w("val"), "left")
+        left.set(_w("pos"), str((level - 1) * spec.toc_indent_twips))
+    # Titik pemandu menuju nomor halaman; panduan.md hal. 27 (DFT-07).
+    right = etree.SubElement(tabs, _w("tab"))
+    right.set(_w("val"), "right")
+    right.set(_w("leader"), "dot")
+    right.set(_w("pos"), str(spec.toc_right_tab_twips))
+    # Entri daftar isi satu spasi; panduan.md hal. 14 tidak menetapkan
+    # angka ini, nilai mengikuti kontrak format.
+    _add_property(
+        ppr,
+        "spacing",
+        {"before": "0", "after": "0", "line": "240", "lineRule": "auto"},
+    )
+    _add_property(
+        ppr,
+        "ind",
+        {
+            "left": str((level - 1) * spec.toc_indent_twips),
+            "right": "0",
+            "firstLine": "0",
+        },
+    )
+    # Entri daftar isi rata kiri; panduan.md hal. 14 tidak menetapkan
+    # perataan entri, nilai mengikuti kontrak format.
+    _add_property(ppr, "jc", {"val": "left"})
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=spec.body_size_half_points,
+        color="000000",
+    )
+    return style
+
+
+def _style_toc_heading(spec: ReferenceSpec) -> etree._Element:
+    """Buat style ``TOCHeading`` tanpa numbering bab."""
+
+    style = _new_style("TOCHeading")
+    _add_style_name(style, "TOC Heading")
+    _add_style_child(style, "basedOn", "Normal")
+    _add_style_child(style, "next", "Normal")
+    _add_style_child(style, "uiPriority", "39")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    # Judul daftar isi tidak boleh mendapat label BAB; panduan.md hal. 6
+    # (HDG-01) dan ADR 0015.
+    _add_numbering(ppr, level=None, num_id=0)
+    # Spasi 1,5 baris; panduan.md hal. 6 (FNT-03).
+    _add_property(
+        ppr,
+        "spacing",
+        {
+            "before": "0",
+            "after": "0",
+            "line": str(spec.body_line_twips),
+            "lineRule": "auto",
+        },
+    )
+    _add_property(ppr, "ind", {"firstLine": "0"})
+    # Judul daftar isi rata tengah; panduan.md hal. 27 tidak menetapkan
+    # perataan judul daftar, nilai mengikuti kontrak format.
+    _add_property(ppr, "jc", {"val": "center"})
+    _add_property(ppr, "outlineLvl", {"val": "9"})
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=spec.body_size_half_points,
+        bold=True,
+        color="000000",
+    )
+    return style
+
+
+def _style_table_of_figures(spec: ReferenceSpec) -> etree._Element:
+    """Buat style entri daftar tabel dan gambar."""
+
+    style = _new_style("TableofFigures")
+    _add_style_name(style, "table of figures")
+    _add_style_child(style, "basedOn", "Normal")
+    _add_style_child(style, "next", "Normal")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    tabs = etree.SubElement(ppr, _w("tabs"))
+    # Titik pemandu menuju nomor halaman; panduan.md hal. 28-29 (DFT-07).
+    right = etree.SubElement(tabs, _w("tab"))
+    right.set(_w("val"), "right")
+    right.set(_w("leader"), "dot")
+    right.set(_w("pos"), str(spec.toc_right_tab_twips))
+    # Entri daftar tabel/gambar 1,5 spasi; panduan.md hal. 14 tidak
+    # menetapkan angka ini, nilai mengikuti kontrak format.
+    _add_property(
+        ppr,
+        "spacing",
+        {
+            "before": "0",
+            "after": "0",
+            "line": str(spec.body_line_twips),
+            "lineRule": "auto",
+        },
+    )
+    _add_property(
+        ppr,
+        "ind",
+        {"left": "0", "right": "0", "firstLine": "0"},
+    )
+    _add_property(ppr, "jc", {"val": "left"})
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=spec.body_size_half_points,
+        color="000000",
+    )
+    return style
+
+
+def _style_table() -> etree._Element:
+    """Buat style tabel dengan border penuh dan header tebal."""
+
+    style = _new_style("Table", style_type="table")
+    _add_style_name(style, "Table")
+    _add_style_child(style, "basedOn", "TableNormal")
+    _add_style_child(style, "uiPriority", "59")
+    _add_bool(style, "qFormat")
+
+    tbl_pr = etree.SubElement(style, _w("tblPr"))
+    _add_property(tbl_pr, "tblInd", {"w": "0", "type": "dxa"})
+    borders = etree.SubElement(tbl_pr, _w("tblBorders"))
+    # Border tabel tidak diatur panduan.md; nilai mengikuti kontrak format,
+    # topik tabel panduan.md hal. 9.
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = etree.SubElement(borders, _w(side))
+        border.set(_w("val"), "single")
+        border.set(_w("sz"), "4")
+        border.set(_w("space"), "0")
+        border.set(_w("color"), "8C8C8C")
+    cell_margin = etree.SubElement(tbl_pr, _w("tblCellMar"))
+    for side, width in (("top", "80"), ("left", "120"), ("bottom", "80"), ("right", "120")):
+        margin = etree.SubElement(cell_margin, _w(side))
+        margin.set(_w("w"), width)
+        margin.set(_w("type"), "dxa")
+
+    first_row = etree.SubElement(style, _w("tblStylePr"))
+    first_row.set(_w("type"), "firstRow")
+    first_ppr = etree.SubElement(first_row, _w("pPr"))
+    _add_property(first_ppr, "jc", {"val": "left"})
+    _add_property(
+        first_ppr,
+        "spacing",
+        {"before": "60", "after": "60", "line": "240", "lineRule": "auto"},
+    )
+    _add_property(
+        first_ppr,
+        "ind",
+        {"left": "0", "right": "0", "firstLine": "0"},
+    )
+    first_rpr = etree.SubElement(first_row, _w("rPr"))
+    _add_bool(first_rpr, "b")
+    _add_bool(first_rpr, "bCs")
+    first_tcpr = etree.SubElement(first_row, _w("tcPr"))
+    _add_property(first_tcpr, "vAlign", {"val": "center"})
+    return style
+
+
+def _style_figure() -> etree._Element:
+    """Buat style paragraf gambar yang mewarisi ``Normal``."""
+
+    style = _new_style("Figure", custom=True)
+    _add_style_name(style, "Figure")
+    # Paragraf gambar mengikuti perataan gambar; panduan.md hal. 8 (GMB-01).
+    _add_style_child(style, "basedOn", "Normal")
+    return style
+
+
+def _style_list_paragraph(spec: ReferenceSpec) -> etree._Element:
+    """Buat style butir daftar dengan indentasi kiri."""
+
+    style = _new_style("ListParagraph")
+    _add_style_name(style, "List Paragraph")
+    _add_style_child(style, "basedOn", "Normal")
+    _add_style_child(style, "uiPriority", "34")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    # Indentasi butir daftar; panduan.md tidak menetapkan angka ini, nilai
+    # mengikuti kontrak format.
+    _add_property(ppr, "ind", {"left": str(spec.list_indent_twips)})
+    _add_bool(ppr, "contextualSpacing")
+    return style
+
+
+def _style_hyperlink() -> etree._Element:
+    """Buat style karakter tautan hitam tanpa garis bawah."""
+
+    style = _new_style("Hyperlink", style_type="character")
+    _add_style_name(style, "Hyperlink")
+    _add_style_child(style, "basedOn", "DefaultParagraphFont")
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    # Tautan tidak diatur panduan.md; nilai mengikuti kontrak format dan
+    # warna teks panduan.md hal. 6 (tidak mengatur warna tautan).
+    _add_run_properties(rpr, color="000000", underline="none")
+    return style
+
+
+def _style_bibliography(spec: ReferenceSpec) -> etree._Element:
+    """Buat style daftar pustaka dengan indentasi menggantung."""
+
+    style = _new_style("Bibliography")
+    _add_style_name(style, "Bibliography")
+    _add_style_child(style, "basedOn", "Normal")
+    _add_style_child(style, "next", "Bibliography")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    # Entri daftar pustaka 1,5 spasi; panduan.md hal. 12 tidak menetapkan
+    # angka ini, nilai mengikuti kontrak format.
+    _add_property(
+        ppr,
+        "spacing",
+        {
+            "before": "0",
+            "after": str(spec.bibliography_after_twips),
+            "line": str(spec.body_line_twips),
+            "lineRule": "auto",
+        },
+    )
+    # Indentasi menggantung daftar pustaka; panduan.md hal. 12 tidak
+    # menetapkan indentasi, nilai mengikuti kontrak format.
+    _add_property(
+        ppr,
+        "ind",
+        {
+            "left": str(spec.bibliography_indent_twips),
+            "hanging": str(spec.bibliography_indent_twips),
+        },
+    )
+    # Daftar pustaka rata kiri-kanan; panduan.md hal. 12 tidak menetapkan
+    # perataan, nilai mengikuti kontrak format.
+    _add_property(ppr, "jc", {"val": "both"})
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=spec.body_size_half_points,
+    )
+    return style
+
+
+def _style_foreign_term() -> etree._Element:
+    """Buat style karakter istilah asing italik."""
+
+    style = _new_style("ForeignTerm", style_type="character", custom=True)
+    _add_style_name(style, "Foreign Term")
+    _add_style_child(style, "basedOn", "DefaultParagraphFont")
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    # Istilah asing dicetak miring; panduan.md tidak menetapkan gaya ini,
+    # nilai mengikuti kontrak format.
+    _add_run_properties(rpr, italic=True, language="en-US")
+    return style
+
+
+def _style_abstract(spec: ReferenceSpec, style_id: str) -> etree._Element:
+    """Buat style abstrak satu spasi berukuran 10 pt."""
+
+    style = _new_style(style_id)
+    _add_style_name(style, style_id)
+    _add_style_child(style, "basedOn", "Normal")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    # Abstrak satu spasi; panduan.md hal. 6 (FNT-04).
+    _add_property(
+        ppr,
+        "spacing",
+        {
+            "before": "0",
+            "after": "0",
+            "line": str(spec.abstract_line_twips),
+            "lineRule": "auto",
+        },
+    )
+    if style_id == "AbstractBody":
+        # Awal paragraf abstrak menjorok; panduan.md hal. 6 (FNT-05).
+        _add_property(
+            ppr,
+            "ind",
+            {"left": "0", "right": "0", "firstLine": str(spec.body_first_line_indent_twips)},
+        )
+    else:
+        _add_property(ppr, "ind", {"left": "0", "right": "0", "firstLine": "0"})
+    # Abstrak rata kiri-kanan; panduan.md hal. 14 (FRT-30) tidak menetapkan
+    # perataan, nilai mengikuti kontrak format.
+    _add_property(ppr, "jc", {"val": "both"})
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=spec.abstract_size_half_points,
+        color="000000",
+    )
+    return style
+
+
+def _style_abstract_body_en() -> etree._Element:
+    """Buat style abstrak Inggris yang mewarisi tata letak ``AbstractBody``."""
+
+    style = _new_style("AbstractBodyEn")
+    _add_style_name(style, "AbstractBodyEn")
+    _add_style_child(style, "basedOn", "AbstractBody")
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    # Abstrak Inggris italic; panduan.md hal. 15 (FRT-34) tidak menetapkan
+    # gaya, nilai mengikuti kontrak format.
+    _add_run_properties(rpr, italic=True, language="en-US")
+    return style
+
+
+def _style_abstract_keyword_text() -> etree._Element:
+    """Buat style karakter teks kata kunci italik."""
+
+    style = _new_style("AbstractKeywordText", style_type="character", custom=True)
+    _add_style_name(style, "AbstractKeywordText")
+    _add_style_child(style, "basedOn", "DefaultParagraphFont")
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    # Teks kata kunci abstrak dicetak miring; panduan.md hal. 32-33
+    # (FRT-33, FRT-35) tidak menetapkan gaya, nilai mengikuti kontrak format.
+    _add_run_properties(rpr, italic=True)
+    return style
+
+
+def _style_replacements(spec: ReferenceSpec) -> dict[str, etree._Element]:
+    """Peta ``styleId`` ke elemen style final yang harus ada di reference."""
+
+    return {
         "Normal": _style_normal(spec),
-        # Judul bab tebal dan rata tengah; panduan-teks.md hal. 6.
-        "Heading1": _style_heading1(spec),
-        # Judul tabel di atas tabel dan rapat kiri; panduan-teks.md hal. 9.
+        "BodyText": _style_body_text(spec),
+        "Heading1": _style_heading(spec, 1),
+        "Heading2": _style_heading(spec, 2),
+        "Heading3": _style_heading(spec, 3),
+        # Judul tabel di atas tabel dan rapat kiri; panduan.md hal. 9 (TBL-02,
+        # TBL-03).
         "TableCaption": _style_caption(
             spec,
             style_id="TableCaption",
@@ -372,7 +1093,7 @@ def _patch_styles(parts: dict[str, bytes], spec: ReferenceSpec) -> None:
             alignment="left",
             keep_next=True,
         ),
-        # Judul gambar di bawah gambar dan rata tengah; panduan-teks.md hal. 9.
+        # Judul gambar di bawah gambar; panduan.md hal. 8 (GMB-02).
         "ImageCaption": _style_caption(
             spec,
             style_id="ImageCaption",
@@ -380,29 +1101,145 @@ def _patch_styles(parts: dict[str, bytes], spec: ReferenceSpec) -> None:
             alignment="center",
             keep_next=False,
         ),
+        "SourceCode": _style_source_code(spec),
+        "VerbatimChar": _style_verbatim_char(spec),
+        "TOC1": _style_toc_entry(spec, 1),
+        "TOC2": _style_toc_entry(spec, 2),
+        "TOC3": _style_toc_entry(spec, 3),
+        "TOCHeading": _style_toc_heading(spec),
+        "TableofFigures": _style_table_of_figures(spec),
+        "Table": _style_table(),
+        "Figure": _style_figure(),
+        "ListParagraph": _style_list_paragraph(spec),
+        "Hyperlink": _style_hyperlink(),
+        "Bibliography": _style_bibliography(spec),
+        "ForeignTerm": _style_foreign_term(),
+        "AbstractBody": _style_abstract(spec, "AbstractBody"),
+        "AbstractKeywords": _style_abstract(spec, "AbstractKeywords"),
+        "AbstractBodyEn": _style_abstract_body_en(),
+        "AbstractKeywordText": _style_abstract_keyword_text(),
     }
-    found: set[str] = set()
-    for style in list(root.findall(_w("style"))):
-        style_id = style.get(_w("styleId"))
-        if style_id in replacements:
-            style.getparent().replace(style, replacements[style_id])
-            found.add(style_id)
-    missing = sorted(set(replacements) - found)
-    if missing:
-        raise ValueError(f"style tidak ditemukan di base: {', '.join(missing)}")
-    parts["word/styles.xml"] = _serialize(root)
 
 
-def _insert_ordered(parent: etree._Element, child: etree._Element, order: tuple[str, ...]) -> None:
-    """Sisipkan child sesuai urutan schema, bukan sekadar append."""
+def _patch_styles(parts: dict[str, bytes], spec: ReferenceSpec) -> None:
+    """Ganti atau tambahkan style target tanpa mengubah style lain."""
 
-    rank = order.index(etree.QName(child).localname)
-    for index, existing in enumerate(list(parent)):
-        local_name = etree.QName(existing).localname
-        if local_name in order and order.index(local_name) > rank:
-            parent.insert(index, child)
-            return
-    parent.append(child)
+    root = etree.fromstring(parts[STYLES_PART])
+    replacements = _style_replacements(spec)
+    existing = {
+        style.get(_w("styleId")): style
+        for style in root.findall(_w("style"))
+        if style.get(_w("styleId")) is not None
+    }
+    for style_id, replacement in replacements.items():
+        current = existing.get(style_id)
+        if current is not None:
+            current.getparent().replace(current, replacement)
+        else:
+            root.append(replacement)
+    parts[STYLES_PART] = _serialize(root)
+
+
+def _level_text(level: int) -> tuple[str, str, str]:
+    """Kembalikan ``(numFmt, lvlText, suff)`` untuk level heading 1-based."""
+
+    if level == 1:
+        # BAB I memakai angka Romawi kapital; panduan.md hal. 6 (HDG-01).
+        return ("upperRoman", "BAB %1", "nothing")
+    if level == 2:
+        # Subjudul 1.1.; panduan.md hal. 6 (HDG-03, HDG-08).
+        return ("decimal", "%1.%2.", "tab")
+    # Anak subjudul 1.1.1.; panduan.md hal. 6 (HDG-03, HDG-08).
+    return ("decimal", "%1.%2.%3.", "tab")
+
+
+def _add_level_child(parent: etree._Element, local_name: str, value: str) -> etree._Element:
+    """Tambahkan child level sesuai urutan schema ``w:lvl``."""
+
+    child = etree.Element(_w(local_name))
+    if value:
+        child.set(_w("val"), value)
+    _insert_ordered(parent, child, LVL_ORDER)
+    return child
+
+
+def _level_element(level: int) -> etree._Element:
+    """Buat satu level numbering heading."""
+
+    num_fmt, level_text, suffix = _level_text(level)
+    element = etree.Element(_w("lvl"))
+    element.set(_w("ilvl"), str(level - 1))
+    _add_level_child(element, "start", "1")
+    _add_level_child(element, "numFmt", num_fmt)
+    _add_level_child(element, "pStyle", f"Heading{level}")
+    if level > 1:
+        # Level 2-3 menampilkan %1 sebagai angka desimal, bukan Romawi;
+        # panduan.md hal. 6 (HDG-03).
+        _add_level_child(element, "isLgl", "")
+    _add_level_child(element, "suff", suffix)
+    _add_level_child(element, "lvlText", level_text)
+    _add_level_child(element, "lvlJc", "left")
+
+    ppr = etree.SubElement(element, _w("pPr"))
+    tabs = etree.SubElement(ppr, _w("tabs"))
+    tab = etree.SubElement(tabs, _w("tab"))
+    tab.set(_w("val"), "num")
+    tab.set(_w("pos"), "0" if level == 1 else "720")
+    ind = etree.SubElement(ppr, _w("ind"))
+    if level == 1:
+        # Judul bab tidak menjorok; panduan.md hal. 6 (HDG-04).
+        ind.set(_w("left"), "0")
+        ind.set(_w("firstLine"), "0")
+    else:
+        # Subjudul menjorok satu tingkat; panduan.md hal. 6 tidak menetapkan
+        # angka ini, nilai mengikuti kontrak format.
+        ind.set(_w("left"), "709")
+        ind.set(_w("hanging"), "709")
+    return element
+
+
+def _abstract_numbering() -> etree._Element:
+    """Buat ``w:abstractNum`` untuk Heading1 sampai Heading3."""
+
+    abstract = etree.Element(_w("abstractNum"))
+    abstract.set(_w("abstractNumId"), str(HEADING_ABSTRACT_ID))
+    nsid = etree.SubElement(abstract, _w("nsid"))
+    nsid.set(_w("val"), HEADING_ABSTRACT_NSID)
+    multi = etree.SubElement(abstract, _w("multiLevelType"))
+    multi.set(_w("val"), "multilevel")
+    template = etree.SubElement(abstract, _w("tmpl"))
+    template.set(_w("val"), HEADING_ABSTRACT_TMPL)
+    for level in (1, 2, 3):
+        abstract.append(_level_element(level))
+    return abstract
+
+
+def _patch_numbering(parts: dict[str, bytes]) -> None:
+    """Tambahkan definisi numbering heading ke ``word/numbering.xml``."""
+
+    root = etree.fromstring(parts[NUMBERING_PART])
+    abstract_ids = {element.get(_w("abstractNumId")) for element in root.findall(_w("abstractNum"))}
+    num_ids = {element.get(_w("numId")) for element in root.findall(_w("num"))}
+    if str(HEADING_ABSTRACT_ID) in abstract_ids or str(HEADING_NUM_ID) in num_ids:
+        raise ReferenceBuildError("REF-BUILD: id numbering heading bertabrakan dengan base")
+
+    abstract = _abstract_numbering()
+    first_num = root.find(_w("num"))
+    if first_num is not None:
+        first_num.addprevious(abstract)
+    else:
+        root.append(abstract)
+
+    num = etree.Element(_w("num"))
+    num.set(_w("numId"), str(HEADING_NUM_ID))
+    abstract_ref = etree.SubElement(num, _w("abstractNumId"))
+    abstract_ref.set(_w("val"), str(HEADING_ABSTRACT_ID))
+    cleanup = root.find(_w("numIdMacAtCleanup"))
+    if cleanup is not None:
+        cleanup.addprevious(num)
+    else:
+        root.append(num)
+    parts[NUMBERING_PART] = _serialize(root)
 
 
 def _footer_root(
@@ -415,22 +1252,30 @@ def _footer_root(
     footer = etree.Element(_w("ftr"), nsmap={"w": W})
     paragraph = etree.SubElement(footer, _w("p"))
     if alignment is None:
-        # Sampul tidak menampilkan nomor halaman; panduan-teks.md hal. 6.
+        # Halaman tanpa nomor tidak menampilkan field; panduan.md hal. 6
+        # (HLM-03).
         return footer
 
     ppr = etree.SubElement(paragraph, _w("pPr"))
-    # Footer satu spasi agar tidak menambah tinggi; panduan-teks.md hal. 6.
-    _add_ppr_property(
+    # Footer satu spasi agar tidak menambah tinggi; panduan.md hal. 6
+    # tidak menetapkan angka ini, nilai mengikuti kontrak format.
+    _add_property(
         ppr,
         "spacing",
         {"before": "0", "after": "0", "line": "240", "lineRule": "auto"},
     )
-    _add_ppr_property(ppr, "jc", {"val": alignment})
+    # Nomor halaman body di kanan bawah, awal bab di tengah bawah;
+    # panduan.md hal. 6 (HLM-05, HLM-06).
+    _add_property(ppr, "jc", {"val": alignment})
 
     def add_run() -> etree._Element:
         run = etree.SubElement(paragraph, _w("r"))
         rpr = etree.SubElement(run, _w("rPr"))
-        _add_rpr(rpr, spec.body_font, spec.footer_size_half_points)
+        _add_run_properties(
+            rpr,
+            font=spec.body_font,
+            size_half_points=spec.footer_size_half_points,
+        )
         return run
 
     begin_run = add_run()
@@ -468,8 +1313,7 @@ def _next_relationship_id(used: set[str]) -> str:
 def _patch_relationships(parts: dict[str, bytes]) -> dict[str, str]:
     """Tambahkan relationship footer dan kembalikan id per peran."""
 
-    part_name = "word/_rels/document.xml.rels"
-    root = etree.fromstring(parts[part_name])
+    root = etree.fromstring(parts[DOCUMENT_RELS_PART])
     targets = {role: Path(name).name for role, name in FOOTER_PARTS.items()}
 
     for relationship in list(root):
@@ -490,14 +1334,14 @@ def _patch_relationships(parts: dict[str, bytes]) -> dict[str, str]:
         relationship.set("Type", FOOTER_REL_TYPE)
         relationship.set("Target", targets[role])
 
-    parts[part_name] = _serialize(root)
+    parts[DOCUMENT_RELS_PART] = _serialize(root)
     return ids
 
 
 def _patch_content_types(parts: dict[str, bytes]) -> None:
     """Daftarkan part footer baru sebagai override content type."""
 
-    root = etree.fromstring(parts["[Content_Types].xml"])
+    root = etree.fromstring(parts[CONTENT_TYPES_PART])
     existing = {override.get("PartName") for override in root.findall(f"{{{CT_NS}}}Override")}
     for name in FOOTER_PARTS.values():
         part_name = f"/{name}"
@@ -506,7 +1350,7 @@ def _patch_content_types(parts: dict[str, bytes]) -> None:
         override = etree.SubElement(root, f"{{{CT_NS}}}Override")
         override.set("PartName", part_name)
         override.set("ContentType", FOOTER_CONTENT_TYPE)
-    parts["[Content_Types].xml"] = _serialize(root)
+    parts[CONTENT_TYPES_PART] = _serialize(root)
 
 
 def _patch_document(
@@ -516,10 +1360,10 @@ def _patch_document(
 ) -> None:
     """Tulis geometri halaman, referensi footer, dan ``titlePg``."""
 
-    root = etree.fromstring(parts["word/document.xml"])
+    root = etree.fromstring(parts[DOCUMENT_PART])
     body = root.find(_w("body"))
     if body is None:
-        raise ValueError("word/document.xml tidak memiliki w:body")
+        raise ReferenceBuildError("REF-BUILD: word/document.xml tidak memiliki w:body")
     sect_pr = body.find(_w("sectPr"))
     if sect_pr is None:
         sect_pr = etree.SubElement(body, _w("sectPr"))
@@ -529,19 +1373,22 @@ def _patch_document(
             sect_pr.remove(element)
 
     # Footer default kanan, footer first tengah (awal bab), footer even kosong.
-    # titlePg mengaktifkan footer first pada halaman pertama section.
-    for index, role in enumerate(("default", "first", "even")):
+    # titlePg mengaktifkan footer first pada halaman pertama section;
+    # panduan.md hal. 6 (HLM-03, HLM-05, HLM-06).
+    for role in ("default", "first", "even"):
         reference = etree.Element(_w("footerReference"))
         reference.set(_w("type"), role)
         reference.set(_r("id"), footer_ids[role])
-        sect_pr.insert(index, reference)
+        _sectpr_insert(sect_pr, reference)
 
-    # Ukuran A4 dan margin 4/3/4/3 cm; panduan-teks.md hal. 5.
+    # Ukuran A4 dan margin 4/3/4/3 cm; panduan.md hal. 5 (KRT-01..KRT-05).
     page_size = etree.Element(_w("pgSz"))
     page_size.set(_w("w"), str(spec.page_width_twips))
     page_size.set(_w("h"), str(spec.page_height_twips))
-    _insert_ordered(sect_pr, page_size, SECTPR_ORDER)
+    _sectpr_insert(sect_pr, page_size)
 
+    # Margin dan jarak footer; panduan.md hal. 5 (KRT-02..KRT-05) untuk
+    # margin, sedangkan jarak header/footer tidak diatur.
     page_margin = etree.Element(_w("pgMar"))
     page_margin.set(_w("top"), str(spec.margin_top_twips))
     page_margin.set(_w("right"), str(spec.margin_right_twips))
@@ -550,12 +1397,12 @@ def _patch_document(
     page_margin.set(_w("header"), str(spec.header_distance_twips))
     page_margin.set(_w("footer"), str(spec.footer_distance_twips))
     page_margin.set(_w("gutter"), str(spec.gutter_twips))
-    _insert_ordered(sect_pr, page_margin, SECTPR_ORDER)
+    _sectpr_insert(sect_pr, page_margin)
 
     if spec.title_page:
-        _insert_ordered(sect_pr, etree.Element(_w("titlePg")), SECTPR_ORDER)
+        _sectpr_insert(sect_pr, etree.Element(_w("titlePg")))
 
-    parts["word/document.xml"] = _serialize(root)
+    parts[DOCUMENT_PART] = _serialize(root)
 
 
 def build_reference(
@@ -568,6 +1415,7 @@ def build_reference(
     parts = _read_parts(base)
     footer_ids = _patch_relationships(parts)
     _patch_styles(parts, spec)
+    _patch_numbering(parts)
     _patch_content_types(parts)
     _patch_document(parts, spec, footer_ids)
 
@@ -589,7 +1437,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT)
     arguments = parser.parse_args(argv)
 
-    build_reference(arguments.base, arguments.out)
+    try:
+        build_reference(arguments.base, arguments.out)
+    except ReferenceInputError as error:
+        print(error, file=sys.stderr)
+        return 2
+    except ReferenceBuildError as error:
+        print(error, file=sys.stderr)
+        return 1
     print(f"reference: {arguments.out}")
     return 0
 

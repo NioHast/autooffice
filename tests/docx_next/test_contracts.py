@@ -95,13 +95,20 @@ def test_five_contracts_are_declared_with_required_metadata() -> None:
     assert {contract.lane for contract in CONTRACTS} == set(EXPECTED)
     for contract in CONTRACTS:
         names, budget = EXPECTED[contract.lane]
-        assert contract.implemented is False
+        assert contract.implemented is (contract.lane == "1.4-reference-final")
         assert contract.scope
         assert {invariant.name for invariant in contract.invariants} == names
         assert contract.budget_ms == budget
         assert contract.error_codes
         assert len(contract.cases) == 7
         assert _has_error_case(contract)
+
+
+def test_reference_contract_has_real_cases() -> None:
+    contract = reference_contract.CONTRACT
+
+    assert contract.implemented is True
+    assert run_cases(contract) == []
 
 
 def test_contract_checker_accepts_repository_contracts() -> None:
