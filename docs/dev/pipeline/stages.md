@@ -29,6 +29,13 @@ Stage `validate` melewati caption tabel yang didahului marker
 berupa baris penuh dan menjadi baris non-kosong terdekat sebelum tabel; baris
 kosong di antaranya boleh.
 
+Tabel header-only, yaitu header dan delimiter tanpa baris data, tetap wajib
+caption. Caption `: Judul tabel` di bawah tabel header-only dikaitkan tepat ke
+tabel itu; satu baris caption tidak dipakai bersama oleh dua tabel berurutan.
+Baris data yang kebetulan diawali `:` (mis. tabel tanpa pipa pembuka) tetap
+dihitung sebagai isi tabel, bukan caption. Tabel di dalam code fence bukan
+tabel dan tidak menghasilkan issue.
+
 Stage `validate` dan `captions` sama-sama melewati gambar di dalam sel tabel:
 alt text tidak diwajibkan di sel karena caption tabel menjadi konteksnya.
 Stage `captions` juga melewati tabel dan gambar sebelum Heading 1 bab body

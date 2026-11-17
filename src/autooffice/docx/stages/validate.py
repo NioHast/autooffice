@@ -79,11 +79,13 @@ def _skip_blank_lines(masked: Sequence[str], index: int, step: int) -> int:
     return index
 
 
-def _has_caption_before(masked: Sequence[str], header_index: int) -> bool:
+def _caption_before_index(masked: Sequence[str], header_index: int) -> int | None:
+    """Indeks baris caption tepat di atas tabel, atau ``None``."""
+
     index = _skip_blank_lines(masked, header_index - 1, -1)
     if index < 0:
-        return False
-    return CAPTION_LINE_RE.match(masked[index]) is not None
+        return None
+    return index if CAPTION_LINE_RE.match(masked[index]) else None
 
 
 def _has_skip_marker_before(masked: Sequence[str], header_index: int) -> bool:
@@ -99,23 +101,37 @@ def _has_skip_marker_before(masked: Sequence[str], header_index: int) -> bool:
     return marker_name(masked[index]) in TABLE_SKIP_MARKER_NAMES
 
 
-def _table_end(masked: Sequence[str], delimiter_index: int) -> int | None:
-    """Indeks baris setelah tabel, atau ``None`` bila tabel tidak berakhir."""
+def _is_caption_line(line: str) -> bool:
+    """True bila baris adalah caption tabel, bukan baris data yang diawali ``:``.
+
+    Tabel GFM boleh ditulis tanpa pipa pembuka. Baris data seperti
+    ``: Nilai | 1`` karena itu berbentuk seperti caption; pemisah sel membuat
+    baris tersebut tetap dihitung sebagai isi tabel.
+    """
+
+    if CAPTION_LINE_RE.match(line) is None:
+        return False
+    return len(_split_row(line)) < 2
+
+
+def _table_end(masked: Sequence[str], delimiter_index: int) -> int:
+    """Indeks baris setelah tabel.
+
+    Tabel header-only, yaitu header dan delimiter tanpa baris data, tetap
+    berakhir tepat setelah delimiter sehingga caption di bawahnya dapat
+    dikaitkan. Baris caption dan baris tanpa pemisah sel mengakhiri tabel.
+    """
 
     index = delimiter_index + 1
-    saw_row = False
     while index < len(masked):
         line = masked[index]
         if not line.strip():
             break
         if "|" not in line:
             break
-        if CAPTION_LINE_RE.match(line):
+        if _is_caption_line(line):
             break
-        saw_row = True
         index += 1
-    if not saw_row:
-        return None
     return index
 
 
@@ -130,20 +146,18 @@ def _table_row_indexes(masked: Sequence[str]) -> frozenset[int]:
             continue
         header_index = index - 1
         end = _table_end(masked, index)
-        stop = index + 1 if end is None else end
-        indexes.update(range(header_index, stop))
-        index = max(stop, index + 1)
+        indexes.update(range(header_index, end))
+        index = max(end, index + 1)
     return frozenset(indexes)
 
 
-def _has_caption_after(masked: Sequence[str], delimiter_index: int) -> bool:
-    end = _table_end(masked, delimiter_index)
-    if end is None:
-        return False
-    index = _skip_blank_lines(masked, end, 1)
+def _caption_after_index(masked: Sequence[str], delimiter_index: int) -> int | None:
+    """Indeks baris caption tepat di bawah tabel, atau ``None``."""
+
+    index = _skip_blank_lines(masked, _table_end(masked, delimiter_index), 1)
     if index >= len(masked):
-        return False
-    return CAPTION_LINE_RE.match(masked[index]) is not None
+        return None
+    return index if _is_caption_line(masked[index]) else None
 
 
 def _looks_like_image(line: str, match: re.Match[str]) -> bool:
@@ -172,15 +186,20 @@ def check_text(
     masked = masked_lines(text)
     table_rows = _table_row_indexes(masked)
     issues: list[CaptionIssue] = []
+    claimed_captions: set[int] = set()
 
     for index, line in enumerate(masked):
         if _is_table_start(masked, index):
             header_index = index - 1
-            if (
-                not _has_skip_marker_before(masked, header_index)
-                and not _has_caption_before(masked, header_index)
-                and not _has_caption_after(masked, index)
-            ):
+            caption_before = _caption_before_index(masked, header_index)
+            caption_after = _caption_after_index(masked, index)
+            candidates = (caption_before, caption_after)
+            has_own_caption = any(
+                candidate is not None and candidate not in claimed_captions
+                for candidate in candidates
+            )
+            claimed_captions.update(candidate for candidate in candidates if candidate is not None)
+            if not _has_skip_marker_before(masked, header_index) and not has_own_caption:
                 issues.append(
                     CaptionIssue(
                         path=resolved,
