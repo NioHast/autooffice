@@ -187,10 +187,15 @@ def _write_package(
     return path
 
 
-def _fake_ctx(package: DocumentPackage, *, toc: bool = True) -> SimpleNamespace:
+def _fake_ctx(
+    package: DocumentPackage,
+    *,
+    toc: bool = True,
+    document_body: str | None = None,
+) -> SimpleNamespace:
     return SimpleNamespace(
         package=package,
-        document=SimpleNamespace(),
+        document=SimpleNamespace(body=document_body),
         structure=SimpleNamespace(toc=toc),
         format=SimpleNamespace(
             page=SimpleNamespace(
@@ -836,3 +841,40 @@ def test_toc_stage_fails_when_baked_style_missing(tmp_path: Path) -> None:
         TocStage().run(_fake_ctx(package, toc=True))
 
     assert caught.value.code == "TOC-STYLE"
+
+
+def test_toc_marker_places_field_before_following_heading(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("KATA PENGANTAR", style="Heading1"),
+            _paragraph("Isi kata pengantar."),
+            _paragraph("PENDAHULUAN", style="Heading1"),
+            _paragraph("Isi pendahuluan."),
+            _paragraph("TINJAUAN PUSTAKA", style="Heading1"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    markdown = (
+        "# KATA PENGANTAR\n\nIsi kata pengantar.\n\n"
+        "# PENDAHULUAN\n\nIsi pendahuluan.\n\n"
+        "<!-- toc -->\n\n# TINJAUAN PUSTAKA\n\nIsi.\n"
+    )
+
+    TocStage().run(_fake_ctx(package, document_body=markdown))
+
+    root = package.xml(DOCUMENT_PART)
+    body_element = root.find(qn("w:body"))
+    assert body_element is not None
+    sdt = _sdt_gallery(root)[0]
+    heading = next(
+        child
+        for child in body_element
+        if child.tag == qn("w:p") and paragraph_text(child).strip() == "TINJAUAN PUSTAKA"
+    )
+    assert body_element.index(sdt) == body_element.index(heading) - 1
+    first_chapter = next(
+        child
+        for child in body_element
+        if child.tag == qn("w:p") and paragraph_text(child).strip() == "PENDAHULUAN"
+    )
+    assert body_element.index(sdt) > body_element.index(first_chapter)

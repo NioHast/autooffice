@@ -7,6 +7,9 @@ toc: true
 lists:
   figures: true
   tables: true
+  equations: false
+  abbreviations: false
+  appendices: false
 
 body:
   - {id: pendahuluan, title: "Pendahuluan"}

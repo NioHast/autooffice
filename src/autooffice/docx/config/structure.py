@@ -43,7 +43,7 @@ _BACK_MATTER_RULES: Mapping[str, frozenset[str]] = MappingProxyType(
 _BODY_KEYS = frozenset({"id", "title"})
 _BACK_KEYS = frozenset({"id", "source"})
 _NUMBERING_KEYS = frozenset({"body", "sub_dot", "subsub_dot"})
-_LISTS_KEYS = frozenset({"figures", "tables"})
+_LISTS_KEYS = frozenset({"figures", "tables", "equations", "abbreviations", "appendices"})
 _BODY_ID_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 
 
@@ -189,6 +189,24 @@ def _parse_lists(data: Any, *, path: Path) -> ListSettings:
             _required(mapping, "tables", path=path, key="lists"),
             path=path,
             key="lists.tables",
+        ),
+        equations=_boolean(
+            mapping.get("equations"),
+            path=path,
+            key="lists.equations",
+            default=False,
+        ),
+        abbreviations=_boolean(
+            mapping.get("abbreviations"),
+            path=path,
+            key="lists.abbreviations",
+            default=False,
+        ),
+        appendices=_boolean(
+            mapping.get("appendices"),
+            path=path,
+            key="lists.appendices",
+            default=False,
         ),
     )
 

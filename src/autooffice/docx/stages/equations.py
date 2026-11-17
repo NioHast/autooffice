@@ -20,7 +20,11 @@ from dataclasses import dataclass, field
 from lxml import etree
 
 from ..errors import DocgenError
-from ..package.fields import has_field
+from ..package.fields import (
+    FieldKind,
+    insert_tc_field,
+    iter_fields_in_paragraph,
+)
 from ..package.heading_numbering import classify_chapters
 from ..package.layout import (
     PPR_ORDER,
@@ -101,6 +105,7 @@ class EquationReport:
     chapter_headings: int = 0
     equation_paragraphs: int = 0
     numbered: int = 0
+    tc_fields: int = 0
     skipped_no_chapter: int = 0
     skipped_field: int = 0
     warnings: list[str] = field(default_factory=list)
@@ -111,6 +116,7 @@ class EquationReport:
             "bab_headings": self.chapter_headings,
             "equation_paragraphs": self.equation_paragraphs,
             "numbered": self.numbered,
+            "tc_fields": self.tc_fields,
             "skipped_no_chapter": self.skipped_no_chapter,
             "skipped_field": self.skipped_field,
             "warnings": list(self.warnings),
@@ -237,7 +243,7 @@ def _set_number_run(
     paragraph: etree._Element,
     equation: etree._Element,
     number: str,
-) -> None:
+) -> etree._Element:
     """Tambahkan/ganti run nomor setelah persamaan tanpa menyentuh OMML."""
 
     start = paragraph.index(equation) + 1
@@ -253,7 +259,7 @@ def _set_number_run(
         _rebuild_number_run(primary, number)
         for duplicate in existing[1:]:
             paragraph.remove(duplicate)
-        return
+        return primary
 
     run = new_element("w:r")
     run.append(new_element("w:tab"))
@@ -261,6 +267,20 @@ def _set_number_run(
     text_node.text = number
     run.append(text_node)
     equation.addnext(run)
+    return run
+
+
+def _set_tc_field(
+    paragraph: etree._Element,
+    number: str,
+    before: etree._Element,
+) -> bool:
+    """Tambahkan field ``TC`` tersembunyi sekali untuk nomor persamaan."""
+
+    if any(field.kind is FieldKind.TC for field in iter_fields_in_paragraph(paragraph)):
+        return False
+    insert_tc_field(paragraph, number.strip("()"), before=before)
+    return True
 
 
 def format_equation_paragraph(
@@ -270,7 +290,8 @@ def format_equation_paragraph(
     *,
     content_width_twips: int,
     spec: EquationSpec,
-) -> None:
+    write_tc: bool = False,
+) -> etree._Element:
     """Terapkan format final dan nomor pada satu paragraf persamaan."""
 
     ppr = ensure_ppr(paragraph)
@@ -278,7 +299,10 @@ def format_equation_paragraph(
     _set_spacing(ppr, spec.spacing_twips)
     _set_indent(ppr, spec.left_indent_twips)
     _set_justification(ppr, spec.justification)
-    _set_number_run(paragraph, equation, number)
+    number_run = _set_number_run(paragraph, equation, number)
+    if write_tc:
+        _set_tc_field(paragraph, number, number_run)
+    return number_run
 
 
 # ---------------------------------------------------------------------------
@@ -291,12 +315,14 @@ def _apply_numbers(
     report: EquationReport,
     spec: EquationSpec,
     roles: Mapping[etree._Element, str],
+    *,
+    write_tc: bool,
 ) -> None:
     """Beri nomor persamaan per bab dan perbarui ``report``.
 
     Paragraf terhapus dilewati; persamaan sebelum heading bab atau yang sudah
-    memuat field dicatat sebagai skipped. Lebar konten dihitung sekali saat
-    persamaan pertama ditemukan. Tidak mengembalikan nilai.
+    memuat field selain ``TC`` dicatat sebagai skipped. Lebar konten dihitung
+    sekali saat persamaan pertama ditemukan. Tidak mengembalikan nilai.
     """
 
     width: int | None = None
@@ -327,7 +353,7 @@ def _apply_numbers(
             continue
 
         counter += 1
-        if has_field(paragraph):
+        if any(field.kind is not FieldKind.TC for field in iter_fields_in_paragraph(paragraph)):
             report.skipped_field += 1
             continue
 
@@ -336,13 +362,23 @@ def _apply_numbers(
             # stage ini tidak boleh gagal hanya karena sectPr tidak ada.
             width = content_width(body)
         number = f"({current_chapter}.{counter})"
+        tc_before = sum(
+            1 for field in iter_fields_in_paragraph(paragraph) if field.kind is FieldKind.TC
+        )
         format_equation_paragraph(
             paragraph,
             equation,
             number,
             content_width_twips=width,
             spec=spec,
+            write_tc=write_tc,
         )
+        if write_tc:
+            tc_after = sum(
+                1 for field in iter_fields_in_paragraph(paragraph) if field.kind is FieldKind.TC
+            )
+            if tc_after > tc_before:
+                report.tc_fields += 1
         report.numbered += 1
 
 
@@ -375,8 +411,13 @@ def format_equations(
     spec: EquationSpec | None = None,
     body_titles: Sequence[str] = (),
     has_back_matter: bool = True,
+    write_tc: bool = False,
 ) -> EquationReport:
-    """Beri nomor persamaan display pada ``DocumentPackage`` hidup."""
+    r"""Beri nomor persamaan display pada ``DocumentPackage`` hidup.
+
+    ``write_tc`` menambahkan field ``TC`` tersembunyi pada setiap nomor agar
+    ``TOC \c "Persamaan"`` dapat mendaftarnya.
+    """
 
     spec = spec or EquationSpec()
     root = document_root(package)
@@ -389,7 +430,7 @@ def format_equations(
         body_titles=body_titles,
         has_back_matter=has_back_matter,
     )
-    _apply_numbers(body, report, spec, roles)
+    _apply_numbers(body, report, spec, roles, write_tc=write_tc)
     _add_warnings(report)
 
     if tree_digest(root) != before_hash:
@@ -405,6 +446,13 @@ def _body_titles(ctx: object) -> tuple[str, ...]:
 def _has_back_matter(ctx: object) -> bool:
     structure = getattr(ctx, "structure", None)
     return bool(getattr(structure, "back_matter", ()))
+
+
+def _include_tc(ctx: object) -> bool:
+    """True bila ``structure.lists.equations`` meminta daftar persamaan."""
+
+    settings = getattr(getattr(ctx, "structure", None), "lists", None)
+    return bool(getattr(settings, "equations", False))
 
 
 class EquationsStage(BaseStage):
@@ -429,6 +477,7 @@ class EquationsStage(BaseStage):
                 spec=_spec_from_context(ctx),
                 body_titles=_body_titles(ctx),
                 has_back_matter=_has_back_matter(ctx),
+                write_tc=_include_tc(ctx),
             )
             changed = tree_digest(document_root(package)) != before
         except EquationError:
@@ -449,6 +498,7 @@ class EquationsStage(BaseStage):
                 "bab_headings": report.chapter_headings,
                 "equation_paragraphs": report.equation_paragraphs,
                 "numbered": report.numbered,
+                "tc_fields": report.tc_fields,
                 "skipped_no_chapter": report.skipped_no_chapter,
                 "skipped_field": report.skipped_field,
             },
