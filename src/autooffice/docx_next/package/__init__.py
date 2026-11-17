@@ -1,0 +1,113 @@
+"""Lapisan package DOCX berbasis ``lxml``.
+
+Paket ini adalah satu-satunya pintu untuk membaca dan menulis kontainer DOCX,
+``w:sectPr``, footer, field, dan footnote pada engine baru. Semua part disimpan
+sebagai byte asli sampai pohon XML-nya dimutasi, lalu paket ditulis ulang
+secara deterministik dan atomik.
+"""
+
+from .docx import (
+    CONTENT_TYPES_PART,
+    DOCUMENT_PART,
+    FOOTER_CONTENT_TYPE,
+    FOOTER_RELATIONSHIP,
+    FOOTNOTES_CONTENT_TYPE,
+    FOOTNOTES_PART,
+    FOOTNOTES_RELATIONSHIP,
+    STYLES_CONTENT_TYPE,
+    STYLES_PART,
+    DocumentPackage,
+    Relationship,
+    parse_xml,
+    serialize_xml,
+)
+from .errors import (
+    FieldError,
+    FooterError,
+    FootnoteError,
+    PackageError,
+    PackageOpenError,
+    PackageSaveError,
+    PackageVerifyError,
+    SectionError,
+)
+from .fields import (
+    Field,
+    field_balance_problems,
+    read_fields,
+    read_instructions,
+    write_field,
+    write_field_chunks,
+    write_simple_field,
+)
+from .footnotes import (
+    Footnote,
+    add_footnote,
+    add_footnote_reference,
+    add_footnote_with_reference,
+    footnote_ids,
+    read_footnotes,
+    referenced_footnote_ids,
+    verify_references,
+)
+from .sections import (
+    ROLE_RULES,
+    Section,
+    SectionRule,
+    SectionsResult,
+    SectionState,
+    apply_sections,
+    footer_part,
+    iter_sections,
+)
+from .verify import Violation, verify_or_raise, verify_package
+
+__all__ = [
+    "CONTENT_TYPES_PART",
+    "DOCUMENT_PART",
+    "FOOTER_CONTENT_TYPE",
+    "FOOTER_RELATIONSHIP",
+    "FOOTNOTES_CONTENT_TYPE",
+    "FOOTNOTES_PART",
+    "FOOTNOTES_RELATIONSHIP",
+    "ROLE_RULES",
+    "STYLES_CONTENT_TYPE",
+    "STYLES_PART",
+    "DocumentPackage",
+    "Field",
+    "FieldError",
+    "FooterError",
+    "Footnote",
+    "FootnoteError",
+    "PackageError",
+    "PackageOpenError",
+    "PackageSaveError",
+    "PackageVerifyError",
+    "Relationship",
+    "Section",
+    "SectionError",
+    "SectionRule",
+    "SectionState",
+    "SectionsResult",
+    "Violation",
+    "add_footnote",
+    "add_footnote_reference",
+    "add_footnote_with_reference",
+    "apply_sections",
+    "field_balance_problems",
+    "footer_part",
+    "footnote_ids",
+    "iter_sections",
+    "parse_xml",
+    "read_fields",
+    "read_footnotes",
+    "read_instructions",
+    "referenced_footnote_ids",
+    "serialize_xml",
+    "verify_or_raise",
+    "verify_package",
+    "verify_references",
+    "write_field",
+    "write_field_chunks",
+    "write_simple_field",
+]
