@@ -1,0 +1,226 @@
+# Rencana Clean Room DOCX
+
+Status: draf untuk review. Belum ada kode yang diubah.
+Tanggal: 2026-11-18
+
+## Daftar Isi
+
+- [1. Keputusan yang mengikat](#1-keputusan-yang-mengikat)
+- [2. Lingkup](#2-lingkup)
+- [3. Arsitektur target](#3-arsitektur-target)
+- [4. Wave 0 — Fondasi (6 lane paralel, tanpa kode produksi)](#4-wave-0--fondasi-6-lane-paralel-tanpa-kode-produksi)
+- [5. Wave 1 — Kerangka (5 lane paralel)](#5-wave-1--kerangka-5-lane-paralel)
+- [6. Wave 2 — Filter (5 lane paralel)](#6-wave-2--filter-5-lane-paralel)
+- [7. Wave 3 — Integrasi (2 lane)](#7-wave-3--integrasi-2-lane)
+- [8. Wave 4 — Cutover (2 lane)](#8-wave-4--cutover-2-lane)
+- [9. Kebijakan test](#9-kebijakan-test)
+- [10. Parity harness](#10-parity-harness)
+- [11. Reference builder](#11-reference-builder)
+- [12. Manifest](#12-manifest)
+- [13. Gate](#13-gate)
+- [14. Risiko](#14-risiko)
+- [15. Kebijakan dokumentasi dan komentar](#15-kebijakan-dokumentasi-dan-komentar)
+- [16. Fitur terms](#16-fitur-terms)
+- [17. Pertanyaan terbuka](#17-pertanyaan-terbuka)
+
+## 1. Keputusan yang mengikat
+
+| # | Keputusan |
+| --- | --- |
+| 1 | Seluruh fitur DOCX saat ini masuk scope |
+| 2 | Adeu, manifest lama, dan paragraph ID tidak dibawa |
+| 3 | Implementasi baru di `docx_next/`, rename saat cutover |
+| 4 | `docx_next` tidak mengimpor `autooffice.docx.*` |
+| 5 | Satu entry point filter (JSON filter, Python) |
+| 6 | Runtime tetap `lxml`; `python-docx` hanya untuk dev/parity |
+| 7 | Pandoc dipin minimum; versi dicek di `doctor` |
+| 8 | Semua konfigurasi dokumen di `document.md` |
+| 9 | `reference.docx` dibangun oleh `tools/reference/build.py` |
+| 10 | Manifest build sederhana di `out/build.json` |
+| 11 | Word COM hanya untuk verifikasi dev |
+| 12 | Reviewer approve → merge otomatis |
+
+## 2. Lingkup
+
+Ditulis ulang: lapisan AST (filter), pipeline DOCX, config DOCX, package pass.
+
+Tidak disentuh: `deck/` (PPTX), PlantUML (dipindah), validate (dipindah), aset font, CLI deck.
+
+## 3. Arsitektur target
+
+```text
+document.md
+   ├─ validate   (Python, dipindah)
+   ├─ plantuml   (Python, dipindah)
+   ▼
+pandoc --reference-doc ... --filter autooffice-pandoc-filter
+   ▼
+DOCX mentah
+   ▼
+package pass (Python + lxml)
+   sectPr per peran · footer ref · pgNumType · verifikasi · simpan atomik
+   ▼
+out/Tugas.docx + out/build.json
+```
+
+Struktur modul:
+
+```text
+src/autooffice/docx_next/
+  errors.py, document.py
+  config/{schema,resolve}.py
+  filter/{__init__,__main__,captions,toc,lists,equations,terms,frontmatter}.py
+  package/{docx,sections,fields,verify}.py
+  build/{pipeline,artifacts,manifest}.py
+  validate/, plantuml/
+tools/reference/{base.docx,build.py,check_ref.py}
+tools/parity/{compare_docx.py,corpus/**}
+docs/format/{panduan-teks.md,panduan.md,corpus.md}
+docs/dev/{clean-room-plan.md,test-migration.md,spikes/**}
+```
+
+Aturan isolasi: `docx_next` tidak mengimpor `autooffice.docx.*`; hanya `autooffice.common` yang boleh, dan itu dicek import-linter.
+
+## 4. Wave 0 — Fondasi (6 lane paralel, tanpa kode produksi)
+
+| Lane | Deliverable | File milik | Depends |
+| --- | --- | --- | --- |
+| 0.1 | digest panduan + rujukan halaman | `docs/format/panduan.md` | teks sudah ada |
+| 0.2 | korpus 3 contoh + 8 dokumen uji + snapshot | `tools/parity/corpus/**`, `docs/format/corpus.md` | — |
+| 0.3 | parity harness | `tools/parity/**` | — |
+| 0.4 | triase test | `docs/dev/test-migration.md` | — |
+| 0.5 | spike package lxml | `docs/dev/spikes/package.md` | — |
+| 0.6 | spike reference builder | `tools/reference/**` | — |
+
+Acceptance: korpus 11 dokumen dengan snapshot; harness mendeteksi perbedaan; triase menandai setiap file test; spike membuktikan operasi lxml; build reference identik via C14N.
+
+## 5. Wave 1 — Kerangka (5 lane paralel)
+
+| Lane | Deliverable | File milik |
+| --- | --- | --- |
+| 1.1 | skeleton, registry, filter entry point, stub transformasi | `docx_next/__init__.py`, `errors.py`, `document.py`, `filter/__init__.py`, `filter/__main__.py`, `build/pipeline.py`, `config/**` |
+| 1.2 | package: buka/simpan, sectPr, footer, field, verifikasi | `docx_next/package/**` |
+| 1.3 | CLI `--engine next`, `--keep`, `--out` | `cli/**` |
+| 1.4 | reference final + regenerate + gate `reference-check` | `tools/reference/**`, `reference.docx` |
+| 1.5 | manifest `build.json` | `docx_next/build/manifest.py` |
+
+## 6. Wave 2 — Filter (5 lane paralel)
+
+| Lane | Deliverable | File |
+| --- | --- | --- |
+| 2.1 | caption: label, ordinal bab, `SEQ` | `filter/captions.py` |
+| 2.2 | TOC di marker + `toc-title` | `filter/toc.py` |
+| 2.3 | daftar tabel/gambar: `TC` + `TOC \c` | `filter/lists.py` |
+| 2.4 | nomor persamaan + tab kanan | `filter/equations.py` |
+| 2.5 | terms: italic, marker, review | `filter/terms.py` |
+
+## 7. Wave 3 — Integrasi (2 lane)
+
+| Lane | Deliverable |
+| --- | --- |
+| 3.1 | front matter dari metadata |
+| 3.2 | integrasi pipeline + parity seluruh korpus |
+
+## 8. Wave 4 — Cutover (2 lane)
+
+| Lane | Deliverable |
+| --- | --- |
+| 4.1 | rename `docx_next` → `docx`, hapus legacy |
+| 4.2 | dokumentasi dev (arsitektur, pipeline, filter, parity, migrasi) |
+| 4.3 | dokumentasi user (document.md, CLI, troubleshooting) |
+
+## 9. Kebijakan test
+
+| Klasifikasi | Kriteria | Tindakan |
+| --- | --- | --- |
+| Bawa | aturan panduan atau museum yang masih relevan | pindahkan |
+| Tulis ulang | perilaku sama, API berubah | tulis baru |
+| Buang | mengunci XML internal, urutan stage, privat | hapus |
+| Museum | bug nyata | wajib |
+| Anti-test | mengharapkan bug | hapus |
+
+Tidak dibawa: parser prefix caption, direct formatting caption, jumlah/urutan stage, idempotensi stage yang hilang, manifest Adeu, test yang mengharapkan output bug.
+
+Target test: unit filter 3.000–4.000 LOC; package 600–900; museum 1.000–1.500; parity 800–1.200.
+
+## 10. Parity harness
+
+`tools/parity/compare_docx.py old.docx new.docx [--pages]` menghasilkan JSON: per paragraf (style, teks, jc, spacing, ind, field), per section (pgSz, pgMar, pgNumType, titlePg, footer refs), per tabel (border, margin), halaman (Word COM, dev), dan ringkasan jumlah beda.
+
+Aturan lulus: Wave 2 harus 0 beda selain yang didaftarkan; Wave 3 boleh beda field asal diverifikasi setelah F9.
+
+## 11. Reference builder
+
+```text
+tools/reference/base.docx     # default Pandoc, di-vendor
+tools/reference/build.py      # semua nilai + komentar rujukan halaman panduan
+tools/reference/check_ref.py  # rebuild, bandingkan C14N per part
+```
+
+Aturan: ubah nilai di `build.py`, jalankan build, commit keduanya. Edit `reference.docx` langsung akan menggagalkan gate.
+
+## 12. Manifest
+
+`out/build.json` berisi input path+sha256, output path+sha256+halaman, versi pandoc, durasi, warnings.
+
+## 13. Gate
+
+Langkah baru: `reference-check`. Langkah lama yang dihapus saat cutover: kontrak lane yang tidak relevan dan test stage lama.
+
+## 14. Risiko
+
+| Risiko | Mitigasi |
+| --- | --- |
+| Reference tidak lengkap | spike 0.6 + verifikasi style |
+| Parity tidak tercapai | korpus + panduan + museum |
+| Pandoc berubah perilaku | pin minimum + `base.docx` |
+| Filter menulis ke stdout | test kontrak filter |
+| Entry point filter di Windows | console script |
+| Test lama hilang tanpa pengganti | triase + museum |
+
+## 15. Kebijakan dokumentasi dan komentar
+
+- Setiap modul wajib punya docstring: tujuan, kontrak, invarian, dan hal yang **tidak** boleh dilakukan.
+- Setiap fungsi publik wajib punya docstring: input, output, error yang dilempar.
+- Nilai/konstanta non-obvious wajib punya komentar + rujukan halaman panduan (`docs/format/panduan.md`).
+- Dilarang menyebut nama fase/task/plan di kode atau dokumen aktif (aturan repo).
+- Setiap lane memperbarui dokumen terkait **dalam commit yang sama**, bukan ditunda ke cutover.
+- `docs/dev/` wajib memuat: arsitektur, alur pipeline, kontrak filter, reference builder, parity harness, strategi test, panduan migrasi.
+- `docs/user/` wajib memuat: format `document.md` (front matter, marker, caption, glosarium), CLI, troubleshooting, dan catatan bahwa field perlu `Ctrl+A` → `F9`.
+- Gate: `check_docs` (tautan/TOC) tetap; ditambah review checklist untuk docstring.
+
+## 16. Fitur terms
+
+```text
+Tujuan: istilah asing dicetak miring, istilah baru ditandai untuk direview,
+dan glosarium diverifikasi.
+
+Mekanisme di engine baru:
+- transformasi filter `filter/terms.py`, bekerja pada AST
+- pencocokan istilah di level inline (bisa multi-kata)
+- penandaan memakai Span dengan atribut custom-style:
+    IstilahAsing  -> run style italic
+    IstilahReview -> highlight untuk istilah baru (mode --terms)
+- marker {{?istilah?}} didukung
+- Code, CodeBlock, dan Math tidak pernah disentuh
+- footnote otomatis tercakup karena berupa node Note di AST
+
+Verifikasi (tetap Python, bukan filter):
+- daftar istilah baru + sisa marker dilaporkan ke build.json (warnings)
+- mode --terms menulis laporan istilah baru
+- glosarium wajib lolos validasi (entri kosong, duplikat casefold)
+
+Sumber glosarium (perlu keputusan):
+- opsi A: file glosarium per format, di samping reference.docx
+- opsi B: kunci `glossary:` di front matter document.md menunjuk file glosarium
+- opsi C: seluruh glosarium di dalam document.md (tidak disarankan; terlalu besar)
+
+Default usulan: B, dengan nama default `terms.yaml` di samping document.md.
+```
+
+## 17. Pertanyaan terbuka
+
+1. Nama entry point `autooffice-pandoc-filter`?
+2. Lokasi manifest `out/build.json`?
+3. Engine lama dihapus langsung saat cutover?
+4. Panduan 33 halaman sudah mencakup sitasi, lampiran, dan front matter?
