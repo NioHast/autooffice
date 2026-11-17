@@ -4,9 +4,9 @@ Halaman ini menjelaskan fitur glosarium, penanda istilah, dan verifikasi DOCX.
 Kontrak API ada di [kontrak DOCX](../../contracts/docx.md); kontrak stage ada di
 [pipeline/stages.md](../pipeline/stages.md). Glosarium menentukan istilah asing
 yang ditulis miring. Stage `terms` aktif default bila direktori format memiliki
-`terms.yaml`: istilah format diterapkan ke paragraf body tanpa review atau
-verifikasi. Flag `--terms` mengaktifkan alur glosarium penuh: check, apply,
-verify, dan review.
+`terms.yaml`: istilah format diterapkan ke paragraf prosa body dan catatan
+kaki tanpa review atau verifikasi. Flag `--terms` mengaktifkan alur glosarium
+penuh: check, apply, verify, dan review.
 
 ## Daftar Isi
 
@@ -32,7 +32,10 @@ DOCX.
 Italic daftar pustaka berasal dari CSL (`citation.csl`), bukan dari Markdown
 maupun glosarium. Italic bawaan style `Caption`, `TableCaption`,
 `ImageCaption`, dan `BlockText` juga sah dan tidak diperiksa sebagai
-pelanggaran istilah.
+pelanggaran istilah. Italic dari `captions.*.font.italic: true` yang seragam
+pada seluruh run paragraf caption juga sah; verifikasi hanya melewati
+paragraf caption yang seragam italic. Heading, sel tabel, cover, dan TOC yang
+seragam italic tetap diperiksa.
 
 ## Istilah format default
 
@@ -50,10 +53,10 @@ terms:
 
 Setiap entri selalu dimiringkan dan tidak punya kolom keputusan. Bila berkas
 ini ada, stage `terms` aktif tanpa `--terms`: istilah diterapkan ke paragraf
-body, sedangkan front matter, daftar pustaka, dan kode dilewati. Mode default
-tidak memproses penanda `{{?…?}}`, tidak menulis `.laporan/istilah-baru.txt`,
-dan tidak memverifikasi glosarium. Berkas ini tidak menambah key di
-`format.yaml`.
+prosa body dan catatan kaki, sedangkan heading, caption, sampul, TOC, sel
+tabel, front matter, daftar pustaka, dan kode dilewati. Mode default tidak
+memproses penanda `{{?…?}}`, tidak menulis `.laporan/istilah-baru.txt`, dan
+tidak memverifikasi glosarium. Berkas ini tidak menambah key di `format.yaml`.
 
 ## Berkas glosarium
 
@@ -122,7 +125,8 @@ Stage berjalan pada package DOCX setelah Pandoc dan sebelum TOC. Mode default
 dengan `terms.yaml`:
 
 1. Muat `terms.yaml` format.
-2. Terapkan style `IstilahAsing` pada istilah di paragraf body.
+2. Terapkan style `IstilahAsing` pada istilah di paragraf prosa body dan
+   catatan kaki (`word/footnotes.xml`).
 3. Tidak menulis review file dan tidak memverifikasi glosarium.
 
 Mode `--terms` menjalankan alur penuh:
@@ -131,14 +135,22 @@ Mode `--terms` menjalankan alur penuh:
 2. Muat glosarium paket.
 3. Muat dan gabungkan `istilah.tsv` pengguna bila ada.
 4. Kumpulkan penanda dari Markdown.
-5. Terapkan style pada istilah dan penanda.
-6. Verifikasi invariant.
+5. Terapkan style pada istilah prosa dan hapus penanda di semua paragraf
+   non-kode.
+6. Verifikasi invariant pada body dan catatan kaki.
 7. Tulis `.laporan/istilah-baru.txt`.
+
+Metrik `skipped_non_body` menghitung paragraf non-prosa yang dilewati untuk
+styling istilah; `markers_removed_non_body` menghitung marker yang dihapus
+dari paragraf non-prosa tersebut.
 
 Perilaku penanda:
 
-- kurung `{{?` dan `?}}` dihapus dari teks;
-- isi penanda diberi style `IstilahReview`;
+- kurung `{{?` dan `?}}` dihapus dari teks di semua paragraf non-kode,
+  termasuk heading, caption, sampul, TOC, sel tabel, dan catatan kaki;
+- isi penanda diberi style `IstilahReview` hanya pada paragraf prosa body dan
+  catatan kaki; heading, caption, sampul, TOC, dan sel tabel menyimpan isi
+  sebagai teks biasa tanpa styling;
 - isi penanda masuk daftar review;
 - paragraf kode dan run inline code dilewati: penanda di dalam kode tidak
   dihapus, tidak masuk daftar review, dan tidak dianggap pelanggaran;
@@ -155,14 +167,23 @@ Style:
 
 ## Verifikasi
 
-`verify_terms` memeriksa:
+`verify_terms` memeriksa body dan catatan kaki:
 
-- istilah `italic: yes` harus memakai style `IstilahAsing`;
+- istilah `italic: yes` harus memakai style `IstilahAsing` pada paragraf
+  prosa body dan catatan kaki;
 - run `IstilahAsing` harus efektif italic dan memakai `en-US`;
 - run `IstilahAsing` harus berisi istilah yang ada di glosarium;
-- penanda yang masih tersisa adalah pelanggaran, kecuali penanda di paragraf
-  kode atau inline code yang memang tidak diproses;
-- formatting italic manual tanpa style dilaporkan sebagai peringatan.
+- run `IstilahAsing` atau `IstilahReview` di heading, caption, sampul, TOC,
+  dan sel tabel dilaporkan sebagai pelanggaran karena styling istilah hanya
+  berlaku di paragraf prosa;
+- istilah dengan italic manual di heading, sel tabel, cover, dan TOC
+  dilaporkan; pada caption, italic manual dilaporkan bila paragrafnya tidak
+  seragam italic. Hanya paragraf caption yang seragam italic dilewati karena
+  italic tersebut berasal dari spec caption yang sah;
+- penanda yang masih tersisa adalah pelanggaran di semua paragraf non-kode,
+  termasuk heading, caption, sel tabel, dan catatan kaki;
+- formatting italic manual tanpa style di paragraf prosa dilaporkan sebagai
+  peringatan.
 
 Entri `italic: no` dilewati oleh verifikasi. Pemeriksaan lama yang mewajibkan
 entri `no` tegak dihapus karena italic sah dapat berasal dari style paragraf
@@ -207,10 +228,11 @@ posisi stage.
 ## Batasan
 
 - Glosarium hanya mengatur italic istilah, bukan padanan atau definisi.
-- Paragraf kode dan run inline code dilewati; isinya tidak diberi style dan
-  penanda di dalamnya bukan pelanggaran.
+- Paragraf kode dan run inline code di body maupun catatan kaki dilewati;
+  isinya tidak diberi style dan penanda di dalamnya bukan pelanggaran.
 - Istilah di dalam field atau hyperlink eksternal tidak diubah; penanda di
   sana dilaporkan sebagai peringatan atau pelanggaran.
 - Bibliografi dilewati agar sitasi tidak diubah.
+- Header dan footer tidak diproses oleh stage `terms`.
 - Stage `terms` tidak berjalan bila `terms.yaml` tidak ada dan `--terms` tidak
   dipakai.

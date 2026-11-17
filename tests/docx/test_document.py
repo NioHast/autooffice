@@ -391,6 +391,36 @@ def test_image_inside_indented_code_block_is_ignored(tmp_path: Path) -> None:
     assert project.document is not None
 
 
+def test_image_after_unclosed_code_span_is_checked(tmp_path: Path) -> None:
+    body = _ASSIGNMENT_BODY.replace(
+        "Teks.",
+        "Teks `kode\n\n![Diagram](gambar/tidak-ada.png)\n\nTeks `lain` selesai.",
+        1,
+    )
+    path = _write_document(tmp_path, _assignment_front_matter(), body)
+
+    with pytest.raises(DocgenError) as error:
+        load_project(path)
+
+    assert error.value.code == "CFG-ASSET-MISSING"
+
+
+@pytest.mark.parametrize(
+    "wrapper",
+    [
+        "<pre>\n![Diagram](gambar/tidak-ada.png)\n</pre>",
+        "<code>![Diagram](gambar/tidak-ada.png)</code>",
+    ],
+)
+def test_image_inside_html_code_is_ignored(tmp_path: Path, wrapper: str) -> None:
+    body = _ASSIGNMENT_BODY.replace("Teks.", wrapper, 1)
+    path = _write_document(tmp_path, _assignment_front_matter(), body)
+
+    project = load_project(path)
+
+    assert project.document is not None
+
+
 def test_image_in_images_directory_accepted(tmp_path: Path) -> None:
     (tmp_path / "gambar").mkdir()
     (tmp_path / "gambar" / "diagram.png").write_bytes(b"\x89PNG\r\n\x1a\n")

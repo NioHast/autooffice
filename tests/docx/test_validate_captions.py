@@ -175,6 +175,60 @@ def test_fence_with_backtick_info_string_is_not_fence() -> None:
     assert issues[0].kind == "tabel"
 
 
+def test_unclosed_code_span_does_not_hide_table_and_image() -> None:
+    text = (
+        "# BAB I\n\nContoh `kode\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n![](x.png)\n` selesai.\n"
+    )
+
+    issues = check_text(text)
+
+    assert [issue.kind for issue in issues] == ["tabel", "gambar"]
+
+
+def test_multiline_code_span_does_not_hide_table_without_blank_line() -> None:
+    text = "# BAB I\n\nContoh `kode\n| A | B |\n| --- | --- |\n| 1 | 2 |\n` selesai.\n"
+
+    issues = check_text(text)
+
+    assert [issue.kind for issue in issues] == ["tabel"]
+
+
+def test_table_directly_after_paragraph_without_blank_line_is_reported() -> None:
+    text = "# BAB I\n\nTeks.\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+
+    issues = check_text(text)
+
+    assert [issue.kind for issue in issues] == ["tabel"]
+
+
+def test_multiline_code_span_does_not_hide_real_table() -> None:
+    text = "Contoh `kode\nlanjutan` selesai.\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+
+    issues = check_text(text)
+
+    assert [issue.kind for issue in issues] == ["tabel"]
+
+
+def test_unclosed_html_code_does_not_hide_table() -> None:
+    text = "# BAB I\n\n<code>\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+
+    issues = check_text(text)
+
+    assert [issue.kind for issue in issues] == ["tabel"]
+
+
+def test_unclosed_html_pre_hides_rest() -> None:
+    text = "# BAB I\n\n<pre>\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+
+    assert check_text(text) == []
+
+
+def test_multiline_html_code_hides_table_and_image() -> None:
+    text = "# BAB I\n\n<code>\n| A | B |\n| --- | --- |\n| 1 | 2 |\n![](x.png)\n</code>\n"
+
+    assert check_text(text) == []
+
+
 def test_html_code_and_pre_ignored(tmp_path):
     inline = write_markdown(
         tmp_path,

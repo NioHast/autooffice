@@ -19,7 +19,7 @@ Kontrak stage ada di [contracts/docx.md](../../contracts/docx.md).
 | 90 | `equations` | `autooffice/docx/stages/equations.py` | `word/document.xml` | Nomor persamaan `(bab.n)`. |
 | 100 | `numbering` | `autooffice/docx/stages/numbering.py` | `word/document.xml`, `word/numbering.xml` | Indentasi daftar. |
 | 110 | `blank_lines` | `autooffice/docx/stages/blank_lines.py` | `word/document.xml` | Paragraf kosong sesuai aturan layout. |
-| 120 | `terms` | `autooffice/docx/stages/terms.py` | `word/document.xml`, `word/styles.xml` | Aktif default bila format punya `terms.yaml`; `--terms` menambah gate glosarium. |
+| 120 | `terms` | `autooffice/docx/stages/terms.py` | `word/document.xml`, `word/styles.xml`, `word/footnotes.xml` | Aktif default bila format punya `terms.yaml`; `--terms` menambah gate glosarium; memproses prosa body dan catatan kaki. |
 | 130 | `toc` | `autooffice/docx/stages/toc.py` | `word/document.xml` | Field TOC native bila `structure.toc`; style TOC dibekukan di reference dan hanya diverifikasi. |
 | 140 | `page_numbers` | `autooffice/docx/stages/page_numbers.py` | document, header/footer, rels, content types | Romawi front matter, Arab body; field `PAGE` di footer, header body kosong. |
 | 150 | `lists` | `autooffice/docx/stages/lists.py` | `word/document.xml` | Daftar tabel/gambar/persamaan/lampiran, field `TC` lampiran, dan field `SEQ`. |
@@ -30,9 +30,11 @@ berupa baris penuh dan menjadi baris non-kosong terdekat sebelum tabel; baris
 kosong di antaranya boleh.
 
 Stage `terms` aktif default bila direktori format memiliki `terms.yaml`.
-Mode default hanya memiringkan istilah format pada paragraf body. Dengan
-`--terms`, stage memproses penanda, memverifikasi glosarium, dan menulis
-`.laporan/istilah-baru.txt`.
+Mode default hanya memiringkan istilah format pada paragraf prosa body dan
+catatan kaki. Dengan `--terms`, stage memproses penanda di semua paragraf
+non-kode, memverifikasi glosarium pada body dan catatan kaki, dan menulis
+`.laporan/istilah-baru.txt`. Style `IstilahReview` hanya dipasang pada
+paragraf prosa.
 
 Stage `plantuml` membaca fence `{.plantuml caption="..."}` dengan caption
 wajib dan isi tidak kosong, menulis PNG ke `gambar/plantuml-<hash>.png`, dan
