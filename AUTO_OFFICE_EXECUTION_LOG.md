@@ -908,21 +908,26 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
 - Fase/lane: lane `fix/caption-prefix`, branch `fix/caption-prefix`; setelah merge `main` `1801fce`.
 - Masalah:
   - Prefix caption lama meninggalkan label atau nomor ganda saat label/separator berubah, mis. `Tabel:1.1 1.1 Data`.
-  - Label spec yang memuat angka (`Table2`, `Figure2`) terpotong dan tanda baca sesudah nomor tidak dikonsumsi.
+  - Aturan batas dan tanda baca ditulis terpisah di tiga regex sehingga tanda baca tanpa spasi (`Tabel 1.1:Data`, `Tabel 1.1.Data`) lolos dan mengulang nomor.
+  - Fail-loud prefix Inggris hanya berjalan setelah Heading 1 body, sehingga dokumen tanpa heading tidak memeriksa prefix.
+  - Label spec yang memuat angka (`Table2`, `Figure2`) terpotong.
   - Stage `captions` memindai tabel dan gambar front matter sehingga tabel resmi tanpa caption gagal build.
   - Gambar di dalam sel tabel diberi `ImageCaption` dan diwajibkan alt text, padahal caption tabel menjadi konteks sel.
 - Resolusi:
-  - `historical_caption_prefix_re` membaca prefix lama hanya untuk label dikenal (spec aktif dan label default `Tabel`/`Gambar`); label Inggris `Table`/`Figure` gagal keras `CAPTION-PREFIX-UNKNOWN`.
-  - Nomor caption memakai batas token dan mengonsumsi tanda baca sesudah nomor; judul seperti `Gambar 3D` tidak terpotong.
+  - Satu parser `parse_caption_prefix` menjadi sumber aturan label, nomor, tanda baca, dan batas; `caption_prefix_re`, `historical_caption_prefix_re`, dan `_rejected_caption_prefix` memakai builder/parser yang sama.
+  - Batas nomor diperiksa sebelum tanda baca: karakter setelah nomor tidak boleh huruf, angka, atau underscore; tanda baca `[.,:;!?)\]]*` selalu dikonsumsi dan spasi dinormalisasi menjadi satu.
+  - Fail-loud memakai keanggotaan front matter, bukan `current_chapter`; seluruh caption body diperiksa, termasuk dokumen tanpa Heading 1.
   - `front_matter_elements` membatasi caption ke elemen setelah Heading 1 bab body pertama; tanpa heading body seluruh dokumen tetap body.
   - `iter_image_paragraphs` dan `check_text` melewati gambar di sel tabel; indeks marker tabel memakai basis absolut yang sama dengan `format_tables`.
   - Merge `main` `1801fce` tanpa konflik; perbaikan output atomic, urutan/indeks daftar, dan validasi config tetap utuh.
 - Efek samping:
   - Dokumen dengan prefix caption `Table`/`Figure` tanpa label spec kini gagal build; label harus dikonfigurasi eksplisit.
   - Tabel dan gambar front matter tidak lagi mendapat caption atau validasi caption otomatis.
+  - `main` bergerak ke `0d95bc4` selama pekerjaan ini; branch masih di atas `1801fce` dan belum merge ulang.
 - Catatan/verifikasi:
-  - `uv run pytest -q`: 4036 passed, 10 deselected.
+  - `uv run pytest -q`: 4094 passed, 10 deselected.
   - `uv run python tools/quality/gate.py`: exit 0.
+  - Test fokus: tabel kebenaran 11 kasus, integrasi `CaptionsStage` untuk `Tabel 1.1:Data` dan `Table 1.1:Data`, dokumen tanpa Heading 1, idempotensi 2x, serta test struktural parser vs renumber untuk label spec/default/historis dan test batas regex helper.
   - Build dua kali dengan PlantUML 1.2026.10 dan JRE `autooffice-plantuml`, identik byte:
     - `thesis-single`: `b83cf42bebe3872185e75248e2e2b9b3acb33dbf7f97235390cf78a5acdb13e6`, 21 halaman.
     - `proposal-single`: `13dcf5c4087e074028a7bff61f7c7c042a75b358937d18586ad9c1b75d7318ae`, 9 halaman.

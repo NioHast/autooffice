@@ -408,6 +408,7 @@ def apply_captions(
             spec=specs,
             body_titles=body_titles,
             has_back_matter=has_back_matter,
+            front_matter=front_matter,
         ),
     )
     _add_warnings(report)

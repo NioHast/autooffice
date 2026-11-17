@@ -34,8 +34,9 @@ alt text tidak diwajibkan di sel karena caption tabel menjadi konteksnya.
 Stage `captions` juga melewati tabel dan gambar sebelum Heading 1 bab body
 pertama (front matter). Tanpa Heading 1 body, seluruh dokumen diperlakukan
 sebagai body. Prefix caption lama hanya dibaca untuk label yang dikenal; label
-Inggris seperti `Table`/`Figure` ditolak dengan `CAPTION-PREFIX-UNKNOWN` agar
-tidak menambah prefix baru secara diam-diam. Rincian batasannya ada di
+Inggris seperti `Table`/`Figure` ditolak dengan `CAPTION-PREFIX-UNKNOWN` di
+seluruh caption body, termasuk dokumen tanpa Heading 1 body. Pengecualiannya
+hanya paragraf front matter. Rincian batasannya ada di
 [captions.md](../docx/captions.md).
 
 Stage `terms` aktif default bila direktori format memiliki `terms.yaml`.

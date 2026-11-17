@@ -7,9 +7,10 @@ memindahkan caption ke sisi yang benar, dan menormalkan paragraf gambar.
 """
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
+from functools import cache
 from typing import TYPE_CHECKING
 
 from lxml import etree
@@ -59,6 +60,22 @@ class CaptionError(DocxError):
 class CaptionKind(Enum):
     FIGURE = "figure"
     TABLE = "table"
+
+
+@dataclass(frozen=True)
+class CaptionPrefix:
+    """Prefix caption yang terbaca dari teks paragraf.
+
+    ``label`` dan ``number`` bernilai ``None`` bila teks bukan prefix caption.
+    ``separator`` adalah spasi antara nomor dan judul yang sudah dinormalisasi
+    menjadi satu spasi atau string kosong. ``end`` adalah indeks akhir prefix
+    pada teks asli.
+    """
+
+    label: str | None
+    number: str | None
+    separator: str
+    end: int
 
 
 @dataclass(frozen=True)
@@ -309,11 +326,19 @@ def _specs(specs: CaptionSpecs | None) -> CaptionSpecs:
     return CaptionSpecs() if specs is None else specs
 
 
-def _label_alternation(specs: CaptionSpecs, *, allow_digits: bool) -> str:
+_CAPTION_LABEL_BOUNDARY = r"(?![A-Za-z0-9_])"
+_CAPTION_LABEL_DIGIT_BOUNDARY = r"(?![A-Za-z_])"
+_CAPTION_NUMBER = r"(?P<number>(?>\d+(?:\.\d+)*))"
+_CAPTION_NUMBER_TAIL = (
+    _CAPTION_NUMBER + _CAPTION_LABEL_BOUNDARY + r"[.,:;!?)\]]*" + r"(?P<after>\s*)"
+)
+
+
+def _label_alternation(specs: CaptionSpecs) -> str:
     r"""Alternasi label dengan batas token eksplisit, bukan ``\b``.
 
-    ``allow_digits`` dipakai pola prefix saat separator boleh kosong: label
-    langsung diikuti angka nomor caption tetap satu token.
+    Label yang diikuti huruf, angka, atau underscore bukan label caption agar
+    ``Gambar2`` tidak dibaca sebagai ``Gambar``.
     """
 
     labels = sorted(
@@ -321,15 +346,37 @@ def _label_alternation(specs: CaptionSpecs, *, allow_digits: bool) -> str:
         key=len,
         reverse=True,
     )
-    boundary = r"(?![A-Za-z_])" if allow_digits else r"(?![A-Za-z0-9_])"
-    return "|".join(f"{re.escape(label)}{boundary}" for label in labels)
+    return "|".join(f"{re.escape(label)}{_CAPTION_LABEL_BOUNDARY}" for label in labels)
 
 
 def caption_label_re(specs: CaptionSpecs | None = None) -> re.Pattern[str]:
     """Regex label caption di awal teks dengan batas token eksplisit."""
 
     return re.compile(
-        rf"^\s*(?P<label>{_label_alternation(_specs(specs), allow_digits=False)})[ \t]*",
+        rf"^\s*(?P<label>{_label_alternation(_specs(specs))})[ \t]*",
+        re.IGNORECASE,
+    )
+
+
+@cache
+def _compile_caption_prefix_pattern(
+    labels: tuple[str, ...],
+    separator: str,
+    *,
+    allow_digits: bool,
+) -> re.Pattern[str]:
+    """Pola tunggal prefix caption: label, separator, nomor, tanda baca, spasi.
+
+    Aturan batas nomor dan konsumsi tanda baca hanya didefinisikan di sini.
+    Pemanggil memilih label dan separator yang dikenal; jalur lain tidak
+    menyalin aturan batas tersebut.
+    """
+
+    ordered = sorted(dict.fromkeys(labels), key=lambda value: (-len(value), value.casefold()))
+    boundary = _CAPTION_LABEL_DIGIT_BOUNDARY if allow_digits else _CAPTION_LABEL_BOUNDARY
+    alternation = "|".join(f"{re.escape(value)}{boundary}" for value in ordered)
+    return re.compile(
+        rf"^\s*(?P<label>{alternation})(?P<separator>{separator}){_CAPTION_NUMBER_TAIL}",
         re.IGNORECASE,
     )
 
@@ -344,13 +391,11 @@ def caption_prefix_re(specs: CaptionSpecs | None = None) -> re.Pattern[str]:
             caption_separator_pattern(resolved.table.separator),
         )
     )
-    separator_alternation = "|".join(f"(?:{pattern})" for pattern in separators)
     allow_digits = "" in (resolved.figure.separator, resolved.table.separator)
-    return re.compile(
-        rf"^\s*(?P<label>{_label_alternation(resolved, allow_digits=allow_digits)})"
-        rf"(?P<separator>{separator_alternation})\s*"
-        rf"(?P<number>\d+(?:\.\d+)*)\.?[.,:;!?)\]]*(?=\s|$)\s*",
-        re.IGNORECASE,
+    return _compile_caption_prefix_pattern(
+        (resolved.figure.label, resolved.table.label),
+        "|".join(f"(?:{pattern})" for pattern in separators),
+        allow_digits=allow_digits,
     )
 
 
@@ -383,6 +428,12 @@ def _known_caption_labels(specs: CaptionSpecs | None = None) -> tuple[str, ...]:
     return tuple(sorted(labels, key=lambda label: (-len(label), label.casefold())))
 
 
+def _all_caption_labels(specs: CaptionSpecs | None = None) -> tuple[str, ...]:
+    """Gabungan label dikenal dan label yang ditolak untuk satu parser."""
+
+    return tuple(dict.fromkeys((*_known_caption_labels(specs), *_REJECTED_CAPTION_PREFIX_LABELS)))
+
+
 def historical_caption_prefix_re(
     specs: CaptionSpecs | None = None,
 ) -> re.Pattern[str]:
@@ -394,12 +445,55 @@ def historical_caption_prefix_re(
     dibaca sebagai prefix dan tidak ditulis ulang.
     """
 
-    labels = _known_caption_labels(specs)
-    alternation = "|".join(f"{re.escape(label)}(?![A-Za-z_])" for label in labels)
-    return re.compile(
-        rf"^\s*(?P<label>{alternation})[\W_]*"
-        rf"(?P<number>\d+(?:\.\d+)*)\.?[.,:;!?)\]]*(?=\s|$)\s*",
-        re.IGNORECASE,
+    return _compile_caption_prefix_pattern(
+        _known_caption_labels(specs),
+        r"[\W_]*",
+        allow_digits=True,
+    )
+
+
+def parse_caption_prefix(
+    text: str,
+    specs: CaptionSpecs | None = None,
+) -> CaptionPrefix:
+    """Baca prefix caption dengan satu aturan untuk seluruh jalur.
+
+    Label dicocokkan dari gabungan label spec aktif, label default pipeline,
+    dan label yang ditolak, terpanjang lebih dulu. Nomor tidak dianggap prefix
+    bila karakter tepat setelahnya huruf, angka, atau underscore. Tanda baca
+    apa pun setelah nomor dikonsumsi sebagai separator, lalu spasi
+    dinormalisasi menjadi satu.
+    """
+
+    resolved = _specs(specs)
+    separators = dict.fromkeys(
+        (
+            caption_separator_pattern(resolved.figure.separator),
+            caption_separator_pattern(resolved.table.separator),
+            r"[\W_]*",
+        )
+    )
+    allow_digits = "" in (resolved.figure.separator, resolved.table.separator)
+    pattern = _compile_caption_prefix_pattern(
+        _all_caption_labels(resolved),
+        "|".join(f"(?:{value})" for value in separators),
+        allow_digits=allow_digits,
+    )
+    match = pattern.match(text)
+    if match is None and not allow_digits:
+        fallback = _compile_caption_prefix_pattern(
+            _known_caption_labels(resolved),
+            r"[\W_]*",
+            allow_digits=True,
+        )
+        match = fallback.match(text)
+    if match is None:
+        return CaptionPrefix(label=None, number=None, separator="", end=0)
+    return CaptionPrefix(
+        label=match.group("label"),
+        number=match.group("number"),
+        separator=" " if match.group("after") else "",
+        end=match.end(),
     )
 
 
@@ -410,21 +504,12 @@ def _rejected_caption_prefix(
     """Kembalikan ``(prefix, label)`` untuk label Inggris yang ditolak."""
 
     known = frozenset(value.casefold() for value in _known_caption_labels(specs))
-    candidates = dict.fromkeys((*_known_caption_labels(specs), *_REJECTED_CAPTION_PREFIX_LABELS))
-    ordered = sorted(candidates, key=lambda label: (-len(label), label.casefold()))
-    alternation = "|".join(f"{re.escape(label)}(?![A-Za-z_])" for label in ordered)
-    match = re.match(
-        rf"^\s*(?P<label>{alternation})[\W_]*"
-        rf"(?P<number>\d+(?:\.\d+)*)\.?[.,:;!?)\]]*(?=\s|$)\s*",
-        text,
-        re.IGNORECASE,
-    )
-    if match is None:
+    prefix = parse_caption_prefix(text, specs)
+    if prefix.label is None or prefix.number is None:
         return None
-    label = match.group("label")
-    if label.casefold() in known:
+    if prefix.label.casefold() in known:
         return None
-    return text[: match.end()].strip(), label
+    return text[: prefix.end].strip(), prefix.label
 
 
 def caption_kind_from_text(
@@ -464,12 +549,9 @@ def caption_specs_from_format(format_value: object | None) -> CaptionSpecs:
 
 def _prefix_end(text: str, specs: CaptionSpecs | None = None) -> int:
     resolved = _specs(specs)
-    match = caption_prefix_re(resolved).match(text)
-    if match is not None:
-        return match.end()
-    match = historical_caption_prefix_re(resolved).match(text)
-    if match is not None:
-        return match.end()
+    prefix = parse_caption_prefix(text, resolved)
+    if prefix.number is not None:
+        return prefix.end
     match = caption_label_re(resolved).match(text)
     return match.end() if match is not None else 0
 
@@ -481,13 +563,9 @@ def _caption_parts(
     """Pisahkan caption menjadi ``(nomor, judul)`` tanpa prefix label."""
 
     resolved = _specs(specs)
-    match = caption_prefix_re(resolved).match(text)
-    if match is not None:
-        return match.group("number"), text[match.end() :].strip()
-
-    match = historical_caption_prefix_re(resolved).match(text)
-    if match is not None:
-        return match.group("number"), text[match.end() :].strip()
+    prefix = parse_caption_prefix(text, resolved)
+    if prefix.number is not None:
+        return prefix.number, text[prefix.end :].strip()
 
     match = caption_label_re(resolved).match(text)
     if match is not None:
@@ -1246,8 +1324,14 @@ def renumber_captions(
     spec: CaptionSpecs | None = None,
     body_titles: Sequence[str] = (),
     has_back_matter: bool = True,
+    front_matter: Collection[etree._Element] | None = None,
 ) -> CaptionReport:
-    """Beri nomor caption per bab."""
+    """Beri nomor caption per bab.
+
+    Caption di front matter tidak divalidasi dan tidak diberi nomor. Seluruh
+    caption body, termasuk dokumen tanpa Heading 1, diperiksa prefix Inggris
+    yang ditolak.
+    """
 
     specs = spec or CaptionSpecs()
     report = CaptionReport()
@@ -1258,6 +1342,15 @@ def renumber_captions(
         body_titles=body_titles,
         has_back_matter=has_back_matter,
     )
+    skip_front_matter = (
+        front_matter
+        if front_matter is not None
+        else front_matter_elements(
+            package,
+            body_titles=body_titles,
+            has_back_matter=has_back_matter,
+        )
+    )
 
     for paragraph in _body(package).iter(W_P):
         style_id = paragraph_style_id(paragraph)
@@ -1267,7 +1360,7 @@ def renumber_captions(
                 current_chapter = chapter
             continue
 
-        if current_chapter is not None and names.is_caption_style(style_id):
+        if names.is_caption_style(style_id) and paragraph not in skip_front_matter:
             _raise_rejected_caption_prefix(_caption_text(paragraph), specs)
 
         _number_caption(
@@ -1290,6 +1383,7 @@ __all__ = [
     "CaptionError",
     "CaptionFontSpec",
     "CaptionKind",
+    "CaptionPrefix",
     "CaptionReport",
     "CaptionSpec",
     "CaptionSpecs",
@@ -1310,6 +1404,7 @@ __all__ = [
     "is_caption_paragraph",
     "iter_captions",
     "iter_image_paragraphs",
+    "parse_caption_prefix",
     "renumber_captions",
     "set_caption",
     "table_caption_text",

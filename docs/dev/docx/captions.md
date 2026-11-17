@@ -21,11 +21,14 @@ daftar label lama yang dipelihara. Prefix berlabel Inggris seperti `Table 1.1`
 atau `Figure 1.1` tidak ditulis ulang; stage gagal keras dengan
 `CAPTION-PREFIX-UNKNOWN`, dan pesannya menyebut prefix serta label yang dikenal.
 Label spec boleh memuat angka (`Table2`, `Figure2`) dan dikenali utuh. Tanda
-baca setelah nomor (`:`, `,`, `)`, dan sejenisnya) ikut dikonsumsi saat prefix
-lama diganti. Batas token setelah nomor mencegah judul seperti `Gambar 3D`
-terpotong. Angka tahun tanpa titik setelah label dikenal, mis. `Tabel 2024`,
-tetap ambigu dan diperlakukan sebagai nomor caption; tulis judul yang tidak
-diawali label dan angka bila ingin dipertahankan utuh.
+baca apa pun setelah nomor dianggap separator dan dikonsumsi, termasuk saat
+tidak diikuti spasi (`Tabel 1.1:Data`, `Tabel 1.1.Data`, `Tabel 1.1]Data`).
+Spasi setelah tanda baca dinormalisasi menjadi satu spasi. Nomor tidak
+dianggap prefix bila langsung diikuti huruf, angka, atau underscore; batas ini
+mencegah judul seperti `Gambar 3D` terpotong. Angka tahun tanpa titik setelah
+label dikenal, mis. `Tabel 2024`, tetap ambigu dan diperlakukan sebagai nomor
+caption; tulis judul yang tidak diawali label dan angka bila ingin
+dipertahankan utuh.
 
 Nomor bab pada caption dihitung dari urutan heading bernomor di dokumen
 (`heading_numbering.is_unnumbered`), bukan dibaca dari teks heading. Field

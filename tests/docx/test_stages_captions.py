@@ -22,14 +22,18 @@ from autooffice.docx.package.captions import (
     CaptionKind,
     CaptionSpec,
     CaptionSpecs,
+    caption_label_re,
+    caption_prefix_re,
     caption_specs_from_format,
     caption_style,
     ensure_caption,
     find_caption,
     front_matter_elements,
+    historical_caption_prefix_re,
     image_alt_text,
     iter_captions,
     iter_image_paragraphs,
+    parse_caption_prefix,
     renumber_captions,
     set_caption,
 )
@@ -825,7 +829,7 @@ def _caption_text(paragraph) -> str:
     return "".join(node.text or "" for node in paragraph.iter(qn("w:t")))
 
 
-def _simple_caption_document(tmp_path, text: str, *, style: str = "Table Caption"):
+def _simple_caption_source(tmp_path, text: str, *, style: str = "Table Caption") -> Path:
     document = Document()
     _builder._ensure_style(document, "Heading 1")
     _builder._ensure_style(document, style)
@@ -833,7 +837,11 @@ def _simple_caption_document(tmp_path, text: str, *, style: str = "Table Caption
     document.add_paragraph(text, style=style)
     source = tmp_path / "caption.docx"
     document.save(source)
-    return DocumentPackage.load(source)
+    return source
+
+
+def _simple_caption_document(tmp_path, text: str, *, style: str = "Table Caption"):
+    return DocumentPackage.load(_simple_caption_source(tmp_path, text, style=style))
 
 
 @pytest.mark.parametrize("separator", [":", ".", "(", "|", "  ", "", "\\"])
@@ -1552,3 +1560,216 @@ def test_year_with_title_after_known_label_keeps_documented_limitation(tmp_path)
     renumber_captions(package)
 
     assert _renumbered_caption_text(package) == "Tabel 1.1 Data"
+
+
+# ---------------------------------------------------------------------------
+# 20. Tanda baca setelah nomor dan batas token prefix
+# ---------------------------------------------------------------------------
+
+
+CAPTION_PREFIX_TRUTH_TABLE = (
+    ("Tabel 1.1:Data", "Table Caption", "Tabel 1.1 Data"),
+    ("Tabel 1.1.Data", "Table Caption", "Tabel 1.1 Data"),
+    ("Tabel 1.1]Data", "Table Caption", "Tabel 1.1 Data"),
+    ("Tabel 1.1: Data", "Table Caption", "Tabel 1.1 Data"),
+    ("Tabel 1.1. Data", "Table Caption", "Tabel 1.1 Data"),
+    ("Gambar 3D", "Image Caption", "Gambar 1.1 3D"),
+    ("Tabel 2024", "Table Caption", "Tabel 1.1"),
+    ("Tabel 2024 Data", "Table Caption", "Tabel 1.1 Data"),
+    ("Table 1.1:Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+    ("Table 1.1.Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+    ("Table 1.1: Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+)
+
+
+@pytest.mark.parametrize(("caption", "style", "expected"), CAPTION_PREFIX_TRUTH_TABLE)
+def test_caption_prefix_truth_table(tmp_path, caption, style, expected):
+    package = _simple_caption_document(tmp_path, caption, style=style)
+
+    if expected == "CAPTION-PREFIX-UNKNOWN":
+        with pytest.raises(CaptionError) as caught:
+            renumber_captions(package)
+        assert caught.value.code == expected
+        return
+
+    renumber_captions(package)
+
+    assert _renumbered_caption_text(package) == expected
+
+
+def _captions_stage_context(package, source: Path):
+    return SimpleNamespace(
+        package=package,
+        document=SimpleNamespace(path=source, body=""),
+        format=load_format("undip-msi"),
+        structure=SimpleNamespace(body=(), back_matter=()),
+        artifacts=ArtifactStore(),
+    )
+
+
+def test_captions_stage_normalizes_punctuation_separator(tmp_path):
+    source = _simple_caption_source(tmp_path, "Tabel 1.1:Data")
+    package = DocumentPackage.load(source)
+
+    CaptionsStage().run(_captions_stage_context(package, source))
+
+    assert [_caption_text(item) for item in _caption_paragraphs(package)] == ["Tabel 1.1 Data"]
+
+
+def test_captions_stage_rejects_english_prefix_without_space(tmp_path):
+    source = _simple_caption_source(tmp_path, "Table 1.1:Data")
+    package = DocumentPackage.load(source)
+
+    with pytest.raises(CaptionError) as caught:
+        CaptionsStage().run(_captions_stage_context(package, source))
+
+    assert caught.value.code == "CAPTION-PREFIX-UNKNOWN"
+
+
+def test_rejected_prefix_fails_without_body_heading(tmp_path):
+    document = Document()
+    _builder._ensure_style(document, "Table Caption")
+    document.add_paragraph("Table 1.1 Data", style="Table Caption")
+    source = tmp_path / "headingless_prefix.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    with pytest.raises(CaptionError) as caught:
+        renumber_captions(package)
+
+    assert caught.value.code == "CAPTION-PREFIX-UNKNOWN"
+
+
+@pytest.mark.parametrize(
+    ("caption", "specs", "expected"),
+    [
+        ("Tabel 1.1:Data", CaptionSpecs(), "Tabel 1.1 Data"),
+        (
+            "Table2 1.1:Data",
+            CaptionSpecs(table=CaptionSpec(label="Table2", separator=":")),
+            "Table2:1.1 Data",
+        ),
+    ],
+)
+def test_punctuation_prefix_is_idempotent(tmp_path, caption, specs, expected):
+    package = _simple_caption_document(tmp_path, caption)
+
+    first = apply_captions(package, caption_specs=specs)
+    assert first.changed is True
+    assert _renumbered_caption_text(package) == expected
+
+    second = apply_captions(package, caption_specs=specs)
+    assert second.changed is False
+    assert _renumbered_caption_text(package) == expected
+
+
+def test_dot_after_number_is_separator_not_title(tmp_path):
+    package = _simple_caption_document(tmp_path, "Tabel 1.1. Data")
+
+    renumber_captions(package)
+
+    assert _renumbered_caption_text(package) == "Tabel 1.1 Data"
+
+
+STRUCTURAL_LABEL_SOURCES = (
+    (
+        "spec",
+        CaptionSpecs(
+            figure=CaptionSpec(label="Gambar", separator=" "),
+            table=CaptionSpec(label="Tabel", separator=" "),
+        ),
+    ),
+    ("default", CaptionSpecs()),
+    (
+        "historical",
+        CaptionSpecs(
+            figure=CaptionSpec(label="Grafik", separator=":"),
+            table=CaptionSpec(label="Grafik", separator=":"),
+        ),
+    ),
+)
+
+
+def _known_prefix_labels(specs: CaptionSpecs) -> frozenset[str]:
+    return frozenset(
+        value.casefold() for value in (specs.figure.label, specs.table.label, "Gambar", "Tabel")
+    )
+
+
+def _expected_text_from_parser(caption: str, style: str, specs: CaptionSpecs) -> str:
+    parsed = parse_caption_prefix(caption, specs)
+    caption_spec = specs.for_kind(
+        CaptionKind.FIGURE if style == "Image Caption" else CaptionKind.TABLE
+    )
+    prefix = f"{caption_spec.label}{caption_spec.separator}1.1"
+
+    if parsed.label is not None and parsed.number is not None:
+        if parsed.label.casefold() not in _known_prefix_labels(specs):
+            return "CAPTION-PREFIX-UNKNOWN"
+        end = parsed.end
+    else:
+        label_match = caption_label_re(specs).match(caption)
+        end = label_match.end() if label_match is not None else 0
+
+    title = caption[end:].strip()
+    return f"{prefix} {title}".strip() if title else prefix
+
+
+@pytest.mark.parametrize(("caption", "style", "expected"), CAPTION_PREFIX_TRUTH_TABLE)
+@pytest.mark.parametrize(("source", "specs"), STRUCTURAL_LABEL_SOURCES)
+def test_parse_and_renumber_share_one_prefix_rule(
+    tmp_path, caption, style, expected, source, specs
+):
+    parsed = parse_caption_prefix(caption, specs)
+    expected_text = _expected_text_from_parser(caption, style, specs)
+
+    for pattern in (caption_prefix_re(specs), historical_caption_prefix_re(specs)):
+        match = pattern.match(caption)
+        if match is None:
+            continue
+        assert match.group("number") == parsed.number
+        assert match.end() == parsed.end
+
+    if source != "historical":
+        assert expected_text == expected
+
+    package = _simple_caption_document(tmp_path, caption, style=style)
+    if expected_text == "CAPTION-PREFIX-UNKNOWN":
+        with pytest.raises(CaptionError) as caught:
+            renumber_captions(package, spec=specs)
+        assert caught.value.code == expected_text
+        return
+
+    renumber_captions(package, spec=specs)
+
+    assert _renumbered_caption_text(package) == expected_text
+
+
+def test_old_prefix_without_separator_is_rewritten(tmp_path):
+    package = _simple_caption_document(tmp_path, "Tabel1.1 Data")
+
+    renumber_captions(package)
+
+    assert _renumbered_caption_text(package) == "Tabel 1.1 Data"
+
+
+@pytest.mark.parametrize(
+    ("caption", "number", "end"),
+    [
+        ("Tabel 1.1:Data", "1.1", 10),
+        ("Tabel 1.1.Data", "1.1", 10),
+        ("Tabel 1.1]Data", "1.1", 10),
+        ("Tabel 1.1: Data", "1.1", 11),
+        ("Tabel 1.1. Data", "1.1", 11),
+        ("Tabel 2024", "2024", 10),
+        ("Tabel 2024 Data", "2024", 11),
+    ],
+)
+def test_prefix_regex_helpers_share_parser_boundary(caption, number, end):
+    specs = CaptionSpecs()
+
+    for pattern in (caption_prefix_re(specs), historical_caption_prefix_re(specs)):
+        match = pattern.match(caption)
+        assert match is not None
+        assert match.group("number") == number
+        assert match.end() == end
