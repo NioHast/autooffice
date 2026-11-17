@@ -9,6 +9,7 @@ diganti.
 
 import re
 import time
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -105,26 +106,106 @@ def _top_level_paragraphs(
     return groups
 
 
-def _find_paragraph(
-    body: etree._Element,
-    key: str,
-    *,
-    heading: bool,
-    occurrence: int,
-) -> etree._Element | None:
-    seen = 0
+@dataclass(frozen=True, slots=True)
+class _MarkerAnchorIndex:
+    """Peta sekali-bangun untuk lookup anchor marker tanpa memindai body ulang."""
+
+    blocks: tuple[MarkdownBlock, ...]
+    lines: tuple[int, ...]
+    occurrences: tuple[int, ...]
+    paragraph_hosts: dict[tuple[bool, str], tuple[etree._Element, ...]]
+    table_ordinals: dict[int, int]
+    tables: tuple[etree._Element, ...]
+
+
+def _build_marker_anchor_index(
+    package: DocumentPackage,
+    markdown_body: str,
+) -> _MarkerAnchorIndex:
+    """Indeks blok Markdown dan child body sekali untuk semua marker.
+
+    Pencarian per blok sebelumnya memindai seluruh body sehingga biayanya
+    O(B x N). Peta ini membangun kunci paragraf, urutan tabel, dan urutan
+    kemunculan blok sekali (O(B + N)); lookup satu marker memakai pencarian
+    biner pada baris blok lalu dictionary. Stage ``toc`` dan ``lists`` memakai
+    peta yang sama agar semantik pencocokan tetap satu.
+    """
+
+    try:
+        body = document_body(package)
+    except ParagraphError as exc:
+        raise TocError(str(exc), code="TOC-MARKER") from exc
+    try:
+        blocks = tuple(parse_markdown_blocks(markdown_body, path=Path("document.md")))
+    except Exception as exc:  # pragma: no cover - parse_markdown_blocks tidak melempar
+        raise TocError(f"marker daftar tidak dapat dibaca: {exc}", code="TOC-MARKER") from exc
+
+    key_lines: dict[str, list[int]] = {}
+    occurrences: list[int] = []
+    for block in blocks:
+        key = _block_key(block)
+        lines = key_lines.setdefault(key, [])
+        occurrences.append(bisect_left(lines, block.line))
+        lines.append(block.line)
+
+    hosts: dict[tuple[bool, str], list[etree._Element]] = {}
     for host, paragraphs in _top_level_paragraphs(body):
         for paragraph in paragraphs:
-            if _paragraph_key(paragraph, heading=heading) != key:
-                continue
-            if seen == occurrence:
-                return host
-            seen += 1
-    return None
+            for heading in (False, True):
+                key = _paragraph_key(paragraph, heading=heading)
+                hosts.setdefault((heading, key), []).append(host)
+
+    tables = tuple(child for child in body if isinstance(child.tag, str) and child.tag == W_TBL)
+    table_ordinals: dict[int, int] = {}
+    ordinal = 0
+    for block in blocks:
+        if block.kind != "table":
+            continue
+        table_ordinals[id(block)] = ordinal
+        ordinal += 1
+
+    return _MarkerAnchorIndex(
+        blocks=blocks,
+        lines=tuple(block.line for block in blocks),
+        occurrences=tuple(occurrences),
+        paragraph_hosts={key: tuple(value) for key, value in hosts.items()},
+        table_ordinals=table_ordinals,
+        tables=tables,
+    )
 
 
-def _tables(body: etree._Element) -> list[etree._Element]:
-    return [child for child in body if isinstance(child.tag, str) and child.tag == W_TBL]
+def _indexed_marker_target(
+    index: _MarkerAnchorIndex,
+    marker: DocumentMarker,
+) -> tuple[MarkdownBlock, etree._Element] | None:
+    """Blok pertama setelah marker dan anchor-nya, dari indeks sekali-bangun."""
+
+    start = bisect_right(index.lines, marker.line)
+    for offset in range(start, len(index.blocks)):
+        block = index.blocks[offset]
+        if block.kind == "table":
+            ordinal = index.table_ordinals.get(id(block))
+            if ordinal is not None and ordinal < len(index.tables):
+                return block, index.tables[ordinal]
+            continue
+        heading = block.kind == "heading"
+        hosts = index.paragraph_hosts.get((heading, _block_key(block)), ())
+        occurrence = index.occurrences[offset]
+        if occurrence < len(hosts):
+            return block, hosts[occurrence]
+    if start >= len(index.blocks):
+        return None
+    return index.blocks[start], None
+
+
+def _indexed_marker_anchor(
+    index: _MarkerAnchorIndex,
+    marker: DocumentMarker,
+) -> etree._Element | None:
+    """Anchor satu marker dari indeks, setara ``marker_anchor`` tanpa pindai body."""
+
+    target = _indexed_marker_target(index, marker)
+    return None if target is None else target[1]
 
 
 def marker_target(
@@ -139,43 +220,10 @@ def marker_target(
     ulang tetap sama. Elemen kedua ``None`` bila tidak ada anchor yang cocok.
     """
 
-    try:
-        body = document_body(package)
-    except ParagraphError as exc:
-        raise TocError(str(exc), code="TOC-MARKER") from exc
-    try:
-        blocks = parse_markdown_blocks(markdown_body, path=Path("document.md"))
-    except Exception as exc:  # pragma: no cover - parse_markdown_blocks tidak melempar
-        raise TocError(f"marker daftar tidak dapat dibaca: {exc}", code="TOC-MARKER") from exc
-    ordered = [block for block in blocks if block.line > marker.line]
-    if not ordered:
-        return None
-    table_blocks = [block for block in blocks if block.kind == "table"]
-    body_tables = _tables(body)
-    for block in ordered:
-        if block.kind == "table":
-            ordinal = next(
-                (index for index, candidate in enumerate(table_blocks) if candidate is block),
-                None,
-            )
-            if ordinal is not None and ordinal < len(body_tables):
-                return block, body_tables[ordinal]
-            continue
-        key = _block_key(block)
-        occurrence = sum(
-            1
-            for candidate in blocks
-            if candidate.line < block.line and _block_key(candidate) == key
-        )
-        host = _find_paragraph(
-            body,
-            key,
-            heading=block.kind == "heading",
-            occurrence=occurrence,
-        )
-        if host is not None:
-            return block, host
-    return ordered[0], None
+    return _indexed_marker_target(
+        _build_marker_anchor_index(package, markdown_body),
+        marker,
+    )
 
 
 def marker_anchor(

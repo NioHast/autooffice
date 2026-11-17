@@ -114,8 +114,11 @@ Aturan ini menjaga determinisme dan mencegah stage saling menimpa file.
 2. `Pipeline` menyimpan objek package itu di `ctx.package`.
 3. Semua stage setelah `pandoc` memutasi part di memori.
 4. Hook Adeu menambahkan bookmark dan menyiapkan manifest di memori.
-5. `Pipeline` memanggil `save` tepat satu kali ke path output.
-6. Manifest ditulis setelah save.
+5. `Pipeline` memanggil `save` tepat satu kali ke berkas sementara di direktori
+   output.
+6. Manifest ditulis ke berkas sementara lalu divalidasi. Manifest dan DOCX
+   di-commit berurutan dengan `os.replace`: manifest ke `.laporan/manifest.json`
+   lebih dulu, DOCX ke direktori output terakhir.
 
 Stage tidak boleh memanggil `DocumentPackage.load` atau
 `DocumentPackage.save` untuk package target. Jika stage butuh membaca part,

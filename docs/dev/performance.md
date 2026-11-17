@@ -1,10 +1,12 @@
 # Performance
 
-Halaman ini menjelaskan tes performa deck besar di `tests/performance/`
-dan optimasi cache serta indeks yang sudah diterapkan. Tes tersebut menjaga
-agar kompilasi, pembentukan key manifest, dan layout plan tetap selesai dalam
-waktu wajar saat jumlah slide bertambah. Tes ini bukan benchmark mikro dan
-tidak memakai ambang waktu per operasi.
+Halaman ini menjelaskan tes performa deck besar dan benchmark indeks marker
+DOCX di `tests/performance/`, serta optimasi cache dan indeks yang sudah
+diterapkan. Tes deck menjaga agar kompilasi, pembentukan key manifest, dan
+layout plan tetap selesai dalam waktu wajar saat jumlah slide bertambah.
+Benchmark marker DOCX menjaga skala lookup anchor terhadap jumlah blok
+Markdown dan paragraf. Benchmark waktu tidak masuk suite default; suite
+default menjaga bentuk indeksnya secara deterministik.
 
 ## Cakupan
 
@@ -29,6 +31,25 @@ lalu membuat `LayoutPlan` untuk seluruh slide. Assertion utamanya:
 Test default tidak merender PPTX. Render 100 slide terlalu mahal untuk suite
 rutin.
 
+## Marker DOCX
+
+`test_docx_marker_index.py` mengukur satu pemanggilan `_toc_list_anchors`
+untuk 50, 100, 200, dan 400 pasangan blok Markdown/paragraf. Fixture
+`lists`: N paragraf body + N blok Markdown yang tidak cocok, dengan empat
+marker daftar sehingga lookup menempuh seluruh blok. Fixture `toc`: pasangan
+yang sama dengan satu marker `daftar-isi`. Keduanya memakai builder
+`_MarkerAnchorIndex` yang sama. Test ini `@pytest.mark.slow`; angkanya adalah
+benchmark mesin pengembangan, bukan jaminan lintas-mesin.
+
+Yang dijaga suite default bukan waktu, melainkan bentuk indeks:
+`tests/docx/test_lists.py::test_list_marker_anchors_build_index_once`
+memastikan `_MarkerAnchorIndex` dibangun tepat sekali untuk empat marker dan
+dipakai satu kali per marker, sedangkan
+`tests/docx/test_toc.py::test_marker_anchor_builds_paragraph_index_once`
+memastikan `marker_anchor` membangun indeks paragraf sekali, bukan memindai
+body per blok. Stage `toc` dan `lists` memakai builder yang sama di
+`stages/toc.py`.
+
 ## Marker slow
 
 Test berat memakai `@pytest.mark.slow`:
@@ -37,6 +58,8 @@ Test berat memakai `@pytest.mark.slow`:
 | --- | --- |
 | `test_500_slide_deck_compiles_within_budget` | Kompilasi 500 slide tanpa plan atau render. |
 | `test_ten_slide_deck_renders_to_pptx` | Render 10 slide ke PPTX dan cek coverage. |
+| `test_list_marker_anchor_lookup_scales_linearly` | Lookup empat marker lists pada 50/100/200/400 pasangan; batas eksponen < 1,2 dan 200 pasangan < 0,5 detik. |
+| `test_toc_marker_anchor_lookup_scales_linearly` | Lookup marker `daftar-isi` pada 50/100/200/400 pasangan; batas eksponen < 1,2 dan 200 pasangan < 0,5 detik. |
 
 `pytest.ini` menambahkan marker `slow` dan `addopts = -m "not slow"`. Artinya
 run default melewati test berat secara otomatis tanpa perlu flag tambahan.
@@ -65,6 +88,7 @@ Jalankan satu test tertentu:
 
 ```bash
 uv run pytest tests/performance/test_large_deck.py -q -k deterministic
+uv run pytest tests/performance/test_docx_marker_index.py -q -m slow
 ```
 
 ## Cache dan indeks
@@ -79,11 +103,15 @@ benchmark:
 | Coverage deck | Indeks binding per key dan per slide sehingga plan dan report tidak memindai seluruh binding berulang kali. | 16x dan 7,86x |
 | Perubahan pohon DOCX | `tree_digest` menghitung SHA-256 serialisasi langsung, menggantikan C14N pada pohon yang sama. | sekitar 12x |
 | Versi PlantUML | `Implementation-Version` dibaca dari manifest jar tanpa JVM; subprocess `--version` hanya fallback. | 11,5x |
+| Marker DOCX lists | Fixture empat marker daftar; `_MarkerAnchorIndex` membangun peta paragraf, tabel, dan kemunculan blok sekali. | 200 pasangan 4,15 s → 0,05 s (eksponen 1,99 → 1,04) |
+| Marker DOCX toc | Fixture satu marker `daftar-isi`; builder dan resolver yang sama dipakai `marker_anchor`. | 200 pasangan 1,10 s → 0,03 s (eksponen 2,02 → 1,06) |
 
-Angka di atas berasal dari pengukuran mesin pengembangan dan bukan ambang test,
-sehingga boleh berubah antar-mesin. Yang dijaga suite adalah perilaku: cache
-tidak memanggil engine saat hit, invalidasi cache benar, hasil pengukuran cache
-sama dengan jalur non-cache, dan plan coverage tetap cocok dengan referensi.
+Angka efek terukur di atas berasal dari pengukuran mesin pengembangan dan
+bukan ambang test, sehingga boleh berubah antar-mesin. Benchmark slow memakai
+batas longgar untuk menangkap regresi eksponen, bukan target kinerja. Yang
+dijaga suite adalah perilaku: cache tidak memanggil engine saat hit, invalidasi
+cache benar, hasil pengukuran cache sama dengan jalur non-cache, plan coverage
+tetap cocok dengan referensi, dan indeks marker dibangun sekali.
 Rincian kontrak cache PlantUML ada di
 [contracts/plantuml.md](../contracts/plantuml.md#cache).
 

@@ -11,7 +11,13 @@ Invariant:
 - urutan, ``requires``, dan ``mutates`` stage divalidasi oleh
   :func:`validate_stage_order`;
 - seluruh stage hanya memutasi package di memori;
-- manifest Adeu disiapkan sebelum save dan ditulis setelah save;
+- manifest Adeu disiapkan di memori, ditulis ke berkas sementara, dibaca ulang
+  dengan :func:`~autooffice.docx.adeu.manifest.load_manifest`, lalu di-commit
+  sebelum DOCX;
+- commit final berurutan: manifest ke ``.laporan/manifest.json`` lalu DOCX ke
+  direktori output, sehingga kegagalan manifest tidak meninggalkan DOCX final.
+  Bila commit DOCX gagal, manifest lama dipulihkan byte-identik dan manifest
+  baru dihapus bila sebelumnya tidak ada;
 - workspace dihapus di blok ``finally`` kecuali ``keep`` aktif.
 
 Modul ini tidak memuat aturan format dokumen, tidak menjalankan Pandoc secara
@@ -21,9 +27,12 @@ di ``docs/dev/pipeline/overview.md``.
 Referensi: https://docs.python.org/3.15/reference/
 """
 
+import contextlib
 import logging
+import os
 import shutil
 import sys
+import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -236,6 +245,21 @@ _KNOWN_PARTS = frozenset(
         "[Content_Types].xml",
     }
 )
+
+
+def _validate_declared_order(names: Sequence[StageName]) -> None:
+    """Pastikan urutan deklarasi sama persis dengan ``CANONICAL_ORDER``.
+
+    Pipeline mensyaratkan seluruh stage kanonik. Kelengkapan divalidasi lebih
+    dulu oleh :func:`_specs_for_classes`; fungsi ini menolak permutasi atau
+    urutan lain setelah himpunan stage lengkap.
+    """
+
+    if tuple(names) != CANONICAL_ORDER:
+        raise StageOrderError(
+            "urutan stage tidak kanonik (harus sama dengan CANONICAL_ORDER): "
+            + ", ".join(str(name) for name in names)
+        )
 
 
 def validate_stage_order(stages: Sequence[StageSpec] = CANONICAL_STAGES) -> None:
@@ -561,6 +585,61 @@ class BuildResult:
 # ---------------------------------------------------------------------------
 
 
+def _temporary_sibling(destination: Path) -> Path:
+    """Path sementara unik di direktori tujuan untuk penulisan atomik.
+
+    Berkas tidak dibuat oleh fungsi ini; penulis output yang membuatnya lalu
+    pemanggil memindahkannya ke ``destination`` bila seluruh output berhasil.
+    """
+
+    return destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.tmp")
+
+
+def _discard_temporary(path: Path | None) -> None:
+    """Hapus berkas sementara bila ada, tanpa menutupi error utama."""
+
+    if path is None:
+        return
+    with contextlib.suppress(OSError):
+        path.unlink()
+
+
+def _restore_manifest(path: Path | None, payload: bytes | None) -> None:
+    """Pulihkan manifest lama secara atomik atau hapus manifest baru.
+
+    Melempar ``OSError`` bila penulisan, pemindahan, atau penghapusan berkas
+    gagal sehingga pemanggil dapat mencatat state output yang tidak konsisten.
+    """
+
+    if path is None:
+        return
+    if payload is None:
+        with contextlib.suppress(FileNotFoundError):
+            path.unlink()
+        return
+    temporary = _temporary_sibling(path)
+    try:
+        temporary.write_bytes(payload)
+        os.replace(temporary, path)
+    finally:
+        _discard_temporary(temporary)
+
+
+def _retarget_error_path(error: DocgenError, temporary: Path, destination: Path) -> None:
+    """Arahkan error dari berkas sementara ke path output final.
+
+    ``path`` dan kemunculan path sementara di ``message`` diganti agar pesan
+    yang dilihat pengguna menunjuk lokasi final, bukan berkas yang sudah
+    dihapus.
+    """
+
+    error.path = destination
+    temporary_text = str(temporary)
+    if temporary_text in error.message:
+        error.message = error.message.replace(temporary_text, str(destination))
+        error.args = (error.message,)
+
+
 def _resolve_output_dir(
     output_dir: Path,
     workspace_root: Path,
@@ -609,7 +688,11 @@ def _default_stage_classes() -> tuple[type[BaseStage], ...]:
 def _specs_for_classes(
     stages: Sequence[type[BaseStage]],
 ) -> tuple[StageSpec, ...]:
-    """Validasi kelas stage terhadap daftar kanonik dan kembalikan spec."""
+    """Validasi kelas stage terhadap daftar kanonik dan kembalikan spec.
+
+    Seluruh stage kanonik wajib didaftarkan tepat satu kali dan urutannya harus
+    sama dengan ``CANONICAL_ORDER``. Subset ditolak dengan daftar stage hilang.
+    """
 
     if not stages:
         raise StageOrderError("pipeline tidak memiliki stage")
@@ -624,11 +707,18 @@ def _specs_for_classes(
             raise StageOrderError(f"stage '{name}' terdaftar lebih dari sekali")
         by_name[name] = stage
 
+    missing = [name for name in CANONICAL_ORDER if name not in by_name]
+    if missing:
+        raise StageOrderError(
+            "pipeline memerlukan seluruh stage kanonik; hilang: "
+            + ", ".join(str(name) for name in missing)
+        )
+
+    _validate_declared_order(tuple(by_name))
+
     specs: list[StageSpec] = []
     for spec in CANONICAL_STAGES:
-        registered = by_name.get(spec.name)
-        if registered is None:
-            raise StageOrderError(f"stage '{spec.name}' tidak terdaftar")
+        registered = by_name[spec.name]
         if registered.order != spec.order:
             raise StageOrderError(
                 f"stage '{spec.name}' memakai order {registered.order}, harus {spec.order}"
@@ -644,9 +734,6 @@ def _specs_for_classes(
             raise StageOrderError(f"stage '{spec.name}' salah mendeklarasikan idempotent")
         specs.append(spec)
 
-    extra = sorted(set(by_name) - {spec.name for spec in CANONICAL_STAGES})
-    if extra:
-        raise StageOrderError("stage tidak dikenal: " + ", ".join(str(name) for name in extra))
     return tuple(specs)
 
 
@@ -677,7 +764,8 @@ class Pipeline:
     """Jalankan rangkaian stage kanonik untuk satu dokumen.
 
     ``stages`` opsional dipakai untuk injeksi saat pengujian; bila ``None``,
-    daftar stage bawaan dimuat dari :mod:`autooffice.docx.stages`. Konstruktor
+    daftar stage bawaan dimuat dari :mod:`autooffice.docx.stages`. Seluruh stage
+    kanonik wajib didaftarkan; subset atau permutasi ditolak. Konstruktor
     memvalidasi nama, order, ``requires``, ``mutates``, dan ``idempotent``
     terhadap kontrak kanonik lalu melempar :class:`StageOrderError` bila ada
     yang tidak cocok.
@@ -835,10 +923,12 @@ class Pipeline:
                     path=docx_path.parent,
                 ) from exc
 
-            from .adeu.paragraph_ids import (
-                prepare_manifest,
-                write_prepared_manifest,
+            from .adeu.manifest import (
+                default_manifest_path,
+                dump_manifest,
+                load_manifest,
             )
+            from .adeu.paragraph_ids import prepare_manifest
 
             adeu_options = _adeu_options(options)
             manifest = prepare_manifest(
@@ -847,16 +937,80 @@ class Pipeline:
                 options=adeu_options,
                 source_dir=(ctx.document.path.parent if adeu_options.source_scan else None),
             )
-
-            # Satu-satunya save package target. Semua stage postprocess sudah
-            # selesai dan Adeu hook sudah menyiapkan manifest di memori.
-            ctx.package.save(docx_path)
-            ctx.artifacts.put("docx", docx_path)
-
             if manifest is not None:
-                manifest_path = write_prepared_manifest(manifest, ctx.document.path)
-                if manifest_path is not None:
-                    ctx.artifacts.put("manifest", manifest_path)
+                manifest_path = default_manifest_path(ctx.document.path)
+
+            previous_manifest: bytes | None = None
+            if manifest_path is not None and manifest_path.is_file():
+                try:
+                    previous_manifest = manifest_path.read_bytes()
+                except OSError as exc:
+                    raise OutputError(
+                        f"manifest lama tidak dapat dibaca: {exc}",
+                        code="OUTPUT-COMMIT",
+                        path=manifest_path,
+                    ) from exc
+
+            docx_temp = _temporary_sibling(docx_path)
+            manifest_temp: Path | None = None
+            try:
+                # Semua output ditulis ke lokasi sementara di direktori tujuan
+                # agar kegagalan salah satu tidak meninggalkan output final
+                # setengah jadi.
+                try:
+                    ctx.package.save(docx_temp)
+                except DocgenError as exc:
+                    _retarget_error_path(exc, docx_temp, docx_path)
+                    raise
+                if not docx_temp.is_file():
+                    raise OutputError(
+                        "DOCX tidak terbentuk di lokasi sementara.",
+                        code="OUTPUT-DOCX",
+                        path=docx_path,
+                    )
+
+                if manifest is not None and manifest_path is not None:
+                    manifest_temp = _temporary_sibling(manifest_path)
+                    try:
+                        dump_manifest(manifest, manifest_temp)
+                        load_manifest(manifest_temp)
+                    except DocgenError as exc:
+                        _retarget_error_path(exc, manifest_temp, manifest_path)
+                        raise
+
+                # Manifest dipindahkan lebih dulu supaya kegagalan menulis
+                # manifest tidak pernah menyisakan DOCX final di output_dir.
+                if manifest_temp is not None and manifest_path is not None:
+                    try:
+                        os.replace(manifest_temp, manifest_path)
+                    except OSError as exc:
+                        raise OutputError(
+                            f"manifest tidak dapat dipindahkan ke lokasi final: {exc}",
+                            code="OUTPUT-COMMIT",
+                            path=manifest_path,
+                        ) from exc
+
+                try:
+                    os.replace(docx_temp, docx_path)
+                except OSError as exc:
+                    problem = OutputError(
+                        f"DOCX tidak dapat dipindahkan ke lokasi final: {exc}",
+                        code="OUTPUT-COMMIT",
+                        path=docx_path,
+                    )
+                    try:
+                        _restore_manifest(manifest_path, previous_manifest)
+                    except OSError as restore_error:
+                        note = (
+                            "state output tidak konsisten: commit DOCX gagal dan rollback "
+                            f"manifest gagal di {manifest_path}: {restore_error}"
+                        )
+                        ctx.logger.warning(note)
+                        problem.add_note(note)
+                    raise problem from exc
+            finally:
+                _discard_temporary(docx_temp)
+                _discard_temporary(manifest_temp)
 
             if not docx_path.is_file():
                 raise OutputError(
@@ -864,6 +1018,10 @@ class Pipeline:
                     code="OUTPUT-DOCX",
                     path=docx_path,
                 )
+
+            ctx.artifacts.put("docx", docx_path)
+            if manifest_path is not None:
+                ctx.artifacts.put("manifest", manifest_path)
 
             return BuildResult(
                 document=project.document.path,

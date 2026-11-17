@@ -80,10 +80,10 @@ Aturan:
 - nama bookmark cocok dengan `^p\d{4,}$`;
 - urutan bookmark sama dengan urutan paragraf body;
 - bookmark ditambahkan ke package di memori;
-- setelah save, pipeline membaca ulang DOCX dan memastikan seluruh bookmark
-  masih ada dan urutannya sama;
-- bookmark yang hilang atau berubah menggagalkan build dengan
-  `BookmarkError`.
+- sebelum package disimpan, `analyze_manifest` memastikan seluruh bookmark
+  `pNNNN` ada dan urutannya sama dengan paragraf body;
+- bookmark yang hilang atau berubah menggagalkan build dengan `BookmarkError`
+  sebelum DOCX final ditulis.
 
 Bookmark menjadi penghubung antara DOCX, manifest, dan Markdown.
 
@@ -140,6 +140,12 @@ Manifest deterministik: tanpa `built_at`, urutan paragraf stabil, dan hash
 dihitung dari teks final. Manifest divalidasi ketat saat dibaca dan ditulis.
 Hash yang tidak cocok, ID duplikat, index duplikat, atau kunci tidak dikenal
 menggagalkan proses.
+
+Validasi build hanya memeriksa isi manifest: skema, ID/index unik, dan
+`text_sha256` terhadap teks yang tersimpan di manifest. Pipeline tidak
+melakukan cross-check ulang DOCX final terhadap manifest setelah save.
+Pemeriksaan bookmark `pNNNN` terjadi sebelum save saat manifest disusun.
+Tidak ada verifikasi ulang kesesuaian DOCX final dengan manifest pada build.
 
 ## Paragraf terlindungi
 

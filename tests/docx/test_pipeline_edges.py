@@ -8,10 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
+import autooffice.docx.adeu.manifest as manifest_module
 import autooffice.docx.pipeline as pipeline_module
 from autooffice.docx.adeu.paragraph_ids import AdeuOptions
-from autooffice.docx.errors import OutputError, StageError, StageOrderError
-from autooffice.docx.package import DocumentPackage
+from autooffice.docx.errors import ManifestError, OutputError, StageError, StageOrderError
+from autooffice.docx.package import DocumentPackage, SaveError
 from autooffice.docx.package.bookmarks import PARAGRAPH_ID_RE
 from autooffice.docx.pipeline import (
     CANONICAL_ORDER,
@@ -27,6 +28,7 @@ from autooffice.docx.pipeline import (
     StageSpec,
     Workspace,
     _specs_for_classes,
+    _validate_declared_order,
     validate_stage_order,
 )
 
@@ -270,7 +272,7 @@ def test_specs_for_classes_rejects_missing_stage() -> None:
     classes = _stage_classes()
     classes.pop(4)
 
-    with pytest.raises(StageOrderError, match="stage 'pandoc' tidak terdaftar"):
+    with pytest.raises(StageOrderError, match="seluruh stage kanonik; hilang: pandoc"):
         _specs_for_classes(classes)
 
 
@@ -296,16 +298,24 @@ def test_specs_for_classes_rejects_wrong_order_requires_mutates_and_idempotent()
         _specs_for_classes(wrong_idempotent)
 
 
-def test_specs_for_classes_rejects_extra_registered_stage(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(pipeline_module, "CANONICAL_STAGES", CANONICAL_STAGES[:-1])
+def test_pipeline_rejects_reversed_stage_classes() -> None:
+    classes = list(reversed(_stage_classes()))
 
-    with pytest.raises(
-        StageOrderError,
-        match=f"stage tidak dikenal: {CANONICAL_STAGES[-1].name}",
-    ):
-        _specs_for_classes(_stage_classes())
+    with pytest.raises(StageOrderError, match="urutan stage tidak kanonik"):
+        Pipeline(stages=classes)
+
+
+def test_declared_order_accepts_full_set_and_rejects_permutation() -> None:
+    _validate_declared_order(CANONICAL_ORDER)
+    with pytest.raises(StageOrderError, match="urutan stage tidak kanonik"):
+        _validate_declared_order(tuple(reversed(CANONICAL_ORDER)))
+
+
+def test_pipeline_rejects_stage_subset() -> None:
+    classes = _stage_classes()
+
+    with pytest.raises(StageOrderError, match="seluruh stage kanonik; hilang: validate"):
+        Pipeline(stages=classes[1:])
 
 
 def test_base_stage_run_is_abstract_contract() -> None:
@@ -587,6 +597,291 @@ def test_pipeline_run_writes_docx_and_manifest_then_cleans_workspace(
     assert result.kept_workspace is None
     assert not (document.parent / ".laporan-build").exists()
     assert [stage.stage for stage in result.stages] == [name.value for name in CANONICAL_ORDER]
+
+
+def test_pipeline_run_manifest_failure_leaves_no_final_docx(tmp_path: Path) -> None:
+    document = _project(tmp_path)
+    output_dir = tmp_path / "out"
+    (document.parent / ".laporan").write_text("bukan direktori", encoding="utf-8")
+    pipeline = _pipeline(runners={StageName.PANDOC: _pandoc_loads_golden})
+
+    final_manifest = document.parent / ".laporan" / "manifest.json"
+    with pytest.raises(ManifestError) as excinfo:
+        pipeline.run(document, BuildOptions(), output_dir=output_dir)
+
+    rendered = excinfo.value.format()
+    assert excinfo.value.code == "MANIFEST-WRITE"
+    assert excinfo.value.path == final_manifest
+    assert rendered.startswith(str(final_manifest))
+    assert ".manifest.json." not in rendered
+    assert not (output_dir / "Paritas.docx").exists()
+    assert list(output_dir.iterdir()) == []
+    assert not (document.parent / ".laporan-build").exists()
+
+
+def test_pipeline_run_missing_docx_does_not_publish_manifest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = _project(tmp_path)
+    output_dir = tmp_path / "out"
+    pipeline = _pipeline(runners={StageName.PANDOC: _pandoc_loads_golden})
+
+    def skip_save(self: DocumentPackage, path: str | Path, *, atomic: bool = True) -> None:
+        del self, path, atomic
+
+    monkeypatch.setattr(DocumentPackage, "save", skip_save)
+
+    with pytest.raises(OutputError) as excinfo:
+        pipeline.run(document, BuildOptions(), output_dir=output_dir)
+
+    assert excinfo.value.code == "OUTPUT-DOCX"
+    assert excinfo.value.path == output_dir / "Paritas.docx"
+    assert not (output_dir / "Paritas.docx").exists()
+    assert list(output_dir.iterdir()) == []
+    assert not (document.parent / ".laporan").exists()
+
+
+def test_pipeline_run_save_error_message_uses_final_docx_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = _project(tmp_path)
+    output_dir = tmp_path / "out"
+    final_docx = output_dir / "Paritas.docx"
+    pipeline = _pipeline(runners={StageName.PANDOC: _pandoc_loads_golden})
+
+    def fail_save(self: DocumentPackage, path: str | Path, *, atomic: bool = True) -> None:
+        del self, atomic
+        temporary = Path(path)
+        raise SaveError(f"Gagal menyimpan DOCX: {temporary}: simulasi")
+
+    monkeypatch.setattr(DocumentPackage, "save", fail_save)
+
+    with pytest.raises(SaveError) as excinfo:
+        pipeline.run(document, BuildOptions(), output_dir=output_dir)
+
+    rendered = str(excinfo.value)
+    assert excinfo.value.path == final_docx
+    assert rendered.startswith(str(final_docx))
+    assert ".Paritas.docx." not in rendered
+    assert ".tmp" not in rendered
+
+
+def test_pipeline_run_validates_manifest_before_final_commit(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = _project(tmp_path)
+    final_manifest = document.parent / ".laporan" / "manifest.json"
+    pipeline = _pipeline(runners={StageName.PANDOC: _pandoc_loads_golden})
+    calls: list[tuple[Path, bool, bool]] = []
+    real_load = manifest_module.load_manifest
+
+    def spy(path: str | Path) -> manifest_module.Manifest:
+        temporary = Path(path)
+        calls.append((temporary, temporary.is_file(), final_manifest.exists()))
+        return real_load(path)
+
+    monkeypatch.setattr(manifest_module, "load_manifest", spy)
+
+    result = pipeline.run(document, BuildOptions())
+
+    assert result.manifest == final_manifest
+    assert len(calls) == 1
+    temporary, temporary_exists, final_existed = calls[0]
+    assert temporary.parent == final_manifest.parent
+    assert temporary != final_manifest
+    assert temporary.name.startswith(".manifest.json.")
+    assert temporary.name.endswith(".tmp")
+    assert temporary_exists is True
+    assert final_existed is False
+    assert final_manifest.is_file()
+
+
+def test_pipeline_run_docx_commit_failure_rolls_back_manifest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = _project(tmp_path)
+    output_dir = tmp_path / "out"
+    final_docx = output_dir / "Paritas.docx"
+    final_manifest = document.parent / ".laporan" / "manifest.json"
+    pipeline = _pipeline(runners={StageName.PANDOC: _pandoc_loads_golden})
+    real_replace = pipeline_module.os.replace
+
+    def fail_docx_commit(source: str | Path, destination: str | Path) -> None:
+        if Path(destination) == final_docx:
+            raise OSError("DOCX tujuan terkunci")
+        real_replace(source, destination)
+
+    monkeypatch.setattr(pipeline_module.os, "replace", fail_docx_commit)
+
+    with pytest.raises(OutputError) as excinfo:
+        pipeline.run(document, BuildOptions(), output_dir=output_dir)
+
+    assert excinfo.value.code == "OUTPUT-COMMIT"
+    assert excinfo.value.path == final_docx
+    assert not final_docx.exists()
+    assert not final_manifest.exists()
+    assert list(output_dir.iterdir()) == []
+    assert list(final_manifest.parent.iterdir()) == []
+
+
+def test_pipeline_run_docx_commit_failure_restores_previous_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = _project(tmp_path)
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    final_docx = output_dir / "Paritas.docx"
+    final_manifest = document.parent / ".laporan" / "manifest.json"
+    final_manifest.parent.mkdir()
+    previous_docx = b"DOCX lama"
+    previous_manifest = b'{"manifest": "lama"}\n'
+    final_docx.write_bytes(previous_docx)
+    final_manifest.write_bytes(previous_manifest)
+    pipeline = _pipeline(runners={StageName.PANDOC: _pandoc_loads_golden})
+    real_replace = pipeline_module.os.replace
+
+    def fail_docx_commit(source: str | Path, destination: str | Path) -> None:
+        if Path(destination) == final_docx:
+            raise OSError("DOCX tujuan terkunci")
+        real_replace(source, destination)
+
+    monkeypatch.setattr(pipeline_module.os, "replace", fail_docx_commit)
+
+    with pytest.raises(OutputError) as excinfo:
+        pipeline.run(document, BuildOptions(), output_dir=output_dir)
+
+    assert excinfo.value.code == "OUTPUT-COMMIT"
+    assert excinfo.value.path == final_docx
+    assert final_docx.read_bytes() == previous_docx
+    assert final_manifest.read_bytes() == previous_manifest
+    assert [path.name for path in output_dir.iterdir()] == [final_docx.name]
+    assert [path.name for path in final_manifest.parent.iterdir()] == [final_manifest.name]
+
+
+def test_pipeline_run_restore_failure_reports_inconsistent_state(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    document = _project(tmp_path)
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    final_docx = output_dir / "Paritas.docx"
+    previous_docx = b"DOCX lama"
+    final_docx.write_bytes(previous_docx)
+    final_manifest = document.parent / ".laporan" / "manifest.json"
+    final_manifest.parent.mkdir()
+    previous_manifest = b'{"manifest": "lama"}\n'
+    final_manifest.write_bytes(previous_manifest)
+    pipeline = _pipeline(runners={StageName.PANDOC: _pandoc_loads_golden})
+    real_replace = pipeline_module.os.replace
+    manifest_final_replaces = 0
+
+    def fail_docx_and_restore(source: str | Path, destination: str | Path) -> None:
+        nonlocal manifest_final_replaces
+        target = Path(destination)
+        if target == final_manifest:
+            manifest_final_replaces += 1
+            if manifest_final_replaces == 2:
+                raise OSError("restore manifest gagal")
+        if target == final_docx:
+            raise OSError("DOCX tujuan terkunci")
+        real_replace(source, destination)
+
+    monkeypatch.setattr(pipeline_module.os, "replace", fail_docx_and_restore)
+
+    with (
+        caplog.at_level(logging.WARNING, logger="autooffice.docx.pipeline"),
+        pytest.raises(OutputError) as excinfo,
+    ):
+        pipeline.run(document, BuildOptions(), output_dir=output_dir)
+
+    notes = getattr(excinfo.value, "__notes__", [])
+    assert any(
+        "state output tidak konsisten" in note and str(final_manifest) in note for note in notes
+    )
+    assert any("state output tidak konsisten" in record.getMessage() for record in caplog.records)
+    assert manifest_final_replaces == 2
+    assert final_docx.read_bytes() == previous_docx
+    assert final_manifest.read_bytes() != previous_manifest
+    assert [path.name for path in output_dir.iterdir()] == [final_docx.name]
+    assert [path.name for path in final_manifest.parent.iterdir()] == [final_manifest.name]
+
+
+def test_pipeline_run_manifest_commit_failure_reports_manifest_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = _project(tmp_path)
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    final_docx = output_dir / "Paritas.docx"
+    previous_docx = b"DOCX lama"
+    final_docx.write_bytes(previous_docx)
+    final_manifest = document.parent / ".laporan" / "manifest.json"
+    pipeline = _pipeline(runners={StageName.PANDOC: _pandoc_loads_golden})
+    real_replace = pipeline_module.os.replace
+
+    def fail_manifest_commit(source: str | Path, destination: str | Path) -> None:
+        if Path(destination) == final_manifest:
+            raise OSError("manifest tujuan terkunci")
+        real_replace(source, destination)
+
+    monkeypatch.setattr(pipeline_module.os, "replace", fail_manifest_commit)
+
+    with pytest.raises(OutputError) as excinfo:
+        pipeline.run(document, BuildOptions(), output_dir=output_dir)
+
+    assert excinfo.value.code == "OUTPUT-COMMIT"
+    assert excinfo.value.path == final_manifest
+    assert final_docx.read_bytes() == previous_docx
+    assert not final_manifest.exists()
+    assert [path.name for path in output_dir.iterdir()] == [final_docx.name]
+    assert list(final_manifest.parent.iterdir()) == []
+
+
+def test_pipeline_run_manifest_validation_failure_leaves_no_final_outputs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = _project(tmp_path)
+    output_dir = tmp_path / "out"
+    manifest_dir = document.parent / ".laporan"
+    final_manifest = manifest_dir / "manifest.json"
+    seen: list[Path] = []
+    pipeline = _pipeline(runners={StageName.PANDOC: _pandoc_loads_golden})
+
+    def fail_after_write(path: str | Path) -> manifest_module.Manifest:
+        temporary = Path(path)
+        seen.append(temporary)
+        assert temporary != final_manifest
+        assert temporary.is_file()
+        raise ManifestError(
+            f"manifest tidak valid setelah ditulis: {temporary}",
+            code="MANIFEST-SCHEMA",
+            path=temporary,
+        )
+
+    monkeypatch.setattr(manifest_module, "load_manifest", fail_after_write)
+
+    with pytest.raises(ManifestError, match="tidak valid setelah ditulis") as excinfo:
+        pipeline.run(document, BuildOptions(), output_dir=output_dir)
+
+    rendered = excinfo.value.format()
+    assert excinfo.value.path == final_manifest
+    assert rendered.startswith(str(final_manifest))
+    assert len(seen) == 1
+    assert str(seen[0]) not in rendered
+    assert ".manifest.json." not in rendered
+    assert not (output_dir / "Paritas.docx").exists()
+    assert list(output_dir.iterdir()) == []
+    assert not (manifest_dir / "manifest.json").exists()
+    assert list(manifest_dir.iterdir()) == []
 
 
 def test_pipeline_run_keeps_workspace_and_records_disabled_stage(tmp_path: Path) -> None:

@@ -37,6 +37,7 @@ from autooffice.docx.package.package import (
 from autooffice.docx.package.paragraphs import paragraph_text
 from autooffice.docx.package.xml import qn, sha256_c14n
 from autooffice.docx.pipeline import StageName
+from autooffice.docx.stages import toc as toc_module
 from autooffice.docx.stages.toc import (
     TOC_ENTRY_STYLE_IDS,
     TocError,
@@ -926,6 +927,64 @@ def test_toc_stage_fails_when_baked_style_missing(tmp_path: Path) -> None:
         TocStage().run(_fake_ctx(package, toc=True))
 
     assert caught.value.code == "TOC-STYLE"
+
+
+def test_marker_anchor_builds_paragraph_index_once(monkeypatch, tmp_path: Path) -> None:
+    """Marker daftar-isi memakai indeks paragraf sekali, bukan pindai per blok."""
+
+    size = 20
+    body = "".join(_paragraph(f"Teks dokumen {index} tidak cocok") for index in range(size))
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    markdown = (
+        "<!-- daftar-isi -->\n\n"
+        + "\n\n".join(f"Blok markdown {index} tidak ada." for index in range(size))
+        + "\n"
+    )
+    calls = 0
+    real_paragraph_key = toc_module._paragraph_key
+
+    def count_paragraph_key(paragraph, *, heading: bool) -> str:
+        nonlocal calls
+        calls += 1
+        return real_paragraph_key(paragraph, heading=heading)
+
+    monkeypatch.setattr(toc_module, "_paragraph_key", count_paragraph_key)
+    marker = toc_module.DocumentMarker(name="daftar-isi", line=1)
+
+    assert toc_module.marker_anchor(package, marker, markdown) is None
+    assert calls == 2 * size
+
+
+def test_marker_anchor_uses_matching_occurrence_for_duplicate_text(
+    tmp_path: Path,
+) -> None:
+    """Duplikat teks harus menunjuk occurrence kedua, bukan occurrence pertama."""
+
+    body = "".join(
+        [
+            _paragraph("PENDAHULUAN", style="Heading1"),
+            _paragraph("Duplikat."),
+            _paragraph("Pemisah."),
+            _paragraph("Duplikat."),
+            _paragraph("TINJAUAN", style="Heading1"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    markdown = (
+        "# PENDAHULUAN\n\nDuplikat.\n\nPemisah.\n\n<!-- daftar-isi -->\n\nDuplikat.\n\n# TINJAUAN\n"
+    )
+    marker = next(item for item in iter_document_markers(markdown) if item.name == "daftar-isi")
+    duplicates = [
+        paragraph
+        for paragraph in package.xml(DOCUMENT_PART).iter(qn("w:p"))
+        if paragraph_text(paragraph) == "Duplikat."
+    ]
+    assert len(duplicates) == 2
+
+    anchor = toc_module.marker_anchor(package, marker, markdown)
+
+    assert anchor is duplicates[1]
+    assert anchor is not duplicates[0]
 
 
 def test_marker_names_are_exactly_the_final_set() -> None:

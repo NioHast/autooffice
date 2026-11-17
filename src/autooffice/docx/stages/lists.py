@@ -88,9 +88,10 @@ from ..package.xml import (
 )
 from ..pipeline import BaseStage, StageName, StageResult, canonical_prefix
 from .toc import (
+    _build_marker_anchor_index,
+    _indexed_marker_anchor,
     format_tab_fallback,
     iter_document_markers,
-    marker_anchor,
     marker_source,
 )
 
@@ -111,6 +112,8 @@ _LIST_MARKERS = {
     "equations": "daftar-persamaan",
     "appendices": "daftar-lampiran",
 }
+_CANONICAL_LIST_KEYS = ("tables", "figures", "equations", "appendices")
+_CANONICAL_LIST_RANK = {key: index for index, key in enumerate(_CANONICAL_LIST_KEYS)}
 _APPENDIX_TEXT_RE = re.compile(r"^\s*Lampiran\s+(?P<number>\d+)\b", re.IGNORECASE)
 _SDT_ID_BASE = 1180696142
 _XML_SPACE = qn("xml:space")
@@ -585,18 +588,25 @@ def _toc_list_anchors(
     ctx: object,
     requests: Sequence[tuple[str, str]],
 ) -> dict[str, etree._Element | None]:
+    """Anchor child body untuk setiap daftar yang markernya ada.
+
+    Semua marker diselesaikan dari satu indeks agar biaya tidak menjadi
+    O(B x N) ketika jumlah blok Markdown dan paragraf bertambah.
+    """
+
     body_source = marker_source(ctx)
     if body_source is None:
         return {}
     markers = {marker.name: marker for marker in iter_document_markers(body_source)}
-    anchors: dict[str, etree._Element | None] = {}
-    for key, _title in requests:
-        if key not in TOC_LIST_KEYS:
-            continue
-        marker = markers.get(_LIST_MARKERS[key])
-        if marker is not None:
-            anchors[key] = marker_anchor(package, marker, body_source)
-    return anchors
+    selected = [
+        (key, markers[_LIST_MARKERS[key]])
+        for key, _title in requests
+        if key in TOC_LIST_KEYS and _LIST_MARKERS[key] in markers
+    ]
+    if not selected:
+        return {}
+    index = _build_marker_anchor_index(package, body_source)
+    return {key: _indexed_marker_anchor(index, marker) for key, marker in selected}
 
 
 def _verify_style_attrs(
@@ -722,6 +732,69 @@ def verify_list_entry_style(package: DocumentPackage, *, tab_pos: int | None) ->
         )
 
 
+def _canonical_list_requests(
+    requests: Sequence[tuple[str, str]],
+) -> tuple[tuple[str, str], ...]:
+    """Urutkan request daftar menurut urutan kanonik kontrak ``formats.md``."""
+
+    return tuple(
+        sorted(
+            ((key, title) for key, title in requests if key in TOC_LIST_KEYS),
+            key=lambda request: _CANONICAL_LIST_RANK[request[0]],
+        )
+    )
+
+
+def _list_anchor_sequence(
+    requests: Sequence[tuple[str, str]],
+    anchors: Mapping[str, etree._Element | None] | None,
+    positions: Mapping[int, int],
+) -> list[etree._Element | None]:
+    """Anchor per request yang menjaga urutan kanonik daftar.
+
+    Daftar tanpa marker mengikuti anchor daftar sebelumnya; bila belum ada,
+    mengikuti anchor daftar berikutnya. Anchor yang urutannya terbalik
+    dirapatkan ke anchor terakhir yang sudah dipakai agar urutan akhir tetap
+    tabel, gambar, persamaan, lampiran. Anchor yang sudah tidak berada di body
+    dianggap tidak ada.
+    """
+
+    raw = [None if anchors is None else anchors.get(key) for key, _title in requests]
+    resolved: list[etree._Element | None] = []
+    previous: etree._Element | None = None
+    for anchor in raw:
+        if anchor is not None:
+            previous = anchor
+        resolved.append(previous)
+    following: etree._Element | None = None
+    for index in range(len(resolved) - 1, -1, -1):
+        if resolved[index] is None:
+            resolved[index] = following
+        else:
+            following = resolved[index]
+
+    last_anchor: etree._Element | None = None
+    last_position = -1
+    for index, anchor in enumerate(resolved):
+        position = None if anchor is None else positions.get(id(anchor))
+        if position is None:
+            resolved[index] = last_anchor
+            continue
+        if last_anchor is not None and position < last_position:
+            resolved[index] = last_anchor
+            continue
+        last_anchor = anchor
+        last_position = position
+
+    next_anchor: etree._Element | None = None
+    for index in range(len(resolved) - 1, -1, -1):
+        if resolved[index] is None:
+            resolved[index] = next_anchor
+        else:
+            next_anchor = resolved[index]
+    return resolved
+
+
 def _insert_list_fields(
     package: DocumentPackage,
     requests: Sequence[tuple[str, str]],
@@ -731,12 +804,16 @@ def _insert_list_fields(
     heading_style: str,
     anchors: Mapping[str, etree._Element | None] | None = None,
 ) -> tuple[int, int]:
-    """Tulis semua field daftar tanpa menghapus TOC utama yang sudah ada.
+    """Tulis semua field daftar dalam urutan kanonik.
 
-    Mengembalikan ``(jumlah field daftar ditulis, jumlah field malformed)``.
+    Marker hanya menentukan posisi; urutan antar daftar selalu tabel, gambar,
+    persamaan, lampiran. Daftar disisipkan dari depan ke belakang sehingga
+    daftar berikutnya pada anchor yang sama berada setelah daftar sebelumnya
+    dan otomatis membutuhkan ``pageBreakBefore`` sendiri. Mengembalikan
+    ``(jumlah field daftar ditulis, jumlah field malformed)``.
     """
 
-    toc_requests = tuple((key, title) for key, title in requests if key in TOC_LIST_KEYS)
+    toc_requests = _canonical_list_requests(requests)
     if not toc_requests:
         return 0, 0
     body = _body(package)
@@ -748,11 +825,12 @@ def _insert_list_fields(
 
     verify_list_entry_style(package, tab_pos=tab_pos)
 
-    # Resolve seluruh anchor ke elemen sebelum mutasi, lalu sisipkan dari
-    # belakang ke depan. Anchor yang sama memakai sdt sebelumnya sebagai
-    # kursor agar urutan akhir tetap tabel, gambar, persamaan, lampiran.
-    plan: list[tuple[int, str, str, Literal["c", "f"], etree._Element | None]] = []
-    for index, (key, title) in enumerate(toc_requests):
+    positions = {id(child): index for index, child in enumerate(body)}
+    resolved_anchors = _list_anchor_sequence(toc_requests, anchors, positions)
+    next_id = _next_sdt_id(body)
+    for index, ((key, title), anchor) in enumerate(
+        zip(toc_requests, resolved_anchors, strict=True)
+    ):
         caption_switch: Literal["c", "f"]
         if key == "tables":
             caption = specs.for_kind(CaptionKind.TABLE).label
@@ -766,20 +844,12 @@ def _insert_list_fields(
         else:
             caption = "Lampiran"
             caption_switch = "f"
-        anchor = None if anchors is None else anchors.get(key)
-        plan.append((index, title, caption, caption_switch, anchor))
-
-    next_id = _next_sdt_id(body)
-    cursors: dict[int, etree._Element] = {}
-    default_cursor: etree._Element | None = None
-    for index, title, caption, caption_switch, anchor in reversed(plan):
-        before = default_cursor if anchor is None else cursors.get(id(anchor), anchor)
         field = insert_toc(
             package,
             title=title,
             caption=caption,
             caption_switch=caption_switch,
-            before=before,
+            before=anchor,
             keep_existing=True,
             page_break_before=True,
             cleanup_blank_breaks=False,
@@ -787,10 +857,6 @@ def _insert_list_fields(
         )
         sdt = _sdt_ancestor(field.begin)
         _set_sdt_id(sdt, next_id + index)
-        if anchor is None:
-            default_cursor = sdt
-        else:
-            cursors[id(anchor)] = sdt
 
     ensure_no_blank_page_after_toc(package)
     return len(toc_requests), malformed
