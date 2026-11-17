@@ -111,11 +111,11 @@ Catatan: `docs/format/` perlu didaftarkan di `docs/README.md` dan `docs/format/R
 
 | Lane | Deliverable | File milik |
 | --- | --- | --- |
-| 1.1 | skeleton, registry, filter entry point, stub transformasi | `docx_next/__init__.py`, `errors.py`, `document.py`, `filter/__init__.py`, `filter/__main__.py`, `build/pipeline.py`, `config/**` |
+| 1.1 | skeleton, registry, filter entry point, stub transformasi | `docx_next/__init__.py`, `errors.py`, `document.py`, `filter/__init__.py`, `filter/__main__.py`, `engine/pipeline.py`, `config/**` |
 | 1.2 | package: buka/simpan, sectPr, footer, field, verifikasi | `docx_next/package/**` |
 | 1.3 | CLI `--engine next`, `--keep`, `--out` | `cli/**` |
 | 1.4 | reference final + regenerate + gate `reference-check` | `tools/reference/**`, `reference.docx` |
-| 1.5 | manifest `build.json` | `docx_next/build/manifest.py` |
+| 1.5 | manifest `build.json` | `docx_next/engine/manifest.py` |
 
 ## 6. Wave 2 — Filter (5 lane paralel)
 
@@ -132,7 +132,7 @@ Catatan: `docs/format/` perlu didaftarkan di `docs/README.md` dan `docs/format/R
 | Lane | Deliverable | File milik |
 | --- | --- | --- |
 | 3.1 | front matter dari metadata | `filter/frontmatter.py` |
-| 3.2 | integrasi pipeline + parity seluruh korpus | `build/pipeline.py`, `build/artifacts.py` |
+| 3.2 | integrasi pipeline + parity seluruh korpus | `engine/pipeline.py`, `engine/artifacts.py` |
 
 ## 8. Wave 4 — Cutover (3 lane)
 

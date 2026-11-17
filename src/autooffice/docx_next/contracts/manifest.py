@@ -9,7 +9,7 @@ from autooffice.docx_next.contracts import Case, Contract, Invariant
 CONTRACT = Contract(
     lane="1.5-manifest",
     scope=(
-        "src/autooffice/docx_next/build/manifest.py",
+        "src/autooffice/docx_next/engine/manifest.py",
         "tests/docx_next/test_manifest.py",
     ),
     implemented=False,

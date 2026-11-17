@@ -124,7 +124,7 @@ CONTRACT = Contract(
         "src/autooffice/docx_next/document.py",
         "src/autooffice/docx_next/config/**",
         "src/autooffice/docx_next/filter/**",
-        "src/autooffice/docx_next/build/pipeline.py",
+        "src/autooffice/docx_next/engine/pipeline.py",
     ),
     implemented=True,
     invariants=(

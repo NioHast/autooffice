@@ -5,10 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from autooffice.docx_next.build import pipeline
 from autooffice.docx_next.config.resolve import resolve_reference
 from autooffice.docx_next.config.schema import DocumentConfig, validate_front_matter
 from autooffice.docx_next.document import Document, read_document
+from autooffice.docx_next.engine import pipeline
 from autooffice.docx_next.errors import ConfigError, PipelineError
 
 
