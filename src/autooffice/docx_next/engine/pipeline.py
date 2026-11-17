@@ -1,15 +1,19 @@
 """Pipeline build DOCX generasi baru.
 
 Urutan build bersifat tetap: baca ``document.md``, validasi front matter,
-susun perintah Pandoc, jalankan Pandoc, lalu serahkan DOCX mentah ke package
-port. Pipeline hanya bergantung pada :class:`~autooffice.docx_next.ports.PackagePort`
-sehingga package pass dapat diganti pengganti saat implementasi belum ada.
+susun perintah Pandoc, jalankan Pandoc, serahkan DOCX mentah ke package port,
+lalu tulis manifest ``build.json`` di direktori output. Pipeline hanya
+bergantung pada :class:`~autooffice.docx_next.ports.PackagePort` sehingga
+package pass dapat diganti pengganti saat implementasi belum ada.
 
-Tahap validasi dokumen dan PlantUML disisipkan setelah validasi front matter
-pada pekerjaan integrasi berikutnya.
+Manifest ditulis setelah package menyimpan DOCX. Kegagalan menulis manifest
+dilempar sebagai ``MANIFEST-WRITE`` dan menggagalkan build; DOCX yang sudah
+tersimpan tidak dihapus agar hasilnya dapat diperiksa.
 """
 
+import re
 import subprocess
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +24,7 @@ from ..config.schema import DocumentConfig, validate_front_matter
 from ..document import Document, read_document
 from ..errors import ConfigError, PipelineError
 from ..ports import PackagePort
+from .manifest import build_manifest, write_manifest
 
 __all__ = [
     "PANDOC_EXECUTABLE",
@@ -34,6 +39,7 @@ __all__ = [
 PANDOC_EXECUTABLE = "pandoc"
 PANDOC_FILTER = "autooffice-pandoc-filter"
 DEFAULT_ROLES: tuple[str, ...] = ("body",)
+_PANDOC_VERSION_LINE = re.compile(r"^pandoc(?:\.exe)?\s+(?P<version>\S+)", re.IGNORECASE)
 
 
 class PandocRunner(Protocol):
@@ -57,11 +63,13 @@ class PipelineOptions:
     runner: PandocRunner | None = None
     environment: Mapping[str, str] | None = None
     roles: tuple[str, ...] = DEFAULT_ROLES
+    pandoc_version: str | None = None
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class PipelineResult:
-    """Hasil satu build: dokumen, konfigurasi, perintah, dan path keluaran."""
+    """Hasil satu build: dokumen, konfigurasi, perintah, output, dan manifest."""
 
     document: Document
     config: DocumentConfig
@@ -69,6 +77,8 @@ class PipelineResult:
     intermediate: Path
     output: Path
     command: tuple[str, ...]
+    manifest: Path
+    warnings: tuple[str, ...] = ()
 
 
 def _run_subprocess(
@@ -140,6 +150,51 @@ def _run_pandoc(command: tuple[str, ...], options: PipelineOptions) -> None:
         )
 
 
+def _probe_pandoc_version(
+    executable: str,
+    environment: Mapping[str, str] | None,
+) -> str | None:
+    """Baca versi Pandoc dari keluaran ``--version`` tanpa menggagalkan build."""
+    try:
+        completed = subprocess.run(
+            [executable, "--version"],
+            check=False,
+            capture_output=True,
+            text=True,
+            env=dict(environment) if environment is not None else None,
+        )
+    except OSError:
+        return None
+    if completed.returncode != 0:
+        return None
+    lines = (completed.stdout or "").strip().splitlines()
+    if not lines:
+        return None
+    match = _PANDOC_VERSION_LINE.match(lines[0].strip())
+    return match.group("version") if match is not None else None
+
+
+def _pandoc_identity(options: PipelineOptions) -> tuple[str, tuple[str, ...]]:
+    """Tentukan versi Pandoc beserta warning bila versi tidak dapat dibaca.
+
+    Runner kustom dipakai test tanpa subprocess nyata, sehingga versi hanya
+    diprobe saat pipeline memakai runner bawaan.
+    """
+    if options.pandoc_version is not None:
+        return options.pandoc_version, ()
+    if options.runner is not None:
+        return "unknown", ("PANDOC-VERSION: versi pandoc tidak tersedia dari runner kustom",)
+    detected = _probe_pandoc_version(options.pandoc, options.environment)
+    if detected is None:
+        return "unknown", ("PANDOC-VERSION: versi pandoc tidak terdeteksi",)
+    return detected, ()
+
+
+def _elapsed_ms(started: float) -> int:
+    """Ubah waktu mulai ``perf_counter`` menjadi milidetik non-negatif."""
+    return max(0, round((time.perf_counter() - started) * 1000))
+
+
 def build_document(
     source: str | Path,
     output: str | Path,
@@ -160,11 +215,26 @@ def build_document(
         captions=config.captions,
         pandoc=settings.pandoc,
     )
+    warnings = list(settings.warnings)
+    pandoc_started = time.perf_counter()
     _run_pandoc(command, settings)
+    pandoc_ms = _elapsed_ms(pandoc_started)
+    package_started = time.perf_counter()
     package.open(intermediate)
     package.apply_sections(settings.roles)
     package.verify()
     package.save(destination)
+    package_ms = _elapsed_ms(package_started)
+    version, version_warnings = _pandoc_identity(settings)
+    warnings.extend(version_warnings)
+    manifest = build_manifest(
+        source,
+        destination,
+        pandoc_version=version,
+        duration_ms={"pandoc": pandoc_ms, "package": package_ms},
+        warnings=warnings,
+    )
+    manifest_path = write_manifest(manifest, destination.parent)
     return PipelineResult(
         document=document,
         config=config,
@@ -172,6 +242,8 @@ def build_document(
         intermediate=intermediate,
         output=destination,
         command=command,
+        manifest=manifest_path,
+        warnings=tuple(warnings),
     )
 
 

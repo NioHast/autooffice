@@ -34,9 +34,10 @@ class _FakePackage:
         self.events.append("verify")
 
     def save(self, path: str | Path) -> None:
-        """Catat penyimpanan hasil akhir."""
+        """Catat penyimpanan hasil akhir dan tulis byte DOCX sintetis."""
         self.events.append("save")
         self.saved = Path(path)
+        self.saved.write_bytes(b"docx")
 
 
 class _FakeRunner:
@@ -140,11 +141,17 @@ def test_pipeline_calls_stages_in_fixed_order(
 
     monkeypatch.setattr(pipeline, "read_document", fake_read)
     monkeypatch.setattr(pipeline, "validate_front_matter", fake_validate)
+    source = tmp_path / "document.md"
+    source.write_text("---\n---\n", encoding="utf-8")
     result = pipeline.build_document(
-        tmp_path / "document.md",
+        source,
         tmp_path / "Tugas.docx",
         package,
-        pipeline.PipelineOptions(reference=tmp_path / "reference.docx", runner=runner),
+        pipeline.PipelineOptions(
+            reference=tmp_path / "reference.docx",
+            runner=runner,
+            pandoc_version="3.13",
+        ),
     )
 
     assert events == ["read", "validate", "pandoc", "open", "apply_sections", "verify", "save"]
@@ -154,6 +161,8 @@ def test_pipeline_calls_stages_in_fixed_order(
     assert result.command[0] == "pandoc"
     assert result.command[result.command.index("--filter") + 1] == "autooffice-pandoc-filter"
     assert "--metadata=captions=true" in result.command
+    assert result.manifest == tmp_path / "build.json"
+    assert result.manifest.is_file()
 
 
 def test_pipeline_stops_before_package_on_pandoc_failure(
