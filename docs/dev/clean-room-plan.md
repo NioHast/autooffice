@@ -114,7 +114,7 @@ Acceptance: korpus 11 dokumen dengan snapshot; harness mendeteksi perbedaan; tri
 | 2.2 | TOC di marker + `toc-title` | `filter/toc.py` |
 | 2.3 | daftar tabel/gambar: `TC` + `TOC \c` | `filter/lists.py` |
 | 2.4 | nomor persamaan + tab kanan | `filter/equations.py` |
-| 2.5 | terms: italic, marker, review | `filter/terms.py` |
+| 2.5 | terms: italic (`ForeignTerm`) | `filter/terms.py` |
 
 ## 7. Wave 3 — Integrasi (2 lane)
 
@@ -193,20 +193,36 @@ Langkah baru: `reference-check`. Langkah lama yang dihapus saat cutover: kontrak
 
 ## 16. Fitur terms
 
+Mekanisme: AST Span (bukan Markdown asterisk, bukan XML). Style yang dipakai hanya `ForeignTerm` untuk italic.
+
 ```text
-Mekanisme: AST Span (bukan Markdown asterisk, bukan XML)
-Style: ForeignTerm dan TermReview (nama Inggris; ganti IstilahAsing/IstilahReview)
-  - ForeignTerm  -> italic
-  - TermReview   -> highlight untuk istilah baru
-Glosarium: kunci `glossary:` di front matter document.md menunjuk `terms.yaml`
-Verifikasi: Python (bukan filter), laporan ke build.json
-Marker: BELUM DIPUTUSKAN, tiga opsi:
-  A. tetap {{?…?}}
-  B. [istilah]{.review} (Pandoc span, rekomendasi)
-  C. hapus marker, hanya glosarium
+ForeignTerm -> italic
 ```
 
-Catatan: rename style berarti `reference.docx` (build.py), filter, docs, dan test ikut berubah; tampilan tidak berubah.
+Glosarium: kunci `glossary: terms.txt` di front matter `document.md`.
+
+Format `terms.txt`:
+
+```text
+# komentar (baris diawali #)
+machine learning
+time-to-event
+remaining useful life
+```
+
+Satu istilah per baris, UTF-8, baris kosong diabaikan, spasi di ujung dipangkas, spasi ganda di tengah dirapikan, duplikat (casefold) = error saat build.
+
+Alasan: isinya hanya daftar istilah, tidak ada metadata, jadi YAML tidak memberi nilai tambah dan justru menambah escaping.
+
+Loader ±30 baris, dengan test parsing untuk komentar, baris kosong, duplikat, dan spasi berlebih.
+
+Marker: tidak ada marker; tidak ada `TermReview`. Verifikasi tetap di Python (bukan filter): istilah yang muncul di dokumen tapi tidak ada di `terms.txt` dilaporkan ke `build.json` warnings. Verifikasi tidak mengubah teks.
+
+Deteksi hanya berdasarkan kandidat yang sudah ada di glosarium/daftar istilah. Konsekuensi: tidak ada cara menandai istilah baru saat menulis.
+
+Catatan: pemakaian nama Inggris `ForeignTerm` berarti `reference.docx` (build.py), filter, docs, dan test ikut berubah; tampilan tidak berubah.
+
+Perkiraan: filter 150–200 LOC; test 250 LOC.
 
 ## 17. Pertanyaan terbuka
 
