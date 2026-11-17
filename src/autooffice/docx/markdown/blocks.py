@@ -16,13 +16,12 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
 from ..errors import DocgenError
 from .fences import inline_code_text
+from .parser import MARKDOWN
 
-_MARKDOWN = MarkdownIt("commonmark").enable("table")
 YAML_DELIMITER_RE = re.compile(r"^(---|\.\.\.)\s*$")
 CHECKBOX_RE = re.compile(r"^\[[ xX]\][ \t]+")
 _FOOTNOTE_DEFINITION_RE = re.compile(r"^\[\^[^\]]+\]:")
@@ -173,7 +172,7 @@ def parse_markdown_blocks(text: str, path: str | Path) -> list[MarkdownBlock]:
     start_line = _front_matter_end(lines)
     body = "\n".join(lines[start_line:])
     body_lines = body.splitlines()
-    tokens = _MARKDOWN.parse(body)
+    tokens = MARKDOWN.parse(body)
     blocks: list[MarkdownBlock] = []
     heading_stack: list[tuple[int, str]] = []
     containers: list[str] = []

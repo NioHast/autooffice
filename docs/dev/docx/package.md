@@ -40,12 +40,14 @@ global yang berlaku untuk semua modul DOCX. Kontrak lengkap ada di
 | --- | --- | --- |
 | `word/document.xml` | sebagian besar stage | Isi, paragraf, tabel, field, bookmark. |
 | `word/styles.xml` | `style_reference`, `terms`, `toc` | Definisi style. |
+| `word/footnotes.xml` | `terms` | Catatan kaki, teks istilah, dan run `IstilahAsing`. |
 | `word/numbering.xml` | `numbering` | Definisi daftar. |
 | `word/header*.xml`, `word/footer*.xml` | `page_numbers` | Field nomor halaman. |
 | `word/_rels/document.xml.rels` | `page_numbers` | Relationship header/footer. |
 | `[Content_Types].xml` | `page_numbers` | Content type part baru. |
 
-Part lain tidak boleh berubah. Matriks lengkap ada di
+Part di luar tabel ini tidak boleh diubah oleh stage DOCX; part target setiap
+stage tercantum pada kolom `mutates` kontrak stage. Matriks lengkap ada di
 [contracts/docx.md](../../contracts/docx.md).
 
 ## Idempotensi package

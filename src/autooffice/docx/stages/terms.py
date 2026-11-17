@@ -1,9 +1,19 @@
 """Stage ``terms``: italic istilah format dan gate glosarium opsional.
 
 Stage selalu aktif bila direktori format memiliki ``terms.yaml``. Pada mode
-default, stage hanya menerapkan istilah dari berkas itu ke paragraf body tanpa
-menulis review file dan tanpa memverifikasi glosarium. Dengan ``--terms``,
-stage menjalankan alur glosarium lengkap: check, apply, verify, dan review.
+default, stage hanya menerapkan istilah dari berkas itu ke paragraf prosa body
+dan catatan kaki tanpa menulis review file dan tanpa memverifikasi glosarium.
+Dengan ``--terms``, stage menjalankan alur glosarium lengkap: check, apply,
+verify, dan review.
+
+Pada mode ``--terms``, marker ``{{?…?}}`` dihapus dari semua paragraf
+non-kode, termasuk heading, caption, sel tabel, dan catatan kaki. Style
+``IstilahReview`` hanya dipasang pada paragraf prosa; paragraf non-prosa
+menyimpan isi marker sebagai teks biasa dan isinya tetap masuk daftar review.
+Mode default tidak memproses marker (``handle_markers=False``) dan
+mempertahankannya apa adanya. Catatan kaki diproses di part
+``word/footnotes.xml`` dengan aturan kode yang sama seperti body pada kedua
+mode.
 """
 
 import time
@@ -106,7 +116,7 @@ class TermsStage(BaseStage):
     name = StageName.TERMS
     order = 120
     requires = canonical_prefix(StageName.TERMS)
-    mutates = frozenset({"word/document.xml", "word/styles.xml"})
+    mutates = frozenset({"word/document.xml", "word/styles.xml", "word/footnotes.xml"})
 
     def enabled(self, ctx: object) -> bool:
         options = getattr(ctx, "options", None)
@@ -117,10 +127,11 @@ class TermsStage(BaseStage):
     def run(self, ctx: object) -> StageResult:
         """Terapkan istilah format atau jalankan gate glosarium.
 
-        Mode default hanya menerapkan ``terms.yaml`` format dan tidak menulis
-        review file. Mode ``--terms`` mempertahankan perilaku glosarium:
-        terapkan, verifikasi, dan tulis daftar review. Melempar ``TermsError``
-        bila package belum tersedia atau verifikasi menemukan pelanggaran.
+        Mode default hanya menerapkan ``terms.yaml`` format ke prosa body dan
+        catatan kaki dan tidak menulis review file. Mode ``--terms``
+        mempertahankan perilaku glosarium: terapkan, verifikasi, dan tulis
+        daftar review. Melempar ``TermsError`` bila package belum tersedia
+        atau verifikasi menemukan pelanggaran.
         """
 
         started = time.monotonic()
@@ -174,6 +185,7 @@ class TermsStage(BaseStage):
                     "mode": "format",
                     "format_terms": len(format_glossary),
                     "skipped_non_body": report.skipped_non_body,
+                    "markers_removed_non_body": report.markers_removed_non_body,
                 },
                 warnings=report.warnings,
             )
@@ -222,6 +234,7 @@ class TermsStage(BaseStage):
                 "violations": 0,
                 "skipped_bibliography": report.skipped_bibliography,
                 "skipped_non_body": report.skipped_non_body,
+                "markers_removed_non_body": report.markers_removed_non_body,
                 "glossary_entries": len(glossary),
                 "format_terms": len(merged_format_terms) if merged_format_terms is not None else 0,
                 "mode": "glossary",

@@ -903,9 +903,59 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `docs/dev/learn/00-start-here.md`, `docs/dev/packaging.md`
   - `docs/dev/performance.md`, `docs/dev/pipeline/stages.md`
 
+## 2026-11-17 - Lane terms: marker non-body, footnote, dan masking kode
+
+- Masalah: marker `{{?…?}}` di heading, caption, dan sel tabel tidak dihapus
+  walau sudah masuk review; footnote di `word/footnotes.xml` tidak diproses
+  apply/verify; masking inline code dan HTML `<pre>`/`<code>` melewati batas
+  blok sehingga tabel/gambar nyata tidak divalidasi dan raw `sectPr` masuk
+  `<pre>`. Parser Markdown untuk fences tidak mengaktifkan tabel sehingga code
+  span menelan tabel tanpa baris kosong. Metrik `skipped_non_body` hilang,
+  label footnote memakai nomor paragraf, dan verify melewati semua paragraf
+  non-prosa seragam italic.
+- Resolusi:
+  - Marker dihapus di semua paragraf non-kode, termasuk heading, caption,
+    sel tabel, dan footnote; `IstilahReview` hanya dipasang pada prosa.
+  - Apply/verify memproses `word/footnotes.xml`; `TermsStage.mutates`,
+    `_RAW_STAGE_SPECS`, dan `_KNOWN_PARTS` mencantumkan part itu.
+  - `markdown/parser.py` menyatukan parser `commonmark + table` untuk fences
+    dan blocks; code span dibatasi blok inline/baris kosong, `<code>` berhenti
+    di batas blok, `<pre>` boleh sampai EOF.
+  - `skipped_non_body` dan `markers_removed_non_body` dipertahankan;
+    `ReviewItem` memakai label `Catatan kaki <w:id>`.
+  - Pengecualian uniform italic dipersempit ke style caption
+    (`names.is_caption_style`); `IstilahAsing`/`IstilahReview` tetap
+    dilaporkan di caption seragam italic.
+  - Dokumen terms, pipeline stages, package part, dan audit register
+    diselaraskan.
+- Efek samping: verifikasi menolak marker sisa dan styling istilah di
+  paragraf non-prosa; caption dengan `captions.*.font.italic: true` tetap
+  lolos selama seragam italic dan tanpa style istilah.
+- Verifikasi: `uv run pytest -q` 3.990 passed, 2 skipped, 8 deselected;
+  `uv run python tools/quality/gate.py` exit 0, coverage 91,22%; build tiga
+  contoh dua kali menghasilkan sha256 dan halaman tetap (thesis 21, proposal
+  9, assignment 8); `git diff main --check` bersih.
+- Catatan: `stages/plantuml.py` masih memakai instance `MarkdownIt` sendiri;
+  penyatuan parser itu di luar lane terms.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/dev/audit-register.md`,
+    `docs/dev/docx/package.md`, `docs/dev/docx/terms.md`,
+    `docs/dev/learn/03-pipeline-stages.md`,
+    `docs/dev/pipeline/stages.md`
+  - `src/autooffice/docx/markdown/blocks.py`,
+    `src/autooffice/docx/markdown/fences.py`,
+    `src/autooffice/docx/markdown/parser.py`
+  - `src/autooffice/docx/pipeline.py`, `src/autooffice/docx/stages/terms.py`,
+    `src/autooffice/docx/stages/validate.py`
+  - `src/autooffice/docx/terms/apply.py`, `src/autooffice/docx/terms/model.py`,
+    `src/autooffice/docx/terms/verify.py`
+  - `tests/docx/test_document.py`, `tests/docx/test_front_matter.py`,
+    `tests/docx/test_pipeline.py`, `tests/docx/test_stages_terms.py`,
+    `tests/docx/test_validate_captions.py`
+
 ## 2026-11-17 - Perbaikan prefix caption, front matter, dan gambar sel tabel
 
-- Fase/lane: lane `fix/caption-prefix`, branch `fix/caption-prefix`; setelah merge `main` `1801fce`.
+- Fase/lane: lane `fix/caption-prefix`, branch `fix/caption-prefix`; setelah merge `main` `0d95bc4`.
 - Masalah:
   - Prefix caption lama meninggalkan label atau nomor ganda saat label/separator berubah, mis. `Tabel:1.1 1.1 Data`.
   - Aturan batas dan tanda baca ditulis terpisah di tiga regex sehingga tanda baca tanpa spasi (`Tabel 1.1:Data`, `Tabel 1.1.Data`) lolos dan mengulang nomor.
@@ -919,11 +969,10 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - Fail-loud memakai keanggotaan front matter, bukan `current_chapter`; seluruh caption body diperiksa, termasuk dokumen tanpa Heading 1.
   - `front_matter_elements` membatasi caption ke elemen setelah Heading 1 bab body pertama; tanpa heading body seluruh dokumen tetap body.
   - `iter_image_paragraphs` dan `check_text` melewati gambar di sel tabel; indeks marker tabel memakai basis absolut yang sama dengan `format_tables`.
-  - Merge `main` `1801fce` tanpa konflik; perbaikan output atomic, urutan/indeks daftar, dan validasi config tetap utuh.
+  - Merge `main` `0d95bc4` menyatukan perbaikan terms (masking bersama, footnote, caption italic) dengan perbaikan output atomic, urutan/indeks daftar, dan validasi config.
 - Efek samping:
   - Dokumen dengan prefix caption `Table`/`Figure` tanpa label spec kini gagal build; label harus dikonfigurasi eksplisit.
   - Tabel dan gambar front matter tidak lagi mendapat caption atau validasi caption otomatis.
-  - `main` bergerak ke `0d95bc4` selama pekerjaan ini; branch masih di atas `1801fce` dan belum merge ulang.
 - Catatan/verifikasi:
   - `uv run pytest -q`: 4094 passed, 10 deselected.
   - `uv run python tools/quality/gate.py`: exit 0.

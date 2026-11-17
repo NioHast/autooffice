@@ -43,7 +43,9 @@ from ..package.xml import is_on, iter_paragraphs, qn
 from .glossary import Glossary, GlossaryEntry, TermsError
 
 W_BASEDON = W + "basedOn"
+W_FOOTNOTE = qn("w:footnote")
 W_I = W + "i"
+W_ID = qn("w:id")
 W_LANG = W + "lang"
 W_STYLE = W + "style"
 W_STYLE_ID = W + "styleId"
@@ -64,6 +66,7 @@ _WORD_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 FOREIGN_TERM_STYLE = STYLE_FOREIGN_TERM
 REVIEW_TERM_STYLE = STYLE_REVIEW_TERM
 BIBLIOGRAPHY_STYLE = STYLE_BIBLIOGRAPHY
+FOOTNOTES_PART = "word/footnotes.xml"
 BARRIER = "\ufffc"
 MARKER_PREFIX = "{{?"
 MARKER_SUFFIX = "?}}"
@@ -311,11 +314,47 @@ class ParagraphModel:
     code_texts: dict[int, str] = field(default_factory=dict)
 
 
-def _relation_index(package: object) -> dict[str, object]:
+@dataclass(frozen=True)
+class ParagraphEntry:
+    """Satu paragraf target beserta posisi dan statusnya di package."""
+
+    part: str
+    number: int
+    paragraph: etree._Element
+    relations: Mapping[str, object]
+    skipped: bool
+    code: bool
+    non_body: bool
+
+    @property
+    def label(self) -> str:
+        if self.part == DOCUMENT_PART:
+            return f"Paragraf {self.number}"
+        footnote_id = _footnote_id(self.paragraph)
+        if footnote_id is None:
+            return f"Catatan kaki {self.number}"
+        return f"Catatan kaki {footnote_id}"
+
+
+def _footnote_id(paragraph: etree._Element) -> str | None:
+    """Nilai ``w:id`` milik elemen ``w:footnote`` induk paragraf."""
+
+    parent = paragraph.getparent()
+    while parent is not None:
+        if parent.tag == W_FOOTNOTE:
+            return cast("str | None", parent.get(W_ID))
+        parent = parent.getparent()
+    return None
+
+
+def _relation_index(
+    package: object,
+    part: str = DOCUMENT_PART,
+) -> dict[str, object]:
     relationships = getattr(package, "relationships", None)
     if not callable(relationships):
         return {}
-    return {relationship.rel_id: relationship for relationship in relationships(DOCUMENT_PART)}
+    return {relationship.rel_id: relationship for relationship in relationships(part)}
 
 
 def _is_external_hyperlink(
@@ -529,41 +568,58 @@ def _is_non_body_paragraph(paragraph: etree._Element, style_id: str | None) -> b
     return _is_table_cell(paragraph)
 
 
+def _target_parts(package: object) -> tuple[str, ...]:
+    """Part yang memuat paragraf istilah: body dan catatan kaki."""
+
+    parts = [DOCUMENT_PART]
+    has_part = getattr(package, "has_part", None)
+    if callable(has_part) and has_part(FOOTNOTES_PART):
+        parts.append(FOOTNOTES_PART)
+    return tuple(parts)
+
+
 def _iter_all_paragraphs(
     package: object,
     *,
     detect_styles: Sequence[str] | None = None,
-) -> Iterator[tuple[etree._Element, dict[str, object], bool, bool, bool]]:
-    """Iterasi semua paragraf body beserta status bibliography, kode, dan non-body.
+) -> Iterator[ParagraphEntry]:
+    """Iterasi paragraf body dan catatan kaki beserta statusnya.
 
-    Pemanggil tetap menerima paragraf kode agar nomor paragraf yang dipakai
-    pesan error menunjuk posisi asli di dokumen.
+    Setiap part memakai nomor paragraf sendiri. Pemanggil tetap menerima
+    paragraf kode agar nomor paragraf yang dipakai pesan error menunjuk posisi
+    asli di part tersebut.
     """
 
-    root = package.xml(DOCUMENT_PART)  # type: ignore[attr-defined]
-    relations = _relation_index(package)
-    for paragraph in iter_paragraphs(root):
-        style_id = paragraphs.paragraph_style_id(paragraph)
-        skipped = style_id == BIBLIOGRAPHY_STYLE
-        code = is_code_paragraph(paragraph, detect_styles)
-        non_body = _is_non_body_paragraph(paragraph, style_id)
-        yield paragraph, relations, skipped, code, non_body
+    for part in _target_parts(package):
+        root = package.xml(part)  # type: ignore[attr-defined]
+        relations = _relation_index(package, part)
+        for number, paragraph in enumerate(iter_paragraphs(root), start=1):
+            style_id = paragraphs.paragraph_style_id(paragraph)
+            skipped = style_id == BIBLIOGRAPHY_STYLE
+            code = is_code_paragraph(paragraph, detect_styles)
+            non_body = _is_non_body_paragraph(paragraph, style_id)
+            yield ParagraphEntry(
+                part=part,
+                number=number,
+                paragraph=paragraph,
+                relations=relations,
+                skipped=skipped,
+                code=code,
+                non_body=non_body,
+            )
 
 
 def iter_document_paragraphs(
     package: object,
     *,
     detect_styles: Sequence[str] | None = None,
-) -> Iterator[tuple[etree._Element, dict[str, object]]]:
-    """Paragraf body yang dapat diproses; kode dan non-body dilewati."""
+) -> Iterator[tuple[etree._Element, Mapping[str, object]]]:
+    """Paragraf prosa yang dapat diproses; kode dan non-body dilewati."""
 
-    for paragraph, relations, skipped, code, non_body in _iter_all_paragraphs(
-        package,
-        detect_styles=detect_styles,
-    ):
-        if skipped or code or non_body:
+    for entry in _iter_all_paragraphs(package, detect_styles=detect_styles):
+        if entry.skipped or entry.code or entry.non_body:
             continue
-        yield paragraph, relations
+        yield entry.paragraph, entry.relations
 
 
 # ---------------------------------------------------------------------------
@@ -726,7 +782,7 @@ def direct_en_us(run: etree._Element) -> bool:
 @dataclass(frozen=True)
 class ReviewItem:
     text: str
-    paragraph: int
+    paragraph: str
 
 
 def styled_spans(model: ParagraphModel, style: str) -> list[str]:
@@ -760,21 +816,22 @@ def list_review_items(
     """Daftar istilah review yang belum diputuskan di luar paragraf kode."""
 
     items: list[ReviewItem] = []
-    for number, (paragraph, relations, skipped, code, non_body) in enumerate(
-        _iter_all_paragraphs(package, detect_styles=detect_styles),
-        start=1,
-    ):
-        if skipped or code or non_body:
+    for entry in _iter_all_paragraphs(package, detect_styles=detect_styles):
+        if entry.skipped or entry.code:
             continue
-        model = build_paragraph_model(paragraph, relations, detect_styles=detect_styles)
+        model = build_paragraph_model(
+            entry.paragraph,
+            entry.relations,
+            detect_styles=detect_styles,
+        )
         if not model.text and not model.ignored_texts:
             continue
         for span in styled_spans(model, REVIEW_TERM_STYLE):
-            items.append(ReviewItem(span, number))
+            items.append(ReviewItem(span, entry.label))
         for marker in iter_markers(model.text):
-            items.append(ReviewItem(marker_review_text(model, marker), number))
+            items.append(ReviewItem(marker_review_text(model, marker), entry.label))
         for marker in iter_ignored_markers(model):
-            items.append(ReviewItem(marker.content.strip(), number))
+            items.append(ReviewItem(marker.content.strip(), entry.label))
     return tuple(items)
 
 

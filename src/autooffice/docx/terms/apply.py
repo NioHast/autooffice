@@ -13,7 +13,6 @@ from pathlib import Path
 
 from lxml import etree
 
-from ..package import DOCUMENT_PART
 from ..package.names import W_RPR, W_RSTYLE, W_T, W_VAL, W
 from ..package.runs import build_run, copy_rpr
 from ..package.styles import StyleError, ensure_character_style
@@ -281,6 +280,7 @@ class TermsReport:
     review_path: Path | None = None
     changed: bool = False
     skipped_non_body: int = 0
+    markers_removed_non_body: int = 0
 
 
 def apply_terms(
@@ -294,11 +294,14 @@ def apply_terms(
 ) -> TermsReport:
     """Terapkan ``IstilahAsing``/``IstilahReview`` ke package target.
 
-    Heading, caption, sampul, TOC, sel tabel, paragraf kode, run kode, URL,
-    sitasi dalam kurung, singkatan dalam kurung, dan penanda ``{{?…?}}`` tidak
-    diubah. ``handle_markers=False`` mempertahankan penanda apa adanya dan
-    tidak menulis daftar review; ``always_ensure_styles=False`` menambahkan
-    style hanya bila ada istilah yang benar-benar diterapkan.
+    Istilah glosarium hanya diterapkan pada paragraf prosa body dan catatan
+    kaki. Heading, caption, sampul, TOC, dan sel tabel tetap bebas dari style
+    istilah. Penanda ``{{?…?}}`` dihapus dari semua paragraf non-kode dan
+    non-bibliografi, termasuk heading, caption, tabel, serta catatan kaki;
+    isinya masuk daftar review, dan hanya paragraf prosa yang diberi style
+    ``IstilahReview``. ``handle_markers=False`` mempertahankan penanda apa
+    adanya dan tidak menulis daftar review; ``always_ensure_styles=False``
+    menambahkan style hanya bila ada istilah yang benar-benar diterapkan.
     """
 
     styles_changed = ensure_styles(package) if always_ensure_styles else False
@@ -307,23 +310,24 @@ def apply_terms(
     applied = 0
     skipped_bibliography = 0
     skipped_non_body = 0
-    document_changed = False
+    markers_removed_non_body = 0
+    changed_parts: set[str] = set()
 
-    for number, (paragraph, relations, skipped, code, non_body) in enumerate(
-        _iter_all_paragraphs(package, detect_styles=detect_styles),
-        start=1,
-    ):
-        if skipped:
+    for entry in _iter_all_paragraphs(package, detect_styles=detect_styles):
+        if entry.skipped:
             skipped_bibliography += 1
             continue
-        if code:
+        if entry.code:
             continue
-        if non_body:
-            skipped_non_body += 1
-            continue
-        model = build_paragraph_model(paragraph, relations, detect_styles=detect_styles)
+        model = build_paragraph_model(
+            entry.paragraph,
+            entry.relations,
+            detect_styles=detect_styles,
+        )
         if not model.text and not model.ignored_texts:
             continue
+        if entry.non_body:
+            skipped_non_body += 1
 
         delete_ranges: list[tuple[int, int]] = []
         review_ranges: list[tuple[int, int]] = []
@@ -333,14 +337,17 @@ def apply_terms(
             for marker in iter_ignored_markers(model):
                 review_terms.append(marker.content)
                 warnings.append(
-                    f"Paragraf {number}: penanda {marker.raw} berada di "
+                    f"{entry.label}: penanda {marker.raw} berada di "
                     "field/hyperlink eksternal dan tidak diubah."
                 )
 
             for marker in iter_markers(model.text):
                 delete_ranges.append((marker.start, marker.content_start))
                 delete_ranges.append((marker.content_end, marker.end))
-                review_ranges.append((marker.content_start, marker.content_end))
+                if entry.non_body:
+                    markers_removed_non_body += 1
+                else:
+                    review_ranges.append((marker.content_start, marker.content_end))
                 review_terms.append(marker_review_text(model, marker))
 
         actions = [DEFAULT_ACTION] * len(model.text)
@@ -353,34 +360,35 @@ def apply_terms(
             for position in range(start, end):
                 actions[position] = CharAction(delete=True)
 
-        for match in match_prose_terms(model.text, glossary):
-            if not match.entry.italic:
-                continue
-            if any(
-                _ranges_overlap(match.start, match.end, start, end)
-                for start, end in review_ranges + delete_ranges
-            ):
-                continue
-            if any(
-                char is not None and direct_style_id(char.run) == REVIEW_TERM_STYLE
-                for char in model.chars[match.start : match.end]
-            ):
-                continue
-            if _range_already_handled(model, match.start, match.end):
-                continue
-            for position in range(match.start, match.end):
-                actions[position] = CharAction(style=FOREIGN_TERM_STYLE)
-            applied += 1
+        if not entry.non_body:
+            for match in match_prose_terms(model.text, glossary):
+                if not match.entry.italic:
+                    continue
+                if any(
+                    _ranges_overlap(match.start, match.end, start, end)
+                    for start, end in review_ranges + delete_ranges
+                ):
+                    continue
+                if any(
+                    char is not None and direct_style_id(char.run) == REVIEW_TERM_STYLE
+                    for char in model.chars[match.start : match.end]
+                ):
+                    continue
+                if _range_already_handled(model, match.start, match.end):
+                    continue
+                for position in range(match.start, match.end):
+                    actions[position] = CharAction(style=FOREIGN_TERM_STYLE)
+                applied += 1
 
         if transform_runs(model, actions):
-            document_changed = True
+            changed_parts.add(entry.part)
 
     if not always_ensure_styles and (applied or review_terms):
         styles_changed = ensure_styles(package, include_review=bool(review_terms))
 
-    if document_changed:
-        root = package.xml(DOCUMENT_PART)  # type: ignore[attr-defined]
-        package.set_xml(DOCUMENT_PART, root)  # type: ignore[attr-defined]
+    for part in changed_parts:
+        root = package.xml(part)  # type: ignore[attr-defined]
+        package.set_xml(part, root)  # type: ignore[attr-defined]
 
     written: Path | None = None
     reviews = tuple(unique_terms(review_terms))
@@ -393,8 +401,9 @@ def apply_terms(
         warnings=tuple(warnings),
         reviews=reviews,
         review_path=written,
-        changed=bool(styles_changed or document_changed),
+        changed=bool(styles_changed or changed_parts),
         skipped_non_body=skipped_non_body,
+        markers_removed_non_body=markers_removed_non_body,
     )
 
 

@@ -30,8 +30,6 @@ from ..pipeline import BaseStage, StageName, StageResult
 CAPTION_LINE_RE = re.compile(r"^\s*:\s+\S")
 IMAGE_START_RE = re.compile(r"(?<!\\)!\[(?P<alt>[^\]]*)\]")
 DELIMITER_CELL_RE = re.compile(r"^:?-{3,}:?$")
-HTML_CODE_RE = re.compile(r"<code\b[^>]*>.*?</code>", re.IGNORECASE)
-HTML_BLOCK_OPEN_RE = re.compile(r"<(pre|code)\b[^>]*>", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -45,62 +43,6 @@ class CaptionIssue:
 
     def render(self) -> str:
         return f"{self.path}:{self.line}: {self.kind} {self.message}"
-
-
-def _mask_html_code(line: str) -> str:
-    """Ganti ``<code>`` sebaris dengan spasi; code span sudah disamarkan."""
-
-    return HTML_CODE_RE.sub(lambda match: " " * len(match.group(0)), line)
-
-
-def _mask_html_block(
-    lines: list[str],
-    index: int,
-) -> int:
-    """Samarkan blok HTML ``<pre>``/``<code>`` multi-baris.
-
-    Mengembalikan indeks baris terakhir yang disamarkan.
-    """
-
-    opening = HTML_BLOCK_OPEN_RE.search(lines[index])
-    if opening is None:
-        return index
-
-    tag = opening.group(1).lower()
-    closing = f"</{tag}>"
-    current = index
-    lower = lines[current].lower()
-    start = opening.end()
-    end = lower.find(closing, start)
-    if end != -1:
-        prefix = lines[current][: opening.start()]
-        suffix = lines[current][end + len(closing) :]
-        lines[current] = prefix + " " * (end + len(closing) - opening.start()) + suffix
-        return current
-
-    lines[current] = lines[current][: opening.start()] + " " * (
-        len(lines[current]) - opening.start()
-    )
-    current += 1
-    while current < len(lines):
-        lower = lines[current].lower()
-        end = lower.find(closing)
-        if end != -1:
-            lines[current] = " " * (end + len(closing)) + lines[current][end + len(closing) :]
-            return current
-        lines[current] = ""
-        current += 1
-    return len(lines) - 1
-
-
-def _masked_lines(text: str) -> list[str]:
-    """Kembalikan baris dengan code block, code span, dan HTML code disamarkan."""
-
-    masked = [_mask_html_code(line) for line in masked_lines(text)]
-    index = 0
-    while index < len(masked):
-        index = _mask_html_block(masked, index) + 1
-    return masked
 
 
 def _split_row(line: str) -> list[str]:
@@ -227,7 +169,7 @@ def check_text(
     """
 
     resolved = Path(path)
-    masked = _masked_lines(text)
+    masked = masked_lines(text)
     table_rows = _table_row_indexes(masked)
     issues: list[CaptionIssue] = []
 

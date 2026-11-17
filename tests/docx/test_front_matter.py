@@ -196,6 +196,28 @@ def test_fenced_block_keeps_appendix_heading_literal() -> None:
     assert "LAMPIRAN" not in output
 
 
+def test_unclosed_code_span_does_not_keep_section_break_literal() -> None:
+    body = f"Teks `kode\n\n{SECTION_BREAK_MARKER}\n\nTeks `lain` selesai.\n"
+
+    output = _render(body=body)
+
+    assert SECTION_BREAK_MARKER not in output
+    assert "<w:sectPr>" in output
+
+
+def test_html_pre_block_keeps_section_break_and_appendix_literal() -> None:
+    body = f"<pre>\n{SECTION_BREAK_MARKER}\n# Lampiran\n## Berkas\n</pre>\n\n# Pendahuluan\n"
+
+    output = _render(body=body)
+
+    assert output.count(SECTION_BREAK_MARKER) == 1
+    assert "<w:sectPr>" not in output
+    assert "# Lampiran\n" in output
+    assert "## Berkas\n" in output
+    assert "{-}" not in output
+    assert "LAMPIRAN" not in output
+
+
 def test_nested_fence_with_longer_backticks_keeps_content_literal() -> None:
     body = f"````markdown\n```\n{SECTION_BREAK_MARKER}\n# Lampiran\n```\n````\n"
 

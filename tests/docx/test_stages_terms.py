@@ -18,6 +18,12 @@ from autooffice.docx.command import build_docx
 from autooffice.docx.config import load_format
 from autooffice.docx.errors import AssetError
 from autooffice.docx.package import DocumentPackage, InvalidPackageError
+from autooffice.docx.package.captions import (
+    CaptionFontSpec,
+    CaptionKind,
+    CaptionSpec,
+    format_caption_paragraph,
+)
 from autooffice.docx.package.paragraphs import paragraph_text
 from autooffice.docx.package.xml import iter_paragraphs, iter_runs
 from autooffice.docx.pipeline import BuildOptions
@@ -33,6 +39,7 @@ from autooffice.docx.terms import (
     collect_markdown_terms,
     ensure_styles,
     iter_markers,
+    list_review_items,
     load_glossary,
     match_terms,
     merge_glossaries,
@@ -44,6 +51,10 @@ from tests._helpers.pandoc import pandoc_available
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 R_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+FOOTNOTES_PART = "word/footnotes.xml"
+FOOTNOTES_CONTENT_TYPE = (
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"
+)
 MINIMAL_FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "docx" / "minimal"
 PROPOSAL_EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "proposal-single"
 
@@ -103,10 +114,10 @@ def add_style(document, name: str, style_type: WD_STYLE_TYPE):
         return document.styles.add_style(name, style_type)
 
 
-def style_spans(package: DocumentPackage, style_id: str) -> list[str]:
+def part_style_spans(package: DocumentPackage, part: str, style_id: str) -> list[str]:
     spans: list[str] = []
     current: list[str] = []
-    root = package.xml("word/document.xml")
+    root = package.xml(part)
     for paragraph in iter_paragraphs(root):
         for run in iter_runs(paragraph):
             text = "".join(node.text or "" for node in run.findall(f"{W}t"))
@@ -118,6 +129,37 @@ def style_spans(package: DocumentPackage, style_id: str) -> list[str]:
     if current:
         spans.append("".join(current))
     return spans
+
+
+def style_spans(package: DocumentPackage, style_id: str) -> list[str]:
+    return part_style_spans(package, "word/document.xml", style_id)
+
+
+def add_footnotes(
+    package: DocumentPackage,
+    paragraphs: list[str],
+    *,
+    ids: list[int] | None = None,
+) -> None:
+    """Tambahkan part footnote sintetis dengan satu paragraf per isi."""
+
+    footnote_ids = list(range(1, len(paragraphs) + 1)) if ids is None else ids
+    if len(footnote_ids) != len(paragraphs):
+        raise ValueError("ids harus sepanjang paragraphs")
+    entries = "".join(
+        f'<w:footnote w:id="{footnote_id}">'
+        "<w:p>"
+        "<w:r><w:footnoteRef/></w:r>"
+        f'<w:r><w:t xml:space="preserve">{text}</w:t></w:r>'
+        "</w:p></w:footnote>"
+        for footnote_id, text in zip(footnote_ids, paragraphs, strict=True)
+    )
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        f"{entries}</w:footnotes>"
+    )
+    package.set_part(FOOTNOTES_PART, xml.encode("utf-8"), content_type=FOOTNOTES_CONTENT_TYPE)
 
 
 def add_external_hyperlink(paragraph, text: str, url: str) -> None:
@@ -482,6 +524,292 @@ def test_apply_terms_ignores_marker_inside_code_block(tmp_path: Path) -> None:
     assert verify_terms(package, glossary).violations == ()
 
 
+def test_apply_terms_removes_markers_in_non_body_paragraphs(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, []))
+    document = Document()
+    heading_style = add_style(document, "Heading 1", WD_STYLE_TYPE.PARAGRAPH)
+    caption_style = add_style(document, "Caption", WD_STYLE_TYPE.PARAGRAPH)
+    document.add_paragraph("Judul {{?judul baru?}}", style=heading_style)
+    document.add_paragraph("Gambar 1. Diagram {{?alur baru?}}", style=caption_style)
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).text = "Sel {{?sel baru?}}"
+    document.add_paragraph("Teks {{?istilah body?}}.")
+    source = tmp_path / "marker-non-body.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+    review = tmp_path / ".laporan" / "istilah-baru.txt"
+
+    report = apply_terms(package, glossary, review_path=review)
+
+    texts = [
+        paragraph_text(paragraph) for paragraph in iter_paragraphs(package.xml("word/document.xml"))
+    ]
+    assert texts == [
+        "Judul judul baru",
+        "Gambar 1. Diagram alur baru",
+        "Sel sel baru",
+        "Teks istilah body.",
+    ]
+    assert report.reviews == ("judul baru", "alur baru", "sel baru", "istilah body")
+    assert style_spans(package, "IstilahReview") == ["istilah body"]
+    assert review.read_text(encoding="utf-8") == ("judul baru\nalur baru\nsel baru\nistilah body\n")
+    assert verify_terms(package, glossary).violations == ()
+
+
+def test_stage_terms_removes_non_body_markers_and_reviews_them(tmp_path: Path) -> None:
+    glossary_path = write_glossary(tmp_path, [])
+    document = Document()
+    heading_style = add_style(document, "Heading 1", WD_STYLE_TYPE.PARAGRAPH)
+    document.add_paragraph("Judul {{?judul baru?}}", style=heading_style)
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).text = "Sel {{?sel baru?}}"
+    source = tmp_path / "marker-non-body-stage.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+    ctx = context(tmp_path, package, terms=True, body="", glossary=glossary_path)
+
+    result = TermsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["skipped_non_body"] == 2
+    assert result.metrics["markers_removed_non_body"] == 2
+    review = review_path_for(tmp_path / "document.md")
+    assert review.read_text(encoding="utf-8") == "judul baru\nsel baru\n"
+    texts = [
+        paragraph_text(paragraph) for paragraph in iter_paragraphs(package.xml("word/document.xml"))
+    ]
+    assert texts == ["Judul judul baru", "Sel sel baru"]
+    assert style_spans(package, "IstilahReview") == []
+
+
+def test_apply_terms_processes_footnotes(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("deep learning", "yes")]))
+    package = DocumentPackage.load(make_docx(tmp_path, ["Teks body."]))
+    add_footnotes(
+        package,
+        ["Catatan {{?istilah baru?}} deep learning."],
+    )
+    review = tmp_path / ".laporan" / "istilah-baru.txt"
+
+    report = apply_terms(package, glossary, review_path=review)
+
+    footnote_texts = [
+        paragraph_text(paragraph) for paragraph in iter_paragraphs(package.xml(FOOTNOTES_PART))
+    ]
+    assert footnote_texts == ["Catatan istilah baru deep learning."]
+    assert report.reviews == ("istilah baru",)
+    assert part_style_spans(package, FOOTNOTES_PART, "IstilahAsing") == ["deep learning"]
+    assert verify_terms(package, glossary).violations == ()
+
+
+def test_verify_terms_reports_footnote_term_and_marker(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("deep learning", "yes")]))
+    package = DocumentPackage.load(make_docx(tmp_path, ["Teks body."]))
+    add_footnotes(package, ["Catatan deep learning dan {{?belum diputuskan?}}."])
+
+    report = verify_terms(package, glossary)
+
+    assert any("tanpa style IstilahAsing" in violation for violation in report.violations)
+    assert any("masih ada penanda" in violation for violation in report.violations)
+
+
+def test_verify_terms_footnote_label_uses_footnote_id(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("deep learning", "yes")]))
+    package = DocumentPackage.load(make_docx(tmp_path, ["Teks body."]))
+    add_footnotes(package, ["Catatan deep learning."], ids=[7])
+
+    report = verify_terms(package, glossary)
+
+    assert any("Catatan kaki 7" in violation for violation in report.violations)
+    assert not any("Catatan kaki 1" in violation for violation in report.violations)
+
+
+def test_apply_terms_footnote_survives_save_and_reload(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("deep learning", "yes")]))
+    package = DocumentPackage.load(make_docx(tmp_path, ["Teks body."]))
+    add_footnotes(
+        package,
+        ["Catatan {{?istilah baru?}} deep learning."],
+        ids=[7],
+    )
+    review = tmp_path / ".laporan" / "istilah-baru.txt"
+
+    report = apply_terms(package, glossary, review_path=review)
+    saved = tmp_path / "footnote-tersimpan.docx"
+    package.save(saved)
+
+    reloaded = DocumentPackage.load(saved)
+    raw = reloaded.part(FOOTNOTES_PART)
+    assert b"{{?" not in raw
+    assert b"?}}" not in raw
+    footnote = reloaded.xml(FOOTNOTES_PART).find(f"{W}footnote")
+    assert footnote is not None
+    assert footnote.get(f"{W}id") == "7"
+    assert footnote.find(f".//{W}footnoteRef") is not None
+    footnote_texts = [
+        paragraph_text(paragraph) for paragraph in iter_paragraphs(reloaded.xml(FOOTNOTES_PART))
+    ]
+    assert footnote_texts == ["Catatan istilah baru deep learning."]
+    assert part_style_spans(reloaded, FOOTNOTES_PART, "IstilahAsing") == ["deep learning"]
+    assert report.reviews == ("istilah baru",)
+    assert verify_terms(reloaded, glossary).violations == ()
+
+
+def test_verify_terms_allows_uniformly_italic_caption(tmp_path: Path) -> None:
+    glossary_path = write_glossary(tmp_path, [("machine learning", "yes")])
+    document = Document()
+    caption_style = add_style(document, "Caption", WD_STYLE_TYPE.PARAGRAPH)
+    document.add_paragraph("Gambar 1. machine learning", style=caption_style)
+    source = tmp_path / "caption-italic.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+    caption = next(iter_paragraphs(package.xml("word/document.xml")))
+    format_caption_paragraph(
+        caption,
+        CaptionKind.FIGURE,
+        CaptionSpec(label="Gambar", font=CaptionFontSpec(italic=True)),
+    )
+    runs = list(iter_runs(caption))
+    assert runs
+    for run in runs:
+        italic = run.find(f"{W}rPr/{W}i")
+        assert italic is not None
+        assert italic.get(f"{W}val") == "1"
+    ctx = context(tmp_path, package, terms=True, glossary=glossary_path)
+
+    result = TermsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert verify_terms(package, load_glossary(glossary_path)).violations == ()
+
+
+def test_verify_terms_rejects_term_style_in_uniform_italic_caption(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("dataset", "yes")]))
+    document = Document()
+    add_style(document, "Caption", WD_STYLE_TYPE.PARAGRAPH)
+    add_style(document, "IstilahAsing", WD_STYLE_TYPE.CHARACTER)
+    caption = document.add_paragraph("Gambar 1. Dataset", style="Caption")
+    caption.runs[0].style = "IstilahAsing"
+    source = tmp_path / "caption-italic-style.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+    caption_element = next(iter_paragraphs(package.xml("word/document.xml")))
+    format_caption_paragraph(
+        caption_element,
+        CaptionKind.FIGURE,
+        CaptionSpec(label="Gambar", font=CaptionFontSpec(italic=True)),
+    )
+
+    report = verify_terms(package, glossary)
+
+    assert any("IstilahAsing" in violation for violation in report.violations)
+
+
+def test_verify_terms_rejects_uniform_italic_heading(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("machine learning", "yes")]))
+    document = Document()
+    heading_style = add_style(document, "Heading 1", WD_STYLE_TYPE.PARAGRAPH)
+    heading = document.add_paragraph(style=heading_style)
+    heading.add_run("machine learning").italic = True
+    source = tmp_path / "heading-italic.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = verify_terms(package, glossary)
+
+    assert any("italic manual" in violation for violation in report.violations)
+
+
+def test_verify_terms_rejects_uniform_italic_table_cell(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("machine learning", "yes")]))
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).paragraphs[0].add_run("machine learning").italic = True
+    source = tmp_path / "cell-italic.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = verify_terms(package, glossary)
+
+    assert any("italic manual" in violation for violation in report.violations)
+
+
+def test_verify_terms_rejects_mixed_italic_caption(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("machine learning", "yes")]))
+    document = Document()
+    add_style(document, "Caption", WD_STYLE_TYPE.PARAGRAPH)
+    caption = document.add_paragraph(style="Caption")
+    caption.add_run("Gambar 1. ")
+    caption.add_run("machine learning").italic = True
+    source = tmp_path / "caption-mixed-italic.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = verify_terms(package, glossary)
+
+    assert any("italic manual" in violation for violation in report.violations)
+
+
+def test_list_review_items_footnote_uses_label(tmp_path: Path) -> None:
+    package = DocumentPackage.load(make_docx(tmp_path, ["Teks body."]))
+    add_footnotes(package, ["Catatan {{?istilah baru?}}."], ids=[7])
+
+    items = list_review_items(package)
+
+    assert any(item.text == "istilah baru" and item.paragraph == "Catatan kaki 7" for item in items)
+
+
+def test_verify_terms_rejects_styling_outside_prose(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, [("machine learning", "yes")]))
+    document = Document()
+    heading_style = add_style(document, "Heading 1", WD_STYLE_TYPE.PARAGRAPH)
+    caption_style = add_style(document, "Caption", WD_STYLE_TYPE.PARAGRAPH)
+    add_style(document, "IstilahAsing", WD_STYLE_TYPE.CHARACTER)
+
+    heading = document.add_paragraph(style=heading_style)
+    heading.add_run("Analisis ")
+    heading.add_run("machine learning").italic = True
+    caption = document.add_paragraph(style=caption_style)
+    caption.add_run("Gambar 1. ")
+    styled_caption = caption.add_run("Dataset")
+    styled_caption.style = "IstilahAsing"
+    table = document.add_table(rows=1, cols=1)
+    cell_paragraph = table.cell(0, 0).paragraphs[0]
+    cell_paragraph.add_run("Sel ")
+    cell_paragraph.add_run("machine learning").italic = True
+    source = tmp_path / "styling-non-prosa.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = verify_terms(package, glossary)
+
+    assert any(
+        "machine learning" in violation and "italic manual" in violation
+        for violation in report.violations
+    )
+    assert any("IstilahAsing" in violation for violation in report.violations)
+    assert any("non-prosa" in violation for violation in report.violations)
+
+
+def test_apply_terms_counts_markers_removed_outside_prose(tmp_path: Path) -> None:
+    glossary = load_glossary(write_glossary(tmp_path, []))
+    document = Document()
+    heading_style = add_style(document, "Heading 1", WD_STYLE_TYPE.PARAGRAPH)
+    document.add_paragraph("Judul {{?satu?}}", style=heading_style)
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).text = "Sel {{?dua?}}"
+    document.add_paragraph("Teks {{?tiga?}}.")
+    source = tmp_path / "hitung-marker.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = apply_terms(package, glossary)
+
+    assert report.markers_removed_non_body == 2
+    assert report.skipped_non_body == 2
+    assert report.reviews == ("satu", "dua", "tiga")
+
+
 def test_collect_markdown_terms_ignores_fenced_code() -> None:
     body = "Teks dengan {{?istilah luar?}}.\n\n```markdown\n{{?contoh kode?}}\n```\n"
 
@@ -511,6 +839,30 @@ def test_collect_markdown_terms_ignores_marker_inside_inline_code() -> None:
     body = "Contoh `{{?contoh kode?}}` dan {{?istilah luar?}}."
 
     assert collect_markdown_terms(body) == ("istilah luar",)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Contoh `kode\n{{?contoh kode?}}` dan {{?istilah luar?}}.",
+        "<pre>\n{{?contoh kode?}}\n</pre>\n\n{{?istilah luar?}}\n",
+        "<code>{{?contoh kode?}}</code> dan {{?istilah luar?}}\n",
+    ],
+)
+def test_collect_markdown_terms_ignores_multiline_and_html_code(body: str) -> None:
+    assert collect_markdown_terms(body) == ("istilah luar",)
+
+
+def test_collect_markdown_terms_does_not_cross_block_boundary() -> None:
+    body = "Teks `kode\n# Judul\n{{?istilah luar?}}` selesai.\n"
+
+    assert collect_markdown_terms(body) == ("istilah luar",)
+
+
+def test_collect_markdown_terms_sees_marker_in_table_after_code_span() -> None:
+    body = "Teks `kode\n| A | B |\n| --- | --- |\n| {{?sel tabel?}} | 2 |\n` selesai.\n"
+
+    assert collect_markdown_terms(body) == ("sel tabel",)
 
 
 def test_collect_markdown_terms_accepts_inline_code_inside_marker() -> None:
@@ -952,6 +1304,88 @@ def test_stage_terms_marker_with_inline_code_end_to_end(
             for text, style in texts
             if text == inline_text
         )
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not pandoc_available(),
+    reason="Pandoc diperlukan untuk build end-to-end",
+)
+def test_stage_terms_removes_markers_in_pandoc_table_and_caption(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    shutil.copytree(MINIMAL_FIXTURE, project)
+    document = project / "document.md"
+    document.write_text(
+        document.read_text(encoding="utf-8").replace(
+            "Isi pembahasan dengan `inline code`.",
+            "Isi pembahasan.\n\n"
+            ": Tabel {{?judul tabel?}}\n\n"
+            "| A | B |\n"
+            "| --- | --- |\n"
+            "| Sel {{?sel tabel?}} | 2 |\n",
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    result = build_docx(document, out=tmp_path / "out", terms=True)
+
+    package = DocumentPackage.load(result.docx)
+    texts = [
+        paragraph_text(paragraph) for paragraph in iter_paragraphs(package.xml("word/document.xml"))
+    ]
+    assert not any("{{?" in text for text in texts)
+    assert any(text.endswith("judul tabel") for text in texts)
+    assert any("Sel sel tabel" in text for text in texts)
+    assert result.terms is not None
+    review = result.terms.read_text(encoding="utf-8")
+    assert "judul tabel" in review
+    assert "sel tabel" in review
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not pandoc_available(),
+    reason="Pandoc diperlukan untuk build end-to-end",
+)
+def test_stage_terms_processes_pandoc_footnotes(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    shutil.copytree(MINIMAL_FIXTURE, project)
+    document = project / "document.md"
+    document.write_text(
+        document.read_text(encoding="utf-8").replace(
+            "Isi penutup.",
+            "Isi penutup.[^catatan]\n\n[^catatan]: Catatan {{?istilah baru?}} deep learning.",
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    result = build_docx(document, out=tmp_path / "out", terms=True)
+
+    package = DocumentPackage.load(result.docx)
+    assert package.has_part(FOOTNOTES_PART)
+    document_root = package.xml("word/document.xml")
+    reference = document_root.find(f".//{W}footnoteReference")
+    assert reference is not None
+    reference_id = reference.get(f"{W}id")
+    assert reference_id is not None
+    footnotes_root = package.xml(FOOTNOTES_PART)
+    content_footnotes = [
+        footnote
+        for footnote in footnotes_root.findall(f"{W}footnote")
+        if footnote.find(f".//{W}footnoteRef") is not None
+    ]
+    assert len(content_footnotes) == 1
+    assert content_footnotes[0].get(f"{W}id") == reference_id
+    footnote_texts = [paragraph_text(paragraph) for paragraph in iter_paragraphs(footnotes_root)]
+    assert any("Catatan istilah baru deep learning." in text for text in footnote_texts)
+    raw_footnotes = package.part(FOOTNOTES_PART)
+    assert b"{{?" not in raw_footnotes
+    assert b"?}}" not in raw_footnotes
+    assert part_style_spans(package, FOOTNOTES_PART, "IstilahAsing") == ["deep learning"]
+    assert result.terms is not None
+    assert "istilah baru" in result.terms.read_text(encoding="utf-8")
 
 
 @pytest.mark.integration
