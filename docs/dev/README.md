@@ -82,6 +82,11 @@ Kontrak internal lama sudah dihapus. Acuan aktif berada di
 | [lanes/e05-tabel-header-only.md](lanes/e05-tabel-header-only.md) | Kontrak E-05: tabel header-only dengan caption bawah harus diterima validator. |
 | [lanes/b11-mutation-gaps.md](lanes/b11-mutation-gaps.md) | Kontrak B-11: tiga mutasi tabel dan caption harus tertangkap test. |
 | [lanes/gate-wiring.md](lanes/gate-wiring.md) | Kontrak F06 + F12: satu pemilik wiring gate dan metadata stage. |
+| [lanes/1.1-filter-skeleton.md](lanes/1.1-filter-skeleton.md) | Kontrak 1.1: entry point filter JSON, registry, dan skeleton deterministik. |
+| [lanes/1.2-package-layer.md](lanes/1.2-package-layer.md) | Kontrak 1.2: package pass DOCX, sectPr, footer, field, footnote, dan simpan atomik. |
+| [lanes/1.3-cli-engine.md](lanes/1.3-cli-engine.md) | Kontrak 1.3: CLI `--engine`, `--keep`, `--out`, dan error flag/output. |
+| [lanes/1.4-reference-final.md](lanes/1.4-reference-final.md) | Kontrak 1.4: reference final, rebuild identik, dan deteksi drift. |
+| [lanes/1.5-manifest.md](lanes/1.5-manifest.md) | Kontrak 1.5: manifest `build.json`, skema stabil, dan hash cocok. |
 | [release.md](release.md) | Prosedur rilis: gate, versi, tag, aset arsip, dan restore. |
 | [testing.md](testing.md) | Golden invariant dan cara menjalankan tes. |
 | [performance.md](performance.md) | Tes performa deck besar, marker `slow`, dan batas waktu. |

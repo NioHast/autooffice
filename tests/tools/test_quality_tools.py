@@ -702,6 +702,7 @@ def test_gate_step_order_matches_documented_gate() -> None:
         "python-style",
         "identifiers",
         "source-style",
+        "contracts",
         "lane-contracts",
     )
 
