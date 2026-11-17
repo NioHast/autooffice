@@ -6,7 +6,8 @@ yang memblokir. Semua perintah bersifat lokal: Ruff, mypy, pytest dengan
 coverage, coverage policy berbasis risiko, import contracts, lock check, docs
 checker, test-quality checker, pemeriksa path/package, pemeriksa fitur PDF/COM
 yang dihapus, checker style Python, checker identifier, checker komentar,
-checker kontrak kode (`contracts`), dan checker kontrak kerja
+checker kontrak kode (`contracts`), checker kompleksitas (`complexity`),
+checker kontrak filter (`filter-contract`), dan checker kontrak kerja
 (`lane-contracts`). Tidak ada langkah yang memanggil Google API atau layanan
 eksternal.
 
@@ -115,6 +116,18 @@ def build_steps() -> tuple[Step, ...]:
             "contracts",
             "Checker konsistensi kontrak kode, kasus minimum, cakupan, dan dokumen",
             ("uv", "run", "python", "tools/quality/check_contracts.py"),
+            blocking=True,
+        ),
+        Step(
+            "complexity",
+            "Checker kompleksitas AST: statements, effective lines, branches, depth, dan params",
+            ("uv", "run", "python", "tools/quality/check_complexity.py"),
+            blocking=True,
+        ),
+        Step(
+            "filter-contract",
+            "Checker batas modul filter: stdout, impor proses/jaringan, dan tulis berkas",
+            ("uv", "run", "python", "tools/quality/check_filter_contract.py"),
             blocking=True,
         ),
         Step(

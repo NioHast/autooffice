@@ -5,6 +5,16 @@ offline-nya. Wrapper lama `scripts/check.ps1` sudah dihapus;
 `tools/quality/gate.py` adalah satu-satunya gate, seperti dijelaskan di
 [testing.md](testing.md).
 
+## Daftar Isi
+
+- [Prinsip](#prinsip)
+- [Perintah](#perintah)
+- [Langkah gate](#langkah-gate)
+- [Checker dokumentasi](#checker-dokumentasi)
+- [Checker kualitas test](#checker-kualitas-test)
+- [Gate final](#gate-final)
+- [Rujukan](#rujukan)
+
 ## Prinsip
 
 - Gate dijalankan lokal; tidak ada GitHub Actions dan tidak ada merge yang
@@ -55,6 +65,8 @@ tanpa menjalankannya. Nama langkah yang tidak dikenal ditolak dengan exit 2.
 | `identifiers` | `uv run python tools/quality/check_identifiers.py` | Identifier definisi dan referensi wajib bahasa Inggris. |
 | `source-style` | `uv run python tools/quality/check_source_style.py` | Komentar dan docstring bebas bahasa rencana atau riwayat. |
 | `contracts` | `uv run python tools/quality/check_contracts.py` | Konsistensi kontrak kode: ekspor `CONTRACT`, kasus minimum, cakupan, dan jumlah kasus dokumen. |
+| `complexity` | `uv run python tools/quality/check_complexity.py` | Kompleksitas AST: statements 50/80, effective lines 80, branches 10/12, depth 4, params 5. |
+| `filter-contract` | `uv run python tools/quality/check_filter_contract.py` | Batas modul filter: stdout, impor proses/jaringan, tulis berkas, dan impor paket lama. |
 | `lane-contracts` | `uv run python tools/quality/check_lane_contracts.py` | Struktur kontrak kerja: heading wajib, kasus minimum, path kepemilikan, dan ID register. |
 
 Langkah `coverage-policy` membaca `.coverage` hasil langkah `tests` tanpa
@@ -86,6 +98,17 @@ Langkah `contracts` bersifat blocking dan memeriksa kontrak kode di
 path relatif repo, serta jumlah kasus yang sama dengan
 `docs/dev/lanes/<lane>.md`. Checker mencetak pelanggaran yang menyebut berkas
 dan cara memperbaikinya.
+
+Langkah `complexity` bersifat blocking dan mengukur setiap fungsi serta method
+pada target default `src/autooffice/docx_next/**/*.py`: statements maksimal 50
+dengan plafon keras 80, effective lines 80, branches 10 dengan plafon keras 12,
+depth 4, dan params 5.
+
+Langkah `filter-contract` bersifat blocking dan memeriksa AST
+`src/autooffice/docx_next/filter`: penulisan ke stdout (kecuali `__main__.py`),
+impor proses atau jaringan, penulisan berkas, dan impor paket DOCX lama.
+Selama direktori filter belum ada, checker lulus dengan pesan "belum ada modul
+filter".
 
 Langkah `lane-contracts` membaca indeks `docs/dev/lanes/README.md` dan
 memeriksa kontrak aktif: sembilan heading wajib berurutan, minimal enam baris

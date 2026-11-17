@@ -703,6 +703,8 @@ def test_gate_step_order_matches_documented_gate() -> None:
         "identifiers",
         "source-style",
         "contracts",
+        "complexity",
+        "filter-contract",
         "lane-contracts",
     )
 
