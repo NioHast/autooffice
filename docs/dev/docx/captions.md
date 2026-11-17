@@ -8,7 +8,15 @@ di [contracts/docx.md](../../contracts/docx.md).
 - Alt text gambar menjadi sumber caption.
 - Lebar gambar dibatasi 14 cm.
 - Blok kode menjadi tabel 1x1 dengan border penuh.
-- Caption wajib ada; tabel tanpa caption menggagalkan stage.
+- Caption wajib ada; tabel tanpa caption menggagalkan stage. Ini termasuk
+  tabel header-only (header dan delimiter tanpa baris data); caption
+  `: Judul tabel` di bawah tabel header-only diterima dan dikaitkan ke tabel
+  itu, bukan ke tabel berikutnya. Satu tabel mengklaim paling banyak satu
+  caption (atas dulu, lalu bawah); tabel ber-marker tidak mengklaim caption.
+- Baris caption diawali `: ` dan boleh mengandung `|`. Baris `: x | 1` yang
+  menempel langsung pada tabel adalah baris data; caption bawah yang mengandung
+  `|` harus dipisahkan baris kosong dari tabel. Caption atas berdiri sebagai
+  paragraf sebelum tabel.
 - Front matter sebelum Heading 1 bab body pertama tidak diberi caption dan
   tidak divalidasi caption. Tanpa Heading 1 body, seluruh dokumen diperlakukan
   sebagai body.

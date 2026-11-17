@@ -57,6 +57,165 @@ def test_table_with_caption_above_and_below_accepted(tmp_path):
     assert check_markdown(below) == []
 
 
+def test_header_only_table_with_caption_below_accepted(tmp_path):
+    path = write_markdown(
+        tmp_path,
+        "header_only_bawah.md",
+        "# BAB I\n\n| Nama | Nilai |\n| --- | --- |\n: Data responden\n",
+    )
+
+    assert check_text(path.read_text(encoding="utf-8")) == []
+    assert check_markdown(path) == []
+
+
+def test_header_only_table_without_caption_rejected():
+    issues = check_text("# BAB I\n\n| Nama | Nilai |\n| --- | --- |\n")
+
+    assert len(issues) == 1
+    assert issues[0].kind == "tabel"
+    assert issues[0].line == 3
+    assert "tanpa caption" in issues[0].message
+
+
+@pytest.mark.parametrize("marker", ["<!-- tabel-transparan -->", "<!-- tabel-tanpa-caption -->"])
+def test_header_only_table_after_official_marker_accepted(marker: str) -> None:
+    text = f"# BAB I\n\n{marker}\n\n| A | B |\n| --- | --- |\n"
+
+    assert check_text(text) == []
+
+
+def test_normal_table_with_caption_below_accepted(tmp_path):
+    path = write_markdown(
+        tmp_path,
+        "normal_bawah.md",
+        "# BAB I\n\n| Nama | Nilai |\n| --- | --- |\n| Ahmad | 90 |\n\n: Data responden\n",
+    )
+
+    assert check_text(path.read_text(encoding="utf-8")) == []
+    assert check_markdown(path) == []
+
+
+def test_two_header_only_tables_with_captions_below_accepted():
+    text = (
+        "# BAB I\n\n"
+        "| A | B |\n"
+        "| --- | --- |\n"
+        ": Tabel pertama\n\n"
+        "| C | D |\n"
+        "| --- | --- |\n"
+        ": Tabel kedua\n"
+    )
+
+    assert check_text(text) == []
+
+
+def test_two_header_only_tables_do_not_share_one_caption():
+    text = "# BAB I\n\n| A | B |\n| --- | --- |\n: Tabel pertama\n\n| C | D |\n| --- | --- |\n"
+
+    issues = check_text(text)
+
+    assert len(issues) == 1
+    assert issues[0].kind == "tabel"
+    assert issues[0].line == 7
+
+
+def test_two_tables_with_caption_above_accepted():
+    text = (
+        ": Tabel satu\n\n"
+        "| A | B |\n"
+        "| --- | --- |\n"
+        "| 1 | 2 |\n\n"
+        ": Tabel dua\n\n"
+        "| C | D |\n"
+        "| --- | --- |\n"
+        "| 3 | 4 |\n"
+    )
+
+    assert check_text(text) == []
+
+
+def test_marker_table_does_not_claim_caption_below():
+    text = (
+        "<!-- tabel-transparan -->\n\n"
+        "| A | B |\n"
+        "| --- | --- |\n"
+        ": Tabel dua\n\n"
+        "| C | D |\n"
+        "| --- | --- |\n"
+        "| 1 | 2 |\n"
+    )
+
+    assert check_text(text) == []
+
+
+def test_three_tables_with_mixed_captions_accepted():
+    text = (
+        ": Tabel satu\n\n"
+        "| A | B |\n"
+        "| --- | --- |\n"
+        "| 1 | 2 |\n\n"
+        ": Tabel dua\n\n"
+        "| C | D |\n"
+        "| --- | --- |\n"
+        "| 3 | 4 |\n\n"
+        "| E | F |\n"
+        "| --- | --- |\n"
+        "| 5 | 6 |\n"
+        ": Tabel tiga\n"
+    )
+
+    assert check_text(text) == []
+
+
+def test_caption_above_with_pipe_accepted():
+    text = "# BAB I\n\n: Tabel 4.1 Data | Sumber\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+
+    assert check_text(text) == []
+
+
+def test_caption_below_with_pipe_after_blank_accepted():
+    text = "# BAB I\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n: Tabel | Data\n"
+
+    assert check_text(text) == []
+
+
+def test_attached_colon_pipe_line_is_data_not_caption():
+    text = "# BAB I\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n: x | 1\n"
+
+    issues = check_text(text)
+
+    assert len(issues) == 1
+    assert issues[0].kind == "tabel"
+    assert issues[0].line == 3
+
+
+def test_header_only_table_with_caption_below_with_pipe_accepted():
+    text = "# BAB I\n\n| A | B |\n| --- | --- |\n\n: Data | Sumber\n"
+
+    assert check_text(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "# BAB I\n\n| : Tabel palsu | Nilai |\n| --- | --- |\n| 1 | 2 |\n",
+        "# BAB I\n\nA | B\n--- | ---\n: Tabel palsu | 1\n",
+    ],
+    ids=["caption-in-cell-with-pipe", "caption-in-cell-without-leading-pipe"],
+)
+def test_caption_text_in_table_cell_is_not_a_table_caption(text: str) -> None:
+    issues = check_text(text)
+
+    assert len(issues) == 1
+    assert issues[0].kind == "tabel"
+
+
+def test_header_only_table_inside_code_fence_ignored() -> None:
+    text = "# BAB I\n\n```markdown\n| A | B |\n| --- | --- |\n: Tabel contoh\n```\n"
+
+    assert check_text(text) == []
+
+
 @pytest.mark.parametrize("marker", ["<!-- tabel-transparan -->", "<!-- tabel-tanpa-caption -->"])
 def test_table_after_official_marker_without_caption_accepted(marker: str) -> None:
     text = f"# BAB I\n\n{marker}\n\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
