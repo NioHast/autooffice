@@ -15,8 +15,12 @@ ada finalisasi Word atau ekspor PDF.
 - `Pipeline` memuat package itu tepat satu kali.
 - Semua stage sebelum `lists` memutasi package di memori.
 - Adeu hook menambahkan bookmark dan menyiapkan manifest di memori.
-- `Pipeline` memanggil `save` tepat satu kali.
-- Manifest ditulis setelah save.
+- `Pipeline` memanggil `save` tepat satu kali, yaitu ke berkas sementara di
+  direktori output.
+- Manifest ditulis ke berkas sementara di `.laporan`, dibaca ulang dan
+  divalidasi, lalu di-commit ke `.laporan/manifest.json`.
+- DOCX baru dipindahkan dari berkas sementara ke direktori output setelah
+  manifest berhasil di-commit.
 
 Stage tidak boleh memanggil `load` atau `save` target. `style_reference` boleh
 memuat dan menyimpan `reference.docx` karena objeknya berbeda.
@@ -29,11 +33,32 @@ Adeu bukan stage kanonik, tetapi hook di dalam pass package:
    menambahkan bookmark `pNNNN`.
 2. Manifest disiapkan di memori dengan `text_sha256`, `kind`, `heading_path`,
    dan status `protected`.
-3. Setelah save, manifest ditulis ke `.laporan/manifest.json`.
-4. Manifest diverifikasi setelah save; bookmark `pNNNN` yang hilang
-   menggagalkan build.
+3. Setelah package disimpan ke berkas sementara, manifest ditulis ke berkas
+   sementara di `.laporan`.
+4. Isi manifest sementara dibaca ulang dengan `load_manifest`; skema dan
+   `text_sha256` diverifikasi sebelum commit. Validasi ini hanya memeriksa
+   manifest, bukan cross-check DOCX final terhadap manifest.
+5. Manifest di-commit lebih dulu, lalu DOCX. Kegagalan manifest tidak pernah
+   meninggalkan DOCX final.
 
 Rincian ada di [adeu-integration.md](../adeu-integration.md).
+
+## Urutan commit dan jendela crash
+
+DOCX dan manifest adalah dua berkas final di dua direktori berbeda. Pipeline
+menulis keduanya ke berkas sementara, memvalidasi isi manifest sementara, lalu
+memindahkannya dengan `os.replace` dalam urutan tetap: manifest ke
+`.laporan/manifest.json`, kemudian DOCX ke direktori output.
+
+Urutan ini menjamin kegagalan manifest tidak meninggalkan DOCX final. Bila
+commit DOCX gagal, manifest lama dipulihkan byte-identik; bila manifest lama
+tidak ada, manifest baru dihapus. DOCX final lama tidak disentuh. Manifest
+dipulihkan kecuali restore gagal; kegagalan restore dilaporkan sebagai state
+output tidak konsisten beserta path manifest final.
+
+Tidak ada marker transaksi untuk pasangan berkas ini. Bila proses berhenti
+tepat di antara dua `os.replace`, manifest final bisa lebih baru daripada DOCX
+final. Build berikutnya menimpa keduanya.
 
 ## Idempotensi
 

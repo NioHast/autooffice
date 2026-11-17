@@ -334,6 +334,54 @@ def test_abstract_english_italic_must_be_boolean(tmp_path: Path) -> None:
     assert error.value.key == "abstract.english_italic"
 
 
+def test_body_font_custom_color_and_indent_are_loaded(tmp_path: Path) -> None:
+    """``font.body`` mengatur style body non-baked, bukan style abstrak baked."""
+
+    data_root = _set_format_values(
+        tmp_path,
+        {
+            "font.body.color": "111111",
+            "font.body.first_line_indent": "1cm",
+        },
+    )
+
+    format_ = load_format("undip-msi", root=data_root)
+
+    assert format_.font.body.color == "111111"
+    assert format_.font.body.first_line_indent == 567
+
+
+@pytest.mark.parametrize("outline_level", [1.7, 2.9, 1.0, "1", 9, -1])
+def test_outline_level_requires_integer_0_to_8(
+    tmp_path: Path,
+    outline_level: object,
+) -> None:
+    data_root = _set_format_value(
+        tmp_path,
+        "headings.styles.heading2.outline_level",
+        outline_level,
+    )
+
+    with pytest.raises(ConfigError) as error:
+        load_format("undip-msi", root=data_root)
+
+    assert error.value.code == "CFG-TYPE"
+    assert error.value.key == "headings.styles.heading2.outline_level"
+
+
+@pytest.mark.parametrize("outline_level", [0, 8])
+def test_outline_level_integer_bounds_accepted(tmp_path: Path, outline_level: int) -> None:
+    data_root = _set_format_value(
+        tmp_path,
+        "headings.styles.heading2.outline_level",
+        outline_level,
+    )
+
+    format_ = load_format("undip-msi", root=data_root)
+
+    assert format_.headings["heading2"].outline_level == outline_level
+
+
 def test_missing_margin_rejected(tmp_path: Path) -> None:
     data_root = _copy_format(tmp_path)
     format_yaml = data_root / "formats" / "undip-msi" / "format.yaml"
@@ -430,7 +478,7 @@ def test_figures_legacy_alignment_rejected(tmp_path: Path) -> None:
 
 
 def test_structure_toc_flag(tmp_path: Path) -> None:
-    data_root = tmp_path / "data"
+    data_root = _copy_format(tmp_path)
     _write_structure(
         data_root,
         "contoh",
@@ -446,7 +494,7 @@ def test_structure_toc_flag(tmp_path: Path) -> None:
 
 
 def test_structure_lists_flags(tmp_path: Path) -> None:
-    data_root = tmp_path / "data"
+    data_root = _copy_format(tmp_path)
     _write_structure(
         data_root,
         "contoh",
@@ -467,7 +515,7 @@ def test_structure_lists_flags(tmp_path: Path) -> None:
 
 
 def test_structure_front_matter_and_cover_keys_rejected(tmp_path: Path) -> None:
-    data_root = tmp_path / "data"
+    data_root = _copy_format(tmp_path)
     _write_structure(
         data_root,
         "front-matter",
@@ -490,7 +538,7 @@ def test_structure_front_matter_and_cover_keys_rejected(tmp_path: Path) -> None:
 
 
 def test_structure_toc_and_lists_are_required(tmp_path: Path) -> None:
-    data_root = tmp_path / "data"
+    data_root = _copy_format(tmp_path)
     without_toc = _minimal_structure().replace("toc: false\n\n", "")
     _write_structure(data_root, "tanpa-toc", without_toc)
     with pytest.raises(ConfigError) as error:
@@ -509,7 +557,7 @@ def test_structure_toc_and_lists_are_required(tmp_path: Path) -> None:
 
 
 def test_structure_unknown_keys(tmp_path: Path) -> None:
-    data_root = tmp_path / "data"
+    data_root = _copy_format(tmp_path)
     _write_structure(
         data_root,
         "contoh",
@@ -531,7 +579,7 @@ def test_structure_unknown_keys(tmp_path: Path) -> None:
 
 
 def test_structure_body_unique(tmp_path: Path) -> None:
-    data_root = tmp_path / "data"
+    data_root = _copy_format(tmp_path)
     _write_structure(
         data_root,
         "contoh",
@@ -547,21 +595,56 @@ def test_structure_body_unique(tmp_path: Path) -> None:
     assert error.value.code == "CFG-DUPLICATE"
 
 
-def _set_format_value(tmp_path: Path, key: str, value: object) -> Path:
-    """Salin format lalu ganti satu nilai teks dengan ``value``."""
+def test_structure_format_must_exist(tmp_path: Path) -> None:
+    data_root = _copy_format(tmp_path)
+    _write_structure(
+        data_root,
+        "contoh",
+        _minimal_structure().replace("format: undip-msi", "format: tidak-ada"),
+    )
+
+    with pytest.raises(ConfigError) as error:
+        load_structure("contoh", root=data_root)
+
+    assert error.value.code == "CFG-FORMAT-MISSING"
+    assert error.value.key == "structure.format"
+    assert "tidak-ada" in str(error.value)
+
+
+def test_structure_format_requires_format_yaml(tmp_path: Path) -> None:
+    data_root = tmp_path / "data"
+    (data_root / "formats" / "kosong").mkdir(parents=True)
+    _write_structure(data_root, "contoh", _minimal_structure().replace("undip-msi", "kosong"))
+
+    with pytest.raises(ConfigError) as error:
+        load_structure("contoh", root=data_root)
+
+    assert error.value.code == "CFG-FORMAT-MISSING"
+    assert error.value.key == "structure.format"
+
+
+def _set_format_values(tmp_path: Path, values: dict[str, object]) -> Path:
+    """Salin format lalu ganti beberapa nilai YAML sekaligus."""
 
     data_root = _copy_format(tmp_path)
     format_yaml = data_root / "formats" / "undip-msi" / "format.yaml"
     yaml = YAML()
     data = yaml.load(format_yaml)
-    node = data
-    *parents, child = key.split(".")
-    for part in parents:
-        node = node[part]
-    node[child] = value
+    for key, value in values.items():
+        node = data
+        *parents, child = key.split(".")
+        for part in parents:
+            node = node[part]
+        node[child] = value
     with format_yaml.open("w", encoding="utf-8", newline="\n") as handle:
         yaml.dump(data, handle)
     return data_root
+
+
+def _set_format_value(tmp_path: Path, key: str, value: object) -> Path:
+    """Salin format lalu ganti satu nilai teks dengan ``value``."""
+
+    return _set_format_values(tmp_path, {key: value})
 
 
 @pytest.mark.parametrize("label", ["Grafik", "Gambar2", "Tabel_1"])
