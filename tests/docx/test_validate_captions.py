@@ -36,6 +36,8 @@ def test_table_without_caption_rejected(tmp_path):
     assert issues[0].kind == "tabel"
     assert issues[0].line == 3
     assert ": Judul tabel" in issues[0].message
+    assert "tabel-transparan" in issues[0].message
+    assert "tabel-tanpa-caption" in issues[0].message
 
 
 def test_table_with_caption_above_and_below_accepted(tmp_path):
@@ -52,6 +54,40 @@ def test_table_with_caption_above_and_below_accepted(tmp_path):
 
     assert check_markdown(above) == []
     assert check_markdown(below) == []
+
+
+@pytest.mark.parametrize("marker", ["<!-- tabel-transparan -->", "<!-- tabel-tanpa-caption -->"])
+def test_table_after_official_marker_without_caption_accepted(marker: str) -> None:
+    text = f"# BAB I\n\n{marker}\n\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+
+    assert check_text(text) == []
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "<!-- toc -->",
+        "<!-- list-of-tables -->",
+        "<!-- layout-table -->",
+        "<!-- tabel-layout -->",
+        "<!-- native-list -->",
+        "<!-- daftar-polos -->",
+        "<!-- table-no-caption -->",
+        "<!-- daftar-isi -->",
+    ],
+)
+def test_other_or_old_marker_does_not_excuse_missing_caption(marker: str) -> None:
+    issues = check_text(f"{marker}\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n")
+
+    assert [issue.kind for issue in issues] == ["tabel"]
+
+
+def test_marker_inside_code_fence_does_not_excuse_missing_caption() -> None:
+    text = "```markdown\n<!-- tabel-transparan -->\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+
+    issues = check_text(text)
+
+    assert [issue.kind for issue in issues] == ["tabel"]
 
 
 def test_image_without_alt_rejected(tmp_path):

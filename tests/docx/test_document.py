@@ -433,6 +433,25 @@ def test_thesis_without_front_matter_keys_is_accepted(tmp_path: Path) -> None:
     assert project.document.metadata.abstract_en is None
 
 
+def test_thesis_numbered_appendix_headings_accepted(tmp_path: Path) -> None:
+    front_matter = (
+        'title: "Tesis Uji"\n'
+        'author: "Nama Mahasiswa"\n'
+        'report_name: "Tugas"\n'
+        "structure: thesis\n"
+        "format: undip-msi\n"
+        "bibliography: references.bib\n"
+    )
+    body = _THESIS_BODY.replace(
+        "# Lampiran\n\nTeks.\n",
+        "# Lampiran 1 Data Dictionary\n\nLampiran pertama.\n\n"
+        "# Lampiran 2 Kuesioner\n\nLampiran kedua.\n",
+    )
+    project = load_project(_write_document(tmp_path, front_matter, body))
+
+    assert project.structure.id == "thesis"
+
+
 def test_thesis_with_all_document_sources_accepted(tmp_path: Path) -> None:
     front_matter = (
         'title: "Tesis Uji"\n'

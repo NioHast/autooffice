@@ -22,6 +22,7 @@ from ..markdown.blocks import (
     parse_markdown_blocks,
 )
 from ..markdown.fences import masked_lines
+from ..markdown.markers import marker_name
 from ..package.fields import (
     FieldError,
     FieldKind,
@@ -42,19 +43,6 @@ from ..pipeline import BaseStage, StageName, StageResult, canonical_prefix
 
 TOC_TITLE = "DAFTAR ISI"
 TOC_ENTRY_STYLE_IDS = ("TOC1", "TOC2", "TOC3")
-_MARKER_NAMES = (
-    "toc",
-    "list-of-tables",
-    "list-of-figures",
-    "list-of-equations",
-    "list-of-abbreviations",
-    "list-of-appendices",
-    "native-list",
-)
-_MARKER_RE = re.compile(
-    rf"^[ \t]*<!--[ \t]*(?P<name>{'|'.join(_MARKER_NAMES)})[ \t]*-->[ \t]*$",
-    re.IGNORECASE,
-)
 _HEADING_ATTRIBUTES_RE = re.compile(r"\s*\{[^{}]*\}\s*$")
 
 
@@ -67,19 +55,16 @@ class DocumentMarker:
 
 
 def iter_document_markers(markdown_body: str) -> tuple[DocumentMarker, ...]:
-    """Marker HTML yang berdiri sendiri di luar blok kode, urut dokumen."""
+    """Marker HTML kanonik yang berdiri sendiri di luar blok kode, urut dokumen."""
 
     masked = masked_lines(markdown_body)
     markers: list[DocumentMarker] = []
-    for index, (line, visible) in enumerate(
-        zip(markdown_body.splitlines(), masked, strict=True),
-        start=1,
-    ):
+    for index, visible in enumerate(masked, start=1):
         if not visible.strip():
             continue
-        match = _MARKER_RE.fullmatch(line.rstrip("\r\n"))
-        if match is not None:
-            markers.append(DocumentMarker(name=match.group("name").casefold(), line=index))
+        name = marker_name(visible)
+        if name is not None:
+            markers.append(DocumentMarker(name=name, line=index))
     return tuple(markers)
 
 
@@ -427,7 +412,7 @@ class TocStage(BaseStage):
         body_source = marker_source(ctx)
         marker = (
             next(
-                (item for item in iter_document_markers(body_source) if item.name == "toc"),
+                (item for item in iter_document_markers(body_source) if item.name == "daftar-isi"),
                 None,
             )
             if body_source is not None

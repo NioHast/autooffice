@@ -977,7 +977,7 @@ def format_tables(
     """Format semua tabel dan kembalikan jumlah yang berubah.
 
     ``layout_tables`` berisi nomor urut 1-based tabel data (tabel kode tidak
-    dihitung) yang memakai marker ``<!-- layout-table -->``. Tabel layout hanya
+    dihitung) yang memakai marker ``<!-- tabel-transparan -->``. Tabel layout hanya
     kehilangan border; isi, margin, dan gaya teksnya dibiarkan apa adanya.
     """
 

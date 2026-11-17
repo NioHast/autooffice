@@ -157,7 +157,7 @@ Pemilik mengedit `reference.docx` melalui agent dan menyimpan backup biner di
 luar repo. Karena itu tidak ada lagi penulisan style dari `format.yaml` saat
 build. Verifikasi minimal yang dipertahankan ada di
 [ADR 0019](../decisions/0019-reference-docx-as-single-visual-source.md): style
-wajib ada di reference, setiap penanda `<!-- toc -->` menghasilkan field TOC,
+wajib ada di reference, setiap penanda `<!-- daftar-isi -->` menghasilkan field TOC,
 dan front matter diakhiri section break.
 
 **Prasyarat:** 3a dan 3c selesai. Konvensi nama file menghapus key aset dari

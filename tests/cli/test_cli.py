@@ -281,6 +281,66 @@ def test_check_markdown_reports_structure_error(
     assert "[ERROR]" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("marker", ["<!-- tabel-transparan -->", "<!-- tabel-tanpa-caption -->"])
+def test_check_markdown_accepts_table_after_official_marker(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    marker: str,
+) -> None:
+    body = (
+        "# Pendahuluan\n\n"
+        f"{marker}\n\n"
+        "| A | B |\n"
+        "| --- | --- |\n"
+        "| 1 | 2 |\n\n"
+        "# Pembahasan\n\nTeks pembahasan.\n\n"
+        "# Penutup\n\nTeks penutup.\n"
+    )
+    source = _document(tmp_path, body=body)
+
+    assert main(["check", str(source)]) == 0
+    assert "[OK]" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("marker", ["<!-- layout-table -->", "<!-- daftar-polos -->"])
+def test_check_markdown_ignores_old_table_marker(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    marker: str,
+) -> None:
+    body = (
+        "# Pendahuluan\n\n"
+        f"{marker}\n\n"
+        "| A | B |\n"
+        "| --- | --- |\n"
+        "| 1 | 2 |\n\n"
+        "# Pembahasan\n\nTeks pembahasan.\n\n"
+        "# Penutup\n\nTeks penutup.\n"
+    )
+    source = _document(tmp_path, body=body)
+
+    assert main(["check", str(source)]) == 1
+    assert "caption" in capsys.readouterr().err.casefold()
+
+
+def test_check_markdown_rejects_table_without_caption(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    body = (
+        "# Pendahuluan\n\n"
+        "| A | B |\n"
+        "| --- | --- |\n"
+        "| 1 | 2 |\n\n"
+        "# Pembahasan\n\nTeks pembahasan.\n\n"
+        "# Penutup\n\nTeks penutup.\n"
+    )
+    source = _document(tmp_path, body=body)
+
+    assert main(["check", str(source)]) == 1
+    assert "caption" in capsys.readouterr().err.casefold()
+
+
 def test_check_rejects_theme_for_markdown(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

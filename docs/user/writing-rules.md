@@ -102,8 +102,9 @@ style `IstilahAsing`, dan menulis daftar tinjauan ke
 tinjauan, bukan kegagalan build. Keputusan tetap di penulis: ganti dengan
 istilah yang benar atau tambahkan entri glosarium, lalu build ulang.
 
-Tanpa `--terms`, tidak ada penerapan istilah dan tidak ada review file.
-Rincian ada di [docs/dev/docx/terms.md](../dev/docx/terms.md).
+Tanpa `--terms`, istilah dari `terms.yaml` format tetap diterapkan, tetapi
+tidak ada review file dan tidak ada verifikasi glosarium. Rincian ada di
+[docs/dev/docx/terms.md](../dev/docx/terms.md).
 
 ## Pemeriksaan otomatis
 
@@ -111,9 +112,10 @@ AutoOffice tidak menyertakan pemeriksa prosa terpisah. `autooffice check`
 memvalidasi struktur, front matter, aset, urutan heading, dan caption, bukan
 gaya prosa. Aturan di halaman ini dipakai saat review editorial.
 
-Untuk istilah, aktifkan `--terms` saat build. Stage `terms` menerapkan style,
-memverifikasi invariant, dan menulis `.laporan/istilah-baru.txt`. Rincian ada
-di [docs/dev/docx/terms.md](../dev/docx/terms.md).
+Untuk gate istilah penuh, aktifkan `--terms` saat build. Stage `terms`
+menerapkan style, memverifikasi invariant, dan menulis
+`.laporan/istilah-baru.txt`; tanpa flag itu hanya istilah `terms.yaml` yang
+diterapkan. Rincian ada di [docs/dev/docx/terms.md](../dev/docx/terms.md).
 
 ## Presedensi
 

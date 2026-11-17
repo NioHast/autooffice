@@ -81,17 +81,18 @@ package yang sama.
 | 90 | `equations` | `stages/equations.py` | `word/document.xml` | Nomor persamaan `(bab.n)`. |
 | 100 | `numbering` | `stages/numbering.py` | `word/document.xml`, `word/numbering.xml` | Indentasi daftar. |
 | 110 | `blank_lines` | `stages/blank_lines.py` | `word/document.xml` | Paragraf kosong sesuai aturan layout. |
-| 120 | `terms` | `stages/terms.py` | `word/document.xml`, `word/styles.xml` | Style istilah, verifikasi, review file. |
+| 120 | `terms` | `stages/terms.py` | `word/document.xml`, `word/styles.xml` | Istilah format default; `--terms` menambah verifikasi dan review. |
 | 130 | `toc` | `stages/toc.py` | `word/document.xml` | Field TOC native; style TOC diverifikasi dari reference. |
-| 140 | `page_numbers` | `stages/page_numbers.py` | document, header/footer, rels, content types | Romawi front matter, Arab body. |
-| 150 | `lists` | `stages/lists.py` | `word/document.xml` | Daftar tabel/gambar dan field `SEQ`. |
+| 140 | `page_numbers` | `stages/page_numbers.py` | document, header/footer, rels, content types | Romawi front matter, Arab body; `PAGE` di footer. |
+| 150 | `lists` | `stages/lists.py` | `word/document.xml` | Daftar tabel/gambar/persamaan/lampiran, `TC`, dan field `SEQ`. |
 
 Beberapa stage tidak selalu berjalan:
 
-- `terms` hanya aktif dengan `--terms`;
+- `terms` aktif bila format punya `terms.yaml`; `--terms` menambah gate
+  glosarium;
 - `toc` dilewati jika `structure.toc` bernilai `false`;
-- `lists` dilewati jika `structure.lists.tables` dan `structure.lists.figures`
-  bernilai `false`.
+- `lists` dilewati jika semua flag daftar bernilai `false` dan tidak ada
+  marker native.
 
 Stage `plantuml` menemukan engine lewat `AUTOOFFICE_PLANTUML` (jar atau
 executable) dan memakai `AUTOOFFICE_JAVA` bila diberikan. Render memakai
@@ -215,7 +216,8 @@ menghasilkan output yang tampak benar.
 ## Contoh konkret: thesis
 
 `examples/thesis-single/document.md` memakai struktur `thesis`. Struktur itu
-memiliki TOC dan daftar tabel/gambar. Tanpa `--terms`, alur efektifnya:
+memiliki TOC dan daftar tabel/gambar. Format `undip-msi` punya `terms.yaml`,
+sehingga stage `terms` berjalan dalam mode format. Alur efektifnya:
 
 ```text
 validate
@@ -230,15 +232,17 @@ validate
 -> equations
 -> numbering
 -> blank_lines
--> terms (skipped)
+-> terms (format terms)
 -> toc
 -> page_numbers
 -> lists
 -> save
 ```
 
-Dengan `--terms`, stage `terms` berjalan dan menulis review file. Tidak ada
-stage Word atau PDF setelah save. Field DOCX diperbarui manual di Word.
+Tanpa `--terms`, stage `terms` hanya memiringkan istilah dari `terms.yaml`.
+Dengan `--terms`, stage itu juga memverifikasi glosarium dan menulis review
+file. Tidak ada stage Word atau PDF setelah save. Field DOCX diperbarui manual
+di Word.
 
 ## Latihan
 

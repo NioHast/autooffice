@@ -328,6 +328,15 @@ def test_appendix_stays_unnumbered() -> None:
     assert "LAMPIRAN" not in output
 
 
+def test_numbered_appendix_headings_stay_unnumbered() -> None:
+    body = _BODY + "\n# Lampiran 1 Data Dictionary\n\nIsi.\n\n" + "# Lampiran 2 Kuesioner\n\nIsi.\n"
+    output = _render(body=body)
+
+    assert "# Lampiran 1 Data Dictionary {-}" in output
+    assert "# Lampiran 2 Kuesioner {-}" in output
+    assert "LAMPIRAN 1" not in output
+
+
 def test_arabic_dotted_assignment_has_no_line_break() -> None:
     output = _render(structure_id="assignment")
 

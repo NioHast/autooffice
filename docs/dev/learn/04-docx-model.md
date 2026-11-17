@@ -246,9 +246,9 @@ Field yang ditulis pipeline:
 | `NUMPAGES` | Jumlah halaman bila diperlukan. |
 
 Python menulis instruksi field; cache hasil hanya diisi untuk PAGE (nilai awal
-`1`) dan TOC/SEQ yang memang punya nilai awal. Header body tidak memuat field
-header berjalan. Word yang menghitung hasil final, termasuk
-entri TOC dan nomor halaman. AutoOffice tidak memanggil Word,
+`1`) dan TOC/SEQ yang memang punya nilai awal. Header body kosong dan nomor
+halaman berada di footer. Word yang menghitung hasil final, termasuk entri TOC
+dan nomor halaman. AutoOffice tidak memanggil Word,
 sehingga field belum final setelah build. TOC yang baru bisa tampil kosong
 sampai pengguna membuka DOCX di Word dan menekan Ctrl+A lalu F9.
 
@@ -258,15 +258,18 @@ regex field baru di stage.
 
 ## Package terms
 
-Fitur istilah hanya aktif dengan `--terms`. Alurnya:
+Stage `terms` aktif default bila format punya `terms.yaml`. Mode default
+hanya memanggil `load_format_terms` lalu `apply_terms` pada paragraf body.
+Dengan `--terms`, alurnya:
 
-1. `load_glossary` membaca `src/autooffice/docx/data/glossary/istilah.tsv`;
-2. `merge_glossaries` menggabungkan `istilah.tsv` pengguna di samping
+1. `load_format_terms` membaca `terms.yaml` format;
+2. `load_glossary` membaca `src/autooffice/docx/data/glossary/istilah.tsv`;
+3. `merge_glossaries` menggabungkan `istilah.tsv` pengguna di samping
    `document.md`;
-3. `collect_markdown_terms` memvalidasi marker `{{?…?}}`;
-4. `apply_terms` memberi style `IstilahAsing` atau `IstilahReview`;
-5. `verify_terms` memeriksa invariant;
-6. review file ditulis ke `.laporan/istilah-baru.txt`.
+4. `collect_markdown_terms` memvalidasi marker `{{?…?}}`;
+5. `apply_terms` memberi style `IstilahAsing` atau `IstilahReview`;
+6. `verify_terms` memeriksa invariant;
+7. review file ditulis ke `.laporan/istilah-baru.txt`.
 
 Header glosarium wajib `term<TAB>italic`. Nilai `italic` hanya `yes` atau
 `no`. Entri pengguna menimpa entri paket dengan kunci casefold yang sama.

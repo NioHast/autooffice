@@ -31,7 +31,7 @@ from autooffice.docx.package.package import (
     REL_TYPE_STYLES,
     DocumentPackage,
 )
-from autooffice.docx.package.paragraphs import paragraph_style_id, paragraph_text
+from autooffice.docx.package.paragraphs import paragraph_text
 from autooffice.docx.package.xml import qn, sha256_c14n
 from autooffice.docx.pipeline import StageName, canonical_prefix
 from autooffice.docx.stages import lists as lists_module
@@ -137,15 +137,6 @@ def _paragraph(text: str = "", *, style: str | None = None) -> str:
     ppr = f'<w:pPr><w:pStyle w:val="{html.escape(style)}"/></w:pPr>' if style else ""
     runs = f"<w:r><w:t>{html.escape(text)}</w:t></w:r>" if text else ""
     return f"<w:p>{ppr}{runs}</w:p>"
-
-
-def _table_2col(rows: list[tuple[str, str]]) -> str:
-    grid = '<w:gridCol w:w="4000"/><w:gridCol w:w="4000"/>'
-    body = "".join(
-        "<w:tr>" + "".join(f"<w:tc><w:tcPr/>{_paragraph(cell)}</w:tc>" for cell in row) + "</w:tr>"
-        for row in rows
-    )
-    return f"<w:tbl><w:tblPr/><w:tblGrid>{grid}</w:tblGrid>{body}</w:tbl>"
 
 
 def _document(body: str, *, sect_pr: str = SECT_PR) -> bytes:
@@ -1419,7 +1410,7 @@ def test_list_marker_places_block_before_following_heading(tmp_path: Path) -> No
         package,
         tables=True,
         figures=False,
-        document_body=_marker_body("<!-- list-of-tables -->"),
+        document_body=_marker_body("<!-- daftar-tabel -->"),
     )
 
     ListsStage().run(ctx)
@@ -1444,9 +1435,10 @@ def test_list_marker_places_block_before_following_heading(tmp_path: Path) -> No
 @pytest.mark.parametrize(
     ("marker", "title"),
     [
-        ("<!-- list-of-tables -->", "DAFTAR TABEL"),
-        ("<!-- list-of-figures -->", "DAFTAR GAMBAR"),
-        ("<!-- list-of-equations -->", "DAFTAR PERSAMAAN"),
+        ("<!-- daftar-tabel -->", "DAFTAR TABEL"),
+        ("<!-- daftar-gambar -->", "DAFTAR GAMBAR"),
+        ("<!-- daftar-persamaan -->", "DAFTAR PERSAMAAN"),
+        ("<!-- daftar-lampiran -->", "DAFTAR LAMPIRAN"),
     ],
 )
 def test_each_list_marker_uses_its_own_position(
@@ -1466,6 +1458,7 @@ def test_each_list_marker_uses_its_own_position(
         "tables": title == "DAFTAR TABEL",
         "figures": title == "DAFTAR GAMBAR",
         "equations": title == "DAFTAR PERSAMAAN",
+        "appendices": title == "DAFTAR LAMPIRAN",
     }
 
     ListsStage().run(_ctx(package, document_body=_marker_body(marker), **flags))
@@ -1478,61 +1471,18 @@ def test_each_list_marker_uses_its_own_position(
     assert elements.index(sdt) == elements.index(second_chapter) - 1
 
 
-# ---------------------------------------------------------------------------
-# Daftar singkatan dan lampiran native
-# ---------------------------------------------------------------------------
-
-ABBREVIATION_MARKDOWN = (
-    "<!-- list-of-abbreviations -->\n\n"
-    "<!-- native-list -->\n\n"
-    "| Singkatan | Kepanjangan |\n"
-    "| --- | --- |\n"
-    "| API | Application Programming Interface |\n"
-    "| DOCX | Office Open XML |\n"
-)
-
-APPENDIX_MARKDOWN = (
-    "<!-- list-of-appendices -->\n\n"
-    "<!-- native-list -->\n\n"
-    "| Lampiran | Judul |\n"
-    "| --- | --- |\n"
-    "| Lampiran 1 | Berkas Contoh |\n"
-    "| Lampiran 2 | Data Pendukung |\n"
-)
-
-
-def _native_sdt(package: DocumentPackage, title: str):
-    for sdt in _body(package).iter(qn("w:sdt")):
-        if any(
-            paragraph_style_id(paragraph) == "TOCHeading"
-            and paragraph_text(paragraph).strip() == title
-            for paragraph in sdt.iter(qn("w:p"))
-        ):
-            return sdt
-    raise AssertionError(f"SDT native tidak ditemukan: {title}")
-
-
-def _style_paragraphs(element, style_id: str):
-    return [
-        paragraph
-        for paragraph in element.iter(qn("w:p"))
-        if paragraph_style_id(paragraph) == style_id
+def test_appendix_list_uses_toc_field_and_hidden_tc_entries(tmp_path: Path) -> None:
+    titles = [
+        "Lampiran 1 Data Dictionary Dataset Orange County",
+        "Lampiran 2 Kuesioner Penelitian",
+        "Lampiran 3 Surat Izin Penelitian",
+        "Lampiran 4 Dokumentasi Wawancara",
+        "Lampiran 5 Kode Program",
+        "Lampiran 6 Riwayat Hidup",
     ]
-
-
-def test_native_abbreviation_list_replaces_table_with_paragraphs(tmp_path: Path) -> None:
     body = "".join(
-        [
-            _paragraph("BAB I", style="Heading1"),
-            _table_2col(
-                [
-                    ("Singkatan", "Kepanjangan"),
-                    ("API", "Application Programming Interface"),
-                    ("DOCX", "Office Open XML"),
-                ]
-            ),
-            _paragraph("BAB II", style="Heading1"),
-        ]
+        [_paragraph("BAB I", style="Heading1")]
+        + [_paragraph(title, style="Heading1") for title in titles]
     )
     package = DocumentPackage.load(_write_package(tmp_path, body))
 
@@ -1541,108 +1491,23 @@ def test_native_abbreviation_list_replaces_table_with_paragraphs(tmp_path: Path)
             package,
             tables=False,
             figures=False,
-            abbreviations=True,
-            document_body=ABBREVIATION_MARKDOWN + "\n# BAB II\n",
-        )
-    )
-
-    assert result.metrics["native_list_fields"] == 1
-    assert result.metrics["native_entries"] == 2
-    assert _body(package).findall(qn("w:tbl")) == []
-    sdt = _native_sdt(package, "DAFTAR SINGKATAN")
-    entries = _style_paragraphs(sdt, "TOC1")
-    assert [paragraph_text(paragraph) for paragraph in entries] == [
-        "API\tApplication Programming Interface",
-        "DOCX\tOffice Open XML",
-    ]
-    for paragraph in entries:
-        tabs = paragraph.find(f"{qn('w:pPr')}/{qn('w:tabs')}")
-        assert tabs is not None
-        left = tabs.find(qn("w:tab"))
-        assert left.get(qn("w:val")) == "left"
-        assert left.get(qn("w:pos")) == "2268"
-    assert not list(sdt.iter(qn("w:tblBorders")))
-
-
-def test_native_appendix_list_adds_pageref_to_heading_bookmark(tmp_path: Path) -> None:
-    body = "".join(
-        [
-            _paragraph("BAB I", style="Heading1"),
-            _table_2col(
-                [
-                    ("Lampiran", "Judul"),
-                    ("Lampiran 1", "Berkas Contoh"),
-                    ("Lampiran 2", "Data Pendukung"),
-                ]
-            ),
-            _paragraph("Lampiran 1", style="Heading1"),
-            _paragraph("Lampiran 2", style="Heading1"),
-        ]
-    )
-    package = DocumentPackage.load(_write_package(tmp_path, body))
-
-    ListsStage().run(
-        _ctx(
-            package,
-            tables=False,
-            figures=False,
             appendices=True,
-            document_body=APPENDIX_MARKDOWN,
+            document_body="",
         )
     )
 
-    assert _body(package).findall(qn("w:tbl")) == []
-    sdt = _native_sdt(package, "DAFTAR LAMPIRAN")
-    entries = _style_paragraphs(sdt, "TOC1")
-    assert [paragraph_text(paragraph) for paragraph in entries] == [
-        "Lampiran 1\tBerkas Contoh\t0",
-        "Lampiran 2\tData Pendukung\t0",
-    ]
-    instructions = [
-        field_instruction(field)
-        for entry in entries
-        for field in iter_fields_in_paragraph(entry)
-        if field.kind is FieldKind.PAGEREF
-    ]
-    assert instructions == ["PAGEREF _TocLampiran1 \\h", "PAGEREF _TocLampiran2 \\h"]
-    bookmarks = {
-        start.get(qn("w:name"))
-        for paragraph in _body(package).iter(qn("w:p"))
-        if paragraph_text(paragraph).strip() in {"Lampiran 1", "Lampiran 2"}
-        for start in paragraph.iter(qn("w:bookmarkStart"))
-    }
-    assert {"_TocLampiran1", "_TocLampiran2"} <= bookmarks
-    for entry in entries:
-        tabs = entry.find(f"{qn('w:pPr')}/{qn('w:tabs')}")
-        leaders = [tab for tab in tabs.findall(qn("w:tab")) if tab.get(qn("w:leader")) == "dot"]
-        assert leaders
-        assert leaders[0].get(qn("w:pos")) == str(CONTENT_WIDTH)
-
-
-def test_native_list_without_list_marker_only_converts_table(tmp_path: Path) -> None:
-    body = (
-        _paragraph("BAB I", style="Heading1")
-        + _table_2col([("Singkatan", "Kepanjangan"), ("API", "Application Interface")])
-        + _paragraph("BAB II", style="Heading1")
+    assert result.metrics["appendix_tc_fields"] == 6
+    instructions = [field_instruction(field) for field in iter_fields(package)]
+    assert 'TOC \\c "Lampiran" \\h \\z' in instructions
+    tc_entries = [instruction for instruction in instructions if instruction.startswith("TC ")]
+    assert len(tc_entries) == 6
+    assert all('\\f "Lampiran"' in instruction for instruction in tc_entries)
+    assert all("\\l 1" in instruction for instruction in tc_entries)
+    assert tc_entries[0].startswith('TC "Lampiran 1 Data Dictionary Dataset Orange County"')
+    assert not any(
+        instruction.startswith("PAGEREF ") and "Lampiran_" in instruction
+        for instruction in instructions
     )
-    package = DocumentPackage.load(_write_package(tmp_path, body))
-    markdown = (
-        "<!-- native-list -->\n\n"
-        "| Singkatan | Kepanjangan |\n| --- | --- |\n| API | Application Interface |\n"
-    )
-
-    result = ListsStage().run(_ctx(package, tables=False, figures=False, document_body=markdown))
-
-    assert result.metrics["native_list_fields"] == 1
-    assert _body(package).findall(qn("w:tbl")) == []
-    native = next(
-        sdt
-        for sdt in _body(package).iter(qn("w:sdt"))
-        if any(paragraph_style_id(paragraph) == "TOC1" for paragraph in sdt.iter(qn("w:p")))
-    )
-    entries = _style_paragraphs(native, "TOC1")
-    assert [paragraph_text(paragraph) for paragraph in entries] == ["API\tApplication Interface"]
-    assert _style_paragraphs(native, "TOCHeading") == []
 
 
 def test_equation_list_uses_persamaan_toc_and_ten_entries(tmp_path: Path) -> None:

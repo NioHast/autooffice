@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from autooffice.docx.errors import StageError
+from autooffice.docx.markdown.markers import MARKER_NAMES
 from autooffice.docx.package.fields import (
     Field,
     FieldError,
@@ -41,6 +42,7 @@ from autooffice.docx.stages.toc import (
     TocError,
     TocStage,
     format_tab_fallback,
+    iter_document_markers,
     tab_position,
     verify_toc_styles,
 )
@@ -843,6 +845,67 @@ def test_toc_stage_fails_when_baked_style_missing(tmp_path: Path) -> None:
     assert caught.value.code == "TOC-STYLE"
 
 
+def test_marker_names_are_exactly_the_final_set() -> None:
+    assert (
+        frozenset(
+            {
+                "daftar-isi",
+                "daftar-tabel",
+                "daftar-gambar",
+                "daftar-persamaan",
+                "daftar-lampiran",
+                "tabel-transparan",
+                "tabel-tanpa-caption",
+            }
+        )
+        == MARKER_NAMES
+    )
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "<!-- daftar-isi -->",
+        "<!-- daftar-tabel -->",
+        "<!-- daftar-gambar -->",
+        "<!-- daftar-persamaan -->",
+        "<!-- daftar-lampiran -->",
+        "<!-- tabel-transparan -->",
+        "<!-- tabel-tanpa-caption -->",
+    ],
+)
+def test_official_marker_is_recognized(marker: str) -> None:
+    markers = iter_document_markers(f"{marker}\n\nTeks.\n")
+
+    expected = marker.removeprefix("<!-- ").removesuffix(" -->")
+    assert [(item.name, item.line) for item in markers] == [(expected, 1)]
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "<!-- toc -->",
+        "<!-- list-of-tables -->",
+        "<!-- list-of-figures -->",
+        "<!-- list-of-equations -->",
+        "<!-- list-of-abbreviations -->",
+        "<!-- list-of-appendices -->",
+        "<!-- layout-table -->",
+        "<!-- tabel-layout -->",
+        "<!-- native-list -->",
+        "<!-- daftar-polos -->",
+        "<!-- table-no-caption -->",
+        "<!-- daftar-singkatan -->",
+    ],
+)
+def test_old_marker_is_ignored(marker: str) -> None:
+    assert iter_document_markers(f"{marker}\n\nTeks.\n") == ()
+
+
+def test_unknown_marker_is_ignored() -> None:
+    assert iter_document_markers("<!-- marker-tidak-dikenal -->\n\nTeks.\n") == ()
+
+
 def test_toc_marker_places_field_before_following_heading(tmp_path: Path) -> None:
     body = "".join(
         [
@@ -857,7 +920,7 @@ def test_toc_marker_places_field_before_following_heading(tmp_path: Path) -> Non
     markdown = (
         "# KATA PENGANTAR\n\nIsi kata pengantar.\n\n"
         "# PENDAHULUAN\n\nIsi pendahuluan.\n\n"
-        "<!-- toc -->\n\n# TINJAUAN PUSTAKA\n\nIsi.\n"
+        "<!-- daftar-isi -->\n\n# TINJAUAN PUSTAKA\n\nIsi.\n"
     )
 
     TocStage().run(_fake_ctx(package, document_body=markdown))

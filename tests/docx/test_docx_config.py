@@ -205,7 +205,7 @@ def test_all_builtin_structures_load() -> None:
 
 
 def test_proposal_chapter_structure_uses_chapter_numbering_and_lists() -> None:
-    """Proposal bab memuat struktur proposal dengan heading romawi dan dua daftar."""
+    """Proposal bab memuat struktur proposal dengan heading romawi dan lima daftar."""
 
     structure = load_structure("proposal-bab")
 
@@ -216,6 +216,9 @@ def test_proposal_chapter_structure_uses_chapter_numbering_and_lists() -> None:
     assert structure.numbering.subsub_dot is True
     assert structure.lists.figures is True
     assert structure.lists.tables is True
+    assert structure.lists.equations is True
+    assert structure.lists.abbreviations is True
+    assert structure.lists.appendices is True
     assert [chapter.title for chapter in structure.body] == [
         "Pendahuluan",
         "Tinjauan Pustaka",

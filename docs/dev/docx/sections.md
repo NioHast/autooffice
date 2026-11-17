@@ -21,6 +21,14 @@ paragraf pemutus. Boundary juga boleh berada di dalam wrapper transparan
 Model `Section` memakai indeks child langsung `w:body` agar stabil untuk
 pembacaan dan penyisipan, sehingga host wrapper dipakai sebagai indeks.
 
+## Header dan footer
+
+Stage `page_numbers` menulis header body kosong dan field `PAGE` di footer.
+Footer front matter rata kanan, footer body biasa rata kanan, dan footer
+halaman pertama bab rata tengah. Semua footer terlihat; tidak ada `w:vanish`
+pada nomor halaman. Format Romawi/Arab tetap diatur `w:pgNumType` per section.
+Cover tidak memiliki part header/footer.
+
 ## Referensi resmi
 
 Label registry yang dipakai halaman ini: `WordprocessingML API reference`.

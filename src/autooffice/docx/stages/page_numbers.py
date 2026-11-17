@@ -2,10 +2,11 @@
 
 Stage ini menulis ``w:pgNumType`` per section, membuat part header/footer
 baru beserta relationship dan content type, lalu mengisi field ``PAGE``
-native. Opsi ``position`` mengatur perataan footer: ``right-except-chapter``
-(kanan, kecuali halaman pertama bab di tengah) atau ``center`` (semua tengah).
-Tidak ada probe tersembunyi untuk ``docx-pagenum``; Word/LibreOffice yang
-mengisi nilai field saat dokumen dibuka.
+native di footer. Header body selalu kosong. Opsi ``position`` mengatur
+perataan footer: ``right-except-chapter`` (kanan, kecuali halaman pertama bab
+di tengah) atau ``center`` (semua tengah). Tidak ada probe tersembunyi untuk
+``docx-pagenum``; Word/LibreOffice yang mengisi nilai field saat dokumen
+dibuka.
 """
 
 import time
@@ -38,7 +39,6 @@ from ..package.xml import sha256_c14n, tree_digest
 from ..pipeline import BaseStage, StageName, StageResult, canonical_prefix
 
 FRONT_FOOTER_SIZE_HALF_POINTS = 24
-BODY_HEADER_SIZE_HALF_POINTS = 20
 BODY_FOOTER_SIZE_HALF_POINTS = 24
 
 PageNumberPosition = Literal["right-except-chapter", "center"]
@@ -60,17 +60,8 @@ def _root(kind: str) -> etree._Element:
     return etree.Element(W + tag)
 
 
-def _run_properties(
-    *,
-    hidden: bool,
-    size_half_points: int,
-) -> etree._Element:
+def _run_properties(*, size_half_points: int) -> etree._Element:
     rpr = etree.Element(W + "rPr")
-    if hidden:
-        etree.SubElement(rpr, W + "vanish")
-    if hidden:
-        color = etree.SubElement(rpr, W + "color")
-        color.set(W + "val", "FFFFFF")
     sz = etree.SubElement(rpr, W + "sz")
     sz.set(W + "val", str(size_half_points))
     sz_cs = etree.SubElement(rpr, W + "szCs")
@@ -82,7 +73,6 @@ def page_part(
     kind: str,
     *,
     align: str,
-    hidden: bool = False,
     size_half_points: int,
 ) -> etree._Element:
     """Buat root part header/footer berisi field PAGE native."""
@@ -102,10 +92,7 @@ def page_part(
     indent.set(W + "firstLine", "0")
     jc = etree.SubElement(ppr, W + "jc")
     jc.set(W + "val", align)
-    rpr = _run_properties(
-        hidden=hidden,
-        size_half_points=size_half_points,
-    )
+    rpr = _run_properties(size_half_points=size_half_points)
     ppr.append(copy_rpr(rpr))
     insert_field(["PAGE"], FieldPosition(paragraph=paragraph, rpr=rpr), "1")
     return root
@@ -250,22 +237,18 @@ def _configure_body(
 ) -> tuple[bool, str]:
     """Konfigurasi header/footer dan format nomor untuk section body.
 
-    ``footer_rel_id`` adalah part footer default tersembunyi yang dipakai
-    bersama section body; ``None`` membuat part baru. ``footer_align`` dan
-    ``first_footer_align`` mengatur perataan footer halaman biasa dan halaman
-    pertama bab. Mengembalikan ``True`` bila part header/footer atau
-    ``sectPr`` berubah beserta rel id footer default yang dipakai.
-    ``SectionError`` dari helper part diteruskan ke pemanggil.
+    Header body selalu kosong. ``footer_rel_id`` adalah part footer default
+    yang dipakai bersama section body; ``None`` membuat part baru.
+    ``footer_align`` dan ``first_footer_align`` mengatur perataan footer
+    halaman biasa dan halaman pertama bab. Mengembalikan ``True`` bila part
+    header/footer atau ``sectPr`` berubah beserta rel id footer default yang
+    dipakai. ``SectionError`` dari helper part diteruskan ke pemanggil.
     """
 
     before = tree_digest(section.sect_pr)
     refs = section_header_footer(section)
 
-    header_root = page_part(
-        "header",
-        align="right",
-        size_half_points=BODY_HEADER_SIZE_HALF_POINTS,
-    )
+    header_root = empty_part("header")
     header_id, changed_header = _ensure_part(
         package, kind="header", rel_id=refs.header, root=header_root
     )
@@ -276,17 +259,16 @@ def _configure_body(
         rel_id=refs.first_page_header,
         root=first_header_root,
     )
-    hidden_footer_root = page_part(
+    footer_root = page_part(
         "footer",
         align=footer_align,
-        hidden=True,
         size_half_points=BODY_FOOTER_SIZE_HALF_POINTS,
     )
-    hidden_footer_id, changed_footer = _ensure_part(
+    footer_id, changed_footer = _ensure_part(
         package,
         kind="footer",
         rel_id=footer_rel_id,
-        root=hidden_footer_root,
+        root=footer_root,
     )
     first_footer_root = page_part(
         "footer",
@@ -308,9 +290,7 @@ def _configure_body(
         reference_type="first",
         rel_id=first_header_id,
     )
-    set_header_footer_reference(
-        section, kind="footer", reference_type="default", rel_id=hidden_footer_id
-    )
+    set_header_footer_reference(section, kind="footer", reference_type="default", rel_id=footer_id)
     set_header_footer_reference(
         section,
         kind="footer",
@@ -326,7 +306,7 @@ def _configure_body(
         or changed_first_footer
         or tree_digest(section.sect_pr) != before
     )
-    return changed, hidden_footer_id
+    return changed, footer_id
 
 
 def _page_field_count(package: DocumentPackage) -> int:
@@ -496,7 +476,6 @@ class PageNumbersStage(BaseStage):
 
 __all__ = [
     "BODY_FOOTER_SIZE_HALF_POINTS",
-    "BODY_HEADER_SIZE_HALF_POINTS",
     "FRONT_FOOTER_SIZE_HALF_POINTS",
     "PageNumberPosition",
     "PageNumbersStage",

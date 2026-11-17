@@ -13,6 +13,11 @@ from typing import TYPE_CHECKING
 from ..errors import DocgenError, StageError
 from ..markdown.blocks import parse_markdown_blocks
 from ..markdown.fences import masked_lines
+from ..markdown.markers import (
+    TABLE_NO_CAPTION_MARKER_NAMES,
+    TABLE_TRANSPARENT_MARKER_NAMES,
+    marker_name,
+)
 from ..package.captions import (
     CaptionError,
     CaptionFontSpec,
@@ -46,19 +51,20 @@ if TYPE_CHECKING:  # pragma: no cover - hanya anotasi
     from ..package.package import DocumentPackage
 
 
-LAYOUT_TABLE_MARKER = "<!-- layout-table -->"
+TRANSPARENT_TABLE_MARKER = "<!-- tabel-transparan -->"
 
 
-def layout_table_indexes(markdown: str) -> tuple[int, ...]:
-    """Nomor urut 1-based tabel data yang didahului marker layout.
+def _marker_table_indexes(
+    markdown: str,
+    marker_names: frozenset[str],
+) -> tuple[int, ...]:
+    """Nomor urut 1-based tabel yang didahului salah satu ``marker_names``.
 
-    Marker harus berupa baris penuh ``<!-- layout-table -->`` dan menjadi baris
-    non-kosong terdekat sebelum tabel. Baris di dalam fenced/indented code
-    diabaikan memakai aturan :func:`masked_lines` yang sama dengan pipeline.
+    Marker harus berupa baris penuh dan menjadi baris non-kosong terdekat
+    sebelum tabel. Baris di dalam fenced/indented code diabaikan memakai aturan
+    :func:`masked_lines` yang sama dengan pipeline.
     """
 
-    if LAYOUT_TABLE_MARKER not in markdown:
-        return ()
     source_lines = markdown.splitlines()
     lines = masked_lines(markdown)
     indexes: list[int] = []
@@ -70,9 +76,21 @@ def layout_table_indexes(markdown: str) -> tuple[int, ...]:
         position = block.line - 2
         while position >= 0 and not source_lines[position].strip():
             position -= 1
-        if position >= 0 and lines[position].strip() == LAYOUT_TABLE_MARKER:
+        if position >= 0 and marker_name(lines[position]) in marker_names:
             indexes.append(table_index)
     return tuple(indexes)
+
+
+def layout_table_indexes(markdown: str) -> tuple[int, ...]:
+    """Nomor urut 1-based tabel transparan tanpa border."""
+
+    return _marker_table_indexes(markdown, TABLE_TRANSPARENT_MARKER_NAMES)
+
+
+def no_caption_table_indexes(markdown: str) -> tuple[int, ...]:
+    """Nomor urut 1-based tabel tanpa caption yang tetap bergaya data."""
+
+    return _marker_table_indexes(markdown, TABLE_NO_CAPTION_MARKER_NAMES)
 
 
 def _markdown_text(ctx: object) -> str | None:
@@ -172,16 +190,16 @@ def _ensure_table_captions(
     report: CaptionReport,
     specs: CaptionSpecs,
     code_spec: CodeSpec | None = None,
-    layout_tables: Collection[int] = (),
+    skip_tables: Collection[int] = (),
 ) -> None:
     index = 0
-    layout_indexes = frozenset(layout_tables)
+    skip_indexes = frozenset(skip_tables)
     detect_styles = (code_spec or CodeSpec()).detect_styles
     for info in iter_tables(package, detect_styles=detect_styles):
         if info.is_code:
             continue
         index += 1
-        if index in layout_indexes:
+        if index in skip_indexes:
             continue
         element = info.element
         source = table_caption_text(element)
@@ -257,11 +275,11 @@ def _ensure_captions(
     report: CaptionReport,
     specs: CaptionSpecs,
     code_spec: CodeSpec | None = None,
-    layout_tables: Collection[int] = (),
+    skip_tables: Collection[int] = (),
 ) -> None:
     """Buat caption dari sumber Pandoc dan catat objek tanpa caption."""
 
-    _ensure_table_captions(package, report, specs, code_spec, layout_tables)
+    _ensure_table_captions(package, report, specs, code_spec, skip_tables)
     _ensure_image_captions(package, report, specs)
 
 
@@ -321,8 +339,10 @@ def apply_captions(
     """Format tabel/gambar, pastikan caption, lalu beri nomor per bab.
 
     ``markdown`` adalah sumber yang sama dengan input Pandoc. Tabel yang
-    didahului ``<!-- layout-table -->`` tidak diberi caption otomatis dan
-    memakai border ``nil``.
+    didahului ``<!-- tabel-transparan -->`` tidak diberi caption otomatis dan
+    memakai border ``nil``. Tabel yang didahului
+    ``<!-- tabel-tanpa-caption -->`` juga tidak diberi caption, tetapi tetap
+    memakai border gaya data.
     """
 
     root = package.xml(DOCUMENT_PART)
@@ -332,6 +352,8 @@ def apply_captions(
     layout = figure_spec or FigureLayoutSpec()
     report = CaptionReport()
     layout_tables = layout_table_indexes(markdown) if markdown else ()
+    no_caption_tables = no_caption_table_indexes(markdown) if markdown else ()
+    skip_caption_tables = frozenset((*layout_tables, *no_caption_tables))
 
     report.tables = format_tables(
         package,
@@ -341,7 +363,7 @@ def apply_captions(
     )
     report.image_paragraphs, report.images_clamped = format_images(package, spec=layout)
 
-    _ensure_captions(package, report, specs, code_spec, layout_tables)
+    _ensure_captions(package, report, specs, code_spec, skip_caption_tables)
     _merge_renumber(
         report,
         renumber_captions(
@@ -457,8 +479,9 @@ class CaptionsStage(BaseStage):
 
 
 __all__ = [
-    "LAYOUT_TABLE_MARKER",
+    "TRANSPARENT_TABLE_MARKER",
     "CaptionsStage",
     "apply_captions",
     "layout_table_indexes",
+    "no_caption_table_indexes",
 ]

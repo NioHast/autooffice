@@ -1,5 +1,5 @@
 # Struktur proposal tesis UNDIP MSI dengan heading bab bergaya tesis.
-# Penomoran: BAB Romawi, subbab bertitik; daftar tabel dan gambar aktif.
+# Penomoran: BAB Romawi, subbab bertitik; kelima daftar aktif.
 format: undip-msi
 
 toc: true
@@ -7,9 +7,9 @@ toc: true
 lists:
   figures: true
   tables: true
-  equations: false
-  abbreviations: false
-  appendices: false
+  equations: true
+  abbreviations: true
+  appendices: true
 
 body:
   - {id: pendahuluan, title: "Pendahuluan"}

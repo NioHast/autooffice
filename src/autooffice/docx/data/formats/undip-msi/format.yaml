@@ -117,7 +117,7 @@ toc_heading:
 
 # Gaya border tabel data. `scientific` = garis atas/bawah, `grid` = kotak penuh.
 tables:
-  style: scientific
+  style: grid
 
 captions:
   figure:

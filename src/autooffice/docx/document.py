@@ -37,6 +37,7 @@ _FRONT_MATTER_END = {"---", "..."}
 _HEADING_RE = re.compile(r"^ {0,3}(?P<hashes>#{1,6})[ \t]+(?P<text>.*?)[ \t]*$")
 _CLOSING_HASHES_RE = re.compile(r"[ \t]+#+[ \t]*$")
 _NUMBERED_HEADING_RE = re.compile(r"^(?:BAB\s+[IVXLCDM]+|[0-9]+(?:\.[0-9]+)*\.?)(?:\s+|$)")
+_APPENDIX_HEADING_RE = re.compile(r"^Lampiran\s+\d+\b", re.IGNORECASE)
 _INLINE_LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _ESCAPE_RE = re.compile(r"\\([\\`*_{}\[\]()#+.!-])")
@@ -321,8 +322,8 @@ def _validate_body(
     Heading sebelum bab pertama adalah front matter: hanya heading bertanda
     ``{-}``/``.unnumbered`` yang diperbolehkan. Heading 1 body harus cocok
     berurutan dengan chapter, heading 2/3 harus berada di bawah level yang
-    tepat, dan ``# Lampiran`` hanya boleh muncul sekali setelah semua bab bila
-    ``back_matter`` memuat ``appendices``. Pelanggaran melempar
+    tepat, dan ``# Lampiran``/``# Lampiran N ...`` hanya boleh muncul setelah
+    semua bab bila ``back_matter`` memuat ``appendices``. Pelanggaran melempar
     ``DocumentError`` dengan kode ``CFG-BODY-*``; input tidak dimutasi.
     """
 
@@ -353,7 +354,9 @@ def _validate_body(
             continue
 
         if level == 1:
-            if text.casefold() == "lampiran":
+            is_appendix_root = text.casefold() == "lampiran"
+            is_numbered_appendix = _APPENDIX_HEADING_RE.match(text) is not None
+            if is_appendix_root or is_numbered_appendix:
                 if not appendices:
                     raise _doc_error(
                         "# Lampiran hanya boleh muncul jika back_matter memuat appendices",
@@ -361,7 +364,7 @@ def _validate_body(
                         path=path,
                         key=f"body:{line_number}",
                     )
-                if appendix_seen:
+                if is_appendix_root and appendix_seen:
                     raise _doc_error(
                         "# Lampiran hanya boleh muncul sekali",
                         code="CFG-DUPLICATE",
@@ -436,7 +439,8 @@ def _validate_body(
         )
     if appendices and not appendix_seen:
         raise _doc_error(
-            "back_matter memuat appendices, tetapi body tidak memiliki '# Lampiran'",
+            "back_matter memuat appendices, tetapi body tidak memiliki "
+            "'# Lampiran'/'# Lampiran N ...'",
             code="CFG-BODY-ORDER",
             path=path,
             key="body",
