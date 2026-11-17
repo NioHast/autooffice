@@ -86,6 +86,7 @@ Kontrak internal lama sudah dihapus. Acuan aktif berada di
 | [f3-cleanup.md](f3-cleanup.md) | Status pembersihan legacy F3, verifikasi, dan tautan ke ADR 0011. |
 | [roadmap-simplification.md](roadmap-simplification.md) | Rencana bertahap penyederhanaan DOCX: bake style, reference, front matter, dan filter JSON. |
 | [test-quality.md](test-quality.md) | Prinsip memilih kasus test dan alat pemeriksa deterministik. |
+| [test-audit.md](test-audit.md) | Inventaris test yatim, basi, duplikat, lemah, dan runtime Fase 1b. |
 | [mutation-testing.md](mutation-testing.md) | Mutation testing manual modul kritis: tool, scope, perintah, runtime, dan survivor. |
 | [code-style.md](code-style.md) | Konfigurasi Ruff, mypy, dan tabel rule. |
 | [python-315-style.md](python-315-style.md) | Anotasi lazy PEP 649/749, fitur 3.13 sampai 3.15, API deprecated, dan checker gaya. |
