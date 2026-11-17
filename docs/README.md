@@ -49,6 +49,17 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | [dev/code-style.md](dev/code-style.md) | Konfigurasi Ruff, mypy, dan tabel rule. |
 | [dev/python-315-style.md](dev/python-315-style.md) | Anotasi lazy PEP 649/749, fitur Python 3.13 sampai 3.15, API deprecated, dan checker gaya. |
 
+## Format panduan
+
+Bahan acuan tata tulis tesis Program Studi Magister Sistem Informasi UNDIP.
+Isinya bukan kontrak.
+
+| Dokumen | Isi |
+| --- | --- |
+| [format/README.md](format/README.md) | Indeks bahan format dan status `corpus.md`. |
+| [format/panduan-teks.md](format/panduan-teks.md) | Ekstraksi mentah teks panduan tahun 2022 edisi 9, 33 halaman. |
+| [format/panduan.md](format/panduan.md) | Ringkasan aturan per topik dengan ID aturan dan rujukan halaman. |
+
 ## Konsep deck
 
 | Dokumen | Isi |
