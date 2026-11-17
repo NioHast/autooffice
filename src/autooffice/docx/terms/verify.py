@@ -10,7 +10,8 @@ from dataclasses import dataclass
 
 from lxml import etree
 
-from ..package.paragraphs import paragraph_text
+from ..package import names
+from ..package.paragraphs import paragraph_style_id, paragraph_text
 from .glossary import Glossary
 from .model import (
     FOREIGN_TERM_STYLE,
@@ -23,6 +24,7 @@ from .model import (
     _iter_all_paragraphs,
     build_paragraph_model,
     direct_en_us,
+    direct_italic,
     direct_style_id,
     iter_ignored_markers,
     iter_markers,
@@ -46,6 +48,61 @@ def _unique_runs(chars: Sequence[TextChar | None]) -> list[etree._Element]:
         seen.add(id(char.run))
         runs.append(char.run)
     return runs
+
+
+def _run_italic(run: etree._Element, resolver: StyleResolver) -> bool:
+    """True bila run memakai italic langsung atau style karakter italic."""
+
+    if direct_italic(run):
+        return True
+    style_id = direct_style_id(run)
+    return style_id is not None and resolver.resolve(style_id).italic is True
+
+
+def _non_prose_violations(
+    label: str,
+    model: ParagraphModel,
+    glossary: Glossary,
+    resolver: StyleResolver,
+    *,
+    allow_uniform_italic: bool,
+) -> list[str]:
+    """Pelanggaran styling istilah di luar paragraf prosa.
+
+    Hanya paragraf caption yang seragam italic yang dilewati untuk
+    pemeriksaan italic manual, karena italic tersebut berasal dari spec
+    caption. Heading, sel tabel, cover, dan TOC tetap diperiksa.
+    """
+
+    violations: list[str] = []
+    runs = _unique_runs(model.chars)
+    term_styled_runs: set[int] = set()
+    for run in runs:
+        style_id = direct_style_id(run)
+        if style_id not in {FOREIGN_TERM_STYLE, REVIEW_TERM_STYLE}:
+            continue
+        term_styled_runs.add(id(run))
+        text = paragraph_text(run).strip()
+        violations.append(
+            f"{label}: run berstyle {style_id} {text!r} berada di paragraf "
+            "non-prosa; styling istilah hanya untuk paragraf prosa body dan catatan kaki."
+        )
+
+    if allow_uniform_italic and runs and all(_run_italic(run, resolver) for run in runs):
+        return violations
+
+    for match in match_prose_terms(model.text, glossary):
+        if not match.entry.italic:
+            continue
+        chars = model.chars[match.start : match.end]
+        if any(char is not None and id(char.run) in term_styled_runs for char in chars):
+            continue
+        if any(char is not None and _run_italic(char.run, resolver) for char in chars):
+            violations.append(
+                f"{label}: istilah {match.entry.term!r} di paragraf non-prosa "
+                "memakai italic manual, bukan teks biasa."
+            )
+    return violations
 
 
 def _term_status(
@@ -83,37 +140,52 @@ def verify_terms(
     known_terms = {entry.term.casefold() for entry in glossary.entries.values()}
     language_failures: set[int] = set()
 
-    for number, (paragraph, relations, skipped, code, non_body) in enumerate(
-        _iter_all_paragraphs(package, detect_styles=detect_styles),
-        start=1,
-    ):
-        if skipped or code or non_body:
+    for entry in _iter_all_paragraphs(package, detect_styles=detect_styles):
+        if entry.skipped or entry.code:
             continue
-        model = build_paragraph_model(paragraph, relations, detect_styles=detect_styles)
+        model = build_paragraph_model(
+            entry.paragraph,
+            entry.relations,
+            detect_styles=detect_styles,
+        )
         if not model.text and not model.ignored_texts:
             continue
 
         try:
             markers = list(iter_markers(model.text))
         except MarkerError as exc:
-            violations.append(f"Paragraf {number}: {exc}")
+            violations.append(f"{entry.label}: {exc}")
             markers = []
         for marker in markers:
             violations.append(
-                f"Paragraf {number}: masih ada penanda {marker.raw} "
+                f"{entry.label}: masih ada penanda {marker.raw} "
                 "(belum di-apply atau belum diputuskan)."
             )
 
         try:
             ignored_markers = list(iter_ignored_markers(model))
         except MarkerError as exc:
-            violations.append(f"Paragraf {number}: {exc}")
+            violations.append(f"{entry.label}: {exc}")
             ignored_markers = []
         for marker in ignored_markers:
             violations.append(
-                f"Paragraf {number}: penanda {marker.raw} berada di "
+                f"{entry.label}: penanda {marker.raw} berada di "
                 "field/hyperlink eksternal dan tidak diubah."
             )
+
+        if entry.non_body:
+            violations.extend(
+                _non_prose_violations(
+                    entry.label,
+                    model,
+                    glossary,
+                    resolver,
+                    allow_uniform_italic=names.is_caption_style(
+                        paragraph_style_id(entry.paragraph)
+                    ),
+                )
+            )
+            continue
 
         for match in match_prose_terms(model.text, glossary):
             if not match.entry.italic:
@@ -122,13 +194,13 @@ def verify_terms(
             status = _term_status(model, match, resolver)
             if status == "plain":
                 violations.append(
-                    f"Paragraf {number}: istilah {match.entry.term!r} muncul "
+                    f"{entry.label}: istilah {match.entry.term!r} muncul "
                     "sebagai teks biasa tanpa style IstilahAsing."
                 )
             elif status == "direct":
                 warnings.append(
                     f"direct formatting: istilah {match.entry.term!r} "
-                    f"(paragraf {number}) memakai italic manual tanpa style "
+                    f"({entry.label.lower()}) memakai italic manual tanpa style "
                     "IstilahAsing."
                 )
 
@@ -141,7 +213,7 @@ def verify_terms(
                     language_failures.add(id(run))
                     text = paragraph_text(run).strip()
                     violations.append(
-                        f"Paragraf {number}: run {text!r} memuat istilah "
+                        f"{entry.label}: run {text!r} memuat istilah "
                         f"italic=yes {match.entry.term!r} dan memakai direct "
                         "w:lang en-US tanpa style IstilahAsing."
                     )
@@ -149,8 +221,7 @@ def verify_terms(
         for span in styled_spans(model, FOREIGN_TERM_STYLE):
             if span.casefold() not in known_terms:
                 violations.append(
-                    f"Paragraf {number}: run IstilahAsing berisi {span!r}, "
-                    "bukan istilah di glosarium."
+                    f"{entry.label}: run IstilahAsing berisi {span!r}, bukan istilah di glosarium."
                 )
 
         seen_foreign_term_runs: set[int] = set()
@@ -161,15 +232,15 @@ def verify_terms(
                 continue
             seen_foreign_term_runs.add(id(char.run))
             text = paragraph_text(char.run).strip()
-            if not resolver.effective_italic(char.run, paragraph):
+            if not resolver.effective_italic(char.run, entry.paragraph):
                 violations.append(
-                    f"Paragraf {number}: run IstilahAsing {text!r} tidak "
+                    f"{entry.label}: run IstilahAsing {text!r} tidak "
                     "efektif italic (w:i dimatikan atau style tidak punya w:i)."
                 )
-            lang = resolver.effective_lang(char.run, paragraph)
+            lang = resolver.effective_lang(char.run, entry.paragraph)
             if not lang or lang.casefold() != "en-us":
                 violations.append(
-                    f"Paragraf {number}: run IstilahAsing {text!r} memakai "
+                    f"{entry.label}: run IstilahAsing {text!r} memakai "
                     f"w:lang {lang!r}, bukan en-US."
                 )
 

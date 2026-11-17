@@ -902,3 +902,53 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - `docs/contracts/plantuml.md`, `docs/dev/docx/package.md`,
     `docs/dev/learn/00-start-here.md`, `docs/dev/packaging.md`
   - `docs/dev/performance.md`, `docs/dev/pipeline/stages.md`
+
+## 2026-11-17 - Lane terms: marker non-body, footnote, dan masking kode
+
+- Masalah: marker `{{?…?}}` di heading, caption, dan sel tabel tidak dihapus
+  walau sudah masuk review; footnote di `word/footnotes.xml` tidak diproses
+  apply/verify; masking inline code dan HTML `<pre>`/`<code>` melewati batas
+  blok sehingga tabel/gambar nyata tidak divalidasi dan raw `sectPr` masuk
+  `<pre>`. Parser Markdown untuk fences tidak mengaktifkan tabel sehingga code
+  span menelan tabel tanpa baris kosong. Metrik `skipped_non_body` hilang,
+  label footnote memakai nomor paragraf, dan verify melewati semua paragraf
+  non-prosa seragam italic.
+- Resolusi:
+  - Marker dihapus di semua paragraf non-kode, termasuk heading, caption,
+    sel tabel, dan footnote; `IstilahReview` hanya dipasang pada prosa.
+  - Apply/verify memproses `word/footnotes.xml`; `TermsStage.mutates`,
+    `_RAW_STAGE_SPECS`, dan `_KNOWN_PARTS` mencantumkan part itu.
+  - `markdown/parser.py` menyatukan parser `commonmark + table` untuk fences
+    dan blocks; code span dibatasi blok inline/baris kosong, `<code>` berhenti
+    di batas blok, `<pre>` boleh sampai EOF.
+  - `skipped_non_body` dan `markers_removed_non_body` dipertahankan;
+    `ReviewItem` memakai label `Catatan kaki <w:id>`.
+  - Pengecualian uniform italic dipersempit ke style caption
+    (`names.is_caption_style`); `IstilahAsing`/`IstilahReview` tetap
+    dilaporkan di caption seragam italic.
+  - Dokumen terms, pipeline stages, package part, dan audit register
+    diselaraskan.
+- Efek samping: verifikasi menolak marker sisa dan styling istilah di
+  paragraf non-prosa; caption dengan `captions.*.font.italic: true` tetap
+  lolos selama seragam italic dan tanpa style istilah.
+- Verifikasi: `uv run pytest -q` 3.990 passed, 2 skipped, 8 deselected;
+  `uv run python tools/quality/gate.py` exit 0, coverage 91,22%; build tiga
+  contoh dua kali menghasilkan sha256 dan halaman tetap (thesis 21, proposal
+  9, assignment 8); `git diff main --check` bersih.
+- Catatan: `stages/plantuml.py` masih memakai instance `MarkdownIt` sendiri;
+  penyatuan parser itu di luar lane terms.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/dev/audit-register.md`,
+    `docs/dev/docx/package.md`, `docs/dev/docx/terms.md`,
+    `docs/dev/learn/03-pipeline-stages.md`,
+    `docs/dev/pipeline/stages.md`
+  - `src/autooffice/docx/markdown/blocks.py`,
+    `src/autooffice/docx/markdown/fences.py`,
+    `src/autooffice/docx/markdown/parser.py`
+  - `src/autooffice/docx/pipeline.py`, `src/autooffice/docx/stages/terms.py`,
+    `src/autooffice/docx/stages/validate.py`
+  - `src/autooffice/docx/terms/apply.py`, `src/autooffice/docx/terms/model.py`,
+    `src/autooffice/docx/terms/verify.py`
+  - `tests/docx/test_document.py`, `tests/docx/test_front_matter.py`,
+    `tests/docx/test_pipeline.py`, `tests/docx/test_stages_terms.py`,
+    `tests/docx/test_validate_captions.py`

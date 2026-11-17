@@ -180,7 +180,7 @@ _RAW_STAGE_SPECS: tuple[tuple[StageName, int, str, frozenset[str], bool], ...] =
         StageName.TERMS,
         120,
         "stages/terms.py",
-        frozenset({"word/document.xml", "word/styles.xml"}),
+        frozenset({"word/document.xml", "word/styles.xml", "word/footnotes.xml"}),
         True,
     ),
     (
@@ -236,6 +236,7 @@ _KNOWN_PARTS = frozenset(
         "cache",
         "package",
         "word/document.xml",
+        "word/footnotes.xml",
         "word/numbering.xml",
         "word/styles.xml",
         "word/header*.xml",

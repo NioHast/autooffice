@@ -19,6 +19,7 @@ from autooffice.docx.pipeline import (
     validate_stage_order,
 )
 from autooffice.docx.stages.pandoc import build_pandoc_command
+from autooffice.docx.stages.terms import TermsStage
 
 
 def test_stage_name_contains_all_canonical_stages() -> None:
@@ -45,6 +46,7 @@ def test_canonical_specs_requires_is_prefix() -> None:
             "cache",
             "package",
             "word/document.xml",
+            "word/footnotes.xml",
             "word/numbering.xml",
             "word/styles.xml",
             "word/header*.xml",
@@ -53,6 +55,15 @@ def test_canonical_specs_requires_is_prefix() -> None:
             "[Content_Types].xml",
         }
         assert spec.idempotent is True
+
+
+def test_terms_stage_declares_footnotes_part() -> None:
+    terms = next(spec for spec in CANONICAL_STAGES if spec.name is StageName.TERMS)
+
+    assert terms.mutates == frozenset(
+        {"word/document.xml", "word/styles.xml", "word/footnotes.xml"}
+    )
+    assert TermsStage.mutates == terms.mutates
 
 
 def test_canonical_orders_unique_and_increasing() -> None:

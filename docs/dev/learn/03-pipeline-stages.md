@@ -81,7 +81,7 @@ package yang sama.
 | 90 | `equations` | `stages/equations.py` | `word/document.xml` | Nomor persamaan `(bab.n)`. |
 | 100 | `numbering` | `stages/numbering.py` | `word/document.xml`, `word/numbering.xml` | Indentasi daftar. |
 | 110 | `blank_lines` | `stages/blank_lines.py` | `word/document.xml` | Paragraf kosong sesuai aturan layout. |
-| 120 | `terms` | `stages/terms.py` | `word/document.xml`, `word/styles.xml` | Istilah format default; `--terms` menambah verifikasi dan review. |
+| 120 | `terms` | `stages/terms.py` | `word/document.xml`, `word/styles.xml`, `word/footnotes.xml` | Istilah format default pada prosa body dan catatan kaki; `--terms` menambah verifikasi dan review. |
 | 130 | `toc` | `stages/toc.py` | `word/document.xml` | Field TOC native; style TOC diverifikasi dari reference. |
 | 140 | `page_numbers` | `stages/page_numbers.py` | document, header/footer, rels, content types | Romawi front matter, Arab body; `PAGE` di footer. |
 | 150 | `lists` | `stages/lists.py` | `word/document.xml` | Daftar tabel/gambar/persamaan/lampiran, `TC`, dan field `SEQ`. |
