@@ -56,10 +56,11 @@ memuat 58 style; derived reference dan output mempertahankan jumlah itu.
 ## Style abstrak
 
 `AbstractBody` dan `AbstractKeywords` memakai font, ukuran, spasi, dan
-perataan dari blok `abstract` di `format.yaml`. `AbstractBodyEn` mewarisi
-keduanya dari `AbstractBody` dan menambahkan `w:i`, `w:iCs`, serta
-`w:lang en-US`; front matter Inggris memakai style ini, sehingga teks abstrak
-tidak perlu dibungkus asterisk.
+perataan dari blok `abstract` di `format.yaml`. Warna teks dan indentasi
+paragrafnya dimiliki `reference.docx` dan tidak dibentuk dari `font.body`.
+`AbstractBodyEn` mewarisi keduanya dari `AbstractBody` dan menambahkan
+`w:i`, `w:iCs`, serta `w:lang en-US`; front matter Inggris memakai style ini,
+sehingga teks abstrak tidak perlu dibungkus asterisk.
 
 `AbstractKeywordText` adalah style karakter italic untuk teks kata kunci,
 sedangkan label tebal (`**Keywords:**`/`**Kata Kunci:**`) tetap bold.

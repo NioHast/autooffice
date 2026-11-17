@@ -66,6 +66,12 @@ untuk abstrak Inggris membawa `w:i`/`w:iCs`; bahasa paragrafnya tetap
 diverifikasi saat build: mengubahnya berarti mengubah `word/styles.xml`
 sumber juga.
 
+Warna teks dan indentasi paragraf `AbstractBody`/`AbstractKeywords` dimiliki
+`reference.docx`; `font.body.color` dan `font.body.first_line_indent` tidak
+diterapkan ke style abstrak. Keduanya tetap mengatur `Normal`, `BodyText`, dan
+`FirstParagraph` sampai nilai body dipindahkan ke `reference.docx` pada
+migrasi 3c.
+
 Blok kode selalu monokrom. Pandoc dijalankan dengan
 `--syntax-highlighting=none`, sehingga tidak menulis token `KeywordTok`,
 `StringTok`, atau style token lain. `format.yaml` tidak punya key
