@@ -1,6 +1,7 @@
 """Tes unit stage ``style_reference`` dan helper ``docx/styles.py``."""
 
 import hashlib
+import shutil
 import zipfile
 from collections.abc import Callable
 from dataclasses import replace
@@ -9,6 +10,7 @@ from types import SimpleNamespace
 from xml.etree import ElementTree
 
 import pytest
+from ruamel.yaml import YAML
 
 from autooffice.docx.config import Format, load_format
 from autooffice.docx.package import DocumentPackage
@@ -30,6 +32,7 @@ from autooffice.docx.stages.style_reference import (
     StyleReferenceStage,
     build_reference_docx,
     style_specs_for_format,
+    verify_reference_docx,
 )
 from autooffice.docx.stages.toc import tab_position, verify_toc_styles
 
@@ -133,6 +136,29 @@ def mutated_source(
     source = tmp_path / "source.docx"
     package.save(source)
     return source
+
+
+def custom_body_format(
+    tmp_path: Path,
+    format_spec: Format,
+    *,
+    color: str,
+    first_line_indent: str,
+) -> Format:
+    """Muat format dari format.yaml salinan dengan nilai body berbeda."""
+
+    root = tmp_path / "data"
+    target = root / "formats" / "undip-msi"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(format_spec.path, target)
+    format_yaml = target / "format.yaml"
+    yaml = YAML()
+    data = yaml.load(format_yaml)
+    data["font"]["body"]["color"] = color
+    data["font"]["body"]["first_line_indent"] = first_line_indent
+    with format_yaml.open("w", encoding="utf-8", newline="\n") as handle:
+        yaml.dump(data, handle)
+    return load_format("undip-msi", root=root)
 
 
 def test_reference_source_unchanged(tmp_path: Path, undip_format: Format) -> None:
@@ -272,6 +298,98 @@ def test_abstract_10pt_spacing_10_and_indent(tmp_path: Path, undip_format: Forma
     assert keywords_ppr is not None
     assert child(keywords_ppr, "jc").get(f"{W}val") == "both"
     assert_indent(keywords, first_line=0)
+
+
+def test_custom_abstract_color_and_indent_come_from_reference(
+    tmp_path: Path,
+    undip_format: Format,
+) -> None:
+    """Nilai warna/indent abstrak milik reference, bukan config body."""
+
+    def change_abstract_properties(root: ElementTree.Element) -> None:
+        body = get_style(root, "AbstractBody")
+        body_rpr = body.find(f"{W}rPr")
+        assert body_rpr is not None
+        child(body_rpr, "color").set(f"{W}val", "112233")
+        body_ppr = body.find(f"{W}pPr")
+        assert body_ppr is not None
+        child(body_ppr, "ind").set(f"{W}firstLine", "425")
+
+        keywords = get_style(root, "AbstractKeywords")
+        keywords_rpr = keywords.find(f"{W}rPr")
+        assert keywords_rpr is not None
+        child(keywords_rpr, "color").set(f"{W}val", "445566")
+        keywords_ppr = keywords.find(f"{W}pPr")
+        assert keywords_ppr is not None
+        child(keywords_ppr, "ind").set(f"{W}firstLine", "284")
+
+    source = mutated_source(tmp_path, undip_format, change_abstract_properties)
+    custom_format = custom_body_format(
+        tmp_path,
+        undip_format,
+        color="AABBCC",
+        first_line_indent="1cm",
+    )
+    output = tmp_path / "derived-custom-abstract.docx"
+
+    build_reference_docx(source, output, custom_format)
+    verify_reference_docx(output, custom_format)
+
+    styles = read_xml(output, "word/styles.xml")
+    normal = get_style(styles, "Normal")
+    normal_rpr = normal.find(f"{W}rPr")
+    assert normal_rpr is not None
+    assert child(normal_rpr, "color").get(f"{W}val") == "AABBCC"
+    normal_ppr = normal.find(f"{W}pPr")
+    assert normal_ppr is not None
+    assert child(normal_ppr, "ind").get(f"{W}firstLine") == "567"
+
+    body = get_style(styles, "AbstractBody")
+    body_rpr = body.find(f"{W}rPr")
+    assert body_rpr is not None
+    assert child(body_rpr, "color").get(f"{W}val") == "112233"
+    body_ppr = body.find(f"{W}pPr")
+    assert body_ppr is not None
+    assert child(body_ppr, "ind").get(f"{W}firstLine") == "425"
+
+    keywords = get_style(styles, "AbstractKeywords")
+    keywords_rpr = keywords.find(f"{W}rPr")
+    assert keywords_rpr is not None
+    assert child(keywords_rpr, "color").get(f"{W}val") == "445566"
+    keywords_ppr = keywords.find(f"{W}pPr")
+    assert keywords_ppr is not None
+    assert child(keywords_ppr, "ind").get(f"{W}firstLine") == "284"
+
+
+@pytest.mark.parametrize("property_tag", ["sz", "spacing", "jc"])
+def test_baked_abstract_contract_rejects_mutated_contract_properties(
+    tmp_path: Path,
+    undip_format: Format,
+    property_tag: str,
+) -> None:
+    """Kontrak style abstrak yang tersisa harus tetap memiliki gigi."""
+
+    def mutate(root: ElementTree.Element) -> None:
+        body = get_style(root, "AbstractBody")
+        ppr = body.find(f"{W}pPr")
+        assert ppr is not None
+        rpr = body.find(f"{W}rPr")
+        assert rpr is not None
+        if property_tag == "sz":
+            child(rpr, "sz").set(f"{W}val", "24")
+        elif property_tag == "spacing":
+            child(ppr, "spacing").set(f"{W}line", "360")
+        else:
+            child(ppr, "jc").set(f"{W}val", "left")
+
+    source = mutated_source(tmp_path, undip_format, mutate)
+    output = tmp_path / "derived-invalid-abstract.docx"
+
+    with pytest.raises(StyleContractError, match="AbstractBody") as caught:
+        build_reference_docx(source, output, undip_format)
+
+    assert caught.value.code == "STYLE-CONTRACT"
+    assert not output.exists()
 
 
 def test_abstract_english_styles(tmp_path: Path, undip_format: Format) -> None:

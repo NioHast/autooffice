@@ -1,10 +1,12 @@
 """Stage ``style_reference``: derived ``reference.docx`` dari ``format.yaml``.
 
-Sumber kebenaran nilai visual adalah :class:`autooffice.docx.config.Format`.
-Style yang dibekukan di ``reference.docx`` sumber (lihat
-:data:`BAKED_STYLE_IDS`) tidak ditulis ulang, hanya diverifikasi. Stage ini
-tidak pernah menulis ke ``assets.reference_docx``; derived reference selalu
-ditulis ke workspace/cache. Semua mutasi XML memakai ``autooffice.docx``.
+Nilai visual untuk style non-baked berasal dari
+:class:`autooffice.docx.config.Format`. Style yang dibekukan di
+``reference.docx`` sumber (lihat :data:`BAKED_STYLE_IDS`) tidak ditulis ulang;
+properti yang dimiliki reference, seperti warna dan indentasi style abstrak,
+tidak diverifikasi dari ``format.yaml``. Stage ini tidak pernah menulis ke
+``assets.reference_docx``; derived reference selalu ditulis ke
+workspace/cache. Semua mutasi XML memakai ``autooffice.docx``.
 """
 
 import hashlib
@@ -35,10 +37,11 @@ DEFAULT_REFERENCE_NAME = "reference.docx"
 
 # Style yang nilainya dibekukan di ``reference.docx`` sumber dan hanya
 # diverifikasi setiap build, bukan ditulis ulang. ``AbstractBody`` dan
-# ``AbstractKeywords`` punya ``StyleSpec`` di :func:`style_specs_for_format`,
-# ``AbstractBodyEn``/``AbstractKeywordText`` diverifikasi lewat
-# :func:`_baked_abstract_specs`, dan ``TableofFigures`` diverifikasi stage
-# ``lists``.
+# ``AbstractKeywords`` punya ``StyleSpec`` di :func:`style_specs_for_format`
+# untuk properti yang masih berasal dari config; warna dan indentasi
+# paragrafnya dimiliki reference. ``AbstractBodyEn``/``AbstractKeywordText``
+# diverifikasi lewat :func:`_baked_abstract_specs`, dan ``TableofFigures``
+# diverifikasi stage ``lists``.
 BAKED_STYLE_IDS: frozenset[str] = frozenset(
     {
         "AbstractBody",
@@ -359,8 +362,14 @@ def _figure_spec(format_spec: Format) -> StyleSpec:
 
 
 def _abstract_spec(style_id: str, format_spec: Format) -> StyleSpec:
+    """Spesifikasi style abstrak yang dibekukan di ``reference.docx``.
+
+    Font, ukuran, spasi, dan perataan berasal dari blok ``abstract``.
+    Warna serta indentasi paragraf dimiliki ``reference.docx`` sehingga tidak
+    diperiksa dari ``format.yaml`` dan tidak dipakai untuk menulis ulang style.
+    """
+
     abstract = format_spec.abstract
-    first_line_indent = format_spec.font.body.first_line_indent if style_id == "AbstractBody" else 0
     return StyleSpec(
         style_id=style_id,
         style_type="paragraph",
@@ -371,21 +380,14 @@ def _abstract_spec(style_id: str, format_spec: Format) -> StyleSpec:
                 after=abstract.space_after,
                 line_spacing=abstract.line_spacing,
             ),
-            "ind": {
-                "left": 0,
-                "right": 0,
-                "firstLine": first_line_indent,
-            },
             "jc": {"val": _alignment(abstract.alignment)},
         },
         rpr={
             "rFonts": _font_attrs(abstract.font_family),
-            "color": {"val": format_spec.font.body.color},
             "sz": _size_attrs(abstract.font_size_half_points),
             "szCs": _size_attrs(abstract.font_size_half_points),
         },
         name=style_id,
-        ppr_drops=("ind",),
     )
 
 
@@ -456,7 +458,11 @@ def style_specs_for_format(
     *,
     format: Format | None = None,
 ) -> dict[str, StyleSpec]:
-    """Bangun seluruh :class:`StyleSpec` dari ``format.yaml``."""
+    """Bangun :class:`StyleSpec` dari ``format.yaml``.
+
+    Style baked hanya menyertakan properti yang masih menjadi kontrak config;
+    properti milik ``reference.docx`` tidak dimasukkan.
+    """
 
     format_spec = _resolve_format_arg(format_spec, format)
     specs: dict[str, StyleSpec] = {}

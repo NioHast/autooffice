@@ -215,6 +215,57 @@ _DEFAULT_DETECT_STYLES = (
 )
 
 
+def _integer(
+    value: Any,
+    *,
+    path: Path,
+    key: str,
+    default: int | None = None,
+    minimum: int | None = None,
+    maximum: int | None = None,
+) -> int:
+    """Validasi bilangan bulat secara ketat tanpa pemotongan float.
+
+    ``bool`` ditolak walau subclass ``int``; semua float termasuk ``1.0``
+    juga ditolak agar nilai tidak terpotong diam-diam. Batas opsional
+    diperiksa setelah tipe.
+    """
+
+    if value is None:
+        if default is None:
+            raise _err(
+                f"'{key}' wajib diisi",
+                code="CFG-REQUIRED",
+                path=path,
+                key=key,
+            )
+        result = default
+    elif isinstance(value, bool) or not isinstance(value, int):
+        raise _err(
+            f"'{key}' harus berupa bilangan bulat",
+            code="CFG-TYPE",
+            path=path,
+            key=key,
+        )
+    else:
+        result = value
+    if minimum is not None and result < minimum:
+        raise _err(
+            f"'{key}' harus >= {minimum}",
+            code="CFG-TYPE",
+            path=path,
+            key=key,
+        )
+    if maximum is not None and result > maximum:
+        raise _err(
+            f"'{key}' harus <= {maximum}",
+            code="CFG-TYPE",
+            path=path,
+            key=key,
+        )
+    return result
+
+
 def _parse_page(data: Mapping[str, Any], *, path: Path) -> PageFormat:
     """Bangun ``PageFormat`` dari blok ``page`` dengan default kontrak.
 
@@ -292,7 +343,12 @@ def _parse_page(data: Mapping[str, Any], *, path: Path) -> PageFormat:
 
 
 def _parse_body_font(data: Mapping[str, Any], *, path: Path) -> BodyFont:
-    """Bangun ``BodyFont`` dari ``font.body`` dengan default spasi dan indent."""
+    """Bangun ``BodyFont`` dari ``font.body`` dengan default spasi dan indent.
+
+    Nilai body dipakai untuk style non-baked ``Normal``, ``BodyText``, dan
+    ``FirstParagraph``. Warna dan indentasi style abstrak dimiliki
+    ``reference.docx`` dan tidak dibentuk dari blok ini.
+    """
 
     _check_unknown(data, _BODY_FONT_KEYS, path=path, key="font.body")
     return BodyFont(
@@ -484,15 +540,13 @@ def _parse_heading_style(
         keep_lines=_boolean(
             data.get("keep_lines"), path=path, key=f"{key}.keep_lines", default=True
         ),
-        outline_level=int(
-            _number(
-                data.get("outline_level"),
-                path=path,
-                key=f"{key}.outline_level",
-                default=float(level - 1),
-                minimum=0,
-                maximum=8,
-            )
+        outline_level=_integer(
+            data.get("outline_level"),
+            path=path,
+            key=f"{key}.outline_level",
+            default=level - 1,
+            minimum=0,
+            maximum=8,
         ),
         first_line_indent=_dimension(
             data.get("first_line_indent"),

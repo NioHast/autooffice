@@ -51,6 +51,19 @@ def _normalize_title(title: str) -> str:
     return " ".join(title.split()).casefold()
 
 
+def _require_format_exists(format_id: str, *, root: Path | None, path: Path) -> None:
+    """Pastikan ``structure.format`` merujuk format dengan ``format.yaml``."""
+
+    directory = (root or path_mod.data_root()) / "formats" / format_id
+    if not (directory / "format.yaml").is_file():
+        raise _err(
+            f"format '{format_id}' yang dirujuk 'structure.format' tidak ditemukan",
+            code="CFG-FORMAT-MISSING",
+            path=path,
+            key="structure.format",
+        )
+
+
 def _parse_body(data: Any, *, path: Path) -> tuple[BodyChapter, ...]:
     """Validasi ``body``: minimal satu bab, ID unik, dan judul unik casefold."""
 
@@ -241,6 +254,7 @@ def load_structure(structure_id: str, *, root: Path | None = None) -> Structure:
         key="format",
     )
     path_mod.validate_id(format_id, kind="format")
+    _require_format_exists(format_id, root=root, path=path)
 
     numbering = _parse_numbering(
         _required(data, "numbering", path=path, key="structure"),
