@@ -361,6 +361,12 @@ def write_prepared_manifest(
 ) -> Path | None:
     """Tulis manifest setelah package disimpan.
 
+    .. deprecated::
+        :class:`~autooffice.docx.pipeline.Pipeline` tidak lagi memakai fungsi
+        ini. Pipeline menulis manifest ke berkas sementara, membacanya ulang
+        dengan :func:`~autooffice.docx.adeu.manifest.load_manifest`, lalu
+        melakukan commit. Fungsi ini dipertahankan untuk pemakai API lama.
+
     Default lokasi adalah ``<document.parent>/.laporan/manifest.json``.
     Kembalian ``None`` berarti manifest dimatikan (``--no-manifest`` /
     ``--no-adeu``) atau tidak ada manifest yang disiapkan.

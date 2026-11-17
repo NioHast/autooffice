@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from lxml import etree
 from ruamel.yaml import YAML
 
 from autooffice.docx import paths
@@ -1630,3 +1631,454 @@ def test_equation_list_uses_persamaan_toc_and_ten_entries(tmp_path: Path) -> Non
         field_instruction(field) for field in iter_fields(package) if field.kind is FieldKind.TC
     ] == [f'TC "1.{index}" \\f "Persamaan" \\l 1' for index in range(1, 11)]
     assert [_sdt_title(sdt) for sdt in _toc_sdts(package)] == ["DAFTAR PERSAMAAN"]
+
+
+# ---------------------------------------------------------------------------
+# Urutan kanonik lintas subset marker dan page break per daftar
+# ---------------------------------------------------------------------------
+
+CANONICAL_LIST_TITLES = (
+    "DAFTAR TABEL",
+    "DAFTAR GAMBAR",
+    "DAFTAR PERSAMAAN",
+    "DAFTAR LAMPIRAN",
+)
+
+
+def _list_titles(package: DocumentPackage) -> list[str]:
+    return [_sdt_title(sdt) for sdt in _toc_sdts(package)]
+
+
+def _index_of_text(elements: list, text: str) -> int:
+    return next(
+        index
+        for index, element in enumerate(elements)
+        if element.tag == qn("w:p") and paragraph_text(element).strip() == text
+    )
+
+
+@pytest.mark.parametrize("marker", ["<!-- daftar-tabel -->", "<!-- daftar-gambar -->"])
+def test_partial_markers_keep_canonical_list_order(tmp_path: Path, marker: str) -> None:
+    """Subset marker tidak boleh membalik urutan tabel lalu gambar."""
+
+    body = "".join(
+        [
+            _paragraph("PENDAHULUAN", style="Heading1"),
+            _paragraph("Isi bab satu."),
+            _paragraph("TINJAUAN", style="Heading1"),
+            _paragraph("Isi bab dua."),
+        ]
+    )
+    markdown = f"# PENDAHULUAN\n\nIsi bab satu.\n\n{marker}\n\n# TINJAUAN\n\nIsi bab dua.\n"
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    ListsStage().run(_ctx(package, tables=True, figures=True, document_body=markdown))
+
+    assert _list_titles(package) == ["DAFTAR TABEL", "DAFTAR GAMBAR"]
+    elements = list(_body(package))
+    anchor = _index_of_text(elements, "TINJAUAN")
+    assert [elements.index(sdt) for sdt in _toc_sdts(package)] == [anchor - 2, anchor - 1]
+
+
+def test_table_marker_anchors_to_matching_table_ordinal(tmp_path: Path) -> None:
+    """Indeks anchor marker tetap memakai urutan tabel Markdown, bukan paragraf."""
+
+    body = "".join(
+        [
+            _paragraph("PENDAHULUAN", style="Heading1"),
+            _table_2col([("Kolom A", "Kolom B"), ("1", "2")]),
+            _paragraph("TINJAUAN", style="Heading1"),
+        ]
+    )
+    markdown = (
+        "# PENDAHULUAN\n\n"
+        "<!-- daftar-tabel -->\n\n"
+        "| Kolom A | Kolom B |\n|---|---|\n| 1 | 2 |\n\n"
+        "# TINJAUAN\n"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    ListsStage().run(_ctx(package, tables=True, figures=False, document_body=markdown))
+
+    elements = list(_body(package))
+    table_index = next(
+        index for index, element in enumerate(elements) if element.tag == qn("w:tbl")
+    )
+    assert [elements.index(sdt) for sdt in _toc_sdts(package)] == [table_index - 1]
+    assert _list_titles(package) == ["DAFTAR TABEL"]
+
+
+def test_table_marker_anchors_to_second_table_ordinal(tmp_path: Path) -> None:
+    """Marker sebelum tabel Markdown kedua memakai ordinal tabel kedua."""
+
+    body = "".join(
+        [
+            _paragraph("PENDAHULUAN", style="Heading1"),
+            _table_2col([("Tabel", "Pertama"), ("1", "2")]),
+            _paragraph("Jeda."),
+            _table_2col([("Tabel", "Kedua"), ("3", "4")]),
+            _paragraph("TINJAUAN", style="Heading1"),
+        ]
+    )
+    markdown = (
+        "# PENDAHULUAN\n\n"
+        "| Tabel | Pertama |\n|---|---|\n| 1 | 2 |\n\n"
+        "Jeda.\n\n"
+        "<!-- daftar-tabel -->\n\n"
+        "| Tabel | Kedua |\n|---|---|\n| 3 | 4 |\n\n"
+        "# TINJAUAN\n"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    ListsStage().run(_ctx(package, tables=True, figures=False, document_body=markdown))
+
+    elements = list(_body(package))
+    tables = [index for index, element in enumerate(elements) if element.tag == qn("w:tbl")]
+    assert len(tables) == 2
+    assert [elements.index(sdt) for sdt in _toc_sdts(package)] == [tables[1] - 1]
+    assert _list_titles(package) == ["DAFTAR TABEL"]
+
+
+def test_all_markers_keep_canonical_order_and_own_positions(tmp_path: Path) -> None:
+    """Semua marker hadir: urutan kanonik dan posisi tiap marker tetap dipakai."""
+
+    body = "".join(
+        [
+            _paragraph("PENDAHULUAN", style="Heading1"),
+            _paragraph("Isi satu."),
+            _paragraph("TINJAUAN", style="Heading1"),
+            _paragraph("Isi dua."),
+            _paragraph("METODE", style="Heading1"),
+            _paragraph("Isi tiga."),
+            _paragraph("HASIL", style="Heading1"),
+            _paragraph("Isi empat."),
+            _paragraph("PENUTUP", style="Heading1"),
+        ]
+    )
+    markdown = (
+        "# PENDAHULUAN\n\nIsi satu.\n\n"
+        "<!-- daftar-tabel -->\n\n# TINJAUAN\n\nIsi dua.\n\n"
+        "<!-- daftar-gambar -->\n\n# METODE\n\nIsi tiga.\n\n"
+        "<!-- daftar-persamaan -->\n\n# HASIL\n\nIsi empat.\n\n"
+        "<!-- daftar-lampiran -->\n\n# PENUTUP\n"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    ListsStage().run(
+        _ctx(
+            package,
+            tables=True,
+            figures=True,
+            equations=True,
+            appendices=True,
+            document_body=markdown,
+        )
+    )
+
+    assert _list_titles(package) == list(CANONICAL_LIST_TITLES)
+    elements = list(_body(package))
+    anchors = [
+        "TINJAUAN",
+        "METODE",
+        "HASIL",
+        "PENUTUP",
+    ]
+    assert [elements.index(sdt) for sdt in _toc_sdts(package)] == [
+        _index_of_text(elements, anchor) - 1 for anchor in anchors
+    ]
+
+
+def test_marker_order_does_not_override_canonical_list_order(tmp_path: Path) -> None:
+    """Marker gambar di depan marker tabel tetap menghasilkan TABEL lalu GAMBAR."""
+
+    body = "".join(
+        [
+            _paragraph("PENDAHULUAN", style="Heading1"),
+            _paragraph("Isi satu."),
+            _paragraph("TINJAUAN", style="Heading1"),
+            _paragraph("Isi dua."),
+            _paragraph("METODE", style="Heading1"),
+        ]
+    )
+    markdown = (
+        "# PENDAHULUAN\n\nIsi satu.\n\n"
+        "<!-- daftar-gambar -->\n\n# TINJAUAN\n\nIsi dua.\n\n"
+        "<!-- daftar-tabel -->\n\n# METODE\n"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    ListsStage().run(_ctx(package, tables=True, figures=True, document_body=markdown))
+
+    assert _list_titles(package) == ["DAFTAR TABEL", "DAFTAR GAMBAR"]
+    elements = list(_body(package))
+    anchor = _index_of_text(elements, "METODE")
+    assert [elements.index(sdt) for sdt in _toc_sdts(package)] == [anchor - 2, anchor - 1]
+
+
+@pytest.mark.parametrize(
+    ("with_page_break", "expected_breaks"),
+    [
+        (True, (False, True, True)),
+        (False, (True, True, True)),
+    ],
+)
+def test_shared_marker_anchor_gives_each_list_its_own_page(
+    tmp_path: Path,
+    with_page_break: bool,
+    expected_breaks: tuple[bool, bool, bool],
+) -> None:
+    """Tiga daftar pada satu anchor: hanya daftar pertama yang boleh menumpang break."""
+
+    parts = [
+        _paragraph("PENDAHULUAN", style="Heading1"),
+        _paragraph("Isi bab satu."),
+    ]
+    if with_page_break:
+        parts.append(_page_break_paragraph())
+    parts.extend(
+        [
+            _paragraph("TINJAUAN", style="Heading1"),
+            _paragraph("Isi bab dua."),
+        ]
+    )
+    body = "".join(parts)
+    markdown = (
+        "# PENDAHULUAN\n\nIsi bab satu.\n\n"
+        "<!-- daftar-tabel -->\n\n"
+        "<!-- daftar-gambar -->\n\n"
+        "<!-- daftar-persamaan -->\n\n"
+        "# TINJAUAN\n\nIsi bab dua.\n"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    ListsStage().run(
+        _ctx(
+            package,
+            tables=True,
+            figures=True,
+            equations=True,
+            document_body=markdown,
+        )
+    )
+
+    sdts = _toc_sdts(package)
+    assert [_sdt_title(sdt) for sdt in sdts] == [
+        "DAFTAR TABEL",
+        "DAFTAR GAMBAR",
+        "DAFTAR PERSAMAAN",
+    ]
+    assert tuple(_has_page_break_before(_sdt_heading(sdt)) for sdt in sdts) == expected_breaks
+    elements = list(_body(package))
+    anchor = _index_of_text(elements, "TINJAUAN")
+    assert [elements.index(sdt) for sdt in sdts] == [anchor - 3, anchor - 2, anchor - 1]
+
+
+def test_stage_is_idempotent_with_markers(tmp_path: Path) -> None:
+    """Run kedua dengan tiga marker satu anchor tidak mengubah document.xml."""
+
+    body = "".join(
+        [
+            _paragraph("PENDAHULUAN", style="Heading1"),
+            _paragraph("Isi bab satu."),
+            _page_break_paragraph(),
+            _paragraph("TINJAUAN", style="Heading1"),
+            _paragraph("Isi bab dua."),
+        ]
+    )
+    markdown = (
+        "# PENDAHULUAN\n\nIsi bab satu.\n\n"
+        "<!-- daftar-tabel -->\n\n"
+        "<!-- daftar-gambar -->\n\n"
+        "<!-- daftar-persamaan -->\n\n"
+        "# TINJAUAN\n\nIsi bab dua.\n"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    ctx = _ctx(
+        package,
+        tables=True,
+        figures=True,
+        equations=True,
+        document_body=markdown,
+    )
+    stage = ListsStage()
+
+    first = stage.run(ctx)
+    first_digest = sha256_c14n(package.xml(DOCUMENT_PART))
+    second = stage.run(ctx)
+
+    assert first.changed is True
+    assert second.changed is False
+    assert sha256_c14n(package.xml(DOCUMENT_PART)) == first_digest
+    assert _list_titles(package) == [
+        "DAFTAR TABEL",
+        "DAFTAR GAMBAR",
+        "DAFTAR PERSAMAAN",
+    ]
+    sdts = _toc_sdts(package)
+    assert tuple(_has_page_break_before(_sdt_heading(sdt)) for sdt in sdts) == (
+        False,
+        True,
+        True,
+    )
+
+
+def test_stage_falls_back_when_marker_target_is_removed_list(tmp_path: Path) -> None:
+    """Anchor SDT daftar lama yang dibersihkan memakai anchor berikutnya."""
+
+    old_list = _gallery_sdt(
+        _paragraph("DAFTAR TABEL", style="TOCHeading")
+        + _field_paragraph('TOC \\c "Tabel"', "Tabel 1")
+    )
+    body = "".join(
+        [
+            _paragraph("PENDAHULUAN", style="Heading1"),
+            _paragraph("Isi bab satu."),
+            old_list,
+            _paragraph("TINJAUAN", style="Heading1"),
+            _paragraph("Isi bab dua."),
+        ]
+    )
+    markdown = (
+        "# PENDAHULUAN\n\nIsi bab satu.\n\n"
+        "<!-- daftar-tabel -->\n\n"
+        "# DAFTAR TABEL\n\n"
+        "<!-- daftar-gambar -->\n\n"
+        "# TINJAUAN\n\nIsi bab dua.\n"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    ctx = _ctx(package, tables=True, figures=True, document_body=markdown)
+    anchors = lists_module._toc_list_anchors(
+        package,
+        ctx,
+        lists_module._list_requests(ctx.structure),
+    )
+    old_sdt = _toc_sdts(package)[0]
+    anchor_paragraph = next(
+        element
+        for element in _body(package)
+        if element.tag == qn("w:p") and paragraph_text(element).strip() == "TINJAUAN"
+    )
+    assert anchors == {"tables": old_sdt, "figures": anchor_paragraph}
+
+    stage = ListsStage()
+    first = stage.run(ctx)
+    first_digest = sha256_c14n(package.xml(DOCUMENT_PART))
+    second = stage.run(ctx)
+
+    assert first.changed is True
+    assert second.changed is False
+    assert sha256_c14n(package.xml(DOCUMENT_PART)) == first_digest
+    assert _list_titles(package) == ["DAFTAR TABEL", "DAFTAR GAMBAR"]
+    elements = list(_body(package))
+    anchor = _index_of_text(elements, "TINJAUAN")
+    assert [elements.index(sdt) for sdt in _toc_sdts(package)] == [anchor - 2, anchor - 1]
+
+
+def test_list_marker_uses_matching_occurrence_for_duplicate_heading(tmp_path: Path) -> None:
+    """Marker sebelum heading duplikat menunjuk occurrence kedua, bukan pertama."""
+
+    body = "".join(
+        [
+            _paragraph("PENDAHULUAN", style="Heading1"),
+            _paragraph("Isi."),
+            _paragraph("RINGKASAN", style="Heading1"),
+            _paragraph("Isi satu."),
+            _paragraph("RINGKASAN", style="Heading1"),
+            _paragraph("Isi dua."),
+            _paragraph("PENUTUP", style="Heading1"),
+        ]
+    )
+    markdown = (
+        "# PENDAHULUAN\n\nIsi.\n\n"
+        "# RINGKASAN\n\nIsi satu.\n\n"
+        "<!-- daftar-tabel -->\n\n"
+        "# RINGKASAN\n\nIsi dua.\n\n"
+        "# PENUTUP\n"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    ListsStage().run(_ctx(package, tables=True, figures=False, document_body=markdown))
+
+    elements = list(_body(package))
+    duplicate_indexes = [
+        index
+        for index, element in enumerate(elements)
+        if element.tag == qn("w:p") and paragraph_text(element).strip() == "RINGKASAN"
+    ]
+    assert len(duplicate_indexes) == 2
+    assert [elements.index(sdt) for sdt in _toc_sdts(package)] == [duplicate_indexes[1] - 1]
+
+
+def test_list_anchor_sequence_falls_back_from_detached_anchor() -> None:
+    """Anchor yang sudah dilepas dari body memakai anchor berikutnya yang valid."""
+
+    requests = (
+        ("tables", "DAFTAR TABEL"),
+        ("figures", "DAFTAR GAMBAR"),
+        ("equations", "DAFTAR PERSAMAAN"),
+    )
+    detached = etree.Element(qn("w:p"))
+    valid = etree.Element(qn("w:p"))
+    anchors = {"tables": detached, "equations": valid}
+
+    resolved = lists_module._list_anchor_sequence(requests, anchors, {id(valid): 3})
+
+    assert resolved == [valid, valid, valid]
+
+
+def test_list_anchor_sequence_falls_back_from_trailing_detached_anchor() -> None:
+    """Anchor terakhir yang dilepas dari body memakai anchor sebelumnya."""
+
+    requests = (
+        ("tables", "DAFTAR TABEL"),
+        ("figures", "DAFTAR GAMBAR"),
+    )
+    valid = etree.Element(qn("w:p"))
+    detached = etree.Element(qn("w:p"))
+    anchors = {"tables": valid, "figures": detached}
+
+    resolved = lists_module._list_anchor_sequence(requests, anchors, {id(valid): 2})
+
+    assert resolved == [valid, valid]
+
+
+def test_list_marker_anchors_build_index_once(monkeypatch, tmp_path: Path) -> None:
+    """Empat marker memakai satu indeks, bukan satu pemindaian body per marker."""
+
+    body = "".join(_paragraph(f"Teks dokumen {index} tidak cocok") for index in range(40))
+    markdown = (
+        "<!-- daftar-tabel -->\n\n"
+        "<!-- daftar-gambar -->\n\n"
+        "<!-- daftar-persamaan -->\n\n"
+        "<!-- daftar-lampiran -->\n\n"
+        + "\n\n".join(f"Blok markdown {index} tidak ada di DOCX." for index in range(40))
+        + "\n"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    ctx = _ctx(
+        package,
+        tables=True,
+        figures=True,
+        equations=True,
+        appendices=True,
+        document_body=markdown,
+    )
+    calls = {"build": 0, "lookup": 0}
+    real_build = lists_module._build_marker_anchor_index
+    real_lookup = lists_module._indexed_marker_anchor
+
+    def count_build(*args, **kwargs):
+        calls["build"] += 1
+        return real_build(*args, **kwargs)
+
+    def count_lookup(*args, **kwargs):
+        calls["lookup"] += 1
+        return real_lookup(*args, **kwargs)
+
+    monkeypatch.setattr(lists_module, "_build_marker_anchor_index", count_build)
+    monkeypatch.setattr(lists_module, "_indexed_marker_anchor", count_lookup)
+
+    ListsStage().run(ctx)
+
+    assert calls == {"build": 1, "lookup": 4}
+    assert _list_titles(package) == list(CANONICAL_LIST_TITLES)

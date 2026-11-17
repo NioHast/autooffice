@@ -36,8 +36,9 @@ document.md
   |     +-- blank_lines, terms, toc, page_numbers, lists
   |     +-- Adeu hook (bookmark pNNNN dan manifest)
   |
-  +-- save satu kali
-  +-- manifest ditulis
+  +-- save satu kali ke berkas sementara
+  +-- manifest sementara ditulis dan divalidasi
+  +-- commit manifest, lalu commit DOCX
   +-- selesai (field native belum diisi)
 ```
 

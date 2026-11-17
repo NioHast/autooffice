@@ -42,6 +42,19 @@ DOCX/PPTX intermediate hanya berada di workspace dan tidak pernah ditulis ke
 direktori output sebagai deliverable. PDF adalah hasil ekspor manual dan tidak
 ditulis oleh pipeline.
 
+Pipeline DOCX menulis DOCX dan manifest ke file sementara, membaca ulang isi
+manifest sementara dengan `load_manifest`, lalu melakukan commit berurutan:
+manifest ke `.laporan/manifest.json`, kemudian DOCX ke direktori output.
+Urutan ini menjamin kegagalan manifest tidak meninggalkan DOCX final. Bila
+commit DOCX gagal, manifest lama dipulihkan byte-identik (atau manifest baru
+dihapus bila sebelumnya tidak ada), dan DOCX final lama dipertahankan.
+Manifest dipulihkan kecuali restore gagal; kegagalan restore dilaporkan sebagai
+state output tidak konsisten beserta path manifest final.
+
+Tidak ada marker transaksi untuk dua berkas ini. Crash tepat di antara dua
+`os.replace` dapat meninggalkan manifest yang lebih baru daripada DOCX; build
+berikutnya menimpa keduanya.
+
 ## Referensi resmi
 
 Label registry yang dipakai halaman ini: `Pandoc manual`, `PlantUML command
