@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from autooffice.errors import AutoOfficeError
+
+MIN_PANDOC_VERSION = (3, 13)
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,7 +67,7 @@ def doctor_report(targets: tuple[str, ...] | None) -> DoctorReport:
         else (platform.python_version())
     )
     pandoc = _find_tool("pandoc")
-    pandoc_version = _tool_version(pandoc)
+    pandoc_ok, pandoc_detail = _pandoc_status(pandoc)
     plantuml = _find_plantuml()
     plantuml_release = _plantuml_release(plantuml)
     plantuml_ok = plantuml is not None and plantuml_release is not None
@@ -82,13 +85,9 @@ def doctor_report(targets: tuple[str, ...] | None) -> DoctorReport:
         ),
         DoctorCheck(
             name="pandoc",
-            ok=bool(pandoc),
+            ok=pandoc_ok,
             required="pandoc" in required,
-            detail=(
-                f"{pandoc_version} - {pandoc}"
-                if pandoc and pandoc_version
-                else (pandoc or "tidak ditemukan; install Pandoc untuk DOCX")
-            ),
+            detail=pandoc_detail,
         ),
         DoctorCheck(
             name="plantuml",
@@ -188,6 +187,30 @@ def _plantuml_detail(executable: Path | None, release: str | None) -> str:
     return f"{executable} (versi tidak terbaca / butuh {minimum})"
 
 
+def _pandoc_status(command: str | None) -> tuple[bool, str]:
+    """Status Pandoc: executable tersedia dan versi memenuhi minimum."""
+    minimum = ".".join(str(part) for part in MIN_PANDOC_VERSION)
+    if command is None:
+        return False, f"tidak ditemukan; install Pandoc >={minimum} untuk DOCX"
+    release = _tool_version(command)
+    if release is None:
+        return False, f"{command} (versi tidak terbaca / butuh >={minimum})"
+    parsed = _version_tuple(release)
+    if parsed is None:
+        return False, f"{release} - {command} (versi tidak terbaca / butuh >={minimum})"
+    if parsed < MIN_PANDOC_VERSION:
+        return False, f"{release} - {command} (butuh >={minimum})"
+    return True, f"{release} - {command} (butuh >={minimum})"
+
+
+def _version_tuple(release: str) -> tuple[int, ...] | None:
+    """Ambil komponen angka pertama dari baris keluaran ``--version``."""
+    match = re.search(r"(?<!\d)(\d+)(?:\.(\d+))?(?:\.(\d+))?", release)
+    if match is None:
+        return None
+    return tuple(int(part) for part in match.groups(default="0"))
+
+
 def _find_tool(name: str) -> str | None:
     if platform.system() != "Windows":
         return shutil.which(name)
@@ -283,6 +306,7 @@ def _google_status() -> tuple[bool, str]:
 
 
 __all__ = [
+    "MIN_PANDOC_VERSION",
     "DoctorCheck",
     "DoctorReport",
     "doctor_report",

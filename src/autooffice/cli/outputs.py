@@ -144,6 +144,12 @@ def docx_outputs(
     )
 
 
+def next_docx_path(source: Path, report_name: str, out: Path | None = None) -> Path:
+    """Path DOCX final engine baru: ``<report_name>.docx`` di direktori output."""
+    name = _safe_report_name(report_name, source)
+    return resolve_output_directory(source, out) / f"{name}.docx"
+
+
 def deck_outputs(source: Path, out: Path | None = None) -> DeckOutputs:
     """Bangun path deck final, staging, state, cache, review, dan intermediate.
 
@@ -1014,6 +1020,7 @@ __all__ = [
     "ensure_directory",
     "format_missing_assets",
     "missing_deck_assets",
+    "next_docx_path",
     "planned_deck_files",
     "planned_docx_files",
     "require_safe_build_directory",

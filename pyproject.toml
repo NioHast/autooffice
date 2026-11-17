@@ -36,6 +36,7 @@ google = [
 
 [project.scripts]
 autooffice = "autooffice.cli.main:main"
+autooffice-pandoc-filter = "autooffice.docx_next.filter.__main__:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
