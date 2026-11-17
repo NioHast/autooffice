@@ -28,6 +28,7 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - [15. Validasi input tidak tepercaya dengan byte aktual](#15-validasi-input-tidak-tepercaya-dengan-byte-aktual)
 - [16. Build gagal tidak boleh merusak sumber atau output lama](#16-build-gagal-tidak-boleh-merusak-sumber-atau-output-lama)
 - [17. Jalankan gate penuh, bukan test subset](#17-jalankan-gate-penuh-bukan-test-subset)
+- [18. Kontrak lane ditulis sebelum kode](#18-kontrak-lane-ditulis-sebelum-kode)
 
 ## 1. Jangan tinggalkan referensi ke fitur yang dihapus
 
@@ -232,3 +233,61 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   dasar kelayakan rilis.
 - **Ditegakkan oleh:** `tools/quality/gate.py` dan catatan verifikasi di
   `AUTO_OFFICE_EXECUTION_LOG.md`.
+
+## 18. Kontrak lane ditulis sebelum kode
+
+- **Aturan:** Setiap lane perubahan perilaku wajib punya kontrak tertulis di
+  `docs/dev/lanes/` sebelum worker menulis kode. Lane dokumentasi/governance
+  dikecualikan eksplisit. Format wajib mengikuti
+  [`_template.md`](lanes/_template.md) dan disimpan satu berkas per lane.
+  Kontrak wajib memuat sembilan bagian: Tujuan (dengan kolom `ID register`),
+  Input, Output, Jaminan, Error mode, Matriks kasus, Acceptance,
+  `## Kepemilikan`, serta Di luar scope. Heading wajib persis `## Kepemilikan`,
+  not `## Kepemilikan berkas dan properti`. Penanda `(baru)`/`(dihapus)`
+  ditulis tepat setelah backtick dan berarti keberadaannya tidak diperiksa;
+  path tanpa penanda wajib ada. Matriks kasus: minimal 6 baris dan minimal satu
+  baris memuat "gagal", "error", "ditolak", atau "raise".
+- **Indeks:** Checker menjamin setiap lane aktif yang terdaftar punya kontrak;
+  lane baru wajib menambah baris di [`lanes/README.md`](lanes/README.md) sebagai
+  langkah pertama.
+- **Batas checker:** Checker hanya menegakkan struktur kontrak. Mutu isi dan
+  definition of done dinilai reviewer; checker tidak membuktikan kelengkapan
+  atau kebenaran isi.
+- **Review:** Reviewer menerima kontrak yang sama dan menilai terhadap kontrak
+  itu. Temuan di luar kontrak dicatat sebagai usulan lane baru, bukan penolakan
+  lane ini. Satu properti satu pemilik: bila satu aturan dipakai di lebih dari
+  satu tempat, lane memperbaiki semuanya atau menyatakan eksplisit bagian mana
+  yang di luar scope beserta alasannya. Requirement baru di tengah lane menjadi
+  lane baru; cakupan lane yang sedang berjalan dilarang ditambah.
+- **Test:** Test wajib gagal-dulu dan fix-sensitive: test gagal bila perbaikan
+  dibalik dan tidak lolos vakum, dengan assertion precondition bila perlu.
+  Ketentuan test regresi mengikuti aturan 12.
+- **Definition of done lane:** gate penuh lulus → commit ke branch lane → gate
+  lagi dari tree bersih → `git commit --amend` bila merah → merge hanya setelah
+  run terakhir lulus. Hash sha256
+  `examples/thesis-single/out/Tugas.docx`,
+  `examples/proposal-single/out/Tugas.docx`, dan
+  `examples/assignment-single/out/Tugas.docx` dicatat di laporan lane; jumlah
+  halaman diukur dengan Word COM read-only tanpa F9 dan dicatat per contoh;
+  dokumen perilaku `docs/dev/docx/*.md` dan `docs/dev/pipeline/stages.md`
+  disinkronkan; `tools/quality/check_lane_contracts.py` lulus;
+  `docs/dev/audit-register.md` diperbarui oleh orchestrator saat merge, bukan
+  oleh lane. Saat merge, orchestrator mengubah baris
+  `docs/dev/lanes/README.md` menjadi `selesai` + SHA. Lane tidak menulis entri
+  `AUTO_OFFICE_EXECUTION_LOG.md`; entri itu ditulis scribe atau orchestrator.
+- **Alasan:** Riwayat review lane perbaikan: caption 4 putaran, terms 4,
+  atomic 4, layout 4, TOC 4, config 2, dan list-order 2, yaitu 24/7 ≈ 3,4
+  putaran per lane. Angka ini berasal dari riwayat review lane tersebut, bukan
+  target statistik. Penyebabnya worker menerima gejala bukan kontrak, reviewer
+  menguji cakupan lebih luas, dan requirement bertambah di tengah lane.
+- **Ditegakkan oleh:** `tools/quality/check_lane_contracts.py` (struktur
+  kontrak: heading, isi bagian, hitungan kasus, path kepemilikan, ID register)
+  dan review terhadap mutu serta definition of done.
+
+Tabel berikut membandingkan biaya review per lane. Kolom "Tanpa kontrak" adalah
+rata-rata riwayat sebelum kontrak wajib; kolom "Dengan kontrak" adalah target
+operasional, bukan jaminan.
+
+| Tanpa kontrak | Dengan kontrak |
+| --- | --- |
+| ±3 putaran review per lane | target ±1–2 putaran review per lane |

@@ -127,8 +127,8 @@ python tools/quality/check_python.py
 
 `gate.py` menjalankan format, lint, type check, import contracts, test,
 coverage, lock, docs, test quality, no-legacy, removed-features, Python style,
-identifiers, dan source-style. Ketiga perintah di atas tidak memanggil Office,
-COM, atau Google.
+identifiers, source-style, dan lane-contracts. Ketiga perintah di atas tidak
+memanggil Office, COM, atau Google.
 
 ## Dokumentasi
 

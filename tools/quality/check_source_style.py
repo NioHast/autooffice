@@ -52,6 +52,7 @@ ALLOWANCES: tuple[str, ...] = (
     "kata itu adalah domain alat pemeriksa path/package.",
     "iterasi: hanya label bernomor, berkolon, atau berdiri sendiri; "
     "kata kerja loop/list dan prosa berakhir titik diabaikan.",
+    "lane: istilah perencanaan ditolak, kecuali nama langkah gate lane-contracts.",
     "F0-F3: hanya komentar dan docstring; string, nama test, dan nama fixture diabaikan.",
 )
 
@@ -74,8 +75,8 @@ RULES: tuple[Rule, ...] = (
     ),
     Rule(
         "lane",
-        "Tolak istilah lane atau lanes di komentar atau docstring.",
-        re.compile(r"(?i)\blanes?\b"),
+        "Tolak istilah lane atau lanes di komentar atau docstring, kecuali langkah lane-contracts.",
+        re.compile(r"(?i)\blanes?\b(?!-contracts\b)"),
     ),
     Rule(
         "legacy",

@@ -54,6 +54,7 @@ tanpa menjalankannya. Nama langkah yang tidak dikenal ditolak dengan exit 2.
 | `python-style` | `uv run python tools/quality/check_python.py` | Future import, alias typing warisan, dan API stdlib deprecated. |
 | `identifiers` | `uv run python tools/quality/check_identifiers.py` | Identifier definisi dan referensi wajib bahasa Inggris. |
 | `source-style` | `uv run python tools/quality/check_source_style.py` | Komentar dan docstring bebas bahasa rencana atau riwayat. |
+| `lane-contracts` | `uv run python tools/quality/check_lane_contracts.py` | Struktur kontrak kerja: heading wajib, kasus minimum, path kepemilikan, dan ID register. |
 
 Langkah `coverage-policy` membaca `.coverage` hasil langkah `tests` tanpa
 menjalankan ulang suite. Checker mencetak baris dan branch yang hilang untuk
@@ -77,6 +78,13 @@ dibiarkan sebagai peringatan.
 Langkah `identifiers` memeriksa nama definisi dan referensi wajib bahasa
 Inggris. Langkah `source-style` menolak komentar dan docstring yang memakai
 bahasa rencana, fase, atau riwayat. Keduanya blocking.
+
+Langkah `lane-contracts` membaca indeks `docs/dev/lanes/README.md` dan
+memeriksa kontrak aktif: sembilan heading wajib berurutan, minimal enam baris
+kasus dengan satu kata `gagal`/`error`/`ditolak`/`raise`, path kepemilikan,
+ID register pada kolom tabel, dan duplikasi kepemilikan antar kontrak aktif.
+Penanda `(baru)`/`(dihapus)` tidak diperiksa keberadaannya. Checker menegakkan
+struktur, bukan DoD atau kebenaran isi; mutu kontrak dinilai reviewer.
 
 ## Checker dokumentasi
 

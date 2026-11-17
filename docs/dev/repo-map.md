@@ -109,7 +109,7 @@ repo.
 | `examples/demo-deck/` | Contoh deck YAML, transkrip, aset, dan diagram. |
 | `docs/user/` | Panduan pengguna dan penulis `document.md` serta `deck.yaml`. |
 | `docs/dev/` | Dokumentasi pengembang, pipeline, tes, dan gate. |
-| `tools/quality/` | `gate.py`, docs checker, test checker, coverage, Python style, identifiers, source-style, no-legacy, dan removed-features. |
+| `tools/quality/` | `gate.py`, docs checker, test checker, coverage, Python style, identifiers, source-style, lane-contracts, no-legacy, dan removed-features. |
 | `tests/` | Suite CLI, DOCX, deck, design, Google, performa, dan properti. |
 
 ## Data paket DOCX

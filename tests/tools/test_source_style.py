@@ -36,6 +36,16 @@ def test_comment_language_is_flagged(tmp_path: Path, source: str, rule: str) -> 
     assert result.findings[0].line == 1
 
 
+def test_gate_step_slug_with_lane_prefix_is_allowed(tmp_path: Path) -> None:
+    result = _check(
+        tmp_path,
+        "tools/quality/gate.py",
+        '"""Jalankan langkah `lane-contracts` sebelum commit."""\n',
+    )
+
+    assert result.findings == ()
+
+
 @pytest.mark.parametrize("tag", ["F0", "F1", "F2", "F3"])
 def test_phase_tags_are_flagged(tmp_path: Path, tag: str) -> None:
     result = _check(tmp_path, "src/autooffice/sample.py", f"# {tag}\n")
