@@ -13,6 +13,7 @@ from autooffice.docx.stages.validate import (
     check_text,
     expand_paths,
     main,
+    validate_body,
 )
 
 
@@ -332,3 +333,24 @@ def test_validate_stage_metadata():
     assert stage.order == 10
     assert stage.mutates == frozenset()
     assert stage.idempotent is True
+
+
+def test_image_in_table_cell_without_alt_accepted():
+    text = ": Data\n\n| A | B |\n| --- | --- |\n| ![](x.png) | 1 |\n"
+
+    assert check_text(text) == []
+
+
+def test_validate_body_skips_image_in_table_cell(tmp_path):
+    path = write_markdown(
+        tmp_path,
+        "table_image.md",
+        "# BAB I\n\n: Data\n\n| A | B |\n| --- | --- |\n| ![](x.png) | 1 |\n",
+    )
+    document = SimpleNamespace(
+        path=path,
+        body=path.read_text(encoding="utf-8"),
+        body_start=0,
+    )
+
+    assert validate_body(document) is None

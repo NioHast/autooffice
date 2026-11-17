@@ -7,14 +7,14 @@ Kontrak stage ada di [contracts/docx.md](../../contracts/docx.md).
 
 | Order | Stage | Modul | Memutasi | Catatan |
 | ---: | --- | --- | --- | --- |
-| 10 | `validate` | `autooffice/docx/stages/validate.py` | - | Caption tabel dan alt text gambar; tabel ber-marker transparan/tanpa-caption dikecualikan. |
+| 10 | `validate` | `autooffice/docx/stages/validate.py` | - | Caption tabel dan alt text gambar; tabel ber-marker transparan/tanpa-caption dan gambar di sel tabel dikecualikan. |
 | 20 | `plantuml` | `autooffice/docx/stages/plantuml.py` | workspace | Blok PlantUML menjadi PNG. |
 | 30 | `style_reference` | `autooffice/docx/stages/style_reference.py` | workspace, cache | `reference.docx` turunan dari `format.yaml`. |
 | 35 | `front_matter` | `autooffice/docx/stages/front_matter.py` | workspace | Baca Markdown hasil plantuml, ganti `<!-- section-break -->` dengan raw `w:sectPr`, finalisasi heading Markdown (uppercase + `w:br`); front matter ditulis di `document.md`. |
 | 40 | `pandoc` | `autooffice/docx/stages/pandoc.py` | package | Markdown menjadi DOCX. |
 | 50 | `sections` | `autooffice/docx/stages/sections.py` | `word/document.xml` | Section break, margin, ukuran halaman, nomor heading DOCX. |
 | 60 | `code` | `autooffice/docx/stages/code.py` | `word/document.xml` | Blok kode menjadi tabel 1x1. |
-| 70 | `captions` | `autooffice/docx/stages/captions.py` | `word/document.xml` | Caption wajib, nomor bab, layout gambar. |
+| 70 | `captions` | `autooffice/docx/stages/captions.py` | `word/document.xml` | Caption wajib (front matter dilewati), nomor bab, layout gambar; prefix lama hanya untuk label dikenal. |
 | 80 | `normalize` | `autooffice/docx/stages/normalize.py` | `word/document.xml` | Spasi 1,5, justify, hapus bold body. |
 | 90 | `equations` | `autooffice/docx/stages/equations.py` | `word/document.xml` | Nomor persamaan `(bab.n)`. |
 | 100 | `numbering` | `autooffice/docx/stages/numbering.py` | `word/document.xml`, `word/numbering.xml` | Indentasi daftar. |
@@ -28,6 +28,16 @@ Stage `validate` melewati caption tabel yang didahului marker
 `<!-- tabel-transparan -->` atau `<!-- tabel-tanpa-caption -->`. Marker harus
 berupa baris penuh dan menjadi baris non-kosong terdekat sebelum tabel; baris
 kosong di antaranya boleh.
+
+Stage `validate` dan `captions` sama-sama melewati gambar di dalam sel tabel:
+alt text tidak diwajibkan di sel karena caption tabel menjadi konteksnya.
+Stage `captions` juga melewati tabel dan gambar sebelum Heading 1 bab body
+pertama (front matter). Tanpa Heading 1 body, seluruh dokumen diperlakukan
+sebagai body. Prefix caption lama hanya dibaca untuk label yang dikenal; label
+Inggris seperti `Table`/`Figure` ditolak dengan `CAPTION-PREFIX-UNKNOWN` di
+seluruh caption body, termasuk dokumen tanpa Heading 1 body. Pengecualiannya
+hanya paragraf front matter. Rincian batasannya ada di
+[captions.md](../docx/captions.md).
 
 Stage `terms` aktif default bila direktori format memiliki `terms.yaml`.
 Mode default hanya memiringkan istilah format pada paragraf prosa body dan

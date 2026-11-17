@@ -952,3 +952,69 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - `tests/docx/test_document.py`, `tests/docx/test_front_matter.py`,
     `tests/docx/test_pipeline.py`, `tests/docx/test_stages_terms.py`,
     `tests/docx/test_validate_captions.py`
+
+## 2026-11-17 - Perbaikan prefix caption, front matter, dan gambar sel tabel
+
+- Fase/lane: lane `fix/caption-prefix`, branch `fix/caption-prefix`; setelah merge `main` `0d95bc4`.
+- Masalah:
+  - Prefix caption lama meninggalkan label atau nomor ganda saat label/separator berubah, mis. `Tabel:1.1 1.1 Data`.
+  - Aturan batas dan tanda baca ditulis terpisah di tiga regex sehingga tanda baca tanpa spasi (`Tabel 1.1:Data`, `Tabel 1.1.Data`) lolos dan mengulang nomor.
+  - Fail-loud prefix Inggris hanya berjalan setelah Heading 1 body, sehingga dokumen tanpa heading tidak memeriksa prefix.
+  - Label spec yang memuat angka (`Table2`, `Figure2`) terpotong.
+  - Stage `captions` memindai tabel dan gambar front matter sehingga tabel resmi tanpa caption gagal build.
+  - Gambar di dalam sel tabel diberi `ImageCaption` dan diwajibkan alt text, padahal caption tabel menjadi konteks sel.
+- Resolusi:
+  - Satu parser `parse_caption_prefix` menjadi sumber aturan label, nomor, tanda baca, dan batas; `caption_prefix_re`, `historical_caption_prefix_re`, dan `_rejected_caption_prefix` memakai builder/parser yang sama.
+  - Batas nomor diperiksa sebelum tanda baca: karakter setelah nomor tidak boleh huruf, angka, atau underscore; tanda baca `[.,:;!?)\]]*` selalu dikonsumsi dan spasi dinormalisasi menjadi satu.
+  - Fail-loud memakai keanggotaan front matter, bukan `current_chapter`; seluruh caption body diperiksa, termasuk dokumen tanpa Heading 1.
+  - `front_matter_elements` membatasi caption ke elemen setelah Heading 1 bab body pertama; tanpa heading body seluruh dokumen tetap body.
+  - `iter_image_paragraphs` dan `check_text` melewati gambar di sel tabel; indeks marker tabel memakai basis absolut yang sama dengan `format_tables`.
+  - Merge `main` `0d95bc4` menyatukan perbaikan terms (masking bersama, footnote, caption italic) dengan perbaikan output atomic, urutan/indeks daftar, dan validasi config. Konflik diselesaikan dengan mempertahankan kedua sisi: `validate.py` memakai `masked_lines` bersama plus indeks baris tabel caption, sedangkan test, `stages.md`, register audit, dan log memuat terms dan caption.
+- Efek samping:
+  - Dokumen dengan prefix caption `Table`/`Figure` tanpa label spec kini gagal build; label harus dikonfigurasi eksplisit.
+  - Tabel dan gambar front matter tidak lagi mendapat caption atau validasi caption otomatis.
+- Catatan/verifikasi:
+  - `uv run pytest -q`: 4128 passed, 10 deselected.
+  - `uv run python tools/quality/gate.py`: exit 0.
+  - Test fokus: tabel kebenaran 11 kasus, integrasi `CaptionsStage` untuk `Tabel 1.1:Data` dan `Table 1.1:Data`, dokumen tanpa Heading 1, idempotensi 2x, serta test struktural parser vs renumber untuk label spec/default/historis dan test batas regex helper.
+  - Build dua kali dengan PlantUML 1.2026.10 dan JRE `autooffice-plantuml`, identik byte:
+    - `thesis-single`: `b83cf42bebe3872185e75248e2e2b9b3acb33dbf7f97235390cf78a5acdb13e6`, 21 halaman.
+    - `proposal-single`: `13dcf5c4087e074028a7bff61f7c7c042a75b358937d18586ad9c1b75d7318ae`, 9 halaman.
+    - `assignment-single`: `ddb1e84f0d3e0f73247eb6abd7510ea7b8808751c8133fcf84fa153d8e40b5fe`, 8 halaman.
+  - Halaman dibaca Word COM read-only tanpa F9.
+  - `git diff main --check` bersih.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/dev/audit-register.md`, `docs/dev/docx/captions.md`
+  - `docs/dev/pipeline/stages.md`, `docs/dev/python-315-style.md`
+  - `src/autooffice/docx/package/captions.py`, `src/autooffice/docx/stages/captions.py`, `src/autooffice/docx/stages/validate.py`
+  - `tests/docx/test_stages_captions.py`, `tests/docx/test_validate_captions.py`
+
+## 2026-11-17 - Penutupan prefix caption: label historis, suffix, dan ADR
+
+- Fase/lane: lane `fix/caption-prefix`, branch `fix/caption-prefix`.
+- Masalah:
+  - Fallback label-only hanya memakai label spec aktif sehingga label default lama
+    (`Gambar 3D`, `Tabel 3D Data`) tertinggal saat label aktif berbeda.
+  - Label Inggris bersufiks (`Table2`, `Table1.1`, `Figure2`) lolos tanpa error.
+  - Test struktural lama menurunkan expected dari parser dan mengulang kombinasi
+    default/spec, sehingga tidak bisa menangkap divergensi aturan batas.
+- Resolusi:
+  - Fallback label-only memakai himpunan label dikenal (spec aktif + default
+    `Tabel`/`Gambar`); label yang ditolak tidak ikut dihapus dan tetap fail-loud
+    bila nomor terbaca.
+  - Parser mendeteksi label ditolak yang diikuti huruf/angka sebelum nomor;
+    label spec yang dikonfigurasi (mis. `Table2`) menang dan tidak error.
+  - Test struktural memakai expected literal untuk tiga sumber label (default,
+    spec, historis); ADR 0023 mencatat kontrak fail-loud.
+- Catatan/verifikasi:
+  - `uv run pytest -q`: 4135 passed, 10 deselected.
+  - `uv run python tools/quality/gate.py`: exit 0.
+  - Build tiga contoh dua kali identik byte: thesis `b83cf42b…` 21 halaman,
+    proposal `13dcf5c4…` 9 halaman, assignment `ddb1e84f…` 8 halaman; halaman
+    dibaca Word COM read-only tanpa F9.
+  - `git diff main --check` bersih.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/decisions/0023-caption-prefix-fail-loud.md`,
+    `docs/decisions/README.md`, `docs/dev/audit-register.md`,
+    `docs/dev/docx/captions.md`, `docs/dev/python-315-style.md`
+  - `src/autooffice/docx/package/captions.py`, `tests/docx/test_stages_captions.py`
