@@ -476,6 +476,89 @@ def test_insert_toc_caption_uses_c_field(tmp_path: Path) -> None:
     assert 'TOC \\c "Gambar"' in field_instruction(field)
 
 
+def test_insert_toc_tc_list_uses_f_field(tmp_path: Path) -> None:
+    path = _write_package(tmp_path, _paragraph("BAB I", style="Heading1"))
+    package = DocumentPackage.load(path)
+
+    field = insert_toc(
+        package,
+        title="DAFTAR PERSAMAAN",
+        caption="Persamaan",
+        caption_switch="f",
+    )
+
+    instruction = field_instruction(field)
+    assert 'TOC \\f "Persamaan"' in instruction
+    assert "\\c " not in instruction
+
+
+def test_insert_toc_rejects_unknown_caption_switch(tmp_path: Path) -> None:
+    path = _write_package(tmp_path, _paragraph("BAB I", style="Heading1"))
+    package = DocumentPackage.load(path)
+
+    with pytest.raises(FieldError, match="Switch caption TOC"):
+        insert_toc(
+            package,
+            title="DAFTAR PERSAMAAN",
+            caption="Persamaan",
+            caption_switch="x",  # type: ignore[arg-type]
+        )
+
+
+def test_insert_toc_before_body_chapter_uses_section_break_anchor(tmp_path: Path) -> None:
+    section_break = "<w:p><w:pPr><w:sectPr/></w:pPr></w:p>"
+    path = _write_package(
+        tmp_path,
+        _paragraph("DAFTAR SINGKATAN", style="Heading1")
+        + section_break
+        + _paragraph("BAB I", style="Heading1"),
+    )
+    package = DocumentPackage.load(path)
+    root = package.xml(DOCUMENT_PART)
+    body = root.find(qn("w:body"))
+    assert body is not None
+    heading = next(
+        child
+        for child in body
+        if child.tag == qn("w:p") and paragraph_text(child).strip() == "BAB I"
+    )
+    section_break_paragraph = heading.getprevious()
+    assert section_break_paragraph is not None
+
+    insert_toc(
+        package,
+        title="DAFTAR LAMPIRAN",
+        caption="Lampiran",
+        caption_switch="f",
+        before=heading,
+    )
+
+    sdt = _sdt_gallery(root)[0]
+    assert body.index(sdt) == body.index(section_break_paragraph) - 1
+    assert body.index(section_break_paragraph) == body.index(heading) - 1
+
+
+def test_insert_toc_page_break_suppressed_after_explicit_break(tmp_path: Path) -> None:
+    path = _write_package(
+        tmp_path,
+        _page_break_paragraph() + _paragraph("BAB I", style="Heading1"),
+    )
+    package = DocumentPackage.load(path)
+
+    insert_toc(
+        package,
+        title="DAFTAR TABEL",
+        caption="Tabel",
+        page_break_before=True,
+    )
+
+    sdt = _sdt_gallery(package.xml(DOCUMENT_PART))[0]
+    heading = _sdt_heading(sdt)
+    ppr = heading.find(qn("w:pPr"))
+    assert ppr is not None
+    assert ppr.find(qn("w:pageBreakBefore")) is None
+
+
 @pytest.mark.parametrize("field_kind", ["toc", "toc_caption", "seq", "pageref"])
 def test_inserted_fields_are_clean_and_ordered(tmp_path: Path, field_kind: str) -> None:
     if field_kind == "toc":

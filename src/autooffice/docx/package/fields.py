@@ -21,6 +21,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from enum import Enum
+from typing import Literal
 
 from lxml import etree
 
@@ -39,9 +40,7 @@ from .names import (
     W_P,
     W_PICT,
     W_PPR,
-    W_PSTYLE,
     W_R,
-    W_RPR,
     W_SDT,
     W_SDT_CONTENT,
     W_SECTPR,
@@ -269,13 +268,15 @@ def field_name(instruction: str) -> str | None:
 
 
 def is_list_toc_instruction(instruction: str) -> bool:
-    r"""True bila instruksi ``TOC`` memakai switch ``\c`` (daftar tabel/gambar).
+    r"""True bila instruksi ``TOC`` memakai switch ``\c`` atau ``\f``.
 
-    Switch di dalam tanda kutip, misalnya caption ``"Tabel \c"``, bukan
-    switch. Bentuk tanpa spasi seperti ``\c"Tabel"`` tetap dikenali.
+    ``\c`` dipakai daftar caption SEQ (tabel/gambar); ``\f`` dipakai daftar
+    field TC (persamaan/lampiran). Switch di dalam tanda kutip, misalnya
+    caption ``"Tabel \c"``, bukan switch. Bentuk tanpa spasi seperti
+    ``\c"Tabel"`` tetap dikenali.
     """
 
-    return any(name == "c" for name, _value in _iter_field_switches(instruction))
+    return any(name in {"c", "f"} for name, _value in _iter_field_switches(instruction))
 
 
 def _read_quoted(text: str, start: int) -> tuple[int, str]:
@@ -338,10 +339,10 @@ def _iter_field_switches(instruction: str) -> Iterator[tuple[str, str | None]]:
 
 
 def _toc_caption_label(instruction: str) -> str | None:
-    r"""Nilai switch ``\c`` pada instruksi TOC, atau ``None``."""
+    r"""Nilai switch ``\c``/``\f`` pada instruksi TOC, atau ``None``."""
 
     for name, value in _iter_field_switches(instruction):
-        if name == "c":
+        if name in {"c", "f"}:
             return value
     return None
 
@@ -1057,7 +1058,7 @@ def _remove_field(field: Field) -> None:
 
 
 def _sdt_has_only_list_toc_fields(sdt: etree._Element) -> bool:
-    r"""True bila seluruh field di SDT adalah field daftar ``TOC \c``.
+    r"""True bila seluruh field di SDT adalah field daftar ``TOC \c``/``\f``.
 
     SDT dengan field malformed, field non-TOC, atau TOC utama tidak dianggap
     blok daftar murni agar isi lain tidak ikut terhapus.
@@ -1104,7 +1105,7 @@ def remove_list_toc_entries(
     titles: Sequence[str],
     heading_style: str = "TOCHeading",
 ) -> tuple[int, int]:
-    r"""Hapus entri daftar ``TOC \c`` dari ``root`` secara toleran.
+    r"""Hapus entri daftar ``TOC \c``/``\f`` dari ``root`` secara toleran.
 
     SDT gallery yang hanya berisi judul daftar dan field daftar dihapus sebagai
     satu blok. SDT gallery yang memuat konten lain dipertahankan sebagai
@@ -1148,7 +1149,7 @@ def remove_list_toc_entries(
 
 
 def _remove_toc_fields(root: etree._Element) -> int:
-    r"""Hapus field TOC utama; field daftar ``TOC \c`` selalu dipertahankan.
+    r"""Hapus field TOC utama; field daftar ``TOC \c``/``\f`` selalu dipertahankan.
 
     Pemindaian toleran: field malformed dilewati satu per satu, field valid
     lain tetap dibersihkan. Paragraf yang menjadi kosong setelah field
@@ -1262,19 +1263,16 @@ def _sdt_toc(
     switches: Sequence[str],
     *,
     gap_after_title: bool,
-    page_break_before: bool,
     heading_style: str = "TOCHeading",
     sdt_id: int,
 ) -> tuple[etree._Element, Field]:
     """Bangun ``w:sdt`` TOC berisi paragraf judul dan field TOC.
 
     ``gap_after_title`` menyisipkan satu paragraf kosong kanonis di dalam
-    ``w:sdtContent`` tepat setelah paragraf judul. ``page_break_before``
-    menambahkan ``w:pageBreakBefore`` pada paragraf judul agar daftar dimulai
-    di halaman baru; ini satu-satunya direct formatting judul dan merupakan
-    pengecualian layout yang eksplisit. ``heading_style`` menentukan
-    ``w:pStyle`` paragraf judul; tampilan lain sepenuhnya berasal dari style
-    itu. ``sdt_id`` menjadi ``w:id`` unik SDT.
+    ``w:sdtContent`` tepat setelah paragraf judul. ``heading_style``
+    menentukan ``w:pStyle`` paragraf judul; tampilan lain sepenuhnya berasal
+    dari style itu. ``sdt_id`` menjadi ``w:id`` unik SDT. Page break judul
+    ditambahkan pemanggil hanya bila titik sisip belum berada di halaman baru.
     Mengembalikan elemen ``sdt`` dan ``Field`` yang disisipkan agar pemanggil
     dapat memberi ID atau memverifikasinya.
     """
@@ -1300,11 +1298,6 @@ def _sdt_toc(
     content = etree.SubElement(sdt, W_SDT_CONTENT)
 
     title_paragraph = _new_paragraph(heading_style)
-    title_ppr = title_paragraph.find(W + "pPr")
-    assert title_ppr is not None
-    if page_break_before:
-        index = 1 if title_ppr.find(W_PSTYLE) is not None else 0
-        title_ppr.insert(index, etree.Element(qn("w:pageBreakBefore")))
     make_run(title_paragraph, text=title)
     content.append(title_paragraph)
     if gap_after_title:
@@ -1365,6 +1358,60 @@ def _paragraph_has_page_break(paragraph: etree._Element) -> bool:
     return ppr is not None and ppr.find(W + "pageBreakBefore") is not None
 
 
+def _paragraph_has_page_boundary(paragraph: etree._Element) -> bool:
+    """True bila paragraf sudah memulai halaman baru."""
+
+    if _paragraph_has_page_break(paragraph):
+        return True
+    ppr = paragraph.find(W + "pPr")
+    sect_pr = ppr.find(W + "sectPr") if ppr is not None else None
+    if sect_pr is None:
+        return False
+    section_type = sect_pr.find(W + "type")
+    value = section_type.get(W + "val") if section_type is not None else None
+    return (value or "nextPage").casefold() == "nextpage"
+
+
+def _element_preceded_by_page_boundary(element: etree._Element) -> bool:
+    """True bila sibling tepat sebelum ``element`` sudah membuat halaman baru."""
+
+    previous = element.getprevious()
+    if previous is None:
+        return False
+    if previous.tag == W_P:
+        return _paragraph_has_page_boundary(previous)
+    if previous.tag == W_SDT:
+        content = previous.find(W + "sdtContent")
+        if content is None:
+            return False
+        paragraphs = [child for child in content if child.tag == W_P]
+        return bool(paragraphs) and _paragraph_has_page_boundary(paragraphs[-1])
+    return False
+
+
+def _set_page_break_before(paragraph: etree._Element) -> None:
+    """Tambahkan ``w:pageBreakBefore`` pada paragraf judul TOC."""
+
+    ppr = paragraph.find(W + "pPr")
+    if ppr is None:
+        ppr = etree.Element(W + "pPr")
+        paragraph.insert(0, ppr)
+    if ppr.find(W + "pageBreakBefore") is not None:
+        return
+    index = 1 if ppr.find(W + "pStyle") is not None else 0
+    ppr.insert(index, etree.Element(W + "pageBreakBefore"))
+
+
+def _sdt_title_paragraph(sdt: etree._Element) -> etree._Element:
+    content = sdt.find(W + "sdtContent")
+    if content is None:
+        raise FieldError("SDT TOC tidak memiliki w:sdtContent")
+    paragraph = content.find(W + "p")
+    if paragraph is None:
+        raise FieldError("SDT TOC tidak memiliki paragraf judul")
+    return paragraph
+
+
 def _remove_blank_breaks_after(body: etree._Element, sdt: etree._Element) -> int:
     """Hapus paragraf page-break kosong setelah TOC agar tidak ada blank page."""
 
@@ -1403,6 +1450,7 @@ def insert_toc(
     title: str,
     levels: tuple[int, int] = (1, 3),
     caption: str | None = None,
+    caption_switch: Literal["c", "f"] = "c",
     before: etree._Element | None = None,
     keep_existing: bool = False,
     gap_after_title: bool = True,
@@ -1412,35 +1460,39 @@ def insert_toc(
     r"""Tulis field TOC native di dalam ``w:sdt``.
 
     Secara default field TOC utama lama diganti, bukan ditambah; daftar
-    tabel/gambar ber-switch ``\c`` tidak ikut dihapus. Bila ``keep_existing``
-    benar, TOC lama juga dipertahankan dan field baru tetap disisipkan;
-    pemanggil bertanggung jawab memilih posisi ``before`` agar tidak ada
-    duplikat yang tidak disengaja. Bila ``before`` adalah bagian TOC lama yang
-    ikut dihapus, field baru diletakkan pada posisi anchor itu (sebelum sibling
-    berikutnya) alih-alih membuang anchor lebih dulu.
-    ``caption`` mengubah instruksi menjadi ``TOC \c "..."`` untuk daftar
-    gambar/tabel. Caption dinormalisasi (spasi pinggir/internal dirapatkan),
-    dibandingkan tanpa memandang huruf besar-kecil, dan backslash di-escape.
-    Field daftar lama dengan caption yang sama diganti pada posisinya; SDT
-    gallery daftar dihapus sebagai satu blok, sedangkan field daftar di wrapper
-    non-gallery atau paragraf biasa hanya rentang field-nya yang dihapus agar
-    isi lain tetap utuh. ``heading_style`` menentukan style paragraf judul dan
-    default-nya ``TOCHeading``. Bila ``before`` tidak diberikan, TOC diletakkan
-    sebelum Heading1 bernomor pertama, atau di akhir body sebelum ``w:sectPr``.
+    tabel/gambar ber-switch ``\c``/``\f`` tidak ikut dihapus. Bila
+    ``keep_existing`` benar, TOC lama juga dipertahankan dan field baru tetap
+    disisipkan; pemanggil bertanggung jawab memilih posisi ``before`` agar tidak
+    ada duplikat yang tidak disengaja. Bila ``before`` adalah bagian TOC lama
+    yang ikut dihapus, field baru diletakkan pada posisi anchor itu (sebelum
+    sibling berikutnya) alih-alih membuang anchor lebih dulu.
+    ``caption`` mengubah instruksi menjadi ``TOC \c "..."`` (default) atau
+    ``TOC \f "..."`` bila ``caption_switch="f"``. ``\c`` dipakai daftar caption
+    SEQ; ``\f`` dipakai daftar field TC. Caption dinormalisasi (spasi
+    pinggir/internal dirapatkan), dibandingkan tanpa memandang huruf
+    besar-kecil, dan backslash di-escape. Field daftar lama dengan caption yang
+    sama diganti pada posisinya; SDT gallery daftar dihapus sebagai satu blok,
+    sedangkan field daftar di wrapper non-gallery atau paragraf biasa hanya
+    rentang field-nya yang dihapus agar isi lain tetap utuh.
+    ``heading_style`` menentukan style paragraf judul dan default-nya
+    ``TOCHeading``. Bila ``before`` tidak diberikan, TOC diletakkan sebelum
+    Heading1 bernomor pertama, atau di akhir body sebelum ``w:sectPr``.
 
     ``gap_after_title`` (default benar) menambahkan satu paragraf kosong
     kanonis TNR 12 pt line 360 di dalam ``w:sdtContent`` tepat setelah
     paragraf judul, sehingga jarak judul ke entri sama dengan jarak setelah
     Heading1 bab. ``page_break_before`` menambahkan ``w:pageBreakBefore`` pada
-    paragraf judul agar daftar dimulai di halaman baru; ini satu-satunya direct
-    formatting judul dan merupakan pengecualian layout yang eksplisit. Tidak
-    ada paragraf page-break tambahan setelah ``w:sdt``.
+    paragraf judul agar daftar dimulai di halaman baru; jika sibling sebelum
+    titik sisip sudah memuat page break atau section break ``nextPage``,
+    switch itu tidak ditambahkan agar tidak muncul halaman kosong.
     """
 
     if not isinstance(title, str) or not title.strip():
         raise FieldError("Judul TOC tidak boleh kosong")
     if not isinstance(heading_style, str) or not heading_style.strip():
         raise FieldError("Style judul TOC tidak boleh kosong")
+    if caption_switch not in ("c", "f"):
+        raise FieldError("Switch caption TOC harus 'c' atau 'f'")
     low, high = levels
     if not (1 <= low <= high <= 9):
         raise FieldError("levels TOC harus 1 <= low <= high <= 9")
@@ -1452,6 +1504,11 @@ def insert_toc(
 
     body = _body(package)
     _ensure_toc_heading_style(package, heading_style.strip())
+    if before is not None and before.getparent() is body and _is_body_chapter(before):
+        # Daftar front matter yang ditambatkan tepat sebelum bab pertama harus
+        # berada sebelum section break body agar tidak berbagi halaman dengan
+        # bab tersebut.
+        before = _section_break_before(before)
     anchor_index: int | None = None
     anchor_previous: etree._Element | None = None
     anchor_next: etree._Element | None = None
@@ -1499,14 +1556,13 @@ def insert_toc(
         switches: tuple[str, ...] = ("TOC", f'\\o "{low}-{high}"', "\\h", "\\z", "\\u")
     else:
         escaped = normalized_caption.replace("\\", "\\\\").replace('"', '\\"')
-        switches = ("TOC", f'\\c "{escaped}"', "\\h", "\\z")
+        switches = ("TOC", f'\\{caption_switch} "{escaped}"', "\\h", "\\z")
 
     sdt_id = _unique_sdt_id(body, _toc_sdt_id(title.strip(), switches))
     sdt, field = _sdt_toc(
         title.strip(),
         switches,
         gap_after_title=gap_after_title,
-        page_break_before=page_break_before,
         heading_style=heading_style.strip(),
         sdt_id=sdt_id,
     )
@@ -1550,6 +1606,8 @@ def insert_toc(
             else:
                 body.append(sdt)
 
+    if page_break_before and not _element_preceded_by_page_boundary(sdt):
+        _set_page_break_before(_sdt_title_paragraph(sdt))
     _remove_blank_breaks_after(body, sdt)
     return field
 
@@ -1599,18 +1657,16 @@ def insert_tc_field(
     level: int = 1,
     before: etree._Element | None = None,
 ) -> Field:
-    r"""Sisipkan field ``TC`` tersembunyi untuk entri daftar persamaan.
+    r"""Sisipkan field ``TC`` untuk entri daftar persamaan/lampiran.
 
     ``entry`` menjadi teks entri TOC, ``identifier`` menjadi nilai switch
-    ``\f`` yang dicocokkan oleh ``TOC \c``, dan ``level`` menjadi switch
-    ``\l``. Seluruh run field memakai ``w:vanish`` agar tidak tampil di badan
-    dokumen.
+    ``\f`` yang dicocokkan oleh ``TOC \f``, dan ``level`` menjadi switch
+    ``\l``. Word menyembunyikan field TC sendiri; run tidak diberi
+    ``w:vanish`` karena TC ber-vanish diabaikan saat ``TOC \f`` diperbarui.
     """
 
     if not 1 <= level <= 9:
         raise FieldError("Level field TC harus 1 sampai 9")
-    rpr = etree.Element(W_RPR)
-    etree.SubElement(rpr, qn("w:vanish"))
     return insert_field(
         [
             "TC",
@@ -1620,7 +1676,7 @@ def insert_tc_field(
             "\\l",
             str(level),
         ],
-        FieldPosition(paragraph=paragraph, before=before, rpr=rpr),
+        FieldPosition(paragraph=paragraph, before=before),
     )
 
 

@@ -17,7 +17,7 @@ import re
 import time
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from lxml import etree
 
@@ -750,18 +750,24 @@ def _insert_list_fields(
 
     next_id = _next_sdt_id(body)
     for index, (key, title) in enumerate(toc_requests):
+        caption_switch: Literal["c", "f"]
         if key == "tables":
             caption = specs.for_kind(CaptionKind.TABLE).label
+            caption_switch = "c"
         elif key == "figures":
             caption = specs.for_kind(CaptionKind.FIGURE).label
-        elif key == "appendices":
-            caption = "Lampiran"
-        else:
+            caption_switch = "c"
+        elif key == "equations":
             caption = "Persamaan"
+            caption_switch = "f"
+        else:
+            caption = "Lampiran"
+            caption_switch = "f"
         field = insert_toc(
             package,
             title=title,
             caption=caption,
+            caption_switch=caption_switch,
             before=None if anchors is None else anchors.get(key),
             keep_existing=True,
             page_break_before=True,

@@ -416,7 +416,7 @@ def format_equations(
     r"""Beri nomor persamaan display pada ``DocumentPackage`` hidup.
 
     ``write_tc`` menambahkan field ``TC`` tersembunyi pada setiap nomor agar
-    ``TOC \c "Persamaan"`` dapat mendaftarnya.
+    ``TOC \f "Persamaan"`` dapat mendaftarnya.
     """
 
     spec = spec or EquationSpec()

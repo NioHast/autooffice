@@ -298,7 +298,7 @@ Daftar singkatan ditulis sebagai tabel dua kolom bertanda
 `tabel-tanpa-caption`; border tetap mengikuti gaya data. Daftar lampiran
 memakai field Word native. Cukup beri marker posisi dan heading
 `# Lampiran N ...`; pipeline menambahkan field `TC` tersembunyi pada setiap
-heading dan field `TOC \c "Lampiran"` untuk daftar. Jangan menulis `PAGEREF`
+heading dan field `TOC \f "Lampiran"` untuk daftar. Jangan menulis `PAGEREF`
 atau daftar paragraf manual.
 
 ```markdown
@@ -406,7 +406,7 @@ Satu sumber [@pandoc2024]. Beberapa sumber [@pandoc2024; @knuth1984].
 Struktur `thesis` memiliki lampiran. Tulis `# Lampiran` atau beberapa Heading 1
 `# Lampiran N ...` setelah bab terakhir. Setiap heading bernomor menjadi entri
 DAFTAR LAMPIRAN melalui field `TC`; pipeline menulis field
-`TOC \c "Lampiran"`. Struktur `assignment` dan `proposal` tidak memiliki
+`TOC \f "Lampiran"`. Struktur `assignment` dan `proposal` tidak memiliki
 lampiran; Heading 1 `# Lampiran` ditolak.
 
 ```markdown

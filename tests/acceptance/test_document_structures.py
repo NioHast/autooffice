@@ -27,7 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES_ROOT = REPO_ROOT / "examples"
 DEFAULT_PLANTUML_DIR = Path("C:/Users/nioha/AppData/Local/Programs/autooffice-plantuml")
 CAPTION_RE = re.compile(r"^(Tabel|Gambar) \d+\.\d+\b")
-LIST_TOC_RE = re.compile(r'\\c\s+"([^"]+)"')
+LIST_TOC_RE = re.compile(r'\\(?:c|f)\s+"([^"]+)"')
 SEQ_RESET_RE = re.compile(r"\\r\s+\d+\b")
 JAVA_STARTUP_OPTIONS = "-XX:TieredStopAtLevel=1"
 EXPECTED_SECTION_COUNTS = {"thesis": 13, "proposal": 7, "assignment": 5}
@@ -281,7 +281,7 @@ def test_thesis_structure_has_front_matter_lists_and_chapter_captions(
     assert any(_has_switch(instruction, "\\o") for instruction in toc_fields)
     assert _list_toc_labels(package) == ("Tabel", "Gambar")
     for instruction in _list_toc_instructions(package):
-        assert 'TOC \\c "' in instruction
+        assert 'TOC \\c "' in instruction or 'TOC \\f "' in instruction
         assert _has_switch(instruction, "\\h")
         assert _has_switch(instruction, "\\z")
 
@@ -338,7 +338,7 @@ def test_proposal_chapter_structure_has_chapter_numbering_and_all_lists(
     assert any(_has_switch(instruction, "\\o") for instruction in toc_fields)
     assert _list_toc_labels(package) == ("Tabel", "Gambar", "Persamaan", "Lampiran")
     for instruction in _list_toc_instructions(package):
-        assert 'TOC \\c "' in instruction
+        assert 'TOC \\c "' in instruction or 'TOC \\f "' in instruction
         assert _has_switch(instruction, "\\h")
         assert _has_switch(instruction, "\\z")
 
