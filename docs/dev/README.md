@@ -92,6 +92,7 @@ Kontrak internal lama sudah dihapus. Acuan aktif berada di
 | [f3-cleanup.md](f3-cleanup.md) | Status pembersihan legacy F3, verifikasi, dan tautan ke ADR 0011. |
 | [roadmap-simplification.md](roadmap-simplification.md) | Rencana bertahap penyederhanaan DOCX: bake style, reference, front matter, dan filter JSON. |
 | [clean-room-plan.md](clean-room-plan.md) | Rencana clean room DOCX: keputusan mengikat, wave 0–4, kebijakan test, parity harness, reference builder, manifest, dan gate. |
+| [spikes/package.md](spikes/package.md) | Spike Wave 0.5: bukti `lxml` cukup untuk package pass DOCX tanpa `python-docx` runtime. |
 | [test-quality.md](test-quality.md) | Prinsip memilih kasus test dan alat pemeriksa deterministik. |
 | [test-audit.md](test-audit.md) | Inventaris test yatim, basi, duplikat, lemah, dan runtime Fase 1b. |
 | [mutation-testing.md](mutation-testing.md) | Mutation testing manual modul kritis: tool, scope, perintah, runtime, dan survivor. |
