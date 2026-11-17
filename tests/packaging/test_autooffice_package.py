@@ -18,6 +18,7 @@ pytestmark = pytest.mark.packaging
 
 REPO_ROOT = repo_root()
 ENTRY_POINT = "autooffice.cli.main:main"
+FILTER_ENTRY_POINT = "autooffice.docx_next.filter.__main__:main"
 
 
 def _console_scripts() -> dict[str, str]:
@@ -117,7 +118,10 @@ def test_pyproject_declares_autooffice_distribution() -> None:
 
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert pyproject["project"]["name"] == "autooffice"
-    assert pyproject["project"]["scripts"] == {"autooffice": ENTRY_POINT}
+    assert pyproject["project"]["scripts"] == {
+        "autooffice": ENTRY_POINT,
+        "autooffice-pandoc-filter": FILTER_ENTRY_POINT,
+    }
 
 
 def test_pyproject_constrains_package_discovery_to_autooffice() -> None:

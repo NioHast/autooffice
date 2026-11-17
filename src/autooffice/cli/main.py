@@ -11,7 +11,15 @@ from autooffice.docx.errors import DocgenError
 from autooffice.errors import AutoOfficeError
 
 from . import CliError
-from .build import BuildOutcome, build_deck, build_markdown, require_google_extra
+from .build import (
+    ENGINE_LEGACY,
+    ENGINE_NEXT,
+    ENGINES,
+    BuildOutcome,
+    build_deck,
+    build_markdown,
+    require_google_extra,
+)
 from .check import CheckResult, check_deck, check_markdown
 from .doctor import doctor_report, render_doctor
 from .outputs import resolve_output_directory
@@ -50,6 +58,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     build_parser_.add_argument("--out", type=Path, help="Direktori output final.")
     build_parser_.add_argument(
+        "--engine",
+        default=ENGINE_LEGACY,
+        metavar="ENGINE",
+        help="Mesin DOCX untuk input .md: legacy (default) atau next.",
+    )
+    build_parser_.add_argument(
         "--theme",
         help="Theme deck: indigo atau hitam (hanya .yaml).",
     )
@@ -67,6 +81,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--keep-intermediate",
         action="store_true",
         help="Pertahankan intermediate DOCX/PPTX/staging di lokasi terdokumentasi.",
+    )
+    build_parser_.add_argument(
+        "--keep",
+        action="store_true",
+        help="Pertahankan intermediate engine next; dipakai bersama --engine next.",
     )
     build_parser_.add_argument(
         "--sync",
@@ -147,9 +166,12 @@ def _run_build(args: argparse.Namespace) -> int:
     sync = cast("str | None", args.sync)
     terms = bool(args.terms)
     dry_run = bool(args.dry_run)
-    keep_intermediate = bool(args.keep_intermediate)
+    keep = bool(args.keep)
+    keep_intermediate = bool(args.keep_intermediate) or keep
     out = cast("Path | None", args.out)
+    engine = cast("str", args.engine)
 
+    _validate_engine_flags(engine, kind, keep=keep, terms=terms)
     _validate_theme(theme, kind)
     _validate_sync(sync, kind)
     if terms and kind is not InputKind.MARKDOWN:
@@ -178,6 +200,7 @@ def _run_build(args: argparse.Namespace) -> int:
             terms,
             keep_intermediate,
             dry_run,
+            engine=engine,
         )
         if kind is InputKind.MARKDOWN
         else build_deck(
@@ -269,6 +292,42 @@ def _require_input(path: Path) -> Path:
             path=str(source),
         )
     return source
+
+
+def _validate_engine_flags(
+    engine: str,
+    kind: InputKind,
+    *,
+    keep: bool,
+    terms: bool,
+) -> None:
+    """Validasi nama engine dan kombinasinya dengan jenis input serta flag lain."""
+    if engine not in ENGINES:
+        raise CliError(
+            f"engine tidak valid: {engine}; pilihan: {', '.join(ENGINES)}",
+            code="CLI-ENGINE",
+            exit_code=2,
+        )
+    if keep and (kind is not InputKind.MARKDOWN or engine != ENGINE_NEXT):
+        raise CliError(
+            "--keep hanya berlaku untuk input .md dengan --engine next",
+            code="CLI-FLAG",
+            exit_code=2,
+        )
+    if engine != ENGINE_NEXT:
+        return
+    if kind is not InputKind.MARKDOWN:
+        raise CliError(
+            "--engine next hanya valid untuk input .md",
+            code="CLI-ENGINE",
+            exit_code=2,
+        )
+    if terms:
+        raise CliError(
+            "--terms tidak berlaku untuk engine next; atur kunci 'glossary' pada front matter",
+            code="CLI-FLAG",
+            exit_code=2,
+        )
 
 
 def _validate_theme(theme: str | None, kind: InputKind) -> None:

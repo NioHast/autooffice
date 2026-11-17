@@ -33,6 +33,10 @@ from .outputs import (
 )
 from .targets import DECK_TARGETS, MD_TARGETS, InputKind
 
+ENGINE_LEGACY = "legacy"
+ENGINE_NEXT = "next"
+ENGINES = (ENGINE_LEGACY, ENGINE_NEXT)
+
 
 @dataclass(frozen=True, slots=True)
 class BuildOutcome:
@@ -62,11 +66,25 @@ def build_markdown(
     terms: bool = False,
     keep_intermediate: bool = False,
     dry_run: bool = False,
+    *,
+    engine: str = ENGINE_LEGACY,
 ) -> BuildOutcome:
-    """Bangun DOCX dari ``document.md`` memakai API ``build_docx``."""
+    """Bangun DOCX dari ``document.md`` dengan API ``build_docx`` atau engine baru."""
     requested = _validated_targets(targets, MD_TARGETS, "markdown")
+    _validate_engine(engine)
     if out is not None:
         out = resolve_output_directory(input, out)
+
+    if engine == ENGINE_NEXT:
+        from .next_engine import build_next_document
+
+        return build_next_document(
+            input,
+            requested,
+            out=out,
+            keep=keep_intermediate,
+            dry_run=dry_run,
+        )
 
     if dry_run:
         project = load_markdown_project(input)
@@ -271,6 +289,17 @@ def build_deck(
         files=files,
         warnings=tuple(dict.fromkeys(warnings)),
         notes=tuple(notes),
+    )
+
+
+def _validate_engine(engine: str) -> None:
+    """Tolak nama engine di luar pilihan ``ENGINES``."""
+    if engine in ENGINES:
+        return
+    raise CliError(
+        f"engine tidak valid: {engine}; pilihan: {', '.join(ENGINES)}",
+        code="CLI-ENGINE",
+        exit_code=2,
     )
 
 
@@ -883,4 +912,12 @@ def _require_state(path: Path) -> None:
         )
 
 
-__all__ = ["BuildOutcome", "build_deck", "build_markdown", "require_google_extra"]
+__all__ = [
+    "ENGINES",
+    "ENGINE_LEGACY",
+    "ENGINE_NEXT",
+    "BuildOutcome",
+    "build_deck",
+    "build_markdown",
+    "require_google_extra",
+]

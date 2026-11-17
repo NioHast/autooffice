@@ -22,7 +22,7 @@ def _patch_report(
     monkeypatch.setattr(
         doctor,
         "_tool_version",
-        lambda command: f"{command} 1.0" if command else None,
+        lambda command: f"{command} 3.13.2" if command else None,
     )
     monkeypatch.setattr(doctor, "_find_plantuml", lambda: plantuml)
     monkeypatch.setattr(

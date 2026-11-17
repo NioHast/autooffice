@@ -22,6 +22,7 @@ pytestmark = [pytest.mark.packaging, pytest.mark.integration, pytest.mark.slow]
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BUILD_TIMEOUT_S = 600
 ENTRY_POINT = "autooffice.cli.main:main"
+FILTER_ENTRY_POINT = "autooffice.docx_next.filter.__main__:main"
 
 _EXCLUDED_NAMES = frozenset(
     {
@@ -141,7 +142,10 @@ def test_clean_source_wheel_contains_only_autooffice(tmp_path: Path) -> None:
 
         parser = configparser.ConfigParser()
         parser.read_string(archive.read(f"{dist_info}/entry_points.txt").decode("utf-8"))
-        assert dict(parser["console_scripts"]) == {"autooffice": ENTRY_POINT}
+        assert dict(parser["console_scripts"]) == {
+            "autooffice": ENTRY_POINT,
+            "autooffice-pandoc-filter": FILTER_ENTRY_POINT,
+        }
 
         missing = sorted(
             entry for entry in (*_FONT_FILES, *_PACKAGE_DATA_FILES) if entry not in entries

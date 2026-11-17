@@ -1,0 +1,173 @@
+"""Build DOCX melalui engine ``docx_next``.
+
+Modul ini menjembatani permukaan CLI ke pipeline baru: menyiapkan path
+keluaran, membungkus :class:`~autooffice.docx_next.package.DocumentPackage`
+sebagai ``PackagePort``, lalu membersihkan intermediate sesuai ``--keep``.
+Impor domain dilakukan di dalam fungsi agar ``autooffice --help`` tetap ringan.
+"""
+
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from . import CliError
+from .build import BuildOutcome
+from .outputs import ensure_directory, next_docx_path
+from .targets import InputKind
+
+if TYPE_CHECKING:
+    from autooffice.docx_next.package import DocumentPackage
+
+__all__ = ["DocumentPackageAdapter", "build_next_document"]
+
+ENGINE_ERROR = "CLI-ENGINE"
+OUTPUT_ERROR = "CLI-OUTPUT"
+
+
+class DocumentPackageAdapter:
+    """Implementasi ``PackagePort`` di atas paket DOCX berbasis ``lxml``."""
+
+    def __init__(self) -> None:
+        self._package: DocumentPackage | None = None
+
+    def open(self, path: str | Path) -> None:
+        """Buka DOCX mentah hasil Pandoc dari ``path``."""
+        from autooffice.docx_next.package import DocumentPackage
+
+        self._package = DocumentPackage.load(path)
+
+    def save(self, path: str | Path) -> None:
+        """Simpan paket final secara atomik ke ``path``."""
+        self._require().save(path)
+
+    def apply_sections(self, roles: Sequence[str]) -> None:
+        """Terapkan ``sectPr`` dan footer untuk setiap peran section."""
+        from autooffice.docx_next.package import apply_sections
+
+        apply_sections(self._require(), roles)
+
+    def verify(self) -> None:
+        """Verifikasi section, footer, field, dan footnote sebelum simpan."""
+        from autooffice.docx_next.package import verify_or_raise
+
+        verify_or_raise(self._require())
+
+    def _require(self) -> DocumentPackage:
+        if self._package is None:
+            raise CliError(
+                "package DOCX engine next belum dibuka",
+                code=ENGINE_ERROR,
+                exit_code=1,
+            )
+        return self._package
+
+
+def build_next_document(
+    source: Path,
+    targets: Sequence[str],
+    *,
+    out: Path | None = None,
+    keep: bool = False,
+    dry_run: bool = False,
+) -> BuildOutcome:
+    """Bangun DOCX dengan engine baru dan kembalikan hasil untuk dicetak CLI."""
+    from autooffice.docx_next.config.schema import validate_front_matter
+    from autooffice.docx_next.document import read_document
+    from autooffice.docx_next.engine import pipeline
+    from autooffice.docx_next.errors import DocxNextError
+
+    try:
+        document = read_document(source)
+        if dry_run:
+            validate_front_matter(document.front_matter)
+    except DocxNextError as error:
+        raise _engine_failure(source, str(error)) from error
+
+    output = next_docx_path(source, _report_name(document.front_matter, source), out)
+    if dry_run:
+        _require_pipeline(pipeline)
+        plan_notes = [f"direktori output: {output.parent}"]
+        if keep:
+            plan_notes.append(f"intermediate dipertahankan: {_intermediate_path(output)}")
+        return BuildOutcome(
+            source=source,
+            kind=InputKind.MARKDOWN,
+            targets=tuple(targets),
+            files=(output,),
+            notes=tuple(plan_notes),
+            dry_run=True,
+        )
+
+    intermediate = _intermediate_path(output)
+    warnings: list[str] = []
+    ensure_directory(output.parent)
+    try:
+        result = pipeline.run_pipeline(source, output, DocumentPackageAdapter())
+    except DocxNextError as error:
+        raise _engine_failure(source, str(error)) from error
+    finally:
+        if not keep:
+            discarded = _discard_intermediate(intermediate)
+            if discarded is not None:
+                warnings.append(discarded)
+
+    if not result.output.is_file():
+        raise CliError(
+            f"engine next tidak menghasilkan DOCX: {result.output}",
+            code=OUTPUT_ERROR,
+            exit_code=1,
+            path=str(result.output),
+        )
+    notes: list[str] = []
+    if keep:
+        notes.append(f"intermediate dipertahankan: {result.intermediate}")
+    return BuildOutcome(
+        source=source,
+        kind=InputKind.MARKDOWN,
+        targets=tuple(targets),
+        files=(result.output,),
+        warnings=tuple(warnings),
+        notes=tuple(notes),
+    )
+
+
+def _report_name(front_matter: Mapping[str, object], source: Path) -> str:
+    """Ambil ``report_name`` wajib dari front matter."""
+    value = front_matter.get("report_name")
+    if not isinstance(value, str) or not value.strip():
+        raise CliError(
+            "report_name kosong; isi front matter sebelum build",
+            code="CLI-REPORT-NAME",
+            exit_code=2,
+            path=str(source),
+        )
+    return value.strip()
+
+
+def _intermediate_path(output: Path) -> Path:
+    """Path DOCX mentah Pandoc yang dipakai pipeline untuk ``output``."""
+    return output.with_name(f"{output.stem}.pandoc.docx")
+
+
+def _discard_intermediate(path: Path) -> str | None:
+    """Hapus intermediate; kembalikan warning bila gagal, bukan menggagalkan build."""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as error:
+        return f"intermediate tidak dapat dihapus: {path}: {error}"
+    return None
+
+
+def _require_pipeline(pipeline: object) -> None:
+    """Pastikan pipeline baru tersedia pada dry-run tanpa menjalankan Pandoc."""
+    if not callable(getattr(pipeline, "run_pipeline", None)):
+        raise CliError(
+            "pipeline engine next tidak tersedia",
+            code=ENGINE_ERROR,
+            exit_code=1,
+        )
+
+
+def _engine_failure(source: Path, message: str) -> CliError:
+    """Bungkus pesan engine menjadi error CLI dengan exit code 1."""
+    return CliError(message, code=ENGINE_ERROR, exit_code=1, path=str(source))
