@@ -2,9 +2,9 @@
 
 Modul ini memuat :func:`load_format` dan :func:`format_override_warning`.
 Parser membangun model immutable dari blok ``page``, ``font``, ``abstract``,
-``headings``, ``captions``, ``figures``, ``code``, ``bibliography_style``,
-``citation``, dan ``assets``; validasi aset (logo, ``reference.docx``, CSL) khusus format dan
-tidak dipakai struktur.
+``headings``, ``captions``, ``figures``, ``tables``, ``code``,
+``bibliography_style``, ``citation``, dan ``assets``; validasi aset (logo,
+``reference.docx``, CSL) khusus format dan tidak dipakai struktur.
 
 Semua kegagalan input dilempar sebagai ``ConfigError`` dengan kode stabil;
 modul ini tidak menulis berkas dan tidak menyediakan fallback format.
@@ -71,6 +71,7 @@ _FORMAT_KEYS = frozenset(
         "toc_heading",
         "captions",
         "figures",
+        "tables",
         "code",
         "bibliography_style",
         "citation",
@@ -174,6 +175,7 @@ _FIGURE_KEYS = frozenset(
         "first_line_indent",
     }
 )
+_TABLES_KEYS = frozenset({"style"})
 _CODE_KEYS = frozenset(
     {
         "style",
@@ -1386,6 +1388,24 @@ def load_format(format_id: str, *, root: Path | None = None) -> Format:
             captions.figure,
             font=replace(captions.figure.font, alignment=figures.caption_alignment),
         ),
+    )
+
+    tables = (
+        _expect_mapping(
+            data["tables"],
+            path=path,
+            key="tables",
+        )
+        if data.get("tables") is not None
+        else {}
+    )
+    _check_unknown(tables, _TABLES_KEYS, path=path, key="tables")
+    _enum(
+        tables.get("style"),
+        path=path,
+        key="tables.style",
+        choices=("scientific", "grid"),
+        default="scientific",
     )
 
     code = _parse_code(
