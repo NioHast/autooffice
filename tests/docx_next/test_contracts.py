@@ -26,7 +26,7 @@ EXPECTED = {
         100,
         True,
     ),
-    "1.2-package-layer": ({"roundtrip_stable", "atomic_write"}, 200, False),
+    "1.2-package-layer": ({"roundtrip_stable", "atomic_write"}, 200, True),
     "1.3-cli-engine": ({"no_unknown_flag_silent"}, None, False),
     "1.4-reference-final": ({"rebuild_identical", "drift_detected"}, 500, False),
     "1.5-manifest": ({"schema_stable", "hash_matches"}, None, False),

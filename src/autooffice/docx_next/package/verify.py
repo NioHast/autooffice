@@ -1,0 +1,331 @@
+"""Verifikasi read-only paket DOCX sebelum dinyatakan siap.
+
+Pemeriksaan yang dijalankan:
+
+1. paragraf body tidak memakai direct formatting terlarang, yaitu ``rFonts``,
+   ``w:sz``, ``w:jc``, atau ``w:ind``, kecuali paragraf caption, isi tabel,
+   dan blok kode;
+2. setiap ``pStyle``, ``rStyle``, dan ``tblStyle`` yang dirujuk dokumen,
+   footer, header, atau footnote ada di ``word/styles.xml``;
+3. setiap section memiliki ``w:footerReference`` default yang menunjuk part
+   footer nyata;
+4. struktur ``w:fldChar`` seimbang;
+5. referensi footnote dan part footnote konsisten.
+
+Modul ini tidak memutasi paket, tidak menulis berkas, dan tidak menjalankan
+Word. Pelanggaran dikembalikan sebagai :class:`Violation`; :func:`verify_or_raise`
+melempar :class:`PackageVerifyError` bila daftar tidak kosong.
+"""
+
+from dataclasses import dataclass
+
+from lxml import etree
+
+from . import fields
+from .docx import (
+    DOCUMENT_PART,
+    FOOTER_RELATIONSHIP,
+    FOOTNOTES_PART,
+    FOOTNOTES_RELATIONSHIP,
+    STYLES_PART,
+    DocumentPackage,
+    W,
+)
+from .errors import (
+    FieldError,
+    FooterError,
+    FootnoteError,
+    PackageError,
+    PackageVerifyError,
+    SectionError,
+)
+from .footnotes import referenced_footnote_ids, verify_references
+from .sections import iter_sections
+
+FORMAT_CODE = PackageVerifyError.default_code
+SECTION_CODE = SectionError.default_code
+FOOTER_CODE = FooterError.default_code
+FIELD_CODE = FieldError.default_code
+FOOTNOTE_CODE = FootnoteError.default_code
+
+PARAGRAPH_FORMATTING_TAGS = ("jc", "ind")
+RUN_FORMATTING_TAGS = ("rFonts", "sz")
+STYLE_REFERENCE_TAGS = ("pStyle", "rStyle", "tblStyle")
+EXEMPT_STYLE_TOKENS = ("caption", "table", "code", "verbatim", "source")
+
+
+@dataclass(frozen=True)
+class Violation:
+    """Satu pelanggaran verifikasi dengan kode, part, dan pesan."""
+
+    code: str
+    part: str
+    message: str
+
+
+def _style_exempt(style_id: str | None) -> bool:
+    """True untuk style caption, tabel, atau kode yang boleh punya format langsung."""
+
+    if not style_id:
+        return False
+    normalized = style_id.casefold()
+    return any(token in normalized for token in EXEMPT_STYLE_TOKENS)
+
+
+def _paragraph_style(paragraph: etree._Element) -> str | None:
+    """``w:pStyle/@w:val`` sebuah paragraf."""
+
+    properties = paragraph.find(W + "pPr")
+    if properties is None:
+        return None
+    style = properties.find(W + "pStyle")
+    return style.get(W + "val") if style is not None else None
+
+
+def _inside_table(paragraph: etree._Element) -> bool:
+    """True bila paragraf berada di dalam ``w:tbl``."""
+
+    parent = paragraph.getparent()
+    while parent is not None:
+        if parent.tag == W + "tbl":
+            return True
+        parent = parent.getparent()
+    return False
+
+
+def _paragraph_exempt(paragraph: etree._Element) -> bool:
+    """Paragraf caption, tabel, dan kode dikecualikan dari pemeriksaan format."""
+
+    return _inside_table(paragraph) or _style_exempt(_paragraph_style(paragraph))
+
+
+def _run_exempt(run: etree._Element) -> bool:
+    """Run dengan style kode dikecualikan dari pemeriksaan format langsung."""
+
+    properties = run.find(W + "rPr")
+    if properties is None:
+        return False
+    style = properties.find(W + "rStyle")
+    return _style_exempt(style.get(W + "val") if style is not None else None)
+
+
+def _formatting_violations(
+    properties: etree._Element | None,
+    tags: tuple[str, ...],
+    message: str,
+) -> list[Violation]:
+    """Pelanggaran untuk tag format langsung pada satu ``w:rPr``/``w:pPr``."""
+
+    if properties is None:
+        return []
+    return [
+        Violation(FORMAT_CODE, DOCUMENT_PART, f"{message}: {tag}")
+        for tag in tags
+        if properties.find(W + tag) is not None
+    ]
+
+
+def _paragraph_violations(paragraph: etree._Element, position: int) -> list[Violation]:
+    """Pelanggaran format langsung pada satu paragraf dan run-runnya."""
+
+    if _paragraph_exempt(paragraph):
+        return []
+    label = f"paragraf body {position}"
+    properties = paragraph.find(W + "pPr")
+    violations = _formatting_violations(properties, PARAGRAPH_FORMATTING_TAGS, label)
+    if properties is not None:
+        violations.extend(
+            _formatting_violations(
+                properties.find(W + "rPr"),
+                RUN_FORMATTING_TAGS,
+                f"{label} (rPr paragraf)",
+            )
+        )
+    for run in paragraph.iter(W + "r"):
+        if _run_exempt(run):
+            continue
+        violations.extend(
+            _formatting_violations(
+                run.find(W + "rPr"),
+                RUN_FORMATTING_TAGS,
+                f"{label} (rPr run)",
+            )
+        )
+    return violations
+
+
+def _body_violations(package: DocumentPackage) -> list[Violation]:
+    """Direct formatting terlarang pada seluruh paragraf body."""
+
+    root = package.xml(DOCUMENT_PART)
+    body = root.find(W + "body")
+    if body is None:
+        return [Violation(FORMAT_CODE, DOCUMENT_PART, "word/document.xml tanpa w:body")]
+    violations: list[Violation] = []
+    for position, paragraph in enumerate(body.iter(W + "p"), start=1):
+        violations.extend(_paragraph_violations(paragraph, position))
+    return violations
+
+
+def _style_ids(package: DocumentPackage) -> set[str]:
+    """Himpunan ``w:styleId`` dari ``word/styles.xml``."""
+
+    root = package.xml(STYLES_PART)
+    return {
+        style.get(W + "styleId") or ""
+        for style in root.findall(W + "style")
+        if style.get(W + "styleId")
+    }
+
+
+def _style_parts(package: DocumentPackage) -> tuple[str, ...]:
+    """Part yang boleh merujuk style: dokumen, footnote, header, dan footer."""
+
+    names = [DOCUMENT_PART]
+    for name in package.part_names:
+        if name == FOOTNOTES_PART or name.startswith(("word/header", "word/footer")):
+            names.append(name)
+    return tuple(names)
+
+
+def _style_violations(package: DocumentPackage) -> list[Violation]:
+    """Style yang dirujuk tetapi tidak terdefinisi di ``styles.xml``."""
+
+    if not package.has_part(STYLES_PART):
+        return [Violation(FORMAT_CODE, STYLES_PART, "part styles.xml tidak ada")]
+    known = _style_ids(package)
+    violations: list[Violation] = []
+    seen: set[tuple[str, str]] = set()
+    for part in _style_parts(package):
+        root = package.xml(part)
+        for tag in STYLE_REFERENCE_TAGS:
+            for element in root.iter(W + tag):
+                reference = element.get(W + "val")
+                if not reference or reference in known or (part, reference) in seen:
+                    continue
+                seen.add((part, reference))
+                violations.append(
+                    Violation(
+                        FORMAT_CODE,
+                        part,
+                        f"style {reference!r} tidak terdefinisi di word/styles.xml",
+                    )
+                )
+    return violations
+
+
+def _section_violations(package: DocumentPackage) -> list[Violation]:
+    """Setiap section wajib punya footer default yang resolve."""
+
+    try:
+        sections = iter_sections(package)
+    except SectionError as error:
+        return [Violation(SECTION_CODE, DOCUMENT_PART, str(error))]
+    violations: list[Violation] = []
+    for section in sections:
+        references = section.sect_pr.findall(W + "footerReference")
+        reference_types = {element.get(W + "type") or "default" for element in references}
+        if "default" not in reference_types:
+            violations.append(
+                Violation(
+                    FOOTER_CODE,
+                    DOCUMENT_PART,
+                    f"section {section.index} tidak punya footerReference default",
+                )
+            )
+        for reference in references:
+            relationship_id = reference.get(
+                "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+            )
+            if not relationship_id:
+                violations.append(
+                    Violation(
+                        FOOTER_CODE,
+                        DOCUMENT_PART,
+                        f"section {section.index} punya footerReference tanpa r:id",
+                    )
+                )
+                continue
+            relationship = package.relationship(DOCUMENT_PART, relationship_id)
+            target = package.resolve_relationship(DOCUMENT_PART, relationship_id)
+            if (
+                relationship is None
+                or relationship.type != FOOTER_RELATIONSHIP
+                or target is None
+                or not package.has_part(target)
+            ):
+                violations.append(
+                    Violation(
+                        FOOTER_CODE,
+                        DOCUMENT_PART,
+                        f"footerReference {relationship_id} section {section.index} tidak resolve",
+                    )
+                )
+    return violations
+
+
+def _field_violations(package: DocumentPackage) -> list[Violation]:
+    """Struktur field tidak seimbang pada dokumen dan part pendamping."""
+
+    violations: list[Violation] = []
+    for part in _style_parts(package):
+        for problem in fields.field_balance_problems(package.xml(part)):
+            violations.append(Violation(FIELD_CODE, part, problem))
+    return violations
+
+
+def _footnote_violations(package: DocumentPackage) -> list[Violation]:
+    """Referensi footnote menggantung dan part footnote tanpa relationship."""
+
+    violations: list[Violation] = []
+    if package.has_part(FOOTNOTES_PART):
+        relationships = package.relationships(DOCUMENT_PART)
+        connected = any(
+            relationship.type == FOOTNOTES_RELATIONSHIP
+            and package.resolve_relationship(DOCUMENT_PART, relationship.id) == FOOTNOTES_PART
+            for relationship in relationships
+        )
+        if not connected:
+            violations.append(
+                Violation(
+                    FOOTNOTE_CODE,
+                    DOCUMENT_PART,
+                    "word/footnotes.xml tidak punya relationship dari document.xml",
+                )
+            )
+    elif referenced_footnote_ids(package):
+        violations.append(
+            Violation(
+                FOOTNOTE_CODE,
+                DOCUMENT_PART,
+                "ada w:footnoteReference tetapi word/footnotes.xml tidak ada",
+            )
+        )
+    for problem in verify_references(package):
+        violations.append(Violation(FOOTNOTE_CODE, FOOTNOTES_PART, problem))
+    return violations
+
+
+def verify_package(package: DocumentPackage) -> tuple[Violation, ...]:
+    """Jalankan seluruh pemeriksaan read-only dan kembalikan pelanggaran."""
+
+    try:
+        violations: list[Violation] = []
+        violations.extend(_body_violations(package))
+        violations.extend(_style_violations(package))
+        violations.extend(_section_violations(package))
+        violations.extend(_field_violations(package))
+        violations.extend(_footnote_violations(package))
+    except PackageError as error:
+        return (Violation(error.code, "", str(error)),)
+    return tuple(violations)
+
+
+def verify_or_raise(package: DocumentPackage) -> None:
+    """Lempar :class:`PackageVerifyError` bila verifikasi menemukan pelanggaran."""
+
+    problems = verify_package(package)
+    if not problems:
+        return
+    details = "; ".join(f"{problem.code} {problem.part}: {problem.message}" for problem in problems)
+    raise PackageVerifyError(f"{len(problems)} pelanggaran: {details}")
