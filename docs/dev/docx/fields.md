@@ -21,11 +21,12 @@ saat dokumen dibuka.
 | `SEQ Tabel \* ARABIC \r <indeks>` | Nomor urut caption tabel per bagian. |
 | `SEQ Gambar \* ARABIC \r <indeks>` | Nomor urut caption gambar per bagian. |
 | `PAGEREF` | Rujukan halaman bila diperlukan. |
-| `PAGE` | Nomor halaman di header/footer. |
+| `PAGE` | Nomor halaman di footer. |
 | `NUMPAGES` | Jumlah halaman bila diperlukan. |
 
-Header body hanya memuat field `PAGE`; tidak ada field header berjalan
-(running header). Judul bab tidak disalin ke header.
+Field `PAGE` berada di footer: front matter rata kanan, body biasa rata kanan,
+dan halaman pertama bab rata tengah. Header body kosong; tidak ada field
+header berjalan (running header) dan judul bab tidak disalin ke header.
 
 Daftar tabel/gambar memakai hybrid: prefix bab literal dari caption, lalu field
 `SEQ` dengan reset eksplisit `\r <indeks>` yang sama dengan angka tercetak,

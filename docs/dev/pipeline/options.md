@@ -10,7 +10,7 @@ CLI ada di [contracts/cli.md](../../contracts/cli.md).
 | `--target` | wajib | Target dipisah koma: `docx` untuk `.md`; `pptx` atau `slides` untuk `.yaml`. |
 | `--out DIR` | semua | Direktori output final; harus direktori, bukan berkas. |
 | `--theme NAME` | `.yaml` | `indigo` atau `hitam`; menimpa `theme.name`. |
-| `--terms` | `.md` | Aktifkan check, apply, verify, dan review istilah. |
+| `--terms` | `.md` | Aktifkan gate glosarium: check, apply, verify, dan review istilah. Istilah `terms.yaml` tetap diterapkan tanpa flag ini. |
 | `--dry-run` | semua | Validasi penuh dan cetak rencana tanpa menulis output, state, atau remote. |
 | `--keep-intermediate` | semua | Pertahankan workspace dan intermediate DOCX/PPTX/staging. |
 | `--sync MODE` | `.yaml` + `slides` | `push` (default), `pull`, `diff`, atau `apply`. |

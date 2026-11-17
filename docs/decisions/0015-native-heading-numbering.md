@@ -18,6 +18,7 @@
 - [Bukti](#bukti)
 - [Status](#status)
 - [Amandemen: STYLEREF dihapus](#amandemen-styleref-dihapus)
+- [Amandemen: nomor halaman body di footer](#amandemen-nomor-halaman-body-di-footer)
 - [Amandemen: reset SEQ caption](#amandemen-reset-seq-caption)
 
 ## Konteks
@@ -74,6 +75,9 @@ setiap paragraf.
 5. **`STYLEREF` memakai dua field**: `STYLEREF "heading 1" \n` untuk nomor dan
    `STYLEREF "heading 1"` untuk judul. Section back matter memakai header
    `PAGE` saja karena `\n` pada heading tak bernomor menghasilkan `0`.
+   `STYLEREF` kemudian dicabut, dan nomor halaman dipindah ke footer; lihat
+   [Amandemen: STYLEREF dihapus](#amandemen-styleref-dihapus) dan
+   [Amandemen: nomor halaman body di footer](#amandemen-nomor-halaman-body-di-footer).
 6. **Caption tidak ikut dipindah ke list numbering.** Caption tetap
    `SEQ <label> \* ARABIC \r <indeks>` + teks literal (lihat
    [Amandemen: reset SEQ caption](#amandemen-reset-seq-caption)).
@@ -108,10 +112,11 @@ setiap paragraf.
   timestamp ZIP tetap (`2020-01-01`), bukan `time.localtime()`.
 - **Bug pre-existing ditemukan saat verifikasi, bukan diperbaiki di sini:**
   footer Romawi front matter tidak tampil di Word. Semua section front matter
-  mereferensikan `footer1.xml`; stage `page_numbers` kemudian menulis ulang
+  mereferensikan `footer1.xml`; stage `page_numbers` saat itu menulis ulang
   part itu sebagai footer body yang hidden (`vanish` + putih). Baseline
   literal dan build native sama-sama tidak menampilkan footer pada halaman
-  2-9. Perbaikan memerlukan task terpisah.
+  2-9. Perbaikan kemudian mencakup pemindahan nomor halaman ke footer; lihat
+  [Amandemen: nomor halaman body di footer](#amandemen-nomor-halaman-body-di-footer).
 - Heading H1 tak bernomor di dalam section body (bukan back matter) akan
   membuat `STYLEREF \n` menghasilkan `0`; kombinasi ini belum ditangani.
   Marker `.unnumbered`/custom style pada heading body arbitrer juga tidak
@@ -182,10 +187,28 @@ lanjutan, bukan bagian ADR ini.
 Fitur header berjalan berbasis `STYLEREF` dicabut karena tidak dibutuhkan
 untuk saat ini. Keputusan numbering native Word pada ADR ini **tetap
 berlaku**: `w:numPr`, `word/numbering.xml`, dan override `numId=0` tidak
-berubah. Konsekuensinya, header body kembali tanpa teks (hanya field `PAGE`),
-tanpa salinan nomor atau judul bab. `PageFormat.header_style_ref`, pembangkit
-field `STYLEREF`, dan helper `resolve_style_name` dihapus. Pencabutan ini
-tidak memakai ADR baru; amandemen ini bagian dari ADR 0015.
+berubah. Konsekuensinya, header body kembali tanpa teks, tanpa salinan nomor
+atau judul bab. `PageFormat.header_style_ref`, pembangkit field `STYLEREF`,
+dan helper `resolve_style_name` dihapus. Pencabutan ini tidak memakai ADR
+baru; amandemen ini bagian dari ADR 0015.
+
+## Amandemen: nomor halaman body di footer
+
+- Tanggal: 2026-11-17
+
+Keputusan pemilik: nomor halaman body pindah ke **kanan bawah** sesuai
+panduan. Field `PAGE` dihapus dari header body; header body selalu kosong.
+Field `PAGE` ditulis di footer body dan terlihat (tanpa `w:vanish`):
+
+| Section | Perataan footer |
+| --- | --- |
+| Front matter | Kanan (`w:jc=right`). |
+| Body biasa | Kanan (`w:jc=right`). |
+| Halaman pertama bab | Tengah (`w:jc=center`). |
+
+Format Romawi untuk front matter dan Arab untuk body tidak berubah.
+`BODY_HEADER_SIZE_HALF_POINTS` dan jalur footer tersembunyi dihapus karena
+tidak lagi dipakai.
 
 ## Amandemen: reset SEQ caption
 

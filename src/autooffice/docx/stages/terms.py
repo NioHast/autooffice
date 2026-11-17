@@ -1,7 +1,9 @@
-"""Stage ``terms``: check, apply, verify, dan gate istilah.
+"""Stage ``terms``: italic istilah format dan gate glosarium opsional.
 
-Stage hanya aktif bila ``ctx.options.terms`` bernilai true. Tanpa flag tersebut
-tidak ada auto-italic, tidak ada gate, dan tidak ada review file.
+Stage selalu aktif bila direktori format memiliki ``terms.yaml``. Pada mode
+default, stage hanya menerapkan istilah dari berkas itu ke paragraf body tanpa
+menulis review file dan tanpa memverifikasi glosarium. Dengan ``--terms``,
+stage menjalankan alur glosarium lengkap: check, apply, verify, dan review.
 """
 
 import time
@@ -15,6 +17,8 @@ from ..terms import (
     TermsError,
     apply_terms,
     collect_markdown_terms,
+    find_format_terms,
+    load_format_terms,
     load_glossary,
     merge_glossaries,
     unique_terms,
@@ -106,14 +110,17 @@ class TermsStage(BaseStage):
 
     def enabled(self, ctx: object) -> bool:
         options = getattr(ctx, "options", None)
-        return bool(getattr(options, "terms", False))
+        if bool(getattr(options, "terms", False)):
+            return True
+        return find_format_terms(getattr(ctx, "format", None)) is not None
 
     def run(self, ctx: object) -> StageResult:
-        """Terapkan glosarium, verifikasi hasilnya, dan tulis review istilah.
+        """Terapkan istilah format atau jalankan gate glosarium.
 
-        Hanya berjalan bila ``options.terms`` aktif. Melempar ``TermsError``
-        bila package belum tersedia atau verifikasi menemukan pelanggaran;
-        berkas review tetap ditulis sebelum error verifikasi dilempar.
+        Mode default hanya menerapkan ``terms.yaml`` format dan tidak menulis
+        review file. Mode ``--terms`` mempertahankan perilaku glosarium:
+        terapkan, verifikasi, dan tulis daftar review. Melempar ``TermsError``
+        bila package belum tersedia atau verifikasi menemukan pelanggaran.
         """
 
         started = time.monotonic()
@@ -135,12 +142,52 @@ class TermsStage(BaseStage):
             )
 
         document = ctx.document  # type: ignore[attr-defined]
+        format_terms_path = find_format_terms(getattr(ctx, "format", None))
+        detect_styles = _code_detect_styles(ctx)
+        options = getattr(ctx, "options", None)
+        glossary_mode = bool(getattr(options, "terms", False))
+
+        if not glossary_mode:
+            if format_terms_path is None:
+                return StageResult(
+                    stage=self.name.value,
+                    status="skipped",
+                    changed=False,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    metrics={"terms": 0},
+                )
+            format_glossary = load_format_terms(format_terms_path)
+            report = apply_terms(
+                package,
+                format_glossary,
+                detect_styles=detect_styles,
+                handle_markers=False,
+                always_ensure_styles=False,
+            )
+            return StageResult(
+                stage=self.name.value,
+                status="ok",
+                changed=report.changed,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                metrics={
+                    "applied": report.applied,
+                    "mode": "format",
+                    "format_terms": len(format_glossary),
+                    "skipped_non_body": report.skipped_non_body,
+                },
+                warnings=report.warnings,
+            )
+
+        merged_format_terms = (
+            load_format_terms(format_terms_path) if format_terms_path is not None else None
+        )
         glossary = resolve_glossary(
             document.path,
             getattr(ctx, "glossary", None),
         )
+        if merged_format_terms is not None:
+            glossary = merge_glossaries(merged_format_terms, glossary)
         markdown_terms = collect_markdown_terms(document.body)
-        detect_styles = _code_detect_styles(ctx)
 
         report = apply_terms(package, glossary, detect_styles=detect_styles)
         verification = verify_terms(package, glossary, detect_styles=detect_styles)
@@ -174,7 +221,10 @@ class TermsStage(BaseStage):
                 "reviews": len(reviews),
                 "violations": 0,
                 "skipped_bibliography": report.skipped_bibliography,
+                "skipped_non_body": report.skipped_non_body,
                 "glossary_entries": len(glossary),
+                "format_terms": len(merged_format_terms) if merged_format_terms is not None else 0,
+                "mode": "glossary",
             },
             warnings=warnings,
             artifacts=(review_path,),

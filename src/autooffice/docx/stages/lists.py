@@ -1,4 +1,4 @@
-r"""Stage ``lists``: daftar tabel/gambar native dan field ``SEQ`` caption.
+r"""Stage ``lists``: daftar tabel/gambar Word native dan field ``SEQ`` caption.
 
 Stage ini tidak menulis caption dari nol. Caption dan nomor bab sudah dibuat
 oleh stage ``captions``; stage ini mengganti angka urutan terakhir menjadi
@@ -13,6 +13,7 @@ diverifikasi: flush left dengan tab leader dot selebar konten. Semua field
 daftar ditulis lewat :mod:`autooffice.docx.package.fields`.
 """
 
+import re
 import time
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
@@ -35,6 +36,7 @@ from ..package.fields import (
     ensure_no_blank_page_after_toc,
     field_instruction,
     insert_field,
+    insert_tc_field,
     insert_toc,
     iter_fields_in_paragraph,
     remove_list_toc_entries,
@@ -66,12 +68,14 @@ from ..package.names import (
     W_TXBXCONTENT,
     W_VAL,
     W,
+    normalize_style_id,
 )
 from ..package.package import DOCUMENT_PART
 from ..package.page import PageError, content_width
 from ..package.paragraphs import (
     ParagraphError,
     document_body,
+    paragraph_style_id,
     paragraph_text,
 )
 from ..package.runs import append_text_run, make_run
@@ -83,7 +87,12 @@ from ..package.xml import (
     tree_digest,
 )
 from ..pipeline import BaseStage, StageName, StageResult, canonical_prefix
-from .toc import format_tab_fallback
+from .toc import (
+    format_tab_fallback,
+    iter_document_markers,
+    marker_anchor,
+    marker_source,
+)
 
 if TYPE_CHECKING:  # pragma: no cover - hanya anotasi
     from ..package.package import DocumentPackage
@@ -92,7 +101,17 @@ LIST_ENTRY_STYLE_ID = "TableofFigures"
 LIST_TITLES = {
     "list_of_tables": ("tables", "DAFTAR TABEL"),
     "list_of_figures": ("figures", "DAFTAR GAMBAR"),
+    "list_of_equations": ("equations", "DAFTAR PERSAMAAN"),
+    "list_of_appendices": ("appendices", "DAFTAR LAMPIRAN"),
 }
+TOC_LIST_KEYS = frozenset({"tables", "figures", "equations", "appendices"})
+_LIST_MARKERS = {
+    "tables": "daftar-tabel",
+    "figures": "daftar-gambar",
+    "equations": "daftar-persamaan",
+    "appendices": "daftar-lampiran",
+}
+_APPENDIX_TEXT_RE = re.compile(r"^\s*Lampiran\s+(?P<number>\d+)\b", re.IGNORECASE)
 _SDT_ID_BASE = 1180696142
 _XML_SPACE = qn("xml:space")
 _W_SDT_PR = qn("w:sdtPr")
@@ -156,7 +175,9 @@ def _set_sdt_id(sdt: etree._Element, value: int) -> None:
 def _list_requests(structure: object | None) -> tuple[tuple[str, str], ...]:
     """Daftar ``(kunci lists, judul)`` dari flag ``structure.lists``.
 
-    Urutan field mengikuti baseline: daftar tabel sebelum daftar gambar.
+    Urutan mengikuti baseline: daftar tabel, gambar, persamaan, lalu lampiran.
+    Flag ``abbreviations`` tetap diterima struktur, tetapi DAFTAR SINGKATAN
+    ditulis sebagai tabel ``tabel-tanpa-caption`` di dokumen.
     """
 
     if structure is None:
@@ -165,10 +186,14 @@ def _list_requests(structure: object | None) -> tuple[tuple[str, str], ...]:
     enabled = {
         "tables": bool(getattr(settings, "tables", False)),
         "figures": bool(getattr(settings, "figures", False)),
+        "equations": bool(getattr(settings, "equations", False)),
+        "appendices": bool(getattr(settings, "appendices", False)),
     }
     requests = (
         ("tables", LIST_TITLES["list_of_tables"][1]),
         ("figures", LIST_TITLES["list_of_figures"][1]),
+        ("equations", LIST_TITLES["list_of_equations"][1]),
+        ("appendices", LIST_TITLES["list_of_appendices"][1]),
     )
     return tuple(request for request in requests if enabled[request[0]])
 
@@ -529,6 +554,51 @@ def _list_tab_position(package: DocumentPackage, ctx: object) -> int | None:
         return width - left - right
 
 
+def _is_heading_paragraph(paragraph: etree._Element) -> bool:
+    style = normalize_style_id(paragraph_style_id(paragraph))
+    return style.startswith("heading") or style == "chaptertitle"
+
+
+def _ensure_appendix_tc_fields(package: DocumentPackage) -> int:
+    """Sisipkan field ``TC`` tersembunyi pada setiap heading ``Lampiran N``."""
+
+    count = 0
+    for paragraph in iter_paragraphs(_body(package)):
+        if not _is_heading_paragraph(paragraph):
+            continue
+        text = " ".join(paragraph_text(paragraph).split())
+        if _APPENDIX_TEXT_RE.match(text) is None:
+            continue
+        existing = any(
+            field.kind is FieldKind.TC and '"Lampiran"' in field.instruction
+            for field in iter_fields_in_paragraph(paragraph)
+        )
+        if existing:
+            continue
+        insert_tc_field(paragraph, text, identifier="Lampiran", level=1)
+        count += 1
+    return count
+
+
+def _toc_list_anchors(
+    package: DocumentPackage,
+    ctx: object,
+    requests: Sequence[tuple[str, str]],
+) -> dict[str, etree._Element | None]:
+    body_source = marker_source(ctx)
+    if body_source is None:
+        return {}
+    markers = {marker.name: marker for marker in iter_document_markers(body_source)}
+    anchors: dict[str, etree._Element | None] = {}
+    for key, _title in requests:
+        if key not in TOC_LIST_KEYS:
+            continue
+        marker = markers.get(_LIST_MARKERS[key])
+        if marker is not None:
+            anchors[key] = marker_anchor(package, marker, body_source)
+    return anchors
+
+
 def _verify_style_attrs(
     element: etree._Element | None,
     *,
@@ -659,12 +729,16 @@ def _insert_list_fields(
     *,
     tab_pos: int | None,
     heading_style: str,
+    anchors: Mapping[str, etree._Element | None] | None = None,
 ) -> tuple[int, int]:
     """Tulis semua field daftar tanpa menghapus TOC utama yang sudah ada.
 
     Mengembalikan ``(jumlah field daftar ditulis, jumlah field malformed)``.
     """
 
+    toc_requests = tuple((key, title) for key, title in requests if key in TOC_LIST_KEYS)
+    if not toc_requests:
+        return 0, 0
     body = _body(package)
     _, malformed = remove_list_toc_entries(
         body,
@@ -675,12 +749,20 @@ def _insert_list_fields(
     verify_list_entry_style(package, tab_pos=tab_pos)
 
     next_id = _next_sdt_id(body)
-    for index, (key, title) in enumerate(requests):
-        kind = CaptionKind.TABLE if key == "tables" else CaptionKind.FIGURE
+    for index, (key, title) in enumerate(toc_requests):
+        if key == "tables":
+            caption = specs.for_kind(CaptionKind.TABLE).label
+        elif key == "figures":
+            caption = specs.for_kind(CaptionKind.FIGURE).label
+        elif key == "appendices":
+            caption = "Lampiran"
+        else:
+            caption = "Persamaan"
         field = insert_toc(
             package,
             title=title,
-            caption=specs.for_kind(kind).label,
+            caption=caption,
+            before=None if anchors is None else anchors.get(key),
             keep_existing=True,
             page_break_before=True,
             heading_style=heading_style,
@@ -688,7 +770,7 @@ def _insert_list_fields(
         _set_sdt_id(_sdt_ancestor(field.begin), next_id + index)
 
     ensure_no_blank_page_after_toc(package)
-    return len(requests), malformed
+    return len(toc_requests), malformed
 
 
 class ListsStage(BaseStage):
@@ -740,13 +822,21 @@ class ListsStage(BaseStage):
         try:
             tab_pos = _list_tab_position(package, ctx)
             seq_fields = _ensure_caption_seq_fields(package, specs)
+            appendix_tc_fields = (
+                _ensure_appendix_tc_fields(package)
+                if any(key == "appendices" for key, _title in requests)
+                else 0
+            )
+            anchors = _toc_list_anchors(package, ctx, requests)
             list_fields, list_malformed = _insert_list_fields(
                 package,
                 requests,
                 specs,
                 tab_pos=tab_pos,
                 heading_style=heading_style,
+                anchors=anchors,
             )
+            ensure_no_blank_page_after_toc(package)
         except FieldError as exc:
             raise StageError(
                 self.name.value,
@@ -766,6 +856,7 @@ class ListsStage(BaseStage):
             metrics={
                 "list_fields": list_fields,
                 "list_fields_malformed": list_malformed,
+                "appendix_tc_fields": appendix_tc_fields,
                 "seq_fields": seq_fields,
                 "list_styles": 1,
             },

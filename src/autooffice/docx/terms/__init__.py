@@ -13,6 +13,11 @@ from .apply import (
     ensure_styles,
     transform_runs,
 )
+from .format_terms import (
+    FORMAT_TERMS_FILENAME,
+    find_format_terms,
+    load_format_terms,
+)
 from .glossary import (
     Glossary,
     GlossaryEntry,
@@ -45,6 +50,7 @@ from .model import (
     iter_ignored_markers,
     iter_markers,
     list_review_items,
+    match_prose_terms,
     match_terms,
     open_docx,
     resolve_style,
@@ -58,6 +64,7 @@ __all__ = [
     "BIBLIOGRAPHY_STYLE",
     "DEFAULT_ACTION",
     "FOREIGN_TERM_STYLE",
+    "FORMAT_TERMS_FILENAME",
     "MARKER_PREFIX",
     "MARKER_SUFFIX",
     "REVIEW_TERM_STYLE",
@@ -83,11 +90,14 @@ __all__ = [
     "direct_italic",
     "direct_style_id",
     "ensure_styles",
+    "find_format_terms",
     "iter_document_paragraphs",
     "iter_ignored_markers",
     "iter_markers",
     "list_review_items",
+    "load_format_terms",
     "load_glossary",
+    "match_prose_terms",
     "match_terms",
     "merge_glossaries",
     "open_docx",

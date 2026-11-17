@@ -29,8 +29,14 @@ from autooffice.docx.package.captions import (
     set_caption,
 )
 from autooffice.docx.package.package import DOCUMENT_PART, DocumentPackage
+from autooffice.docx.package.tables import table_style_from_format
 from autooffice.docx.package.xml import sha256_c14n
-from autooffice.docx.stages.captions import CaptionsStage, apply_captions
+from autooffice.docx.pipeline import ArtifactStore
+from autooffice.docx.stages.captions import (
+    TRANSPARENT_TABLE_MARKER,
+    CaptionsStage,
+    apply_captions,
+)
 from autooffice.docx.stages.code import apply_code
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "format_figures"
@@ -401,9 +407,12 @@ def test_cover_image_caption_not_required(docs, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_scientific_table_style(docs, tmp_path):
+def test_default_format_uses_grid_table_style(docs, tmp_path):
+    table_style = table_style_from_format(load_format("undip-msi"))
+    assert table_style == "grid"
+
     package = DocumentPackage.load(docs.main)
-    apply_captions(package)
+    apply_captions(package, table_style=table_style)
     output = tmp_path / "out.docx"
     package.save(output)
 
@@ -417,12 +426,12 @@ def test_scientific_table_style(docs, tmp_path):
         borders = properties.find(qn("w:tblBorders"))
         assert borders is not None
         expected = {
-            "top": ("single", "8"),
-            "bottom": ("single", "8"),
-            "left": ("nil", None),
-            "right": ("nil", None),
-            "insideH": ("nil", None),
-            "insideV": ("nil", None),
+            "top": ("single", "4"),
+            "bottom": ("single", "4"),
+            "left": ("single", "4"),
+            "right": ("single", "4"),
+            "insideH": ("single", "4"),
+            "insideV": ("single", "4"),
         }
         for side, values in expected.items():
             border = borders.find(qn(f"w:{side}"))
@@ -449,6 +458,184 @@ def test_scientific_table_style(docs, tmp_path):
                     bold = run.find(f"{qn('w:rPr')}/{qn('w:b')}")
                     if bold is not None:
                         assert bold.get(qn("w:val")) == "0"
+
+
+def _layout_marker_document(tmp_path: Path) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Table Caption")
+    document.add_paragraph("BAB I PENDAHULUAN", style="Heading 1")
+
+    layout = document.add_table(rows=2, cols=2)
+    _builder._fill_table(layout, [["A", "B"], ["1", "2"]])
+
+    data = document.add_table(rows=2, cols=2)
+    _builder._fill_table(data, [["C", "D"], ["3", "4"]])
+    _builder._set_table_caption(data, "Data biasa")
+
+    source = tmp_path / "layout_table.docx"
+    document.save(source)
+    return source
+
+
+LAYOUT_MARKDOWN = (
+    f"{TRANSPARENT_TABLE_MARKER}\n\n"
+    "| A | B |\n"
+    "|---|---|\n"
+    "| 1 | 2 |\n\n"
+    "| C | D |\n"
+    "|---|---|\n"
+    "| 3 | 4 |\n\n"
+    ": Data biasa\n"
+)
+
+
+def _no_caption_document(tmp_path: Path) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Table Caption")
+    document.add_paragraph("BAB I PENDAHULUAN", style="Heading 1")
+
+    layout = document.add_table(rows=2, cols=2)
+    _builder._fill_table(layout, [["A", "B"], ["1", "2"]])
+
+    data = document.add_table(rows=2, cols=2)
+    _builder._fill_table(data, [["C", "D"], ["3", "4"]])
+
+    source = tmp_path / "no_caption_table.docx"
+    document.save(source)
+    return source
+
+
+def _no_caption_markdown(marker: str) -> str:
+    return (
+        f"{TRANSPARENT_TABLE_MARKER}\n\n"
+        "| A | B |\n"
+        "|---|---|\n"
+        "| 1 | 2 |\n\n"
+        f"{marker}\n\n"
+        "| C | D |\n"
+        "|---|---|\n"
+        "| 3 | 4 |\n"
+    )
+
+
+def test_layout_table_marker_skips_caption_and_sets_nil_borders(tmp_path):
+    package = DocumentPackage.load(_layout_marker_document(tmp_path))
+
+    report = apply_captions(package, markdown=LAYOUT_MARKDOWN)
+
+    output = tmp_path / "out.docx"
+    package.save(output)
+
+    assert report.missing_captions == []
+    assert report.created_table_captions == 1
+    assert report.table_captions == 1
+    assert caption_texts(output, "TableCaption") == ["Tabel 1.1 Data biasa"]
+
+    document = Document(output)
+    assert len(document.tables) == 2
+    layout_borders = document.tables[0]._tbl.tblPr.find(qn("w:tblBorders"))
+    assert layout_borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = layout_borders.find(qn(f"w:{side}"))
+        assert border is not None
+        assert border.get(qn("w:val")) == "nil"
+
+    data_borders = document.tables[1]._tbl.tblPr.find(qn("w:tblBorders"))
+    assert data_borders is not None
+    top = data_borders.find(qn("w:top"))
+    assert top is not None
+    assert (top.get(qn("w:val")), top.get(qn("w:sz"))) == ("single", "8")
+    assert [[cell.text for cell in row.cells] for row in document.tables[0].rows] == [
+        ["A", "B"],
+        ["1", "2"],
+    ]
+
+
+def test_apply_captions_grid_style_sets_full_data_table_borders(tmp_path):
+    package = DocumentPackage.load(_layout_marker_document(tmp_path))
+
+    apply_captions(package, markdown=LAYOUT_MARKDOWN, table_style="grid")
+
+    output = tmp_path / "grid.docx"
+    package.save(output)
+    document = Document(output)
+    layout_borders = document.tables[0]._tbl.tblPr.find(qn("w:tblBorders"))
+    assert layout_borders is not None
+    assert layout_borders.find(qn("w:top")).get(qn("w:val")) == "nil"
+
+    data_borders = document.tables[1]._tbl.tblPr.find(qn("w:tblBorders"))
+    assert data_borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = data_borders.find(qn(f"w:{side}"))
+        assert border is not None
+        assert (border.get(qn("w:val")), border.get(qn("w:sz"))) == ("single", "4")
+
+
+def test_no_caption_table_marker_skips_caption_but_keeps_grid_borders(
+    tmp_path: Path,
+) -> None:
+    package = DocumentPackage.load(_no_caption_document(tmp_path))
+
+    report = apply_captions(
+        package,
+        markdown=_no_caption_markdown("<!-- tabel-tanpa-caption -->"),
+        table_style="grid",
+    )
+
+    output = tmp_path / "no_caption.docx"
+    package.save(output)
+
+    assert report.missing_captions == []
+    assert report.created_table_captions == 0
+    assert report.table_captions == 0
+    assert caption_texts(output, "TableCaption") == []
+
+    document = Document(output)
+    assert len(document.tables) == 2
+    layout_borders = document.tables[0]._tbl.tblPr.find(qn("w:tblBorders"))
+    assert layout_borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = layout_borders.find(qn(f"w:{side}"))
+        assert border is not None
+        assert border.get(qn("w:val")) == "nil"
+
+    data_borders = document.tables[1]._tbl.tblPr.find(qn("w:tblBorders"))
+    assert data_borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = data_borders.find(qn(f"w:{side}"))
+        assert border is not None
+        assert (border.get(qn("w:val")), border.get(qn("w:sz"))) == ("single", "4")
+
+
+def test_captions_stage_reads_layout_marker_from_markdown_artifact(tmp_path):
+    source = _layout_marker_document(tmp_path)
+    markdown_path = tmp_path / "markdown.md"
+    markdown_path.write_text(LAYOUT_MARKDOWN, encoding="utf-8", newline="\n")
+    artifacts = ArtifactStore()
+    artifacts.put("markdown", markdown_path)
+
+    package = DocumentPackage.load(source)
+    ctx = SimpleNamespace(
+        package=package,
+        document=SimpleNamespace(path=source, body=""),
+        format=load_format("undip-msi"),
+        structure=SimpleNamespace(body=(), back_matter=()),
+        artifacts=artifacts,
+    )
+
+    result = CaptionsStage().run(ctx)
+
+    assert result.metrics["missing_captions"] == 0
+    assert result.metrics["created_table_captions"] == 1
+    output = tmp_path / "stage.docx"
+    package.save(output)
+    assert caption_texts(output, "TableCaption") == ["Tabel 1.1 Data biasa"]
+    document = Document(output)
+    layout_borders = document.tables[0]._tbl.tblPr.find(qn("w:tblBorders"))
+    assert layout_borders is not None
+    assert layout_borders.find(qn("w:top")).get(qn("w:val")) == "nil"
 
 
 def test_code_table_not_given_caption(tmp_path):

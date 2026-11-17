@@ -26,6 +26,7 @@ from autooffice.docx.package.package import (
 )
 from autooffice.docx.package.sections import (
     FOOTER_CONTENT_TYPE,
+    SectionError,
     header_footer_part,
     iter_sections,
     remove_unused_header_footer_parts,
@@ -33,11 +34,7 @@ from autooffice.docx.package.sections import (
 )
 from autooffice.docx.package.xml import qn, sha256_c14n
 from autooffice.docx.pipeline import StageName
-from autooffice.docx.stages.page_numbers import (
-    BODY_HEADER_SIZE_HALF_POINTS,
-    PageNumbersStage,
-    page_part,
-)
+from autooffice.docx.stages.page_numbers import PageNumbersStage, empty_part
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "tests" / "fixtures" / "golden" / "laporan-baseline.docx"
@@ -188,6 +185,14 @@ def _page_fields(package: DocumentPackage, part_name: str) -> int:
     )
 
 
+def _footer_alignment(package: DocumentPackage, rel_id: str | None) -> str | None:
+    assert rel_id is not None
+    _part_name, root = header_footer_part(package, rel_id)
+    align = root.find(".//" + qn("w:jc"))
+    assert align is not None
+    return align.get(qn("w:val"))
+
+
 def _has_page_break(paragraph) -> bool:
     for br in paragraph.iter(qn("w:br")):
         if (br.get(qn("w:type")) or "").casefold() == "page":
@@ -327,6 +332,51 @@ def test_page_numbers_stage_front_matter_only_footer(tmp_path: Path) -> None:
     part_name, part_root = header_footer_part(package, refs.footer)
     assert _page_fields(package, part_name) == 1
     assert part_root.tag == qn("w:ftr")
+    assert not list(part_root.iter(qn("w:vanish")))
+
+
+def test_default_position_front_matter_footer_is_right(tmp_path: Path) -> None:
+    package = DocumentPackage.load(_document_with_sections(tmp_path))
+    PageNumbersStage().run(_fake_ctx(package))
+
+    front = iter_sections(package)[1]
+    assert _footer_alignment(package, section_header_footer(front).footer) == "right"
+
+
+def test_default_position_chapter_first_footer_is_center(tmp_path: Path) -> None:
+    package = DocumentPackage.load(_document_with_sections(tmp_path))
+    PageNumbersStage().run(_fake_ctx(package))
+
+    for section in iter_sections(package)[2:]:
+        refs = section_header_footer(section)
+        assert _footer_alignment(package, refs.first_page_footer) == "center"
+
+
+def test_default_position_body_footer_is_right(tmp_path: Path) -> None:
+    package = DocumentPackage.load(_document_with_sections(tmp_path))
+    PageNumbersStage().run(_fake_ctx(package))
+
+    for section in iter_sections(package)[2:]:
+        refs = section_header_footer(section)
+        assert _footer_alignment(package, refs.footer) == "right"
+
+
+def test_center_position_centers_every_footer(tmp_path: Path) -> None:
+    package = DocumentPackage.load(_document_with_sections(tmp_path))
+    PageNumbersStage(position="center").run(_fake_ctx(package))
+
+    sections = iter_sections(package)
+    front = section_header_footer(sections[1])
+    assert _footer_alignment(package, front.footer) == "center"
+    for section in sections[2:]:
+        refs = section_header_footer(section)
+        assert _footer_alignment(package, refs.footer) == "center"
+        assert _footer_alignment(package, refs.first_page_footer) == "center"
+
+
+def test_unknown_position_is_rejected() -> None:
+    with pytest.raises(SectionError, match="Posisi nomor halaman tidak dikenal"):
+        PageNumbersStage(position="left")  # type: ignore[arg-type]
 
 
 def test_page_numbers_stage_front_matter_footer_not_shared_with_body(
@@ -354,8 +404,8 @@ def test_page_numbers_stage_front_matter_footer_not_shared_with_body(
     assert _page_fields(package, front_part) == 1
     assert _page_fields(package, body_part) == 1
     assert not list(front_root.iter(qn("w:vanish")))
-    assert list(body_root.iter(qn("w:vanish")))
-    # Part bawaan Pandoc tetap menjadi footer body tersembunyi.
+    assert not list(body_root.iter(qn("w:vanish")))
+    # Part bawaan Pandoc tetap menjadi footer body yang terlihat.
     assert body_part == "word/footer1.xml"
     assert front_part != body_part
 
@@ -404,15 +454,17 @@ def test_page_numbers_stage_body_has_first_page_variants(tmp_path: Path) -> None
     assert refs.first_page_footer
     assert body.sect_pr.find(qn("w:titlePg")) is not None
 
-    default_header, _ = header_footer_part(package, refs.header)
+    default_header, default_header_root = header_footer_part(package, refs.header)
     first_header, first_header_root = header_footer_part(package, refs.first_page_header)
     default_footer, _ = header_footer_part(package, refs.footer)
-    first_footer, _ = header_footer_part(package, refs.first_page_footer)
-    assert _page_fields(package, default_header) == 1
+    first_footer, first_footer_root = header_footer_part(package, refs.first_page_footer)
+    assert _page_fields(package, default_header) == 0
     assert _page_fields(package, first_header) == 0
     assert _page_fields(package, default_footer) == 1
     assert _page_fields(package, first_footer) == 1
+    assert not list(default_header_root.iter(qn("w:t")))
     assert not list(first_header_root.iter(qn("w:t")))
+    assert not list(first_footer_root.iter(qn("w:vanish")))
 
 
 def test_page_numbers_stage_part_content_types_and_relationships(
@@ -458,7 +510,7 @@ def test_page_numbers_stage_requires_package() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Header body: hanya field PAGE
+# Header body kosong dan field PAGE di footer
 # ---------------------------------------------------------------------------
 
 
@@ -466,25 +518,51 @@ def _body_refs(package: DocumentPackage):
     return section_header_footer(iter_sections(package)[2])
 
 
-def test_page_numbers_stage_body_header_is_page_only(tmp_path: Path) -> None:
+def test_page_numbers_stage_body_header_is_empty(tmp_path: Path) -> None:
     package = DocumentPackage.load(_document_with_sections(tmp_path))
     PageNumbersStage().run(_fake_ctx(package))
     refs = _body_refs(package)
     part_name, root = header_footer_part(package, refs.header)
 
-    expected = page_part(
-        "header",
-        align="right",
-        size_half_points=BODY_HEADER_SIZE_HALF_POINTS,
-    )
+    expected = empty_part("header")
     assert sha256_c14n(root) == sha256_c14n(expected)
+    assert [field_instruction(field) for field in iter_fields_in_part(package, part_name)] == []
+    assert not list(root.iter(qn("w:t")))
+
+
+def test_page_numbers_stage_body_footer_is_visible_page_right(tmp_path: Path) -> None:
+    package = DocumentPackage.load(_document_with_sections(tmp_path))
+    PageNumbersStage().run(_fake_ctx(package))
+    refs = _body_refs(package)
+    part_name, root = header_footer_part(package, refs.footer)
+
     assert [field_instruction(field) for field in iter_fields_in_part(package, part_name)] == [
         "PAGE"
     ]
     assert [node.text for node in root.iter(qn("w:instrText"))] == [" PAGE "]
+    align = root.find(".//" + qn("w:jc"))
+    assert align is not None
+    assert align.get(qn("w:val")) == "right"
+    assert not list(root.iter(qn("w:vanish")))
 
 
-def test_page_numbers_stage_back_matter_header_is_page_only(
+def test_page_numbers_stage_chapter_first_footer_is_visible_page_center(
+    tmp_path: Path,
+) -> None:
+    package = DocumentPackage.load(_document_with_sections(tmp_path))
+    PageNumbersStage().run(_fake_ctx(package))
+
+    for section in iter_sections(package)[2:]:
+        refs = section_header_footer(section)
+        part_name, root = header_footer_part(package, refs.first_page_footer)
+        assert _page_fields(package, part_name) == 1
+        align = root.find(".//" + qn("w:jc"))
+        assert align is not None
+        assert align.get(qn("w:val")) == "center"
+        assert not list(root.iter(qn("w:vanish")))
+
+
+def test_page_numbers_stage_back_matter_header_is_empty_and_footer_visible(
     tmp_path: Path,
 ) -> None:
     body = (
@@ -504,14 +582,18 @@ def test_page_numbers_stage_back_matter_header_is_page_only(
     back = iter_sections(package)[3]
     assert back.kind == "back_matter"
     refs = section_header_footer(back)
-    part_name, root = header_footer_part(package, refs.header)
-    assert [field_instruction(field) for field in iter_fields_in_part(package, part_name)] == [
+    header_part, header_root = header_footer_part(package, refs.header)
+    footer_part, footer_root = header_footer_part(package, refs.footer)
+    assert [field_instruction(field) for field in iter_fields_in_part(package, header_part)] == []
+    assert [field_instruction(field) for field in iter_fields_in_part(package, footer_part)] == [
         "PAGE"
     ]
-    assert not any("STYLEREF" in (node.text or "") for node in root.iter(qn("w:instrText")))
+    assert not list(header_root.iter(qn("w:t")))
+    assert not list(footer_root.iter(qn("w:vanish")))
+    assert not any("STYLEREF" in (node.text or "") for node in header_root.iter(qn("w:instrText")))
 
 
-def test_body_section_with_unnumbered_heading_keeps_page_only_header(
+def test_body_section_with_unnumbered_heading_keeps_footer_page_number(
     tmp_path: Path,
 ) -> None:
     body = (
@@ -544,8 +626,12 @@ def test_body_section_with_unnumbered_heading_keeps_page_only_header(
     body_section = iter_sections(package, body_titles=("Pendahuluan", "Pembahasan"))[2]
     assert body_section.kind == "body"
     refs = section_header_footer(body_section)
-    part_name, root = header_footer_part(package, refs.header)
-    assert [field_instruction(field) for field in iter_fields_in_part(package, part_name)] == [
+    header_part, header_root = header_footer_part(package, refs.header)
+    footer_part, footer_root = header_footer_part(package, refs.footer)
+    assert [field_instruction(field) for field in iter_fields_in_part(package, header_part)] == []
+    assert [field_instruction(field) for field in iter_fields_in_part(package, footer_part)] == [
         "PAGE"
     ]
-    assert not any("STYLEREF" in (node.text or "") for node in root.iter(qn("w:instrText")))
+    assert not list(header_root.iter(qn("w:t")))
+    assert not list(footer_root.iter(qn("w:vanish")))
+    assert not any("STYLEREF" in (node.text or "") for node in header_root.iter(qn("w:instrText")))

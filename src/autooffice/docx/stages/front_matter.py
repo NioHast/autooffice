@@ -41,6 +41,7 @@ __all__ = [
 
 SECTION_BREAK_MARKER = "<!-- section-break -->"
 _SECTION_BREAK_RE = re.compile(rf"(?m)^[ \t]*{re.escape(SECTION_BREAK_MARKER)}[ \t]*$")
+_APPENDIX_HEADING_RE = re.compile(r"^Lampiran(?:\s+\d+\b.*)?$", re.IGNORECASE)
 
 
 class FrontMatterError(DocgenError):
@@ -84,7 +85,7 @@ def section_break(format: Format) -> str:
 def _prepare_markdown(markdown: str, format: Format) -> str:
     """Ganti section break dan tandai Lampiran hanya di luar fenced code block.
 
-    ``# Lampiran`` adalah back matter yang mengikuti
+    ``# Lampiran`` dan ``# Lampiran N ...`` adalah back matter yang mengikuti
     ``structure.back_matter.appendices``. Marker ``{-}``/``.unnumbered``
     membuat ``finalize_markdown_headings`` tidak meng-uppercase judul
     Lampiran; DOCX kemudian memasang override ``numId=0`` sehingga Lampiran
@@ -128,7 +129,7 @@ def _prepare_markdown(markdown: str, format: Format) -> str:
             lines.append(line)
             continue
         if parsed.level == 1:
-            in_appendix = parsed.text.strip().casefold() == "lampiran"
+            in_appendix = _APPENDIX_HEADING_RE.match(parsed.text.strip()) is not None
             if in_appendix and not parsed.unnumbered:
                 lines.append(with_marker(parsed, line))
                 continue

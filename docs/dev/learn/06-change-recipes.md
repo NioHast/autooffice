@@ -269,8 +269,9 @@ Cara memeriksa:
 - istilah `italic: yes` memakai style `IstilahAsing`;
 - marker tidak tersisa di DOCX.
 
-Jangan memproses istilah tanpa `--terms`. Tanpa flag itu, tidak ada review
-file dan tidak ada verifikasi.
+Gunakan `--terms` untuk gate penuh. Tanpa flag itu, istilah dari `terms.yaml`
+tetap diterapkan, tetapi tidak ada review file dan tidak ada verifikasi
+glosarium.
 
 ## Resep 6: mengubah dokumentasi
 

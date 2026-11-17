@@ -16,6 +16,7 @@ from autooffice.docx.package.fields import (
     FieldKind,
     field_instruction,
     insert_seq,
+    insert_tc_field,
     insert_toc,
     is_list_toc_instruction,
     iter_fields,
@@ -59,6 +60,20 @@ STYLES_XML = (
     '<w:name w:val="Image Caption"/><w:basedOn w:val="Normal"/></w:style>'
     '<w:style w:type="paragraph" w:styleId="TOCHeading">'
     '<w:name w:val="TOC Heading"/><w:basedOn w:val="Normal"/></w:style>'
+    '<w:style w:type="paragraph" w:styleId="TOC1">'
+    '<w:name w:val="toc 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>'
+    "<w:pPr>"
+    '<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9026"/></w:tabs>'
+    '<w:spacing w:before="0" w:after="0" w:line="360" w:lineRule="auto"/>'
+    '<w:ind w:left="0" w:right="0" w:firstLine="0"/>'
+    '<w:jc w:val="left"/>'
+    "</w:pPr>"
+    "<w:rPr>"
+    '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
+    '<w:b w:val="0"/><w:bCs w:val="0"/><w:color w:val="000000"/>'
+    '<w:sz w:val="24"/><w:szCs w:val="24"/>'
+    "</w:rPr>"
+    "</w:style>"
     '<w:style w:type="paragraph" w:styleId="TableofFigures">'
     '<w:name w:val="table of figures"/><w:basedOn w:val="Normal"/>'
     '<w:next w:val="Normal"/>'
@@ -166,14 +181,24 @@ def _ctx(
     *,
     tables: bool = True,
     figures: bool = True,
+    equations: bool = False,
+    abbreviations: bool = False,
+    appendices: bool = False,
     page: SimpleNamespace | None = None,
+    document_body: str | None = None,
 ) -> SimpleNamespace:
     return SimpleNamespace(
         package=package,
-        document=SimpleNamespace(),
+        document=SimpleNamespace(body=document_body),
         structure=SimpleNamespace(
             toc=True,
-            lists=SimpleNamespace(tables=tables, figures=figures),
+            lists=SimpleNamespace(
+                tables=tables,
+                figures=figures,
+                equations=equations,
+                abbreviations=abbreviations,
+                appendices=appendices,
+            ),
         ),
         format=SimpleNamespace(
             captions=SimpleNamespace(
@@ -1361,3 +1386,151 @@ def test_malformed_field_does_not_fail_list_cleanup(tmp_path: Path) -> None:
     assert result.metrics["list_fields_malformed"] == 1
     assert result.warnings
     assert _list_toc_count(package, "Tabel") == 1
+
+
+# ---------------------------------------------------------------------------
+# Marker posisi daftar di document.md
+# ---------------------------------------------------------------------------
+
+
+def _marker_body(marker: str) -> str:
+    return f"# BAB I\n\nIsi bab satu.\n\n{marker}\n\n# BAB II\n\nIsi bab dua.\n"
+
+
+def test_list_marker_places_block_before_following_heading(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("BAB I", style="Heading1"),
+            _paragraph("Isi bab satu."),
+            _paragraph("BAB II", style="Heading1"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    ctx = _ctx(
+        package,
+        tables=True,
+        figures=False,
+        document_body=_marker_body("<!-- daftar-tabel -->"),
+    )
+
+    ListsStage().run(ctx)
+
+    elements = list(_body(package))
+    tables_sdt = next(
+        sdt
+        for sdt in elements
+        if isinstance(sdt.tag, str) and sdt.tag == qn("w:sdt") and _sdt_title(sdt) == "DAFTAR TABEL"
+    )
+    second_chapter = next(
+        child
+        for child in elements
+        if child.tag == qn("w:p") and paragraph_text(child).strip() == "BAB II"
+    )
+    assert elements.index(tables_sdt) == elements.index(second_chapter) - 1
+    assert elements.index(tables_sdt) > elements.index(
+        next(child for child in elements if paragraph_text(child).strip() == "Isi bab satu.")
+    )
+
+
+@pytest.mark.parametrize(
+    ("marker", "title"),
+    [
+        ("<!-- daftar-tabel -->", "DAFTAR TABEL"),
+        ("<!-- daftar-gambar -->", "DAFTAR GAMBAR"),
+        ("<!-- daftar-persamaan -->", "DAFTAR PERSAMAAN"),
+        ("<!-- daftar-lampiran -->", "DAFTAR LAMPIRAN"),
+    ],
+)
+def test_each_list_marker_uses_its_own_position(
+    tmp_path: Path,
+    marker: str,
+    title: str,
+) -> None:
+    body = "".join(
+        [
+            _paragraph("BAB I", style="Heading1"),
+            _paragraph("Isi."),
+            _paragraph("BAB II", style="Heading1"),
+        ]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    flags = {
+        "tables": title == "DAFTAR TABEL",
+        "figures": title == "DAFTAR GAMBAR",
+        "equations": title == "DAFTAR PERSAMAAN",
+        "appendices": title == "DAFTAR LAMPIRAN",
+    }
+
+    ListsStage().run(_ctx(package, document_body=_marker_body(marker), **flags))
+
+    titles = [_sdt_title(sdt) for sdt in _toc_sdts(package)]
+    assert titles == [title]
+    elements = list(_body(package))
+    sdt = _toc_sdts(package)[0]
+    second_chapter = next(child for child in elements if paragraph_text(child).strip() == "BAB II")
+    assert elements.index(sdt) == elements.index(second_chapter) - 1
+
+
+def test_appendix_list_uses_toc_field_and_hidden_tc_entries(tmp_path: Path) -> None:
+    titles = [
+        "Lampiran 1 Data Dictionary Dataset Orange County",
+        "Lampiran 2 Kuesioner Penelitian",
+        "Lampiran 3 Surat Izin Penelitian",
+        "Lampiran 4 Dokumentasi Wawancara",
+        "Lampiran 5 Kode Program",
+        "Lampiran 6 Riwayat Hidup",
+    ]
+    body = "".join(
+        [_paragraph("BAB I", style="Heading1")]
+        + [_paragraph(title, style="Heading1") for title in titles]
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+
+    result = ListsStage().run(
+        _ctx(
+            package,
+            tables=False,
+            figures=False,
+            appendices=True,
+            document_body="",
+        )
+    )
+
+    assert result.metrics["appendix_tc_fields"] == 6
+    instructions = [field_instruction(field) for field in iter_fields(package)]
+    assert 'TOC \\c "Lampiran" \\h \\z' in instructions
+    tc_entries = [instruction for instruction in instructions if instruction.startswith("TC ")]
+    assert len(tc_entries) == 6
+    assert all('\\f "Lampiran"' in instruction for instruction in tc_entries)
+    assert all("\\l 1" in instruction for instruction in tc_entries)
+    assert tc_entries[0].startswith('TC "Lampiran 1 Data Dictionary Dataset Orange County"')
+    assert not any(
+        instruction.startswith("PAGEREF ") and "Lampiran_" in instruction
+        for instruction in instructions
+    )
+
+
+def test_equation_list_uses_persamaan_toc_and_ten_entries(tmp_path: Path) -> None:
+    body = _paragraph("BAB I", style="Heading1") + "".join(
+        _paragraph(f"Persamaan {index}") for index in range(1, 11)
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    paragraphs = [
+        paragraph
+        for paragraph in package.xml(DOCUMENT_PART).iter(qn("w:p"))
+        if paragraph_text(paragraph).startswith("Persamaan ")
+    ]
+    for index, paragraph in enumerate(paragraphs, start=1):
+        insert_tc_field(paragraph, f"1.{index}")
+
+    result = ListsStage().run(_ctx(package, tables=False, figures=False, equations=True))
+
+    assert result.metrics["list_fields"] == 1
+    instructions = [
+        field_instruction(field) for field in iter_fields(package) if field.kind is FieldKind.TOC
+    ]
+    assert instructions == ['TOC \\c "Persamaan" \\h \\z']
+    assert [
+        field_instruction(field) for field in iter_fields(package) if field.kind is FieldKind.TC
+    ] == [f'TC "1.{index}" \\f "Persamaan" \\l 1' for index in range(1, 11)]
+    assert [_sdt_title(sdt) for sdt in _toc_sdts(package)] == ["DAFTAR PERSAMAAN"]

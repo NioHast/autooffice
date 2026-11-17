@@ -325,18 +325,18 @@ def test_proposal_structure_has_toc_without_lists_and_arabic_numbering(
     ]
 
 
-def test_proposal_chapter_structure_has_chapter_numbering_and_both_lists(
+def test_proposal_chapter_structure_has_chapter_numbering_and_all_lists(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Proposal bab memakai numbering romawi serta daftar tabel dan gambar."""
+    """Proposal bab memakai numbering romawi serta daftar tabel, gambar, dan persamaan."""
 
     package = _build_example("proposal", tmp_path, monkeypatch, structure="proposal-bab")
 
     toc_fields = _toc_fields(package)
-    assert len(toc_fields) == 3
+    assert len(toc_fields) == 5
     assert any(_has_switch(instruction, "\\o") for instruction in toc_fields)
-    assert _list_toc_labels(package) == ("Tabel", "Gambar")
+    assert _list_toc_labels(package) == ("Tabel", "Gambar", "Persamaan", "Lampiran")
     for instruction in _list_toc_instructions(package):
         assert 'TOC \\c "' in instruction
         assert _has_switch(instruction, "\\h")

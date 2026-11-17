@@ -3,13 +3,15 @@
 Halaman ini menjelaskan fitur glosarium, penanda istilah, dan verifikasi DOCX.
 Kontrak API ada di [kontrak DOCX](../../contracts/docx.md); kontrak stage ada di
 [pipeline/stages.md](../pipeline/stages.md). Glosarium menentukan istilah asing
-yang ditulis miring. Stage `terms` menerapkan style, memverifikasi invariant,
-dan menulis daftar tinjauan. Stage ini hanya aktif bila build memakai
-`--terms`.
+yang ditulis miring. Stage `terms` aktif default bila direktori format memiliki
+`terms.yaml`: istilah format diterapkan ke paragraf body tanpa review atau
+verifikasi. Flag `--terms` mengaktifkan alur glosarium penuh: check, apply,
+verify, dan review.
 
 ## Daftar Isi
 
 - [Sumber italic](#sumber-italic)
+- [Istilah format default](#istilah-format-default)
 - [Berkas glosarium](#berkas-glosarium)
 - [Penanda istilah](#penanda-istilah)
 - [Stage terms](#stage-terms)
@@ -31,6 +33,27 @@ Italic daftar pustaka berasal dari CSL (`citation.csl`), bukan dari Markdown
 maupun glosarium. Italic bawaan style `Caption`, `TableCaption`,
 `ImageCaption`, dan `BlockText` juga sah dan tidak diperiksa sebagai
 pelanggaran istilah.
+
+## Istilah format default
+
+Format dapat menyediakan `terms.yaml` di direktori format:
+
+```text
+src/autooffice/docx/data/formats/undip-msi/terms.yaml
+```
+
+```yaml
+terms:
+  - survival analysis
+  - machine learning
+```
+
+Setiap entri selalu dimiringkan dan tidak punya kolom keputusan. Bila berkas
+ini ada, stage `terms` aktif tanpa `--terms`: istilah diterapkan ke paragraf
+body, sedangkan front matter, daftar pustaka, dan kode dilewati. Mode default
+tidak memproses penanda `{{?…?}}`, tidak menulis `.laporan/istilah-baru.txt`,
+dan tidak memverifikasi glosarium. Berkas ini tidak menambah key di
+`format.yaml`.
 
 ## Berkas glosarium
 
@@ -71,10 +94,11 @@ Pencocokan istilah:
 - merge dilakukan per frasa dengan kunci casefold yang sama;
 - entri yang dimerge belakangan menimpa entri sebelumnya.
 
-Urutan merge: glosarium paket, lalu override eksplisit `ctx.glossary`, lalu
-`istilah.tsv` pengguna di samping `document.md`. Artinya, glosarium pengguna
-mengalahkan override eksplisit dan paket, sedangkan override eksplisit
-mengalahkan paket. Entri unik dari setiap sumber tetap ditambahkan.
+Urutan merge pada mode `--terms`: `terms.yaml` format, glosarium paket, lalu
+override eksplisit `ctx.glossary`, lalu `istilah.tsv` pengguna di samping
+`document.md`. Artinya, glosarium pengguna mengalahkan override eksplisit,
+paket, dan istilah format; sedangkan override eksplisit mengalahkan paket dan
+istilah format. Entri unik dari setiap sumber tetap ditambahkan.
 
 ## Penanda istilah
 
@@ -89,18 +113,27 @@ Isi tidak boleh memuat `{{`, `}}`, atau newline. Penanda kosong atau tidak
 tertutup menghasilkan error saat stage `terms` berjalan.
 
 Tanpa `--terms`, tidak ada pemrosesan penanda, tidak ada review file, dan
-tidak ada verifikasi.
+tidak ada verifikasi glosarium. Istilah dari `terms.yaml` tetap diterapkan
+bila berkas format itu ada.
 
 ## Stage `terms`
 
-Stage berjalan pada package DOCX setelah Pandoc dan sebelum TOC:
+Stage berjalan pada package DOCX setelah Pandoc dan sebelum TOC. Mode default
+dengan `terms.yaml`:
 
-1. Muat glosarium paket.
-2. Muat dan gabungkan `istilah.tsv` pengguna bila ada.
-3. Kumpulkan penanda dari Markdown.
-4. Terapkan style pada istilah dan penanda.
-5. Verifikasi invariant.
-6. Tulis `.laporan/istilah-baru.txt`.
+1. Muat `terms.yaml` format.
+2. Terapkan style `IstilahAsing` pada istilah di paragraf body.
+3. Tidak menulis review file dan tidak memverifikasi glosarium.
+
+Mode `--terms` menjalankan alur penuh:
+
+1. Muat `terms.yaml` format bila ada.
+2. Muat glosarium paket.
+3. Muat dan gabungkan `istilah.tsv` pengguna bila ada.
+4. Kumpulkan penanda dari Markdown.
+5. Terapkan style pada istilah dan penanda.
+6. Verifikasi invariant.
+7. Tulis `.laporan/istilah-baru.txt`.
 
 Perilaku penanda:
 
@@ -179,4 +212,5 @@ posisi stage.
 - Istilah di dalam field atau hyperlink eksternal tidak diubah; penanda di
   sana dilaporkan sebagai peringatan atau pelanggaran.
 - Bibliografi dilewati agar sitasi tidak diubah.
-- Stage `terms` tidak berjalan tanpa `--terms`.
+- Stage `terms` tidak berjalan bila `terms.yaml` tidak ada dan `--terms` tidak
+  dipakai.

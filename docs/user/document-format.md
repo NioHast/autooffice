@@ -12,6 +12,7 @@ dirender saat build. Aturan visual tetap dibaca dari
 - [Front matter Markdown](#front-matter-markdown)
 - [Heading](#heading)
 - [Caption tabel](#caption-tabel)
+- [Tabel transparan dan tabel tanpa caption](#tabel-transparan-dan-tabel-tanpa-caption)
 - [Caption gambar](#caption-gambar)
 - [PlantUML](#plantuml)
 - [Blok kode](#blok-kode)
@@ -221,8 +222,9 @@ Aturan penting:
 - Jangan menulis `# BAB I` atau `# 1. Pendahuluan`; pipeline menambahkan nomor.
 - Heading 2 dan Heading 3 tidak boleh melompati level.
 - Atribut `{.unnumbered}` atau `{-}` wajib dipakai pada heading front matter
-  (`# LEMBAR PENGESAHAN {-}`) dan `# Lampiran`. Pada body bernomor, atribut
-  itu tidak boleh dipakai karena heading harus mengikuti `structure.body`.
+  (`# LEMBAR PENGESAHAN {-}`) dan `# Lampiran`/`# Lampiran N ...`. Pada body
+  bernomor, atribut itu tidak boleh dipakai karena heading harus mengikuti
+  `structure.body`.
 
 ```markdown
 # Pendahuluan
@@ -234,8 +236,10 @@ Aturan penting:
 
 ## Caption tabel
 
-Setiap tabel wajib memiliki caption berupa baris `: Judul tabel` sebelum atau
-sesudah tabel. Pipeline memindahkan caption tabel ke atas tabel.
+Setiap tabel data wajib memiliki caption berupa baris `: Judul tabel` sebelum
+atau sesudah tabel. Pipeline memindahkan caption tabel ke atas tabel.
+Pengecualian: tabel transparan dan tabel tanpa caption memakai marker pada
+bagian berikut.
 
 ```markdown
 : Peran berkas dalam struktur assignment
@@ -247,7 +251,61 @@ sesudah tabel. Pipeline memindahkan caption tabel ke atas tabel.
 ```
 
 Jangan menulis nomor tabel manual. Nomor `Tabel bab.n` dibuat dari Heading 1
-dan urutan tabel.
+dan urutan tabel. Border tabel data mengikuti `tables.style` format; format
+`undip-msi` memakai kotak penuh (`grid`).
+
+## Tabel transparan dan tabel tanpa caption
+
+Tabel transparan dipakai untuk tata letak, bukan data, sehingga tidak perlu
+caption dan selalu tanpa border. Tabel tanpa caption tetap memakai border gaya
+data (`grid` pada format `undip-msi`) dan dipakai untuk DAFTAR SINGKATAN.
+Tulis marker pada baris sendiri tepat di atas tabel; baris kosong di antaranya
+boleh.
+
+```markdown
+<!-- tabel-transparan -->
+
+| Kiri | Kanan |
+| --- | --- |
+| Nama | Nama Mahasiswa |
+```
+
+```markdown
+<!-- tabel-tanpa-caption -->
+
+| Singkatan | Kepanjangan |
+| --- | --- |
+| API | Application Programming Interface |
+```
+
+Hanya marker Indonesia berikut yang dikenali:
+
+| Marker | Fungsi |
+| --- | --- |
+| `<!-- daftar-isi -->` | Posisi daftar isi. |
+| `<!-- daftar-tabel -->` | Posisi daftar tabel. |
+| `<!-- daftar-gambar -->` | Posisi daftar gambar. |
+| `<!-- daftar-persamaan -->` | Posisi daftar persamaan. |
+| `<!-- daftar-lampiran -->` | Posisi daftar lampiran. |
+| `<!-- tabel-transparan -->` | Tabel tata letak tanpa caption dan tanpa border. |
+| `<!-- tabel-tanpa-caption -->` | Tabel tanpa caption dengan border gaya data. |
+
+Nama marker case-insensitive dan spasi di tepi diabaikan. Marker di luar daftar
+resmi diabaikan seperti komentar HTML biasa; marker di dalam blok kode tidak
+diproses.
+
+Daftar singkatan ditulis sebagai tabel dua kolom bertanda
+`tabel-tanpa-caption`; border tetap mengikuti gaya data. Daftar lampiran
+memakai field Word native. Cukup beri marker posisi dan heading
+`# Lampiran N ...`; pipeline menambahkan field `TC` tersembunyi pada setiap
+heading dan field `TOC \c "Lampiran"` untuk daftar. Jangan menulis `PAGEREF`
+atau daftar paragraf manual.
+
+```markdown
+<!-- daftar-lampiran -->
+
+# Lampiran 1 Data Dictionary
+```
 
 ## Caption gambar
 
@@ -345,21 +403,26 @@ Satu sumber [@pandoc2024]. Beberapa sumber [@pandoc2024; @knuth1984].
 
 ## Lampiran
 
-Struktur `thesis` memiliki lampiran. Tulis tepat satu Heading 1 `# Lampiran`
-setelah bab terakhir. Struktur `assignment` dan `proposal` tidak memiliki
+Struktur `thesis` memiliki lampiran. Tulis `# Lampiran` atau beberapa Heading 1
+`# Lampiran N ...` setelah bab terakhir. Setiap heading bernomor menjadi entri
+DAFTAR LAMPIRAN melalui field `TC`; pipeline menulis field
+`TOC \c "Lampiran"`. Struktur `assignment` dan `proposal` tidak memiliki
 lampiran; Heading 1 `# Lampiran` ditolak.
 
 ```markdown
-# Lampiran
+# Lampiran 1 Data Dictionary
 
-## Berkas Pendukung
+Isi lampiran pertama.
 
-- `gambar/arsitektur.png`
+# Lampiran 2 Kuesioner
+
+Isi lampiran kedua.
 ```
 
 ## Aturan singkat
 
-- Tabel tanpa caption dan gambar tanpa alt text menggagalkan `check`.
+- Tabel data tanpa caption dan gambar tanpa alt text menggagalkan `check`;
+  tabel transparan dan tabel tanpa caption yang ber-marker dikecualikan.
 - Jangan menulis nomor bab, tabel, gambar, atau persamaan.
 - Jangan menyisipkan field Word manual.
 - Jangan memakai em dash.

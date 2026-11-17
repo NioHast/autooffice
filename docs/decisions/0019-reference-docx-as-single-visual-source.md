@@ -51,7 +51,7 @@ agent, tanpa dua sumber yang harus dijaga bersamaan.
    pengaman utama saat reference rusak atau salah diedit.
 4. **Verifikasi minimal yang dipertahankan, tidak lebih:**
    - setiap style wajib ada di reference dan build gagal bila style hilang;
-   - setiap penanda `<!-- toc -->` menghasilkan field TOC;
+   - setiap penanda `<!-- daftar-isi -->` menghasilkan field TOC;
    - front matter diakhiri section break.
 
    Verifikasi ini menjaga invariant yang tidak terlihat dari diff. Tidak ada

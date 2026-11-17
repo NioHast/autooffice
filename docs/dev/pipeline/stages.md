@@ -7,7 +7,7 @@ Kontrak stage ada di [contracts/docx.md](../../contracts/docx.md).
 
 | Order | Stage | Modul | Memutasi | Catatan |
 | ---: | --- | --- | --- | --- |
-| 10 | `validate` | `autooffice/docx/stages/validate.py` | - | Caption tabel dan alt text gambar. |
+| 10 | `validate` | `autooffice/docx/stages/validate.py` | - | Caption tabel dan alt text gambar; tabel ber-marker transparan/tanpa-caption dikecualikan. |
 | 20 | `plantuml` | `autooffice/docx/stages/plantuml.py` | workspace | Blok PlantUML menjadi PNG. |
 | 30 | `style_reference` | `autooffice/docx/stages/style_reference.py` | workspace, cache | `reference.docx` turunan dari `format.yaml`. |
 | 35 | `front_matter` | `autooffice/docx/stages/front_matter.py` | workspace | Baca Markdown hasil plantuml, ganti `<!-- section-break -->` dengan raw `w:sectPr`, finalisasi heading Markdown (uppercase + `w:br`); front matter ditulis di `document.md`. |
@@ -19,10 +19,20 @@ Kontrak stage ada di [contracts/docx.md](../../contracts/docx.md).
 | 90 | `equations` | `autooffice/docx/stages/equations.py` | `word/document.xml` | Nomor persamaan `(bab.n)`. |
 | 100 | `numbering` | `autooffice/docx/stages/numbering.py` | `word/document.xml`, `word/numbering.xml` | Indentasi daftar. |
 | 110 | `blank_lines` | `autooffice/docx/stages/blank_lines.py` | `word/document.xml` | Paragraf kosong sesuai aturan layout. |
-| 120 | `terms` | `autooffice/docx/stages/terms.py` | `word/document.xml`, `word/styles.xml` | Hanya aktif dengan `--terms`. |
+| 120 | `terms` | `autooffice/docx/stages/terms.py` | `word/document.xml`, `word/styles.xml` | Aktif default bila format punya `terms.yaml`; `--terms` menambah gate glosarium. |
 | 130 | `toc` | `autooffice/docx/stages/toc.py` | `word/document.xml` | Field TOC native bila `structure.toc`; style TOC dibekukan di reference dan hanya diverifikasi. |
-| 140 | `page_numbers` | `autooffice/docx/stages/page_numbers.py` | document, header/footer, rels, content types | Romawi front matter, Arab body. |
-| 150 | `lists` | `autooffice/docx/stages/lists.py` | `word/document.xml` | Daftar tabel/gambar dan field `SEQ`. |
+| 140 | `page_numbers` | `autooffice/docx/stages/page_numbers.py` | document, header/footer, rels, content types | Romawi front matter, Arab body; field `PAGE` di footer, header body kosong. |
+| 150 | `lists` | `autooffice/docx/stages/lists.py` | `word/document.xml` | Daftar tabel/gambar/persamaan/lampiran, field `TC` lampiran, dan field `SEQ`. |
+
+Stage `validate` melewati caption tabel yang didahului marker
+`<!-- tabel-transparan -->` atau `<!-- tabel-tanpa-caption -->`. Marker harus
+berupa baris penuh dan menjadi baris non-kosong terdekat sebelum tabel; baris
+kosong di antaranya boleh.
+
+Stage `terms` aktif default bila direktori format memiliki `terms.yaml`.
+Mode default hanya memiringkan istilah format pada paragraf body. Dengan
+`--terms`, stage memproses penanda, memverifikasi glosarium, dan menulis
+`.laporan/istilah-baru.txt`.
 
 Stage `plantuml` membaca fence `{.plantuml caption="..."}` dengan caption
 wajib dan isi tidak kosong, menulis PNG ke `gambar/plantuml-<hash>.png`, dan

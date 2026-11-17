@@ -104,8 +104,10 @@ hanya:
 - menyisipkan raw inline `<w:br/>` sebelum judul H1 `BAB_ROMAN`;
 - membiarkan H2-H6 dan heading `unnumbered` apa adanya.
 
-Header body hanya memuat field `PAGE`; tidak ada field header berjalan.
-Nomor dan judul bab tetap berasal dari numbering native dan teks heading.
+Header body kosong. Nomor halaman berupa field `PAGE` di footer: rata kanan
+untuk body biasa dan front matter, rata tengah untuk halaman pertama bab.
+Tidak ada field header berjalan. Nomor dan judul bab tetap berasal dari
+numbering native dan teks heading.
 
 ## Caption dan persamaan
 

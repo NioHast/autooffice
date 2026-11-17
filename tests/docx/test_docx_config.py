@@ -11,6 +11,7 @@ from autooffice.docx import config, paths
 from autooffice.docx.config import load_format, load_structure
 from autooffice.docx.errors import ConfigError
 from autooffice.docx.package.captions import caption_specs_from_format
+from autooffice.docx.package.tables import table_style_from_format
 
 _EXPECTED_CONFIG_EXPORTS = frozenset(
     {
@@ -204,7 +205,7 @@ def test_all_builtin_structures_load() -> None:
 
 
 def test_proposal_chapter_structure_uses_chapter_numbering_and_lists() -> None:
-    """Proposal bab memuat struktur proposal dengan heading romawi dan dua daftar."""
+    """Proposal bab memuat struktur proposal dengan heading romawi dan lima daftar."""
 
     structure = load_structure("proposal-bab")
 
@@ -215,6 +216,9 @@ def test_proposal_chapter_structure_uses_chapter_numbering_and_lists() -> None:
     assert structure.numbering.subsub_dot is True
     assert structure.lists.figures is True
     assert structure.lists.tables is True
+    assert structure.lists.equations is True
+    assert structure.lists.abbreviations is True
+    assert structure.lists.appendices is True
     assert [chapter.title for chapter in structure.body] == [
         "Pendahuluan",
         "Tinjauan Pustaka",
@@ -621,3 +625,46 @@ def test_caption_specs_from_format_uses_loaded_label(tmp_path: Path) -> None:
     specs = caption_specs_from_format(format_)
     assert specs.table.label == "Grafik"
     assert specs.figure.label == "Gambar"
+
+
+def test_table_style_defaults_to_scientific(tmp_path: Path) -> None:
+    data_root = _copy_format(tmp_path)
+    format_yaml = data_root / "formats" / "undip-msi" / "format.yaml"
+    yaml = YAML()
+    data = yaml.load(format_yaml)
+    del data["tables"]
+    with format_yaml.open("w", encoding="utf-8", newline="\n") as handle:
+        yaml.dump(data, handle)
+
+    format_ = load_format("undip-msi", root=data_root)
+
+    assert table_style_from_format(format_) == "scientific"
+
+
+def test_table_style_grid_is_loaded(tmp_path: Path) -> None:
+    data_root = _set_format_value(tmp_path, "tables.style", "grid")
+
+    format_ = load_format("undip-msi", root=data_root)
+
+    assert table_style_from_format(format_) == "grid"
+    assert format_.data["tables"]["style"] == "grid"
+
+
+def test_table_style_unknown_value_rejected(tmp_path: Path) -> None:
+    data_root = _set_format_value(tmp_path, "tables.style", "full")
+
+    with pytest.raises(ConfigError) as error:
+        load_format("undip-msi", root=data_root)
+
+    assert error.value.code == "CFG-TYPE"
+    assert error.value.key == "tables.style"
+
+
+def test_table_style_unknown_key_rejected(tmp_path: Path) -> None:
+    data_root = _set_format_value(tmp_path, "tables.bogus", 1)
+
+    with pytest.raises(ConfigError) as error:
+        load_format("undip-msi", root=data_root)
+
+    assert error.value.code == "CFG-UNKNOWN-KEY"
+    assert error.value.key == "tables.bogus"

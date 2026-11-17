@@ -9,6 +9,7 @@ skema tertutup. Kontrak DOCX ada di
 
 - [Lokasi](#lokasi)
 - [`format.yaml`](#formatyaml)
+- [Tabel dan marker](#tabel-dan-marker)
 - [`structure.yaml`](#structureyaml)
 - [Struktur yang tersedia](#struktur-yang-tersedia)
 - [Front matter `document.md`](#front-matter-documentmd)
@@ -22,6 +23,7 @@ src/autooffice/docx/data/
 |-- formats/
 |   `-- undip-msi/
 |       |-- format.yaml
+|       |-- terms.yaml
 |       |-- citation.csl
 |       |-- logo.jpg
 |       `-- reference.docx
@@ -51,6 +53,7 @@ Top-level key:
 | `toc_heading` | Style judul daftar isi. |
 | `captions` | Label, separator, font, dan keep-next caption gambar/tabel. |
 | `figures` | Perataan caption/gambar dan spacing. |
+| `tables` | Gaya border tabel data: `scientific` atau `grid`. |
 | `code` | Font, border, shading, tabel kode, dan style deteksi. |
 | `bibliography_style` | Judul dan format daftar pustaka. |
 | `citation` | `csl`, `bibliography`, dan `locale`. |
@@ -75,6 +78,49 @@ Semua dimensi memakai satuan `cm`, `mm`, `in`, `pt`, atau `twip`. Semua warna
 memakai enam digit heksadesimal. Key `presets`, `preset`, dan `margin_preset`
 tidak dikenal dan menghasilkan error migrasi.
 
+### Tabel dan marker
+
+`tables.style` menentukan border tabel data:
+
+| Nilai | Border |
+| --- | --- |
+| `scientific` | Garis atas/bawah 1 pt, garis bawah header 0,5 pt, tanpa garis vertikal. |
+| `grid` | Kotak penuh 0,5 pt pada semua sisi luar dan dalam. |
+
+Format `undip-msi` memakai `grid`. Tabel transparan mengabaikan
+`tables.style` dan selalu tanpa border (`nil`). Tabel tanpa caption memakai
+`tables.style` normal, sehingga tampil sebagai tabel grid penuh pada format
+ini.
+
+Marker ditulis sebagai komentar HTML pada baris sendiri, boleh dipisah baris
+kosong dari tabel. Hanya nama Indonesia berikut yang dikenali;
+case-insensitive dan spasi di tepi diabaikan:
+
+| Marker | Fungsi |
+| --- | --- |
+| `<!-- daftar-isi -->` | Posisi field daftar isi. |
+| `<!-- daftar-tabel -->` | Posisi daftar tabel. |
+| `<!-- daftar-gambar -->` | Posisi daftar gambar. |
+| `<!-- daftar-persamaan -->` | Posisi daftar persamaan. |
+| `<!-- daftar-lampiran -->` | Posisi daftar lampiran. |
+| `<!-- tabel-transparan -->` | Tabel tata letak tanpa caption dan tanpa border. |
+| `<!-- tabel-tanpa-caption -->` | Tabel tanpa caption dengan border gaya data. |
+
+Marker di luar daftar resmi diabaikan seperti komentar HTML biasa. Marker di
+dalam blok kode tidak diproses.
+
+`formats/<id>/terms.yaml` opsional memuat daftar istilah asing:
+
+```yaml
+terms:
+  - survival analysis
+  - machine learning
+```
+
+Bila berkas ada, stage `terms` aktif default dan memiringkan istilah pada
+paragraf body tanpa review atau verifikasi. `--terms` mengaktifkan gate
+glosarium penuh. Skema lengkap ada di [docx/terms.md](docx/terms.md).
+
 ### Format `undip-msi`
 
 Nilai final:
@@ -87,8 +133,9 @@ Nilai final:
 - Heading 1 rata tengah, bold, 12 pt. Heading 2 dan 3 bold, 12 pt, indent
   gantung 1,25 cm.
 - Caption gambar dan tabel Times New Roman 10 pt, spasi 1,0.
+- Tabel data memakai border `grid` penuh 0,5 pt.
 - Heading memakai numbering native Word (`BAB I`, `1.1`, `1.1.1`); header body
-  tidak memuat teks judul bab.
+  kosong tanpa teks judul bab.
 - Kode Courier New 10 pt dalam tabel 1x1 dengan border penuh.
 - Sitasi memakai `citation.csl` dan `references.bib`.
 - Aset memakai `logo.jpg` dan `reference.docx`.
@@ -105,7 +152,7 @@ Top-level key:
 | --- | --- |
 | `format` | Format default untuk struktur ini. |
 | `toc` | Tulis field TOC native bila `true`. |
-| `lists` | `figures`/`tables`: tulis daftar tabel/gambar bila `true`. |
+| `lists` | `figures`, `tables`, `equations`, `abbreviations`, `appendices`: tulis daftar terkait bila `true`. |
 | `body` | Daftar bab logis. |
 | `back_matter` | Daftar bagian setelah body. |
 | `numbering` | Format nomor Heading 1/2/3. |
@@ -115,8 +162,15 @@ Key lain adalah error, termasuk `front_matter` dan `cover` yang sudah dihapus.
 
 `toc` dan `lists` adalah flag tampilan, bukan penanda urutan. Field TOC selalu
 diletakkan sebelum Heading 1 bernomor pertama oleh stage `toc`. Daftar ditulis
-oleh stage `lists` dengan urutan tetap: daftar tabel lalu daftar gambar.
-Daftar memakai field `TOC \c` dan caption memakai field `SEQ` bila aktif.
+oleh stage `lists` dengan urutan tetap: tabel, gambar, persamaan, lalu
+lampiran. Daftar tabel, gambar, persamaan, dan lampiran memakai field `TOC \c`;
+daftar lampiran memakai `TOC \c "Lampiran"` dan setiap heading
+`Lampiran N ...` mendapat field `TC` tersembunyi
+(`\f "Lampiran" \l 1`). Daftar singkatan ditulis sebagai tabel grid dua kolom
+bertanda `tabel-tanpa-caption`; `lists.abbreviations` tetap diterima tetapi
+tidak membuat daftar otomatis. Caption memakai field `SEQ` bila aktif. Marker
+pada tabel (lihat [Tabel dan marker](#tabel-dan-marker)) menentukan posisi
+daftar tanpa mengubah urutan ini.
 
 ### `body`
 
@@ -130,18 +184,20 @@ body:
   - {id: tinjauan-pustaka, title: "Tinjauan Pustaka"}
 ```
 
-Heading 1 tambahan ditolak, kecuali `# Lampiran` yang dideklarasikan
-`back_matter`.
+Heading 1 tambahan ditolak, kecuali `# Lampiran` atau `# Lampiran N ...` yang
+dideklarasikan `back_matter`.
 
 ### `back_matter`
 
 | ID | Source | Isi |
 | --- | --- | --- |
 | `bibliography` | `generated` | Daftar pustaka dari CSL dan `.bib`. |
-| `appendices` | `document` | Bagian `# Lampiran` di akhir dokumen. |
+| `appendices` | `document` | Satu atau beberapa heading `# Lampiran N ...` di akhir dokumen. |
 
-Jika `appendices` ada, `document.md` wajib memuat tepat satu `# Lampiran`
-setelah bab terakhir. Jika `bibliography` ada, berkas `.bib` wajib ada.
+Jika `appendices` ada, `document.md` wajib memuat `# Lampiran` atau
+`# Lampiran N ...` setelah bab terakhir. Heading bernomor menjadi entri daftar
+lampiran melalui field `TC` tersembunyi; `lists.appendices` menulis field
+`TOC \c "Lampiran"`. Jika `bibliography` ada, berkas `.bib` wajib ada.
 
 ### `numbering`
 
@@ -176,7 +232,9 @@ mengikuti `numbering.body`.
 - Front matter: ditulis di `document.md` (sampul dan halaman persetujuan).
 - Body: Pendahuluan, Tinjauan Pustaka, Metode Penelitian, Jadwal Penelitian.
 - Back matter: bibliography.
-- `toc: true`; daftar tabel dan gambar aktif.
+- `toc: true`; daftar tabel, gambar, persamaan, singkatan, dan lampiran aktif.
+  Daftar singkatan berupa tabel grid tanpa caption; daftar lampiran memakai
+  `TOC \c "Lampiran"` dengan field `TC` pada tiap heading lampiran.
 - Numbering: `BAB_ROMAN`.
 
 ### `thesis`
@@ -258,8 +316,9 @@ Stage yang sama tetap menyiapkan Heading 1 body (uppercase dan `w:br` untuk
 
 Heading sebelum Heading 1 bab pertama adalah front matter dan wajib memakai
 `{-}` (atau `.unnumbered`). Heading body tetap mengikuti urutan `body` dan
-tidak boleh ditulis bernomor. Marker `<!-- toc -->` belum dipakai pada fase
-ini; TOC tetap disisipkan oleh stage `toc` sebelum Heading 1 bernomor pertama.
+tidak boleh ditulis bernomor. Marker `<!-- daftar-isi -->` belum dipakai pada
+fase ini; TOC tetap disisipkan oleh stage `toc` sebelum Heading 1 bernomor
+pertama.
 
 Kunci lama seperti `preset`, `daftar_gambar`, `daftar_tabel`, `approval`,
 `statement`, `references`, `csl`, `reference-doc`, `template`, dan `cover`
@@ -275,7 +334,9 @@ sebagai kunci tidak dikenal (`CFG-UNKNOWN-KEY`).
 - aset gambar, bibliografi, dan glosarium;
 - urutan Heading 1 terhadap `body` (heading front matter wajib `{-}`);
 - lampiran terhadap `back_matter`;
-- caption Markdown pada body, bukan pada front matter.
+- caption Markdown pada body, bukan pada front matter. Tabel yang didahului
+  `<!-- tabel-transparan -->` atau `<!-- tabel-tanpa-caption -->` dikecualikan
+  dari wajib caption; marker lain dan nama lama tidak mengubah aturan.
 
 Error menyebut path dan key. `check` mengembalikan exit code 1 untuk semua
 error konfigurasi.

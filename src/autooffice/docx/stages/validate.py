@@ -3,7 +3,8 @@
 Aturan yang ditegakkan:
 
 - setiap tabel pipa Pandoc wajib memiliki caption ``: Judul tabel`` di atas
-  atau di bawah tabel;
+  atau di bawah tabel, kecuali tabel yang didahului marker
+  ``<!-- tabel-transparan -->`` atau ``<!-- tabel-tanpa-caption -->``;
 - setiap gambar Markdown wajib memiliki alt text non-kosong
   (``![deskripsi](path)``), yang menjadi caption gambar saat build DOCX;
 - contoh di dalam code fence, code span, dan ``<code>``/``<pre>`` HTML
@@ -23,6 +24,7 @@ from pathlib import Path
 
 from ..errors import DocgenError, StageError, ValidationError
 from ..markdown.fences import masked_lines
+from ..markdown.markers import TABLE_SKIP_MARKER_NAMES, marker_name
 from ..pipeline import BaseStage, StageName, StageResult
 
 CAPTION_LINE_RE = re.compile(r"^\s*:\s+\S")
@@ -142,6 +144,19 @@ def _has_caption_before(masked: Sequence[str], header_index: int) -> bool:
     return CAPTION_LINE_RE.match(masked[index]) is not None
 
 
+def _has_skip_marker_before(masked: Sequence[str], header_index: int) -> bool:
+    """True bila tabel didahului marker transparan/tanpa-caption resmi.
+
+    Marker harus berupa baris penuh dan menjadi baris non-kosong terdekat
+    sebelum header tabel; baris kosong di antaranya boleh.
+    """
+
+    index = _skip_blank_lines(masked, header_index - 1, -1)
+    if index < 0:
+        return False
+    return marker_name(masked[index]) in TABLE_SKIP_MARKER_NAMES
+
+
 def _table_end(masked: Sequence[str], delimiter_index: int) -> int | None:
     """Indeks baris setelah tabel, atau ``None`` bila tabel tidak berakhir."""
 
@@ -196,8 +211,10 @@ def check_text(
     for index, line in enumerate(masked):
         if _is_table_start(masked, index):
             header_index = index - 1
-            if not _has_caption_before(masked, header_index) and not _has_caption_after(
-                masked, index
+            if (
+                not _has_skip_marker_before(masked, header_index)
+                and not _has_caption_before(masked, header_index)
+                and not _has_caption_after(masked, index)
             ):
                 issues.append(
                     CaptionIssue(
@@ -206,7 +223,10 @@ def check_text(
                         kind="tabel",
                         message=(
                             "tanpa caption; tambahkan baris ': Judul tabel' "
-                            "sebelum atau sesudah tabel."
+                            "sebelum atau sesudah tabel, atau marker "
+                            "'<!-- tabel-transparan -->' / "
+                            "'<!-- tabel-tanpa-caption -->' bila tabel memang "
+                            "tanpa caption."
                         ),
                     )
                 )
@@ -253,7 +273,8 @@ def validate_markdown(path: Path, text: str | None = None) -> None:
     raise ValidationError(
         "caption Markdown tidak valid:\n"
         f"{details}\n"
-        "Tambahkan ': Judul tabel' pada tabel dan alt text pada gambar.",
+        "Tambahkan ': Judul tabel' pada tabel (atau marker tabel transparan/"
+        "tanpa caption) dan alt text pada gambar.",
         code="VAL-CAPTION",
         path=resolved,
         key="caption",
@@ -316,7 +337,8 @@ def validate_body(document: object) -> None:
     raise ValidationError(
         "caption Markdown tidak valid:\n"
         f"{details}\n"
-        "Tambahkan ': Judul tabel' pada tabel dan alt text pada gambar.",
+        "Tambahkan ': Judul tabel' pada tabel (atau marker tabel transparan/"
+        "tanpa caption) dan alt text pada gambar.",
         code="VAL-CAPTION",
         path=path,
         key="caption",

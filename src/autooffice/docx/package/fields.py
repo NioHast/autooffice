@@ -41,6 +41,7 @@ from .names import (
     W_PPR,
     W_PSTYLE,
     W_R,
+    W_RPR,
     W_SDT,
     W_SDT_CONTENT,
     W_SECTPR,
@@ -97,6 +98,7 @@ class FieldKind(Enum):
     TOC = "TOC"
     PAGEREF = "PAGEREF"
     SEQ = "SEQ"
+    TC = "TC"
     PAGE = "PAGE"
     NUMPAGES = "NUMPAGES"
     OTHER = "OTHER"
@@ -1582,6 +1584,46 @@ def insert_pageref(
     )
 
 
+def _quoted_field_value(value: str, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise FieldError(f"{label} tidak boleh kosong")
+    escaped = value.strip().replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def insert_tc_field(
+    paragraph: etree._Element,
+    entry: str,
+    *,
+    identifier: str = "Persamaan",
+    level: int = 1,
+    before: etree._Element | None = None,
+) -> Field:
+    r"""Sisipkan field ``TC`` tersembunyi untuk entri daftar persamaan.
+
+    ``entry`` menjadi teks entri TOC, ``identifier`` menjadi nilai switch
+    ``\f`` yang dicocokkan oleh ``TOC \c``, dan ``level`` menjadi switch
+    ``\l``. Seluruh run field memakai ``w:vanish`` agar tidak tampil di badan
+    dokumen.
+    """
+
+    if not 1 <= level <= 9:
+        raise FieldError("Level field TC harus 1 sampai 9")
+    rpr = etree.Element(W_RPR)
+    etree.SubElement(rpr, qn("w:vanish"))
+    return insert_field(
+        [
+            "TC",
+            _quoted_field_value(entry, "Teks field TC"),
+            "\\f",
+            _quoted_field_value(identifier, "Identifier field TC"),
+            "\\l",
+            str(level),
+        ],
+        FieldPosition(paragraph=paragraph, before=before, rpr=rpr),
+    )
+
+
 def is_bold_exempt(field: Field) -> bool:
     """Field yang run-nya tidak boleh kehilangan bold saat normalisasi."""
 
@@ -1632,6 +1674,7 @@ __all__ = [
     "insert_field",
     "insert_pageref",
     "insert_seq",
+    "insert_tc_field",
     "insert_toc",
     "is_bold_exempt",
     "is_field_run",
