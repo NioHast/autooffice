@@ -60,7 +60,7 @@ Angka kunci:
 - **Nilai ganda**: 9 baris Dobel; baris gabungan A-06/B-07/D-10/F13 memuat 16 nilai visual dengan lebih dari satu pemilik.
 - **Direct formatting**: 7 baris Timpa, 22 lokasi penulisan properti langsung di jalur output.
 - **Fungsi melewati ambang**: 33 fungsi dalam 9 baris Kusut (statements, effective lines, branches, depth, atau params).
-- **Keputusan**: 37 `PERBAIKI SEKARANG`, 35 `DI 3C-3D`, 31 `SETELAH 3D`, 3 `TERIMA+DOKUMENTASI`.
+- **Keputusan**: 36 `PERBAIKI SEKARANG`, 1 `SELESAI` (C-20), 35 `DI 3C-3D`, 31 `SETELAH 3D`, 3 `TERIMA+DOKUMENTASI`.
 
 ## Aturan tetap
 
@@ -237,7 +237,7 @@ Kolom `file:baris` memakai path relatif `src/autooffice/docx/` kecuali disebut l
 | ID | Rubrik | file:baris | Temuan | Bukti | Sev | Keputusan | Wave |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-10 | Lambat | `package/styles.py:590,646` | `apply_style_specs` kuadratik: `_find_style` linear per spec; 100/200/400 style = 45,7/207,5/968,4 ms, eksponen 2,2; beban nyata 26 spec = 31 ms | `bench_lane_a.py` | low | SETELAH 3D | W5 |
-| C-20 | Lambat | `stages/toc.py:108-178` | `_find_paragraph` memindai seluruh paragraf per blok; 50/100/200 = 0,146/0,500/1,937 s, eksponen 1,87 | `bench_lane_c.py` | high | PERBAIKI SEKARANG | W1 |
+| C-20 | Lambat | `stages/toc.py:110-226`; `stages/lists.py:586-604` | `_find_paragraph`/pindai body per blok O(B×N); kini `_MarkerAnchorIndex` dibangun sekali dan dipakai `toc` serta `lists` | bench 200 pasangan: lists 4 marker 4,15→0,05 s (eksponen 1,99→1,04), toc `daftar-isi` 1,10→0,03 s (2,02→1,06); 400 pasangan lists 15,76→0,10 s, toc 3,76→0,07 s | high | SELESAI | W1 |
 | C-21 | Lambat | `stages/toc.py:130-178`; `stages/lists.py:583-599` | `marker_target` mem-parse `document.md` per marker; `_paragraph_key` menormalkan teks berulang; 35% profil | cProfile 1.000 caption | low | SETELAH 3D | W5 |
 | D-14 | Lambat | `config/common.py:41-43,68-71` | Compose lalu load mem-parse YAML yang sama dua kali; 250/500/1000 bab = 301/596/1.264 ms, eksponen 1,04 | `bench_scale2.py` | low | SETELAH 3D | W5 |
 | E-17 | Lambat | `terms/model.py:210-211` | `collect_markdown_terms` 500/1000/2000/4000 marker = 0,081/0,205/0,607/2,604 s; eksponen 1,40/1,66; 2,0 juta call `inside_valid` | `bench2.py` | med | SETELAH 3D | W5 |
@@ -265,13 +265,13 @@ Kolom `file:baris` memakai path relatif `src/autooffice/docx/` kecuali disebut l
 
 ## 3. Top 10 perbaikan sekarang
 
-Dipilih dari 37 baris `PERBAIKI SEKARANG`, diurutkan menurut risiko pengguna. Perkiraan LOC adalah perubahan produksi plus test fokus, bukan total diff.
+Dipilih dari 36 baris `PERBAIKI SEKARANG`, diurutkan menurut risiko pengguna. Perkiraan LOC adalah perubahan produksi plus test fokus, bukan total diff.
 
 1. **F01 — save DOCX sebelum manifest (high).** Dampak: kegagalan tulis manifest meninggalkan DOCX final yang tampak sukses, melanggar invarian `atomic`. Bukti: `.laporan` sebagai berkas → `ManifestError(MANIFEST-WRITE)`, `out/Tugas.docx` tetap ada. File: `pipeline.py:852-858`, `adeu/manifest.py:519-545`. LOC: ~10.
 2. **E-01/E-02/E-03 — marker istilah bocor di tabel, footnote, dan inline code (high).** Dampak: teks `{{?…?}}` tampil di dokumen, review tidak melihatnya, istilah glosarium tidak italic; satu build bisa gagal karena validate melihat tabel di code span. Bukti: `build_cell.py`, `build_footnote.py`, `collect_markdown_terms` → `('x',)`; raw sectPr di `<pre>`. File: `terms/apply.py:312-323`, `terms/model.py:272,543-545`, `markdown/fences.py:14,88-103`, `stages/front_matter.py:115`. LOC: ~40.
 3. **B-01/B-02 — caption rusak saat config berubah dan validasi merambah front matter (high).** Dampak: `Tabel:1.1 1.1 Data` dan `Grafik 1.1 Tabel 1.1 Data`; tabel resmi di lembar pengesahan menggagalkan build. Bukti: repro B-01/B-02, `CAPTION-MISSING`. File: `package/captions.py:392-398,418-449`, `stages/captions.py:188-233`. LOC: ~35.
 4. **D-01 — `font.body.color`/`first_line_indent` didokumentasikan tetapi gagal build (high).** Dampak: input yang didukung menghasilkan `STYLE-CONTRACT` pada `AbstractBody`; pengguna tidak bisa memakai warna/indent body. Bukti: `111111`→`000000`, indent `1cm`→`567` vs `709`. File: `stages/style_reference.py:361-389,42-52,579-580,611`, `config/format.py:361-391`. LOC: ~15.
-5. **C-01/C-17/C-20 — urutan daftar salah dan pencarian kuadratik (high).** Dampak: `tables+figures` dengan satu marker menghasilkan GAMBAR lalu TABEL; anchor `None` melewati daftar ber-anchor; 200 blok = 1,94 s. Bukti: repro C-01, `bench_lane_c.py` eksponen 1,87. File: `stages/lists.py:754-793`, `stages/toc.py:108-178`. LOC: ~50.
+5. **C-01/C-17/C-20 — urutan daftar salah dan pencarian kuadratik (high).** Dampak: `tables+figures` dengan satu marker menghasilkan GAMBAR lalu TABEL; anchor `None` melewati daftar ber-anchor; 200 blok = 1,94 s. Bukti: repro C-01, `bench_lane_c.py` eksponen 1,87. File: `stages/lists.py:754-793`, `stages/toc.py:108-178`. LOC: ~50. **Status 2026-11-17:** C-20 selesai di `fix/list-order` untuk `toc`+`lists`; bench 200 pasangan lists 4 marker 4,15 s → 0,05 s (eksponen 1,04), toc 1,10 s → 0,03 s (1,06). Baris C-01/C-17 tidak diubah oleh pembaruan C-20 ini.
 6. **E-05 — tabel header-only dengan caption bawah ditolak (high).** Dampak: input yang diparse Pandoc sebagai Table + Caption selalu gagal `validate`. Bukti: `check_text` → 1 issue. File: `stages/validate.py:160-187`. LOC: ~10.
 7. **F22 — cache fallback PlantUML kuadratik (high).** Dampak: 400 diagram = 122,55 s; build lambat superlinear. Bukti: 100/200/400 = 8,86/30,59/122,55 s, eksponen 1,79/2,00. File: `stages/plantuml.py:530-567`. LOC: ~25.
 8. **C-18 — `insert_toc` 36 cabang/11 parameter (high).** Dampak: setiap perbaikan C-01/C-17/C-20 harus mengubah fungsi yang tidak aman diubah; risiko regresi tinggi. Bukti: AST 171 baris/103 statement/36 cabang. File: `package/fields.py:1447-1617`. LOC: ~60.
@@ -305,7 +305,7 @@ Sebelas nilai harus punya pemilik tunggal sebelum `format.yaml` dihapus. "Pemena
 | Inefficiency non-high | A-10, C-21, D-14, E-17, T-06 | Eksponen di bawah 1,2 atau beban nyata kecil (A-10 = 31 ms untuk 26 spec); catat di baseline dan profil. | W5 |
 | Test lemah non-high | A-11, C-23, C-24, D-15, E-18, F23, F25, T-03, T-04, T-05 | Duplikat, basi, tautologi, atau biaya runtime; dibersihkan bersama audit test. T-05 (mutation score DOCX) tetap wajib diukur sebelum baseline 3c dikunci. | W3/W5 |
 
-Yang tidak ditunda meski rubriknya sering ditunda: C-18 (Kusut high yang menghalangi perbaikan daftar), C-20 dan F22 (Lambat high), B-11/C-22/E-19/F24 (Lemah high yang menjaga bug high), serta A-07/D-11/F15/E-07 (Timpa di jalur output). A-07 tetap `PERBAIKI SEKARANG` walau mekanismenya menyatu dengan 3c; A-01 tetap `DI 3C-3D` karena nilainya pindah kepemilikan di 3c.
+Yang tidak ditunda meski rubriknya sering ditunda: C-18 (Kusut high yang menghalangi perbaikan daftar), F22 (Lambat high; C-20 sudah selesai di `fix/list-order`), B-11/C-22/E-19/F24 (Lemah high yang menjaga bug high), serta A-07/D-11/F15/E-07 (Timpa di jalur output). A-07 tetap `PERBAIKI SEKARANG` walau mekanismenya menyatu dengan 3c; A-01 tetap `DI 3C-3D` karena nilainya pindah kepemilikan di 3c.
 
 ## 6. Keputusan yang masih terbuka
 
