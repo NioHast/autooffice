@@ -1,0 +1,212 @@
+"""Tes skema config, pembacaan dokumen, dan urutan pipeline dengan package palsu."""
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from autooffice.docx_next.build import pipeline
+from autooffice.docx_next.config.resolve import resolve_reference
+from autooffice.docx_next.config.schema import DocumentConfig, validate_front_matter
+from autooffice.docx_next.document import Document, read_document
+from autooffice.docx_next.errors import ConfigError, PipelineError
+
+
+class _FakePackage:
+    """Package port yang mencatat urutan panggilan tanpa menulis DOCX."""
+
+    def __init__(self, events: list[str]) -> None:
+        self.events = events
+        self.roles: tuple[str, ...] = ()
+        self.saved: Path | None = None
+
+    def open(self, path: str | Path) -> None:
+        """Catat pembukaan DOCX mentah."""
+        self.events.append("open")
+
+    def apply_sections(self, roles: tuple[str, ...]) -> None:
+        """Catat peran section yang diminta."""
+        self.events.append("apply_sections")
+        self.roles = roles
+
+    def verify(self) -> None:
+        """Catat verifikasi package."""
+        self.events.append("verify")
+
+    def save(self, path: str | Path) -> None:
+        """Catat penyimpanan hasil akhir."""
+        self.events.append("save")
+        self.saved = Path(path)
+
+
+class _FakeRunner:
+    """Pemanggil Pandoc palsu yang mencatat perintah dan status keluar."""
+
+    def __init__(self, events: list[str], *, returncode: int = 0) -> None:
+        self.events = events
+        self.returncode = returncode
+        self.command: tuple[str, ...] = ()
+
+    def __call__(
+        self,
+        command: tuple[str, ...],
+        *,
+        env: dict[str, str] | None = None,
+    ) -> SimpleNamespace:
+        """Catat perintah dan kembalikan hasil proses sintetis."""
+        self.events.append("pandoc")
+        self.command = command
+        return SimpleNamespace(returncode=self.returncode, stdout="", stderr="pandoc gagal")
+
+
+def _document() -> Document:
+    """Dokumen sintetis dengan front matter minimal."""
+    return Document(source="---\n---\n", front_matter={"format": "undip-msi"}, body_start=0)
+
+
+def test_unknown_front_matter_key_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-UNKNOWN-KEY"):
+        validate_front_matter({"theme": "indigo"})
+
+
+def test_wrong_front_matter_type_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-TYPE"):
+        validate_front_matter({"toc": "yes"})
+    with pytest.raises(ConfigError, match="CONFIG-TYPE"):
+        validate_front_matter({"lists": {"tables": "yes"}})
+
+
+def test_valid_front_matter_is_normalized() -> None:
+    config = validate_front_matter(
+        {
+            "title": "Contoh",
+            "glossary": "terms.txt",
+            "heading_numbering": "arabic",
+            "pagination": "footer",
+            "tables": "grid",
+            "captions": "off",
+            "lists": {"tables": True, "figures": False},
+            "toc": True,
+        }
+    )
+
+    assert config.glossary == "terms.txt"
+    assert config.heading_numbering == "arabic"
+    assert config.pagination == "footer"
+    assert config.tables == "grid"
+    assert config.captions is False
+    assert config.lists == {"tables": True, "figures": False}
+    assert config.toc is True
+
+
+def test_read_document_separates_front_matter(tmp_path: Path) -> None:
+    path = tmp_path / "document.md"
+    path.write_text("---\ntitle: Contoh\ntoc: true\n---\n\n# Bab\n", encoding="utf-8")
+
+    document = read_document(path)
+
+    assert document.front_matter == {"title": "Contoh", "toc": True}
+    assert document.body.strip() == "# Bab"
+    assert document.source[document.body_start :] == document.body
+
+
+def test_resolve_reference_uses_default_format() -> None:
+    reference = resolve_reference()
+
+    assert reference.name == "reference.docx"
+    assert reference.is_file()
+
+
+def test_resolve_reference_reports_missing_format(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="CONFIG-REFERENCE"):
+        resolve_reference("missing", root=tmp_path)
+
+
+def test_pipeline_calls_stages_in_fixed_order(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+    package = _FakePackage(events)
+    runner = _FakeRunner(events)
+
+    def fake_read(path: str | Path) -> Document:
+        events.append("read")
+        return _document()
+
+    def fake_validate(front_matter: object) -> DocumentConfig:
+        events.append("validate")
+        return DocumentConfig()
+
+    monkeypatch.setattr(pipeline, "read_document", fake_read)
+    monkeypatch.setattr(pipeline, "validate_front_matter", fake_validate)
+    result = pipeline.build_document(
+        tmp_path / "document.md",
+        tmp_path / "Tugas.docx",
+        package,
+        pipeline.PipelineOptions(reference=tmp_path / "reference.docx", runner=runner),
+    )
+
+    assert events == ["read", "validate", "pandoc", "open", "apply_sections", "verify", "save"]
+    assert package.roles == ("body",)
+    assert package.saved == tmp_path / "Tugas.docx"
+    assert result.intermediate.name == "Tugas.pandoc.docx"
+    assert result.command[0] == "pandoc"
+    assert result.command[result.command.index("--filter") + 1] == "autooffice-pandoc-filter"
+    assert "--metadata=captions=true" in result.command
+
+
+def test_pipeline_stops_before_package_on_pandoc_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+    package = _FakePackage(events)
+    runner = _FakeRunner(events, returncode=2)
+
+    def fake_read(path: str | Path) -> Document:
+        events.append("read")
+        return _document()
+
+    def fake_validate(front_matter: object) -> DocumentConfig:
+        events.append("validate")
+        return DocumentConfig(captions=False)
+
+    monkeypatch.setattr(pipeline, "read_document", fake_read)
+    monkeypatch.setattr(pipeline, "validate_front_matter", fake_validate)
+
+    with pytest.raises(PipelineError, match="PIPELINE-PANDOC"):
+        pipeline.build_document(
+            tmp_path / "document.md",
+            tmp_path / "Tugas.docx",
+            package,
+            pipeline.PipelineOptions(reference=tmp_path / "reference.docx", runner=runner),
+        )
+
+    assert events == ["read", "validate", "pandoc"]
+    assert "--metadata=captions=false" in runner.command
+
+
+def test_pipeline_validates_before_running_pandoc(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+    package = _FakePackage(events)
+    runner = _FakeRunner(events)
+
+    def fake_read(path: str | Path) -> Document:
+        events.append("read")
+        return Document(source="---\n---\n", front_matter={"unknown": 1}, body_start=0)
+
+    monkeypatch.setattr(pipeline, "read_document", fake_read)
+
+    with pytest.raises(ConfigError, match="CONFIG-UNKNOWN-KEY"):
+        pipeline.build_document(
+            tmp_path / "document.md",
+            tmp_path / "Tugas.docx",
+            package,
+            pipeline.PipelineOptions(reference=tmp_path / "reference.docx", runner=runner),
+        )
+
+    assert events == ["read"]

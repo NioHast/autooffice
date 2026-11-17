@@ -1,0 +1,185 @@
+"""Pipeline build DOCX generasi baru.
+
+Urutan build bersifat tetap: baca ``document.md``, validasi front matter,
+susun perintah Pandoc, jalankan Pandoc, lalu serahkan DOCX mentah ke package
+port. Pipeline hanya bergantung pada :class:`~autooffice.docx_next.ports.PackagePort`
+sehingga package pass dapat diganti pengganti saat implementasi belum ada.
+
+Tahap validasi dokumen dan PlantUML disisipkan setelah validasi front matter
+pada pekerjaan integrasi berikutnya.
+"""
+
+import subprocess
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from ..config.resolve import DEFAULT_FORMAT, resolve_reference
+from ..config.schema import DocumentConfig, validate_front_matter
+from ..document import Document, read_document
+from ..errors import ConfigError, PipelineError
+from ..ports import PackagePort
+
+__all__ = [
+    "PANDOC_EXECUTABLE",
+    "PANDOC_FILTER",
+    "PipelineOptions",
+    "PipelineResult",
+    "build_document",
+    "build_pandoc_command",
+    "run_pipeline",
+]
+
+PANDOC_EXECUTABLE = "pandoc"
+PANDOC_FILTER = "autooffice-pandoc-filter"
+DEFAULT_ROLES: tuple[str, ...] = ("body",)
+
+
+class PandocRunner(Protocol):
+    """Pemanggil Pandoc yang dapat diganti pada test tanpa subprocess nyata."""
+
+    def __call__(
+        self,
+        command: Sequence[str],
+        *,
+        env: Mapping[str, str] | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        """Jalankan perintah dan kembalikan hasil proses."""
+
+
+@dataclass(frozen=True)
+class PipelineOptions:
+    """Opsi build yang tidak berasal dari front matter."""
+
+    reference: str | Path | None = None
+    pandoc: str = PANDOC_EXECUTABLE
+    runner: PandocRunner | None = None
+    environment: Mapping[str, str] | None = None
+    roles: tuple[str, ...] = DEFAULT_ROLES
+
+
+@dataclass(frozen=True)
+class PipelineResult:
+    """Hasil satu build: dokumen, konfigurasi, perintah, dan path keluaran."""
+
+    document: Document
+    config: DocumentConfig
+    reference: Path
+    intermediate: Path
+    output: Path
+    command: tuple[str, ...]
+
+
+def _run_subprocess(
+    command: Sequence[str],
+    *,
+    env: Mapping[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Jalankan Pandoc tanpa menulis ke stdout proses induk."""
+    return subprocess.run(
+        list(command),
+        check=False,
+        capture_output=True,
+        text=True,
+        env=dict(env) if env is not None else None,
+    )
+
+
+def build_pandoc_command(
+    source: str | Path,
+    output: str | Path,
+    reference: str | Path,
+    *,
+    captions: bool,
+    pandoc: str = PANDOC_EXECUTABLE,
+) -> tuple[str, ...]:
+    """Susun argv Pandoc dengan reference, flag caption, dan entry point filter."""
+    caption_value = "true" if captions else "false"
+    return (
+        pandoc,
+        str(source),
+        "--to=docx",
+        f"--reference-doc={reference}",
+        f"--metadata=captions={caption_value}",
+        "--filter",
+        PANDOC_FILTER,
+        "-o",
+        str(output),
+    )
+
+
+def _format_id(document: Document) -> str:
+    """Ambil nama format dari front matter dengan default ``undip-msi``."""
+    value = document.front_matter.get("format", DEFAULT_FORMAT)
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError("CONFIG-TYPE", "'format' harus teks tidak kosong")
+    return value
+
+
+def _reference_path(document: Document, options: PipelineOptions) -> Path:
+    """Pilih reference eksplisit atau resolve dari format dokumen."""
+    if options.reference is not None:
+        return Path(options.reference)
+    return resolve_reference(_format_id(document))
+
+
+def _run_pandoc(command: tuple[str, ...], options: PipelineOptions) -> None:
+    """Jalankan Pandoc dan ubah kegagalan proses menjadi ``PipelineError``."""
+    runner = _run_subprocess if options.runner is None else options.runner
+    try:
+        completed = runner(command, env=options.environment)
+    except OSError as error:
+        raise PipelineError("PIPELINE-PANDOC", f"pandoc tidak dapat dijalankan: {error}") from error
+    returncode = getattr(completed, "returncode", 0)
+    if returncode != 0:
+        diagnostic = str(getattr(completed, "stderr", "") or "").strip()
+        raise PipelineError(
+            "PIPELINE-PANDOC",
+            f"pandoc gagal dengan status {returncode}: {diagnostic}",
+        )
+
+
+def build_document(
+    source: str | Path,
+    output: str | Path,
+    package: PackagePort,
+    options: PipelineOptions | None = None,
+) -> PipelineResult:
+    """Jalankan build lengkap dari ``document.md`` sampai DOCX tersimpan."""
+    settings = PipelineOptions() if options is None else options
+    document = read_document(source)
+    config = validate_front_matter(document.front_matter)
+    reference = _reference_path(document, settings)
+    destination = Path(output)
+    intermediate = destination.with_name(f"{destination.stem}.pandoc.docx")
+    command = build_pandoc_command(
+        source,
+        intermediate,
+        reference,
+        captions=config.captions,
+        pandoc=settings.pandoc,
+    )
+    _run_pandoc(command, settings)
+    package.open(intermediate)
+    package.apply_sections(settings.roles)
+    package.verify()
+    package.save(destination)
+    return PipelineResult(
+        document=document,
+        config=config,
+        reference=reference,
+        intermediate=intermediate,
+        output=destination,
+        command=command,
+    )
+
+
+def run_pipeline(
+    source: str | Path,
+    output: str | Path,
+    package: PackagePort,
+    options: PipelineOptions | None = None,
+) -> PipelineResult:
+    """Nama alternatif :func:`build_document` untuk pemanggil CLI."""
+    return build_document(source, output, package, options)
