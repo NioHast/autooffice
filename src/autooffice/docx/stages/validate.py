@@ -177,6 +177,23 @@ def _table_end(masked: Sequence[str], delimiter_index: int) -> int | None:
     return index
 
 
+def _table_row_indexes(masked: Sequence[str]) -> frozenset[int]:
+    """Indeks baris yang termasuk tabel pipa: header, delimiter, dan isi."""
+
+    indexes: set[int] = set()
+    index = 1
+    while index < len(masked):
+        if not _is_table_start(masked, index):
+            index += 1
+            continue
+        header_index = index - 1
+        end = _table_end(masked, index)
+        stop = index + 1 if end is None else end
+        indexes.update(range(header_index, stop))
+        index = max(stop, index + 1)
+    return frozenset(indexes)
+
+
 def _has_caption_after(masked: Sequence[str], delimiter_index: int) -> bool:
     end = _table_end(masked, delimiter_index)
     if end is None:
@@ -202,10 +219,16 @@ def check_text(
     path: Path | str = Path("<markdown>"),
     line_offset: int = 0,
 ) -> list[CaptionIssue]:
-    """Periksa isi Markdown dan kembalikan seluruh temuan caption."""
+    """Periksa isi Markdown dan kembalikan seluruh temuan caption.
+
+    Gambar di dalam sel tabel dilewati karena caption tabel sudah menjadi
+    konteks sel; aturan ini sama dengan ``iter_image_paragraphs`` pada stage
+    ``captions``.
+    """
 
     resolved = Path(path)
     masked = _masked_lines(text)
+    table_rows = _table_row_indexes(masked)
     issues: list[CaptionIssue] = []
 
     for index, line in enumerate(masked):
@@ -230,6 +253,9 @@ def check_text(
                         ),
                     )
                 )
+
+        if index in table_rows:
+            continue
 
         for match in IMAGE_START_RE.finditer(line):
             if not _looks_like_image(line, match):

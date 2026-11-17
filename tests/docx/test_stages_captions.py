@@ -3,6 +3,7 @@
 import importlib.util
 import shutil
 import zipfile
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,7 +12,7 @@ from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
-from docx.shared import Pt
+from docx.shared import Cm, Pt
 from ruamel.yaml import YAML
 
 from autooffice.docx import paths
@@ -24,7 +25,11 @@ from autooffice.docx.package.captions import (
     caption_specs_from_format,
     caption_style,
     ensure_caption,
+    find_caption,
+    front_matter_elements,
+    image_alt_text,
     iter_captions,
+    iter_image_paragraphs,
     renumber_captions,
     set_caption,
 )
@@ -944,3 +949,606 @@ def test_custom_label_and_empty_separator_from_loaded_format(tmp_path):
     assert report.table_captions == 1
     assert len(captions) == 1
     assert _caption_text(captions[0]) == "Grafik1.1 Diagram alur"
+
+
+# ---------------------------------------------------------------------------
+# 10. Prefix lama dihapus utuh saat label/separator berubah
+# ---------------------------------------------------------------------------
+
+
+def _renumbered_caption_text(package) -> str:
+    captions = _caption_paragraphs(package)
+    assert len(captions) == 1
+    return _caption_text(captions[0])
+
+
+def test_separator_change_removes_old_number_from_prefix(tmp_path):
+    package = _simple_caption_document(tmp_path, "Tabel 1.1 Data")
+    specs = CaptionSpecs(
+        figure=CaptionSpec(label="Gambar", separator=":"),
+        table=CaptionSpec(label="Tabel", separator=":"),
+    )
+
+    report = renumber_captions(package, spec=specs)
+
+    text = _renumbered_caption_text(package)
+    assert report.table_captions == 1
+    assert text == "Tabel:1.1 Data"
+    assert text.count("Tabel") == 1
+    assert text.count("1.1") == 1
+
+
+def test_label_change_removes_old_label_and_number_from_prefix(tmp_path):
+    package = _simple_caption_document(tmp_path, "Tabel 1.1 Data")
+    specs = CaptionSpecs(
+        figure=CaptionSpec(label="Grafik"),
+        table=CaptionSpec(label="Grafik"),
+    )
+
+    report = renumber_captions(package, spec=specs)
+
+    text = _renumbered_caption_text(package)
+    assert report.table_captions == 1
+    assert text == "Grafik 1.1 Data"
+    assert text.count("Grafik 1.1") == 1
+    assert "Tabel" not in text
+
+
+def test_label_and_separator_change_writes_new_prefix_once(tmp_path):
+    package = _simple_caption_document(tmp_path, "Tabel  1.1 Data")
+    specs = CaptionSpecs(
+        figure=CaptionSpec(label="Grafik", separator=":"),
+        table=CaptionSpec(label="Grafik", separator=":"),
+    )
+
+    report = renumber_captions(package, spec=specs)
+
+    text = _renumbered_caption_text(package)
+    assert report.table_captions == 1
+    assert text == "Grafik:1.1 Data"
+    assert text.count("Grafik:1.1") == 1
+    assert "Tabel" not in text
+
+
+# ---------------------------------------------------------------------------
+# 11. Front matter tidak diberi caption dan tidak divalidasi caption
+# ---------------------------------------------------------------------------
+
+
+def _front_matter_table_document(tmp_path: Path, *, body_caption: str | None) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Table Caption")
+
+    document.add_paragraph("LEMBAR PENGESAHAN", style="Heading 1")
+    layout = document.add_table(rows=2, cols=2)
+    _builder._fill_table(layout, [["Nama", "Tanda Tangan"], ["", ""]])
+
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+    data = document.add_table(rows=2, cols=2)
+    _builder._fill_table(data, [["Nama", "Nilai"], ["Ahmad", "90"]])
+    if body_caption is not None:
+        _builder._set_table_caption(data, body_caption)
+
+    source = tmp_path / "front_matter_table.docx"
+    document.save(source)
+    return source
+
+
+def test_front_matter_table_without_caption_is_not_validated(tmp_path):
+    package = DocumentPackage.load(
+        _front_matter_table_document(tmp_path, body_caption="Data responden")
+    )
+
+    report = apply_captions(package, body_titles=("Pendahuluan",))
+    output = tmp_path / "front_matter_table_out.docx"
+    package.save(output)
+
+    assert report.missing_captions == []
+    assert report.created_table_captions == 1
+    assert caption_texts(output, "TableCaption") == ["Tabel 1.1 Data responden"]
+
+    document = Document(output)
+    table_caption = next(
+        paragraph for paragraph in document.paragraphs if paragraph.style.style_id == "TableCaption"
+    )
+    assert body_index(document, table_caption._p) > body_index(document, document.tables[0]._tbl)
+    assert body_index(document, table_caption._p) + 1 == body_index(
+        document, document.tables[1]._tbl
+    )
+
+
+def test_body_table_without_caption_still_fails_with_front_matter_table(tmp_path):
+    package = DocumentPackage.load(_front_matter_table_document(tmp_path, body_caption=None))
+
+    with pytest.raises(CaptionError) as caught:
+        apply_captions(package, body_titles=("Pendahuluan",))
+
+    error = caught.value
+    assert error.code == "CAPTION-MISSING"
+    assert len(error.missing) == 1
+    assert error.missing[0].startswith("Tabel #1")
+
+
+# ---------------------------------------------------------------------------
+# 12. Gambar di dalam sel tabel tidak diberi caption
+# ---------------------------------------------------------------------------
+
+
+def _image_in_table_document(tmp_path: Path) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Image Caption")
+
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+
+    table = document.add_table(rows=1, cols=1)
+    _builder._set_table_caption(table, "Logo instansi")
+    cell_paragraph = table.cell(0, 0).paragraphs[0]
+    cell_paragraph.add_run().add_picture(BytesIO(_builder._png_bytes()), width=Cm(2))
+
+    _builder._add_image(document, Cm(4), Cm(2), alt="Diagram alur")
+    source = tmp_path / "image_in_table.docx"
+    document.save(source)
+    return source
+
+
+def test_image_inside_table_is_not_captioned(tmp_path):
+    package = DocumentPackage.load(_image_in_table_document(tmp_path))
+
+    report = apply_captions(package)
+    output = tmp_path / "image_in_table_out.docx"
+    package.save(output)
+
+    assert report.missing_captions == []
+    assert report.created_image_captions == 1
+    assert report.image_captions == 1
+    assert caption_texts(output, "ImageCaption") == ["Gambar 1.1 Diagram alur"]
+
+    document = Document(output)
+    cell = document.tables[0].cell(0, 0)
+    assert not [
+        paragraph for paragraph in cell.paragraphs if paragraph.style.style_id == "ImageCaption"
+    ]
+
+
+# ---------------------------------------------------------------------------
+# 13. Fallback prefix historis hanya untuk label yang dikenal
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("Data 2024 Hasil", "Tabel 1.1 Data 2024 Hasil"),
+        ("Tahun 2024", "Tabel 1.1 Tahun 2024"),
+        ("Data 1.1 Responden", "Tabel 1.1 Data 1.1 Responden"),
+    ],
+)
+def test_unknown_leading_word_and_number_stays_in_title(tmp_path, title, expected):
+    package = _simple_caption_document(tmp_path, title)
+
+    report = renumber_captions(package)
+
+    text = _renumbered_caption_text(package)
+    assert report.table_captions == 1
+    assert text == expected
+
+
+def _image_only_document(tmp_path: Path, alt: str) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Image Caption")
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+    _builder._add_image(document, Cm(4), Cm(2), alt=alt)
+
+    source = tmp_path / "image_only.docx"
+    document.save(source)
+    return source
+
+
+def test_image_alt_with_year_stays_in_caption(tmp_path):
+    package = DocumentPackage.load(_image_only_document(tmp_path, "Foto 2024 Kegiatan"))
+
+    report = apply_captions(package)
+    output = tmp_path / "image_only_out.docx"
+    package.save(output)
+
+    assert report.missing_captions == []
+    assert caption_texts(output, "ImageCaption") == ["Gambar 1.1 Foto 2024 Kegiatan"]
+
+
+def _caption_above_table_document(tmp_path: Path, caption: str) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Table Caption")
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+    document.add_paragraph(caption, style="Table Caption")
+
+    table = document.add_table(rows=2, cols=2)
+    _builder._fill_table(table, [["A", "B"], ["1", "2"]])
+
+    source = tmp_path / "caption_above_table.docx"
+    document.save(source)
+    return source
+
+
+def test_caption_parts_uses_known_historical_label(tmp_path):
+    package = DocumentPackage.load(_caption_above_table_document(tmp_path, "Tabel 2.3 Data"))
+    table = next(package.xml(DOCUMENT_PART).iter(qn("w:tbl")))
+    specs = CaptionSpecs(
+        figure=CaptionSpec(label="Grafik", separator=":"),
+        table=CaptionSpec(label="Grafik", separator=":"),
+    )
+
+    caption = find_caption(package, kind=CaptionKind.TABLE, anchor=table, specs=specs)
+
+    assert caption is not None
+    assert caption.number == "2.3"
+    assert caption.text == "Data"
+
+
+# ---------------------------------------------------------------------------
+# 14. Tanpa body heading, seluruh dokumen diperlakukan sebagai body
+# ---------------------------------------------------------------------------
+
+
+def _headingless_table_document(tmp_path: Path) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Table Caption")
+    table = document.add_table(rows=2, cols=2)
+    _builder._fill_table(table, [["A", "B"], ["1", "2"]])
+
+    source = tmp_path / "headingless_table.docx"
+    document.save(source)
+    return source
+
+
+def test_without_body_heading_all_tables_remain_validated(tmp_path):
+    package = DocumentPackage.load(_headingless_table_document(tmp_path))
+
+    assert front_matter_elements(package, body_titles=()) == frozenset()
+
+    with pytest.raises(CaptionError) as caught:
+        apply_captions(package, body_titles=())
+
+    assert caught.value.code == "CAPTION-MISSING"
+
+
+# ---------------------------------------------------------------------------
+# 15. CoverImage tetap dilewati meski berada setelah heading body
+# ---------------------------------------------------------------------------
+
+
+def _cover_image_after_body_document(tmp_path: Path) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Cover Image")
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+
+    cover = document.add_paragraph(style="Cover Image")
+    cover.add_run().add_picture(BytesIO(_builder._png_bytes()), width=Cm(2))
+
+    _builder._add_image(document, Cm(4), Cm(2), alt="Diagram alur")
+    source = tmp_path / "cover_after_body.docx"
+    document.save(source)
+    return source
+
+
+def test_cover_style_after_body_heading_is_skipped_by_iter_image_paragraphs(tmp_path):
+    package = DocumentPackage.load(_cover_image_after_body_document(tmp_path))
+
+    images = iter_image_paragraphs(package)
+
+    assert len(images) == 1
+    assert image_alt_text(images[0]) == "Diagram alur"
+
+
+# ---------------------------------------------------------------------------
+# 16. Indeks marker dan caption memakai basis tabel absolut yang sama
+# ---------------------------------------------------------------------------
+
+
+def _front_matter_marker_document(tmp_path: Path) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Table Caption")
+
+    document.add_paragraph("LEMBAR PENGESAHAN", style="Heading 1")
+    front_matter = document.add_table(rows=2, cols=2)
+    _builder._fill_table(front_matter, [["Nama", "Tanda Tangan"], ["", ""]])
+
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+    layout = document.add_table(rows=2, cols=2)
+    _builder._fill_table(layout, [["A", "B"], ["1", "2"]])
+
+    data = document.add_table(rows=2, cols=2)
+    _builder._fill_table(data, [["C", "D"], ["3", "4"]])
+    _builder._set_table_caption(data, "Data kedua")
+
+    source = tmp_path / "front_matter_marker.docx"
+    document.save(source)
+    return source
+
+
+def test_marker_index_and_caption_index_share_absolute_table_basis(tmp_path):
+    """Marker Markdown dan caption memakai urutan tabel DOCX absolut.
+
+    Tabel front matter F menempati posisi 1 dan dilewati validasi caption;
+    marker transparan pada posisi 2 harus menunjuk B1, bukan bergeser ke B2.
+    """
+
+    markdown_table = "| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+    markdown = (
+        f"{markdown_table}\n\n"
+        f"{TRANSPARENT_TABLE_MARKER}\n\n"
+        f"{markdown_table}\n\n"
+        f"{markdown_table}\n\n"
+        ": Data kedua\n"
+    )
+    package = DocumentPackage.load(_front_matter_marker_document(tmp_path))
+
+    report = apply_captions(
+        package,
+        body_titles=("Pendahuluan",),
+        markdown=markdown,
+        table_style="grid",
+    )
+    output = tmp_path / "front_matter_marker_out.docx"
+    package.save(output)
+
+    assert report.missing_captions == []
+    assert report.created_table_captions == 1
+    assert caption_texts(output, "TableCaption") == ["Tabel 1.1 Data kedua"]
+
+    document = Document(output)
+    layout_borders = document.tables[1]._tbl.tblPr.find(qn("w:tblBorders"))
+    assert layout_borders is not None
+    assert layout_borders.find(qn("w:top")).get(qn("w:val")) == "nil"
+
+    data_borders = document.tables[2]._tbl.tblPr.find(qn("w:tblBorders"))
+    assert data_borders is not None
+    assert data_borders.find(qn("w:top")).get(qn("w:val")) == "single"
+
+
+# ---------------------------------------------------------------------------
+# 17. Batas token nomor dan prefix yang tidak didukung
+# ---------------------------------------------------------------------------
+
+
+def test_caption_parts_keeps_unknown_word_and_year_in_title(tmp_path):
+    package = DocumentPackage.load(_caption_above_table_document(tmp_path, "Data 2024 Hasil"))
+    table = next(package.xml(DOCUMENT_PART).iter(qn("w:tbl")))
+
+    caption = find_caption(package, kind=CaptionKind.TABLE, anchor=table)
+
+    assert caption is not None
+    assert caption.number == ""
+    assert caption.text == "Data 2024 Hasil"
+
+
+@pytest.mark.parametrize(
+    ("style", "caption", "label"),
+    [
+        ("Table Caption", "Table 1.1 Data", "Table"),
+        ("Table Caption", "Table 1.1: Data", "Table"),
+        ("Image Caption", "Figure 2.1 Diagram", "Figure"),
+    ],
+)
+def test_unsupported_english_prefix_fails_loud(tmp_path, style, caption, label):
+    package = _simple_caption_document(tmp_path, caption, style=style)
+
+    with pytest.raises(CaptionError) as caught:
+        renumber_captions(package)
+
+    error = caught.value
+    assert error.code == "CAPTION-PREFIX-UNKNOWN"
+    assert label in error.message
+    assert "Tabel" in error.message
+    assert "Gambar" in error.message
+
+
+def test_active_spec_label_prefix_is_still_rewritten(tmp_path):
+    package = _simple_caption_document(tmp_path, "Grafik 1.1 Data")
+    specs = CaptionSpecs(table=CaptionSpec(label="Grafik", separator=":"))
+
+    renumber_captions(package, spec=specs)
+
+    assert _renumbered_caption_text(package) == "Grafik:1.1 Data"
+
+
+def test_rejected_label_is_allowed_when_configured(tmp_path):
+    package = _simple_caption_document(tmp_path, "Table 1.1 Data")
+    specs = CaptionSpecs(table=CaptionSpec(label="Table", separator=":"))
+
+    renumber_captions(package, spec=specs)
+
+    assert _renumbered_caption_text(package) == "Table:1.1 Data"
+
+
+def test_number_without_token_boundary_is_not_a_prefix(tmp_path):
+    package = _simple_caption_document(tmp_path, "Gambar 3D", style="Image Caption")
+
+    report = renumber_captions(package)
+
+    assert report.image_captions == 1
+    assert _renumbered_caption_text(package) == "Gambar 1.1 3D"
+
+
+def test_year_after_known_label_keeps_documented_limitation(tmp_path):
+    """Angka tahun setelah label dikenal tetap dibaca sebagai nomor caption."""
+
+    package = _simple_caption_document(tmp_path, "Tabel 2024")
+
+    renumber_captions(package)
+
+    assert _renumbered_caption_text(package) == "Tabel 1.1"
+
+
+# ---------------------------------------------------------------------------
+# 18. Gambar front matter non-cover tidak diberi caption
+# ---------------------------------------------------------------------------
+
+
+def _front_matter_image_document(tmp_path: Path) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Image Caption")
+
+    _builder._add_image(document, Cm(4), Cm(2), alt="Foto sampul")
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+    _builder._add_image(document, Cm(4), Cm(2), alt="Diagram alur")
+
+    source = tmp_path / "front_matter_image.docx"
+    document.save(source)
+    return source
+
+
+def test_front_matter_image_without_cover_style_is_not_captioned(tmp_path):
+    package = DocumentPackage.load(_front_matter_image_document(tmp_path))
+
+    report = apply_captions(package)
+    output = tmp_path / "front_matter_image_out.docx"
+    package.save(output)
+
+    assert report.missing_captions == []
+    assert report.created_image_captions == 1
+    assert caption_texts(output, "ImageCaption") == ["Gambar 1.1 Diagram alur"]
+
+
+# ---------------------------------------------------------------------------
+# 19. Label spec panjang, tanda baca nomor, dan front matter
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("style", "label", "caption", "expected"),
+    [
+        ("Table Caption", "Table2", "Table2 1.1 Data", "Table2:1.1 Data"),
+        ("Image Caption", "Figure2", "Figure2 2.1 Diagram", "Figure2:1.1 Diagram"),
+    ],
+)
+def test_longer_spec_label_is_not_rejected_and_is_idempotent(
+    tmp_path, style, label, caption, expected
+):
+    package = _simple_caption_document(tmp_path, caption, style=style)
+    specs = CaptionSpecs(
+        figure=CaptionSpec(label=label, separator=":"),
+        table=CaptionSpec(label=label, separator=":"),
+    )
+
+    first = apply_captions(package, caption_specs=specs)
+    assert first.changed is True
+    assert _renumbered_caption_text(package) == expected
+
+    second = apply_captions(package, caption_specs=specs)
+    assert second.changed is False
+    assert _renumbered_caption_text(package) == expected
+
+
+@pytest.mark.parametrize(
+    ("style", "caption", "expected"),
+    [
+        ("Table Caption", "Tabel 1.1: Data", "Tabel 1.1 Data"),
+        ("Table Caption", "Tabel 1.1, Data", "Tabel 1.1 Data"),
+        ("Image Caption", "Gambar 1.1) Data", "Gambar 1.1 Data"),
+    ],
+)
+def test_punctuation_after_number_is_consumed(tmp_path, style, caption, expected):
+    package = _simple_caption_document(tmp_path, caption, style=style)
+
+    renumber_captions(package)
+
+    assert _renumbered_caption_text(package) == expected
+
+
+def _front_matter_caption_document(tmp_path: Path) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Table Caption")
+
+    document.add_paragraph("LEMBAR PENGESAHAN", style="Heading 1")
+    document.add_paragraph("Table 1.1 Data", style="Table Caption")
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+
+    source = tmp_path / "front_matter_caption.docx"
+    document.save(source)
+    return source
+
+
+def test_front_matter_caption_with_unsupported_prefix_is_skipped(tmp_path):
+    package = DocumentPackage.load(_front_matter_caption_document(tmp_path))
+
+    report = renumber_captions(package, body_titles=("Pendahuluan",))
+
+    assert report.skipped_no_chapter == 1
+    assert _renumbered_caption_text(package) == "Table 1.1 Data"
+
+
+def _normal_paragraph_with_unsupported_prefix_document(tmp_path: Path) -> Path:
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+    document.add_paragraph("Table 1.1 Data")
+
+    source = tmp_path / "normal_paragraph_prefix.docx"
+    document.save(source)
+    return source
+
+
+def test_normal_paragraph_with_unsupported_prefix_is_ignored(tmp_path):
+    package = DocumentPackage.load(_normal_paragraph_with_unsupported_prefix_document(tmp_path))
+
+    report = renumber_captions(package)
+
+    assert report.table_captions == 0
+    assert report.image_captions == 0
+
+
+def test_heading_with_unsupported_prefix_is_ignored(tmp_path):
+    document = Document()
+    _builder._ensure_style(document, "Heading 1")
+    _builder._ensure_style(document, "Heading 2")
+    document.add_paragraph("Pendahuluan", style="Heading 1")
+    document.add_paragraph("Table 1.1 Data", style="Heading 2")
+    source = tmp_path / "heading_prefix.docx"
+    document.save(source)
+    package = DocumentPackage.load(source)
+
+    report = renumber_captions(package)
+
+    assert report.table_captions == 0
+    assert report.image_captions == 0
+
+
+def test_configured_figure_label_is_recognized(tmp_path):
+    package = _simple_caption_document(
+        tmp_path,
+        "Figure 1.1 Diagram",
+        style="Image Caption",
+    )
+    specs = CaptionSpecs(figure=CaptionSpec(label="Figure", separator=":"))
+
+    renumber_captions(package, spec=specs)
+
+    assert _renumbered_caption_text(package) == "Figure:1.1 Diagram"
+
+
+def test_old_colon_separator_with_new_label_is_replaced(tmp_path):
+    package = _simple_caption_document(tmp_path, "Tabel:1.1 Data")
+    specs = CaptionSpecs(
+        figure=CaptionSpec(label="Grafik"),
+        table=CaptionSpec(label="Grafik"),
+    )
+
+    renumber_captions(package, spec=specs)
+
+    assert _renumbered_caption_text(package) == "Grafik 1.1 Data"
+
+
+def test_year_with_title_after_known_label_keeps_documented_limitation(tmp_path):
+    package = _simple_caption_document(tmp_path, "Tabel 2024 Data")
+
+    renumber_captions(package)
+
+    assert _renumbered_caption_text(package) == "Tabel 1.1 Data"

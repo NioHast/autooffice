@@ -29,6 +29,7 @@ from ..package.captions import (
     ensure_caption,
     find_caption,
     format_images,
+    front_matter_elements,
     image_alt_text,
     iter_image_paragraphs,
     renumber_captions,
@@ -48,6 +49,8 @@ from ..pipeline import BaseStage, StageName, StageResult, canonical_prefix
 from .code import code_spec_from_format
 
 if TYPE_CHECKING:  # pragma: no cover - hanya anotasi
+    from lxml import etree
+
     from ..package.package import DocumentPackage
 
 
@@ -191,15 +194,33 @@ def _ensure_table_captions(
     specs: CaptionSpecs,
     code_spec: CodeSpec | None = None,
     skip_tables: Collection[int] = (),
+    skip_elements: Collection[etree._Element] = (),
 ) -> None:
+    """Pastikan caption tabel pada body.
+
+    ``position`` menghitung seluruh tabel data non-kode, termasuk tabel front
+    matter, sehingga indeks marker dari Markdown (yang juga dihitung
+    ``format_tables`` atas seluruh DOCX) memakai basis yang sama. ``index``
+    hanya menghitung tabel body untuk pesan nomor tabel yang hilang.
+
+    Basis ini mengasumsikan urutan tabel Markdown sama dengan urutan tabel data
+    DOCX non-kode. Tabel front matter yang disisipkan di luar Markdown dapat
+    menggeser pemetaan marker; batasan itu disengaja agar stage tidak menebak
+    asal tabel.
+    """
+
+    position = 0
     index = 0
     skip_indexes = frozenset(skip_tables)
     detect_styles = (code_spec or CodeSpec()).detect_styles
     for info in iter_tables(package, detect_styles=detect_styles):
         if info.is_code:
             continue
+        position += 1
+        if info.element in skip_elements:
+            continue
         index += 1
-        if index in skip_indexes:
+        if position in skip_indexes:
             continue
         element = info.element
         source = table_caption_text(element)
@@ -236,9 +257,12 @@ def _ensure_image_captions(
     package: DocumentPackage,
     report: CaptionReport,
     specs: CaptionSpecs,
+    skip_elements: Collection[etree._Element] = (),
 ) -> None:
     index = 0
     for paragraph in iter_image_paragraphs(package):
+        if paragraph in skip_elements:
+            continue
         index += 1
         alt_text = image_alt_text(paragraph)
         existing = find_caption(package, kind=CaptionKind.FIGURE, anchor=paragraph, specs=specs)
@@ -276,11 +300,12 @@ def _ensure_captions(
     specs: CaptionSpecs,
     code_spec: CodeSpec | None = None,
     skip_tables: Collection[int] = (),
+    skip_elements: Collection[etree._Element] = (),
 ) -> None:
     """Buat caption dari sumber Pandoc dan catat objek tanpa caption."""
 
-    _ensure_table_captions(package, report, specs, code_spec, skip_tables)
-    _ensure_image_captions(package, report, specs)
+    _ensure_table_captions(package, report, specs, code_spec, skip_tables, skip_elements)
+    _ensure_image_captions(package, report, specs, skip_elements)
 
 
 def _merge_renumber(report: CaptionReport, numbered: CaptionReport) -> None:
@@ -354,6 +379,11 @@ def apply_captions(
     layout_tables = layout_table_indexes(markdown) if markdown else ()
     no_caption_tables = no_caption_table_indexes(markdown) if markdown else ()
     skip_caption_tables = frozenset((*layout_tables, *no_caption_tables))
+    front_matter = front_matter_elements(
+        package,
+        body_titles=body_titles,
+        has_back_matter=has_back_matter,
+    )
 
     report.tables = format_tables(
         package,
@@ -363,7 +393,14 @@ def apply_captions(
     )
     report.image_paragraphs, report.images_clamped = format_images(package, spec=layout)
 
-    _ensure_captions(package, report, specs, code_spec, skip_caption_tables)
+    _ensure_captions(
+        package,
+        report,
+        specs,
+        code_spec,
+        skip_caption_tables,
+        front_matter,
+    )
     _merge_renumber(
         report,
         renumber_captions(
