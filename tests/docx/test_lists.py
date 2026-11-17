@@ -139,6 +139,19 @@ def _paragraph(text: str = "", *, style: str | None = None) -> str:
     return f"<w:p>{ppr}{runs}</w:p>"
 
 
+def _table_2col(rows: list[tuple[str, str]]) -> str:
+    grid = '<w:gridCol w:w="4000"/><w:gridCol w:w="4000"/>'
+    body = "".join(
+        "<w:tr>" + "".join(f"<w:tc><w:tcPr/>{_paragraph(cell)}</w:tc>" for cell in row) + "</w:tr>"
+        for row in rows
+    )
+    return f"<w:tbl><w:tblPr/><w:tblGrid>{grid}</w:tblGrid>{body}</w:tbl>"
+
+
+def _page_break_paragraph() -> str:
+    return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
+
+
 def _document(body: str, *, sect_pr: str = SECT_PR) -> bytes:
     return (
         f'<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}">'
@@ -514,9 +527,14 @@ def test_list_toc_keeps_main_toc_with_keep_existing(monkeypatch, tmp_path: Path)
     monkeypatch.setattr(lists_module, "insert_toc", record)
     ListsStage().run(_ctx(package))
 
-    assert [call["caption"] for call in calls] == ["Tabel", "Gambar"]
+    assert {call["caption"] for call in calls} == {"Tabel", "Gambar"}
     assert all(call["keep_existing"] is True for call in calls)
     assert _toc_sdts(package)[0] is main_toc
+    assert [_sdt_title(sdt) for sdt in _toc_sdts(package)] == [
+        "DAFTAR ISI",
+        "DAFTAR TABEL",
+        "DAFTAR GAMBAR",
+    ]
 
 
 def test_existing_caption_field_is_not_duplicated(tmp_path: Path) -> None:
@@ -1395,6 +1413,82 @@ def test_malformed_field_does_not_fail_list_cleanup(tmp_path: Path) -> None:
 
 def _marker_body(marker: str) -> str:
     return f"# BAB I\n\nIsi bab satu.\n\n{marker}\n\n# BAB II\n\nIsi bab dua.\n"
+
+
+def test_consecutive_markers_keep_list_order(tmp_path: Path) -> None:
+    body = "".join(
+        [
+            _paragraph("ABSTRAK", style="Heading1"),
+            _paragraph("Isi abstrak."),
+            _page_break_paragraph(),
+            _paragraph("DAFTAR SINGKATAN", style="Heading1"),
+            _table_2col(
+                [
+                    ("Singkatan", "Kepanjangan"),
+                    ("API", "Application Programming Interface"),
+                ]
+            ),
+            _paragraph("PENDAHULUAN", style="Heading1"),
+        ]
+    )
+    markdown = (
+        "<!-- daftar-isi -->\n\n"
+        "<!-- daftar-tabel -->\n\n"
+        "<!-- daftar-gambar -->\n\n"
+        "<!-- daftar-persamaan -->\n\n"
+        "```{=openxml}\n"
+        '<w:p><w:r><w:br w:type="page"/></w:r></w:p>\n'
+        "```\n\n"
+        "# DAFTAR SINGKATAN\n\n"
+        "| Singkatan | Kepanjangan |\n"
+        "|---|---|\n"
+        "| API | Application Programming Interface |\n\n"
+        "<!-- daftar-lampiran -->\n\n"
+        "# PENDAHULUAN\n"
+    )
+    package = DocumentPackage.load(_write_package(tmp_path, body))
+    abbreviation_heading = next(
+        child
+        for child in _body(package)
+        if child.tag == qn("w:p") and paragraph_text(child).strip() == "DAFTAR SINGKATAN"
+    )
+    insert_toc(package, title="DAFTAR ISI", before=abbreviation_heading)
+
+    ListsStage().run(
+        _ctx(
+            package,
+            tables=True,
+            figures=True,
+            equations=True,
+            appendices=True,
+            document_body=markdown,
+        )
+    )
+
+    sequence: list[str] = []
+    for child in _body(package):
+        if child.tag == qn("w:sdt"):
+            sequence.append(f"SDT:{_sdt_title(child)}")
+        elif child.tag == qn("w:tbl"):
+            sequence.append("TABLE")
+        elif child.tag == qn("w:p"):
+            text = paragraph_text(child).strip()
+            if text:
+                sequence.append(f"P:{text}")
+    assert sequence == [
+        "P:ABSTRAK",
+        "P:Isi abstrak.",
+        "SDT:DAFTAR ISI",
+        "SDT:DAFTAR TABEL",
+        "SDT:DAFTAR GAMBAR",
+        "SDT:DAFTAR PERSAMAAN",
+        "P:DAFTAR SINGKATAN",
+        "TABLE",
+        "SDT:DAFTAR LAMPIRAN",
+        "P:PENDAHULUAN",
+    ]
+    list_sdts = [sdt for sdt in _toc_sdts(package) if _sdt_title(sdt) != "DAFTAR ISI"]
+    assert all(_has_page_break_before(_sdt_heading(sdt)) for sdt in list_sdts)
 
 
 def test_list_marker_places_block_before_following_heading(tmp_path: Path) -> None:

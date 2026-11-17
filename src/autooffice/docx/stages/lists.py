@@ -748,7 +748,10 @@ def _insert_list_fields(
 
     verify_list_entry_style(package, tab_pos=tab_pos)
 
-    next_id = _next_sdt_id(body)
+    # Resolve seluruh anchor ke elemen sebelum mutasi, lalu sisipkan dari
+    # belakang ke depan. Anchor yang sama memakai sdt sebelumnya sebagai
+    # kursor agar urutan akhir tetap tabel, gambar, persamaan, lampiran.
+    plan: list[tuple[int, str, str, Literal["c", "f"], etree._Element | None]] = []
     for index, (key, title) in enumerate(toc_requests):
         caption_switch: Literal["c", "f"]
         if key == "tables":
@@ -763,17 +766,31 @@ def _insert_list_fields(
         else:
             caption = "Lampiran"
             caption_switch = "f"
+        anchor = None if anchors is None else anchors.get(key)
+        plan.append((index, title, caption, caption_switch, anchor))
+
+    next_id = _next_sdt_id(body)
+    cursors: dict[int, etree._Element] = {}
+    default_cursor: etree._Element | None = None
+    for index, title, caption, caption_switch, anchor in reversed(plan):
+        before = default_cursor if anchor is None else cursors.get(id(anchor), anchor)
         field = insert_toc(
             package,
             title=title,
             caption=caption,
             caption_switch=caption_switch,
-            before=None if anchors is None else anchors.get(key),
+            before=before,
             keep_existing=True,
             page_break_before=True,
+            cleanup_blank_breaks=False,
             heading_style=heading_style,
         )
-        _set_sdt_id(_sdt_ancestor(field.begin), next_id + index)
+        sdt = _sdt_ancestor(field.begin)
+        _set_sdt_id(sdt, next_id + index)
+        if anchor is None:
+            default_cursor = sdt
+        else:
+            cursors[id(anchor)] = sdt
 
     ensure_no_blank_page_after_toc(package)
     return len(toc_requests), malformed

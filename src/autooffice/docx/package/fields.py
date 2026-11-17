@@ -1455,6 +1455,7 @@ def insert_toc(
     keep_existing: bool = False,
     gap_after_title: bool = True,
     page_break_before: bool = False,
+    cleanup_blank_breaks: bool = True,
     heading_style: str = "TOCHeading",
 ) -> Field:
     r"""Tulis field TOC native di dalam ``w:sdt``.
@@ -1485,6 +1486,9 @@ def insert_toc(
     paragraf judul agar daftar dimulai di halaman baru; jika sibling sebelum
     titik sisip sudah memuat page break atau section break ``nextPage``,
     switch itu tidak ditambahkan agar tidak muncul halaman kosong.
+    ``cleanup_blank_breaks`` boleh ``False`` bila pemanggil menyisipkan
+    beberapa daftar sekaligus dan akan membersihkan setelah semuanya masuk;
+    ini menjaga anchor yang dipakai bersama tidak terhapus di tengah proses.
     """
 
     if not isinstance(title, str) or not title.strip():
@@ -1608,7 +1612,8 @@ def insert_toc(
 
     if page_break_before and not _element_preceded_by_page_boundary(sdt):
         _set_page_break_before(_sdt_title_paragraph(sdt))
-    _remove_blank_breaks_after(body, sdt)
+    if cleanup_blank_breaks:
+        _remove_blank_breaks_after(body, sdt)
     return field
 
 
