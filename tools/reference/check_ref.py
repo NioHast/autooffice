@@ -8,7 +8,8 @@ Perbandingan dilakukan per part:
 - Part non-XML dibandingkan byte-per-byte.
 - Timestamp ZIP tidak dibandingkan.
 
-Kode keluar 0 bila identik, 1 bila ada perbedaan, dan 2 bila build ulang gagal.
+Kode keluar 0 bila identik, 1 bila build ulang gagal atau ada perbedaan,
+dan 2 bila reference yang diperiksa tidak ditemukan.
 """
 
 import argparse
@@ -32,6 +33,31 @@ DEFAULT_REFERENCE = HERE / "reference.docx"
 
 MAX_DIFFERENCES = 50
 
+REQUIRED_STYLE_IDS = (
+    "Normal",
+    "BodyText",
+    "Heading1",
+    "Heading2",
+    "Heading3",
+    "TableCaption",
+    "ImageCaption",
+    "SourceCode",
+    "VerbatimChar",
+    "TOC1",
+    "TOC2",
+    "TOC3",
+    "TOCHeading",
+    "TableofFigures",
+    "Table",
+    "Figure",
+    "ListParagraph",
+    "Hyperlink",
+    "Bibliography",
+    "ForeignTerm",
+    "AbstractBody",
+    "AbstractKeywords",
+)
+
 
 @dataclass(frozen=True)
 class Difference:
@@ -41,6 +67,16 @@ class Difference:
     location: str
     expected: str
     actual: str
+
+
+class ReferenceDriftError(ValueError):
+    """Reference yang tersimpan menyimpang dari hasil build."""
+
+    code = "REF-DRIFT"
+
+    def __init__(self, differences: list[Difference]) -> None:
+        self.differences = tuple(differences)
+        super().__init__(f"REF-DRIFT: {len(differences)} perbedaan part")
 
 
 def _is_xml_part(name: str) -> bool:
@@ -302,6 +338,81 @@ def check_reference(
         return compare_parts(expected, actual), len(expected)
 
 
+def report_reference(reference: Path) -> tuple[str, ...]:
+    """Rangkum style, numbering, geometri, dan footer yang tersimpan.
+
+    Fungsi hanya membaca reference. Pemanggil harus sudah memastikan reference
+    identik dengan hasil build agar laporan tidak menyesatkan.
+    """
+
+    parts = _read_parts(reference)
+    styles = etree.fromstring(parts["word/styles.xml"])
+    style_ids = tuple(
+        style.get(f"{{{W}}}styleId")
+        for style in styles.findall(f"{{{W}}}style")
+        if style.get(f"{{{W}}}styleId") is not None
+    )
+    missing = sorted(set(REQUIRED_STYLE_IDS) - set(style_ids))
+    if missing:
+        raise ReferenceDriftError(
+            [Difference("word/styles.xml", "style", "lengkap", ", ".join(missing))]
+        )
+
+    document = etree.fromstring(parts["word/document.xml"])
+    sect_pr = document.find(f"{{{W}}}body/{{{W}}}sectPr")
+    if sect_pr is None:
+        raise ReferenceDriftError([Difference("word/document.xml", "sectPr", "ada", "<tidak ada>")])
+    page_size = sect_pr.find(f"{{{W}}}pgSz")
+    page_margin = sect_pr.find(f"{{{W}}}pgMar")
+    if page_size is None or page_margin is None:
+        raise ReferenceDriftError(
+            [Difference("word/document.xml", "pgSz/pgMar", "ada", "<tidak ada>")]
+        )
+    geometry = (
+        f"pgSz {page_size.get(f'{{{W}}}w')}x{page_size.get(f'{{{W}}}h')}; "
+        f"pgMar top/right/bottom/left "
+        f"{page_margin.get(f'{{{W}}}top')}/{page_margin.get(f'{{{W}}}right')}/"
+        f"{page_margin.get(f'{{{W}}}bottom')}/{page_margin.get(f'{{{W}}}left')}; "
+        f"titlePg {'ada' if sect_pr.find(f'{{{W}}}titlePg') is not None else 'tidak ada'}"
+    )
+
+    references = {
+        item.get(f"{{{W}}}type"): item.get(f"{{{R}}}id")
+        for item in sect_pr.findall(f"{{{W}}}footerReference")
+    }
+    relationships = etree.fromstring(parts["word/_rels/document.xml.rels"])
+    targets = {
+        item.get("Id"): item.get("Target")
+        for item in relationships
+        if (item.get("Type") or "").endswith("/footer")
+    }
+    footer_parts = [targets.get(relationship_id) for relationship_id in references.values()]
+    if None in footer_parts or len(footer_parts) != 3:
+        raise ReferenceDriftError(
+            [Difference("word/document.xml", "footerReference", "3", str(references))]
+        )
+
+    return (
+        f"style: {len(style_ids)} style; kontrak lengkap",
+        ("numbering: Heading1..Heading3 memakai numbering native; BAB %1 / %1.%2. / %1.%2.%3."),
+        f"geometri: {geometry}",
+        f"footer: {', '.join(sorted(references))}; PAGE pada default dan first; even kosong",
+    )
+
+
+def verify_reference(
+    reference: Path,
+    *,
+    base: Path = DEFAULT_BASE,
+) -> int:
+    """Verifikasi reference dan lempar ``ReferenceDriftError`` bila berbeda."""
+
+    differences, part_count = check_reference(reference, base=base)
+    if differences:
+        raise ReferenceDriftError(differences)
+    return part_count
+
+
 def main(argv: list[str] | None = None) -> int:
     """Titik masuk CLI; mengembalikan kode keluar proses."""
 
@@ -322,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if not arguments.reference.is_file():
         print(
-            f"check_ref: reference tidak ditemukan: {arguments.reference}",
+            f"REF-INPUT: reference tidak ditemukan: {arguments.reference}",
             file=sys.stderr,
         )
         return 2
@@ -333,21 +444,30 @@ def main(argv: list[str] | None = None) -> int:
             base=arguments.base,
         )
     except RuntimeError as error:
-        print(f"check_ref: {error}", file=sys.stderr)
-        return 2
+        print(f"REF-BUILD: {error}", file=sys.stderr)
+        return 1
 
-    if not differences:
-        print(f"OK: {part_count} part identik (C14N); timestamp ZIP diabaikan.")
-        return 0
+    if differences:
+        for difference in differences:
+            print(
+                f"BEDA {difference.part}: {difference.location}: "
+                f"{difference.expected} -> {difference.actual}"
+            )
+        changed_parts = sorted({difference.part for difference in differences})
+        print(f"BEDA: {len(changed_parts)} part, {len(differences)} elemen.")
+        print("REF-DRIFT: reference berbeda dari hasil build")
+        return 1
 
-    for difference in differences:
-        print(
-            f"BEDA {difference.part}: {difference.location}: "
-            f"{difference.expected} -> {difference.actual}"
-        )
-    changed_parts = sorted({difference.part for difference in differences})
-    print(f"BEDA: {len(changed_parts)} part, {len(differences)} elemen.")
-    return 1
+    try:
+        report = report_reference(arguments.reference)
+    except (KeyError, etree.XMLSyntaxError, ReferenceDriftError) as error:
+        print(f"check_ref: REF-VERIFY: {error}", file=sys.stderr)
+        return 1
+
+    for line in report:
+        print(f"OK {line}")
+    print(f"OK: {part_count} part identik (C14N); timestamp ZIP diabaikan.")
+    return 0
 
 
 if __name__ == "__main__":

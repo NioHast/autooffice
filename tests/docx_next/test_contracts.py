@@ -28,7 +28,7 @@ EXPECTED = {
     ),
     "1.2-package-layer": ({"roundtrip_stable", "atomic_write"}, 200, True),
     "1.3-cli-engine": ({"no_unknown_flag_silent"}, None, False),
-    "1.4-reference-final": ({"rebuild_identical", "drift_detected"}, 500, False),
+    "1.4-reference-final": ({"rebuild_identical", "drift_detected"}, 500, True),
     "1.5-manifest": ({"schema_stable", "hash_matches"}, None, False),
 }
 
@@ -103,6 +103,13 @@ def test_five_contracts_are_declared_with_required_metadata() -> None:
         assert contract.error_codes
         assert len(contract.cases) == 7
         assert _has_error_case(contract)
+
+
+def test_reference_contract_has_real_cases() -> None:
+    contract = reference_contract.CONTRACT
+
+    assert contract.implemented is True
+    assert run_cases(contract) == []
 
 
 def test_contract_checker_accepts_repository_contracts() -> None:
