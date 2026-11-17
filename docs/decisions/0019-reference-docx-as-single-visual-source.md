@@ -1,6 +1,11 @@
 # ADR 0019: `reference.docx` sebagai Satu-Satunya Sumber Tampilan
 
-- Status: diterima
+> **Superseded oleh [ADR 0024](0024-clean-room-docx-engine.md).**
+> `reference.docx` tidak lagi diedit langsung; sumbernya
+> `tools/reference/build.py`, dan edit langsung di Word menggagalkan gate
+> `reference-check`.
+
+- Status: superseded oleh ADR 0024
 - Tanggal: 2026-11-16
 - Pemilik: DOCX owner
 - Rujukan: [ADR 0015](0015-native-heading-numbering.md),

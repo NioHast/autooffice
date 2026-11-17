@@ -8,8 +8,20 @@ Pemilik kontrak: integration owner.
 
 Kontrak ini membekukan satu permukaan perintah `autooffice`: nama perintah,
 matriks target, penamaan output, exit code, dan aturan error. Permukaan di
-bawah ini adalah permukaan final v1. Tidak ada permukaan kedua, alias, shim,
-atau entry point baru.
+bawah ini adalah permukaan final v1. Tidak ada permukaan kedua, alias, atau
+shim. [ADR 0024](../decisions/0024-clean-room-docx-engine.md) menambahkan
+satu entry point filter yang dipanggil Pandoc, bukan subperintah pengguna.
+
+## Daftar Isi
+
+- [Invarian](#invarian)
+- [Matriks target](#matriks-target)
+- [Flag](#flag)
+- [Penamaan output](#penamaan-output)
+- [Dry-run dan penulisan](#dry-run-dan-penulisan)
+- [Exit code](#exit-code)
+- [Contoh](#contoh)
+- [Pemetaan acceptance](#pemetaan-acceptance)
 
 ## Invarian
 
@@ -23,9 +35,15 @@ autooffice --version
 autooffice --help
 ```
 
+   Entry point filter yang dipanggil Pandoc, bukan subperintah pengguna:
+
+```text
+autooffice-pandoc-filter
+```
+
 2. Permukaan final v1 tidak punya perintah, alias, shim, atau entry point
-   selain yang di atas. Nama package dan entry point lama tidak dipertahankan.
-   `--help` hanya menampilkan perintah yang didukung.
+   selain daftar di atas. Nama package dan entry point lama tidak
+   dipertahankan. `--help` hanya menampilkan perintah yang didukung.
 3. `--target` wajib untuk `build`. Target dipisah koma, spasi setelah koma
    boleh, duplikat dihapus, dan urutan kanonik dipertahankan.
 4. Tidak ada target `pdf` atau `all`. Target hanya `docx` untuk `.md` serta
@@ -55,10 +73,12 @@ eksplisit mencakup arsip, ADR, fixture golden, dan guard negatif.
 | Flag | Berlaku | Aturan |
 | --- | --- | --- |
 | `--out DIR` | semua | Direktori output, dibuat bila belum ada; tidak boleh menunjuk file. |
+| `--engine ENGINE` | `.md` | `next` memilih engine clean room `docx_next`. Tanpa flag, engine lama dipakai selama transisi; setelah cutover `next` menjadi satu-satunya engine. |
 | `--theme NAME` | `.yaml` | `indigo` atau `hitam`; menimpa `theme.name`; error untuk `.md`. |
-| `--terms` | `.md` | Menulis daftar istilah baru seperti pipeline DOCX baseline; error untuk `.yaml`. |
+| `--terms` | `.md` | Glosarium `glossary: terms.txt` dan style `ForeignTerm`; tanpa marker dan tanpa `istilah-baru.txt`; error untuk `.yaml`. |
 | `--dry-run` | semua | Validasi penuh dan cetak rencana; tidak menulis output, state, atau remote. |
-| `--keep-intermediate` | semua | Menyimpan intermediate di lokasi yang didokumentasikan. |
+| `--keep` | `.md` | Mempertahankan intermediate engine baru di lokasi yang didokumentasikan; dipakai bersama `--engine next`. |
+| `--keep-intermediate` | semua | **Transisi:** nama intermediate engine lama; dipertahankan sampai cutover, lalu dihapus. |
 | `--sync MODE` | `.yaml` + `slides` | `push` (default), `pull`, `diff`, `apply`. |
 
 `--sync` hanya valid bila target berisi `slides`. `pull`, `diff`, dan `apply`
@@ -66,15 +86,22 @@ memerlukan state dengan `presentation_id`.
 
 ## Penamaan output
 
-Input `.md` mengikuti perilaku baseline DOCX:
+Input `.md` dengan engine next:
 
 - `<report_name>.docx` dari front matter.
-- Manifest `.laporan/manifest.json`.
-- Istilah `.laporan/istilah-baru.txt`.
-- Intermediate `.laporan-build/`.
+- Manifest `out/build.json` di direktori output; `--out DIR` menggantinya
+  menjadi `<DIR>/build.json`.
+- Intermediate dipertahankan dengan `--keep`; tanpa flag workspace dibersihkan.
+- Tidak ada `.laporan/manifest.json`, `.laporan/istilah-baru.txt`, atau
+  bookmark `pNNNN`.
 - `examples/<name>/document.md` default ke `examples/<name>/out/`.
-- `--out DIR` hanya menimpa direktori output final. Manifest, istilah, dan
-  intermediate `.laporan-build/` tetap berada di samping dokumen sumber.
+- `--out DIR` hanya menimpa direktori output final, termasuk lokasi manifest.
+  Workspace source dan intermediate tetap berada di samping dokumen sumber.
+
+Input `.md` dengan engine lama selama transisi tetap menulis
+`.laporan/manifest.json`, `.laporan/istilah-baru.txt`, dan `.laporan-build/` di
+samping dokumen sumber. Artefak itu dihapus saat cutover dan bukan bagian
+kontrak engine baru.
 
 Input `.yaml`:
 
@@ -120,12 +147,14 @@ debug eksplisit dan tidak ada fallback diam-diam.
 ```bash
 autooffice build examples/demo-deck/deck.yaml --target pptx --out out
 autooffice build examples/demo-deck/deck.yaml --target slides --sync diff
+autooffice build examples/thesis-single/document.md --target docx --engine next --keep
 autooffice check examples/thesis-single/document.md
 ```
 
 Perintah pertama menulis `out/deck.pptx` tanpa memanggil Google. Perintah
 kedua hanya membaca remote dan menulis laporan diff di
-`.autooffice/review/`.
+`.autooffice/review/`. Perintah ketiga memakai engine clean room, menulis
+`out/build.json`, dan mempertahankan intermediate.
 
 ## Pemetaan acceptance
 
@@ -134,9 +163,10 @@ Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tes
 | Invarian | Bukti |
 | --- | --- |
 | Permukaan final v1 | `autooffice --help`; `tests/cli/test_cli.py`; `tests/cli/test_targets.py`. |
+| Entry point filter | `autooffice-pandoc-filter`; kontrak filter dan test Wave 1. |
 | Pemeriksaan teknologi legacy dan fitur dihapus | `tools/quality/check_no_legacy.py`; `tools/quality/check_removed_features.py`; langkah gate `no-legacy` dan `removed-features`. |
 | Matriks target dan normalisasi | `tests/cli/test_targets.py`; acceptance bagian 18.8. |
-| Penamaan output dan `--out` | `tests/cli/test_outputs.py`; golden output. |
+| Flag, penamaan output, dan `--out` | `tests/cli/test_outputs.py`; golden output; manifest `out/build.json` diuji Wave 1. |
 | Exit code dan error | `tests/cli/test_cli.py`; `tests/cli/test_build_markdown.py`; contract test pesan error. |
 | Dry-run tanpa efek samping | `tests/cli/test_build_deck.py`; fake Google. |
 
