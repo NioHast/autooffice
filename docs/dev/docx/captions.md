@@ -13,9 +13,10 @@ di [contracts/docx.md](../../contracts/docx.md).
   `: Judul tabel` di bawah tabel header-only diterima dan dikaitkan ke tabel
   itu, bukan ke tabel berikutnya. Satu tabel mengklaim paling banyak satu
   caption (atas dulu, lalu bawah); tabel ber-marker tidak mengklaim caption.
-- Baris caption diawali `: ` dan tidak mengandung `|`. Baris ber-`|` tetap
-  dianggap isi tabel, sehingga caption dengan pipa tidak dikenali dan tabel
-  dianggap tanpa caption.
+- Baris caption diawali `: ` dan boleh mengandung `|`. Baris `: x | 1` yang
+  menempel langsung pada tabel adalah baris data; caption bawah yang mengandung
+  `|` harus dipisahkan baris kosong dari tabel. Caption atas berdiri sebagai
+  paragraf sebelum tabel.
 - Front matter sebelum Heading 1 bab body pertama tidak diberi caption dan
   tidak divalidasi caption. Tanpa Heading 1 body, seluruh dokumen diperlakukan
   sebagai body.

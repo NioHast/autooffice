@@ -36,11 +36,12 @@ belum diklaim dipilih lebih dulu, lalu caption bawah yang belum diklaim. Tabel
 ber-marker tidak mengklaim caption apa pun, sehingga caption yang tidak
 terpakai tetap tersedia untuk tabel berikutnya.
 
-Caption tabel adalah baris yang diawali `: ` dan tidak mengandung `|`. Baris
-yang mengandung `|` tetap dianggap isi tabel (termasuk baris data tanpa pipa
-pembuka), sehingga caption dengan pipa tidak dikenali dan tabel dianggap tanpa
-caption. Aturan ini berlaku untuk caption atas maupun bawah. Tabel di dalam
-code fence bukan tabel dan tidak menghasilkan issue.
+Caption tabel adalah baris yang diawali `: ` dan boleh mengandung `|`. Posisi
+menentukan jenis baris: baris `: x | 1` yang menempel langsung pada tabel
+adalah baris data, sedangkan baris `: Judul | Data` yang dipisahkan baris
+kosong dari tabel adalah caption bawah. Caption atas berdiri sebagai paragraf
+sebelum tabel. Tabel di dalam code fence bukan tabel dan tidak menghasilkan
+issue.
 
 Stage `validate` dan `captions` sama-sama melewati gambar di dalam sel tabel:
 alt text tidak diwajibkan di sel karena caption tabel menjadi konteksnya.

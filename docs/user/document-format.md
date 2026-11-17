@@ -237,9 +237,11 @@ Aturan penting:
 ## Caption tabel
 
 Setiap tabel data wajib memiliki caption berupa baris `: Judul tabel` sebelum
-atau sesudah tabel. Pipeline memindahkan caption tabel ke atas tabel.
-Pengecualian: tabel transparan dan tabel tanpa caption memakai marker pada
-bagian berikut.
+atau sesudah tabel. Pipeline memindahkan caption tabel ke atas tabel. Caption
+boleh mengandung `|`; baris `: x | 1` yang menempel langsung pada tabel
+dianggap baris data, sehingga caption bawah yang mengandung `|` harus
+dipisahkan baris kosong dari tabel. Pengecualian: tabel transparan dan tabel
+tanpa caption memakai marker pada bagian berikut.
 
 ```markdown
 : Peran berkas dalam struktur assignment

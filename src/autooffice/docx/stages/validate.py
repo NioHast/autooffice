@@ -102,14 +102,15 @@ def _has_skip_marker_before(masked: Sequence[str], header_index: int) -> bool:
 
 
 def _is_caption_line(line: str) -> bool:
-    """True bila baris adalah caption tabel: diawali ``: `` tanpa ``|``.
+    """True bila baris adalah caption tabel: diawali ``: ``.
 
-    Tabel GFM boleh ditulis tanpa pipa pembuka dan baris data boleh diawali
-    ``:``. Baris yang mengandung ``|`` karena itu selalu dianggap isi tabel,
-    bukan caption; aturan ini berlaku untuk caption atas maupun bawah.
+    Caption boleh mengandung ``|``. Posisi yang membedakan caption dari baris
+    data: baris ``: x | 1`` yang menempel langsung pada tabel adalah baris
+    data, sedangkan baris ``: Judul | Data`` yang dipisahkan baris kosong dari
+    tabel adalah caption bawah.
     """
 
-    return CAPTION_LINE_RE.match(line) is not None and "|" not in line
+    return CAPTION_LINE_RE.match(line) is not None
 
 
 def _table_end(masked: Sequence[str], delimiter_index: int) -> int:
@@ -117,8 +118,8 @@ def _table_end(masked: Sequence[str], delimiter_index: int) -> int:
 
     Tabel header-only, yaitu header dan delimiter tanpa baris data, tetap
     berakhir tepat setelah delimiter sehingga caption di bawahnya dapat
-    dikaitkan. Baris kosong atau baris tanpa pemisah sel (termasuk baris
-    caption) mengakhiri tabel.
+    dikaitkan. Baris kosong atau baris tanpa pemisah sel mengakhiri tabel;
+    baris ``: x | 1`` yang menempel langsung tetap dihitung sebagai data.
     """
 
     index = delimiter_index + 1

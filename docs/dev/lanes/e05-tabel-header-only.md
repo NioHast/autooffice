@@ -18,8 +18,9 @@ normal.
   matter dipotong.
 - Tabel GFM header-only: satu baris header, satu baris delimiter, tanpa baris
   data, dengan caption bawah `: Judul tabel`.
-- Baris caption diawali `: ` dan tidak mengandung `|`; baris yang mengandung
-  `|` tetap dianggap isi tabel.
+- Caption diawali `: ` dan boleh mengandung `|`. Baris `: x | 1` yang
+  menempel langsung pada tabel adalah baris data; caption bawah yang mengandung
+  `|` dipisahkan baris kosong dari tabel.
 - Tabel normal pembanding dengan header dan minimal satu baris data.
 - Tabel di dalam code fence bukan tabel dan tetap diabaikan.
 
@@ -41,8 +42,10 @@ normal.
   diklaim dipilih lebih dulu, lalu caption bawah yang belum diklaim.
 - Tabel ber-marker `tabel-transparan`/`tabel-tanpa-caption` tidak mengklaim
   caption; caption yang tidak terpakai tetap tersedia untuk tabel berikutnya.
-- Caption atas dan bawah mengikuti aturan yang sama: baris diawali `: ` dan
-  tidak mengandung `|`.
+- Caption atas berdiri sebagai paragraf sebelum tabel dan boleh mengandung
+  `|`.
+- Caption bawah boleh mengandung `|` bila dipisahkan baris kosong dari tabel;
+  baris `: x | 1` yang menempel langsung adalah baris data, bukan caption.
 - Tabel normal dengan caption atas atau bawah tetap diterima seperti sebelumnya.
 - Dua tabel berurutan tidak berbagi caption.
 - Caption di dalam sel tabel bukan caption tabel.
@@ -65,6 +68,9 @@ normal.
 | Dua tabel berurutan dengan caption bawah masing-masing | Diterima, dua tabel, dua caption, caption tidak tertukar |
 | Dua tabel berurutan dengan caption atas masing-masing | Diterima, nol issue; caption atas tidak diklaim tabel sebelumnya |
 | Marker `tabel-transparan`/`tabel-tanpa-caption` lalu tabel ber-caption | Tabel ber-marker tidak mengklaim caption; caption tersedia untuk tabel berikutnya dan diterima |
+| Caption atas mengandung karakter pipa | Diterima; karakter pipa bukan larangan caption |
+| Caption bawah mengandung karakter pipa setelah baris kosong | Diterima, nol issue |
+| Baris data berawalan `:` yang menempel langsung pada tabel | Dianggap baris data, bukan caption; tabel tanpa caption tetap gagal |
 | Caption di dalam sel tabel | Gagal validasi; caption sel bukan caption tabel |
 | Tabel header-only di dalam code fence | Diabaikan; bukan tabel dan tidak menghasilkan issue |
 

@@ -167,24 +167,32 @@ def test_three_tables_with_mixed_captions_accepted():
     assert check_text(text) == []
 
 
-def test_caption_above_with_pipe_rejected():
-    text = "# BAB I\n\n: Tabel | Data\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+def test_caption_above_with_pipe_accepted():
+    text = "# BAB I\n\n: Tabel 4.1 Data | Sumber\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
 
-    issues = check_text(text)
-
-    assert len(issues) == 1
-    assert issues[0].kind == "tabel"
-    assert issues[0].line == 5
+    assert check_text(text) == []
 
 
-def test_caption_below_with_pipe_rejected():
-    text = "# BAB I\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n: Tabel | Data\n"
+def test_caption_below_with_pipe_after_blank_accepted():
+    text = "# BAB I\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n: Tabel | Data\n"
+
+    assert check_text(text) == []
+
+
+def test_attached_colon_pipe_line_is_data_not_caption():
+    text = "# BAB I\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n: x | 1\n"
 
     issues = check_text(text)
 
     assert len(issues) == 1
     assert issues[0].kind == "tabel"
     assert issues[0].line == 3
+
+
+def test_header_only_table_with_caption_below_with_pipe_accepted():
+    text = "# BAB I\n\n| A | B |\n| --- | --- |\n\n: Data | Sumber\n"
+
+    assert check_text(text) == []
 
 
 @pytest.mark.parametrize(
