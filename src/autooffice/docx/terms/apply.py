@@ -17,6 +17,7 @@ from ..package import DOCUMENT_PART
 from ..package.names import W_RPR, W_RSTYLE, W_T, W_VAL, W
 from ..package.runs import build_run, copy_rpr
 from ..package.styles import StyleError, ensure_character_style
+from ..package.xml import is_on, qn
 from .glossary import Glossary, TermsError
 from .model import (
     FOREIGN_TERM_STYLE,
@@ -29,7 +30,7 @@ from .model import (
     iter_ignored_markers,
     iter_markers,
     marker_review_text,
-    match_terms,
+    match_prose_terms,
     styled_spans,
     unique_terms,
     write_review_file,
@@ -37,24 +38,71 @@ from .model import (
 
 W_I = W + "i"
 W_LANG = W + "lang"
+W_STYLE = qn("w:style")
+W_STYLE_ID = qn("w:styleId")
+W_HIGHLIGHT = qn("w:highlight")
 
 
-def ensure_styles(package: object) -> bool:
+def _style_ready(
+    package: object,
+    style_id: str,
+    *,
+    italic: bool = False,
+    lang: str | None = None,
+    highlight: str | None = None,
+) -> bool:
+    """True bila style ada dan properti inti istilah sudah benar."""
+
+    root = package.xml("word/styles.xml")  # type: ignore[attr-defined]
+    for style in root.findall(W_STYLE):
+        if style.get(W_STYLE_ID) != style_id:
+            continue
+        rpr = style.find(W_RPR)
+        if rpr is None:
+            return False
+        if italic and not is_on(rpr.find(W_I)):
+            return False
+        if lang is not None:
+            language = rpr.find(W_LANG)
+            if language is None or language.get(W_VAL) != lang:
+                return False
+        if highlight is not None:
+            marker = rpr.find(W_HIGHLIGHT)
+            if marker is None or marker.get(W_VAL) != highlight:
+                return False
+        return True
+    return False
+
+
+def ensure_styles(package: object, *, include_review: bool = True) -> bool:
     """Pastikan IstilahAsing/IstilahReview ada dan invariant-nya benar."""
 
+    foreign_ready = _style_ready(package, FOREIGN_TERM_STYLE, italic=True, lang="en-US")
+    review_ready = not include_review or _style_ready(
+        package,
+        REVIEW_TERM_STYLE,
+        highlight="yellow",
+    )
+    if foreign_ready and review_ready:
+        return False
+
     try:
-        added_foreign_term_style = ensure_character_style(
-            package,
-            FOREIGN_TERM_STYLE,
-            "Istilah Asing",
-            rpr_xml='<w:i/><w:lang w:val="en-US"/>',
-        )
-        added_review = ensure_character_style(
-            package,
-            REVIEW_TERM_STYLE,
-            "Istilah Review",
-            rpr_xml='<w:highlight w:val="yellow"/>',
-        )
+        added_foreign_term_style = False
+        if not foreign_ready:
+            added_foreign_term_style = ensure_character_style(
+                package,
+                FOREIGN_TERM_STYLE,
+                "Istilah Asing",
+                rpr_xml='<w:i/><w:lang w:val="en-US"/>',
+            )
+        added_review = False
+        if include_review and not review_ready:
+            added_review = ensure_character_style(
+                package,
+                REVIEW_TERM_STYLE,
+                "Istilah Review",
+                rpr_xml='<w:highlight w:val="yellow"/>',
+            )
     except StyleError as exc:
         raise TermsError(
             exc.message,
@@ -232,6 +280,7 @@ class TermsReport:
     reviews: tuple[str, ...] = ()
     review_path: Path | None = None
     changed: bool = False
+    skipped_non_body: int = 0
 
 
 def apply_terms(
@@ -240,22 +289,27 @@ def apply_terms(
     *,
     review_path: Path | None = None,
     detect_styles: Sequence[str] | None = None,
+    handle_markers: bool = True,
+    always_ensure_styles: bool = True,
 ) -> TermsReport:
     """Terapkan ``IstilahAsing``/``IstilahReview`` ke package target.
 
-    Paragraf bergaya blok kode dan run bergaya karakter kode dilewati; teks
-    contoh di dalam kode tidak diubah, tidak di-review, dan tidak dihapus
-    penandanya.
+    Heading, caption, sampul, TOC, sel tabel, paragraf kode, run kode, URL,
+    sitasi dalam kurung, singkatan dalam kurung, dan penanda ``{{?…?}}`` tidak
+    diubah. ``handle_markers=False`` mempertahankan penanda apa adanya dan
+    tidak menulis daftar review; ``always_ensure_styles=False`` menambahkan
+    style hanya bila ada istilah yang benar-benar diterapkan.
     """
 
-    styles_changed = ensure_styles(package)
+    styles_changed = ensure_styles(package) if always_ensure_styles else False
     review_terms: list[str] = []
     warnings: list[str] = []
     applied = 0
     skipped_bibliography = 0
+    skipped_non_body = 0
     document_changed = False
 
-    for number, (paragraph, relations, skipped, code) in enumerate(
+    for number, (paragraph, relations, skipped, code, non_body) in enumerate(
         _iter_all_paragraphs(package, detect_styles=detect_styles),
         start=1,
     ):
@@ -264,26 +318,30 @@ def apply_terms(
             continue
         if code:
             continue
+        if non_body:
+            skipped_non_body += 1
+            continue
         model = build_paragraph_model(paragraph, relations, detect_styles=detect_styles)
         if not model.text and not model.ignored_texts:
             continue
 
-        review_terms.extend(styled_spans(model, REVIEW_TERM_STYLE))
-
-        for marker in iter_ignored_markers(model):
-            review_terms.append(marker.content)
-            warnings.append(
-                f"Paragraf {number}: penanda {marker.raw} berada di "
-                "field/hyperlink eksternal dan tidak diubah."
-            )
-
         delete_ranges: list[tuple[int, int]] = []
         review_ranges: list[tuple[int, int]] = []
-        for marker in iter_markers(model.text):
-            delete_ranges.append((marker.start, marker.content_start))
-            delete_ranges.append((marker.content_end, marker.end))
-            review_ranges.append((marker.content_start, marker.content_end))
-            review_terms.append(marker_review_text(model, marker))
+        if handle_markers:
+            review_terms.extend(styled_spans(model, REVIEW_TERM_STYLE))
+
+            for marker in iter_ignored_markers(model):
+                review_terms.append(marker.content)
+                warnings.append(
+                    f"Paragraf {number}: penanda {marker.raw} berada di "
+                    "field/hyperlink eksternal dan tidak diubah."
+                )
+
+            for marker in iter_markers(model.text):
+                delete_ranges.append((marker.start, marker.content_start))
+                delete_ranges.append((marker.content_end, marker.end))
+                review_ranges.append((marker.content_start, marker.content_end))
+                review_terms.append(marker_review_text(model, marker))
 
         actions = [DEFAULT_ACTION] * len(model.text)
 
@@ -295,7 +353,7 @@ def apply_terms(
             for position in range(start, end):
                 actions[position] = CharAction(delete=True)
 
-        for match in match_terms(model.text, glossary):
+        for match in match_prose_terms(model.text, glossary):
             if not match.entry.italic:
                 continue
             if any(
@@ -317,6 +375,9 @@ def apply_terms(
         if transform_runs(model, actions):
             document_changed = True
 
+    if not always_ensure_styles and (applied or review_terms):
+        styles_changed = ensure_styles(package, include_review=bool(review_terms))
+
     if document_changed:
         root = package.xml(DOCUMENT_PART)  # type: ignore[attr-defined]
         package.set_xml(DOCUMENT_PART, root)  # type: ignore[attr-defined]
@@ -333,6 +394,7 @@ def apply_terms(
         reviews=reviews,
         review_path=written,
         changed=bool(styles_changed or document_changed),
+        skipped_non_body=skipped_non_body,
     )
 
 

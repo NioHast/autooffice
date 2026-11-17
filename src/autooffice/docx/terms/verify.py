@@ -26,7 +26,7 @@ from .model import (
     direct_style_id,
     iter_ignored_markers,
     iter_markers,
-    match_terms,
+    match_prose_terms,
     styled_spans,
 )
 
@@ -83,11 +83,11 @@ def verify_terms(
     known_terms = {entry.term.casefold() for entry in glossary.entries.values()}
     language_failures: set[int] = set()
 
-    for number, (paragraph, relations, skipped, code) in enumerate(
+    for number, (paragraph, relations, skipped, code, non_body) in enumerate(
         _iter_all_paragraphs(package, detect_styles=detect_styles),
         start=1,
     ):
-        if skipped or code:
+        if skipped or code or non_body:
             continue
         model = build_paragraph_model(paragraph, relations, detect_styles=detect_styles)
         if not model.text and not model.ignored_texts:
@@ -115,7 +115,7 @@ def verify_terms(
                 "field/hyperlink eksternal dan tidak diubah."
             )
 
-        for match in match_terms(model.text, glossary):
+        for match in match_prose_terms(model.text, glossary):
             if not match.entry.italic:
                 continue
             chars = model.chars[match.start : match.end]

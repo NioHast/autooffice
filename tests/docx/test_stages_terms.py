@@ -2,6 +2,7 @@
 
 import dataclasses
 import shutil
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -44,6 +45,21 @@ from tests._helpers.pandoc import pandoc_available
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 R_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 MINIMAL_FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "docx" / "minimal"
+PROPOSAL_EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "proposal-single"
+
+
+def write_format_terms(directory: Path, terms: list[str]) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    lines = ["terms:"]
+    lines.extend(f"  - {term}" for term in terms)
+    path = directory / "terms.yaml"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    return path
+
+
+def docx_parts(path: Path) -> dict[str, bytes]:
+    with zipfile.ZipFile(path) as archive:
+        return {name: archive.read(name) for name in archive.namelist()}
 
 
 def write_glossary(
@@ -673,6 +689,116 @@ def test_stage_terms_off_does_not_write_review(tmp_path: Path) -> None:
     assert not (tmp_path / ".laporan").exists()
 
 
+def test_stage_terms_default_on_applies_format_terms(tmp_path: Path) -> None:
+    format_dir = tmp_path / "format"
+    write_format_terms(format_dir, ["survival analysis", "machine learning"])
+    package = DocumentPackage.load(
+        make_docx(tmp_path, ["Sistem memakai Survival Analysis dan machine learning."])
+    )
+    ctx = context(
+        tmp_path,
+        package,
+        terms=False,
+        format_value=SimpleNamespace(path=format_dir),
+    )
+
+    stage = TermsStage()
+    result = stage.run(ctx)
+
+    assert stage.enabled(ctx) is True
+    assert result.status == "ok"
+    assert result.changed is True
+    assert result.metrics["applied"] == 2
+    assert result.metrics["mode"] == "format"
+    assert style_spans(package, "IstilahAsing") == ["Survival Analysis", "machine learning"]
+    assert (
+        verify_terms(
+            package,
+            load_glossary(
+                write_glossary(
+                    tmp_path,
+                    [("survival analysis", "yes"), ("machine learning", "yes")],
+                    filename="combined.tsv",
+                )
+            ),
+        ).violations
+        == ()
+    )
+    assert not (tmp_path / ".laporan").exists()
+
+
+def test_stage_terms_default_skips_without_format_file(tmp_path: Path) -> None:
+    format_dir = tmp_path / "format"
+    format_dir.mkdir()
+    package = DocumentPackage.load(make_docx(tmp_path, ["machine learning"]))
+    before = package.part("word/document.xml")
+    ctx = context(
+        tmp_path,
+        package,
+        terms=False,
+        format_value=SimpleNamespace(path=format_dir),
+    )
+
+    stage = TermsStage()
+
+    assert stage.enabled(ctx) is False
+    result = stage.run(ctx)
+    assert result.status == "skipped"
+    assert result.changed is False
+    assert package.part("word/document.xml") == before
+
+
+def test_stage_terms_default_keeps_markers_and_unmatched_text(tmp_path: Path) -> None:
+    format_dir = tmp_path / "format"
+    write_format_terms(format_dir, ["machine learning"])
+    package = DocumentPackage.load(make_docx(tmp_path, ["Gunakan {{?machine learning?}}."]))
+    before = package.part("word/document.xml")
+    ctx = context(
+        tmp_path,
+        package,
+        terms=False,
+        format_value=SimpleNamespace(path=format_dir),
+    )
+
+    result = TermsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["applied"] == 0
+    assert result.changed is False
+    assert package.part("word/document.xml") == before
+    assert style_spans(package, "IstilahAsing") == []
+    text = paragraph_text(next(iter_paragraphs(package.xml("word/document.xml"))))
+    assert text == "Gunakan {{?machine learning?}}."
+
+
+def test_stage_terms_opt_in_merges_format_terms(tmp_path: Path) -> None:
+    format_dir = tmp_path / "format"
+    write_format_terms(format_dir, ["survival analysis"])
+    glossary_path = write_glossary(tmp_path, [("machine learning", "yes")])
+    package = DocumentPackage.load(make_docx(tmp_path, ["survival analysis dan machine learning."]))
+    ctx = context(
+        tmp_path,
+        package,
+        terms=True,
+        glossary=glossary_path,
+        format_value=SimpleNamespace(path=format_dir),
+    )
+
+    result = TermsStage().run(ctx)
+
+    assert result.status == "ok"
+    assert result.metrics["applied"] == 2
+    assert result.metrics["mode"] == "glossary"
+    assert style_spans(package, "IstilahAsing") == ["survival analysis", "machine learning"]
+    combined = write_glossary(
+        tmp_path,
+        [("machine learning", "yes"), ("survival analysis", "yes")],
+        filename="combined.tsv",
+    )
+    assert verify_terms(package, load_glossary(combined)).violations == ()
+    assert review_path_for(tmp_path / "document.md").is_file()
+
+
 def test_stage_terms_on_override_user_wins(tmp_path: Path) -> None:
     glossary_path = write_glossary(tmp_path, [("data", "yes")])
     package = DocumentPackage.load(make_docx(tmp_path, ["data dan data lain"]))
@@ -826,6 +952,72 @@ def test_stage_terms_marker_with_inline_code_end_to_end(
             for text, style in texts
             if text == inline_text
         )
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not pandoc_available(),
+    reason="Pandoc diperlukan untuk build end-to-end",
+)
+def test_build_example_defaults_to_format_terms(tmp_path: Path) -> None:
+    project = tmp_path / "proposal"
+    shutil.copytree(PROPOSAL_EXAMPLE, project)
+    document = project / "document.md"
+
+    result = build_docx(document, out=tmp_path / "out")
+
+    assert result.terms is None
+    package = DocumentPackage.load(result.docx)
+    spans = style_spans(package, "IstilahAsing")
+    assert spans
+    assert any("pipeline" in span.casefold() for span in spans)
+    texts = [
+        paragraph_text(paragraph) for paragraph in iter_paragraphs(package.xml("word/document.xml"))
+    ]
+    assert any("pipeline" in text.casefold() for text in texts)
+    assert not (project / ".laporan" / "istilah-baru.txt").exists()
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not pandoc_available(),
+    reason="Pandoc diperlukan untuk build end-to-end",
+)
+def test_build_example_hash_changes_only_for_term_formatting_and_styles(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = tmp_path / "proposal"
+    shutil.copytree(PROPOSAL_EXAMPLE, project)
+    document = project / "document.md"
+
+    with monkeypatch.context() as patch:
+        patch.setattr(terms_stage, "find_format_terms", lambda format_value: None)
+        plain = build_docx(document, out=tmp_path / "plain")
+
+    styled = build_docx(document, out=tmp_path / "styled")
+
+    assert plain.docx.read_bytes() != styled.docx.read_bytes()
+    plain_parts = docx_parts(plain.docx)
+    styled_parts = docx_parts(styled.docx)
+    assert plain_parts.keys() == styled_parts.keys()
+    changed = {name for name in plain_parts if plain_parts[name] != styled_parts[name]}
+    assert changed
+    assert changed <= {"word/document.xml", "word/styles.xml"}
+
+    plain_package = DocumentPackage.load(plain.docx)
+    styled_package = DocumentPackage.load(styled.docx)
+    plain_texts = [
+        paragraph_text(paragraph)
+        for paragraph in iter_paragraphs(plain_package.xml("word/document.xml"))
+    ]
+    styled_texts = [
+        paragraph_text(paragraph)
+        for paragraph in iter_paragraphs(styled_package.xml("word/document.xml"))
+    ]
+    assert styled_texts == plain_texts
+    assert style_spans(plain_package, "IstilahAsing") == []
+    assert style_spans(styled_package, "IstilahAsing")
 
 
 def test_stage_terms_gate_verify_fails(tmp_path: Path, monkeypatch) -> None:

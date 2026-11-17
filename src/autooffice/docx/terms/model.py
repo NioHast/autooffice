@@ -22,6 +22,8 @@ from ..package.names import (
     STYLE_BIBLIOGRAPHY,
     STYLE_FOREIGN_TERM,
     STYLE_REVIEW_TERM,
+    STYLE_TOC_HEADING,
+    W_BODY,
     W_BR,
     W_CR,
     W_HYPERLINK,
@@ -32,6 +34,7 @@ from ..package.names import (
     W_RSTYLE,
     W_T,
     W_TAB,
+    W_TC,
     W_VAL,
     W,
 )
@@ -45,6 +48,18 @@ W_LANG = W + "lang"
 W_STYLE = W + "style"
 W_STYLE_ID = W + "styleId"
 W_SOFT_HYPHEN = qn("w:softHyphen")
+
+_PROTECTED_URL_RE = re.compile(
+    r"(?i)\b(?:https?://|ftp://|mailto:|www\.)[^\s<>\"']+"
+    r"|\bdoi:\s*10\.\d{4,9}/\S+"
+    r"|\b10\.\d{4,9}/\S+"
+    r"|[\w.+-]+@[\w-]+(?:\.[\w-]+)+"
+)
+_YEAR_RE = re.compile(r"(?<!\d)(?:1[89]\d{2}|20\d{2})[a-z]?(?!\d)", re.IGNORECASE)
+_CITATION_WORD_RE = re.compile(r"(?i)\b(?:et\s+al|dkk|ibid|op\.?\s*cit|n\.d)\.?")
+_BRACKET_CITATION_RE = re.compile(r"\[\s*\d+(?:\s*[,;\u2013-]\s*\d+)*\s*\]")
+_MARKER_SPAN_RE = re.compile(r"\{\{\?[^\n]*?\?\}\}")
+_WORD_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 
 FOREIGN_TERM_STYLE = STYLE_FOREIGN_TERM
 REVIEW_TERM_STYLE = STYLE_REVIEW_TERM
@@ -93,6 +108,67 @@ def match_terms(text: str, glossary: Glossary) -> tuple[TermMatch, ...]:
 
     selected.sort(key=lambda item: item.start)
     return tuple(selected)
+
+
+def _is_uppercase_abbreviation(content: str) -> bool:
+    tokens = _WORD_TOKEN_RE.findall(content)
+    return bool(tokens) and all(token.isupper() for token in tokens)
+
+
+def _is_protected_parenthetical(content: str) -> bool:
+    stripped = content.strip()
+    if not stripped:
+        return False
+    if _YEAR_RE.search(stripped):
+        return True
+    if _CITATION_WORD_RE.search(stripped):
+        return True
+    if _PROTECTED_URL_RE.search(stripped):
+        return True
+    return _is_uppercase_abbreviation(stripped)
+
+
+def _parenthetical_spans(text: str) -> list[tuple[int, int]]:
+    stack: list[int] = []
+    spans: list[tuple[int, int]] = []
+    for index, character in enumerate(text):
+        if character == "(":
+            stack.append(index)
+        elif character == ")" and stack:
+            start = stack.pop()
+            if _is_protected_parenthetical(text[start + 1 : index]):
+                spans.append((start, index + 1))
+    return spans
+
+
+def protected_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Rentang teks yang tidak boleh diberi style istilah.
+
+    Rentang mencakup URL, surel, sitasi dalam kurung, sitasi numerik dalam
+    kurung siku, singkatan dalam kurung, dan penanda ``{{?…?}}``.
+    """
+
+    spans: list[tuple[int, int]] = []
+    spans.extend((match.start(), match.end()) for match in _PROTECTED_URL_RE.finditer(text))
+    spans.extend((match.start(), match.end()) for match in _BRACKET_CITATION_RE.finditer(text))
+    spans.extend((match.start(), match.end()) for match in _MARKER_SPAN_RE.finditer(text))
+    spans.extend(_parenthetical_spans(text))
+    return tuple(spans)
+
+
+def _overlaps(first: tuple[int, int], second: tuple[int, int]) -> bool:
+    return first[0] < second[1] and second[0] < first[1]
+
+
+def match_prose_terms(text: str, glossary: Glossary) -> tuple[TermMatch, ...]:
+    """Match istilah yang berada di luar rentang terlindungi."""
+
+    protected = protected_spans(text)
+    return tuple(
+        match
+        for match in match_terms(text, glossary)
+        if not any(_overlaps((match.start, match.end), span) for span in protected)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -427,12 +503,38 @@ def iter_ignored_markers(model: ParagraphModel) -> Iterator[Marker]:
         yield from iter_markers(ignored_text)
 
 
+def _is_table_cell(paragraph: etree._Element) -> bool:
+    parent = paragraph.getparent()
+    while parent is not None:
+        if parent.tag == W_TC:
+            return True
+        if parent.tag == W_BODY:
+            return False
+        parent = parent.getparent()
+    return False
+
+
+def _is_non_body_paragraph(paragraph: etree._Element, style_id: str | None) -> bool:
+    """True untuk heading, caption, sampul, TOC, dan isi sel tabel."""
+
+    if names.is_heading_style(style_id):
+        return True
+    if names.is_caption_style(style_id):
+        return True
+    if names.is_cover_style(style_id):
+        return True
+    normalized = names.normalize_style_id(style_id)
+    if normalized == names.normalize_style_id(STYLE_TOC_HEADING) or normalized.startswith("toc"):
+        return True
+    return _is_table_cell(paragraph)
+
+
 def _iter_all_paragraphs(
     package: object,
     *,
     detect_styles: Sequence[str] | None = None,
-) -> Iterator[tuple[etree._Element, dict[str, object], bool, bool]]:
-    """Iterasi semua paragraf body beserta status bibliography dan kode.
+) -> Iterator[tuple[etree._Element, dict[str, object], bool, bool, bool]]:
+    """Iterasi semua paragraf body beserta status bibliography, kode, dan non-body.
 
     Pemanggil tetap menerima paragraf kode agar nomor paragraf yang dipakai
     pesan error menunjuk posisi asli di dokumen.
@@ -441,9 +543,11 @@ def _iter_all_paragraphs(
     root = package.xml(DOCUMENT_PART)  # type: ignore[attr-defined]
     relations = _relation_index(package)
     for paragraph in iter_paragraphs(root):
-        skipped = paragraphs.paragraph_style_id(paragraph) == BIBLIOGRAPHY_STYLE
+        style_id = paragraphs.paragraph_style_id(paragraph)
+        skipped = style_id == BIBLIOGRAPHY_STYLE
         code = is_code_paragraph(paragraph, detect_styles)
-        yield paragraph, relations, skipped, code
+        non_body = _is_non_body_paragraph(paragraph, style_id)
+        yield paragraph, relations, skipped, code, non_body
 
 
 def iter_document_paragraphs(
@@ -451,13 +555,13 @@ def iter_document_paragraphs(
     *,
     detect_styles: Sequence[str] | None = None,
 ) -> Iterator[tuple[etree._Element, dict[str, object]]]:
-    """Paragraf body yang dapat diproses; kode dan ``Bibliography`` dilewati."""
+    """Paragraf body yang dapat diproses; kode dan non-body dilewati."""
 
-    for paragraph, relations, skipped, code in _iter_all_paragraphs(
+    for paragraph, relations, skipped, code, non_body in _iter_all_paragraphs(
         package,
         detect_styles=detect_styles,
     ):
-        if skipped or code:
+        if skipped or code or non_body:
             continue
         yield paragraph, relations
 
@@ -656,11 +760,11 @@ def list_review_items(
     """Daftar istilah review yang belum diputuskan di luar paragraf kode."""
 
     items: list[ReviewItem] = []
-    for number, (paragraph, relations, skipped, code) in enumerate(
+    for number, (paragraph, relations, skipped, code, non_body) in enumerate(
         _iter_all_paragraphs(package, detect_styles=detect_styles),
         start=1,
     ):
-        if skipped or code:
+        if skipped or code or non_body:
             continue
         model = build_paragraph_model(paragraph, relations, detect_styles=detect_styles)
         if not model.text and not model.ignored_texts:
