@@ -1498,7 +1498,8 @@ def test_appendix_list_uses_toc_field_and_hidden_tc_entries(tmp_path: Path) -> N
 
     assert result.metrics["appendix_tc_fields"] == 6
     instructions = [field_instruction(field) for field in iter_fields(package)]
-    assert 'TOC \\c "Lampiran" \\h \\z' in instructions
+    assert 'TOC \\f "Lampiran" \\h \\z' in instructions
+    assert 'TOC \\c "Lampiran"' not in instructions
     tc_entries = [instruction for instruction in instructions if instruction.startswith("TC ")]
     assert len(tc_entries) == 6
     assert all('\\f "Lampiran"' in instruction for instruction in tc_entries)
@@ -1529,7 +1530,8 @@ def test_equation_list_uses_persamaan_toc_and_ten_entries(tmp_path: Path) -> Non
     instructions = [
         field_instruction(field) for field in iter_fields(package) if field.kind is FieldKind.TOC
     ]
-    assert instructions == ['TOC \\c "Persamaan" \\h \\z']
+    assert instructions == ['TOC \\f "Persamaan" \\h \\z']
+    assert 'TOC \\c "Persamaan"' not in instructions
     assert [
         field_instruction(field) for field in iter_fields(package) if field.kind is FieldKind.TC
     ] == [f'TC "1.{index}" \\f "Persamaan" \\l 1' for index in range(1, 11)]

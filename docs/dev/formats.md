@@ -163,8 +163,8 @@ Key lain adalah error, termasuk `front_matter` dan `cover` yang sudah dihapus.
 `toc` dan `lists` adalah flag tampilan, bukan penanda urutan. Field TOC selalu
 diletakkan sebelum Heading 1 bernomor pertama oleh stage `toc`. Daftar ditulis
 oleh stage `lists` dengan urutan tetap: tabel, gambar, persamaan, lalu
-lampiran. Daftar tabel, gambar, persamaan, dan lampiran memakai field `TOC \c`;
-daftar lampiran memakai `TOC \c "Lampiran"` dan setiap heading
+lampiran. Daftar tabel dan gambar memakai field `TOC \c`; daftar persamaan dan
+lampiran memakai `TOC \f`. Daftar lampiran memakai `TOC \f "Lampiran"` dan setiap heading
 `Lampiran N ...` mendapat field `TC` tersembunyi
 (`\f "Lampiran" \l 1`). Daftar singkatan ditulis sebagai tabel grid dua kolom
 bertanda `tabel-tanpa-caption`; `lists.abbreviations` tetap diterima tetapi
@@ -197,7 +197,7 @@ dideklarasikan `back_matter`.
 Jika `appendices` ada, `document.md` wajib memuat `# Lampiran` atau
 `# Lampiran N ...` setelah bab terakhir. Heading bernomor menjadi entri daftar
 lampiran melalui field `TC` tersembunyi; `lists.appendices` menulis field
-`TOC \c "Lampiran"`. Jika `bibliography` ada, berkas `.bib` wajib ada.
+`TOC \f "Lampiran"`. Jika `bibliography` ada, berkas `.bib` wajib ada.
 
 ### `numbering`
 
@@ -234,7 +234,7 @@ mengikuti `numbering.body`.
 - Back matter: bibliography.
 - `toc: true`; daftar tabel, gambar, persamaan, singkatan, dan lampiran aktif.
   Daftar singkatan berupa tabel grid tanpa caption; daftar lampiran memakai
-  `TOC \c "Lampiran"` dengan field `TC` pada tiap heading lampiran.
+  `TOC \f "Lampiran"` dengan field `TC` pada tiap heading lampiran.
 - Numbering: `BAB_ROMAN`.
 
 ### `thesis`

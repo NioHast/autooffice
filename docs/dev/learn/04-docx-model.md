@@ -237,8 +237,10 @@ Field yang ditulis pipeline:
 | Field | Fungsi |
 | --- | --- |
 | `TOC \o "1-3" \h \z \u` | Daftar isi utama. |
-| `TOC \c "Tabel"` | Daftar tabel. |
-| `TOC \c "Gambar"` | Daftar gambar. |
+| `TOC \c "Tabel"` | Daftar tabel (caption SEQ). |
+| `TOC \c "Gambar"` | Daftar gambar (caption SEQ). |
+| `TOC \f "Persamaan"` | Daftar persamaan (field TC). |
+| `TOC \f "Lampiran"` | Daftar lampiran (field TC). |
 | `SEQ Tabel \* ARABIC \r <indeks>` | Nomor caption tabel per bagian. |
 | `SEQ Gambar \* ARABIC \r <indeks>` | Nomor caption gambar per bagian. |
 | `PAGEREF` | Rujukan nomor halaman. |

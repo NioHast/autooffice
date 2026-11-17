@@ -162,8 +162,12 @@ def test_field_kind_and_name_handle_empty_and_unknown_instructions() -> None:
         ('TOC \\c "Tabel Lampiran"', True),
         ('TOC \\C "Tabel"', True),
         ("TOC \\c", True),
+        ('TOC \\f "Persamaan"', True),
+        ('TOC \\F "Lampiran"', True),
+        ("TOC \\f", True),
         ('TOC \\o "1-3" \\h \\z \\u', False),
         ('TOC \\o "1-3" "caption \\c"', False),
+        ('TOC \\o "1-3" "caption \\f"', False),
     ],
 )
 def test_is_list_toc_instruction_matrix(instruction: str, expected: bool) -> None:
