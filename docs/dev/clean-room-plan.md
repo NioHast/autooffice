@@ -1,10 +1,7 @@
-> **Status: DRAF — tidak mengikat.**
-> Rencana ini belum boleh dijadikan dasar implementasi (Wave 0 belum boleh mulai)
-> sampai lima keputusan di §18 diselesaikan dan ADR terkait diperbarui.
-
 # Rencana Clean Room DOCX
 
-Status: draf, tidak mengikat (menunggu §18). Belum ada kode yang diubah.
+Status: disetujui oleh [ADR 0024](../decisions/0024-clean-room-docx-engine.md);
+mengikat untuk Wave 0–4. Belum ada kode yang diubah.
 Tanggal: 2026-11-18
 
 ## Daftar Isi
@@ -26,7 +23,7 @@ Tanggal: 2026-11-18
 - [15. Kebijakan dokumentasi dan komentar](#15-kebijakan-dokumentasi-dan-komentar)
 - [16. Fitur terms](#16-fitur-terms)
 - [17. Pertanyaan terbuka](#17-pertanyaan-terbuka)
-- [18. Blocker keputusan (wajib sebelum Wave 0)](#18-blocker-keputusan-wajib-sebelum-wave-0)
+- [18. Diselesaikan oleh ADR 0024](#18-diselesaikan-oleh-adr-0024)
 
 ## 1. Keputusan yang diusulkan
 
@@ -42,10 +39,12 @@ Tanggal: 2026-11-18
 | 8 | Semua konfigurasi dokumen di `document.md` |
 | 9 | `reference.docx` dibangun oleh `tools/reference/build.py` |
 | 10 | Manifest build sederhana di `out/build.json` |
-| 11 | Word COM hanya untuk verifikasi dev |
+| 11 | Verifikasi halaman manual di luar repo; tanpa COM |
 | 12 | Reviewer approve → merge otomatis |
 
-Catatan: butir 9 dan 11 bertabrakan dengan ADR 0019 dan ADR 0013/`AGENTS.md`; keduanya diblokir di §18.2 dan §18.1.
+Catatan: butir 9 dan 11 diselesaikan oleh
+[ADR 0024](../decisions/0024-clean-room-docx-engine.md): reference dibangun
+`build.py`, dan COM tidak dipakai sama sekali.
 
 ## 2. Lingkup
 
@@ -159,7 +158,7 @@ Target test: unit filter 3.000–4.000 LOC; package 600–900; museum 1.000–1.
 
 ## 10. Parity harness
 
-`tools/parity/compare_docx.py old.docx new.docx [--pages]` menghasilkan JSON: per paragraf (style, teks, jc, spacing, ind, field), per section (pgSz, pgMar, pgNumType, titlePg, footer refs), per tabel (border, margin), halaman (Word COM, dev), dan ringkasan jumlah beda.
+`tools/parity/compare_docx.py old.docx new.docx` menghasilkan JSON: per paragraf (style, teks, jc, spacing, ind, field), per section (pgSz, pgMar, pgNumType, titlePg, footer refs), per tabel (border, margin), dan ringkasan jumlah beda. Jumlah halaman diverifikasi manual di luar repo, tidak dibaca lewat COM dan tidak masuk gate.
 
 Aturan lulus: Wave 2 harus 0 beda selain yang didaftarkan; Wave 3 boleh beda field asal diverifikasi setelah F9.
 
@@ -175,7 +174,7 @@ Aturan: ubah nilai di `build.py`, jalankan build, commit keduanya. Edit `referen
 
 ## 12. Manifest
 
-`out/build.json` berisi input path+sha256, output path+sha256+halaman, versi pandoc, durasi, warnings.
+`out/build.json` berisi input path+sha256, output path+sha256, versi pandoc, durasi, dan warnings. Jumlah halaman tidak ditulis karena diverifikasi manual di luar repo.
 
 ## 13. Gate
 
@@ -228,9 +227,9 @@ Alasan: isinya hanya daftar istilah, tidak ada metadata, jadi YAML tidak memberi
 
 Loader ±30 baris, dengan test parsing untuk komentar, baris kosong, duplikat, dan spasi berlebih.
 
-Marker: tidak ada marker; tidak ada `TermReview`. Verifikasi tetap di Python (bukan filter): istilah yang muncul di dokumen tapi tidak ada di `terms.txt` dilaporkan ke `build.json` warnings (lihat §18.4). Verifikasi tidak mengubah teks.
+Marker: tidak ada marker; tidak ada `TermReview` atau `IstilahReview`. Verifikasi tetap di Python (bukan filter): build hanya memvalidasi glosarium `terms.txt` (komentar, baris kosong, spasi, duplikat casefold). Tidak ada warning kandidat di `build.json`; istilah yang tidak ada di glosarium tidak dideteksi. Verifikasi tidak mengubah teks.
 
-Deteksi hanya berdasarkan kandidat yang sudah ada di glosarium/daftar istilah. Konsekuensi: tidak ada cara menandai istilah baru saat menulis.
+Konsekuensi: tidak ada cara menandai istilah baru saat menulis; penulis harus menambahkannya ke `terms.txt` lebih dulu.
 
 Catatan: pemakaian nama Inggris `ForeignTerm` berarti `reference.docx` (build.py), filter, docs, dan test ikut berubah; tampilan tidak berubah.
 
@@ -242,47 +241,16 @@ Perkiraan: filter 150–200 LOC; test 250 LOC.
 
 Keputusan yang sebelumnya terbuka—nama entry point `autooffice-pandoc-filter`, lokasi manifest `out/build.json`, dan penghapusan engine lama saat cutover—sudah dijawab oleh §1 dan Wave 4.
 
-## 18. Blocker keputusan (wajib sebelum Wave 0)
+## 18. Diselesaikan oleh ADR 0024
 
-Rencana ini belum mengikat. Lima keputusan berikut wajib diselesaikan lebih dulu; bila keputusannya mencabut ADR aktif, ADR pengganti harus ditulis dan ditautkan sebelum Wave 0 mulai.
+Lima blocker sebelumnya sudah diputuskan di
+[ADR 0024](../decisions/0024-clean-room-docx-engine.md). Rencana ini mengikat,
+dan Wave 0 boleh dimulai.
 
-### 18.1 Word COM untuk hitung halaman
-
-- Konflik: `AGENTS.md` melarang COM; `check_removed_features.py` menolak `win32com`/`pywin32` di `src`, `tests`, `tools`; ADR 0013 mencabut COM.
-- Opsi:
-  - (a) tanpa COM — halaman diukur manual di luar repo, tidak masuk gate;
-  - (b) ADR baru + pengecualian checker untuk alat dev.
-- Rekomendasi: (a).
-
-### 18.2 `reference.docx` dibangun kode
-
-- Konflik: ADR 0019 menetapkan reference diedit langsung di Word dan tidak diregenerasi.
-- Opsi:
-  - (a) ADR baru mencabut 0019, `build.py` jadi sumber;
-  - (b) ikuti 0019, `build.py` hanya alat rebuild darurat (bukan sumber).
-- Rekomendasi: (a), karena tujuan clean room adalah reproducibility.
-
-### 18.3 Parser prefix caption dihapus
-
-- Konflik: ADR 0023 menetapkan parser prefix + fail-loud untuk label Inggris.
-- Opsi:
-  - (a) ADR baru: caption di `document.md` wajib judul saja; prefix asing = error; parser dihapus;
-  - (b) pertahankan parser dan seluruh matriks 11 kasus di engine baru.
-- Rekomendasi: (a), dengan dokumentasi error mode baru.
-
-### 18.4 Verifikasi terms
-
-- Konflik: warning "istilah muncul tapi tidak ada di `terms.txt`" tidak mungkin jika kandidat hanya dari `terms.txt`.
-- Opsi:
-  - (a) warning dari italic manual di `document.md` (kandidat kedua);
-  - (b) warning dari daftar kandidat terpisah;
-  - (c) hapus warning, hanya validasi glosarium.
-- Rekomendasi: (c) untuk scope minimal, atau (a) bila ingin deteksi.
-
-### 18.5 Dua rencana aktif
-
-- Konflik: `docs/dev/roadmap-simplification.md` menetapkan hanya terms yang jadi filter; rencana ini memakai filter untuk caption/TOC/lists/equations/terms.
-- Opsi:
-  - (a) tandai roadmap superseded oleh rencana ini;
-  - (b) selaraskan rencana dengan roadmap.
-- Rekomendasi: (a), dengan catatan di roadmap.
+| Blocker | Keputusan |
+| --- | --- |
+| 18.1 Word COM untuk hitung halaman | COM tidak dipakai di produk maupun gate. Jumlah halaman diverifikasi manual di luar repo dan tidak masuk `build.json`. |
+| 18.2 `reference.docx` dibangun kode | `tools/reference/build.py` adalah sumber; edit langsung di Word tidak lagi menjadi sumber dan digagalkan `reference-check`. ADR 0019 dicabut. |
+| 18.3 Parser prefix caption | Caption di `document.md` wajib judul saja. Prefix asing seperti `Tabel 1.1` dan `Table 1.1` menjadi error; parser prefix dihapus. ADR 0023 dicabut. |
+| 18.4 Verifikasi terms | Tidak ada warning kandidat. Build hanya memvalidasi glosarium `terms.txt`; istilah diterapkan lewat style `ForeignTerm`, tanpa marker. |
+| 18.5 Dua rencana aktif | `docs/dev/roadmap-simplification.md` superseded oleh ADR 0024 dan rencana ini. |

@@ -12,16 +12,19 @@ menebak urutan baca.
 
 ## Invarian
 
-1. Dokumentasi berada di lima direktori:
+1. Dokumentasi berada di enam direktori:
    - `docs/user` untuk pengguna dan penulis.
    - `docs/dev` untuk developer dan kontributor.
    - `docs/learn` untuk materi konsep bertahap.
    - `docs/contracts` untuk kontrak normatif.
    - `docs/decisions` untuk ADR.
+   - `docs/format` untuk panduan teks acuan dan korpus pembanding.
 2. `docs/README.md` adalah indeks utama dan wajib menautkan
    `docs/user/README.md`, `docs/dev/README.md`, `docs/learn/README.md`,
    `docs/contracts/README.md`, dan `docs/decisions/README.md`. Setiap halaman
-   terdaftar di indeks direktori atau indeks utamanya.
+   terdaftar di indeks direktori atau indeks utamanya. Saat Wave 0 mengisi
+   `docs/format`, `docs/format/README.md` wajib dibuat dan ditautkan dari
+   `docs/README.md`.
 3. Setiap halaman punya tepat satu judul level 1.
 4. Setiap code fence punya language. Perintah `autooffice` yang
    didokumentasikan harus ada di kontrak CLI.
@@ -75,11 +78,34 @@ docs/
     0004-layouts-and-rendering.md
     0005-google-sheets-and-pdf.md
     0006-quality-migration-and-humanizer.md
+  format/
+    README.md
+    panduan-teks.md
+    panduan.md
+    corpus.md
 ```
 
 Daftar di atas adalah kontrak minimum F0, bukan daftar lengkap kontrak lane
 lain. Kontrak inti deck berada di direktori yang sama dan tetap dimiliki
-lane-nya.
+lane-nya. `format/README.md`, `format/panduan.md`, dan `format/corpus.md`
+ditambahkan pada Wave 0 rencana clean room; `format/panduan-teks.md` sudah ada.
+
+## Direktori format
+
+1. `docs/format` menyimpan teks acuan yang dibekukan, bukan tutorial dan bukan
+   kontrak. Panduan pengguna ditulis di `docs/user`; keputusan normatif di
+   `docs/contracts`.
+2. `docs/format/README.md` adalah indeks direktori. Setiap halaman di
+   `docs/format` terdaftar di sana dengan tujuan satu baris; halaman tidak
+   boleh hanya terjangkau lewat tautan silang dari `docs/dev`.
+3. `docs/README.md` menautkan `docs/format/README.md`; `docs/dev` dan
+   `docs/user` merujuk halaman format, bukan menyalin isinya.
+4. `panduan-teks.md` adalah ekstraksi teks sumber dan diperlakukan beku.
+   Perubahan hanya boleh berupa perapian spasi atau baris disertai catatan
+   sumber; kata dan ejaan tidak diubah.
+5. `panduan.md` memuat digest dengan rujukan halaman, dan `corpus.md`
+   mendokumentasikan korpus parity beserta snapshot. Data biner korpus berada
+   di `tools/parity/corpus/**`, bukan di `docs/format`.
 
 ## Contoh
 

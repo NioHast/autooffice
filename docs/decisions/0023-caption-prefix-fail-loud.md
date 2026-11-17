@@ -1,6 +1,10 @@
 # ADR 0023: Prefix Caption Fail-Loud dan Batas Nomor
 
-- Status: diterima
+> **Superseded oleh [ADR 0024](0024-clean-room-docx-engine.md).** Caption di
+> `document.md` wajib judul saja; prefix asing menjadi error, dan parser
+> prefix dihapus.
+
+- Status: superseded oleh ADR 0024
 - Tanggal: 2026-11-17
 - Pemilik: DOCX owner
 - Rujukan: [kontrak DOCX](../contracts/docx.md),

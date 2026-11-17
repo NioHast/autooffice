@@ -1,6 +1,10 @@
 # Roadmap Penyederhanaan DOCX
 
-- Status: sebagian dikerjakan (Fase 3b selesai)
+> **Superseded oleh [ADR 0024](../decisions/0024-clean-room-docx-engine.md) dan
+> [`docs/dev/clean-room-plan.md`](clean-room-plan.md).** Dokumen ini disimpan
+> sebagai catatan historis dan bukan acuan aktif.
+
+- Status: superseded oleh ADR 0024
 - Tanggal: 2026-11-16
 - Rujukan: [ADR 0018](../decisions/0018-retire-styles-and-disable-highlighting.md),
   [ADR 0015](../decisions/0015-native-heading-numbering.md),
