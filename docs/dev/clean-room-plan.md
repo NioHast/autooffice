@@ -46,6 +46,9 @@ Ditulis ulang: lapisan AST (filter), pipeline DOCX, config DOCX, package pass.
 
 Tidak disentuh: `deck/` (PPTX), PlantUML (dipindah), validate (dipindah), aset font, CLI deck.
 
+- humanizer dan copy checker (khusus deck; DOCX tidak memakainya menurut
+  `docs/contracts/docx.md` poin 9 dan ADR 0006)
+
 ## 3. Arsitektur target
 
 ```text
