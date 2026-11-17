@@ -1,0 +1,23 @@
+# Istilah asing tingkat format UNDIP MSI.
+# Stage terms memiringkan istilah ini pada paragraf body secara default,
+# tanpa memerlukan --terms. Pencocokan case-insensitive dan kata utuh.
+terms:
+  - survival analysis
+  - machine learning
+  - deep learning
+  - remaining useful life
+  - right-censored
+  - fouling
+  - scaling
+  - dataset
+  - pipeline
+  - baseline
+  - censoring
+  - hazard
+  - survival-aware
+  - run-to-failure
+  - clean-in-place
+  - design principles
+  - trade-off
+  - dashboard
+  - overfitting

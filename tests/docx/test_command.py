@@ -32,7 +32,6 @@ BASELINE = GOLDEN_DIR / "baseline.json"
 NORMALIZER = GOLDEN_DIR / "normalize.py"
 EXPECTED_TEXT = "Teks dengan sitasi"
 EXPECTED_WARNINGS = (
-    "stage 'terms' dinonaktifkan oleh opsi build.",
     "stage 'toc' dinonaktifkan oleh opsi build.",
     "stage 'lists' dinonaktifkan oleh opsi build.",
 )
