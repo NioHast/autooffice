@@ -8,7 +8,7 @@ Tabel kode tidak pernah dianggap tabel data: ``is_code_table`` dipakai stage
 caption untuk melewati tabel 1x1 yang seluruh paragrafnya bergaya kode.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -57,6 +57,26 @@ SCIENTIFIC_TABLE_BORDERS: tuple[tuple[str, str, int | None], ...] = (
     ("w:insideV", "nil", None),
 )
 
+# Border tabel grid: kotak penuh 0,5 pt pada semua sisi luar dan dalam.
+GRID_TABLE_BORDERS: tuple[tuple[str, str, int | None], ...] = (
+    ("w:top", "single", 4),
+    ("w:left", "single", 4),
+    ("w:bottom", "single", 4),
+    ("w:right", "single", 4),
+    ("w:insideH", "single", 4),
+    ("w:insideV", "single", 4),
+)
+
+# Border tabel layout: tanpa garis sama sekali karena tabel dipakai sebagai tata letak.
+LAYOUT_TABLE_BORDERS: tuple[tuple[str, str, int | None], ...] = (
+    ("w:top", "nil", None),
+    ("w:left", "nil", None),
+    ("w:bottom", "nil", None),
+    ("w:right", "nil", None),
+    ("w:insideH", "nil", None),
+    ("w:insideV", "nil", None),
+)
+
 # Border tabel kode: kotak penuh 1 pt, tanpa border dalam.
 CODE_TABLE_BORDERS: tuple[tuple[str, str, int | None], ...] = (
     ("w:top", "single", 8),
@@ -66,6 +86,8 @@ CODE_TABLE_BORDERS: tuple[tuple[str, str, int | None], ...] = (
     ("w:insideH", "nil", None),
     ("w:insideV", "nil", None),
 )
+
+TABLE_STYLES: tuple[str, ...] = ("scientific", "grid")
 
 CELL_MARGIN_TAGS: tuple[str, ...] = (
     "w:top",
@@ -205,6 +227,8 @@ class BorderSpec:
 
 
 SCIENTIFIC_BORDER_SPEC = BorderSpec(SCIENTIFIC_TABLE_BORDERS)
+GRID_BORDER_SPEC = BorderSpec(GRID_TABLE_BORDERS)
+LAYOUT_BORDER_SPEC = BorderSpec(LAYOUT_TABLE_BORDERS)
 CODE_BORDER_SPEC = BorderSpec(CODE_TABLE_BORDERS)
 
 
@@ -218,6 +242,34 @@ class TableSpec:
     header_border_size: int = 4
     header_border_color: str = "000000"
     clear_header_bold: bool = True
+
+
+SCIENTIFIC_TABLE_SPEC = TableSpec()
+GRID_TABLE_SPEC = TableSpec(borders=GRID_BORDER_SPEC)
+
+
+def table_spec_from_style(style: str) -> TableSpec:
+    """Terjemahkan ``tables.style`` menjadi spesifikasi border tabel data."""
+
+    if style == "grid":
+        return GRID_TABLE_SPEC
+    if style == "scientific":
+        return SCIENTIFIC_TABLE_SPEC
+    raise TableError(
+        f"gaya tabel tidak dikenal: {style!r}; pilih scientific atau grid",
+        code="TABLE-STYLE",
+    )
+
+
+def table_style_from_format(format_value: object | None) -> str:
+    """Baca ``tables.style`` dari format hasil loader; default ``scientific``."""
+
+    style = getattr(getattr(format_value, "tables", None), "style", None)
+    if not isinstance(style, str):
+        data = getattr(format_value, "data", None)
+        tables = data.get("tables") if isinstance(data, Mapping) else None
+        style = tables.get("style") if isinstance(tables, Mapping) else None
+    return style if style in TABLE_STYLES else "scientific"
 
 
 @dataclass(frozen=True)
@@ -561,6 +613,26 @@ def _normalize_table(table: etree._Element, spec: TableSpec) -> bool:
     return tree_digest(table) != before
 
 
+def _format_layout_table(table: etree._Element) -> bool:
+    """Hapus semua border tabel dan sel tanpa menyentuh isi tabel."""
+
+    before = tree_digest(table)
+
+    table_properties = ensure_tblpr(table)
+    _set_table_borders(table_properties, LAYOUT_BORDER_SPEC)
+
+    for row in table.findall(W_TR):
+        table_exception = row.find(W_TBL_PR_EX)
+        if table_exception is not None:
+            paragraphs.remove_direct_children(table_exception, W_TBL_BORDERS)
+        for cell in row.findall(W_TC):
+            cell_properties = cell.find(qn("w:tcPr"))
+            if cell_properties is not None:
+                paragraphs.remove_direct_children(cell_properties, W_TC_BORDERS)
+
+    return tree_digest(table) != before
+
+
 def normalize_table(
     package: DocumentPackage,
     table: etree._Element,
@@ -895,27 +967,35 @@ def make_code_table(
 # ---------------------------------------------------------------------------
 
 
-def _format_table(
-    table: etree._Element,
-    spec: TableSpec | None,
-    code_spec: CodeSpec | None,
-) -> bool:
-    if _is_code_table(table, (code_spec or CodeSpec()).detect_styles):
-        return _format_code_table(table, code_spec or CodeSpec())
-    return _normalize_table(table, spec or TableSpec())
-
-
 def format_tables(
     package: DocumentPackage,
     *,
     spec: TableSpec | None = None,
     code_spec: CodeSpec | None = None,
+    layout_tables: Collection[int] = (),
 ) -> int:
-    """Format semua tabel (data dan kode) dan kembalikan jumlah yang berubah."""
+    """Format semua tabel dan kembalikan jumlah yang berubah.
 
+    ``layout_tables`` berisi nomor urut 1-based tabel data (tabel kode tidak
+    dihitung) yang memakai marker ``<!-- layout-table -->``. Tabel layout hanya
+    kehilangan border; isi, margin, dan gaya teksnya dibiarkan apa adanya.
+    """
+
+    code = code_spec or CodeSpec()
+    layout_indexes = frozenset(layout_tables)
+    data_index = 0
     changed = 0
     for table in paragraphs.document_body(package).iter(W_TBL):
-        if _format_table(table, spec, code_spec):
+        if _is_code_table(table, code.detect_styles):
+            if _format_code_table(table, code):
+                changed += 1
+            continue
+        data_index += 1
+        if data_index in layout_indexes:
+            if _format_layout_table(table):
+                changed += 1
+            continue
+        if _normalize_table(table, spec or TableSpec()):
             changed += 1
     return changed
 
@@ -959,9 +1039,16 @@ __all__ = [
     "CODE_BORDER_SPEC",
     "CODE_TABLE_BORDERS",
     "DEFAULT_CODE_STYLES",
+    "GRID_BORDER_SPEC",
+    "GRID_TABLE_BORDERS",
+    "GRID_TABLE_SPEC",
+    "LAYOUT_BORDER_SPEC",
+    "LAYOUT_TABLE_BORDERS",
     "NEUTRAL_BODY_TAGS",
     "SCIENTIFIC_BORDER_SPEC",
     "SCIENTIFIC_TABLE_BORDERS",
+    "SCIENTIFIC_TABLE_SPEC",
+    "TABLE_STYLES",
     "BorderSpec",
     "CodeSpec",
     "TableError",
@@ -980,4 +1067,6 @@ __all__ = [
     "set_borders",
     "set_cell_margins",
     "set_table_width",
+    "table_spec_from_style",
+    "table_style_from_format",
 ]

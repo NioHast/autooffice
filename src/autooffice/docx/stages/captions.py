@@ -6,11 +6,13 @@ Orkestrasi memakai helper domain ``autooffice.docx.package.captions`` dan
 """
 
 import time
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..errors import DocgenError, StageError
+from ..markdown.blocks import parse_markdown_blocks
+from ..markdown.fences import masked_lines
 from ..package.captions import (
     CaptionError,
     CaptionFontSpec,
@@ -33,6 +35,8 @@ from ..package.tables import (
     TableError,
     format_tables,
     iter_tables,
+    table_spec_from_style,
+    table_style_from_format,
 )
 from ..package.xml import tree_digest
 from ..pipeline import BaseStage, StageName, StageResult, canonical_prefix
@@ -40,6 +44,53 @@ from .code import code_spec_from_format
 
 if TYPE_CHECKING:  # pragma: no cover - hanya anotasi
     from ..package.package import DocumentPackage
+
+
+LAYOUT_TABLE_MARKER = "<!-- layout-table -->"
+
+
+def layout_table_indexes(markdown: str) -> tuple[int, ...]:
+    """Nomor urut 1-based tabel data yang didahului marker layout.
+
+    Marker harus berupa baris penuh ``<!-- layout-table -->`` dan menjadi baris
+    non-kosong terdekat sebelum tabel. Baris di dalam fenced/indented code
+    diabaikan memakai aturan :func:`masked_lines` yang sama dengan pipeline.
+    """
+
+    if LAYOUT_TABLE_MARKER not in markdown:
+        return ()
+    source_lines = markdown.splitlines()
+    lines = masked_lines(markdown)
+    indexes: list[int] = []
+    table_index = 0
+    for block in parse_markdown_blocks(markdown, "<markdown>"):
+        if block.kind != "table":
+            continue
+        table_index += 1
+        position = block.line - 2
+        while position >= 0 and not source_lines[position].strip():
+            position -= 1
+        if position >= 0 and lines[position].strip() == LAYOUT_TABLE_MARKER:
+            indexes.append(table_index)
+    return tuple(indexes)
+
+
+def _markdown_text(ctx: object) -> str | None:
+    """Markdown materialized untuk Pandoc, atau body dokumen sebagai fallback."""
+
+    artifacts = getattr(ctx, "artifacts", None)
+    if artifacts is not None:
+        try:
+            keys = tuple(artifacts.keys())
+        except AttributeError, TypeError:
+            keys = ()
+        if "markdown" in keys:
+            path = Path(artifacts.get("markdown"))
+            if path.is_file():
+                return path.read_text(encoding="utf-8-sig")
+    document = getattr(ctx, "document", None)
+    body = getattr(document, "body", None)
+    return body if isinstance(body, str) else None
 
 
 def _caption_font(font: object | None, *, alignment: str) -> CaptionFontSpec:
@@ -121,13 +172,17 @@ def _ensure_table_captions(
     report: CaptionReport,
     specs: CaptionSpecs,
     code_spec: CodeSpec | None = None,
+    layout_tables: Collection[int] = (),
 ) -> None:
     index = 0
+    layout_indexes = frozenset(layout_tables)
     detect_styles = (code_spec or CodeSpec()).detect_styles
     for info in iter_tables(package, detect_styles=detect_styles):
         if info.is_code:
             continue
         index += 1
+        if index in layout_indexes:
+            continue
         element = info.element
         source = table_caption_text(element)
         existing = find_caption(package, kind=CaptionKind.TABLE, anchor=element, specs=specs)
@@ -202,10 +257,11 @@ def _ensure_captions(
     report: CaptionReport,
     specs: CaptionSpecs,
     code_spec: CodeSpec | None = None,
+    layout_tables: Collection[int] = (),
 ) -> None:
     """Buat caption dari sumber Pandoc dan catat objek tanpa caption."""
 
-    _ensure_table_captions(package, report, specs, code_spec)
+    _ensure_table_captions(package, report, specs, code_spec, layout_tables)
     _ensure_image_captions(package, report, specs)
 
 
@@ -259,8 +315,15 @@ def apply_captions(
     path: str | Path | None = None,
     body_titles: Sequence[str] = (),
     has_back_matter: bool = True,
+    markdown: str | None = None,
+    table_style: str = "scientific",
 ) -> CaptionReport:
-    """Format tabel/gambar, pastikan caption, lalu beri nomor per bab."""
+    """Format tabel/gambar, pastikan caption, lalu beri nomor per bab.
+
+    ``markdown`` adalah sumber yang sama dengan input Pandoc. Tabel yang
+    didahului ``<!-- layout-table -->`` tidak diberi caption otomatis dan
+    memakai border ``nil``.
+    """
 
     root = package.xml(DOCUMENT_PART)
     before = tree_digest(root)
@@ -268,11 +331,17 @@ def apply_captions(
     specs = caption_specs or CaptionSpecs()
     layout = figure_spec or FigureLayoutSpec()
     report = CaptionReport()
+    layout_tables = layout_table_indexes(markdown) if markdown else ()
 
-    report.tables = format_tables(package, code_spec=code_spec)
+    report.tables = format_tables(
+        package,
+        spec=table_spec_from_style(table_style),
+        code_spec=code_spec,
+        layout_tables=layout_tables,
+    )
     report.image_paragraphs, report.images_clamped = format_images(package, spec=layout)
 
-    _ensure_captions(package, report, specs, code_spec)
+    _ensure_captions(package, report, specs, code_spec, layout_tables)
     _merge_renumber(
         report,
         renumber_captions(
@@ -318,8 +387,9 @@ def _apply_from_context(
     package: DocumentPackage,
     ctx: object,
 ) -> CaptionReport:
-    caption_specs, figure_spec = _caption_specs_from_format(getattr(ctx, "format", None))
-    code_spec = code_spec_from_format(getattr(ctx, "format", None))
+    format_value = getattr(ctx, "format", None)
+    caption_specs, figure_spec = _caption_specs_from_format(format_value)
+    code_spec = code_spec_from_format(format_value)
     try:
         return apply_captions(
             package,
@@ -329,6 +399,8 @@ def _apply_from_context(
             path=_document_path(ctx),
             body_titles=_body_titles(ctx),
             has_back_matter=_has_back_matter(ctx),
+            markdown=_markdown_text(ctx),
+            table_style=table_style_from_format(format_value),
         )
     except DocgenError:
         raise
@@ -385,6 +457,8 @@ class CaptionsStage(BaseStage):
 
 
 __all__ = [
+    "LAYOUT_TABLE_MARKER",
     "CaptionsStage",
     "apply_captions",
+    "layout_table_indexes",
 ]
