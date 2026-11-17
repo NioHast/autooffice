@@ -55,7 +55,7 @@ tes berhenti gagal.
 | Domain | `tests/docx/`, `tests/deck/`, `tests/design/` | Cepat, memakai objek di memori dan fixture kecil. | Tidak menyentuh Pandoc atau `plantuml`. |
 | Contract | `tests/contract/` | Membekukan bentuk API dan scaffold kontrak. | Tidak ada. |
 | CLI | `tests/cli/` | Menjalankan parser, target, output, dan entry point. | Fake Google. |
-| Performa | `tests/performance/` | Deck besar. | Marker `slow`. |
+| Performa | `tests/performance/` | Deck besar dan benchmark indeks marker DOCX (`test_docx_marker_index.py`). | Marker `slow`. |
 
 Marker di `pytest.ini`:
 
