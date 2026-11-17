@@ -26,6 +26,7 @@ from autooffice.docx.package.package import (
 )
 from autooffice.docx.package.sections import (
     FOOTER_CONTENT_TYPE,
+    SectionError,
     header_footer_part,
     iter_sections,
     remove_unused_header_footer_parts,
@@ -188,6 +189,14 @@ def _page_fields(package: DocumentPackage, part_name: str) -> int:
     )
 
 
+def _footer_alignment(package: DocumentPackage, rel_id: str | None) -> str | None:
+    assert rel_id is not None
+    _part_name, root = header_footer_part(package, rel_id)
+    align = root.find(".//" + qn("w:jc"))
+    assert align is not None
+    return align.get(qn("w:val"))
+
+
 def _has_page_break(paragraph) -> bool:
     for br in paragraph.iter(qn("w:br")):
         if (br.get(qn("w:type")) or "").casefold() == "page":
@@ -327,6 +336,50 @@ def test_page_numbers_stage_front_matter_only_footer(tmp_path: Path) -> None:
     part_name, part_root = header_footer_part(package, refs.footer)
     assert _page_fields(package, part_name) == 1
     assert part_root.tag == qn("w:ftr")
+
+
+def test_default_position_front_matter_footer_is_right(tmp_path: Path) -> None:
+    package = DocumentPackage.load(_document_with_sections(tmp_path))
+    PageNumbersStage().run(_fake_ctx(package))
+
+    front = iter_sections(package)[1]
+    assert _footer_alignment(package, section_header_footer(front).footer) == "right"
+
+
+def test_default_position_chapter_first_footer_is_center(tmp_path: Path) -> None:
+    package = DocumentPackage.load(_document_with_sections(tmp_path))
+    PageNumbersStage().run(_fake_ctx(package))
+
+    for section in iter_sections(package)[2:]:
+        refs = section_header_footer(section)
+        assert _footer_alignment(package, refs.first_page_footer) == "center"
+
+
+def test_default_position_body_footer_is_right(tmp_path: Path) -> None:
+    package = DocumentPackage.load(_document_with_sections(tmp_path))
+    PageNumbersStage().run(_fake_ctx(package))
+
+    for section in iter_sections(package)[2:]:
+        refs = section_header_footer(section)
+        assert _footer_alignment(package, refs.footer) == "right"
+
+
+def test_center_position_centers_every_footer(tmp_path: Path) -> None:
+    package = DocumentPackage.load(_document_with_sections(tmp_path))
+    PageNumbersStage(position="center").run(_fake_ctx(package))
+
+    sections = iter_sections(package)
+    front = section_header_footer(sections[1])
+    assert _footer_alignment(package, front.footer) == "center"
+    for section in sections[2:]:
+        refs = section_header_footer(section)
+        assert _footer_alignment(package, refs.footer) == "center"
+        assert _footer_alignment(package, refs.first_page_footer) == "center"
+
+
+def test_unknown_position_is_rejected() -> None:
+    with pytest.raises(SectionError, match="Posisi nomor halaman tidak dikenal"):
+        PageNumbersStage(position="left")  # type: ignore[arg-type]
 
 
 def test_page_numbers_stage_front_matter_footer_not_shared_with_body(
