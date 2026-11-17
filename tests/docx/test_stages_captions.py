@@ -22,7 +22,6 @@ from autooffice.docx.package.captions import (
     CaptionKind,
     CaptionSpec,
     CaptionSpecs,
-    caption_label_re,
     caption_prefix_re,
     caption_specs_from_format,
     caption_style,
@@ -33,7 +32,6 @@ from autooffice.docx.package.captions import (
     image_alt_text,
     iter_captions,
     iter_image_paragraphs,
-    parse_caption_prefix,
     renumber_captions,
     set_caption,
 )
@@ -1671,78 +1669,138 @@ def test_dot_after_number_is_separator_not_title(tmp_path):
     assert _renumbered_caption_text(package) == "Tabel 1.1 Data"
 
 
-STRUCTURAL_LABEL_SOURCES = (
-    (
-        "spec",
-        CaptionSpecs(
-            figure=CaptionSpec(label="Gambar", separator=" "),
-            table=CaptionSpec(label="Tabel", separator=" "),
-        ),
+STRUCTURAL_SOURCE_SPECS = {
+    "default": CaptionSpecs(),
+    "spec": CaptionSpecs(
+        figure=CaptionSpec(label="Diagram", separator=":"),
+        table=CaptionSpec(label="Grafik", separator=":"),
     ),
-    ("default", CaptionSpecs()),
-    (
-        "historical",
-        CaptionSpecs(
-            figure=CaptionSpec(label="Grafik", separator=":"),
-            table=CaptionSpec(label="Grafik", separator=":"),
-        ),
+    "historical": CaptionSpecs(
+        figure=CaptionSpec(label="Diagram", separator=":"),
+        table=CaptionSpec(label="Grafik", separator=":"),
     ),
+}
+
+STRUCTURAL_CASES = (
+    ("default", "Tabel 1.1:Data", "Table Caption", "Tabel 1.1 Data"),
+    ("default", "Tabel 1.1.Data", "Table Caption", "Tabel 1.1 Data"),
+    ("default", "Tabel 1.1]Data", "Table Caption", "Tabel 1.1 Data"),
+    ("default", "Tabel 1.1: Data", "Table Caption", "Tabel 1.1 Data"),
+    ("default", "Tabel 1.1. Data", "Table Caption", "Tabel 1.1 Data"),
+    ("default", "Gambar 3D", "Image Caption", "Gambar 1.1 3D"),
+    ("default", "Tabel 2024", "Table Caption", "Tabel 1.1"),
+    ("default", "Tabel 2024 Data", "Table Caption", "Tabel 1.1 Data"),
+    ("default", "Table 1.1:Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+    ("default", "Table 1.1.Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+    ("default", "Table 1.1: Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+    ("spec", "Grafik 1.1:Data", "Table Caption", "Grafik:1.1 Data"),
+    ("spec", "Grafik 1.1.Data", "Table Caption", "Grafik:1.1 Data"),
+    ("spec", "Grafik 1.1]Data", "Table Caption", "Grafik:1.1 Data"),
+    ("spec", "Grafik 1.1: Data", "Table Caption", "Grafik:1.1 Data"),
+    ("spec", "Grafik 1.1. Data", "Table Caption", "Grafik:1.1 Data"),
+    ("spec", "Diagram 3D", "Image Caption", "Diagram:1.1 3D"),
+    ("spec", "Grafik 2024", "Table Caption", "Grafik:1.1"),
+    ("spec", "Grafik 2024 Data", "Table Caption", "Grafik:1.1 Data"),
+    ("spec", "Table 1.1:Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+    ("spec", "Table 1.1.Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+    ("spec", "Table 1.1: Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+    ("historical", "Tabel 1.1:Data", "Table Caption", "Grafik:1.1 Data"),
+    ("historical", "Tabel 1.1.Data", "Table Caption", "Grafik:1.1 Data"),
+    ("historical", "Tabel 1.1]Data", "Table Caption", "Grafik:1.1 Data"),
+    ("historical", "Tabel 1.1: Data", "Table Caption", "Grafik:1.1 Data"),
+    ("historical", "Tabel 1.1. Data", "Table Caption", "Grafik:1.1 Data"),
+    ("historical", "Gambar 3D", "Image Caption", "Diagram:1.1 3D"),
+    ("historical", "Tabel 2024", "Table Caption", "Grafik:1.1"),
+    ("historical", "Tabel 2024 Data", "Table Caption", "Grafik:1.1 Data"),
+    ("historical", "Table 1.1:Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+    ("historical", "Table 1.1.Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
+    ("historical", "Table 1.1: Data", "Table Caption", "CAPTION-PREFIX-UNKNOWN"),
 )
 
 
-def _known_prefix_labels(specs: CaptionSpecs) -> frozenset[str]:
-    return frozenset(
-        value.casefold() for value in (specs.figure.label, specs.table.label, "Gambar", "Tabel")
-    )
-
-
-def _expected_text_from_parser(caption: str, style: str, specs: CaptionSpecs) -> str:
-    parsed = parse_caption_prefix(caption, specs)
-    caption_spec = specs.for_kind(
-        CaptionKind.FIGURE if style == "Image Caption" else CaptionKind.TABLE
-    )
-    prefix = f"{caption_spec.label}{caption_spec.separator}1.1"
-
-    if parsed.label is not None and parsed.number is not None:
-        if parsed.label.casefold() not in _known_prefix_labels(specs):
-            return "CAPTION-PREFIX-UNKNOWN"
-        end = parsed.end
-    else:
-        label_match = caption_label_re(specs).match(caption)
-        end = label_match.end() if label_match is not None else 0
-
-    title = caption[end:].strip()
-    return f"{prefix} {title}".strip() if title else prefix
-
-
-@pytest.mark.parametrize(("caption", "style", "expected"), CAPTION_PREFIX_TRUTH_TABLE)
-@pytest.mark.parametrize(("source", "specs"), STRUCTURAL_LABEL_SOURCES)
-def test_parse_and_renumber_share_one_prefix_rule(
-    tmp_path, caption, style, expected, source, specs
-):
-    parsed = parse_caption_prefix(caption, specs)
-    expected_text = _expected_text_from_parser(caption, style, specs)
-
-    for pattern in (caption_prefix_re(specs), historical_caption_prefix_re(specs)):
-        match = pattern.match(caption)
-        if match is None:
-            continue
-        assert match.group("number") == parsed.number
-        assert match.end() == parsed.end
-
-    if source != "historical":
-        assert expected_text == expected
-
+@pytest.mark.parametrize(("source", "caption", "style", "expected"), STRUCTURAL_CASES)
+def test_caption_prefix_sources_are_literal(tmp_path, source, caption, style, expected):
+    specs = STRUCTURAL_SOURCE_SPECS[source]
     package = _simple_caption_document(tmp_path, caption, style=style)
-    if expected_text == "CAPTION-PREFIX-UNKNOWN":
+
+    if expected == "CAPTION-PREFIX-UNKNOWN":
         with pytest.raises(CaptionError) as caught:
             renumber_captions(package, spec=specs)
-        assert caught.value.code == expected_text
+        assert caught.value.code == expected
         return
 
     renumber_captions(package, spec=specs)
 
-    assert _renumbered_caption_text(package) == expected_text
+    assert _renumbered_caption_text(package) == expected
+
+
+def test_historical_default_label_removed_without_number(tmp_path):
+    package = _simple_caption_document(tmp_path, "Gambar 3D", style="Image Caption")
+    specs = CaptionSpecs(figure=CaptionSpec(label="Grafik", separator=":"))
+
+    renumber_captions(package, spec=specs)
+
+    assert _renumbered_caption_text(package) == "Grafik:1.1 3D"
+
+
+def test_historical_default_table_label_removed_without_number(tmp_path):
+    package = _simple_caption_document(tmp_path, "Tabel 3D Data")
+    specs = CaptionSpecs(
+        figure=CaptionSpec(label="Grafik", separator=":"),
+        table=CaptionSpec(label="Grafik", separator=":"),
+    )
+
+    renumber_captions(package, spec=specs)
+
+    assert _renumbered_caption_text(package) == "Grafik:1.1 3D Data"
+
+
+@pytest.mark.parametrize(
+    ("caption", "style"),
+    [
+        ("Table2 1.1:Data", "Table Caption"),
+        ("Table1.1:Data", "Table Caption"),
+        ("Figure2 2.1 Data", "Image Caption"),
+    ],
+)
+def test_rejected_label_with_suffix_fails_loud(tmp_path, caption, style):
+    package = _simple_caption_document(tmp_path, caption, style=style)
+
+    with pytest.raises(CaptionError) as caught:
+        renumber_captions(package)
+
+    assert caught.value.code == "CAPTION-PREFIX-UNKNOWN"
+
+
+@pytest.mark.parametrize(
+    ("caption", "style", "specs", "expected"),
+    [
+        (
+            "Table2 1.1:Data",
+            "Table Caption",
+            CaptionSpecs(table=CaptionSpec(label="Table2", separator=":")),
+            "Table2:1.1 Data",
+        ),
+        (
+            "Figure2 2.1 Data",
+            "Image Caption",
+            CaptionSpecs(figure=CaptionSpec(label="Figure2", separator=":")),
+            "Figure2:1.1 Data",
+        ),
+    ],
+)
+def test_configured_suffixed_label_wins_and_is_idempotent(
+    tmp_path, caption, style, specs, expected
+):
+    package = _simple_caption_document(tmp_path, caption, style=style)
+
+    first = apply_captions(package, caption_specs=specs)
+    assert first.changed is True
+    assert _renumbered_caption_text(package) == expected
+
+    second = apply_captions(package, caption_specs=specs)
+    assert second.changed is False
+    assert _renumbered_caption_text(package) == expected
 
 
 def test_old_prefix_without_separator_is_rewritten(tmp_path):

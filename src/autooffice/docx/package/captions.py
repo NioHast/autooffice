@@ -364,17 +364,25 @@ def _compile_caption_prefix_pattern(
     separator: str,
     *,
     allow_digits: bool,
+    suffix: str = "",
+    label_boundary: str | None = None,
 ) -> re.Pattern[str]:
     """Pola tunggal prefix caption: label, separator, nomor, tanda baca, spasi.
 
     Aturan batas nomor dan konsumsi tanda baca hanya didefinisikan di sini.
     Pemanggil memilih label dan separator yang dikenal; jalur lain tidak
-    menyalin aturan batas tersebut.
+    menyalin aturan batas tersebut. ``suffix`` dipakai khusus label yang
+    ditolak agar bentuk seperti ``Table2`` tetap terdeteksi, sedangkan
+    ``label_boundary`` mengganti batas label default untuk kasus itu.
     """
 
     ordered = sorted(dict.fromkeys(labels), key=lambda value: (-len(value), value.casefold()))
-    boundary = _CAPTION_LABEL_DIGIT_BOUNDARY if allow_digits else _CAPTION_LABEL_BOUNDARY
-    alternation = "|".join(f"{re.escape(value)}{boundary}" for value in ordered)
+    boundary = (
+        label_boundary
+        if label_boundary is not None
+        else (_CAPTION_LABEL_DIGIT_BOUNDARY if allow_digits else _CAPTION_LABEL_BOUNDARY)
+    )
+    alternation = "|".join(f"{re.escape(value)}{boundary}{suffix}" for value in ordered)
     return re.compile(
         rf"^\s*(?P<label>{alternation})(?P<separator>{separator}){_CAPTION_NUMBER_TAIL}",
         re.IGNORECASE,
@@ -428,10 +436,21 @@ def _known_caption_labels(specs: CaptionSpecs | None = None) -> tuple[str, ...]:
     return tuple(sorted(labels, key=lambda label: (-len(label), label.casefold())))
 
 
-def _all_caption_labels(specs: CaptionSpecs | None = None) -> tuple[str, ...]:
-    """Gabungan label dikenal dan label yang ditolak untuk satu parser."""
+@cache
+def _known_caption_label_pattern(labels: tuple[str, ...]) -> re.Pattern[str]:
+    """Pola label-only untuk label dikenal, tanpa label yang ditolak."""
 
-    return tuple(dict.fromkeys((*_known_caption_labels(specs), *_REJECTED_CAPTION_PREFIX_LABELS)))
+    alternation = "|".join(f"{re.escape(label)}{_CAPTION_LABEL_BOUNDARY}" for label in labels)
+    return re.compile(rf"^\s*(?P<label>{alternation})[ \t]*", re.IGNORECASE)
+
+
+def _is_known_prefix_label(prefix: CaptionPrefix, specs: CaptionSpecs) -> bool:
+    """True bila label prefix termasuk label yang dikenal."""
+
+    if prefix.label is None:
+        return False
+    known = frozenset(value.casefold() for value in _known_caption_labels(specs))
+    return prefix.label.casefold() in known
 
 
 def historical_caption_prefix_re(
@@ -474,19 +493,29 @@ def parse_caption_prefix(
         )
     )
     allow_digits = "" in (resolved.figure.separator, resolved.table.separator)
+    known_labels = _known_caption_labels(resolved)
     pattern = _compile_caption_prefix_pattern(
-        _all_caption_labels(resolved),
+        known_labels,
         "|".join(f"(?:{value})" for value in separators),
         allow_digits=allow_digits,
     )
     match = pattern.match(text)
     if match is None and not allow_digits:
         fallback = _compile_caption_prefix_pattern(
-            _known_caption_labels(resolved),
+            known_labels,
             r"[\W_]*",
             allow_digits=True,
         )
         match = fallback.match(text)
+    if match is None:
+        rejected = _compile_caption_prefix_pattern(
+            _REJECTED_CAPTION_PREFIX_LABELS,
+            r"[\W_]*",
+            allow_digits=True,
+            suffix=r"[A-Za-z0-9_]*",
+            label_boundary="",
+        )
+        match = rejected.match(text)
     if match is None:
         return CaptionPrefix(label=None, number=None, separator="", end=0)
     return CaptionPrefix(
@@ -550,9 +579,9 @@ def caption_specs_from_format(format_value: object | None) -> CaptionSpecs:
 def _prefix_end(text: str, specs: CaptionSpecs | None = None) -> int:
     resolved = _specs(specs)
     prefix = parse_caption_prefix(text, resolved)
-    if prefix.number is not None:
+    if prefix.number is not None and _is_known_prefix_label(prefix, resolved):
         return prefix.end
-    match = caption_label_re(resolved).match(text)
+    match = _known_caption_label_pattern(_known_caption_labels(resolved)).match(text)
     return match.end() if match is not None else 0
 
 
@@ -564,10 +593,10 @@ def _caption_parts(
 
     resolved = _specs(specs)
     prefix = parse_caption_prefix(text, resolved)
-    if prefix.number is not None:
+    if prefix.number is not None and _is_known_prefix_label(prefix, resolved):
         return prefix.number, text[prefix.end :].strip()
 
-    match = caption_label_re(resolved).match(text)
+    match = _known_caption_label_pattern(_known_caption_labels(resolved)).match(text)
     if match is not None:
         return "", text[match.end() :].strip()
     return "", text.strip()

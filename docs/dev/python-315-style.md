@@ -167,7 +167,7 @@ Catatan:
 | `asyncio.get_event_loop()` | `asyncio.run` atau `asyncio.Runner` | Policy system deprecated 3.14 | 0 |
 | `asyncio.get_event_loop_policy()` | `asyncio.run` atau `asyncio.Runner` | Policy system deprecated 3.14 | 0 |
 | `codecs.open()` | `open()` bawaan | Deprecated | 0 |
-| `re.match()` | `re.prefixmatch()` | Soft-deprecated 3.15 | 1 panggilan langsung; 34 `.match(` di `src/autooffice` |
+| `re.match()` | `re.prefixmatch()` | Soft-deprecated 3.15 | 1 panggilan langsung; 35 `.match(` di `src/autooffice` |
 | `typing.AnyStr` | Parameter tipe dengan constraint PEP 695 | Deprecated 3.13 | 0 |
 | `typing.TypeAlias` | `type` statement | Digantikan PEP 695 | 0 |
 | `typing.ByteString` | `bytes \| bytearray \| memoryview` atau `Buffer` | Deprecated 3.9, dihapus 3.14 | 0 |
@@ -180,7 +180,7 @@ Catatan:
 - Sistem policy asyncio digantikan `asyncio.run` dan `asyncio.Runner`. Jangan
   memasang policy global baru.
 - `re.match` adalah soft-deprecation di 3.15. Penggantian harus per panggilan
-  karena 33 panggilan lain adalah metode pattern atau objek lain, bukan
+  karena 34 panggilan lain adalah metode pattern atau objek lain, bukan
   `re.match` langsung.
 - `importlib.resources` adalah pengganti `pkg_resources` untuk membaca resource
   package. Tidak ada pemakaian `pkg_resources` di proyek saat audit.
@@ -233,7 +233,7 @@ selalu berasal dari perintah checker, bukan dari tabel ini.
 | Alias typing warisan | 0 | Tidak ada `List`, `Dict`, `Optional`, `Union`, dan sejenisnya dari `typing`. |
 | `TypeVar` atau `Generic` | 0 | Sintaks PEP 695 belum diperlukan karena belum ada generic baru. |
 | `TypedDict` bentuk fungsional | 1 | `CoverData` di `src/autooffice/design/tokens.py`. |
-| Panggilan `.match(` di `src/autooffice` | 34 | 1 di antaranya `re.match` langsung; 6 panggilan lain di `tests`. |
+| Panggilan `.match(` di `src/autooffice` | 35 | 1 di antaranya `re.match` langsung; 4 panggilan lain di `tests`. |
 | `datetime.utcnow` atau `utcfromtimestamp` | 0 | Tidak ada. |
 | `asyncio.get_event_loop` atau policy | 0 | Tidak ada. |
 | `pkg_resources` | 0 | Tidak ada. |
@@ -258,12 +258,12 @@ selalu berasal dari perintah checker, bukan dari tabel ini.
    tidak dapat ditulis sebagai nama field pada class syntax. Jangan mengonversi
    secara mekanis. Jika skema ini nanti memakai `closed` atau `extra_items` dari
    PEP 728, evaluasi class syntax bersama pemetaan key `from` lebih dulu.
-3. **34 panggilan `.match(` di `src/autooffice`.** Satu panggilan langsung
+3. **35 panggilan `.match(` di `src/autooffice`.** Satu panggilan langsung
    `re.match` berada di
    `src/autooffice/docx/paths.py:183`. `re.match` soft-deprecated di 3.15;
-   `re.prefixmatch` adalah pengganti yang dianjurkan. 33 panggilan lain harus
+   `re.prefixmatch` adalah pengganti yang dianjurkan. 34 panggilan lain harus
    diperiksa per konteks karena belum tentu semuanya `re.match`. Di `tests` ada
-   6 panggilan `.match(` tambahan.
+   4 panggilan `.match(` tambahan.
 4. **Tidak ada alias typing warisan.** Audit tidak menemukan `typing.List`,
    `typing.Dict`, `typing.Optional`, `typing.Union`, `typing.Type`,
    `typing.Callable`, `typing.AnyStr`, `typing.TypeAlias`, atau

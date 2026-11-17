@@ -988,3 +988,33 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - `docs/dev/pipeline/stages.md`, `docs/dev/python-315-style.md`
   - `src/autooffice/docx/package/captions.py`, `src/autooffice/docx/stages/captions.py`, `src/autooffice/docx/stages/validate.py`
   - `tests/docx/test_stages_captions.py`, `tests/docx/test_validate_captions.py`
+
+## 2026-11-17 - Penutupan prefix caption: label historis, suffix, dan ADR
+
+- Fase/lane: lane `fix/caption-prefix`, branch `fix/caption-prefix`.
+- Masalah:
+  - Fallback label-only hanya memakai label spec aktif sehingga label default lama
+    (`Gambar 3D`, `Tabel 3D Data`) tertinggal saat label aktif berbeda.
+  - Label Inggris bersufiks (`Table2`, `Table1.1`, `Figure2`) lolos tanpa error.
+  - Test struktural lama menurunkan expected dari parser dan mengulang kombinasi
+    default/spec, sehingga tidak bisa menangkap divergensi aturan batas.
+- Resolusi:
+  - Fallback label-only memakai himpunan label dikenal (spec aktif + default
+    `Tabel`/`Gambar`); label yang ditolak tidak ikut dihapus dan tetap fail-loud
+    bila nomor terbaca.
+  - Parser mendeteksi label ditolak yang diikuti huruf/angka sebelum nomor;
+    label spec yang dikonfigurasi (mis. `Table2`) menang dan tidak error.
+  - Test struktural memakai expected literal untuk tiga sumber label (default,
+    spec, historis); ADR 0023 mencatat kontrak fail-loud.
+- Catatan/verifikasi:
+  - `uv run pytest -q`: 4135 passed, 10 deselected.
+  - `uv run python tools/quality/gate.py`: exit 0.
+  - Build tiga contoh dua kali identik byte: thesis `b83cf42b…` 21 halaman,
+    proposal `13dcf5c4…` 9 halaman, assignment `ddb1e84f…` 8 halaman; halaman
+    dibaca Word COM read-only tanpa F9.
+  - `git diff main --check` bersih.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/decisions/0023-caption-prefix-fail-loud.md`,
+    `docs/decisions/README.md`, `docs/dev/audit-register.md`,
+    `docs/dev/docx/captions.md`, `docs/dev/python-315-style.md`
+  - `src/autooffice/docx/package/captions.py`, `tests/docx/test_stages_captions.py`

@@ -17,18 +17,20 @@ di [contracts/docx.md](../../contracts/docx.md).
 
 Prefix caption lama dibaca hanya untuk label yang dikenal: label
 `captions.*.label` aktif dan label default pipeline `Tabel`/`Gambar`. Tidak ada
-daftar label lama yang dipelihara. Prefix berlabel Inggris seperti `Table 1.1`
-atau `Figure 1.1` tidak ditulis ulang; stage gagal keras dengan
-`CAPTION-PREFIX-UNKNOWN`, dan pesannya menyebut prefix serta label yang dikenal.
-Label spec boleh memuat angka (`Table2`, `Figure2`) dan dikenali utuh. Tanda
-baca apa pun setelah nomor dianggap separator dan dikonsumsi, termasuk saat
-tidak diikuti spasi (`Tabel 1.1:Data`, `Tabel 1.1.Data`, `Tabel 1.1]Data`).
-Spasi setelah tanda baca dinormalisasi menjadi satu spasi. Nomor tidak
-dianggap prefix bila langsung diikuti huruf, angka, atau underscore; batas ini
-mencegah judul seperti `Gambar 3D` terpotong. Angka tahun tanpa titik setelah
-label dikenal, mis. `Tabel 2024`, tetap ambigu dan diperlakukan sebagai nomor
-caption; tulis judul yang tidak diawali label dan angka bila ingin
-dipertahankan utuh.
+daftar label lama yang dipelihara. Prefix berlabel Inggris seperti `Table 1.1`,
+`Figure 1.1`, `Table2 1.1`, atau `Table1.1` tidak ditulis ulang; stage gagal
+keras dengan `CAPTION-PREFIX-UNKNOWN`, dan pesannya menyebut prefix serta label
+yang dikenal. Label spec boleh memuat angka (`Table2`, `Figure2`) dan dikenali
+utuh. Label lama yang dikenal tetap dihapus walau nomornya tidak terbaca (mis.
+`Gambar 3D` menjadi `Grafik:1.1 3D`); label yang ditolak tidak ikut dihapus.
+Tanda baca apa pun setelah nomor dianggap separator dan dikonsumsi, termasuk
+saat tidak diikuti spasi (`Tabel 1.1:Data`, `Tabel 1.1.Data`,
+`Tabel 1.1]Data`). Spasi setelah tanda baca dinormalisasi menjadi satu spasi.
+Nomor tidak dianggap prefix bila langsung diikuti huruf, angka, atau
+underscore; batas ini mencegah judul seperti `Gambar 3D` terpotong. Angka tahun
+tanpa titik setelah label dikenal, mis. `Tabel 2024`, tetap ambigu dan
+diperlakukan sebagai nomor caption; tulis judul yang tidak diawali label dan
+angka bila ingin dipertahankan utuh.
 
 Nomor bab pada caption dihitung dari urutan heading bernomor di dokumen
 (`heading_numbering.is_unnumbered`), bukan dibaca dari teks heading. Field
@@ -41,6 +43,8 @@ identifier. `captions.*.separator` ditulis apa adanya: nilai kosong `""`
 berarti tanpa separator (mis. `Tabel1.1`), dan spasi di dalam separator
 dipertahankan.
 Detail keputusan ada di [../decisions/0007-seq-hybrid.md](../decisions/0007-seq-hybrid.md).
+Aturan fail-loud dan batas prefix ada di
+[ADR 0023](../../decisions/0023-caption-prefix-fail-loud.md).
 
 ## Referensi resmi
 
