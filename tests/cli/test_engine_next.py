@@ -68,6 +68,7 @@ def _install_pipeline(
             intermediate=intermediate,
             output=destination,
             command=("pandoc",),
+            manifest=destination.parent / "build.json",
         )
 
     monkeypatch.setattr(pipeline, "run_pipeline", fake_run)
