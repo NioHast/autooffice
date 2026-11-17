@@ -145,7 +145,7 @@ bug. Lane yang belum merge tidak diklaim sebagai bukti aturan kontrak.
 | config | `debc658` | `main @ ae931db` | sudah di `main` |
 | list-order | `32861c2` | `main @ c120a04` | sudah di `main` |
 | atomic | `8867827` | `main @ 1801fce` | sudah di `main` |
-| caption | branch `fix/caption-prefix` | belum merge | belum merge |
+| caption | branch `fix/caption-prefix` | `main @ e4ea219` | sudah di `main` |
 | terms | `ab40e04` | `main @ 0d95bc4` | sudah di `main` |
 
 Lane berikutnya tidak boleh mulai sebelum kontraknya ditulis. Perubahan kontrak di tengah lane membatalkan review yang sedang berjalan; kontrak yang berubah wajib ditulis ulang dan direview sebelum pekerjaan dilanjutkan.
