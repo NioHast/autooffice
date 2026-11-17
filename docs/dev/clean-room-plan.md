@@ -81,6 +81,8 @@ docs/dev/{clean-room-plan.md,test-migration.md,spikes/**}
 
 Aturan isolasi: `docx_next` tidak mengimpor `autooffice.docx.*`; hanya `autooffice.common` yang boleh, dan itu dicek import-linter.
 
+Teks panduan yang menjadi acuan: [panduan-teks.md](../format/panduan-teks.md).
+
 ## 4. Wave 0 — Fondasi (6 lane paralel, tanpa kode produksi)
 
 | Lane | Deliverable | File milik | Depends |
@@ -192,31 +194,19 @@ Langkah baru: `reference-check`. Langkah lama yang dihapus saat cutover: kontrak
 ## 16. Fitur terms
 
 ```text
-Tujuan: istilah asing dicetak miring, istilah baru ditandai untuk direview,
-dan glosarium diverifikasi.
-
-Mekanisme di engine baru:
-- transformasi filter `filter/terms.py`, bekerja pada AST
-- pencocokan istilah di level inline (bisa multi-kata)
-- penandaan memakai Span dengan atribut custom-style:
-    IstilahAsing  -> run style italic
-    IstilahReview -> highlight untuk istilah baru (mode --terms)
-- marker {{?istilah?}} didukung
-- Code, CodeBlock, dan Math tidak pernah disentuh
-- footnote otomatis tercakup karena berupa node Note di AST
-
-Verifikasi (tetap Python, bukan filter):
-- daftar istilah baru + sisa marker dilaporkan ke build.json (warnings)
-- mode --terms menulis laporan istilah baru
-- glosarium wajib lolos validasi (entri kosong, duplikat casefold)
-
-Sumber glosarium (perlu keputusan):
-- opsi A: file glosarium per format, di samping reference.docx
-- opsi B: kunci `glossary:` di front matter document.md menunjuk file glosarium
-- opsi C: seluruh glosarium di dalam document.md (tidak disarankan; terlalu besar)
-
-Default usulan: B, dengan nama default `terms.yaml` di samping document.md.
+Mekanisme: AST Span (bukan Markdown asterisk, bukan XML)
+Style: ForeignTerm dan TermReview (nama Inggris; ganti IstilahAsing/IstilahReview)
+  - ForeignTerm  -> italic
+  - TermReview   -> highlight untuk istilah baru
+Glosarium: kunci `glossary:` di front matter document.md menunjuk `terms.yaml`
+Verifikasi: Python (bukan filter), laporan ke build.json
+Marker: BELUM DIPUTUSKAN, tiga opsi:
+  A. tetap {{?…?}}
+  B. [istilah]{.review} (Pandoc span, rekomendasi)
+  C. hapus marker, hanya glosarium
 ```
+
+Catatan: rename style berarti `reference.docx` (build.py), filter, docs, dan test ikut berubah; tampilan tidak berubah.
 
 ## 17. Pertanyaan terbuka
 
