@@ -7,11 +7,21 @@ Tidak ada cache nomor halaman statis dan tidak ada TOC ganda: field lama
 diganti.
 """
 
+import re
 import time
+from dataclasses import dataclass
+from pathlib import Path
 
 from lxml import etree
 
 from ..errors import StageError
+from ..markdown.blocks import (
+    MarkdownBlock,
+    normalize_for_match,
+    normalize_heading,
+    parse_markdown_blocks,
+)
+from ..markdown.fences import masked_lines
 from ..package.fields import (
     FieldError,
     FieldKind,
@@ -20,9 +30,10 @@ from ..package.fields import (
     insert_toc,
     scan_fields_in_root,
 )
-from ..package.names import W
+from ..package.names import W_P, W_SDT, W_TBL, W
 from ..package.package import DOCUMENT_PART, DocumentPackage
 from ..package.page import PAGE_SIZES, page_size
+from ..package.paragraphs import ParagraphError, document_body, paragraph_text
 from ..package.sections import SectionError, iter_sections
 from ..package.styles import StyleError, get_style_element
 from ..package.styles import verify_toc_heading_style as _verify_toc_heading_style
@@ -31,6 +42,166 @@ from ..pipeline import BaseStage, StageName, StageResult, canonical_prefix
 
 TOC_TITLE = "DAFTAR ISI"
 TOC_ENTRY_STYLE_IDS = ("TOC1", "TOC2", "TOC3")
+_MARKER_NAMES = (
+    "toc",
+    "list-of-tables",
+    "list-of-figures",
+    "list-of-equations",
+    "list-of-abbreviations",
+    "list-of-appendices",
+    "native-list",
+)
+_MARKER_RE = re.compile(
+    rf"^[ \t]*<!--[ \t]*(?P<name>{'|'.join(_MARKER_NAMES)})[ \t]*-->[ \t]*$",
+    re.IGNORECASE,
+)
+_HEADING_ATTRIBUTES_RE = re.compile(r"\s*\{[^{}]*\}\s*$")
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentMarker:
+    """Marker posisi blok daftar di body ``document.md``."""
+
+    name: str
+    line: int
+
+
+def iter_document_markers(markdown_body: str) -> tuple[DocumentMarker, ...]:
+    """Marker HTML yang berdiri sendiri di luar blok kode, urut dokumen."""
+
+    masked = masked_lines(markdown_body)
+    markers: list[DocumentMarker] = []
+    for index, (line, visible) in enumerate(
+        zip(markdown_body.splitlines(), masked, strict=True),
+        start=1,
+    ):
+        if not visible.strip():
+            continue
+        match = _MARKER_RE.fullmatch(line.rstrip("\r\n"))
+        if match is not None:
+            markers.append(DocumentMarker(name=match.group("name").casefold(), line=index))
+    return tuple(markers)
+
+
+def marker_source(ctx: object) -> str | None:
+    """Body ``document.md`` dari konteks stage, atau ``None`` bila tidak ada."""
+
+    document = getattr(ctx, "document", None)
+    body = getattr(document, "body", None)
+    return body if isinstance(body, str) else None
+
+
+def _block_key(block: MarkdownBlock) -> str:
+    if block.kind == "heading":
+        return f"h:{normalize_heading(_HEADING_ATTRIBUTES_RE.sub('', block.text))}"
+    return f"t:{normalize_for_match(block.text)}"
+
+
+def _paragraph_key(paragraph: etree._Element, *, heading: bool) -> str:
+    text = paragraph_text(paragraph)
+    if heading:
+        return f"h:{normalize_heading(_HEADING_ATTRIBUTES_RE.sub('', text))}"
+    return f"t:{normalize_for_match(text)}"
+
+
+def _top_level_paragraphs(
+    body: etree._Element,
+) -> list[tuple[etree._Element, list[etree._Element]]]:
+    groups: list[tuple[etree._Element, list[etree._Element]]] = []
+    for child in body:
+        if not isinstance(child.tag, str):
+            continue
+        if child.tag == W_P:
+            groups.append((child, [child]))
+        elif child.tag == W_SDT:
+            paragraphs = [item for item in child.iter(W_P)]
+            if paragraphs:
+                groups.append((child, paragraphs))
+    return groups
+
+
+def _find_paragraph(
+    body: etree._Element,
+    key: str,
+    *,
+    heading: bool,
+    occurrence: int,
+) -> etree._Element | None:
+    seen = 0
+    for host, paragraphs in _top_level_paragraphs(body):
+        for paragraph in paragraphs:
+            if _paragraph_key(paragraph, heading=heading) != key:
+                continue
+            if seen == occurrence:
+                return host
+            seen += 1
+    return None
+
+
+def _tables(body: etree._Element) -> list[etree._Element]:
+    return [child for child in body if isinstance(child.tag, str) and child.tag == W_TBL]
+
+
+def marker_target(
+    package: DocumentPackage,
+    marker: DocumentMarker,
+    markdown_body: str,
+) -> tuple[MarkdownBlock, etree._Element] | None:
+    """Blok pertama setelah marker dan child body yang menjadi anchor-nya.
+
+    Tabel dicocokkan berdasarkan urutan tabel Markdown. Bila tabel sudah tidak
+    ada di DOCX, blok berikutnya dipakai sebagai anchor agar posisi hasil build
+    ulang tetap sama. Elemen kedua ``None`` bila tidak ada anchor yang cocok.
+    """
+
+    try:
+        body = document_body(package)
+    except ParagraphError as exc:
+        raise TocError(str(exc), code="TOC-MARKER") from exc
+    try:
+        blocks = parse_markdown_blocks(markdown_body, path=Path("document.md"))
+    except Exception as exc:  # pragma: no cover - parse_markdown_blocks tidak melempar
+        raise TocError(f"marker daftar tidak dapat dibaca: {exc}", code="TOC-MARKER") from exc
+    ordered = [block for block in blocks if block.line > marker.line]
+    if not ordered:
+        return None
+    table_blocks = [block for block in blocks if block.kind == "table"]
+    body_tables = _tables(body)
+    for block in ordered:
+        if block.kind == "table":
+            ordinal = next(
+                (index for index, candidate in enumerate(table_blocks) if candidate is block),
+                None,
+            )
+            if ordinal is not None and ordinal < len(body_tables):
+                return block, body_tables[ordinal]
+            continue
+        key = _block_key(block)
+        occurrence = sum(
+            1
+            for candidate in blocks
+            if candidate.line < block.line and _block_key(candidate) == key
+        )
+        host = _find_paragraph(
+            body,
+            key,
+            heading=block.kind == "heading",
+            occurrence=occurrence,
+        )
+        if host is not None:
+            return block, host
+    return ordered[0], None
+
+
+def marker_anchor(
+    package: DocumentPackage,
+    marker: DocumentMarker,
+    markdown_body: str,
+) -> etree._Element | None:
+    """Anchor child body untuk posisi marker, atau ``None``."""
+
+    target = marker_target(package, marker, markdown_body)
+    return None if target is None else target[1]
 
 
 class TocError(FieldError):
@@ -253,6 +424,15 @@ class TocStage(BaseStage):
         before_document = _document_hash(package)
         toc_heading = getattr(getattr(ctx, "format", None), "toc_heading", None)
         heading_style = str(getattr(toc_heading, "heading_style", "") or "TOCHeading")
+        body_source = marker_source(ctx)
+        marker = (
+            next(
+                (item for item in iter_document_markers(body_source) if item.name == "toc"),
+                None,
+            )
+            if body_source is not None
+            else None
+        )
         toc_fields = 0
         toc_malformed = 0
         changed = False
@@ -260,7 +440,12 @@ class TocStage(BaseStage):
             position = tab_position(package, fallback=format_tab_fallback(ctx))
             verify_toc_styles(package, tab_pos=position)
             verify_toc_heading_style(package, style_id=heading_style)
-            insert_toc(package, title=TOC_TITLE, heading_style=heading_style)
+            before = (
+                marker_anchor(package, marker, body_source)
+                if marker is not None and body_source is not None
+                else None
+            )
+            insert_toc(package, title=TOC_TITLE, heading_style=heading_style, before=before)
             ensure_no_blank_page_after_toc(package)
             toc_fields, toc_malformed = _toc_field_metrics(package)
             changed = _document_hash(package) != before_document
@@ -292,9 +477,14 @@ class TocStage(BaseStage):
 __all__ = [
     "TOC_ENTRY_STYLE_IDS",
     "TOC_TITLE",
+    "DocumentMarker",
     "TocError",
     "TocStage",
     "format_tab_fallback",
+    "iter_document_markers",
+    "marker_anchor",
+    "marker_source",
+    "marker_target",
     "tab_position",
     "verify_toc_heading_style",
     "verify_toc_styles",

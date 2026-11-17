@@ -13,6 +13,7 @@ diverifikasi: flush left dengan tab leader dot selebar konten. Semua field
 daftar ditulis lewat :mod:`autooffice.docx.package.fields`.
 """
 
+import re
 import time
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
@@ -21,6 +22,8 @@ from typing import TYPE_CHECKING
 from lxml import etree
 
 from ..errors import StageError
+from ..markdown.blocks import MarkdownBlock, normalize_inline, parse_markdown_blocks
+from ..package.bookmarks import BookmarkError, next_bookmark_id
 from ..package.captions import (
     CaptionKind,
     CaptionSpecs,
@@ -29,17 +32,23 @@ from ..package.captions import (
     is_caption_paragraph,
 )
 from ..package.fields import (
+    NATIVE_LIST_TAG_PREFIX,
+    NATIVE_TABLE_TAG,
     FieldError,
     FieldKind,
     FieldPosition,
     ensure_no_blank_page_after_toc,
     field_instruction,
     insert_field,
+    insert_native_list,
     insert_toc,
     iter_fields_in_paragraph,
     remove_list_toc_entries,
+    remove_native_list_entries,
 )
 from ..package.names import (
+    W_BOOKMARK_END,
+    W_BOOKMARK_START,
     W_BR,
     W_CR,
     W_CUSTOM_XML,
@@ -48,11 +57,13 @@ from ..package.names import (
     W_FLDCHAR,
     W_FLDSIMPLE,
     W_HYPERLINK,
+    W_ID,
     W_INS,
     W_INSTR,
     W_INSTRTEXT,
     W_MOVE_TO,
     W_MOVEFROM,
+    W_NAME,
     W_NO_BREAK_HYPHEN,
     W_P,
     W_PPR,
@@ -63,15 +74,18 @@ from ..package.names import (
     W_SDT_CONTENT,
     W_T,
     W_TAB,
+    W_TBL,
     W_TXBXCONTENT,
     W_VAL,
     W,
+    normalize_style_id,
 )
 from ..package.package import DOCUMENT_PART
 from ..package.page import PageError, content_width
 from ..package.paragraphs import (
     ParagraphError,
     document_body,
+    paragraph_style_id,
     paragraph_text,
 )
 from ..package.runs import append_text_run, make_run
@@ -83,16 +97,51 @@ from ..package.xml import (
     tree_digest,
 )
 from ..pipeline import BaseStage, StageName, StageResult, canonical_prefix
-from .toc import format_tab_fallback
+from .toc import (
+    DocumentMarker,
+    format_tab_fallback,
+    iter_document_markers,
+    marker_anchor,
+    marker_source,
+    marker_target,
+)
 
 if TYPE_CHECKING:  # pragma: no cover - hanya anotasi
     from ..package.package import DocumentPackage
 
 LIST_ENTRY_STYLE_ID = "TableofFigures"
+NATIVE_ENTRY_STYLE_ID = "TOC1"
 LIST_TITLES = {
     "list_of_tables": ("tables", "DAFTAR TABEL"),
     "list_of_figures": ("figures", "DAFTAR GAMBAR"),
+    "list_of_equations": ("equations", "DAFTAR PERSAMAAN"),
+    "list_of_abbreviations": ("abbreviations", "DAFTAR SINGKATAN"),
+    "list_of_appendices": ("appendices", "DAFTAR LAMPIRAN"),
 }
+TOC_LIST_KEYS = frozenset({"tables", "figures", "equations"})
+NATIVE_LIST_KEYS = frozenset({"abbreviations", "appendices"})
+_LIST_MARKERS = {
+    "tables": "list-of-tables",
+    "figures": "list-of-figures",
+    "equations": "list-of-equations",
+    "abbreviations": "list-of-abbreviations",
+    "appendices": "list-of-appendices",
+}
+_NATIVE_LIST_SPECS = {
+    "abbreviations": (
+        "DAFTAR SINGKATAN",
+        "list-of-abbreviations",
+        f"{NATIVE_LIST_TAG_PREFIX}abbreviations",
+    ),
+    "appendices": (
+        "DAFTAR LAMPIRAN",
+        "list-of-appendices",
+        f"{NATIVE_LIST_TAG_PREFIX}appendices",
+    ),
+}
+_APPENDIX_TEXT_RE = re.compile(r"^\s*Lampiran\s+(?P<number>\d+)\b", re.IGNORECASE)
+_TABLE_SEPARATOR_RE = re.compile(r"^:?-{1,}:?$")
+_NATIVE_LEFT_TAB_TWIPS = 2268
 _SDT_ID_BASE = 1180696142
 _XML_SPACE = qn("xml:space")
 _W_SDT_PR = qn("w:sdtPr")
@@ -156,7 +205,8 @@ def _set_sdt_id(sdt: etree._Element, value: int) -> None:
 def _list_requests(structure: object | None) -> tuple[tuple[str, str], ...]:
     """Daftar ``(kunci lists, judul)`` dari flag ``structure.lists``.
 
-    Urutan field mengikuti baseline: daftar tabel sebelum daftar gambar.
+    Urutan mengikuti baseline: daftar tabel, gambar, persamaan, singkatan,
+    lalu lampiran.
     """
 
     if structure is None:
@@ -165,10 +215,16 @@ def _list_requests(structure: object | None) -> tuple[tuple[str, str], ...]:
     enabled = {
         "tables": bool(getattr(settings, "tables", False)),
         "figures": bool(getattr(settings, "figures", False)),
+        "equations": bool(getattr(settings, "equations", False)),
+        "abbreviations": bool(getattr(settings, "abbreviations", False)),
+        "appendices": bool(getattr(settings, "appendices", False)),
     }
     requests = (
         ("tables", LIST_TITLES["list_of_tables"][1]),
         ("figures", LIST_TITLES["list_of_figures"][1]),
+        ("equations", LIST_TITLES["list_of_equations"][1]),
+        ("abbreviations", LIST_TITLES["list_of_abbreviations"][1]),
+        ("appendices", LIST_TITLES["list_of_appendices"][1]),
     )
     return tuple(request for request in requests if enabled[request[0]])
 
@@ -529,6 +585,329 @@ def _list_tab_position(package: DocumentPackage, ctx: object) -> int | None:
         return width - left - right
 
 
+def _block_after_marker(
+    markdown_body: str,
+    marker: DocumentMarker,
+) -> MarkdownBlock | None:
+    blocks = parse_markdown_blocks(markdown_body, path="document.md")
+    return next((block for block in blocks if block.line > marker.line), None)
+
+
+def _table_rows(markdown_body: str, block: MarkdownBlock) -> tuple[tuple[str, ...], ...]:
+    """Baris tabel Markdown tanpa baris pemisah header."""
+
+    start = block.line - 1
+    rows: list[tuple[str, ...]] = []
+    for line in markdown_body.splitlines()[start:]:
+        content = line.strip()
+        if not content or "|" not in content:
+            break
+        if content.startswith("|"):
+            content = content[1:]
+        if content.endswith("|"):
+            content = content[:-1]
+        cells = tuple(
+            normalize_inline(part.replace("\\|", "|")) for part in re.split(r"(?<!\\)\|", content)
+        )
+        if any(cell.strip() for cell in cells) and all(
+            _TABLE_SEPARATOR_RE.fullmatch(cell.strip()) for cell in cells if cell.strip()
+        ):
+            continue
+        rows.append(cells)
+    return tuple(rows)
+
+
+def _is_heading_paragraph(paragraph: etree._Element) -> bool:
+    style = normalize_style_id(paragraph_style_id(paragraph))
+    return style.startswith("heading") or style == "chaptertitle"
+
+
+def _add_appendix_bookmark(
+    package: DocumentPackage,
+    paragraph: etree._Element,
+    number: int,
+) -> str:
+    body = _body(package)
+    used = {
+        start.get(W_NAME) for start in body.iter(W_BOOKMARK_START) if start.get(W_NAME) is not None
+    }
+    name = f"_TocLampiran{number}"
+    suffix = 1
+    while name in used:
+        name = f"_TocLampiran{number}_{suffix}"
+        suffix += 1
+    try:
+        bookmark_id = next_bookmark_id(package)
+    except BookmarkError as exc:
+        raise FieldError(str(exc), code="LIST-APPENDIX") from exc
+    start = etree.Element(W_BOOKMARK_START)
+    start.set(W_ID, str(bookmark_id))
+    start.set(W_NAME, name)
+    end = etree.Element(W_BOOKMARK_END)
+    end.set(W_ID, str(bookmark_id))
+    ppr = paragraph.find(W_PPR)
+    if ppr is None:
+        paragraph.insert(0, start)
+    else:
+        paragraph.insert(paragraph.index(ppr) + 1, start)
+    paragraph.append(end)
+    return name
+
+
+def _appendix_bookmark(package: DocumentPackage, left: str) -> str:
+    match = _APPENDIX_TEXT_RE.match(left)
+    if match is None:
+        raise FieldError(
+            f"kolom kiri daftar lampiran bukan 'Lampiran N': {left!r}",
+            code="LIST-APPENDIX",
+        )
+    number = int(match.group("number"))
+    for paragraph in iter_paragraphs(_body(package)):
+        text = paragraph_text(paragraph).strip()
+        heading = _APPENDIX_TEXT_RE.match(text)
+        if heading is None or int(heading.group("number")) != number:
+            continue
+        if not _is_heading_paragraph(paragraph):
+            continue
+        for start in paragraph.iter(W_BOOKMARK_START):
+            name = start.get(W_NAME)
+            if isinstance(name, str) and name:
+                return name
+        return _add_appendix_bookmark(package, paragraph, number)
+    raise FieldError(
+        f"heading 'Lampiran {number}' tidak ditemukan untuk PAGEREF daftar lampiran",
+        code="LIST-APPENDIX",
+    )
+
+
+def _native_entries(
+    package: DocumentPackage,
+    block: MarkdownBlock,
+    markdown_body: str,
+    *,
+    appendices: bool,
+) -> tuple[tuple[tuple[str, str], ...], tuple[str | None, ...] | None]:
+    rows = _table_rows(markdown_body, block)
+    if not rows:
+        return (), None
+    header = rows[0]
+    if len(header) != 2:
+        raise FieldError(
+            f"tabel daftar native harus dua kolom, bukan {len(header)}",
+            code="LIST-NATIVE",
+        )
+    entries: list[tuple[str, str]] = []
+    for row in rows[1:]:
+        if len(row) != 2:
+            raise FieldError(
+                f"baris daftar native harus dua kolom, bukan {len(row)}",
+                code="LIST-NATIVE",
+            )
+        left, right = row
+        if not left and not right:
+            continue
+        entries.append((left, right))
+    if not appendices:
+        return tuple(entries), None
+    bookmarks = tuple(_appendix_bookmark(package, left) for left, _right in entries)
+    return tuple(entries), bookmarks
+
+
+def _looks_like_appendices(markdown_body: str, block: MarkdownBlock) -> bool:
+    rows = _table_rows(markdown_body, block)
+    return any(_APPENDIX_TEXT_RE.match(left) for left, _right in rows[1:])
+
+
+def _list_marker_lines(markers: Sequence[DocumentMarker]) -> list[int]:
+    return sorted(marker.line for marker in markers if marker.name in set(_LIST_MARKERS.values()))
+
+
+def _next_native_marker(
+    native_markers: Sequence[DocumentMarker],
+    after_line: int,
+    consumed: set[int],
+    limit_line: int | None,
+) -> DocumentMarker | None:
+    for marker in native_markers:
+        if marker.line <= after_line or marker.line in consumed:
+            continue
+        if limit_line is not None and marker.line > limit_line:
+            return None
+        return marker
+    return None
+
+
+def _remove_table(table: etree._Element) -> None:
+    parent = table.getparent()
+    if parent is not None:
+        parent.remove(table)
+
+
+def _has_native_marker(ctx: object) -> bool:
+    body_source = marker_source(ctx)
+    if body_source is None:
+        return False
+    return any(marker.name == "native-list" for marker in iter_document_markers(body_source))
+
+
+def _toc_list_anchors(
+    package: DocumentPackage,
+    ctx: object,
+    requests: Sequence[tuple[str, str]],
+) -> dict[str, etree._Element | None]:
+    body_source = marker_source(ctx)
+    if body_source is None:
+        return {}
+    markers = {marker.name: marker for marker in iter_document_markers(body_source)}
+    anchors: dict[str, etree._Element | None] = {}
+    for key, _title in requests:
+        if key not in TOC_LIST_KEYS:
+            continue
+        marker = markers.get(_LIST_MARKERS[key])
+        if marker is not None:
+            anchors[key] = marker_anchor(package, marker, body_source)
+    return anchors
+
+
+def _insert_native_lists(
+    package: DocumentPackage,
+    ctx: object,
+    requests: Sequence[tuple[str, str]],
+    *,
+    tab_pos: int | None,
+    heading_style: str,
+) -> tuple[int, int]:
+    """Tulis daftar singkatan/lampiran sebagai paragraf native tanpa tabel."""
+
+    native_requests = tuple((key, title) for key, title in requests if key in NATIVE_LIST_KEYS)
+    body = _body(package)
+    tags = tuple(spec[2] for spec in _NATIVE_LIST_SPECS.values())
+    remove_native_list_entries(body, (*tags, NATIVE_TABLE_TAG))
+
+    body_source = marker_source(ctx)
+    markers = iter_document_markers(body_source) if body_source is not None else ()
+    list_markers = {
+        marker.name: marker for marker in markers if marker.name in set(_LIST_MARKERS.values())
+    }
+    native_markers = tuple(marker for marker in markers if marker.name == "native-list")
+    consumed: set[int] = set()
+    blocks = 0
+    entries_count = 0
+
+    for key, _title in native_requests:
+        title, marker_name, tag = _NATIVE_LIST_SPECS[key]
+        marker = list_markers.get(marker_name)
+        source_marker: DocumentMarker | None = None
+        if marker is not None:
+            limits = [line for line in _list_marker_lines(markers) if line > marker.line]
+            source_marker = _next_native_marker(
+                native_markers,
+                marker.line,
+                consumed,
+                limits[0] if limits else None,
+            )
+        if source_marker is None:
+            source_marker = _next_native_marker(native_markers, 0, consumed, None)
+
+        entries: tuple[tuple[str, str], ...] = ()
+        bookmarks: tuple[str | None, ...] | None = None
+        table_element: etree._Element | None = None
+        if body_source is not None and source_marker is not None:
+            block = _block_after_marker(body_source, source_marker)
+            if block is not None and block.kind == "table":
+                entries, bookmarks = _native_entries(
+                    package,
+                    block,
+                    body_source,
+                    appendices=key == "appendices",
+                )
+                target = marker_target(package, source_marker, body_source)
+                if (
+                    target is not None
+                    and target[0].line == block.line
+                    and target[0].kind == "table"
+                    and target[1] is not None
+                    and target[1].tag == W_TBL
+                ):
+                    table_element = target[1]
+                consumed.add(source_marker.line)
+
+        before: etree._Element | None = None
+        if body_source is not None and marker is not None:
+            before = marker_anchor(package, marker, body_source)
+        elif table_element is not None:
+            before = table_element
+        elif body_source is not None and source_marker is not None:
+            target = marker_target(package, source_marker, body_source)
+            if target is not None:
+                before = target[1]
+
+        insert_native_list(
+            package,
+            title=title,
+            entries=entries,
+            before=before,
+            page_break_before=True,
+            heading_style=heading_style,
+            entry_style=NATIVE_ENTRY_STYLE_ID,
+            tag=tag,
+            left_tab_twips=_NATIVE_LEFT_TAB_TWIPS,
+            right_tab_twips=tab_pos if key == "appendices" else None,
+            bookmarks=bookmarks,
+        )
+        if table_element is not None:
+            _remove_table(table_element)
+        blocks += 1
+        entries_count += len(entries)
+
+    if body_source is not None:
+        for marker in native_markers:
+            if marker.line in consumed:
+                continue
+            block = _block_after_marker(body_source, marker)
+            if block is None or block.kind != "table":
+                continue
+            appendices = _looks_like_appendices(body_source, block)
+            entries, bookmarks = _native_entries(
+                package,
+                block,
+                body_source,
+                appendices=appendices,
+            )
+            target = marker_target(package, marker, body_source)
+            table_element = (
+                target[1]
+                if target is not None
+                and target[0].line == block.line
+                and target[0].kind == "table"
+                and target[1] is not None
+                and target[1].tag == W_TBL
+                else None
+            )
+            before = (
+                table_element
+                if table_element is not None
+                else (target[1] if target is not None else None)
+            )
+            insert_native_list(
+                package,
+                title=None,
+                entries=entries,
+                before=before,
+                heading_style=heading_style,
+                entry_style=NATIVE_ENTRY_STYLE_ID,
+                tag=NATIVE_TABLE_TAG,
+                left_tab_twips=_NATIVE_LEFT_TAB_TWIPS,
+                right_tab_twips=tab_pos if appendices else None,
+                bookmarks=bookmarks,
+            )
+            if table_element is not None:
+                _remove_table(table_element)
+            blocks += 1
+            entries_count += len(entries)
+    return blocks, entries_count
+
+
 def _verify_style_attrs(
     element: etree._Element | None,
     *,
@@ -659,12 +1038,16 @@ def _insert_list_fields(
     *,
     tab_pos: int | None,
     heading_style: str,
+    anchors: Mapping[str, etree._Element | None] | None = None,
 ) -> tuple[int, int]:
     """Tulis semua field daftar tanpa menghapus TOC utama yang sudah ada.
 
     Mengembalikan ``(jumlah field daftar ditulis, jumlah field malformed)``.
     """
 
+    toc_requests = tuple((key, title) for key, title in requests if key in TOC_LIST_KEYS)
+    if not toc_requests:
+        return 0, 0
     body = _body(package)
     _, malformed = remove_list_toc_entries(
         body,
@@ -675,12 +1058,18 @@ def _insert_list_fields(
     verify_list_entry_style(package, tab_pos=tab_pos)
 
     next_id = _next_sdt_id(body)
-    for index, (key, title) in enumerate(requests):
-        kind = CaptionKind.TABLE if key == "tables" else CaptionKind.FIGURE
+    for index, (key, title) in enumerate(toc_requests):
+        if key == "tables":
+            caption = specs.for_kind(CaptionKind.TABLE).label
+        elif key == "figures":
+            caption = specs.for_kind(CaptionKind.FIGURE).label
+        else:
+            caption = "Persamaan"
         field = insert_toc(
             package,
             title=title,
-            caption=specs.for_kind(kind).label,
+            caption=caption,
+            before=None if anchors is None else anchors.get(key),
             keep_existing=True,
             page_break_before=True,
             heading_style=heading_style,
@@ -688,7 +1077,7 @@ def _insert_list_fields(
         _set_sdt_id(_sdt_ancestor(field.begin), next_id + index)
 
     ensure_no_blank_page_after_toc(package)
-    return len(requests), malformed
+    return len(toc_requests), malformed
 
 
 class ListsStage(BaseStage):
@@ -704,7 +1093,7 @@ class ListsStage(BaseStage):
     def enabled(self, ctx: object) -> bool:
         if getattr(ctx, "dry_run", False):
             return False
-        return bool(_list_requests(getattr(ctx, "structure", None)))
+        return bool(_list_requests(getattr(ctx, "structure", None))) or _has_native_marker(ctx)
 
     def run(self, ctx: object) -> StageResult:
         """Tulis field daftar tabel/gambar dan field ``SEQ`` pada caption.
@@ -740,13 +1129,23 @@ class ListsStage(BaseStage):
         try:
             tab_pos = _list_tab_position(package, ctx)
             seq_fields = _ensure_caption_seq_fields(package, specs)
+            anchors = _toc_list_anchors(package, ctx, requests)
             list_fields, list_malformed = _insert_list_fields(
                 package,
                 requests,
                 specs,
                 tab_pos=tab_pos,
                 heading_style=heading_style,
+                anchors=anchors,
             )
+            native_list_fields, native_entries = _insert_native_lists(
+                package,
+                ctx,
+                requests,
+                tab_pos=tab_pos,
+                heading_style=heading_style,
+            )
+            ensure_no_blank_page_after_toc(package)
         except FieldError as exc:
             raise StageError(
                 self.name.value,
@@ -766,6 +1165,8 @@ class ListsStage(BaseStage):
             metrics={
                 "list_fields": list_fields,
                 "list_fields_malformed": list_malformed,
+                "native_list_fields": native_list_fields,
+                "native_entries": native_entries,
                 "seq_fields": seq_fields,
                 "list_styles": 1,
             },

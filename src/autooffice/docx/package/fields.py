@@ -41,6 +41,7 @@ from .names import (
     W_PPR,
     W_PSTYLE,
     W_R,
+    W_RPR,
     W_SDT,
     W_SDT_CONTENT,
     W_SECTPR,
@@ -58,7 +59,7 @@ from .paragraphs import (
     paragraph_style_id,
     paragraph_text,
 )
-from .runs import build_run, make_run
+from .runs import append_text_run, build_run, make_run
 from .xml import iter_runs, qn
 
 SETTINGS_PART = "word/settings.xml"
@@ -97,6 +98,7 @@ class FieldKind(Enum):
     TOC = "TOC"
     PAGEREF = "PAGEREF"
     SEQ = "SEQ"
+    TC = "TC"
     PAGE = "PAGE"
     NUMPAGES = "NUMPAGES"
     OTHER = "OTHER"
@@ -1582,6 +1584,181 @@ def insert_pageref(
     )
 
 
+def _quoted_field_value(value: str, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise FieldError(f"{label} tidak boleh kosong")
+    escaped = value.strip().replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def insert_tc_field(
+    paragraph: etree._Element,
+    entry: str,
+    *,
+    identifier: str = "Persamaan",
+    level: int = 1,
+    before: etree._Element | None = None,
+) -> Field:
+    r"""Sisipkan field ``TC`` tersembunyi untuk entri daftar persamaan.
+
+    ``entry`` menjadi teks entri TOC, ``identifier`` menjadi nilai switch
+    ``\f`` yang dicocokkan oleh ``TOC \c``, dan ``level`` menjadi switch
+    ``\l``. Seluruh run field memakai ``w:vanish`` agar tidak tampil di badan
+    dokumen.
+    """
+
+    if not 1 <= level <= 9:
+        raise FieldError("Level field TC harus 1 sampai 9")
+    rpr = etree.Element(W_RPR)
+    etree.SubElement(rpr, qn("w:vanish"))
+    return insert_field(
+        [
+            "TC",
+            _quoted_field_value(entry, "Teks field TC"),
+            "\\f",
+            _quoted_field_value(identifier, "Identifier field TC"),
+            "\\l",
+            str(level),
+        ],
+        FieldPosition(paragraph=paragraph, before=before, rpr=rpr),
+    )
+
+
+NATIVE_LIST_TAG_PREFIX = "autooffice-native-list:"
+NATIVE_TABLE_TAG = "autooffice-native-table"
+
+
+def _native_entry_paragraph(
+    left: str,
+    right: str,
+    *,
+    bookmark: str | None,
+    entry_style: str,
+    left_tab_twips: int,
+    right_tab_twips: int | None,
+) -> etree._Element:
+    paragraph = etree.Element(W_P)
+    ppr = etree.SubElement(paragraph, W_PPR)
+    style = etree.SubElement(ppr, W_PSTYLE)
+    style.set(W + "val", entry_style)
+    tabs = etree.SubElement(ppr, qn("w:tabs"))
+    left_tab = etree.SubElement(tabs, W_TAB)
+    left_tab.set(W + "val", "left")
+    left_tab.set(W + "pos", str(left_tab_twips))
+    if bookmark is not None and right_tab_twips is not None:
+        right_tab = etree.SubElement(tabs, W_TAB)
+        right_tab.set(W + "val", "right")
+        right_tab.set(W + "leader", "dot")
+        right_tab.set(W + "pos", str(right_tab_twips))
+    if left:
+        append_text_run(paragraph, left)
+    append_text_run(paragraph, "\t")
+    if right:
+        append_text_run(paragraph, right)
+    if bookmark is not None:
+        append_text_run(paragraph, "\t")
+        insert_field(
+            ["PAGEREF", bookmark, "\\h"],
+            FieldPosition(paragraph=paragraph),
+            "0",
+        )
+    return paragraph
+
+
+def insert_native_list(
+    package: DocumentPackage,
+    *,
+    title: str | None,
+    entries: Sequence[tuple[str, str]],
+    before: etree._Element | None = None,
+    page_break_before: bool = False,
+    heading_style: str = "TOCHeading",
+    entry_style: str = "TOC1",
+    tag: str,
+    left_tab_twips: int = 2268,
+    right_tab_twips: int | None = None,
+    bookmarks: Sequence[str | None] | None = None,
+    gap_after_title: bool = True,
+) -> etree._Element:
+    """Tulis blok daftar native tanpa tabel, border, atau field TOC.
+
+    ``title`` ``None`` menulis entri saja di posisi tabel sumber. Setiap entri
+    menjadi paragraf ``entry_style`` dengan kolom kiri, tab pada
+    ``left_tab_twips``, lalu kolom kanan. ``bookmarks`` yang berisi nama
+    bookmark menambahkan tab leader titik dan field ``PAGEREF``.
+    """
+
+    if not isinstance(tag, str) or not tag.strip():
+        raise FieldError("Tag daftar native tidak boleh kosong")
+    normalized_title = " ".join(title.split()) if isinstance(title, str) else None
+    if title is not None and not normalized_title:
+        raise FieldError("Judul daftar native tidak boleh kosong")
+    if bookmarks is not None and len(bookmarks) != len(entries):
+        raise FieldError("Jumlah bookmark daftar native harus sama dengan entri")
+    body = _body(package)
+    sdt = etree.Element(W_SDT)
+    sdt_pr = etree.SubElement(sdt, qn("w:sdtPr"))
+    tag_element = etree.SubElement(sdt_pr, qn("w:tag"))
+    tag_element.set(W + "val", tag.strip())
+    identifier = etree.SubElement(sdt_pr, qn("w:id"))
+    identifier.set(W + "val", str(_unique_sdt_id(body, _toc_sdt_id(tag.strip(), ()))))
+    content = etree.SubElement(sdt, W_SDT_CONTENT)
+    if normalized_title is not None:
+        title_paragraph = _new_paragraph(heading_style)
+        title_ppr = title_paragraph.find(W + "pPr")
+        assert title_ppr is not None
+        if page_break_before:
+            index = 1 if title_ppr.find(W_PSTYLE) is not None else 0
+            title_ppr.insert(index, etree.Element(qn("w:pageBreakBefore")))
+        make_run(title_paragraph, text=normalized_title)
+        content.append(title_paragraph)
+        if gap_after_title:
+            content.append(make_empty_paragraph())
+    selected_bookmarks = bookmarks or (None,) * len(entries)
+    for (left, right), bookmark in zip(entries, selected_bookmarks, strict=True):
+        content.append(
+            _native_entry_paragraph(
+                left,
+                right,
+                bookmark=bookmark,
+                entry_style=entry_style,
+                left_tab_twips=left_tab_twips,
+                right_tab_twips=right_tab_twips,
+            )
+        )
+    if before is not None:
+        if before.getparent() is not body:
+            raise FieldError("Target daftar native bukan child langsung w:body")
+        body.insert(body.index(before), sdt)
+    else:
+        target = _first_body_chapter(body)
+        if target is not None:
+            _insert_before(body, _section_break_before(target), sdt)
+        else:
+            final_sect = body.find(W + "sectPr")
+            if final_sect is not None:
+                body.insert(body.index(final_sect), sdt)
+            else:
+                body.append(sdt)
+    _remove_blank_breaks_after(body, sdt)
+    return sdt
+
+
+def remove_native_list_entries(root: etree._Element, tags: Iterable[str]) -> int:
+    """Hapus ``w:sdt`` daftar native dengan ``w:tag`` yang diminta."""
+
+    wanted = {tag for tag in tags}
+    removed = 0
+    for sdt in list(root.iter(W_SDT)):
+        properties = sdt.find(W + "sdtPr")
+        tag_element = properties.find(qn("w:tag")) if properties is not None else None
+        if tag_element is None or tag_element.get(W + "val") not in wanted:
+            continue
+        _remove_element(sdt)
+        removed += 1
+    return removed
+
+
 def is_bold_exempt(field: Field) -> bool:
     """Field yang run-nya tidak boleh kehilangan bold saat normalisasi."""
 
@@ -1612,6 +1789,8 @@ def ensure_no_blank_page_after_toc(package: DocumentPackage) -> int:
 
 __all__ = [
     "EXEMPT_FIELDS",
+    "NATIVE_LIST_TAG_PREFIX",
+    "NATIVE_TABLE_TAG",
     "SETTINGS_PART",
     "Field",
     "FieldError",
@@ -1630,8 +1809,10 @@ __all__ = [
     "has_exempt_field",
     "has_field",
     "insert_field",
+    "insert_native_list",
     "insert_pageref",
     "insert_seq",
+    "insert_tc_field",
     "insert_toc",
     "is_bold_exempt",
     "is_field_run",
@@ -1644,5 +1825,6 @@ __all__ = [
     "iter_fields_in_part",
     "iter_fields_in_root",
     "remove_list_toc_entries",
+    "remove_native_list_entries",
     "scan_fields_in_root",
 ]

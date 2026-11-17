@@ -239,6 +239,9 @@ class Numbering:
 class ListSettings:
     figures: bool
     tables: bool
+    equations: bool = False
+    abbreviations: bool = False
+    appendices: bool = False
 
 
 @dataclass(frozen=True)
