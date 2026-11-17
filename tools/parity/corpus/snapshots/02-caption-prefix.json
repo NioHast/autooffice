@@ -1,0 +1,517 @@
+{
+  "schema_version": 1,
+  "document": "docs/02-caption-prefix.md",
+  "source_sha256": "334a0650d1d3815d530ee1eec7a0ebaa496c3ba639425ccfecb24709c81e3c25",
+  "build": {
+    "status": "ok"
+  },
+  "docx_sha256": "c5a0452007c51e146762ded9cabc00d1507e77ea6c4c5ccd399c577489ff3f30",
+  "docx_file": "02-caption-prefix.docx",
+  "paragraph_count": 30,
+  "table_count": 1,
+  "caption_count": 2,
+  "captions": [
+    "Tabel 1.1 Data responden",
+    "Gambar 1.1 3D"
+  ],
+  "paragraphs": [
+    {
+      "index": 1,
+      "style": "Heading1",
+      "text": "PENDAHULUAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 2,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 3,
+      "style": "FirstParagraph",
+      "text": "Dokumen ini menguji caption yang sudah memuat prefix nomor dari naskah. Pipeline harus membaca prefix lama, membuangnya, lalu menulis nomor baru berdasarkan bab dan urutan objek.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 4,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 5,
+      "style": "Heading2",
+      "text": "Tabel dengan prefix",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 6,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 7,
+      "style": "TableCaption",
+      "text": "Tabel 1.1 Data responden",
+      "jc": "left",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "240",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 8,
+      "style": "Compact",
+      "text": "Nama",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 9,
+      "style": "Compact",
+      "text": "Nilai",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 10,
+      "style": "Compact",
+      "text": "Ahmad",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 11,
+      "style": "Compact",
+      "text": "90",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 12,
+      "style": "Compact",
+      "text": "Budi",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 13,
+      "style": "Compact",
+      "text": "85",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 14,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 15,
+      "style": "FirstParagraph",
+      "text": "Caption tabel di atas ditulis dengan titik dua tanpa spasi setelah angka. Pipeline menormalkannya menjadi satu spasi sebelum judul.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 16,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 17,
+      "style": "Heading2",
+      "text": "Gambar dengan prefix",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 18,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 19,
+      "style": "CaptionedFigure",
+      "text": "",
+      "jc": "center",
+      "spacing": {
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "firstLine": "0"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 20,
+      "style": "ImageCaption",
+      "text": "Gambar 1.1 3D",
+      "jc": "center",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "240",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 21,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 22,
+      "style": "FirstParagraph",
+      "text": "Alt text gambar memakai bentuk Gambar 3D. Huruf D setelah angka membuat 3D bukan nomor caption, sehingga pipeline harus mempertahankan kata 3D sebagai bagian judul.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 23,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 24,
+      "style": "Heading1",
+      "text": "PEMBAHASAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 25,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 26,
+      "style": "FirstParagraph",
+      "text": "Paragraf ini memenuhi urutan bab. Prefix caption pada bab pertama sudah diuji.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 27,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 28,
+      "style": "Heading1",
+      "text": "PENUTUP",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 29,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 30,
+      "style": "FirstParagraph",
+      "text": "Dokumen ini tidak memakai caption dengan label Inggris. Bentuk itu diuji pada fixture error terpisah.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    }
+  ],
+  "sections": [
+    {
+      "index": 1,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal",
+        "start": "1"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId15",
+          "target": "word/footer2.xml"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId18",
+          "target": "word/footer3.xml"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId21",
+          "target": "word/footer4.xml"
+        }
+      ]
+    }
+  ],
+  "footnotes": []
+}

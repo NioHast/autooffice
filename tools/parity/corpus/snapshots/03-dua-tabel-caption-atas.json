@@ -1,0 +1,477 @@
+{
+  "schema_version": 1,
+  "document": "docs/03-dua-tabel-caption-atas.md",
+  "source_sha256": "92eea644f069e43b4a7d0b024c028a85774a4484442b15ef9f30d50d53dd83c6",
+  "build": {
+    "status": "ok"
+  },
+  "docx_sha256": "2ec18fdb5e75a08c16e6256b3d620dc06b4dba88cc48c8042c2ae321a9fb4635",
+  "docx_file": "03-dua-tabel-caption-atas.docx",
+  "paragraph_count": 29,
+  "table_count": 2,
+  "caption_count": 2,
+  "captions": [
+    "Tabel 2.1 pertama",
+    "Tabel 2.2 kedua"
+  ],
+  "paragraphs": [
+    {
+      "index": 1,
+      "style": "Heading1",
+      "text": "PENDAHULUAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 2,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 3,
+      "style": "FirstParagraph",
+      "text": "Paragraf pengantar untuk memenuhi urutan bab.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 4,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 5,
+      "style": "Heading1",
+      "text": "PEMBAHASAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 6,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 7,
+      "style": "Heading2",
+      "text": "Dua tabel berurutan",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 8,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 9,
+      "style": "TableCaption",
+      "text": "Tabel 2.1 pertama",
+      "jc": "left",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "240",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 10,
+      "style": "Compact",
+      "text": "Kode",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 11,
+      "style": "Compact",
+      "text": "Nilai",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 12,
+      "style": "Compact",
+      "text": "A",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 13,
+      "style": "Compact",
+      "text": "10",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 14,
+      "style": "Compact",
+      "text": "B",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 15,
+      "style": "Compact",
+      "text": "20",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 16,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 17,
+      "style": "TableCaption",
+      "text": "Tabel 2.2 kedua",
+      "jc": "left",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "240",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 18,
+      "style": "Compact",
+      "text": "Kode",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 19,
+      "style": "Compact",
+      "text": "Nilai",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 20,
+      "style": "Compact",
+      "text": "C",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 21,
+      "style": "Compact",
+      "text": "30",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 22,
+      "style": "Compact",
+      "text": "D",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 23,
+      "style": "Compact",
+      "text": "40",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 24,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 25,
+      "style": "FirstParagraph",
+      "text": "Dua tabel di atas ditulis berurutan tanpa paragraf di antaranya. Keduanya memakai caption atas. Pipeline harus memberi nomor tabel yang berbeda dan tidak membiarkan satu caption dipakai oleh dua tabel.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 26,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 27,
+      "style": "Heading1",
+      "text": "PENUTUP",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 28,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 29,
+      "style": "FirstParagraph",
+      "text": "Paragraf penutup untuk memenuhi urutan bab.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    }
+  ],
+  "sections": [
+    {
+      "index": 1,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal",
+        "start": "1"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId11",
+          "target": "word/footer2.xml"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId14",
+          "target": "word/footer3.xml"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId17",
+          "target": "word/footer4.xml"
+        }
+      ]
+    }
+  ],
+  "footnotes": []
+}

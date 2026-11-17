@@ -56,9 +56,15 @@ Isinya bukan kontrak.
 
 | Dokumen | Isi |
 | --- | --- |
-| [format/README.md](format/README.md) | Indeks bahan format dan status `corpus.md`. |
+| [format/README.md](format/README.md) | Indeks bahan format: teks panduan, ringkasan aturan, dan korpus uji. |
 | [format/panduan-teks.md](format/panduan-teks.md) | Ekstraksi mentah teks panduan tahun 2022 edisi 9, 33 halaman. |
 | [format/panduan.md](format/panduan.md) | Ringkasan aturan per topik dengan ID aturan dan rujukan halaman. |
+
+## Format korpus
+
+| Dokumen | Isi |
+| --- | --- |
+| [format/corpus.md](format/corpus.md) | Korpus dokumen uji, contoh nyata, snapshot DOCX, dan kegagalan yang diharapkan. |
 
 ## Konsep deck
 

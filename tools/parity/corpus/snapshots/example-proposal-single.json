@@ -1,0 +1,1752 @@
+{
+  "schema_version": 1,
+  "document": "examples/proposal-single/document.md",
+  "source_sha256": "ff0ea82b414f7a15f41ebbe6ff8f586626cd560e5bf828a3eba91563100ed425",
+  "build": {
+    "status": "ok"
+  },
+  "docx_sha256": "13dcf5c4087e074028a7bff61f7c7c042a75b358937d18586ad9c1b75d7318ae",
+  "docx_file": "Tugas.docx",
+  "paragraph_count": 122,
+  "table_count": 1,
+  "caption_count": 1,
+  "captions": [
+    "Tabel 4.1 Jadwal penelitian"
+  ],
+  "paragraphs": [
+    {
+      "index": 1,
+      "style": "CoverTitle",
+      "text": "RANCANGAN PIPELINE VALIDASI\nDOKUMEN AKADEMIK BERBASIS MARKDOWN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 2,
+      "style": "FirstParagraph",
+      "text": "\n",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 3,
+      "style": "CoverImage",
+      "text": "",
+      "jc": "center",
+      "spacing": {
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "firstLine": "0"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 4,
+      "style": "BodyText",
+      "text": "\n",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 5,
+      "style": "CoverLine",
+      "text": "Disusun oleh:",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 6,
+      "style": "CoverName",
+      "text": "Nama Mahasiswa",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 7,
+      "style": "CoverLine",
+      "text": "30000000000000",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 8,
+      "style": "BodyText",
+      "text": "\n",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 9,
+      "style": "CoverInstitution",
+      "text": "PROGRAM STUDI MAGISTER SISTEM INFORMASI",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 10,
+      "style": "CoverInstitution",
+      "text": "UNIVERSITAS DIPONEGORO",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 11,
+      "style": "CoverInstitution",
+      "text": "2026",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 12,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 13,
+      "style": "Heading1",
+      "text": "HALAMAN PERSETUJUAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 14,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 15,
+      "style": "FirstParagraph",
+      "text": "Judul: Rancangan Pipeline Validasi Dokumen Akademik Berbasis Markdown",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 16,
+      "style": "BodyText",
+      "text": "Penulis: Nama Mahasiswa NIM: 30000000000000 Institusi: Universitas Diponegoro",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 17,
+      "style": "BodyText",
+      "text": "November 2026",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 18,
+      "style": null,
+      "text": "\n",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 19,
+      "style": "TOCHeading",
+      "text": "DAFTAR ISI",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 20,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 21,
+      "style": "TOC1",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [
+        "TOC \\o \"1-3\" \\h \\z \\u"
+      ],
+      "in_table": false
+    },
+    {
+      "index": 22,
+      "style": "TOC1",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 23,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 24,
+      "style": "Heading1",
+      "text": "PENDAHULUAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 25,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 26,
+      "style": "Heading2",
+      "text": "Latar Belakang",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 27,
+      "style": "FirstParagraph",
+      "text": "Dokumen akademik seperti proposal tesis memuat banyak aturan format yang harus dipenuhi sekaligus: urutan bab, penomoran, caption, sitasi, dan daftar pustaka. Penulisan langsung di pengolah kata membuat aturan tersebut mudah berubah ketika naskah disunting. Pendekatan berbasis Markdown memisahkan isi dari presentasi sehingga naskah dapat diperiksa sebagai teks biasa (Gruber, 2004; MacFarlane, 2024).",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 28,
+      "style": "BodyText",
+      "text": "Pipeline autooffice menempatkan aturan visual di format.yaml, urutan bab di structure.yaml, dan isi proposal di document.md. Sebelum build dijalankan, front matter, urutan Heading 1, gambar, dan berkas bibliografi divalidasi. Dengan cara ini, kesalahan konfigurasi ditemukan lebih awal dan tidak baru terlihat setelah DOCX terbentuk.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 29,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 30,
+      "style": "Heading2",
+      "text": "Tujuan Penelitian",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 31,
+      "style": "FirstParagraph",
+      "text": "Penelitian ini bertujuan merancang pipeline yang dapat:",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 32,
+      "style": "Compact",
+      "text": "memisahkan naskah proposal dari aturan format dan struktur;",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 33,
+      "style": "Compact",
+      "text": "memvalidasi front matter, aset, dan urutan bab sebelum proses konversi;",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 34,
+      "style": "Compact",
+      "text": "menghasilkan DOCX dengan caption, penomoran, dan sitasi yang konsisten.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 35,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 36,
+      "style": "Heading2",
+      "text": "Manfaat Penelitian",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 37,
+      "style": "FirstParagraph",
+      "text": "Secara teoretis, rancangan ini menunjukkan penerapan prinsip pemisahan tanggung jawab pada penulisan dokumen akademik. Secara praktis, mahasiswa dan dosen dapat meninjau perubahan naskah melalui diff baris, memakai ulang aturan format, dan mengurangi pekerjaan perapian manual.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 38,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 39,
+      "style": "Heading1",
+      "text": "TINJAUAN PUSTAKA",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 40,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 41,
+      "style": "Heading2",
+      "text": "Markdown dan Pandoc",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 42,
+      "style": "FirstParagraph",
+      "text": "Markdown menyediakan sintaks ringan untuk judul, daftar, tabel, dan tautan (Gruber, 2004). Spesifikasi CommonMark menyeragamkan aturan sintaks agar hasil konversi tidak bergantung pada implementasi tertentu (MacFarlane, dkk., 2021). Pandoc memperluas cakupan tersebut dengan dukungan tabel pipa, persamaan, sitasi BibTeX, dan filter pemrosesan dokumen (Krewinkel dan MacFarlane, 2020).",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 43,
+      "style": "BodyText",
+      "text": "Penelitian terdahulu tentang otomatisasi dokumen banyak menekankan keterulangan build dan pemisahan konten dari format. Pada konteks dokumen akademik Indonesia, tantangan tambahan muncul dari aturan penomoran halaman Romawi dan Arab, caption per bab, serta istilah resmi kampus.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 44,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 45,
+      "style": "Heading2",
+      "text": "Dasar Teori",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 46,
+      "style": "FirstParagraph",
+      "text": "Office Open XML menyimpan dokumen Word sebagai paket ZIP berisi word/document.xml, word/styles.xml, word/numbering.xml, dan relasi antarbagian (ISO/IEC 29500, 2021). Pipeline memakai struktur tersebut untuk memberi nomor caption dan persamaan, mengatur section, serta memperbarui field daftar isi. Pendekatan ini memungkinkan aturan yang tidak dapat diwakili AST Markdown tetap diterapkan secara eksplisit.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 47,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 48,
+      "style": "Heading1",
+      "text": "METODE PENELITIAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 49,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 50,
+      "style": "Heading2",
+      "text": "Bahan dan Alat Penelitian",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 51,
+      "style": "FirstParagraph",
+      "text": "Bahan penelitian berupa naskah Markdown, berkas BibTeX, dan gambar lokal. Alat yang dipakai meliputi Python 3.15, Pandoc, python-docx, lxml, dan ruamel.yaml. Microsoft Word diperlukan hanya untuk memperbarui field DOCX dan mengekspor PDF secara manual.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 52,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 53,
+      "style": "Heading2",
+      "text": "Prosedur Penelitian",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 54,
+      "style": "FirstParagraph",
+      "text": "Tahapan penelitian disusun sebagai berikut.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 55,
+      "style": "Compact",
+      "text": "Menyusun front matter dan struktur bab proposal.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 56,
+      "style": "Compact",
+      "text": "Menulis naskah Markdown beserta tabel, sitasi, dan aset gambar.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 57,
+      "style": "Compact",
+      "text": "Menjalankan autooffice check untuk memvalidasi konfigurasi dan aset.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 58,
+      "style": "Compact",
+      "text": "Membangun DOCX dan memeriksa caption, penomoran, serta daftar isi.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 59,
+      "style": "Compact",
+      "text": "Mengevaluasi hasil dan mencatat keterbatasan pipeline.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 60,
+      "style": "FirstParagraph",
+      "text": "Kriteria keberhasilan pada tahap ini adalah autooffice check lulus dan seluruh aset yang dirujuk dapat ditemukan. Pemeriksaan tampilan akhir dilakukan secara terpisah pada DOCX hasil build.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 61,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 62,
+      "style": "Heading1",
+      "text": "JADWAL PENELITIAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 63,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 64,
+      "style": "FirstParagraph",
+      "text": "Jadwal penelitian disusun dalam bentuk matriks kegiatan dan waktu pelaksanaan selama enam bulan.",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 65,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 66,
+      "style": "TableCaption",
+      "text": "Tabel 4.1 Jadwal penelitian",
+      "jc": "left",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "240",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 67,
+      "style": "Compact",
+      "text": "No",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 68,
+      "style": "Compact",
+      "text": "Kegiatan",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 69,
+      "style": "Compact",
+      "text": "Bulan 1",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 70,
+      "style": "Compact",
+      "text": "Bulan 2",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 71,
+      "style": "Compact",
+      "text": "Bulan 3",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 72,
+      "style": "Compact",
+      "text": "Bulan 4",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 73,
+      "style": "Compact",
+      "text": "Bulan 5",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 74,
+      "style": "Compact",
+      "text": "Bulan 6",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 75,
+      "style": "Compact",
+      "text": "1",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 76,
+      "style": "Compact",
+      "text": "Studi literatur dan penyusunan kerangka teori",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 77,
+      "style": "Compact",
+      "text": "X",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 78,
+      "style": "Compact",
+      "text": "X",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 79,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 80,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 81,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 82,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 83,
+      "style": "Compact",
+      "text": "2",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 84,
+      "style": "Compact",
+      "text": "Penyusunan naskah dan struktur proposal",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 85,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 86,
+      "style": "Compact",
+      "text": "X",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 87,
+      "style": "Compact",
+      "text": "X",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 88,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 89,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 90,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 91,
+      "style": "Compact",
+      "text": "3",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 92,
+      "style": "Compact",
+      "text": "Validasi konfigurasi dan aset",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 93,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 94,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 95,
+      "style": "Compact",
+      "text": "X",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 96,
+      "style": "Compact",
+      "text": "X",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 97,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 98,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 99,
+      "style": "Compact",
+      "text": "4",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 100,
+      "style": "Compact",
+      "text": "Build DOCX dan pemeriksaan caption",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 101,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 102,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 103,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 104,
+      "style": "Compact",
+      "text": "X",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 105,
+      "style": "Compact",
+      "text": "X",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 106,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 107,
+      "style": "Compact",
+      "text": "5",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 108,
+      "style": "Compact",
+      "text": "Evaluasi dan penyusunan laporan",
+      "jc": "left",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 109,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 110,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 111,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 112,
+      "style": "Compact",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 113,
+      "style": "Compact",
+      "text": "X",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 114,
+      "style": "Compact",
+      "text": "X",
+      "jc": "center",
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": true
+    },
+    {
+      "index": 115,
+      "style": null,
+      "text": "",
+      "jc": "both",
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 116,
+      "style": "Heading1",
+      "text": "DAFTAR PUSTAKA",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 117,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": {
+        "before": "0",
+        "after": "0",
+        "line": "360",
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 118,
+      "style": "Bibliography",
+      "text": "Gruber, J. (2004). Markdown: A Text-to-HTML Conversion Tool for Web Writers. https://daringfireball.net/projects/markdown/",
+      "jc": "both",
+      "spacing": {
+        "line": "360",
+        "lineRule": "auto",
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 119,
+      "style": "Bibliography",
+      "text": "ISO/IEC 29500:2021 Information technology – Document description and processing languages – Office Open XML File Formats (2021).",
+      "jc": "both",
+      "spacing": {
+        "line": "360",
+        "lineRule": "auto",
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 120,
+      "style": "Bibliography",
+      "text": "Krewinkel, A., & MacFarlane, J. (2020). Pandoc Lua Filters: Extensible Document Processing. Journal of Open Source Software. https://pandoc.org/lua-filters.html",
+      "jc": "both",
+      "spacing": {
+        "line": "360",
+        "lineRule": "auto",
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 121,
+      "style": "Bibliography",
+      "text": "MacFarlane, J. (2024). Pandoc: A Universal Document Converter. https://pandoc.org/MANUAL.html",
+      "jc": "both",
+      "spacing": {
+        "line": "360",
+        "lineRule": "auto",
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 122,
+      "style": "Bibliography",
+      "text": "MacFarlane, J., Lehmann, D., Krewinkel, A., dkk. (2021). CommonMark Spec (Version 0.30). https://spec.commonmark.org/0.30/",
+      "jc": "both",
+      "spacing": {
+        "line": "360",
+        "lineRule": "auto",
+        "before": "0",
+        "after": "0"
+      },
+      "ind": {
+        "left": "720",
+        "hanging": "720"
+      },
+      "fields": [],
+      "in_table": false
+    }
+  ],
+  "sections": [
+    {
+      "index": 1,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": null,
+      "titlePg": false,
+      "footer_references": []
+    },
+    {
+      "index": 2,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "lowerRoman",
+        "start": "1"
+      },
+      "titlePg": false,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rId33",
+          "target": "word/footer2.xml"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal",
+        "start": "1"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId36",
+          "target": "word/footer3.xml"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId39",
+          "target": "word/footer4.xml"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId42",
+          "target": "word/footer5.xml"
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId45",
+          "target": "word/footer6.xml"
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "pgSz": {
+        "w": "11906",
+        "h": "16838",
+        "orient": "portrait"
+      },
+      "pgMar": {
+        "top": "2268",
+        "right": "1701",
+        "bottom": "1701",
+        "left": "2268",
+        "header": "720",
+        "footer": "720",
+        "gutter": "0"
+      },
+      "pgNumType": {
+        "fmt": "decimal"
+      },
+      "titlePg": true,
+      "footer_references": [
+        {
+          "type": "default",
+          "id": "rIdF1",
+          "target": "word/footer1.xml"
+        },
+        {
+          "type": "first",
+          "id": "rId48",
+          "target": "word/footer7.xml"
+        }
+      ]
+    }
+  ],
+  "footnotes": []
+}

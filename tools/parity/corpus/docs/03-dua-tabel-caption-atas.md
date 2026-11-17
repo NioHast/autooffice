@@ -1,0 +1,40 @@
+---
+title: "Dua tabel berurutan dengan caption atas"
+author: "Nama Mahasiswa"
+nim: "30000000000000"
+lang: "id-ID"
+report_name: "03-dua-tabel-caption-atas"
+structure: assignment
+format: undip-msi
+bibliography: references.bib
+---
+
+# Pendahuluan
+
+Paragraf pengantar untuk memenuhi urutan bab.
+
+# Pembahasan
+
+## Dua tabel berurutan
+
+: Tabel pertama
+
+| Kode | Nilai |
+| --- | --- |
+| A | 10 |
+| B | 20 |
+
+: Tabel kedua
+
+| Kode | Nilai |
+| --- | --- |
+| C | 30 |
+| D | 40 |
+
+Dua tabel di atas ditulis berurutan tanpa paragraf di antaranya. Keduanya
+memakai caption atas. Pipeline harus memberi nomor tabel yang berbeda dan tidak
+membiarkan satu caption dipakai oleh dua tabel.
+
+# Penutup
+
+Paragraf penutup untuk memenuhi urutan bab.

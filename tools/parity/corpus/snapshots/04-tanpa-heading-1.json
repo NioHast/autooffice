@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "document": "docs/04-tanpa-heading-1.md",
+  "source_sha256": "9c371724b48d2cdc2be09155f983ebe8cde8fb56d61812ccb2c0458ee5c29026",
+  "build": {
+    "status": "error",
+    "exit_code": 1,
+    "error_code": "CFG-BODY-ORDER",
+    "message": "[ERROR] <stage>/04-tanpa-heading-1.md: kunci 'body': body belum memuat bab: Pendahuluan, Pembahasan, Penutup (CFG-BODY-ORDER)"
+  },
+  "docx_sha256": null,
+  "docx_file": null,
+  "paragraph_count": 0,
+  "table_count": 0,
+  "caption_count": 0,
+  "captions": [],
+  "paragraphs": [],
+  "sections": [],
+  "footnotes": []
+}
