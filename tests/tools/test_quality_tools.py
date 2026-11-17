@@ -1,11 +1,11 @@
-"""Tes checker dokumentasi, checker test, dan parser gate AutoOffice."""
+"""Tes checker dokumentasi, checker test, checker kontrak, dan parser gate AutoOffice."""
 
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from tools.quality import check_docs, check_tests, gate
+from tools.quality import check_docs, check_lane_contracts, check_tests, gate
 
 REGISTRY_VALID = """# Referensi
 
@@ -257,6 +257,425 @@ def test_test_checker_detects_skip_without_reason(tmp_path: Path) -> None:
     assert [violation.kind for violation in result.violations] == ["skip_without_reason"]
 
 
+REGISTER_CONTRACT = """# Register audit
+
+| ID | Rubrik | Temuan |
+| --- | --- | --- |
+| E-05 | Salah | Tabel header-only. |
+| B-11 | Lemah | Mutasi lolos. |
+| D-11 + F15 | Timpa | Paragraf kosong dan footer. |
+| T-05 | Lemah | Mutation score DOCX. |
+"""
+
+INDEX_HEADER = """# Indeks kontrak
+
+| Lane | File kontrak | Status |
+| --- | --- | --- |
+"""
+
+
+def _contract_text(
+    *,
+    drop: str | None = None,
+    empty: str | None = None,
+    cases: int = 6,
+    ownership: str = "- `src/autooffice/docx/stages/validate.py`",
+    identifier: str = "E-05",
+    failure: bool = True,
+    matrix: str | None = None,
+) -> str:
+    rows = "\n".join(
+        f"| Kasus {index} | {'Gagal' if failure and index == cases else 'Lulus'} |"
+        for index in range(1, cases + 1)
+    )
+    matrix = matrix or f"| Kasus | Harapan |\n| --- | --- |\n{rows}"
+    sections = {
+        "Tujuan": f"| ID register | Ringkasan |\n| --- | --- |\n| {identifier} | Perbaiki. |",
+        "Input": "Markdown.",
+        "Output": "DOCX.",
+        "Jaminan": "- Perilaku benar.",
+        "Error mode": "| Kondisi | Pesan |\n| --- | --- |\n| invalid | error |",
+        "Matriks kasus": matrix,
+        "Acceptance": "- Test lulus.",
+        "Kepemilikan": ownership,
+        "Di luar scope": "- Tidak ada.",
+    }
+    lines = ["# Kontrak uji", ""]
+    for title in check_lane_contracts.REQUIRED_SECTIONS:
+        if title == drop:
+            continue
+        body = "" if title == empty else sections[title]
+        lines.extend([f"## {title}", "", body, ""])
+    return "\n".join(lines)
+
+
+def _contract_repo(
+    root: Path,
+    text: str | None,
+    *,
+    status: str = "aktif",
+    write_contract: bool = True,
+    extra_paths: tuple[str, ...] = (),
+    index_reference: str | None = None,
+) -> Path:
+    _write(root, "docs/dev/audit-register.md", REGISTER_CONTRACT)
+    reference = index_reference if index_reference is not None else "`e05.md`"
+    _write(
+        root,
+        "docs/dev/lanes/README.md",
+        INDEX_HEADER + f"| Uji | {reference} | {status} |\n",
+    )
+    if write_contract and text is not None:
+        _write(root, "docs/dev/lanes/e05.md", text)
+    _write(root, "src/autooffice/docx/stages/validate.py", "")
+    _write(root, "tests/docx/test_validate_captions.py", "")
+    for path in extra_paths:
+        _write(root, path, "")
+    return root
+
+
+def test_contracts_clean_tree_exits_zero(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _contract_repo(tmp_path, _contract_text())
+
+    result = check_lane_contracts.check(repo)
+    code = check_lane_contracts.main([str(repo)])
+
+    assert result.problems == ()
+    assert result.file_count == 1
+    assert result.case_count == 6
+    assert code == 0
+    assert "Pelanggaran: 0" in capsys.readouterr().out
+
+
+def test_contracts_reject_missing_heading(tmp_path: Path) -> None:
+    repo = _contract_repo(tmp_path, _contract_text(drop="Output"))
+
+    result = check_lane_contracts.check(repo)
+
+    assert any(
+        "heading wajib tidak ditemukan: ## Output" in problem.message for problem in result.problems
+    )
+
+
+def test_contracts_accept_indented_heading_with_closing_marks(tmp_path: Path) -> None:
+    text = _contract_text().replace("## Tujuan", " ## Tujuan ##", 1)
+    repo = _contract_repo(tmp_path, text)
+
+    assert check_lane_contracts.check(repo).problems == ()
+
+
+def test_contracts_ignore_heading_inside_code_fence(tmp_path: Path) -> None:
+    text = _contract_text().replace(
+        "## Input\n\nMarkdown.",
+        "```text\n## Input\n```\n",
+    )
+    repo = _contract_repo(tmp_path, text)
+
+    result = check_lane_contracts.check(repo)
+
+    assert any(
+        "heading wajib tidak ditemukan: ## Input" in problem.message for problem in result.problems
+    )
+
+
+def test_contracts_reject_too_few_cases(tmp_path: Path) -> None:
+    repo = _contract_repo(tmp_path, _contract_text(cases=5))
+
+    result = check_lane_contracts.check(repo)
+
+    message = " ".join(problem.message for problem in result.problems)
+    assert "memuat 5 baris" in message
+    assert "minimal 6 baris" in message
+
+
+def test_contracts_count_numbered_and_plus_items(tmp_path: Path) -> None:
+    matrix = "\n".join(
+        [
+            "+ Kasus 1 gagal",
+            "1. Kasus 2",
+            "2) Kasus 3",
+            "* Kasus 4",
+            "- Kasus 5",
+            "+ Kasus 6",
+        ]
+    )
+    repo = _contract_repo(tmp_path, _contract_text(matrix=matrix))
+
+    result = check_lane_contracts.check(repo)
+
+    assert result.problems == ()
+    assert result.case_count == 6
+
+
+@pytest.mark.parametrize(
+    "matrix",
+    [
+        "Kasus | Harapan\n-- | --\nA | gagal\nB | x\nC | x\nD | x\nE | x\nF | x",
+        "| Kasus | Harapan |\n|--|--|\n| A | gagal |\n| B | x |\n| C | x |\n"
+        "| D | x |\n| E | x |\n| F | x |",
+    ],
+    ids=["tanpa-pipe-tepi", "separator-dua-hubung"],
+)
+def test_contracts_count_table_variants(tmp_path: Path, matrix: str) -> None:
+    repo = _contract_repo(tmp_path, _contract_text(matrix=matrix))
+
+    result = check_lane_contracts.check(repo)
+
+    assert result.problems == ()
+    assert result.case_count == 6
+
+
+def test_contracts_reject_missing_failure_keyword(tmp_path: Path) -> None:
+    repo = _contract_repo(tmp_path, _contract_text(failure=False))
+
+    result = check_lane_contracts.check(repo)
+
+    message = " ".join(problem.message for problem in result.problems)
+    assert "memuat 6 baris" in message
+    assert "gagal" in message
+
+
+def test_contracts_reject_empty_input_section(tmp_path: Path) -> None:
+    repo = _contract_repo(tmp_path, _contract_text(empty="Input"))
+
+    result = check_lane_contracts.check(repo)
+
+    assert any("bagian Input wajib memuat isi" in problem.message for problem in result.problems)
+
+
+def test_contracts_reject_empty_ownership_section(tmp_path: Path) -> None:
+    repo = _contract_repo(tmp_path, _contract_text(empty="Kepemilikan"))
+
+    result = check_lane_contracts.check(repo)
+
+    assert any("bagian Kepemilikan wajib memuat" in problem.message for problem in result.problems)
+
+
+def test_contracts_reject_ownership_without_path(tmp_path: Path) -> None:
+    repo = _contract_repo(tmp_path, _contract_text(ownership="- Hanya prosa tanpa path."))
+
+    result = check_lane_contracts.check(repo)
+
+    assert any(
+        "bagian Kepemilikan wajib memuat minimal satu path" in problem.message
+        for problem in result.problems
+    )
+
+
+def test_contracts_reject_missing_ownership_path(tmp_path: Path) -> None:
+    repo = _contract_repo(
+        tmp_path,
+        _contract_text(ownership="- `src/autooffice/docx/tidak-ada.py`"),
+    )
+
+    result = check_lane_contracts.check(repo)
+
+    assert any(
+        "path kepemilikan tidak ditemukan: src/autooffice/docx/tidak-ada.py" in problem.message
+        and "tambahkan (baru)" in problem.message
+        and "(dihapus)" in problem.message
+        for problem in result.problems
+    )
+
+
+def test_contracts_ignore_new_and_deleted_marker_existence(tmp_path: Path) -> None:
+    ownership = (
+        "- `src/autooffice/docx/stages/baru.py` (baru)\n"
+        "- `src/autooffice/docx/stages/lama.py` (dihapus)"
+    )
+    before = _contract_repo(tmp_path / "before", _contract_text(ownership=ownership))
+    after = _contract_repo(
+        tmp_path / "after",
+        _contract_text(ownership=ownership),
+        extra_paths=(
+            "src/autooffice/docx/stages/baru.py",
+            "src/autooffice/docx/stages/lama.py",
+        ),
+    )
+
+    assert check_lane_contracts.check(before).problems == ()
+    assert check_lane_contracts.check(after).problems == ()
+
+
+def test_contracts_accept_path_suffix_glob_and_root_file(tmp_path: Path) -> None:
+    ownership = (
+        "- `src/autooffice/docx/stages/validate.py:12`\n"
+        "- `tests/docx/test_validate_captions.py::test_nama`\n"
+        "- `src/autooffice/docx/**/*.py`\n"
+        "- `README.md`"
+    )
+    repo = _contract_repo(
+        tmp_path,
+        _contract_text(ownership=ownership),
+        extra_paths=("README.md",),
+    )
+
+    result = check_lane_contracts.check(repo)
+
+    assert result.problems == ()
+
+
+def test_contracts_reject_duplicate_ownership_across_active_contracts(tmp_path: Path) -> None:
+    repo = _contract_repo(tmp_path, _contract_text())
+    _write(
+        repo,
+        "docs/dev/lanes/README.md",
+        INDEX_HEADER + "| Uji A | `e05.md` | aktif |\n| Uji B | `e06.md` | aktif |\n",
+    )
+    _write(repo, "docs/dev/lanes/e06.md", _contract_text())
+
+    result = check_lane_contracts.check(repo)
+
+    message = " ".join(problem.message for problem in result.problems)
+    assert "kepemilikan ganda" in message
+    assert "e05.md" in message
+    assert "e06.md" in message
+
+
+def test_contracts_reject_unknown_register_id(tmp_path: Path) -> None:
+    repo = _contract_repo(tmp_path, _contract_text(identifier="E-99"))
+
+    result = check_lane_contracts.check(repo)
+
+    message = " ".join(problem.message for problem in result.problems)
+    assert "ID register tidak dikenal: E-99" in message
+    assert "dikenal di register" in message
+    assert "E-05" in message
+
+
+def test_contracts_ignore_prose_id_when_table_id_is_unknown(tmp_path: Path) -> None:
+    text = _contract_text(identifier="E-99").replace("Perbaiki.", "E-05 di prosa.")
+    repo = _contract_repo(tmp_path, text)
+
+    result = check_lane_contracts.check(repo)
+
+    assert any("ID register tidak dikenal: E-99" in problem.message for problem in result.problems)
+
+
+def test_contracts_accept_table_id_when_prose_id_is_unknown(tmp_path: Path) -> None:
+    text = _contract_text(identifier="E-05").replace("Perbaiki.", "E-05 di prosa, E-99 juga.")
+    repo = _contract_repo(tmp_path, text)
+
+    assert check_lane_contracts.check(repo).problems == ()
+
+
+def test_contracts_reject_duplicate_or_misordered_headings(tmp_path: Path) -> None:
+    duplicate = _contract_repo(
+        tmp_path / "duplicate",
+        _contract_text() + "\n## Input\n\nTambahan.\n",
+    )
+    duplicate_problems = check_lane_contracts.check(duplicate).problems
+
+    text = _contract_text().replace(
+        "## Input\n\nMarkdown.\n\n## Output\n\nDOCX.",
+        "## Output\n\nDOCX.\n\n## Input\n\nMarkdown.",
+    )
+    misordered = _contract_repo(tmp_path / "misordered", text)
+    misordered_problems = check_lane_contracts.check(misordered).problems
+
+    assert any("heading ganda: ## Input" in problem.message for problem in duplicate_problems)
+    assert any("urutan heading wajib salah" in problem.message for problem in misordered_problems)
+
+
+def test_contracts_accept_combined_and_test_register_ids(tmp_path: Path) -> None:
+    combined = _contract_repo(tmp_path, _contract_text(identifier="D-11 + F15"))
+    assert check_lane_contracts.check(combined).problems == ()
+
+    test_id = _contract_repo(tmp_path / "id-test", _contract_text(identifier="T-05"))
+    assert check_lane_contracts.check(test_id).problems == ()
+
+
+def test_contracts_reject_missing_id_register_column(tmp_path: Path) -> None:
+    text = _contract_text().replace("| ID register | Ringkasan |", "| ID | Ringkasan |")
+    repo = _contract_repo(tmp_path, text)
+
+    result = check_lane_contracts.check(repo)
+
+    assert any("kolom ID register" in problem.message for problem in result.problems)
+
+
+def test_contracts_skip_template_and_reject_unlisted_file(tmp_path: Path) -> None:
+    repo = _contract_repo(tmp_path, _contract_text())
+    _write(repo, "docs/dev/lanes/_template.md", "# Templat\n\n## Input\n")
+    assert check_lane_contracts.check(repo).problems == ()
+
+    _write(repo, "docs/dev/lanes/orphan.md", _contract_text())
+    result = check_lane_contracts.check(repo)
+
+    assert any("tidak terdaftar di indeks" in problem.message for problem in result.problems)
+
+
+def test_contracts_reject_missing_active_file(tmp_path: Path) -> None:
+    repo = _contract_repo(tmp_path, None, write_contract=False)
+
+    result = check_lane_contracts.check(repo)
+
+    assert any("kontrak aktif tidak ditemukan" in problem.message for problem in result.problems)
+
+
+def test_contracts_allow_finished_lane_without_file(tmp_path: Path) -> None:
+    repo = _contract_repo(
+        tmp_path,
+        None,
+        status="selesai",
+        write_contract=False,
+        index_reference="main @ 0d95bc4",
+    )
+
+    result = check_lane_contracts.check(repo)
+
+    assert result.problems == ()
+    assert result.file_count == 0
+
+
+def test_contracts_accept_finished_lane_with_stored_file_and_sha(tmp_path: Path) -> None:
+    repo = _contract_repo(
+        tmp_path,
+        _contract_text(),
+        status="selesai",
+        index_reference="`e05.md` main @ 0d95bc4",
+    )
+
+    result = check_lane_contracts.check(repo)
+
+    assert result.problems == ()
+    assert result.file_count == 0
+
+
+def test_contracts_reject_finished_lane_without_sha(tmp_path: Path) -> None:
+    repo = _contract_repo(
+        tmp_path,
+        None,
+        status="selesai",
+        write_contract=False,
+        index_reference="tanpa commit",
+    )
+
+    result = check_lane_contracts.check(repo)
+
+    assert any("commit merge" in problem.message for problem in result.problems)
+
+
+def test_repository_contracts_are_valid() -> None:
+    result = check_lane_contracts.check(Path(__file__).resolve().parents[2])
+
+    assert result.problems == ()
+
+
+def test_gate_runs_contract_checker() -> None:
+    steps = {step.name: step for step in gate.build_steps()}
+
+    assert steps["lane-contracts"].command == (
+        "uv",
+        "run",
+        "python",
+        "tools/quality/check_lane_contracts.py",
+    )
+    assert steps["lane-contracts"].blocking is True
+
+
 def test_gate_parser_defaults_to_all_steps() -> None:
     args = gate.build_parser().parse_args([])
 
@@ -283,6 +702,7 @@ def test_gate_step_order_matches_documented_gate() -> None:
         "python-style",
         "identifiers",
         "source-style",
+        "lane-contracts",
     )
 
 

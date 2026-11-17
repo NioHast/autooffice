@@ -27,9 +27,9 @@ uv run python tools/quality/gate.py
 `gate.py` menjalankan ruff format, ruff check, mypy, lint-imports, pytest,
 lock check (`uv lock --check`), docs checker, test-quality checker,
 no-legacy checker, removed-features checker, Python style checker, identifier
-checker, dan source-style checker. Gate berhenti pada kegagalan pertama,
-menulis `[gate] GAGAL: <nama>`, dan keluar dengan kode perintah tersebut.
-Gate tidak memakai Microsoft Word dan tidak mengubah berkas.
+checker, source-style checker, dan lane-contracts checker. Gate berhenti pada
+kegagalan pertama, menulis `[gate] GAGAL: <nama>`, dan keluar dengan kode
+perintah tersebut. Gate tidak memakai Microsoft Word dan tidak mengubah berkas.
 
 Langkah `lint-imports` memeriksa kontrak import di `[tool.importlinter]` pada
 `pyproject.toml`. Untuk membaca temuan test-quality secara manual, jalankan

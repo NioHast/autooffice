@@ -22,7 +22,7 @@ untuk gate dan checker.
 
 | Alat | Fungsi |
 | --- | --- |
-| `quality/gate.py` | Gate lokal berurutan: format, lint, types, imports, tests, coverage policy, lock, docs, test quality, no-legacy, removed-features, Python style, identifiers, dan source-style. |
+| `quality/gate.py` | Gate lokal berurutan: format, lint, types, imports, tests, coverage policy, lock, docs, test quality, no-legacy, removed-features, Python style, identifiers, source-style, dan lane-contracts. |
 | `quality/check_docs.py` | Memeriksa tautan relatif di README/docs aktif, TOC, judul, code fence, keterjangkauan indeks, dan registry `docs/dev/references.md`. |
 | `quality/check_tests.py` | Memindai AST fungsi `test_*` dan melaporkan assertion, sleep, network, dan penulisan path. |
 | `quality/check_coverage.py` | Membaca `.coverage` hasil `pytest-cov` dan menerapkan kebijakan coverage berbasis risiko. |
@@ -31,6 +31,7 @@ untuk gate dan checker.
 | `quality/check_removed_features.py` | Memeriksa import, path, dependency, `.mmd`, aset font PJS, dan konfigurasi fitur PDF/COM/Mermaid yang dihapus. |
 | `quality/check_identifiers.py` | Memeriksa identifier definisi dan referensi wajib bahasa Inggris. |
 | `quality/check_source_style.py` | Memeriksa komentar dan docstring bebas bahasa rencana atau riwayat. |
+| `quality/check_lane_contracts.py` | Memeriksa struktur kontrak kerja: heading wajib, isi bagian, minimal enam kasus, path kepemilikan, duplikasi kepemilikan, dan ID register. |
 | `mutation/cosmic-ray.toml` | Konfigurasi mutation testing manual untuk modul kritis. |
 
 ## Alat dev vs resource runtime
@@ -62,3 +63,4 @@ untuk gate dan checker.
 - [Rencana refactor](../docs/dev/archive/refactor-plan.md)
 - [Gate](quality/gate.py)
 - [Check docs](quality/check_docs.py)
+- [Check lane contracts](quality/check_lane_contracts.py)

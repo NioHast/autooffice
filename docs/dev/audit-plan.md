@@ -14,7 +14,7 @@
 - [Sub-rubrik 1b: invarian](#3-sub-rubrik-1b-invarian)
 - [Enam lane audit](#4-enam-lane-audit)
 - [Fase 1b: audit test](#5-fase-1b-audit-test)
-- [Delapan checker](#6-delapan-checker)
+- [Delapan checker baru + lane-contracts](#6-delapan-checker-baru--lane-contracts)
 - [Baseline](#7-baseline)
 - [Aturan keputusan](#8-aturan-keputusan)
 - [Urutan dan batas paralel](#9-urutan-dan-batas-paralel)
@@ -76,7 +76,7 @@ Rubrik 1–9 menilai bentuk dan nilai. Sub-rubrik 1b menilai apakah setiap mutas
 | `deterministic` | Input sama menghasilkan output sama. | Urutan `set` atau `dict` bocor ke XML. | Dua build; sha256 sama. |
 | `atomic` | Kegagalan tidak meninggalkan state atau output separuh. | Save parsial saat stage gagal. | Suntik kegagalan; hash input tidak berubah. |
 
-Registry tunggal berada di `src/autooffice/docx/invariants.py`:
+Registry tunggal akan berada di `src/autooffice/docx/invariants.py` pada lane invarian:
 
 ```text
 INVARIANTS = {
@@ -86,7 +86,7 @@ INVARIANTS = {
 
 1. Kunci = `module.fungsi`; rename wajib mengubah kunci; nilai tidak kosong dan hanya dari tujuh nama di atas.
 2. Semua mutator `package/`, `run`/`apply` stage, `terms.apply`, dan `adeu.reconcile` wajib terdaftar.
-3. Setiap pasangan wajib punya test `@pytest.mark.invariant("<nama>")` di `pytest.ini` yang harus gagal pada mutasi; gate `invariants` menjalankan `check_invariants` lalu `pytest -m invariant` dan gagal pada mutator tanpa registry, kunci yatim, invarian tanpa test, atau marker tanpa pasangan.
+3. Setiap pasangan wajib punya test `@pytest.mark.invariant("<nama>")` di `pytest.ini` yang harus gagal pada mutasi. Gate `invariants` dan marker `@pytest.mark.invariant` belum ada; target lane invarian. Rencananya gate menjalankan `check_invariants` lalu `pytest -m invariant` dan gagal pada mutator tanpa registry, kunci yatim, invarian tanpa test, atau marker tanpa pasangan.
 
 ## 4. Enam lane audit
 
@@ -113,7 +113,42 @@ Setiap auditor wajib mengisi sembilan kolom rubrik. Sel kosong tidak valid. Isi 
 | E | wajib | wajib | wajib | wajib | wajib | wajib | wajib | wajib | wajib |
 | F | wajib | wajib | wajib | wajib | wajib | wajib | wajib | wajib | wajib |
 
-Temuan disimpan di `docs/dev/audit/findings-<lane>.md` dan ditautkan dari dokumen ini saat dibuat. Kolom wajib: ID (`<lane>-<nn>`), rubrik, severity, lokasi, bukti, keputusan, pemilik, dan fase.
+Temuan akan disimpan di `docs/dev/audit/findings-<lane>.md`; berkas itu belum dibuat. Kolom wajib: ID (`<lane>-<nn>`), rubrik, severity, lokasi, bukti, keputusan, pemilik, dan fase.
+
+### Ringkasan kontrak lane
+
+Kontrak lengkap ada di `docs/dev/lanes/` dengan format wajib
+[`_template.md`](lanes/_template.md) dan aturan
+[aturan 18](agent-rules.md#18-kontrak-lane-ditulis-sebelum-kode); tabel berikut
+adalah ringkasan, bukan lane audit A–F.
+
+| Lane | Jaminan perilaku | Kasus negatif wajib | Kepemilikan | Kontrak |
+| --- | --- | --- | --- | --- |
+| E-05 tabel header-only | Tabel header-only dengan caption bawah diterima; tabel normal tetap divalidasi; caption bawah tidak menggandakan caption. | Header-only + caption bawah; header-only tanpa caption; tabel normal + caption bawah; dua tabel berurutan; caption di dalam sel tabel. | `src/autooffice/docx/stages/validate.py`, `tests/docx/test_validate_captions.py` | [e05-tabel-header-only.md](lanes/e05-tabel-header-only.md) |
+| B-11 mutation gaps | Test menangkap fallback header `[]`, warna caption `FF0000`, dan margin kiri sel `0`; tidak ada survivor. | Header baris tabel; warna caption `FF0000`; margin kiri sel `0`; fixture tanpa properti; assertion precondition gagal. | `tests/docx/test_tables.py`, `tests/docx/test_stages_captions.py`, `src/autooffice/docx/package/tables.py`, `src/autooffice/docx/package/captions.py` | [b11-mutation-gaps.md](lanes/b11-mutation-gaps.md) |
+| bug museum (berikutnya) | Setiap bug audit punya test fix-sensitive. | Perbaikan dibalik → test gagal. | `tests/docx/test_validate_captions.py`, `tests/docx/test_tables.py`, `tests/docx/test_stages_captions.py` | belum ditulis |
+| gate-wiring | Satu pemilik wiring gate: `tools/quality/gate.py`, `tests/tools/test_quality_tools.py`, `docs/dev/quality-gates.md`, dan `tools/README.md` berubah dalam satu lane. | Perubahan wiring dari dua lane bersamaan, atau checker baru tanpa entri gate. | `tools/quality/gate.py`, `tests/tools/test_quality_tools.py`, `docs/dev/quality-gates.md`, `tools/README.md` | [gate-wiring.md](lanes/gate-wiring.md) |
+| checker statis (berikutnya) | Checker statis deterministik, offline, read-only, dan memakai exit code 0/1/2; baseline hilang atau scope tidak cocok = gagal. | Baseline hilang, scope tidak cocok, exit code di luar 0/1/2. | `tools/quality/check_dead_code.py`, `tools/quality/check_artifact_graph.py`, `tools/quality/check_complexity.py`, `tools/quality/check_invariants.py`; bergantung pada `gate-wiring` | belum ditulis |
+| checker nilai (berikutnya) | Checker nilai membaca `tools/quality/baseline.json`; metrik memburuk = gagal; exit code 0/1/2. | Baseline hilang, scope tidak cocok, metrik naik, exit code di luar 0/1/2. | `tools/quality/check_value_ownership.py`, `tools/quality/check_style_overwrite.py`, `tools/quality/check_test_strength.py`, `tools/quality/check_scalability.py`, `tools/quality/baseline.json`; bergantung pada `gate-wiring` | belum ditulis |
+| 3c-3d (berikutnya) | Satu nilai satu sumber; menghapus `stages/style_reference.py` tidak mengubah output. | Output berubah setelah `src/autooffice/docx/stages/style_reference.py` dihapus; nilai yang sama masih punya dua pemilik. | `src/autooffice/docx/data/formats/undip-msi/reference.docx`, `src/autooffice/docx/data/formats/undip-msi/format.yaml`, `src/autooffice/docx/stages/style_reference.py` | belum ditulis |
+
+Kolom `Jaminan perilaku` adalah ringkasan perilaku, bukan nama registry invarian
+di §3.
+
+#### Status lane yang sudah dikerjakan
+
+Tabel ini mencatat commit dan commit merge, bukan jaminan perilaku atau status
+bug. Lane yang belum merge tidak diklaim sebagai bukti aturan kontrak.
+
+| Lane | Commit / lokasi | Commit merge | Catatan |
+| --- | --- | --- | --- |
+| config | `debc658` | `main @ ae931db` | sudah di `main` |
+| list-order | `32861c2` | `main @ c120a04` | sudah di `main` |
+| atomic | `8867827` | `main @ 1801fce` | sudah di `main` |
+| caption | branch `fix/caption-prefix` | belum merge | belum merge |
+| terms | `ab40e04` | `main @ 0d95bc4` | sudah di `main` |
+
+Lane berikutnya tidak boleh mulai sebelum kontraknya ditulis. Perubahan kontrak di tengah lane membatalkan review yang sedang berjalan; kontrak yang berubah wajib ditulis ulang dan direview sebelum pekerjaan dilanjutkan.
 
 ## 5. Fase 1b: audit test
 
@@ -131,9 +166,9 @@ Audit test dijalankan di gelombang 2 oleh satu lane khusus. Tujuannya menemukan 
 1. Guard negatif seperti `test_api_removed.py` bukan test yatim; masukkan ke allowlist dengan alasan. Jangan hapus test saat audit; tandai `orphan`, `stale`, `duplicate`, atau `weak`, lalu putuskan di bagian 8.
 2. Golden hanya diregenerasi dengan flag eksplisit dan satu pemilik, sesuai batas fisik di bagian 9. Runtime diukur pada mesin dan commit yang sama dengan baseline, memakai suite default `pytest -q` tanpa `slow`.
 
-## 6. Delapan checker
+## 6. Delapan checker baru + lane-contracts
 
-Delapan checker baru berada di `tools/quality/` dan menjadi langkah gate. Semua blocking, read-only, offline, dan memakai exit code 0/1/2 seperti checker lama. Status awal: belum ada; dibuat di gelombang 2.
+Delapan checker baru dan `lane-contracts` berada di `tools/quality/` dan menjadi langkah gate. Baru `check_lane_contracts.py` yang ada; delapan checker baru lainnya belum ada dan dibuat di gelombang 2. Semua blocking, read-only, offline, dan memakai exit code 0/1/2 seperti checker lama.
 
 | Rubrik | Checker | File | Gate step | Data masukan | Gagal bila |
 | --- | --- | --- | --- | --- | --- |
@@ -174,7 +209,7 @@ Kalibrasi wajib sebelum baseline dikunci: jalankan Pylint pada 10 fungsi terbesa
 - `check_scalability` membangun 250/500/1000 paragraf di `tmp_path`, mengambil median tiga run, lalu menghitung `log(t4/t1)/log(4)`.
 - Semua checker membandingkan hasil dengan `tools/quality/baseline.json`; baseline hilang atau scope tidak cocok = gagal.
 
-Urutan di gate: `format`, `lint`, `types`, `imports`, `tests`, `coverage-policy`, `lock`, `docs`, `test-quality`, `no-legacy`, `removed-features`, `python-style`, `identifiers`, `source-style`, lalu `dead-code`, `value-ownership`, `style-overwrite`, `artifact-graph`, `complexity`, `invariants`, `test-strength`, `scalability`.
+Urutan di gate: `format`, `lint`, `types`, `imports`, `tests`, `coverage-policy`, `lock`, `docs`, `test-quality`, `no-legacy`, `removed-features`, `python-style`, `identifiers`, `source-style`, `lane-contracts`, lalu `dead-code`, `value-ownership`, `style-overwrite`, `artifact-graph`, `complexity`, `invariants`, `test-strength`, `scalability`.
 
 ## 7. Baseline
 
@@ -260,7 +295,7 @@ Gerbang sebelum 3c:
 | 2 | Setiap nilai visual punya satu pemilik yang disepakati dan tercatat | Inventaris `value_ownership` memuat pemilik yang disepakati; nilai dengan lebih dari satu sumber tercatat di daftar kerja 3c. | DOCX owner |
 | 3 | Harness paritas hijau | `uv run pytest tests/docx/test_style_parity.py tests/docx/test_command.py tests/docx/test_tree_digest.py` exit 0. | test owner |
 | 4 | Tidak ada bug `high` terbuka di file 3c | Query findings: 0 baris `high` pada `config/**` dan pemanggil `figure_numbering`. | auditor |
-| 5 | Baseline tercatat | `tools/quality/baseline.json` ada, commit cocok, delapan checker membacanya. | quality owner |
+| 5 | Baseline tercatat | `tools/quality/baseline.json` ada, commit cocok, delapan checker baru membacanya, dan `lane-contracts` sudah ada. | quality owner |
 
 Gerbang ini tidak menuntut pemindahan selesai. 3c adalah fase pemindahannya. Tiga sumber yang dipetakan: base `reference.docx`, nilai `format.yaml` lewat `stages/style_reference.py`, dan numbering `structure.yaml`. Yang disyaratkan hanya keputusan pemilik yang tercatat: siapa pemilik setiap nilai, dan nilai mana yang masih punya lebih dari satu sumber sehingga masuk daftar kerja 3c.
 
@@ -275,7 +310,7 @@ Gerbang ini tidak menuntut pemindahan selesai. 3c adalah fase pemindahannya. Tig
 
 **Pekerjaan di luar repo (bukan lane audit):** lane deck mengerjakan dokumen pengguna di luar repo. Pekerjaan itu tidak menghasilkan temuan audit dan tidak memakai slot worker audit.
 
-- Lane checker statis: `check_dead_code`, `check_artifact_graph`, `check_complexity`, `check_invariants`. Lane checker nilai: `check_value_ownership`, `check_style_overwrite`, `check_test_strength`, `check_scalability`, plus baseline.
+- Lane checker statis: `check_dead_code`, `check_artifact_graph`, `check_complexity`, `check_invariants`. Lane checker nilai: `check_value_ownership`, `check_style_overwrite`, `check_test_strength`, `check_scalability`, plus baseline. Lane `gate-wiring` memiliki `tools/quality/gate.py`, `tests/tools/test_quality_tools.py`, `docs/dev/quality-gates.md`, dan `tools/README.md`; lane checker statis dan checker nilai bergantung pada `gate-wiring`. Delapan checker baru + `lane-contracts` menjadi langkah gate.
 - 3c dan 3d satu lane karena menyentuh `config/**`, front matter, dan `stages/style_reference.py` yang sama. Gelombang 5 menutup `docs/contracts/docx.md`, menulis prosedur reference-tugas, dan menyapu dead code sisa.
 
 Batas fisik yang tidak boleh diparalelkan:

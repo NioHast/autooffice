@@ -33,6 +33,7 @@ setelah F0 wajib memiliki ADR.
 | [0019-reference-docx-as-single-visual-source.md](0019-reference-docx-as-single-visual-source.md) | `reference.docx` sebagai satu-satunya sumber kebenaran visual; edit reference langsung, backup biner pemilik, dan verifikasi minimal. | diterima |
 | [0020-per-document-settings.md](0020-per-document-settings.md) | Empat key pengaturan perilaku dokumen di front matter `document.md`; tanpa `profile`; nilai yang tidak ditulis jatuh ke perilaku tesis. | diterima |
 | [0021-table-heading-structure.md](0021-table-heading-structure.md) | Heading di dalam tabel bukan struktur dokumen (`numId=0` hanya bila belum ada `numPr`, selalu `outlineLvl=9`); wrapper `w:ins`/`w:sdt`/`w:moveTo`/`w:customXml` transparan dan section break serta `iter_sections` memakai host. | diterima |
+| [0022-lane-contracts.md](0022-lane-contracts.md) | Kontrak produk di `docs/contracts/` dan kontrak lane di `docs/dev/lanes/`; perubahan kontrak lane tidak butuh ADR, perubahan kontrak produk tetap butuh. | diterima |
 | [0023-caption-prefix-fail-loud.md](0023-caption-prefix-fail-loud.md) | Satu parser prefix caption; tanda baca setelah nomor adalah separator; label Inggris `Table`/`Figure` termasuk bersufiks gagal keras; front matter dan gambar sel tabel dikecualikan. | diterima |
 
 ## Aturan ADR

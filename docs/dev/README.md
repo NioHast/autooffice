@@ -77,6 +77,11 @@ Kontrak internal lama sudah dihapus. Acuan aktif berada di
 | --- | --- |
 | [contributing.md](contributing.md) | Alur kontribusi, tes, dan aturan perubahan. |
 | [agent-rules.md](agent-rules.md) | Checklist aturan agent dari kesalahan historis dan mekanisme penegakannya. |
+| [lanes/README.md](lanes/README.md) | Indeks kontrak kerja: lane, file kontrak, dan status. |
+| [lanes/_template.md](lanes/_template.md) | Templat kontrak kerja wajib: sembilan bagian, matriks kasus, acceptance, dan kepemilikan. |
+| [lanes/e05-tabel-header-only.md](lanes/e05-tabel-header-only.md) | Kontrak E-05: tabel header-only dengan caption bawah harus diterima validator. |
+| [lanes/b11-mutation-gaps.md](lanes/b11-mutation-gaps.md) | Kontrak B-11: tiga mutasi tabel dan caption harus tertangkap test. |
+| [lanes/gate-wiring.md](lanes/gate-wiring.md) | Kontrak F06 + F12: satu pemilik wiring gate dan metadata stage. |
 | [release.md](release.md) | Prosedur rilis: gate, versi, tag, aset arsip, dan restore. |
 | [testing.md](testing.md) | Golden invariant dan cara menjalankan tes. |
 | [performance.md](performance.md) | Tes performa deck besar, marker `slow`, dan batas waktu. |

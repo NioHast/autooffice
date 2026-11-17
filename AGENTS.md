@@ -220,12 +220,15 @@ log AutoOffice di bawah tetap berlaku.
 - Eksekusi end-to-end F0 sampai F3. Jangan berhenti di F0 tanpa alasan yang dicatat.
 - Maksimalkan paralelisme file-disjoint. Satu owner per file atau glob.
 - Contracts before code. Tidak ada lane fitur sebelum F0 lulus.
+- Lane perubahan perilaku wajib punya kontrak di `docs/dev/lanes/` sesuai
+  [aturan 18](docs/dev/agent-rules.md); checker `lane-contracts` menegakkannya.
 - Setiap masalah yang diselesaikan saat eksekusi dicatat di
   `AUTO_OFFICE_EXECUTION_LOG.md`.
 - Log ditulis oleh scribe/orchestrator, bukan oleh lane yang sedang bekerja.
 - Format entri log: tanggal, fase/lane, masalah, resolusi, efek samping, catatan,
   file yang berubah.
-- Keputusan yang mengubah kontrak wajib punya ADR di `docs/decisions/`.
+- Keputusan yang mengubah **kontrak produk** (`docs/contracts/`) wajib punya ADR
+  di `docs/decisions/`.
 - Jangan commit atau push bila gate lane gagal.
 - Bahasa: prosa Indonesia, identifier dan kode Inggris.
 

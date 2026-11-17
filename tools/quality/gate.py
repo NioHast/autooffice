@@ -5,8 +5,9 @@ Gate menjalankan langkah secara berurutan dan berhenti pada kegagalan pertama
 yang memblokir. Semua perintah bersifat lokal: Ruff, mypy, pytest dengan
 coverage, coverage policy berbasis risiko, import contracts, lock check, docs
 checker, test-quality checker, pemeriksa path/package, pemeriksa fitur PDF/COM
-yang dihapus, checker style Python, checker identifier, dan checker komentar.
-Tidak ada langkah yang memanggil Google API atau layanan eksternal.
+yang dihapus, checker style Python, checker identifier, checker komentar, dan
+checker kontrak kerja (`lane-contracts`). Tidak ada langkah yang memanggil
+Google API atau layanan eksternal.
 
 Pemakaian:
     python tools/quality/gate.py
@@ -107,6 +108,12 @@ def build_steps() -> tuple[Step, ...]:
             "source-style",
             "Checker komentar dan docstring bebas bahasa rencana atau riwayat",
             ("uv", "run", "python", "tools/quality/check_source_style.py"),
+            blocking=True,
+        ),
+        Step(
+            "lane-contracts",
+            "Checker struktur kontrak kerja, kasus minimum, path, dan ID register",
+            ("uv", "run", "python", "tools/quality/check_lane_contracts.py"),
             blocking=True,
         ),
     )
