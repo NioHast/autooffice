@@ -969,12 +969,12 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - Fail-loud memakai keanggotaan front matter, bukan `current_chapter`; seluruh caption body diperiksa, termasuk dokumen tanpa Heading 1.
   - `front_matter_elements` membatasi caption ke elemen setelah Heading 1 bab body pertama; tanpa heading body seluruh dokumen tetap body.
   - `iter_image_paragraphs` dan `check_text` melewati gambar di sel tabel; indeks marker tabel memakai basis absolut yang sama dengan `format_tables`.
-  - Merge `main` `0d95bc4` menyatukan perbaikan terms (masking bersama, footnote, caption italic) dengan perbaikan output atomic, urutan/indeks daftar, dan validasi config.
+  - Merge `main` `0d95bc4` menyatukan perbaikan terms (masking bersama, footnote, caption italic) dengan perbaikan output atomic, urutan/indeks daftar, dan validasi config. Konflik diselesaikan dengan mempertahankan kedua sisi: `validate.py` memakai `masked_lines` bersama plus indeks baris tabel caption, sedangkan test, `stages.md`, register audit, dan log memuat terms dan caption.
 - Efek samping:
   - Dokumen dengan prefix caption `Table`/`Figure` tanpa label spec kini gagal build; label harus dikonfigurasi eksplisit.
   - Tabel dan gambar front matter tidak lagi mendapat caption atau validasi caption otomatis.
 - Catatan/verifikasi:
-  - `uv run pytest -q`: 4094 passed, 10 deselected.
+  - `uv run pytest -q`: 4128 passed, 10 deselected.
   - `uv run python tools/quality/gate.py`: exit 0.
   - Test fokus: tabel kebenaran 11 kasus, integrasi `CaptionsStage` untuk `Tabel 1.1:Data` dan `Table 1.1:Data`, dokumen tanpa Heading 1, idempotensi 2x, serta test struktural parser vs renumber untuk label spec/default/historis dan test batas regex helper.
   - Build dua kali dengan PlantUML 1.2026.10 dan JRE `autooffice-plantuml`, identik byte:
