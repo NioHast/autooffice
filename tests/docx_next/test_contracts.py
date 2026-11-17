@@ -24,11 +24,12 @@ EXPECTED = {
     "1.1-filter-skeleton": (
         {"stdout_json_only", "no_filesystem", "deterministic"},
         100,
+        True,
     ),
-    "1.2-package-layer": ({"roundtrip_stable", "atomic_write"}, 200),
-    "1.3-cli-engine": ({"no_unknown_flag_silent"}, None),
-    "1.4-reference-final": ({"rebuild_identical", "drift_detected"}, 500),
-    "1.5-manifest": ({"schema_stable", "hash_matches"}, None),
+    "1.2-package-layer": ({"roundtrip_stable", "atomic_write"}, 200, False),
+    "1.3-cli-engine": ({"no_unknown_flag_silent"}, None, False),
+    "1.4-reference-final": ({"rebuild_identical", "drift_detected"}, 500, False),
+    "1.5-manifest": ({"schema_stable", "hash_matches"}, None, False),
 }
 
 
@@ -94,8 +95,8 @@ def test_run_cases_skips_placeholders_before_implementation() -> None:
 def test_five_contracts_are_declared_with_required_metadata() -> None:
     assert {contract.lane for contract in CONTRACTS} == set(EXPECTED)
     for contract in CONTRACTS:
-        names, budget = EXPECTED[contract.lane]
-        assert contract.implemented is False
+        names, budget, implemented = EXPECTED[contract.lane]
+        assert contract.implemented is implemented
         assert contract.scope
         assert {invariant.name for invariant in contract.invariants} == names
         assert contract.budget_ms == budget
