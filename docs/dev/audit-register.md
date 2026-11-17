@@ -62,6 +62,52 @@ Angka kunci:
 - **Fungsi melewati ambang**: 33 fungsi dalam 9 baris Kusut (statements, effective lines, branches, depth, atau params).
 - **Keputusan**: 37 `PERBAIKI SEKARANG`, 35 `DI 3C-3D`, 31 `SETELAH 3D`, 3 `TERIMA+DOKUMENTASI`.
 
+## Aturan tetap
+
+### 1. Precedence nilai
+
+Jika satu nilai visual muncul di lebih dari satu tempat, urutan pemenang:
+
+1. **Panduan UNDIP** (dokumen resmi program studi).
+2. **`reference.docx`** (sumber visual, ADR 0019).
+3. **Config lama** (`format.yaml`) — hanya sampai 3c menghapusnya.
+
+Jika panduan tidak mengatur, `reference.docx` menang. Jika reference tidak memuat, config lama boleh dipakai sementara dan wajib dicatat sebagai utang 3c.
+
+### 2. Reference-only formatting
+
+Perubahan style/formatting **hanya** dilakukan di `reference.docx`.
+
+Kode **tidak boleh** menulis properti tampilan baru:
+
+```text
+w:jc · w:spacing · w:sz · w:b · w:rFonts · w:ind · w:tblBorders · w:tcMar
+```
+
+Kode hanya boleh menulis **struktur**: field, `w:sectPr`, page break, bookmark, `numId`, teks/caption.
+
+Pengecualian sementara: `package/styles.py` saat menulis definisi style — targetnya dihapus di 3d. Pelanggaran yang sudah ada (`layout.py`, `paragraphs.py`, `captions.py`, `tables.py`, derived reference) adalah **sasaran 3c/3d**, bukan preseden untuk menambah yang baru.
+
+### 3. Contoh penerapan
+
+| Nilai | Panduan | Reference | Config | Pemenang | Tindakan |
+|---|---|---|---|---|---|
+| Margin | 4/3/4/3 | 2/2,5/3/2,5 | 4/3/4/3 | Panduan | tulis 4/3/4/3 ke reference |
+| Heading1 | 12 pt | 14 pt | 12 pt | Panduan | reference → 12 pt |
+| Caption | 12 pt | 12 pt | 10 pt | Panduan | reference 12 pt; config dihapus |
+| Cover spacing | tidak diatur | 567/170/454/227/170 | 0 | Reference | pertahankan reference |
+| Gutter | tidak diatur | 0 | 0 | Reference | tetap |
+
+### 4. Cara mengubah style
+
+1. backup `reference.docx`;
+2. edit di Word;
+3. build tiga contoh;
+4. bandingkan halaman, heading, caption;
+5. commit reference + perbarui test yang mengunci nilainya.
+
+Bukan lewat `format.yaml`, bukan lewat kode.
+
 ## 2. Register per rubrik
 
 Kolom `file:baris` memakai path relatif `src/autooffice/docx/` kecuali disebut lain. `reference.docx` merujuk `src/autooffice/docx/data/formats/undip-msi/reference.docx`. Kolom bukti merujuk ID lane dan skrip di §7; angka adalah hasil yang dijalankan lane, bukan render Word.
