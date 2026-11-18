@@ -4,7 +4,9 @@ Skema memvalidasi kunci perilaku dokumen dan mengizinkan kunci metadata yang
 sudah menjadi bagian kontrak dokumen. Kunci di luar daftar itu ditolak dengan
 ``CONFIG-UNKNOWN-KEY``; nilai dengan tipe yang salah ditolak dengan
 ``CONFIG-TYPE``. Label caption dan judul daftar wajib ditulis di
-``document.md``; tidak ada nilai tampilan yang disediakan kode.
+``document.md``; tidak ada nilai tampilan yang disediakan kode. Judul
+``titles.bibliography`` wajib saat naskah memakai ``bibliography`` atau
+``csl`` karena judul itu menjadi ``reference-section-title`` citeproc.
 
 Fungsi mengembalikan :class:`DocumentConfig` yang sudah dinormalisasi dan tidak
 memutasi input.
@@ -18,6 +20,7 @@ from ..errors import ConfigError
 
 __all__ = [
     "ALLOWED_FRONT_MATTER_KEYS",
+    "CITATION_KEYS",
     "CONFIG_KEYS",
     "CaptionConfig",
     "DocumentConfig",
@@ -64,9 +67,12 @@ METADATA_KEYS = frozenset(
 
 ALLOWED_FRONT_MATTER_KEYS = CONFIG_KEYS | METADATA_KEYS
 
+# Kunci front matter yang meminta citeproc dan judul daftar pustaka.
+CITATION_KEYS = frozenset({"bibliography", "csl"})
+
 CAPTION_KEYS = frozenset({"enabled", "table", "figure", "separator"})
 CAPTION_KIND_KEYS = frozenset({"label"})
-TITLE_KEYS = frozenset({"toc", "tables", "figures", "equations", "appendices"})
+TITLE_KEYS = frozenset({"toc", "tables", "figures", "equations", "appendices", "bibliography"})
 
 
 @dataclass(frozen=True)
@@ -88,6 +94,7 @@ class TitleConfig:
     figures: str | None = None
     equations: str | None = None
     appendices: str | None = None
+    bibliography: str | None = None
 
 
 @dataclass(frozen=True)
@@ -215,6 +222,7 @@ def _titles(value: object) -> TitleConfig:
         figures=_title_text(value.get("figures"), "figures"),
         equations=_title_text(value.get("equations"), "equations"),
         appendices=_title_text(value.get("appendices"), "appendices"),
+        bibliography=_title_text(value.get("bibliography"), "bibliography"),
     )
 
 
@@ -253,6 +261,11 @@ def validate_front_matter(front_matter: Mapping[str, object]) -> DocumentConfig:
         raise ConfigError(
             "TOC-TITLE",
             "judul daftar isi wajib diisi di 'titles.toc'",
+        )
+    if any(data.get(key) is not None for key in CITATION_KEYS) and titles.bibliography is None:
+        raise ConfigError(
+            "BIBLIOGRAPHY-TITLE",
+            "judul daftar pustaka wajib diisi di 'titles.bibliography'",
         )
     return DocumentConfig(
         glossary=glossary,

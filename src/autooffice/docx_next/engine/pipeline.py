@@ -7,9 +7,11 @@ berkas materialized, serahkan DOCX mentah ke package port, lalu tulis manifest
 :class:`~autooffice.docx_next.ports.PackagePort` sehingga package pass dapat
 diganti pengganti saat implementasi belum ada.
 
-Markdown materialized dan PNG PlantUML ditulis di workspace build. Opsi
-``keep`` dapat mempertahankan workspace setelah build selesai; pemanggil CLI
-tetap mengatur intermediate ``.pandoc.docx`` lewat flag ``--keep``.
+Markdown materialized dan PNG PlantUML ditulis di workspace build
+``<output>.build``. Workspace dibuang setelah build selesai, baik berhasil
+maupun gagal, kecuali ``PipelineOptions.keep`` bernilai benar. Pemanggil CLI
+meneruskan flag ``--keep`` ke opsi itu dan tetap mengatur intermediate
+``.pandoc.docx``.
 
 Manifest ditulis setelah package menyimpan DOCX. Kegagalan menulis manifest
 dilempar sebagai ``MANIFEST-WRITE`` dan menggagalkan build; DOCX yang sudah
@@ -29,7 +31,7 @@ from pathlib import Path
 from typing import Protocol, cast
 
 from ..config.resolve import DEFAULT_FORMAT, resolve_reference
-from ..config.schema import DocumentConfig, validate_front_matter
+from ..config.schema import CITATION_KEYS, DocumentConfig, validate_front_matter
 from ..document import Document, read_document
 from ..errors import ConfigError, PipelineError
 from ..filter.terms import TERMS_METADATA_KEY, parse_terms
@@ -55,7 +57,6 @@ PANDOC_EXECUTABLE = "pandoc"
 PANDOC_FILTER = "autooffice-pandoc-filter"
 DEFAULT_GLOSSARY = "terms.txt"
 DEFAULT_ROLES: tuple[str, ...] = ("body",)
-CITATION_KEYS: tuple[str, ...] = ("bibliography", "csl")
 DEFAULT_BIBLIOGRAPHY = "references.bib"
 _PANDOC_VERSION_LINE = re.compile(r"^pandoc(?:\.exe)?\s+(?P<version>\S+)", re.IGNORECASE)
 
@@ -87,7 +88,7 @@ class PipelineOptions:
     plantuml_options: RenderOptions | None = None
     plantuml_cache_dir: Path | None = None
     workspace: Path | None = None
-    keep: bool = True
+    keep: bool = False
 
 
 @dataclass(frozen=True)
@@ -148,13 +149,16 @@ def build_pandoc_command(
 ) -> tuple[str, ...]:
     """Susun argv Pandoc dari opsi ``pandoc``, ``metadata``, dan ``citeproc``.
 
-    Front matter ``document.md`` sudah menjadi metadata Pandoc. Pipeline tidak
-    menulis ulang ``captions`` atau ``titles`` lewat ``--metadata`` agar blok
-    dari naskah tidak tertimpa nilai boolean. ``--resource-path`` selalu
-    menunjuk direktori sumber Markdown; pipeline dapat menambahkan direktori
-    dokumen asli lewat ``resource_paths`` agar gambar dan bibliografi relatif
-    tetap ditemukan. ``--citeproc`` ditambahkan hanya bila naskah meminta
-    sitasi.
+    ``--top-level-division=chapter`` membuat Pandoc menulis satu ``w:sectPr``
+    per H1 sehingga peran section dapat diterapkan per bab. Front matter
+    ``document.md`` sudah menjadi metadata Pandoc. Pipeline tidak menulis ulang
+    ``captions`` atau ``titles`` lewat ``--metadata`` agar blok dari naskah
+    tidak tertimpa nilai boolean, kecuali ``titles.bibliography`` yang dikirim
+    sebagai ``reference-section-title`` milik citeproc. ``--resource-path``
+    selalu menunjuk direktori sumber Markdown; pipeline dapat menambahkan
+    direktori dokumen asli lewat ``resource_paths`` agar gambar dan bibliografi
+    relatif tetap ditemukan. ``--citeproc`` ditambahkan hanya bila naskah
+    meminta sitasi.
     """
     pandoc = str(options.get("pandoc", PANDOC_EXECUTABLE))
     metadata = options.get("metadata")
@@ -168,11 +172,15 @@ def build_pandoc_command(
         pandoc,
         str(source),
         "--to=docx",
+        "--top-level-division=chapter",
         f"--reference-doc={reference}",
         f"--resource-path={os.pathsep.join(str(path) for path in paths)}",
     ]
     if metadata is not None:
         arguments.append(f"--metadata-file={metadata}")
+    reference_section_title = options.get("reference_section_title")
+    if reference_section_title is not None:
+        arguments.append(f"--metadata=reference-section-title={reference_section_title}")
     if options.get("citeproc"):
         arguments.append("--citeproc")
     arguments.extend(("--filter", PANDOC_FILTER, "-o", str(output)))
@@ -410,6 +418,7 @@ def build_document(
                 metadata=metadata,
                 resource_paths=(materialized.parent, source_path.parent),
                 citeproc=_citeproc_requested(document.front_matter, source_path),
+                reference_section_title=config.titles.bibliography,
             )
             warnings = list(settings.warnings)
             pandoc_started = time.perf_counter()

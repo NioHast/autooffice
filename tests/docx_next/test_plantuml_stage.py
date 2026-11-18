@@ -716,6 +716,7 @@ def test_pipeline_materializes_plantuml_before_pandoc(
             runner=runner,
             pandoc_version="3.13",
             plantuml=fake_plantuml,
+            keep=True,
         ),
     )
 
@@ -769,3 +770,80 @@ def test_pipeline_keep_false_discards_workspace(
     assert not result.workspace.exists()
     assert result.materialized is not None
     assert not result.materialized.exists()
+
+
+def test_pipeline_keep_true_preserves_workspace(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source_text = "---\n---\n\n# Bab\n\nTanpa diagram.\n"
+    source = tmp_path / "document.md"
+    source.write_text(source_text, encoding="utf-8")
+    events: list[str] = []
+
+    def fake_read(path: str | Path) -> Document:
+        return _document(source_text)
+
+    def fake_validate(front_matter: object) -> DocumentConfig:
+        return DocumentConfig(captions=CaptionConfig(enabled=False))
+
+    monkeypatch.setattr(pipeline, "read_document", fake_read)
+    monkeypatch.setattr(pipeline, "validate_front_matter", fake_validate)
+    result = pipeline.build_document(
+        source,
+        tmp_path / "out" / "Tugas.docx",
+        _FakePackage(events),
+        pipeline.PipelineOptions(
+            reference=tmp_path / "reference.docx",
+            runner=_FakeRunner(events),
+            pandoc_version="3.13",
+            keep=True,
+        ),
+    )
+
+    assert result.workspace is not None
+    assert result.workspace.is_dir()
+    assert result.materialized is not None
+    assert result.materialized.is_file()
+
+
+def test_pipeline_failure_discards_workspace_without_keep(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source_text = "---\n---\n\n# Bab\n\nTanpa diagram.\n"
+    source = tmp_path / "document.md"
+    source.write_text(source_text, encoding="utf-8")
+    events: list[str] = []
+
+    def fake_read(path: str | Path) -> Document:
+        return _document(source_text)
+
+    def fake_validate(front_matter: object) -> DocumentConfig:
+        return DocumentConfig(captions=CaptionConfig(enabled=False))
+
+    def failing_runner(
+        command: tuple[str, ...],
+        *,
+        env: dict[str, str] | None = None,
+    ) -> SimpleNamespace:
+        del command, env
+        events.append("pandoc")
+        return SimpleNamespace(returncode=2, stdout="", stderr="pandoc gagal")
+
+    monkeypatch.setattr(pipeline, "read_document", fake_read)
+    monkeypatch.setattr(pipeline, "validate_front_matter", fake_validate)
+    workspace = tmp_path / "out" / "Tugas.build"
+    with pytest.raises(pipeline.PipelineError, match="PIPELINE-PANDOC"):
+        pipeline.build_document(
+            source,
+            tmp_path / "out" / "Tugas.docx",
+            _FakePackage(events),
+            pipeline.PipelineOptions(
+                reference=tmp_path / "reference.docx",
+                runner=failing_runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert not workspace.exists()

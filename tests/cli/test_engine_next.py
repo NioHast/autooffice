@@ -57,9 +57,15 @@ def _install_pipeline(
         package: object,
         options: object | None = None,
     ) -> pipeline.PipelineResult:
-        del options
         destination = Path(output)
-        calls.append({"source": Path(source), "output": destination, "package": package})
+        calls.append(
+            {
+                "source": Path(source),
+                "output": destination,
+                "package": package,
+                "options": options,
+            }
+        )
         if error is not None:
             raise error
         intermediate = destination.with_name(f"{destination.stem}.pandoc.docx")
@@ -151,6 +157,9 @@ def test_engine_next_calls_pipeline(
     assert calls[0]["source"] == source
     assert calls[0]["output"] == output
     assert isinstance(calls[0]["package"], DocumentPackageAdapter)
+    options = calls[0]["options"]
+    assert isinstance(options, pipeline.PipelineOptions)
+    assert options.keep is False
     assert f"[OK] Keluaran: {output}" in capsys.readouterr().out
 
 
@@ -187,12 +196,15 @@ def test_engine_next_keep_preserves_intermediate(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     source = _markdown(tmp_path)
-    _install_pipeline(monkeypatch)
+    calls = _install_pipeline(monkeypatch)
     intermediate = tmp_path / f"{REPORT_NAME}.pandoc.docx"
 
     assert main(["build", str(source), "--target", "docx", "--engine", "next", "--keep"]) == 0
 
     assert intermediate.is_file()
+    options = calls[0]["options"]
+    assert isinstance(options, pipeline.PipelineOptions)
+    assert options.keep is True
     assert f"intermediate dipertahankan: {intermediate}" in capsys.readouterr().out
 
 

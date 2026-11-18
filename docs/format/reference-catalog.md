@@ -9,9 +9,9 @@ Katalog memuat seluruh isi reference, termasuk style bawaan
 | Ringkasan | Nilai |
 | --- | --- |
 | Sumber | `src/autooffice/docx_next/data/formats/undip-msi/reference.docx` |
-| SHA-256 | `24b3df3f5bcec53bea6e8b1be57725c62fdf45d475f9e4dde24b579ce35a44fe` |
-| Ukuran | 13036 byte (19 part) |
-| Style | 62 |
+| SHA-256 | `30a2e3d1eef0f514b548f0fbe307141ca64f2560bc202a217c0ffe9b5f592c79` |
+| Ukuran | 13192 byte (19 part) |
+| Style | 70 |
 | Numbering | 2 abstractNum, 2 num, 12 level |
 | Footer | 3 |
 | Tema | major `Aptos Display`, minor `Aptos` |
@@ -80,6 +80,14 @@ setengah poin apa adanya (`w:sz`).
 | Caption | Caption | paragraph | Normal | — | — | — | ya | — |
 | CaptionedFigure | Captioned Figure | paragraph | Figure | — | — | — | — | — |
 | Compact | Compact | paragraph | BodyText | — | — | — | — | — |
+| CoverCourse | CoverCourse | paragraph | CoverLine | — | — | — | — | — |
+| CoverImage | CoverImage | paragraph | Normal | — | — | — | — | — |
+| CoverInstitution | CoverInstitution | paragraph | Normal | Times New Roman | 28 | ya | — | 000000 |
+| CoverLecturer | CoverLecturer | paragraph | CoverLine | — | — | — | — | — |
+| CoverLine | CoverLine | paragraph | Normal | Times New Roman | 24 | — | — | 000000 |
+| CoverName | CoverName | paragraph | CoverLine | — | — | — | — | — |
+| CoverSubtitle | CoverSubtitle | paragraph | Normal | Times New Roman | 28 | ya | — | 000000 |
+| CoverTitle | CoverTitle | paragraph | Normal | Times New Roman | 28 | ya | — | 000000 |
 | Date | Date | paragraph | Title | — | 24 | — | — | — |
 | DefaultParagraphFont | Default Paragraph Font | character | — | — | — | — | — | — |
 | Definition | Definition | paragraph | Normal | — | — | — | — | — |
@@ -147,6 +155,14 @@ setengah poin apa adanya (`w:sz`).
 | Caption | before=0 after=120 | — | — | — | — | — | — | — |
 | CaptionedFigure | — | — | — | ya | — | — | — | — |
 | Compact | before=36 after=36 | — | — | — | — | — | — | — |
+| CoverCourse | before=454 after=0 line=300 lineRule=auto | — | center | — | — | — | — | — |
+| CoverImage | after=0 | — | center | — | — | — | — | — |
+| CoverInstitution | after=0 line=300 lineRule=auto | — | center | — | — | — | — | — |
+| CoverLecturer | before=227 after=0 line=300 lineRule=auto | — | center | — | — | — | — | — |
+| CoverLine | after=0 line=300 lineRule=auto | — | center | — | — | — | — | — |
+| CoverName | before=170 after=0 line=300 lineRule=auto | — | center | — | — | — | — | — |
+| CoverSubtitle | before=170 after=0 line=300 lineRule=auto | — | center | — | — | — | — | — |
+| CoverTitle | before=567 after=0 line=300 lineRule=auto | — | center | — | — | — | — | — |
 | Date | — | — | — | ya | ya | — | — | — |
 | DefaultParagraphFont | — | — | — | — | — | — | — | — |
 | Definition | — | — | — | — | — | — | — | — |

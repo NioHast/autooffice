@@ -61,6 +61,7 @@ titles:
   figures: "DAFTAR GAMBAR"
   equations: "DAFTAR PERSAMAAN"
   appendices: "DAFTAR LAMPIRAN"
+  bibliography: "DAFTAR PUSTAKA"
 ---
 ```
 
@@ -286,11 +287,15 @@ titles:
   figures: "DAFTAR GAMBAR"
   equations: "DAFTAR PERSAMAAN"
   appendices: "DAFTAR LAMPIRAN"
+  bibliography: "DAFTAR PUSTAKA"
 ```
 
 - `titles.toc` wajib selama daftar isi aktif (`toc` tidak diisi `false`).
 - `titles.tables`, `titles.figures`, `titles.equations`, dan
   `titles.appendices` wajib bila marker daftar terkait ada di body.
+- `titles.bibliography` wajib bila front matter memuat `bibliography` atau
+  `csl`. Nilainya dikirim ke Pandoc sebagai `reference-section-title`, jadi
+  judul daftar pustaka selalu berasal dari `document.md`.
 - Nilai kosong atau bukan teks ditolak; kunci asing ditolak dengan
   `CONFIG-UNKNOWN-KEY`.
 - Tidak ada judul cadangan di kode.

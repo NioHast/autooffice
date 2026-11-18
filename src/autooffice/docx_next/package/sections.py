@@ -3,9 +3,11 @@
 `apply_sections` membaca seluruh ``w:sectPr`` pada ``word/document.xml``,
 mencocokkan jumlahnya dengan daftar peran, lalu menulis:
 
-- ``w:pgNumType``: ``lowerRoman`` dengan ``start`` untuk front matter,
-  ``decimal`` dengan ``start`` untuk body, dan ``decimal`` tanpa ``start``
-  untuk back matter; cover tidak memakai format nomor;
+- ``w:pgNumType``: ``lowerRoman`` dengan ``start=1`` untuk section pertama
+  setiap rentang front matter, ``decimal`` dengan ``start=1`` untuk section
+  pertama setiap rentang body, dan ``decimal`` tanpa ``start`` untuk section
+  berikutnya pada rentang yang sama serta untuk back matter; cover tidak
+  memakai format nomor;
 - ``w:titlePg`` untuk body;
 - ``w:footerReference`` default dan first sesuai peran.
 
@@ -186,8 +188,8 @@ def _get_or_add(sect_pr: etree._Element, tag: str) -> etree._Element:
     return element
 
 
-def _set_numbering(sect_pr: etree._Element, rule: SectionRule) -> None:
-    """Terapkan ``w:pgNumType`` sesuai aturan peran."""
+def _set_numbering(sect_pr: etree._Element, rule: SectionRule, *, start: int | None) -> None:
+    """Terapkan ``w:pgNumType``; ``start`` hanya ditulis pada section pembuka rentang."""
 
     if rule.number_format is None:
         for element in sect_pr.findall(W + "pgNumType"):
@@ -195,10 +197,26 @@ def _set_numbering(sect_pr: etree._Element, rule: SectionRule) -> None:
         return
     pg_num = _get_or_add(sect_pr, "pgNumType")
     pg_num.set(W + "fmt", rule.number_format)
-    if rule.number_start is None:
+    if start is None:
         pg_num.attrib.pop(W + "start", None)
     else:
-        pg_num.set(W + "start", str(rule.number_start))
+        pg_num.set(W + "start", str(start))
+
+
+def _first_in_role_run(roles: Sequence[str]) -> tuple[bool, ...]:
+    """Tandai section pertama pada setiap rentang peran yang berurutan.
+
+    Nomor halaman hanya di-restart di section pembuka rentang. Section
+    berikutnya dengan peran sama melanjutkan nomor section sebelumnya, sesuai
+    perilaku stage lama yang memasang ``start=1`` sekali per kelompok.
+    """
+
+    flags: list[bool] = []
+    previous: str | None = None
+    for role in roles:
+        flags.append(role != previous)
+        previous = role
+    return tuple(flags)
 
 
 def _set_title_page(sect_pr: etree._Element, enabled: bool) -> None:
@@ -330,17 +348,19 @@ def apply_sections(package: DocumentPackage, roles: Sequence[str]) -> SectionsRe
     cache: dict[bool, tuple[str, str]] = {}
     created: list[str] = []
     states: list[SectionState] = []
-    for section, role in zip(sections, roles, strict=True):
+    first_flags = _first_in_role_run(roles)
+    for section, role, first_in_run in zip(sections, roles, first_flags, strict=True):
         rule = _rule(role)
         footer_ids = _apply_footers(package, section.sect_pr, rule, cache, created)
-        _set_numbering(section.sect_pr, rule)
+        number_start = rule.number_start if first_in_run else None
+        _set_numbering(section.sect_pr, rule, start=number_start)
         _set_title_page(section.sect_pr, rule.title_page)
         states.append(
             SectionState(
                 index=section.index,
                 role=role,
                 number_format=rule.number_format,
-                number_start=rule.number_start,
+                number_start=number_start,
                 title_page=rule.title_page,
                 footer_ids=footer_ids,
             )

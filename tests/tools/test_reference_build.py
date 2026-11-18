@@ -46,6 +46,14 @@ REQUIRED_STYLE_IDS = frozenset(
         "ForeignTerm",
         "AbstractBody",
         "AbstractKeywords",
+        "CoverTitle",
+        "CoverSubtitle",
+        "CoverName",
+        "CoverInstitution",
+        "CoverCourse",
+        "CoverLecturer",
+        "CoverImage",
+        "CoverLine",
     }
 )
 
@@ -187,6 +195,36 @@ def test_reference_has_required_styles_and_numbering(tmp_path: Path) -> None:
     assert levels["2"].find(_tag("lvlText")).get(_tag("val")) == "%1.%2.%3."
     for level in ("1", "2"):
         assert levels[level].find(_tag("isLgl")) is not None
+
+
+def test_reference_has_cover_styles_with_values(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    styles = _styles(reference)
+    expected = {
+        "CoverTitle": ("Normal", "28", True, "center"),
+        "CoverSubtitle": ("Normal", "28", True, "center"),
+        "CoverName": ("CoverLine", None, None, "center"),
+        "CoverInstitution": ("Normal", "28", True, "center"),
+        "CoverCourse": ("CoverLine", None, None, "center"),
+        "CoverLecturer": ("CoverLine", None, None, "center"),
+        "CoverImage": ("Normal", None, None, "center"),
+        "CoverLine": ("Normal", "24", None, "center"),
+    }
+    for style_id, (based_on, size, bold, alignment) in expected.items():
+        style = styles[style_id]
+        assert style.get(_tag("customStyle")) == "1"
+        assert style.find(_tag("basedOn")).get(_tag("val")) == based_on
+        ppr = style.find(_tag("pPr"))
+        assert ppr.find(_tag("jc")).get(_tag("val")) == alignment
+        rpr = style.find(_tag("rPr"))
+        if size is None:
+            assert rpr is None
+            continue
+        assert rpr.find(_tag("sz")).get(_tag("val")) == size
+        assert (rpr.find(_tag("b")) is not None) is bool(bold)
 
 
 def test_reference_has_a4_geometry_and_three_footers(tmp_path: Path) -> None:

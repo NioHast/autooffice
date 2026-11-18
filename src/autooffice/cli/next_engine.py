@@ -2,8 +2,9 @@
 
 Modul ini menjembatani permukaan CLI ke pipeline baru: menyiapkan path
 keluaran, membungkus :class:`~autooffice.docx_next.package.DocumentPackage`
-sebagai ``PackagePort``, lalu membersihkan intermediate sesuai ``--keep``.
-Impor domain dilakukan di dalam fungsi agar ``autooffice --help`` tetap ringan.
+sebagai ``PackagePort``, meneruskan ``--keep`` ke ``PipelineOptions``, lalu
+membersihkan intermediate sesuai nilai yang sama. Impor domain dilakukan di
+dalam fungsi agar ``autooffice --help`` tetap ringan.
 """
 
 from collections.abc import Mapping, Sequence
@@ -102,7 +103,12 @@ def build_next_document(
     warnings: list[str] = []
     ensure_directory(output.parent)
     try:
-        result = pipeline.run_pipeline(source, output, DocumentPackageAdapter())
+        result = pipeline.run_pipeline(
+            source,
+            output,
+            DocumentPackageAdapter(),
+            pipeline.PipelineOptions(keep=keep),
+        )
     except DocxNextError as error:
         raise _engine_failure(source, str(error)) from error
     finally:

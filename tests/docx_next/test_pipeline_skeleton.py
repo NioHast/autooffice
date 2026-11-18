@@ -201,6 +201,50 @@ def test_missing_toc_title_is_rejected_when_toc_active() -> None:
         validate_front_matter({"captions": {"enabled": False}})
 
 
+def test_bibliography_title_is_required_for_bibliography() -> None:
+    with pytest.raises(ConfigError, match="BIBLIOGRAPHY-TITLE") as error:
+        validate_front_matter(
+            {
+                "captions": {"enabled": False},
+                "titles": {"toc": "DAFTAR ISI"},
+                "bibliography": "references.bib",
+            }
+        )
+
+    assert "titles.bibliography" in error.value.message
+
+
+def test_bibliography_title_is_required_for_csl() -> None:
+    with pytest.raises(ConfigError, match="BIBLIOGRAPHY-TITLE"):
+        validate_front_matter(
+            {
+                "captions": {"enabled": False},
+                "titles": {"toc": "DAFTAR ISI"},
+                "csl": "gaya.csl",
+            }
+        )
+
+
+def test_bibliography_title_is_optional_without_citation() -> None:
+    config = validate_front_matter(
+        {"captions": {"enabled": False}, "titles": {"toc": "DAFTAR ISI"}}
+    )
+
+    assert config.titles.bibliography is None
+
+
+def test_bibliography_title_is_normalized() -> None:
+    config = validate_front_matter(
+        {
+            "captions": {"enabled": False},
+            "titles": {"toc": "DAFTAR ISI", "bibliography": " DAFTAR PUSTAKA "},
+            "bibliography": "references.bib",
+        }
+    )
+
+    assert config.titles.bibliography == "DAFTAR PUSTAKA"
+
+
 def test_toc_disabled_does_not_require_toc_title() -> None:
     config = validate_front_matter({"captions": {"enabled": False}, "toc": False})
 
@@ -370,6 +414,42 @@ def test_pandoc_command_includes_document_resource_path(tmp_path: Path) -> None:
     assert f"--resource-path={source.parent}" in command
 
 
+def test_pipeline_options_default_keep_is_false() -> None:
+    assert pipeline.PipelineOptions().keep is False
+
+
+def test_pandoc_command_uses_chapter_top_level_division(tmp_path: Path) -> None:
+    command = pipeline.build_pandoc_command(
+        tmp_path / "document.md",
+        tmp_path / "out.docx",
+        tmp_path / "reference.docx",
+    )
+
+    assert command.count("--top-level-division=chapter") == 1
+
+
+def test_pandoc_command_adds_reference_section_title(tmp_path: Path) -> None:
+    command = pipeline.build_pandoc_command(
+        tmp_path / "document.md",
+        tmp_path / "out.docx",
+        tmp_path / "reference.docx",
+        reference_section_title="DAFTAR PUSTAKA",
+        citeproc=True,
+    )
+
+    assert "--metadata=reference-section-title=DAFTAR PUSTAKA" in command
+
+
+def test_pandoc_command_omits_reference_section_title_without_title(tmp_path: Path) -> None:
+    command = pipeline.build_pandoc_command(
+        tmp_path / "document.md",
+        tmp_path / "out.docx",
+        tmp_path / "reference.docx",
+    )
+
+    assert not any(item.startswith("--metadata=reference-section-title=") for item in command)
+
+
 def test_pandoc_command_adds_citeproc_when_requested(tmp_path: Path) -> None:
     source = tmp_path / "document.md"
     with_citations = pipeline.build_pandoc_command(
@@ -427,11 +507,30 @@ def test_pipeline_enables_citeproc_for_bibliography_front_matter(
             "format": "undip-msi",
             "toc": False,
             "captions": {"enabled": False},
+            "titles": {"bibliography": "DAFTAR PUSTAKA"},
             "bibliography": "references.bib",
         },
     )
 
     assert "--citeproc" in command
+
+
+def test_pipeline_sends_bibliography_title_as_reference_section_title(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    command = _command_with_front_matter(
+        tmp_path,
+        monkeypatch,
+        {
+            "format": "undip-msi",
+            "captions": {"enabled": False},
+            "titles": {"toc": "DAFTAR ISI", "bibliography": "DAFTAR PUSTAKA"},
+            "bibliography": "references.bib",
+        },
+    )
+
+    assert "--metadata=reference-section-title=DAFTAR PUSTAKA" in command
 
 
 def test_pipeline_enables_citeproc_for_csl_front_matter(
@@ -445,6 +544,7 @@ def test_pipeline_enables_citeproc_for_csl_front_matter(
             "format": "undip-msi",
             "toc": False,
             "captions": {"enabled": False},
+            "titles": {"bibliography": "DAFTAR PUSTAKA"},
             "csl": "gaya.csl",
         },
     )
