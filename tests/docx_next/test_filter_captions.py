@@ -1,0 +1,284 @@
+"""Tes filter caption tabel dan gambar."""
+
+from typing import Any
+
+import pytest
+
+from autooffice.docx_next.errors import FilterError
+from autooffice.docx_next.filter import captions, meta
+
+_ATTR: list[Any] = ["", [], []]
+
+
+def _text_node(value: str) -> dict[str, Any]:
+    """Bangun inline ``Str``."""
+    return {"t": "Str", "c": value}
+
+
+def _space_node() -> dict[str, Any]:
+    """Bangun inline ``Space``."""
+    return {"t": "Space", "c": []}
+
+
+def _paragraph(value: str) -> dict[str, Any]:
+    """Bangun blok ``Para`` dengan satu inline teks."""
+    return {"t": "Para", "c": [_text_node(value)]}
+
+
+def _caption(value: str) -> dict[str, Any]:
+    """Bangun node ``Caption`` berisi satu paragraf teks."""
+    return {"t": "Caption", "c": [None, [_paragraph(value)]]}
+
+
+def _empty_caption() -> dict[str, Any]:
+    """Bangun node ``Caption`` tanpa blok."""
+    return {"t": "Caption", "c": [None, []]}
+
+
+def _header(level: int, value: str) -> dict[str, Any]:
+    """Bangun blok ``Header`` dengan level tertentu."""
+    return {"t": "Header", "c": [level, list(_ATTR), [_text_node(value)]]}
+
+
+def _figure(caption_node: dict[str, Any], blocks: list[Any] | None = None) -> dict[str, Any]:
+    """Bangun blok ``Figure`` minimal."""
+    return {"t": "Figure", "c": [list(_ATTR), caption_node, [] if blocks is None else blocks]}
+
+
+def _cell(blocks: list[Any]) -> dict[str, Any]:
+    """Bangun satu ``Cell`` tabel dengan blok isi."""
+    return {"t": "Cell", "c": [list(_ATTR), "AlignDefault", 1, 1, blocks]}
+
+
+def _table(caption_node: Any, cell_blocks: list[Any] | None = None) -> dict[str, Any]:
+    """Bangun blok ``Table`` dengan satu baris isi opsional."""
+    blocks = [] if cell_blocks is None else cell_blocks
+    row = {"t": "Row", "c": [list(_ATTR), [_cell(blocks)]]}
+    body = {"t": "TableBody", "c": [list(_ATTR), 0, [], [row], []]}
+    head = {"t": "TableHead", "c": [list(_ATTR), []]}
+    foot = {"t": "TableFoot", "c": [list(_ATTR), []]}
+    return {"t": "Table", "c": [list(_ATTR), caption_node, [], head, [body], foot]}
+
+
+def _document(blocks: list[Any], captions_meta: object = None) -> dict[str, Any]:
+    """Bangun dokumen Pandoc dengan metadata caption opsional."""
+    metadata: dict[str, Any] = {}
+    if captions_meta is not None:
+        metadata["captions"] = captions_meta
+    return {"pandoc-api-version": [1, 23, 1], "meta": metadata, "blocks": blocks}
+
+
+def _meta_string(value: str) -> dict[str, Any]:
+    """Bangun node ``MetaString``."""
+    return {"t": "MetaString", "c": value}
+
+
+def _meta_map(values: dict[str, Any]) -> dict[str, Any]:
+    """Bangun node ``MetaMap``."""
+    return {"t": "MetaMap", "c": values}
+
+
+def _caption_text(caption_node: object) -> str:
+    """Ambil teks satu node ``Caption`` bertag maupun pasangan Pandoc."""
+    content = caption_node.get("c") if isinstance(caption_node, dict) else caption_node
+    blocks = content[1] if isinstance(content, list) and len(content) > 1 else []
+    return meta.as_text({"t": "MetaBlocks", "c": blocks})
+
+
+def _top_level_texts(blocks: list[Any]) -> list[str]:
+    """Ambil teks caption tabel dan gambar pada level blok teratas."""
+    texts: list[str] = []
+    for block in blocks:
+        if block.get("t") in {"Table", "Figure"}:
+            texts.append(_caption_text(block["c"][1]))
+    return texts
+
+
+def _find_nodes(value: object, tag: str) -> list[dict[str, Any]]:
+    """Kumpulkan semua node bertag tertentu secara rekursif."""
+    found: list[dict[str, Any]] = []
+    if isinstance(value, list):
+        for item in value:
+            found.extend(_find_nodes(item, tag))
+        return found
+    if not isinstance(value, dict):
+        return found
+    if value.get("t") == tag:
+        found.append(value)
+    for child in value.values():
+        found.extend(_find_nodes(child, tag))
+    return found
+
+
+def test_chapter_number_resets_per_chapter_and_uses_ordinal() -> None:
+    document = _document(
+        [
+            _header(1, "Pendahuluan"),
+            _header(2, "Subbab"),
+            _table(_caption("Pertama")),
+            _table(_caption("Kedua")),
+            _header(1, "Pembahasan"),
+            _table(_caption("Ketiga")),
+        ]
+    )
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == [
+        "Tabel 1.1 Pertama",
+        "Tabel 1.2 Kedua",
+        "Tabel 2.1 Ketiga",
+    ]
+
+
+def test_figure_counter_is_independent_from_table_counter() -> None:
+    document = _document(
+        [
+            _header(1, "Bab"),
+            _figure(_caption("Diagram")),
+            _table(_caption("Data")),
+            _figure(_caption("Skema")),
+        ]
+    )
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == [
+        "Gambar 1.1 Diagram",
+        "Tabel 1.1 Data",
+        "Gambar 1.2 Skema",
+    ]
+
+
+def test_figure_inside_table_cell_is_untouched() -> None:
+    inner = _figure(_caption("Logo"))
+    document = _document([_header(1, "Bab"), _table(_caption("Data"), [inner])])
+
+    result = captions.apply(document, {})
+
+    figures = _find_nodes(result, "Figure")
+    assert len(figures) == 1
+    assert _caption_text(figures[0]["c"][1]) == "Logo"
+    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Data"]
+
+
+def test_nested_table_inside_cell_is_untouched() -> None:
+    inner = _table(_caption("Dalam"))
+    document = _document([_header(1, "Bab"), _table(_caption("Luar"), [inner])])
+
+    result = captions.apply(document, {})
+
+    tables = _find_nodes(result, "Table")
+    assert [_caption_text(table["c"][1]) for table in tables] == ["Tabel 1.1 Luar", "Dalam"]
+
+
+def test_untagged_pandoc_caption_pair_is_supported() -> None:
+    document = _document(
+        [
+            _header(1, "Bab"),
+            _table([None, [_paragraph("Data")]]),
+            _figure([None, [_paragraph("Diagram")]]),
+        ]
+    )
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Data", "Gambar 1.1 Diagram"]
+
+
+def test_labels_and_separator_come_from_metadata() -> None:
+    config = _meta_map(
+        {
+            "table": _meta_map({"label": _meta_string("Tab")}),
+            "figure": _meta_map({"label": _meta_string("Gbr")}),
+            "separator": _meta_string(": "),
+        }
+    )
+    document = _document(
+        [_header(1, "Bab"), _table(_caption("Data")), _figure(_caption("Diagram"))],
+        config,
+    )
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == ["Tab: 1.1 Data", "Gbr: 1.1 Diagram"]
+
+
+def test_context_metadata_can_supply_caption_labels() -> None:
+    context = {
+        "metadata": {"captions": _meta_map({"table": _meta_map({"label": _meta_string("Tab")})})}
+    }
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))])
+
+    result = captions.apply(document, context)
+
+    assert _top_level_texts(result["blocks"]) == ["Tab 1.1 Data"]
+
+
+def test_filter_is_idempotent() -> None:
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))])
+
+    first = captions.apply(document, {})
+    second = captions.apply(first, {})
+
+    assert _top_level_texts(first["blocks"]) == ["Tabel 1.1 Data"]
+    assert _top_level_texts(second["blocks"]) == _top_level_texts(first["blocks"])
+
+
+def test_empty_caption_is_left_empty() -> None:
+    document = _document(
+        [
+            _header(1, "Bab"),
+            _table(_empty_caption()),
+            _figure(_empty_caption()),
+        ]
+    )
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == ["", ""]
+
+
+def test_code_and_math_are_untouched() -> None:
+    code_block = {"t": "CodeBlock", "c": [list(_ATTR), "Tabel 1.1"]}
+    code_inline = {"t": "Code", "c": [list(_ATTR), "Gambar 1.1"]}
+    math_inline = {"t": "Math", "c": ["InlineMath", "x^2"]}
+    paragraph = {"t": "Para", "c": [code_inline, _space_node(), math_inline]}
+    document = _document([_header(1, "Bab"), code_block, paragraph, _table(_caption("Data"))])
+
+    result = captions.apply(document, {})
+
+    assert result["blocks"][1] == code_block
+    assert result["blocks"][2] == paragraph
+    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Data"]
+
+
+def test_disabled_captions_leave_document_unchanged() -> None:
+    document = _document(
+        [_header(1, "Bab"), _table(_caption("Data"))],
+        {"t": "MetaBool", "c": False},
+    )
+
+    result = captions.apply(document, {})
+
+    assert result == document
+    assert _top_level_texts(result["blocks"]) == ["Data"]
+
+
+def test_caption_before_first_chapter_is_rejected() -> None:
+    document = _document([_table(_caption("Data"))])
+
+    with pytest.raises(FilterError, match="CAPTION-NUMBER") as error:
+        captions.apply(document, {})
+
+    assert error.value.code == "CAPTION-NUMBER"
+
+
+def test_unknown_caption_label_key_is_rejected() -> None:
+    config = _meta_map({"table": _meta_map({"name": _meta_string("Tabel")})})
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], config)
+
+    with pytest.raises(FilterError, match="CAPTION-CONFIG") as error:
+        captions.apply(document, {})
+
+    assert error.value.code == "CAPTION-CONFIG"
