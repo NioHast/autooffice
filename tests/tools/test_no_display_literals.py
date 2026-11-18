@@ -24,7 +24,9 @@ def _check(
     return check_no_display_literals.check(root)
 
 
-def test_daftar_isi_literal_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_table_of_contents_literal_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     result = _check(tmp_path, 'TITLE = "DAFTAR ISI"\n')
 
     assert [(item.line, item.literal) for item in result.violations] == [(1, "DAFTAR ISI")]
@@ -32,7 +34,7 @@ def test_daftar_isi_literal_fails(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert f"{TARGET}/sample.py:1: DAFTAR ISI" in capsys.readouterr().out
 
 
-def test_tabel_literal_fails(tmp_path: Path) -> None:
+def test_table_literal_fails(tmp_path: Path) -> None:
     result = _check(tmp_path, 'LABEL = "Tabel"\n')
 
     assert [(item.line, item.literal) for item in result.violations] == [(1, "Tabel")]
