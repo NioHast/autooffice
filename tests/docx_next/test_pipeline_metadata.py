@@ -299,6 +299,7 @@ def test_build_keeps_logo_citation_and_caption_without_title_block(tmp_path: Pat
         "bibliography: references.bib\n"
         "---\n\n"
         "![](logo.jpg){width=2cm}\n\n"
+        "<!-- daftar-isi -->\n\n"
         "# Bab\n\n"
         ": Data contoh\n\n"
         "| A | B |\n"

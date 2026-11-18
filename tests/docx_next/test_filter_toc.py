@@ -130,22 +130,6 @@ def _title_style(block: dict[str, Any]) -> str | None:
     return style.get(W + "val")
 
 
-def _section_break() -> dict[str, Any]:
-    """Bangun ``RawBlock`` HTML untuk marker section-break."""
-    return {"t": "RawBlock", "c": ["html", "<!-- section-break -->"]}
-
-
-def _materialized_section_break() -> dict[str, Any]:
-    """Bangun ``RawBlock`` OpenXML hasil materialisasi marker section-break."""
-    return {
-        "t": "RawBlock",
-        "c": [
-            "openxml",
-            '<w:p><w:pPr><w:sectPr><w:type w:val="nextPage"/></w:sectPr></w:pPr></w:p>',
-        ],
-    }
-
-
 def _role_metadata(*plan: str) -> dict[str, Any]:
     """Bangun metadata ``autooffice-roles`` berisi rencana peran section."""
     return {"autooffice-roles": _meta_text(",".join(plan))}
@@ -182,87 +166,47 @@ def test_title_is_toc_heading_paragraph_with_openxml_style() -> None:
     ]
 
 
-def test_document_without_marker_inserts_before_first_header() -> None:
-    blocks = _apply([_paragraph("Awal"), _header("BAB I"), _paragraph("Isi")])
+def test_toc_true_without_marker_is_rejected() -> None:
+    with pytest.raises(FilterError, match="TOC-MARKER-MISSING") as error:
+        _apply([_paragraph("Awal"), _header("BAB I"), _paragraph("Isi")])
 
-    assert blocks[0] == _paragraph("Awal")
-    assert _title_text(blocks[1]) == "DAFTAR ISI"
-    assert len(_toc_fields(blocks)) == 1
-    assert blocks[3]["t"] == "Header"
+    assert error.value.code == "TOC-MARKER-MISSING"
 
 
-def test_without_marker_inserts_before_first_body_header() -> None:
-    blocks = _apply(
-        [
-            _header("LEMBAR PENGESAHAN"),
-            _header("KATA PENGANTAR"),
-            _header("PENDAHULUAN"),
-        ],
-        _role_metadata("front", "front", "body"),
-    )
+def test_toc_true_without_marker_is_rejected_with_role_plan() -> None:
+    with pytest.raises(FilterError, match="TOC-MARKER-MISSING") as error:
+        _apply(
+            [
+                _header("LEMBAR PENGESAHAN"),
+                _header("KATA PENGANTAR"),
+                _header("PENDAHULUAN"),
+            ],
+            _role_metadata("front", "front", "body"),
+        )
 
-    assert blocks[0] == _header("LEMBAR PENGESAHAN")
-    assert blocks[1] == _header("KATA PENGANTAR")
-    assert _title_text(blocks[2]) == "DAFTAR ISI"
-    assert len(_toc_fields(blocks)) == 1
-    assert blocks[4] == _header("PENDAHULUAN")
+    assert error.value.code == "TOC-MARKER-MISSING"
 
 
-def test_section_break_offsets_role_plan_before_body_header() -> None:
-    blocks = _apply(
-        [_section_break(), _header("LEMBAR PENGESAHAN"), _header("PENDAHULUAN")],
-        _role_metadata("cover", "front", "body"),
-    )
+def test_toc_false_with_marker_is_rejected() -> None:
+    with pytest.raises(FilterError, match="TOC-MARKER-UNEXPECTED") as error:
+        _apply(
+            [_paragraph("Awal"), _marker(), _paragraph("Akhir")],
+            {toc.TOC_METADATA_KEY: _meta_bool(False)},
+        )
 
-    assert blocks[0] == _section_break()
-    assert blocks[1] == _header("LEMBAR PENGESAHAN")
-    assert _title_text(blocks[2]) == "DAFTAR ISI"
-    assert len(_toc_fields(blocks)) == 1
-    assert blocks[4] == _header("PENDAHULUAN")
+    assert error.value.code == "TOC-MARKER-UNEXPECTED"
 
 
-def test_materialized_section_break_offsets_role_plan_before_body_header() -> None:
-    blocks = _apply(
-        [
-            _materialized_section_break(),
-            _header("LEMBAR PENGESAHAN"),
-            _header("PENDAHULUAN"),
-        ],
-        _role_metadata("cover", "front", "body"),
-    )
-
-    assert blocks[0] == _materialized_section_break()
-    assert blocks[1] == _header("LEMBAR PENGESAHAN")
-    assert _title_text(blocks[2]) == "DAFTAR ISI"
-    assert len(_toc_fields(blocks)) == 1
-    assert blocks[4] == _header("PENDAHULUAN")
-
-
-def test_document_without_body_header_is_unchanged_without_marker() -> None:
-    document = {"blocks": [_header("LEMBAR PENGESAHAN")]}
+def test_toc_false_without_marker_writes_no_field() -> None:
+    document = {"blocks": [_paragraph("Awal"), _paragraph("Akhir")]}
 
     result = toc.apply(
         document,
-        {"metadata": {**_titles(), **_role_metadata("front")}},
+        {"metadata": {toc.TOC_METADATA_KEY: _meta_bool(False)}},
     )
 
     assert result == document
-
-
-def test_document_without_marker_or_header_is_unchanged() -> None:
-    document = {"blocks": [_paragraph("Awal")]}
-
-    assert toc.apply(document, {"metadata": _titles()}) == document
-
-
-def test_disabled_toc_removes_marker_without_field() -> None:
-    blocks = _apply(
-        [_paragraph("Awal"), _marker(), _paragraph("Akhir")],
-        {toc.TOC_METADATA_KEY: _meta_bool(False)},
-    )
-
-    assert blocks == [_paragraph("Awal"), _paragraph("Akhir")]
-    assert _toc_fields(blocks) == []
+    assert _toc_fields(result["blocks"]) == []
 
 
 def test_legacy_toc_key_does_not_control_filter() -> None:
@@ -338,7 +282,7 @@ def test_field_instruction_is_complete_and_uncached() -> None:
 
 def test_marker_inside_code_block_is_ignored() -> None:
     code = _code_block("<!-- daftar-isi -->")
-    blocks = _apply([code, _header("BAB I")])
+    blocks = _apply([code, _marker(), _header("BAB I")])
 
     assert blocks[0] == code
     assert _title_text(blocks[1]) == "DAFTAR ISI"
@@ -369,7 +313,10 @@ def test_non_text_title_is_rejected() -> None:
 @pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_pandoc_writes_toc_heading_paragraph_style(tmp_path: Path) -> None:
     markdown = tmp_path / "daftar-isi.md"
-    markdown.write_text("# LEMBAR PENGESAHAN\n\n# PENDAHULUAN\n", encoding="utf-8")
+    markdown.write_text(
+        "# LEMBAR PENGESAHAN\n\n<!-- daftar-isi -->\n\n# PENDAHULUAN\n",
+        encoding="utf-8",
+    )
     ast = subprocess.run(
         [PANDOC or "pandoc", "-f", "markdown", "-t", "json", str(markdown)],
         capture_output=True,

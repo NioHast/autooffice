@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "document": "docs/02-caption-prefix.md",
-  "source_sha256": "8b1994fa6a3eda606d1e92f32e8783042fabf61a50e8ca67859e49871602ab25",
+  "source_sha256": "315b85f13b9348f4455352f9327be07117ab34c80e54a5610e32ccff1db07108",
   "build": {
     "status": "ok"
   },

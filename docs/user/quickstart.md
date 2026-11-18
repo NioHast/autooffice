@@ -74,6 +74,7 @@ nim: "30000000000000"
 report_name: "Tugas"
 structure: assignment
 format: undip-msi
+toc: false
 bibliography: references.bib
 ---
 

@@ -6,6 +6,7 @@ lang: "id-ID"
 report_name: "04-tanpa-heading-1"
 structure: assignment
 format: undip-msi
+toc: false
 captions:
   enabled: true
   table:

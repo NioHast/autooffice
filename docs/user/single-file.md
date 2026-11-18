@@ -35,6 +35,7 @@ author: "Nama Mahasiswa"
 nim: "30000000000000"
 structure: assignment
 format: undip-msi
+toc: false
 bibliography: references.bib
 report_name: "Tugas"
 ---

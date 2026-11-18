@@ -6,6 +6,7 @@ lang: "id-ID"
 report_name: "05-footnote-istilah-asing"
 structure: assignment
 format: undip-msi
+toc: false
 captions:
   enabled: true
   table:
