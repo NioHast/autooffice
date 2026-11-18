@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
   "document": "docs/03-dua-tabel-caption-atas.md",
-  "source_sha256": "d231294e83eea429910ba665560cd18a483f6b00f5cb96662bbe7ead7a4523a7",
+  "source_sha256": "a042dddb24742aeac120e9ad7482329ff923a4cc9e1c8db7d37e2e956cc95002",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "2ec18fdb5e75a08c16e6256b3d620dc06b4dba88cc48c8042c2ae321a9fb4635",
+  "docx_sha256": "cd5d3982950a206350cfcd5fb4dd145995d086c03c4ac04abdf4d6128e0c2b14",
   "docx_file": "03-dua-tabel-caption-atas.docx",
   "paragraph_count": 29,
   "table_count": 2,
   "caption_count": 2,
   "captions": [
-    "Tabel 2.1 pertama",
-    "Tabel 2.2 kedua"
+    "Tabel 2.1 Data pertama",
+    "Tabel 2.2 Data kedua"
   ],
   "paragraphs": [
     {
@@ -123,7 +123,7 @@
     {
       "index": 9,
       "style": "TableCaption",
-      "text": "Tabel 2.1 pertama",
+      "text": "Tabel 2.1 Data pertama",
       "jc": "left",
       "spacing": {
         "before": "0",
@@ -213,7 +213,7 @@
     {
       "index": 17,
       "style": "TableCaption",
-      "text": "Tabel 2.2 kedua",
+      "text": "Tabel 2.2 Data kedua",
       "jc": "left",
       "spacing": {
         "before": "0",

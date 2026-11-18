@@ -6,6 +6,7 @@ lang: "id-ID"
 report_name: "Tugas"
 structure: assignment
 format: undip-msi
+toc: false
 captions:
   enabled: true
   table:

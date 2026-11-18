@@ -1,0 +1,15 @@
+# Istilah asing pada contoh proposal
+BibTeX
+CommonMark
+DOCX
+Markdown
+Microsoft Word
+Office Open XML
+PDF
+Pandoc
+Python
+YAML
+build
+caption
+front matter
+pipeline

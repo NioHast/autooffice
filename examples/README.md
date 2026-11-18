@@ -2,7 +2,7 @@
 
 Tiga contoh single-file di direktori ini memakai format `undip-msi` dan
 struktur yang berbeda. Setiap contoh berdiri sendiri: front matter, naskah,
-gambar, dan `references.bib` berada dalam satu direktori.
+gambar, `references.bib`, dan `terms.txt` berada dalam satu direktori.
 
 ## Matriks fitur
 
@@ -22,8 +22,10 @@ gambar, dan `references.bib` berada dalam satu direktori.
 | Daftar gambar/tabel | tidak | ya | tidak |
 | Lampiran | - | 1 | - |
 
-Daftar isi dan daftar gambar/tabel diaktifkan oleh `structure.yaml`, bukan oleh
-kunci front matter `document.md`. Jangan menulis `toc`, `daftar_gambar`, atau
+Daftar isi pada engine `next` diaktifkan oleh kunci `toc` di front matter
+`document.md`; `assignment-single` menulis `toc: false`, sedangkan contoh lain
+memakai nilai bawaan aktif. Pada engine `legacy`, kunci `toc` diabaikan dan
+daftar isi mengikuti `structure.yaml`. Jangan menulis `daftar_gambar` atau
 `daftar_tabel` di contoh.
 
 ## Check
@@ -61,6 +63,7 @@ Untuk dokumen di `examples/<name>/document.md`, output ditulis ke
 examples/thesis-single/
 |-- document.md
 |-- references.bib
+|-- terms.txt
 |-- gambar/
 |-- out/
 |   `-- Tugas.docx
