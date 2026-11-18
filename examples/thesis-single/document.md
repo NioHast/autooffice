@@ -23,6 +23,8 @@ titles:
 bibliography: references.bib
 ---
 
+<!-- section: cover -->
+
 ::: {custom-style="CoverTitle"}
 ANALISIS PIPELINE DOKUMEN AKADEMIK\
 BERBASIS MARKDOWN DAN PANDOC
@@ -67,6 +69,8 @@ UNIVERSITAS DIPONEGORO
 :::
 
 <!-- section-break -->
+
+<!-- section: front -->
 
 # LEMBAR PENGESAHAN {-}
 
@@ -155,6 +159,8 @@ for the thesis structure rather than production performance measurements.
 ```{=openxml}
 <w:p><w:r><w:br w:type="page"/></w:r></w:p>
 ```
+
+<!-- section: body -->
 
 # Pendahuluan
 
@@ -375,6 +381,8 @@ Pengembangan berikutnya dapat menambah pemeriksaan paritas visual terhadap
 pedoman kampus dan memperluas contoh ke format institusi lain. Dokumentasi
 juga perlu menjelaskan secara eksplisit kapan suatu fitur divalidasi oleh
 `autooffice check` dan kapan fitur tersebut baru diuji saat build DOCX.
+
+<!-- section: back -->
 
 # Lampiran
 

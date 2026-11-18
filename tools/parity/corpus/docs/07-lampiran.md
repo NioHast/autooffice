@@ -23,6 +23,8 @@ titles:
 bibliography: references.bib
 ---
 
+<!-- section: body -->
+
 # Pendahuluan
 
 Paragraf pengantar pada struktur tesis.
@@ -42,6 +44,8 @@ Paragraf hasil dan pembahasan.
 # Penutup
 
 Paragraf penutup.
+
+<!-- section: back -->
 
 # Lampiran 1 Data Dictionary
 

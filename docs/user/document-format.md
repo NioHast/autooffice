@@ -10,6 +10,7 @@ dirender saat build. Aturan visual tetap dibaca dari
 
 - [Front matter](#front-matter)
 - [Front matter Markdown](#front-matter-markdown)
+- [Peran section](#peran-section)
 - [Konfigurasi caption](#konfigurasi-caption)
 - [Konfigurasi judul daftar](#konfigurasi-judul-daftar)
 - [Heading](#heading)
@@ -229,6 +230,57 @@ Aturan penting:
 - Abstrak Inggris memakai `::: {custom-style="AbstractBodyEn" lang="en-US"}`.
 - Tabel tata letak pada lembar pengesahan tidak memerlukan caption karena
   validasi caption hanya berlaku pada body.
+
+## Peran section
+
+Marker peran menandai awal rentang section. Marker berupa komentar HTML, tidak
+terlihat di DOCX, dan hanya dikenali di luar blok kode, di antara blok
+Markdown.
+
+```markdown
+<!-- section: cover -->
+<!-- section: front -->
+<!-- section: body -->
+<!-- section: back -->
+```
+
+- `cover` membuka sampul. Letakkan setelah front matter dan sebelum blok
+  sampul pertama. Sampul tetap memerlukan `<!-- section-break -->` sebelum
+  Heading 1 pertama.
+- `front` membuka front matter (lembar pengesahan, pernyataan, kata pengantar,
+  abstrak, daftar). Letakkan sebelum Heading 1 front matter pertama.
+- `body` membuka bab isi. Letakkan sebelum Heading 1 bab pertama.
+- `back` membuka lampiran dan daftar pustaka. Letakkan sebelum `# Lampiran`,
+  atau di akhir body bila daftar pustaka dibentuk `--citeproc`.
+
+Marker berlaku sampai marker peran berikutnya, sehingga satu marker cukup
+untuk beberapa Heading 1. Urutan yang sah adalah `cover`, `front`, `body`,
+`back`; setiap peran muncul paling banyak sekali sebagai marker. Dokumen yang
+seluruhnya berperan `body` tidak perlu marker.
+
+Contoh penempatan:
+
+```markdown
+<!-- section: cover -->
+
+::: {custom-style="CoverTitle"}
+JUDUL LAPORAN
+:::
+
+<!-- section-break -->
+
+<!-- section: front -->
+
+# ABSTRAK {-}
+
+<!-- section: body -->
+
+# Pendahuluan
+
+<!-- section: back -->
+
+# Lampiran
+```
 
 ## Heading
 
