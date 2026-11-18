@@ -359,7 +359,7 @@ def _list_block(spec: ListSpec, title: str) -> dict[str, Any]:
     escaped_title = _xml_text(title)
     instruction = _xml_text(f'TOC \\f "{spec.identifier}" \\h')
     xml = (
-        f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/></w:pPr>'
+        f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/><w:pageBreakBefore/></w:pPr>'
         f"<w:r><w:t>{escaped_title}</w:t></w:r></w:p>"
         f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/></w:pPr>'
         f"{_field_xml(instruction, hidden=False)}</w:p>"

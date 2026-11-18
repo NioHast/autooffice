@@ -160,6 +160,10 @@ for the thesis structure rather than production performance measurements.
 <w:p><w:r><w:br w:type="page"/></w:r></w:p>
 ```
 
+<!-- daftar-isi -->
+<!-- daftar-tabel -->
+<!-- daftar-gambar -->
+
 <!-- section: body -->
 
 # Pendahuluan

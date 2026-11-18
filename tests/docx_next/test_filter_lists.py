@@ -212,6 +212,48 @@ def test_canonical_order_ignores_marker_order() -> None:
     assert _count(result, "<!-- daftar-") == 0
 
 
+def test_every_list_title_starts_on_new_page() -> None:
+    document = _document(
+        _marker("daftar-tabel"),
+        _marker("daftar-gambar"),
+        _marker("daftar-persamaan"),
+        _marker("daftar-lampiran"),
+        _table("Tabel 1.1 Data"),
+        _figure("Gambar 1.1 Diagram"),
+        _equation("x = y", "(1.1)"),
+        _header(1, "Lampiran 1 Data"),
+    )
+
+    result = lists.apply(document, _context())
+
+    raw = "".join(_raw_texts(result))
+    for title in (
+        "DAFTAR TABEL",
+        "DAFTAR GAMBAR",
+        "DAFTAR PERSAMAAN",
+        "DAFTAR LAMPIRAN",
+    ):
+        heading = (
+            f'<w:pStyle w:val="TableofFigures"/><w:pageBreakBefore/></w:pPr><w:r><w:t>{title}</w:t>'
+        )
+        assert heading in raw
+    assert _count(result, "<w:pageBreakBefore/>") == 4
+
+
+def test_duplicate_markers_render_one_list_with_one_page_break() -> None:
+    document = _document(
+        _marker("daftar-tabel"),
+        _marker("daftar-tabel"),
+        _table("Tabel 1.1 Data"),
+    )
+
+    result = lists.apply(document, _context())
+
+    assert _titles(result) == ["DAFTAR TABEL"]
+    assert _count(result, "<w:pageBreakBefore/>") == 1
+    assert _count(result, "TOC ") == 1
+
+
 def test_missing_marker_inserts_nothing() -> None:
     document = _document(
         _table("Tabel 1.1 Data"),
@@ -225,6 +267,7 @@ def test_missing_marker_inserts_nothing() -> None:
     assert result == document
     assert _count(result, "TC ") == 0
     assert _count(result, "TOC ") == 0
+    assert _count(result, "<w:pageBreakBefore/>") == 0
 
 
 def test_missing_title_is_rejected_when_marker_is_present() -> None:
@@ -251,6 +294,7 @@ def test_second_apply_is_idempotent() -> None:
     second = lists.apply(first, {})
 
     assert second == first
+    assert _count(second, "<w:pageBreakBefore/>") == 3
 
 
 def test_tc_is_written_once_per_caption_on_repeat() -> None:

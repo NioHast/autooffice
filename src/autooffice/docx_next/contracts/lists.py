@@ -130,6 +130,14 @@ def _apply(*blocks: dict[str, Any]) -> dict[str, Any]:
     return lists.apply(_document(*blocks), _title_metadata())
 
 
+def _each_list_starts_new_page() -> bool:
+    """Setiap judul daftar memakai ``w:pageBreakBefore`` pada paragraf judul."""
+    result = _apply(*(_marker(spec) for spec in lists.CATEGORIES))
+    raw = _raw_texts(result)
+    headings = [text for text in raw if "<w:pageBreakBefore/>" in text]
+    return len(headings) == len(lists.CATEGORIES) and _titles(result) == list(_TITLES)
+
+
 def _tables_before_figures() -> bool:
     """Marker gambar di depan marker tabel tetap menghasilkan tabel lebih dulu."""
     table = lists.category_spec("tables")
@@ -227,6 +235,7 @@ CONTRACT = Contract(
     invariants=(
         Invariant("canonical_order", _appendix_last),
         Invariant("one_entry_per_caption", _caption_gets_one_tc),
+        Invariant("each_list_starts_new_page", _each_list_starts_new_page),
     ),
     error_codes=("LIST-CATEGORY", "LIST-TITLE"),
     budget_ms=100,
@@ -265,6 +274,7 @@ CONTRACT = Contract(
         Case("figures_list_comes_before_equations", _figures_before_equations, True),
         Case("equations_list_comes_before_appendix", _equations_before_appendix, True),
         Case("appendix_list_is_last", _appendix_last, True),
+        Case("each_list_starts_new_page", _each_list_starts_new_page, True),
         Case("caption_gets_one_tc_entry", _caption_gets_one_tc, True),
         Case("missing_list_marker_is_ignored", _missing_marker_is_ignored, True),
         Case(
