@@ -6,6 +6,7 @@ lang: "id-ID"
 report_name: "01-tabel-header-only"
 structure: assignment
 format: undip-msi
+toc: false
 captions:
   enabled: true
   table:

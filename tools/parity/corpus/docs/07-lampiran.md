@@ -6,6 +6,7 @@ lang: "id-ID"
 report_name: "07-lampiran"
 structure: thesis
 format: undip-msi
+toc: false
 captions:
   enabled: true
   table:

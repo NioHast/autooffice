@@ -92,6 +92,7 @@ titles:
 | `lang` | BCP-47 | `id-ID` | Locale sitasi. |
 | `bibliography` | path relatif | `references.bib` | Harus berekstensi `.bib` dan ada. |
 | `captions` | boolean atau mapping | - | Label caption wajib diisi; lihat [Konfigurasi caption](#konfigurasi-caption). |
+| `toc` | boolean | `true` | `true` mewajibkan marker `<!-- daftar-isi -->`; `false` melarang marker itu. |
 | `titles` | mapping | - | Judul daftar wajib diisi; lihat [Konfigurasi judul daftar](#konfigurasi-judul-daftar). |
 | `preface` | Markdown | - | Metadata opsional; tidak lagi dirender. Tulis kata pengantar di Markdown. |
 | `abstract_id` | Markdown | - | Metadata opsional; tidak lagi dirender. |
@@ -127,8 +128,8 @@ author:
 Jangan menambahkan `daftar_gambar`, `daftar_tabel`, `preset`, `margin_preset`,
 `approval`, `statement`, `references`, `csl`, `reference-doc`, `template`, atau
 `cover` ke front matter. Kunci itu sudah dihapus dan menghasilkan error
-migrasi. Kunci `toc` di front matter dibaca oleh engine `next`; jalur lama
-mengabaikannya sehingga daftar isi dikendalikan flag `toc` di `structure.yaml`.
+migrasi. Kunci `toc` di front matter dibaca oleh engine `next` dengan default
+`true`; nilai itu harus konsisten dengan marker `<!-- daftar-isi -->` di body.
 
 ## Front matter Markdown
 
@@ -351,6 +352,27 @@ titles:
   `CONFIG-UNKNOWN-KEY`.
 - Tidak ada judul cadangan di kode.
 
+## Daftar isi dokumen
+
+Status daftar isi ditentukan kunci `toc` dan posisinya ditentukan marker
+`<!-- daftar-isi -->`. Keduanya harus konsisten; filter tidak menyisipkan
+daftar isi di posisi lain.
+
+| `toc` | Marker | Hasil |
+| --- | --- | --- |
+| `true` atau tidak diisi | ada | Judul `TOCHeading` dan satu field `TOC` ditulis pada marker pertama; marker berikutnya dibuang. |
+| `true` atau tidak diisi | tidak ada | Build gagal dengan `TOC-MARKER-MISSING`. |
+| `false` | ada | Build gagal dengan `TOC-MARKER-UNEXPECTED`. |
+| `false` | tidak ada | Tidak ada daftar isi. |
+
+- Tulis satu marker pada posisi daftar isi, biasanya di akhir front matter
+  sebelum bab body pertama.
+- `titles.toc` wajib saat `toc` aktif; judul tidak punya nilai cadangan.
+- Dokumen yang sudah memuat field `TOC` tidak menerima field kedua; perilaku
+  ini menjaga transformasi tetap idempoten.
+- Word memperbarui field `TOC` saat dokumen dibuka atau dicetak; engine tidak
+  menulis cache hasil.
+
 ## Caption tabel
 
 Setiap tabel data wajib memiliki caption berupa baris `: Judul tabel` sebelum
@@ -401,7 +423,7 @@ Hanya marker Indonesia berikut yang dikenali:
 
 | Marker | Fungsi |
 | --- | --- |
-| `<!-- daftar-isi -->` | Posisi daftar isi. |
+| `<!-- daftar-isi -->` | Posisi daftar isi; wajib saat `toc` aktif dan terlarang saat `toc: false`. |
 | `<!-- daftar-tabel -->` | Posisi daftar tabel. |
 | `<!-- daftar-gambar -->` | Posisi daftar gambar. |
 | `<!-- daftar-persamaan -->` | Posisi daftar persamaan. |

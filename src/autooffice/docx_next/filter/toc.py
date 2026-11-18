@@ -3,10 +3,12 @@
 Marker ``<!-- daftar-isi -->`` pada ``RawBlock`` HTML diganti paragraf judul
 bergaya ``TOCHeading`` dan satu ``RawBlock`` OpenXML berisi field ``TOC`` tanpa
 cache hasil. Judul wajib berasal dari ``titles.toc`` di ``document.md``; tidak
-ada judul cadangan di kode. Bila marker tidak ada, daftar isi disisipkan
-sebelum H1 berperan ``body`` pertama, sehingga front matter tidak menerima
-daftar isi. Transformasi bersifat murni dan idempoten: dokumen yang sudah
-memuat field TOC tidak memperoleh judul atau field kedua.
+ada judul cadangan di kode. Marker bersifat wajib saat daftar isi aktif dan
+terlarang saat daftar isi nonaktif: dokumen aktif tanpa marker ditolak dengan
+``TOC-MARKER-MISSING``, sedangkan marker pada dokumen nonaktif ditolak dengan
+``TOC-MARKER-UNEXPECTED``. Tidak ada penyisipan daftar isi di posisi lain.
+Transformasi bersifat murni dan idempoten: dokumen yang sudah memuat field TOC
+tidak memperoleh judul atau field kedua.
 """
 
 import re
@@ -16,7 +18,7 @@ from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
 from ..errors import FilterError
-from . import meta, roles
+from . import meta
 
 __all__ = ["TOC_METADATA_KEY", "apply"]
 
@@ -46,23 +48,28 @@ _TITLE_OPENXML = (
 
 
 def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, Any]:
-    """Ganti marker daftar isi atau sisipkan field TOC sebelum H1 body pertama."""
+    """Ganti marker daftar isi dengan field TOC; tolak marker yang tidak sesuai status."""
     blocks = document.get("blocks")
     if not isinstance(blocks, list):
         return document
     metadata = context.get("metadata")
-    plan = roles.role_plan(context)
     markers = _marker_indexes(blocks)
     if not meta.as_bool(meta.get(metadata, TOC_METADATA_KEY), True):
-        return _remove_blocks(document, blocks, markers)
+        if markers:
+            raise FilterError(
+                "TOC-MARKER-UNEXPECTED",
+                "marker daftar isi tidak boleh ada saat daftar isi nonaktif",
+            )
+        return document
     if _has_toc_field(blocks):
         return _remove_blocks(document, blocks, markers)
-    if not markers and not any(roles.is_level_one(block) for block in blocks):
-        return document
+    if not markers:
+        raise FilterError(
+            "TOC-MARKER-MISSING",
+            "marker daftar isi wajib ada saat daftar isi aktif",
+        )
     replacement = (_title_block(_read_title(metadata)), _field_block())
-    if markers:
-        return _replace_markers(document, blocks, markers, replacement)
-    return _insert_before_body_header(document, blocks, replacement, plan)
+    return _replace_markers(document, blocks, markers, replacement)
 
 
 def _read_title(metadata: object) -> str:
@@ -142,27 +149,6 @@ def _replace_markers(
             result.extend(replacement)
         elif index not in extras:
             result.append(block)
-    return {**document, "blocks": result}
-
-
-def _insert_before_body_header(
-    document: dict[str, Any],
-    blocks: list[Any],
-    replacement: tuple[dict[str, Any], dict[str, Any]],
-    plan: tuple[str, ...],
-) -> dict[str, Any]:
-    """Sisipkan judul dan field sebelum H1 berperan ``body`` pertama."""
-    position = next(
-        (
-            index
-            for index, _block, role in roles.iter_header_roles(blocks, plan)
-            if role == roles.BODY_ROLE
-        ),
-        None,
-    )
-    if position is None:
-        return document
-    result = [*blocks[:position], *replacement, *blocks[position:]]
     return {**document, "blocks": result}
 
 

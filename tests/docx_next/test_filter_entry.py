@@ -53,7 +53,10 @@ def test_empty_ast_writes_single_json_document() -> None:
 def test_pandoc_document_roundtrips_unchanged() -> None:
     document = {
         "pandoc-api-version": [1, 23, 1],
-        "meta": {"title": {"t": "MetaString", "c": "Contoh"}},
+        "meta": {
+            "title": {"t": "MetaString", "c": "Contoh"},
+            "autooffice-toc": {"t": "MetaBool", "c": False},
+        },
         "blocks": [{"t": "Para", "c": [{"t": "Str", "c": "Halo"}]}],
     }
 

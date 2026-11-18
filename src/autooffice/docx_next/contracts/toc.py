@@ -2,7 +2,7 @@
 
 Kasus di modul ini memeriksa perilaku nyata transformasi ``toc``: marker
 diganti judul bergaya ``TOCHeading`` dan satu field, judul berasal dari
-metadata, dokumen tanpa marker memperoleh daftar isi sebelum H1 body pertama,
+metadata, marker wajib saat daftar isi aktif, marker ditolak saat nonaktif,
 dan field TOC lama yang tidak lengkap ditolak.
 """
 
@@ -133,25 +133,34 @@ def _duplicate_marker_case() -> object:
 
 
 def _without_marker_case() -> object:
-    """Tanpa marker, daftar isi disisipkan sebelum Header pertama."""
-    result = _apply([_paragraph("Awal"), _header("BAB I"), _paragraph("Isi")])
-    return ([block["t"] for block in result], len(_toc_fields(result)))
+    """Daftar isi aktif tanpa marker harus ditolak."""
+    return toc.apply(
+        {"blocks": [_paragraph("Awal"), _header("BAB I"), _paragraph("Isi")]},
+        {"metadata": _titles()},
+    )
 
 
 def _code_block_case() -> object:
     """Marker di dalam blok kode tidak dianggap marker aktif."""
     code = _code_block("<!-- daftar-isi -->")
-    result = _apply([code, _header("BAB I")])
+    result = _apply([code, _marker(), _header("BAB I")])
     return (result[0] == code, [block["t"] for block in result], len(_toc_fields(result)))
 
 
 def _disabled_case() -> object:
-    """``autooffice-toc: false`` menghapus marker tanpa menulis field."""
-    result = _apply(
-        [_paragraph("Awal"), _marker(), _paragraph("Akhir")],
+    """``autooffice-toc: false`` menolak marker yang masih tertulis."""
+    return toc.apply(
+        {"blocks": [_paragraph("Awal"), _marker(), _paragraph("Akhir")]},
+        {"metadata": {toc.TOC_METADATA_KEY: _meta_bool(False)}},
+    )
+
+
+def _disabled_without_marker_case() -> object:
+    """``autooffice-toc: false`` tanpa marker tidak mengubah dokumen."""
+    return _apply(
+        [_paragraph("Awal"), _paragraph("Akhir")],
         {toc.TOC_METADATA_KEY: _meta_bool(False)},
     )
-    return (result, len(_toc_fields(result)), _marker_count(result))
 
 
 def _default_case() -> object:
@@ -190,6 +199,17 @@ def _marker_respected() -> object:
     )
 
 
+def _idempotent_case() -> object:
+    """Menjalankan filter dua kali tidak menggandakan judul atau field."""
+    original = {
+        "meta": {},
+        "blocks": [_paragraph("Awal"), _marker(), _header("BAB I")],
+    }
+    first = toc.apply(original, {"metadata": _titles()})
+    second = toc.apply(first, {"metadata": _titles()})
+    return (second == first, len(_toc_fields(second["blocks"])))
+
+
 CONTRACT = Contract(
     lane="2.2-toc",
     scope=(
@@ -201,7 +221,7 @@ CONTRACT = Contract(
         Invariant("single_toc", _single_toc),
         Invariant("marker_respected", _marker_respected),
     ),
-    error_codes=("TOC-TITLE", "TOC-FIELD"),
+    error_codes=("TOC-TITLE", "TOC-FIELD", "TOC-MARKER-MISSING", "TOC-MARKER-UNEXPECTED"),
     budget_ms=50,
     config=(
         ConfigKey(
@@ -227,9 +247,10 @@ CONTRACT = Contract(
         Case("toc_title_comes_from_metadata", _title_case, "DAFTAR SINGKAT"),
         Case("second_toc_field_is_not_created", _duplicate_marker_case, (1, 0)),
         Case(
-            "toc_without_marker_inserted_before_first_header",
+            "toc_without_marker_is_rejected",
             _without_marker_case,
-            (["Para", "RawBlock", "RawBlock", "Header", "Para"], 1),
+            FilterError,
+            "TOC-MARKER-MISSING",
         ),
         Case(
             "toc_marker_inside_code_block_is_ignored",
@@ -237,11 +258,18 @@ CONTRACT = Contract(
             (True, ["CodeBlock", "RawBlock", "RawBlock", "Header"], 1),
         ),
         Case(
-            "toc_disabled_removes_marker",
+            "toc_marker_when_disabled_is_rejected",
             _disabled_case,
-            ([_paragraph("Awal"), _paragraph("Akhir")], 0, 0),
+            FilterError,
+            "TOC-MARKER-UNEXPECTED",
+        ),
+        Case(
+            "toc_disabled_without_marker_is_unchanged",
+            _disabled_without_marker_case,
+            [_paragraph("Awal"), _paragraph("Akhir")],
         ),
         Case("toc_defaults_to_enabled", _default_case, (1, 0)),
+        Case("toc_transform_is_idempotent", _idempotent_case, (True, 1)),
         Case("missing_toc_title_is_rejected", _missing_title_case, FilterError, "TOC-TITLE"),
         Case("malformed_toc_field_is_rejected", _malformed_case, FilterError, "TOC-FIELD"),
     ),

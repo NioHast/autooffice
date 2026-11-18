@@ -19,12 +19,17 @@ def _valid_document() -> JsonDocument:
     """Dokumen Pandoc kecil dengan satu paragraf dan satu blok asing."""
     return {
         "pandoc-api-version": [1, 23, 1],
-        "meta": {},
+        "meta": {"autooffice-toc": {"t": "MetaBool", "c": False}},
         "blocks": [
             {"t": "Para", "c": []},
             {"t": "RawBlock", "c": ["html", "<hr>"]},
         ],
     }
+
+
+def _valid_context() -> dict[str, object]:
+    """Konteks filter dengan daftar isi nonaktif agar dokumen tanpa marker valid."""
+    return {"metadata": {"autooffice-toc": {"t": "MetaBool", "c": False}}}
 
 
 def _process(document: object) -> tuple[int, str, str]:
@@ -44,7 +49,7 @@ def _process(document: object) -> tuple[int, str, str]:
 def _valid_input_roundtrip() -> object:
     """Dokumen valid harus kembali dengan isi yang sama."""
     document = _valid_document()
-    return run_transforms(document, {}) == document
+    return run_transforms(document, _valid_context()) == document
 
 
 def _empty_document_roundtrip() -> object:
@@ -92,7 +97,7 @@ def _registry_dispatches_known_block() -> object:
 def _unknown_block_is_passthrough() -> object:
     """Tipe blok yang tidak dikenal harus diteruskan tanpa perubahan."""
     document = _valid_document()
-    return run_transforms(document, {}) == document
+    return run_transforms(document, _valid_context()) == document
 
 
 def _malformed_json_is_rejected() -> object:
@@ -115,7 +120,7 @@ def _deterministic() -> bool:
 def _no_filesystem() -> bool:
     """Transformasi identitas tidak mengubah dokumen maupun path masukan."""
     document = _valid_document()
-    return run_transforms(document, {}) == document
+    return run_transforms(document, _valid_context()) == document
 
 
 CONTRACT = Contract(

@@ -6,6 +6,7 @@ lang: "id-ID"
 report_name: "06-persamaan-nomor-bab"
 structure: assignment
 format: undip-msi
+toc: false
 captions:
   enabled: true
   table:

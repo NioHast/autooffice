@@ -22,6 +22,18 @@ DOCUMENT_PATHS = tuple(
         key=lambda path: path.as_posix(),
     )
 )
+TOC_DISABLED_DOCUMENTS = frozenset(
+    {
+        "examples/assignment-single/document.md",
+        "tools/parity/corpus/docs/01-tabel-header-only.md",
+        "tools/parity/corpus/docs/02-caption-prefix.md",
+        "tools/parity/corpus/docs/03-dua-tabel-caption-atas.md",
+        "tools/parity/corpus/docs/04-tanpa-heading-1.md",
+        "tools/parity/corpus/docs/05-footnote-istilah-asing.md",
+        "tools/parity/corpus/docs/06-persamaan-nomor-bab.md",
+        "tools/parity/corpus/docs/07-lampiran.md",
+    }
+)
 
 
 def _identifier(path: Path) -> str:
@@ -37,6 +49,7 @@ def test_corpus_documents_are_discovered() -> None:
 def test_front_matter_matches_schema(path: Path) -> None:
     document = read_document(path)
     config = validate_front_matter(document.front_matter)
+    identifier = path.relative_to(REPO_ROOT).as_posix()
 
     assert config.titles.toc
-    assert config.toc is (path.parent.name != "assignment-single")
+    assert config.toc is (identifier not in TOC_DISABLED_DOCUMENTS)

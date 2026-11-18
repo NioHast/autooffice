@@ -23,6 +23,8 @@ titles:
 bibliography: references.bib
 ---
 
+<!-- daftar-isi -->
+
 # Pendahuluan
 
 Paragraf pengantar untuk memenuhi urutan bab.
