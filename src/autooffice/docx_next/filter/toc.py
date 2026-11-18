@@ -18,9 +18,12 @@ from xml.sax.saxutils import escape
 from ..errors import FilterError
 from . import meta, roles
 
-__all__ = ["apply"]
+__all__ = ["TOC_METADATA_KEY", "apply"]
 
 MARKER_PATTERN = re.compile(r"^<!--[ \t]*daftar-isi[ \t]*-->$", re.IGNORECASE)
+# Kunci metadata khusus pipeline; tidak memakai ``toc`` agar Pandoc tidak
+# menulis daftar isi bawaannya sendiri.
+TOC_METADATA_KEY = "autooffice-toc"
 TITLES_KEY = "titles"
 TITLE_KEY = "toc"
 FIELD_INSTRUCTION = r'TOC \o "1-3" \h \z \u'
@@ -50,7 +53,7 @@ def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, 
     metadata = context.get("metadata")
     plan = roles.role_plan(context)
     markers = _marker_indexes(blocks)
-    if not meta.as_bool(meta.get(metadata, "toc"), True):
+    if not meta.as_bool(meta.get(metadata, TOC_METADATA_KEY), True):
         return _remove_blocks(document, blocks, markers)
     if _has_toc_field(blocks):
         return _remove_blocks(document, blocks, markers)
