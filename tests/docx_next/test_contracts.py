@@ -100,12 +100,13 @@ def test_repository_contracts_have_unique_lanes_and_complete_metadata() -> None:
         )
 
 
-def test_placeholder_contract_case_runner_is_clean() -> None:
-    for contract in _repository_contracts():
-        violations = run_cases(contract)
-        if contract.implemented:
-            continue
-        assert violations == []
+def test_all_repository_contract_cases_pass() -> None:
+    contracts = _repository_contracts()
+
+    assert contracts
+    assert any(contract.implemented for contract in contracts)
+    for contract in contracts:
+        assert run_cases(contract) == [], contract.lane
 
 
 def test_contract_checker_accepts_repository_contracts() -> None:

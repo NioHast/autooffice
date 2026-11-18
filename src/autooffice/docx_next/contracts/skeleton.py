@@ -66,9 +66,11 @@ class _Recorder:
         self.calls: list[str] = []
 
     def apply(self, document: JsonDocument, context: object) -> JsonDocument:
-        """Catat nama transformasi dan tandai dokumen."""
+        """Catat nama transformasi dan tambahkan ke jejak dokumen."""
         self.calls.append(self.name)
-        return {**document, "seen": [*self.calls]}
+        seen = document.get("seen")
+        previous = seen if isinstance(seen, list) else []
+        return {**document, "seen": [*previous, self.name]}
 
 
 def _registry_dispatches_known_block() -> object:
