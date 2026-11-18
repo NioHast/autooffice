@@ -247,6 +247,12 @@ class ReferenceSpec:
     # Indentasi tingkat daftar isi 240 twip per tingkat; panduan.md hal. 14
     # tidak menetapkan angka ini, nilai mengikuti kontrak format.
     toc_indent_twips: int = 240
+    # Tab kanan nomor persamaan = lebar teks A4 dikurangi margin kiri dan
+    # kanan: 11906 - 2268 - 1701 = 7937 twip; panduan.md hal. 8 (PSN-06).
+    equation_right_tab_twips: int = 7937
+    # Persamaan menjorok dua tabulasi = 2 x 720 twip = 1440 twip;
+    # panduan.md hal. 8 (PSN-05).
+    equation_indent_twips: int = 1440
     # Indentasi butir daftar 720 twip; panduan.md tidak menetapkan angka ini,
     # nilai mengikuti kontrak format.
     list_indent_twips: int = 720
@@ -296,6 +302,7 @@ REQUIRED_STYLE_IDS = (
     "ForeignTerm",
     "AbstractBody",
     "AbstractKeywords",
+    "Equation",
 )
 
 
@@ -656,6 +663,56 @@ def _style_caption(
         rpr,
         font=spec.body_font,
         size_half_points=spec.caption_size_half_points,
+    )
+    return style
+
+
+def _style_equation(spec: ReferenceSpec) -> etree._Element:
+    """Buat style ``Equation``: persamaan menjorok dua tab dengan tab kanan nomor."""
+
+    style = _new_style("Equation", custom=True)
+    _add_style_name(style, "Equation")
+    _add_style_child(style, "basedOn", "Normal")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    tabs = etree.SubElement(ppr, _w("tabs"))
+    # Nomor persamaan rata pada tepi kanan teks; panduan.md hal. 8 (PSN-06).
+    right = etree.SubElement(tabs, _w("tab"))
+    right.set(_w("val"), "right")
+    right.set(_w("pos"), str(spec.equation_right_tab_twips))
+    # Spasi 1,5 baris; panduan.md hal. 6 (FNT-03).
+    _add_property(
+        ppr,
+        "spacing",
+        {
+            "before": "0",
+            "after": "0",
+            "line": str(spec.body_line_twips),
+            "lineRule": "auto",
+        },
+    )
+    # Persamaan menjorok dua tabulasi dari margin kiri; panduan.md hal. 8
+    # (PSN-05).
+    _add_property(
+        ppr,
+        "ind",
+        {
+            "left": str(spec.equation_indent_twips),
+            "right": "0",
+            "firstLine": "0",
+        },
+    )
+    # Persamaan rata kiri agar tab kanan menempatkan nomor; panduan.md hal. 8
+    # (PSN-06).
+    _add_property(ppr, "jc", {"val": "left"})
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=spec.body_size_half_points,
+        color="000000",
     )
     return style
 
@@ -1118,6 +1175,7 @@ def _style_replacements(spec: ReferenceSpec) -> dict[str, etree._Element]:
         "AbstractKeywords": _style_abstract(spec, "AbstractKeywords"),
         "AbstractBodyEn": _style_abstract_body_en(),
         "AbstractKeywordText": _style_abstract_keyword_text(),
+        "Equation": _style_equation(spec),
     }
 
 

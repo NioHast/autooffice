@@ -56,6 +56,7 @@ REQUIRED_STYLE_IDS = (
     "ForeignTerm",
     "AbstractBody",
     "AbstractKeywords",
+    "Equation",
 )
 
 
