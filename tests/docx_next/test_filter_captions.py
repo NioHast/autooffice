@@ -73,6 +73,11 @@ def _meta_string(value: str) -> dict[str, Any]:
     return {"t": "MetaString", "c": value}
 
 
+def _role_context(*plan: str) -> dict[str, object]:
+    """Bangun konteks filter dengan metadata peran section."""
+    return {"metadata": {"autooffice-roles": _meta_string(",".join(plan))}}
+
+
 def _meta_bool(value: bool) -> dict[str, Any]:
     """Bangun node ``MetaBool``."""
     return {"t": "MetaBool", "c": value}
@@ -380,6 +385,36 @@ def test_captions_true_without_labels_is_rejected() -> None:
 
     assert "table.label" in error.value.message
     assert "figure.label" in error.value.message
+
+
+def test_front_and_back_headings_do_not_increment_chapter() -> None:
+    document = _document(
+        [
+            *(_header(1, f"Front {number}") for number in range(1, 6)),
+            _header(1, "Bab Satu"),
+            _table(_caption("Pertama")),
+            _header(1, "Bab Dua"),
+            _table(_caption("Kedua")),
+            _header(1, "Lampiran"),
+        ],
+        _labels(),
+    )
+
+    result = captions.apply(
+        document,
+        _role_context("front", "front", "front", "front", "front", "body", "body", "back"),
+    )
+
+    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Pertama", "Tabel 2.1 Kedua"]
+
+
+def test_caption_before_first_body_chapter_is_rejected() -> None:
+    document = _document([_header(1, "Lembar Pengesahan"), _table(_caption("Data"))], _labels())
+
+    with pytest.raises(FilterError, match="CAPTION-NUMBER") as error:
+        captions.apply(document, _role_context("front"))
+
+    assert error.value.code == "CAPTION-NUMBER"
 
 
 def test_caption_before_first_chapter_is_rejected() -> None:

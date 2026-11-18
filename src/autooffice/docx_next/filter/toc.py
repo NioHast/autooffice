@@ -4,17 +4,19 @@ Marker ``<!-- daftar-isi -->`` pada ``RawBlock`` HTML diganti paragraf judul
 bergaya ``TOCHeading`` dan satu ``RawBlock`` OpenXML berisi field ``TOC`` tanpa
 cache hasil. Judul wajib berasal dari ``titles.toc`` di ``document.md``; tidak
 ada judul cadangan di kode. Bila marker tidak ada, daftar isi disisipkan
-sebelum ``Header`` pertama. Transformasi bersifat murni dan idempoten: dokumen
-yang sudah memuat field TOC tidak memperoleh judul atau field kedua.
+sebelum H1 berperan ``body`` pertama, sehingga front matter tidak menerima
+daftar isi. Transformasi bersifat murni dan idempoten: dokumen yang sudah
+memuat field TOC tidak memperoleh judul atau field kedua.
 """
 
 import re
 from collections.abc import Mapping
 from typing import Any
 from xml.etree import ElementTree
+from xml.sax.saxutils import escape
 
 from ..errors import FilterError
-from . import meta
+from . import meta, roles
 
 __all__ = ["apply"]
 
@@ -35,25 +37,29 @@ _FIELD_OPENXML = (
     '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
     "</w:p>"
 )
+_TITLE_OPENXML = (
+    '<w:p><w:pPr><w:pStyle w:val="TOCHeading"/></w:pPr><w:r><w:t>{title}</w:t></w:r></w:p>'
+)
 
 
 def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, Any]:
-    """Ganti marker daftar isi atau sisipkan field TOC sebelum Header pertama."""
+    """Ganti marker daftar isi atau sisipkan field TOC sebelum H1 body pertama."""
     blocks = document.get("blocks")
     if not isinstance(blocks, list):
         return document
     metadata = context.get("metadata")
+    plan = roles.role_plan(context)
     markers = _marker_indexes(blocks)
     if not meta.as_bool(meta.get(metadata, "toc"), True):
         return _remove_blocks(document, blocks, markers)
     if _has_toc_field(blocks):
         return _remove_blocks(document, blocks, markers)
-    if not markers and not any(_is_header(block) for block in blocks):
+    if not markers and not any(roles.is_level_one(block) for block in blocks):
         return document
     replacement = (_title_block(_read_title(metadata)), _field_block())
     if markers:
         return _replace_markers(document, blocks, markers, replacement)
-    return _insert_before_header(document, blocks, replacement)
+    return _insert_before_body_header(document, blocks, replacement, plan)
 
 
 def _read_title(metadata: object) -> str:
@@ -69,29 +75,11 @@ def _read_title(metadata: object) -> str:
 
 
 def _title_block(title: str) -> dict[str, Any]:
-    """Bangun paragraf judul dengan Span bergaya ``TOCHeading``."""
+    """Bangun paragraf bergaya ``TOCHeading`` sebagai raw OpenXML."""
     return {
-        "t": "Para",
-        "c": [
-            {
-                "t": "Span",
-                "c": [
-                    ["", [], [["custom-style", "TOCHeading"]]],
-                    _text_inlines(title),
-                ],
-            }
-        ],
+        "t": "RawBlock",
+        "c": ["openxml", _TITLE_OPENXML.format(title=escape(title))],
     }
-
-
-def _text_inlines(text: str) -> list[dict[str, str]]:
-    """Pecah teks menjadi inline ``Str`` dan ``Space`` yang kanonis."""
-    inlines: list[dict[str, str]] = []
-    for position, word in enumerate(text.split()):
-        if position:
-            inlines.append({"t": "Space"})
-        inlines.append({"t": "Str", "c": word})
-    return inlines
 
 
 def _field_block() -> dict[str, Any]:
@@ -108,11 +96,6 @@ def _is_marker(block: object) -> bool:
     """True bila blok adalah ``RawBlock`` HTML berisi marker daftar isi."""
     content = _rawblock_content(block, "html")
     return content is not None and MARKER_PATTERN.fullmatch(content.strip()) is not None
-
-
-def _is_header(block: object) -> bool:
-    """True bila blok adalah ``Header``."""
-    return isinstance(block, dict) and block.get("t") == "Header"
 
 
 def _rawblock_content(block: object, block_format: str) -> str | None:
@@ -159,14 +142,19 @@ def _replace_markers(
     return {**document, "blocks": result}
 
 
-def _insert_before_header(
+def _insert_before_body_header(
     document: dict[str, Any],
     blocks: list[Any],
     replacement: tuple[dict[str, Any], dict[str, Any]],
+    plan: tuple[str, ...],
 ) -> dict[str, Any]:
-    """Sisipkan judul dan field sebelum ``Header`` pertama."""
+    """Sisipkan judul dan field sebelum H1 berperan ``body`` pertama."""
     position = next(
-        (index for index, block in enumerate(blocks) if _is_header(block)),
+        (
+            index
+            for index, _block, role in roles.iter_header_roles(blocks, plan)
+            if role == roles.BODY_ROLE
+        ),
         None,
     )
     if position is None:
