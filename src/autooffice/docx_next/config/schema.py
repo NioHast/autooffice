@@ -116,6 +116,13 @@ def _captions(value: object) -> bool:
     raise _type_error("captions", "boolean atau 'on'/'off'")
 
 
+def _glossary(value: object) -> str | None:
+    """Validasi tipe nama glosarium; keberadaan berkas diperiksa saat build."""
+    if value is None:
+        return None
+    return _text(value, "glossary")
+
+
 def _lists(value: object) -> Mapping[str, bool]:
     """Normalisasi daftar menjadi mapping nama ke boolean."""
     if isinstance(value, Mapping):
@@ -141,10 +148,9 @@ def validate_front_matter(front_matter: Mapping[str, object]) -> DocumentConfig:
             f"kunci front matter tidak dikenal: {unknown[0]}",
         )
     data: dict[str, Any] = {str(key): value for key, value in front_matter.items()}
-    glossary_value = data.get("glossary")
     lists_value = data.get("lists", {})
     return DocumentConfig(
-        glossary=None if glossary_value is None else _text(glossary_value, "glossary"),
+        glossary=_glossary(data.get("glossary")),
         heading_numbering=_choice(
             data.get("heading_numbering", "thesis"),
             "heading_numbering",

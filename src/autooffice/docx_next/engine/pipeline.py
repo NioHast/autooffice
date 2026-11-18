@@ -11,8 +11,10 @@ dilempar sebagai ``MANIFEST-WRITE`` dan menggagalkan build; DOCX yang sudah
 tersimpan tidak dihapus agar hasilnya dapat diperiksa.
 """
 
+import json
 import re
 import subprocess
+import tempfile
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -23,10 +25,12 @@ from ..config.resolve import DEFAULT_FORMAT, resolve_reference
 from ..config.schema import DocumentConfig, validate_front_matter
 from ..document import Document, read_document
 from ..errors import ConfigError, PipelineError
+from ..filter.terms import TERMS_METADATA_KEY, parse_terms
 from ..ports import PackagePort
 from .manifest import build_manifest, write_manifest
 
 __all__ = [
+    "DEFAULT_GLOSSARY",
     "PANDOC_EXECUTABLE",
     "PANDOC_FILTER",
     "PipelineOptions",
@@ -38,6 +42,7 @@ __all__ = [
 
 PANDOC_EXECUTABLE = "pandoc"
 PANDOC_FILTER = "autooffice-pandoc-filter"
+DEFAULT_GLOSSARY = "terms.txt"
 DEFAULT_ROLES: tuple[str, ...] = ("body",)
 _PANDOC_VERSION_LINE = re.compile(r"^pandoc(?:\.exe)?\s+(?P<version>\S+)", re.IGNORECASE)
 
@@ -100,23 +105,23 @@ def build_pandoc_command(
     source: str | Path,
     output: str | Path,
     reference: str | Path,
-    *,
-    captions: bool,
-    pandoc: str = PANDOC_EXECUTABLE,
+    **options: object,
 ) -> tuple[str, ...]:
-    """Susun argv Pandoc dengan reference, flag caption, dan entry point filter."""
-    caption_value = "true" if captions else "false"
-    return (
+    """Susun argv Pandoc dari opsi ``captions``, ``pandoc``, dan ``metadata``."""
+    caption_value = "true" if options.get("captions", True) else "false"
+    pandoc = str(options.get("pandoc", PANDOC_EXECUTABLE))
+    metadata = options.get("metadata")
+    arguments = [
         pandoc,
         str(source),
         "--to=docx",
         f"--reference-doc={reference}",
         f"--metadata=captions={caption_value}",
-        "--filter",
-        PANDOC_FILTER,
-        "-o",
-        str(output),
-    )
+    ]
+    if metadata is not None:
+        arguments.append(f"--metadata-file={metadata}")
+    arguments.extend(("--filter", PANDOC_FILTER, "-o", str(output)))
+    return tuple(arguments)
 
 
 def _format_id(document: Document) -> str:
@@ -190,6 +195,69 @@ def _pandoc_identity(options: PipelineOptions) -> tuple[str, tuple[str, ...]]:
     return detected, ()
 
 
+def _resolve_glossary(source: Path, glossary: str | None) -> Path | None:
+    """Resolve nama glosarium relatif terhadap ``document.md``.
+
+    Nilai eksplisit wajib menunjuk berkas yang ada; nilai bawaan ``terms.txt``
+    boleh tidak ada dan berarti dokumen tidak memakai glosarium.
+    """
+    path = Path(DEFAULT_GLOSSARY if glossary is None else glossary)
+    if not path.is_absolute():
+        path = source.parent / path
+    if path.is_file():
+        return path
+    if glossary is None:
+        return None
+    raise ConfigError("TERMS-GLOSSARY", f"glosarium tidak ditemukan: {path}")
+
+
+def _read_glossary(path: Path | None) -> tuple[str, ...] | None:
+    """Baca glosarium UTF-8 dan parse menjadi daftar istilah tervalidasi."""
+    if path is None:
+        return None
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise ConfigError("TERMS-GLOSSARY", f"glosarium harus UTF-8: {path}") from error
+    except OSError as error:
+        raise ConfigError(
+            "TERMS-GLOSSARY",
+            f"glosarium tidak dapat dibaca: {path}: {error}",
+        ) from error
+    return parse_terms(text)
+
+
+def _write_terms_metadata(terms: tuple[str, ...] | None) -> Path | None:
+    """Tulis metadata istilah sementara untuk Pandoc, atau ``None`` tanpa glosarium."""
+    if terms is None:
+        return None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            suffix=".json",
+            delete=False,
+        ) as handle:
+            json.dump({TERMS_METADATA_KEY: list(terms)}, handle, ensure_ascii=False)
+            path = Path(handle.name)
+    except OSError as error:
+        raise PipelineError(
+            "PIPELINE-METADATA",
+            f"metadata istilah gagal ditulis: {error}",
+        ) from error
+    return path
+
+
+def _discard_metadata(path: Path | None) -> None:
+    """Hapus berkas metadata sementara tanpa menggagalkan build."""
+    if path is None:
+        return
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        return
+
+
 def _elapsed_ms(started: float) -> int:
     """Ubah waktu mulai ``perf_counter`` menjadi milidetik non-negatif."""
     return max(0, round((time.perf_counter() - started) * 1000))
@@ -208,17 +276,23 @@ def build_document(
     reference = _reference_path(document, settings)
     destination = Path(output)
     intermediate = destination.with_name(f"{destination.stem}.pandoc.docx")
-    command = build_pandoc_command(
-        source,
-        intermediate,
-        reference,
-        captions=config.captions,
-        pandoc=settings.pandoc,
-    )
-    warnings = list(settings.warnings)
-    pandoc_started = time.perf_counter()
-    _run_pandoc(command, settings)
-    pandoc_ms = _elapsed_ms(pandoc_started)
+    glossary = _read_glossary(_resolve_glossary(Path(source), config.glossary))
+    metadata = _write_terms_metadata(glossary)
+    try:
+        command = build_pandoc_command(
+            source,
+            intermediate,
+            reference,
+            captions=config.captions,
+            pandoc=settings.pandoc,
+            metadata=metadata,
+        )
+        warnings = list(settings.warnings)
+        pandoc_started = time.perf_counter()
+        _run_pandoc(command, settings)
+        pandoc_ms = _elapsed_ms(pandoc_started)
+    finally:
+        _discard_metadata(metadata)
     package_started = time.perf_counter()
     package.open(intermediate)
     package.apply_sections(settings.roles)
