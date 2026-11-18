@@ -9,9 +9,9 @@ Katalog memuat seluruh isi reference, termasuk style bawaan
 | Ringkasan | Nilai |
 | --- | --- |
 | Sumber | `src/autooffice/docx_next/data/formats/undip-msi/reference.docx` |
-| SHA-256 | `bb2e6ff3655e7243013c673f6b9e96e89a60dfd70039d990fe6f4be81076913a` |
-| Ukuran | 12964 byte (19 part) |
-| Style | 60 |
+| SHA-256 | `24b3df3f5bcec53bea6e8b1be57725c62fdf45d475f9e4dde24b579ce35a44fe` |
+| Ukuran | 13036 byte (19 part) |
+| Style | 62 |
 | Numbering | 2 abstractNum, 2 num, 12 level |
 | Footer | 3 |
 | Tema | major `Aptos Display`, minor `Aptos` |
@@ -84,7 +84,9 @@ setengah poin apa adanya (`w:sz`).
 | DefaultParagraphFont | Default Paragraph Font | character | — | — | — | — | — | — |
 | Definition | Definition | paragraph | Normal | — | — | — | — | — |
 | DefinitionTerm | Definition Term | paragraph | Normal | — | — | ya | — | — |
+| Equation | Equation | paragraph | Normal | Times New Roman | 24 | — | — | 000000 |
 | Figure | Figure | paragraph | Normal | — | — | — | — | — |
+| FigureTable | FigureTable | table | Table | — | — | — | — | — |
 | FirstParagraph | First Paragraph | paragraph | BodyText | — | — | — | — | — |
 | FootnoteBlockText | Footnote Block Text | paragraph | FootnoteText | — | — | — | — | — |
 | FootnoteReference | Footnote Reference | character | BodyTextChar | — | — | — | — | — |
@@ -149,7 +151,9 @@ setengah poin apa adanya (`w:sz`).
 | DefaultParagraphFont | — | — | — | — | — | — | — | — |
 | Definition | — | — | — | — | — | — | — | — |
 | DefinitionTerm | after=0 | — | — | ya | ya | — | — | — |
+| Equation | before=0 after=0 line=360 lineRule=auto | left=1440 right=0 firstLine=0 | left | — | — | — | — | right@7937 |
 | Figure | — | — | — | — | — | — | — | — |
+| FigureTable | — | — | — | — | — | — | — | — |
 | FirstParagraph | — | — | — | — | — | — | — | — |
 | FootnoteBlockText | before=100 after=100 | left=480 right=480 firstLine=0 | — | — | — | — | — | — |
 | FootnoteReference | — | — | — | — | — | — | — | — |

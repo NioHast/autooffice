@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "path": "src/autooffice/docx_next/data/formats/undip-msi/reference.docx",
-    "sha256": "bb2e6ff3655e7243013c673f6b9e96e89a60dfd70039d990fe6f4be81076913a",
-    "bytes": 12964,
+    "sha256": "24b3df3f5bcec53bea6e8b1be57725c62fdf45d475f9e4dde24b579ce35a44fe",
+    "bytes": 13036,
     "partCount": 19
   },
   "theme": {
@@ -893,10 +893,80 @@
       "numPr": null
     },
     {
+      "styleId": "Equation",
+      "name": "Equation",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 1440,
+        "right": 0
+      },
+      "tabs": [
+        {
+          "pos": 7937,
+          "val": "right"
+        }
+      ],
+      "jc": "left",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
       "styleId": "Figure",
       "name": "Figure",
       "type": "paragraph",
       "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "FigureTable",
+      "name": "FigureTable",
+      "type": "table",
+      "basedOn": "Table",
       "font": {
         "ascii": null,
         "hAnsi": null,

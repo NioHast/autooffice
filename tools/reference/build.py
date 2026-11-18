@@ -253,6 +253,9 @@ class ReferenceSpec:
     # Persamaan menjorok dua tabulasi = 2 x 720 twip = 1440 twip;
     # panduan.md hal. 8 (PSN-05).
     equation_indent_twips: int = 1440
+    # Tabel selebar bidang teks 100%; panduan.md hal. 9 (TBL-01) menetapkan
+    # tabel rata tengah terhadap batas kiri dan kanan halaman.
+    table_width_pct: int = 5000
     # Indentasi butir daftar 720 twip; panduan.md tidak menetapkan angka ini,
     # nilai mengikuti kontrak format.
     list_indent_twips: int = 720
@@ -295,6 +298,7 @@ REQUIRED_STYLE_IDS = (
     "TOCHeading",
     "TableofFigures",
     "Table",
+    "FigureTable",
     "Figure",
     "ListParagraph",
     "Hyperlink",
@@ -913,17 +917,9 @@ def _style_table_of_figures(spec: ReferenceSpec) -> etree._Element:
     return style
 
 
-def _style_table() -> etree._Element:
-    """Buat style tabel dengan border penuh dan header tebal."""
+def _add_table_borders(tbl_pr: etree._Element) -> None:
+    """Tambahkan border penuh pada ``w:tblPr``."""
 
-    style = _new_style("Table", style_type="table")
-    _add_style_name(style, "Table")
-    _add_style_child(style, "basedOn", "TableNormal")
-    _add_style_child(style, "uiPriority", "59")
-    _add_bool(style, "qFormat")
-
-    tbl_pr = etree.SubElement(style, _w("tblPr"))
-    _add_property(tbl_pr, "tblInd", {"w": "0", "type": "dxa"})
     borders = etree.SubElement(tbl_pr, _w("tblBorders"))
     # Border tabel tidak diatur panduan.md; nilai mengikuti kontrak format,
     # topik tabel panduan.md hal. 9.
@@ -933,11 +929,22 @@ def _style_table() -> etree._Element:
         border.set(_w("sz"), "4")
         border.set(_w("space"), "0")
         border.set(_w("color"), "8C8C8C")
+
+
+def _add_table_cell_margins(tbl_pr: etree._Element) -> None:
+    """Tambahkan margin sel pada ``w:tblPr``."""
+
     cell_margin = etree.SubElement(tbl_pr, _w("tblCellMar"))
+    # Margin sel tidak diatur panduan.md; nilai mengikuti kontrak format,
+    # topik tabel panduan.md hal. 9.
     for side, width in (("top", "80"), ("left", "120"), ("bottom", "80"), ("right", "120")):
         margin = etree.SubElement(cell_margin, _w(side))
         margin.set(_w("w"), width)
         margin.set(_w("type"), "dxa")
+
+
+def _add_table_first_row(style: etree._Element) -> None:
+    """Tambahkan format baris judul tabel: tebal, rata kiri, spasi satu baris."""
 
     first_row = etree.SubElement(style, _w("tblStylePr"))
     first_row.set(_w("type"), "firstRow")
@@ -958,6 +965,54 @@ def _style_table() -> etree._Element:
     _add_bool(first_rpr, "bCs")
     first_tcpr = etree.SubElement(first_row, _w("tcPr"))
     _add_property(first_tcpr, "vAlign", {"val": "center"})
+
+
+def _style_table() -> etree._Element:
+    """Buat style tabel dengan border penuh dan header tebal."""
+
+    style = _new_style("Table", style_type="table")
+    _add_style_name(style, "Table")
+    _add_style_child(style, "basedOn", "TableNormal")
+    _add_style_child(style, "uiPriority", "59")
+    _add_bool(style, "qFormat")
+
+    tbl_pr = etree.SubElement(style, _w("tblPr"))
+    _add_property(tbl_pr, "tblInd", {"w": "0", "type": "dxa"})
+    _add_table_borders(tbl_pr)
+    _add_table_cell_margins(tbl_pr)
+    _add_table_first_row(style)
+    return style
+
+
+def _style_figure_table(spec: ReferenceSpec) -> etree._Element:
+    """Buat style ``FigureTable``: tabel bergambar selebar bidang teks.
+
+    Pandoc membungkus gambar yang tidak berupa satu paragraf gambar ke dalam
+    tabel dengan ``w:tblStyle`` ``FigureTable`` agar gambar dapat diratakan.
+    Panduan hanya menetapkan tabel rata tengah dan selebar batas kiri-kanan
+    halaman; panduan.md hal. 9 (TBL-01).
+    """
+
+    style = _new_style("FigureTable", style_type="table")
+    _add_style_name(style, "FigureTable")
+    _add_style_child(style, "basedOn", "Table")
+    _add_style_child(style, "uiPriority", "59")
+    _add_bool(style, "qFormat")
+
+    tbl_pr = etree.SubElement(style, _w("tblPr"))
+    # Tabel selebar bidang teks 100%; panduan.md hal. 9 (TBL-01).
+    _add_property(
+        tbl_pr,
+        "tblW",
+        {"w": str(spec.table_width_pct), "type": "pct"},
+    )
+    # Tabel rata tengah terhadap batas kiri dan kanan halaman; panduan.md
+    # hal. 9 (TBL-01).
+    _add_property(tbl_pr, "jc", {"val": "center"})
+    _add_property(tbl_pr, "tblInd", {"w": "0", "type": "dxa"})
+    _add_table_borders(tbl_pr)
+    _add_table_cell_margins(tbl_pr)
+    _add_table_first_row(style)
     return style
 
 
@@ -1166,6 +1221,7 @@ def _style_replacements(spec: ReferenceSpec) -> dict[str, etree._Element]:
         "TOCHeading": _style_toc_heading(spec),
         "TableofFigures": _style_table_of_figures(spec),
         "Table": _style_table(),
+        "FigureTable": _style_figure_table(spec),
         "Figure": _style_figure(),
         "ListParagraph": _style_list_paragraph(spec),
         "Hyperlink": _style_hyperlink(),
