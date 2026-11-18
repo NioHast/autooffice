@@ -6,7 +6,11 @@ from types import SimpleNamespace
 import pytest
 
 from autooffice.docx_next.config.resolve import resolve_reference
-from autooffice.docx_next.config.schema import DocumentConfig, validate_front_matter
+from autooffice.docx_next.config.schema import (
+    CaptionConfig,
+    DocumentConfig,
+    validate_front_matter,
+)
 from autooffice.docx_next.document import Document, read_document
 from autooffice.docx_next.engine import pipeline
 from autooffice.docx_next.errors import ConfigError, PipelineError
@@ -85,7 +89,8 @@ def test_valid_front_matter_is_normalized() -> None:
             "heading_numbering": "arabic",
             "pagination": "footer",
             "tables": "grid",
-            "captions": "off",
+            "captions": {"enabled": False},
+            "titles": {"toc": "DAFTAR ISI"},
             "lists": {"tables": True, "figures": False},
             "toc": True,
         }
@@ -95,9 +100,134 @@ def test_valid_front_matter_is_normalized() -> None:
     assert config.heading_numbering == "arabic"
     assert config.pagination == "footer"
     assert config.tables == "grid"
-    assert config.captions is False
+    assert config.captions.enabled is False
     assert config.lists == {"tables": True, "figures": False}
     assert config.toc is True
+
+
+def test_caption_config_is_normalized_from_front_matter() -> None:
+    config = validate_front_matter(
+        {
+            "captions": {
+                "table": {"label": " Tabel "},
+                "figure": {"label": "Gambar"},
+                "separator": ": ",
+            },
+            "titles": {"toc": "DAFTAR ISI"},
+        }
+    )
+
+    assert config.captions == CaptionConfig(
+        enabled=True,
+        table_label="Tabel",
+        figure_label="Gambar",
+        separator=": ",
+    )
+
+
+def test_missing_caption_label_is_rejected_with_key_list() -> None:
+    with pytest.raises(ConfigError, match="CAPTION-CONFIG") as error:
+        validate_front_matter(
+            {
+                "captions": {"table": {"label": "Tabel"}},
+                "titles": {"toc": "DAFTAR ISI"},
+            }
+        )
+
+    assert "figure.label" in error.value.message
+    assert "table.label" not in error.value.message
+
+
+def test_disabled_captions_do_not_require_labels() -> None:
+    config = validate_front_matter(
+        {
+            "captions": {"enabled": False},
+            "titles": {"toc": "DAFTAR ISI"},
+        }
+    )
+
+    assert config.captions.enabled is False
+    assert config.captions.table_label is None
+    assert config.captions.figure_label is None
+
+
+def test_captions_true_requires_labels() -> None:
+    with pytest.raises(ConfigError, match="CAPTION-CONFIG") as error:
+        validate_front_matter({"captions": True, "titles": {"toc": "DAFTAR ISI"}})
+
+    assert "table.label" in error.value.message
+    assert "figure.label" in error.value.message
+
+
+def test_unknown_caption_key_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-UNKNOWN-KEY"):
+        validate_front_matter(
+            {
+                "captions": {
+                    "table": {"label": "Tabel"},
+                    "figure": {"label": "Gambar"},
+                    "prefix": "x",
+                },
+                "titles": {"toc": "DAFTAR ISI"},
+            }
+        )
+
+
+def test_non_map_caption_value_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-TYPE"):
+        validate_front_matter({"captions": "on", "titles": {"toc": "DAFTAR ISI"}})
+
+
+def test_non_boolean_caption_enabled_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-TYPE"):
+        validate_front_matter(
+            {
+                "captions": {"enabled": "true"},
+                "titles": {"toc": "DAFTAR ISI"},
+            }
+        )
+
+
+def test_missing_toc_title_is_rejected_when_toc_active() -> None:
+    with pytest.raises(ConfigError, match="TOC-TITLE"):
+        validate_front_matter({"captions": {"enabled": False}})
+
+
+def test_toc_disabled_does_not_require_toc_title() -> None:
+    config = validate_front_matter({"captions": {"enabled": False}, "toc": False})
+
+    assert config.toc is False
+    assert config.titles.toc is None
+
+
+def test_unknown_title_key_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-UNKNOWN-KEY"):
+        validate_front_matter(
+            {
+                "captions": {"enabled": False},
+                "titles": {"toc": "DAFTAR ISI", "daftar-isi": "x"},
+            }
+        )
+
+
+def test_non_text_title_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-TYPE"):
+        validate_front_matter(
+            {
+                "captions": {"enabled": False},
+                "titles": {"toc": True},
+            }
+        )
+
+
+def test_empty_title_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-TYPE"):
+        validate_front_matter(
+            {
+                "captions": {"enabled": False},
+                "titles": {"toc": "  "},
+            }
+        )
 
 
 def test_read_document_separates_front_matter(tmp_path: Path) -> None:
@@ -160,7 +290,7 @@ def test_pipeline_calls_stages_in_fixed_order(
     assert result.intermediate.name == "Tugas.pandoc.docx"
     assert result.command[0] == "pandoc"
     assert result.command[result.command.index("--filter") + 1] == "autooffice-pandoc-filter"
-    assert "--metadata=captions=true" in result.command
+    assert not any(item.startswith("--metadata=captions=") for item in result.command)
     assert result.manifest == tmp_path / "build.json"
     assert result.manifest.is_file()
 
@@ -179,7 +309,7 @@ def test_pipeline_stops_before_package_on_pandoc_failure(
 
     def fake_validate(front_matter: object) -> DocumentConfig:
         events.append("validate")
-        return DocumentConfig(captions=False)
+        return DocumentConfig(captions=CaptionConfig(enabled=False))
 
     monkeypatch.setattr(pipeline, "read_document", fake_read)
     monkeypatch.setattr(pipeline, "validate_front_matter", fake_validate)
@@ -193,7 +323,7 @@ def test_pipeline_stops_before_package_on_pandoc_failure(
         )
 
     assert events == ["read", "validate", "pandoc"]
-    assert "--metadata=captions=false" in runner.command
+    assert not any(item.startswith("--metadata=captions=") for item in runner.command)
 
 
 def test_pipeline_validates_before_running_pandoc(

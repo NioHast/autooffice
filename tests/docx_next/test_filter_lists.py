@@ -2,6 +2,9 @@
 
 from typing import Any
 
+import pytest
+
+from autooffice.docx_next.errors import FilterError
 from autooffice.docx_next.filter import lists
 
 
@@ -79,6 +82,23 @@ def _document(*blocks: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _title_metadata() -> dict[str, Any]:
+    """Bangun metadata judul daftar yang wajib ada saat marker aktif."""
+    return {
+        "titles": {
+            "tables": "DAFTAR TABEL",
+            "figures": "DAFTAR GAMBAR",
+            "equations": "DAFTAR PERSAMAAN",
+            "appendices": "DAFTAR LAMPIRAN",
+        }
+    }
+
+
+def _context() -> dict[str, Any]:
+    """Bangun konteks filter dengan metadata judul."""
+    return {"metadata": _title_metadata()}
+
+
 def _raw_texts(value: object) -> list[str]:
     """Kumpulkan seluruh isi blok dan inline OOXML mentah."""
     if isinstance(value, dict):
@@ -132,7 +152,7 @@ def test_two_tables_and_two_figures_get_one_tc_each() -> None:
         _figure("Gambar 2.2 Alur"),
     )
 
-    result = lists.apply(document, {})
+    result = lists.apply(document, _context())
 
     assert _count(result, 'TC "Tabel 2.1 Data"') == 1
     assert _count(result, 'TC "Tabel 2.2 Hasil"') == 1
@@ -157,7 +177,7 @@ def test_canonical_order_ignores_marker_order() -> None:
         _header(1, "Lampiran 1 Data"),
     )
 
-    result = lists.apply(document, {})
+    result = lists.apply(document, _context())
 
     assert _titles(result) == [
         "DAFTAR TABEL",
@@ -176,11 +196,21 @@ def test_missing_marker_inserts_nothing() -> None:
         _header(1, "Lampiran 1 Data"),
     )
 
-    result = lists.apply(document, {})
+    result = lists.apply(document, _context())
 
     assert result == document
     assert _count(result, "TC ") == 0
     assert _count(result, "TOC ") == 0
+
+
+def test_missing_title_is_rejected_when_marker_is_present() -> None:
+    document = _document(_marker("daftar-tabel"), _table("Tabel 1.1 Data"))
+
+    with pytest.raises(FilterError, match="LIST-TITLE") as error:
+        lists.apply(document, {})
+
+    assert error.value.code == "LIST-TITLE"
+    assert "titles.tables" in error.value.message
 
 
 def test_second_apply_is_idempotent() -> None:
@@ -193,7 +223,7 @@ def test_second_apply_is_idempotent() -> None:
         _header(1, "Lampiran 1 Data"),
     )
 
-    first = lists.apply(document, {})
+    first = lists.apply(document, _context())
     second = lists.apply(first, {})
 
     assert second == first
@@ -205,7 +235,7 @@ def test_tc_is_written_once_per_caption_on_repeat() -> None:
         _table("Tabel 1.1 Data"),
     )
 
-    first = lists.apply(document, {})
+    first = lists.apply(document, _context())
     second = lists.apply(first, {})
 
     assert _count(second, 'TC "Tabel 1.1 Data"') == 1
@@ -230,7 +260,7 @@ def test_caption_with_existing_tc_is_not_duplicated() -> None:
     )
     document = _document(_marker("daftar-tabel"), table)
 
-    result = lists.apply(document, {})
+    result = lists.apply(document, _context())
 
     assert _count(result, "TC ") == 1
     assert _count(result, 'TC "Lama"') == 1
@@ -243,7 +273,7 @@ def test_equation_uses_literal_number_for_tc() -> None:
         _equation("x = y", "(2.1)"),
     )
 
-    result = lists.apply(document, {})
+    result = lists.apply(document, _context())
 
     assert _count(result, 'TC "(2.1)" \\f "Persamaan" \\l 1') == 1
     assert _titles(result) == ["DAFTAR PERSAMAAN"]
@@ -255,7 +285,7 @@ def test_appendix_heading_gets_tc_and_list() -> None:
         _header(1, "Lampiran 1 Data"),
     )
 
-    result = lists.apply(document, {})
+    result = lists.apply(document, _context())
 
     assert _count(result, 'TC "Lampiran 1 Data" \\f "Lampiran" \\l 1') == 1
     assert _titles(result) == ["DAFTAR LAMPIRAN"]
@@ -270,7 +300,7 @@ def test_toc_fields_use_f_switch_not_c_switch() -> None:
         _marker("daftar-lampiran"),
     )
 
-    result = lists.apply(document, {})
+    result = lists.apply(document, _context())
 
     toc_fields = _instructions(result, "TOC ")
     assert len(toc_fields) == 4
@@ -285,7 +315,7 @@ def test_marker_is_case_insensitive_and_trimmed() -> None:
         _table("Tabel 1.1 Data"),
     )
 
-    result = lists.apply(document, {})
+    result = lists.apply(document, _context())
 
     assert _titles(result) == ["DAFTAR TABEL"]
 
@@ -296,7 +326,7 @@ def test_unknown_marker_is_ignored() -> None:
         _table("Tabel 1.1 Data"),
     )
 
-    result = lists.apply(document, {})
+    result = lists.apply(document, _context())
 
     assert result == document
     assert _count(result, "TC ") == 0

@@ -6,11 +6,12 @@ lalu menulis prefix ``label separator bab.urut`` pada caption ``Table`` dan
 tabel dilewati agar logo atau tanda tangan tidak menerima nomor, dan isi
 ``Code``, ``CodeBlock``, serta ``Math`` tidak pernah diubah.
 
-Label dan separator dibaca dari metadata ``captions``. Nilai boolean memakai
-label bawaan, sedangkan map mendukung ``captions.table.label``,
-``captions.figure.label``, dan ``captions.separator``. Caption sumber wajib
-judul saja: label dan nomor yang sudah tertulis di ``document.md`` ditolak
-dengan ``CAPTION-TEXT-PREFIX``.
+Label caption wajib berasal dari metadata ``captions`` di ``document.md``:
+``captions.table.label`` dan ``captions.figure.label`` tidak memiliki nilai
+cadangan di kode. ``captions.enabled: false`` atau ``captions: false``
+mematikan caption otomatis. ``separator`` opsional dan default satu spasi.
+Caption sumber wajib judul saja: label dan nomor yang sudah tertulis di
+``document.md`` ditolak dengan ``CAPTION-TEXT-PREFIX``.
 """
 
 import copy
@@ -24,13 +25,13 @@ from . import meta
 
 __all__ = ["apply"]
 
-_DEFAULT_LABELS: Mapping[str, str] = {"table": "Tabel", "figure": "Gambar"}
-_DEFAULT_SEPARATOR = " "
 _ENGLISH_LABELS: tuple[str, ...] = ("Table", "Figure")
-_CONFIG_KEYS = frozenset({"table", "figure", "separator"})
+_CONFIG_KEYS = frozenset({"enabled", "table", "figure", "separator"})
 _LABEL_KEYS = frozenset({"label"})
+_KINDS: tuple[str, ...] = ("table", "figure")
 _PLAIN_BLOCKS = frozenset({"Para", "Plain"})
 _LITERAL_NODES = frozenset({"Code", "CodeBlock", "Math", "RawBlock", "RawInline"})
+_SEPARATOR = " "
 
 
 @dataclass(frozen=True)
@@ -50,53 +51,105 @@ class _State:
     counts: dict[str, int] = field(default_factory=dict)
 
 
-def _default_config(enabled: bool) -> _CaptionConfig:
-    """Bangun konfigurasi caption dengan label bawaan."""
-    return _CaptionConfig(enabled, dict(_DEFAULT_LABELS), _DEFAULT_SEPARATOR)
-
-
 def _is_map_node(value: object) -> bool:
     """True bila nilai metadata berupa map, bukan node teks lain."""
     return isinstance(value, Mapping) and value.get("t") in {None, "MetaMap"}
 
 
-def _label_config(value: object, kind: str) -> str:
-    """Baca satu label caption dari metadata dan tolak bentuk tak dikenal."""
+def _label_config(value: object, kind: str) -> str | None:
+    """Baca satu label caption dari metadata; nilai kosong berarti belum diisi."""
     if value is None:
-        return _DEFAULT_LABELS[kind]
+        return None
     if _is_map_node(value):
         items = meta.as_map(value)
         unknown = sorted(set(items) - _LABEL_KEYS)
         if unknown:
             raise FilterError(
-                "CAPTION-CONFIG",
+                "CONFIG-UNKNOWN-KEY",
                 f"kunci label caption '{kind}' tidak dikenal: {unknown[0]}",
             )
         value = items.get("label")
         if value is None:
-            raise FilterError("CAPTION-CONFIG", f"label caption '{kind}' tidak dikenal")
-    label = meta.as_text(value)
-    if not label:
-        raise FilterError("CAPTION-CONFIG", f"label caption '{kind}' kosong")
-    return label
+            return None
+    if isinstance(value, Mapping):
+        if value.get("t") not in {"MetaString", "MetaInlines", "MetaBlocks"}:
+            raise FilterError("CONFIG-TYPE", f"'captions.{kind}.label' harus teks")
+        label = meta.as_text(value).strip()
+    elif isinstance(value, str):
+        label = value.strip()
+    else:
+        raise FilterError("CONFIG-TYPE", f"'captions.{kind}.label' harus teks")
+    return label or None
+
+
+def _enabled_config(value: object) -> bool:
+    """Baca ``captions.enabled`` dan tolak nilai selain boolean."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, Mapping) and value.get("t") == "MetaBool":
+        content = value.get("c")
+        if isinstance(content, bool):
+            return content
+    raise FilterError("CONFIG-TYPE", "'captions.enabled' harus boolean")
+
+
+def _separator_config(values: Mapping[str, object]) -> str:
+    """Baca separator eksplisit atau pakai satu spasi bila kunci tidak ada."""
+    if "separator" not in values:
+        return _SEPARATOR
+    value = values["separator"]
+    if isinstance(value, str):
+        return value or _SEPARATOR
+    if isinstance(value, Mapping) and value.get("t") in {"MetaString", "MetaInlines", "MetaBlocks"}:
+        return meta.as_text(value) or _SEPARATOR
+    raise FilterError("CONFIG-TYPE", "'captions.separator' harus teks")
+
+
+def _caption_config(
+    enabled: bool,
+    labels: Mapping[str, str | None],
+    separator: str,
+) -> _CaptionConfig:
+    """Bangun konfigurasi caption; label wajib saat caption aktif."""
+    missing = [f"{kind}.label" for kind in _KINDS if labels.get(kind) is None]
+    if enabled and missing:
+        raise FilterError(
+            "CAPTION-CONFIG",
+            f"label caption wajib diisi: {', '.join(missing)}",
+        )
+    resolved: dict[str, str] = {}
+    for kind in _KINDS:
+        label = labels.get(kind)
+        if label is not None:
+            resolved[kind] = label
+    return _CaptionConfig(enabled, resolved, separator)
 
 
 def _config_from_map(values: Mapping[str, object]) -> _CaptionConfig:
     """Bangun konfigurasi dari ``MetaMap`` caption."""
     unknown = sorted(set(values) - _CONFIG_KEYS)
     if unknown:
-        raise FilterError("CAPTION-CONFIG", f"kunci caption tidak dikenal: {unknown[0]}")
-    labels = {
-        "table": _label_config(values.get("table"), "table"),
-        "figure": _label_config(values.get("figure"), "figure"),
-    }
-    separator = meta.as_text(values.get("separator"))
-    if not separator:
-        separator = _DEFAULT_SEPARATOR
-    return _CaptionConfig(True, labels, separator)
+        raise FilterError("CONFIG-UNKNOWN-KEY", f"kunci caption tidak dikenal: {unknown[0]}")
+    enabled = _enabled_config(values.get("enabled", True))
+    separator = _separator_config(values)
+    labels = {kind: _label_config(values.get(kind), kind) for kind in _KINDS}
+    return _caption_config(enabled, labels, separator)
 
 
-def _caption_config(document: Mapping[str, Any], context: Mapping[str, object]) -> _CaptionConfig:
+def _boolean_config(enabled: bool) -> _CaptionConfig:
+    """Terjemahkan bentuk lama ``captions: true/false``."""
+    if not enabled:
+        return _CaptionConfig(False, {}, _SEPARATOR)
+    raise FilterError(
+        "CAPTION-CONFIG",
+        "label caption wajib diisi: table.label, figure.label",
+    )
+
+
+def _caption_config_from_metadata(
+    document: Mapping[str, Any],
+    context: Mapping[str, object],
+) -> _CaptionConfig:
     """Baca metadata ``captions`` dari konteks atau dokumen."""
     supplied = context.get("metadata")
     metadata = (
@@ -106,19 +159,16 @@ def _caption_config(document: Mapping[str, Any], context: Mapping[str, object]) 
     )
     raw = meta.get(metadata, "captions")
     if raw is None:
-        return _default_config(True)
+        return _boolean_config(True)
     if isinstance(raw, bool):
-        return _default_config(raw)
+        return _boolean_config(raw)
     if not isinstance(raw, Mapping):
-        raise FilterError("CAPTION-CONFIG", "captions harus boolean atau MetaMap")
+        raise FilterError("CONFIG-TYPE", "captions harus boolean atau mapping")
     tag = raw.get("t")
     if tag == "MetaBool":
-        value = raw.get("c")
-        if not isinstance(value, bool):
-            raise FilterError("CAPTION-CONFIG", "nilai captions bukan boolean")
-        return _default_config(value)
+        return _boolean_config(_enabled_config(raw))
     if tag not in {None, "MetaMap"}:
-        raise FilterError("CAPTION-CONFIG", f"node captions tidak dikenal: {tag}")
+        raise FilterError("CONFIG-TYPE", f"node captions tidak dikenal: {tag}")
     return _config_from_map(meta.as_map(raw))
 
 
@@ -130,7 +180,7 @@ def _next_number(state: _State, kind: str) -> int:
 
 def _source_prefix_pattern(config: _CaptionConfig) -> re.Pattern[str]:
     """Bangun pola label dan nomor yang tidak boleh muncul di caption sumber."""
-    labels = {*config.labels.values(), *_DEFAULT_LABELS.values(), *_ENGLISH_LABELS}
+    labels = {*config.labels.values(), *_ENGLISH_LABELS}
     ordered = sorted(labels, key=lambda value: (-len(value), value.casefold()))
     alternation = "|".join(re.escape(label) for label in ordered)
     return re.compile(
@@ -292,13 +342,24 @@ def _visit(value: object, state: _State, config: _CaptionConfig, in_table: bool)
         _visit(child, state, config, in_table)
 
 
+def _has_caption_node(value: object) -> bool:
+    """True bila AST memuat setidaknya satu blok ``Table`` atau ``Figure``."""
+    if isinstance(value, list):
+        return any(_has_caption_node(item) for item in value)
+    if not isinstance(value, Mapping):
+        return False
+    if value.get("t") in {"Table", "Figure"}:
+        return True
+    return any(_has_caption_node(child) for child in value.values())
+
+
 def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, Any]:
     """Terapkan prefix caption pada seluruh tabel dan gambar dokumen."""
-    config = _caption_config(document, context)
-    if not config.enabled:
-        return document
     blocks = document.get("blocks")
-    if not isinstance(blocks, list):
+    if not isinstance(blocks, list) or not _has_caption_node(blocks):
+        return document
+    config = _caption_config_from_metadata(document, context)
+    if not config.enabled:
         return document
     result = copy.deepcopy(document)
     _visit(result["blocks"], _State(), config, False)

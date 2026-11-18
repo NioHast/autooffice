@@ -2,9 +2,10 @@ r"""Transformasi daftar tabel, gambar, persamaan, dan lampiran.
 
 Filter mengganti marker daftar dengan judul dan field ``TOC \f``, lalu menulis
 field ``TC`` tersembunyi pada caption tabel/gambar, paragraf persamaan, dan
-heading lampiran. Nomor caption ditulis literal oleh filter caption, bukan field
-``SEQ``, sehingga daftar memakai ``TC`` dan ``TOC \f``; ``TOC \c`` tidak dapat
-menemukan caption tanpa field ``SEQ``.
+heading lampiran. Judul daftar wajib berasal dari ``titles`` di ``document.md``;
+tidak ada judul cadangan di kode. Nomor caption ditulis literal oleh filter
+caption, bukan field ``SEQ``, sehingga daftar memakai ``TC`` dan ``TOC \f``;
+``TOC \c`` tidak dapat menemukan caption tanpa field ``SEQ``.
 
 Satu caption menghasilkan tepat satu field ``TC``. Caption yang sudah memuat
 field ``TC`` tidak menerima field kedua, sehingga filter aman dijalankan ulang.
@@ -17,12 +18,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from autooffice.docx_next.errors import FilterError
+from autooffice.docx_next.filter import meta
 
 __all__ = ["CATEGORIES", "ListSpec", "apply", "category_spec"]
 
 _MARKER_PATTERN = re.compile(r"<!--\s*(?P<name>[A-Za-z0-9_-]+)\s*-->")
 _APPENDIX_PATTERN = re.compile(r"^Lampiran\s+\d+\b", re.IGNORECASE)
 _STYLE = "TableofFigures"
+_TITLES_KEY = "titles"
 _TEXT_BLOCKS = frozenset({"Plain", "Para"})
 _INLINE_WRAPPERS = frozenset(
     {
@@ -40,26 +43,19 @@ _INLINE_SECOND = frozenset({"Cite", "Image", "Link", "Quoted", "Span"})
 
 @dataclass(frozen=True)
 class ListSpec:
-    """Satu kategori daftar dengan marker, identifier TC, dan judul tetap."""
+    """Satu kategori daftar dengan marker dan identifier TC."""
 
     key: str
     marker: str
     identifier: str
-    title: str
     block_tags: tuple[str, ...]
 
 
 CATEGORIES: tuple[ListSpec, ...] = (
-    ListSpec("tables", "daftar-tabel", "Tabel", "DAFTAR TABEL", ("Table",)),
-    ListSpec("figures", "daftar-gambar", "Gambar", "DAFTAR GAMBAR", ("Figure",)),
-    ListSpec(
-        "equations",
-        "daftar-persamaan",
-        "Persamaan",
-        "DAFTAR PERSAMAAN",
-        ("Para", "Plain"),
-    ),
-    ListSpec("appendices", "daftar-lampiran", "Lampiran", "DAFTAR LAMPIRAN", ("Header",)),
+    ListSpec("tables", "daftar-tabel", "Tabel", ("Table",)),
+    ListSpec("figures", "daftar-gambar", "Gambar", ("Figure",)),
+    ListSpec("equations", "daftar-persamaan", "Persamaan", ("Para", "Plain")),
+    ListSpec("appendices", "daftar-lampiran", "Lampiran", ("Header",)),
 )
 
 _SPEC_BY_MARKER = {spec.marker: spec for spec in CATEGORIES}
@@ -76,22 +72,42 @@ def category_spec(name: str) -> ListSpec:
 
 def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, Any]:
     """Tambahkan daftar dan field ``TC`` hanya untuk marker yang hadir."""
-    del context
     blocks = document.get("blocks")
     if not isinstance(blocks, list) or not blocks:
         return document
     markers = _marker_positions(blocks)
     if not markers:
         return document
+    requested = tuple(spec for spec in CATEGORIES if spec.key in markers)
+    titles = _read_titles(context, requested)
     result: dict[str, Any] = deepcopy(document)
     working = result.get("blocks")
     if not isinstance(working, list):
         return document
-    requested = tuple(spec for spec in CATEGORIES if spec.key in markers)
     for spec in requested:
         _add_category_fields(working, spec)
-    result["blocks"] = _render_lists(working, markers, requested)
+    rendered = _render_lists(working, markers, requested, titles)
+    result["blocks"] = rendered
     return result
+
+
+def _read_titles(
+    context: Mapping[str, object],
+    requested: tuple[ListSpec, ...],
+) -> Mapping[str, str]:
+    """Baca ``titles`` dan pastikan setiap daftar yang diminta punya judul."""
+    metadata = context.get("metadata")
+    raw = meta.as_map(meta.get(metadata, _TITLES_KEY))
+    titles: dict[str, str] = {}
+    for spec in requested:
+        title = meta.as_text(raw.get(spec.key)).strip()
+        if not title:
+            raise FilterError(
+                "LIST-TITLE",
+                f"judul daftar '{spec.key}' wajib diisi di 'titles.{spec.key}'",
+            )
+        titles[spec.key] = title
+    return titles
 
 
 def _marker_positions(blocks: list[Any]) -> dict[str, list[int]]:
@@ -234,12 +250,13 @@ def _render_lists(
     blocks: list[Any],
     markers: Mapping[str, list[int]],
     requested: tuple[ListSpec, ...],
+    titles: Mapping[str, str],
 ) -> list[Any]:
     """Ganti marker dengan daftar pada anchor yang menjaga urutan kanonik."""
     anchors = _canonical_anchors(markers, requested)
     groups: dict[int, list[Any]] = {}
     for spec in requested:
-        groups.setdefault(anchors[spec.key], []).append(_list_block(spec))
+        groups.setdefault(anchors[spec.key], []).append(_list_block(spec, titles[spec.key]))
     marker_indexes = {index for positions in markers.values() for index in positions}
     rendered: list[Any] = []
     for index, block in enumerate(blocks):
@@ -263,13 +280,13 @@ def _canonical_anchors(
     return anchors
 
 
-def _list_block(spec: ListSpec) -> dict[str, Any]:
+def _list_block(spec: ListSpec, title: str) -> dict[str, Any]:
     r"""Bangun blok OOXML berisi judul daftar dan field ``TOC \f``."""
-    title = _xml_text(spec.title)
+    escaped_title = _xml_text(title)
     instruction = _xml_text(f'TOC \\f "{spec.identifier}" \\h')
     xml = (
         f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/></w:pPr>'
-        f"<w:r><w:t>{title}</w:t></w:r></w:p>"
+        f"<w:r><w:t>{escaped_title}</w:t></w:r></w:p>"
         f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/></w:pPr>'
         f"{_field_xml(instruction, hidden=False)}</w:p>"
     )

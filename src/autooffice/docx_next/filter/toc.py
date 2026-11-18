@@ -2,9 +2,10 @@
 
 Marker ``<!-- daftar-isi -->`` pada ``RawBlock`` HTML diganti paragraf judul
 bergaya ``TOCHeading`` dan satu ``RawBlock`` OpenXML berisi field ``TOC`` tanpa
-cache hasil. Bila marker tidak ada, daftar isi disisipkan sebelum ``Header``
-pertama. Transformasi bersifat murni dan idempoten: dokumen yang sudah memuat
-field TOC tidak memperoleh judul atau field kedua.
+cache hasil. Judul wajib berasal dari ``titles.toc`` di ``document.md``; tidak
+ada judul cadangan di kode. Bila marker tidak ada, daftar isi disisipkan
+sebelum ``Header`` pertama. Transformasi bersifat murni dan idempoten: dokumen
+yang sudah memuat field TOC tidak memperoleh judul atau field kedua.
 """
 
 import re
@@ -18,8 +19,8 @@ from . import meta
 __all__ = ["apply"]
 
 MARKER_PATTERN = re.compile(r"^<!--[ \t]*daftar-isi[ \t]*-->$", re.IGNORECASE)
-DEFAULT_TITLE = "DAFTAR ISI"
-TITLE_KEY = "toc-title"
+TITLES_KEY = "titles"
+TITLE_KEY = "toc"
 FIELD_INSTRUCTION = r'TOC \o "1-3" \h \z \u'
 TOC_SWITCHES = frozenset({r"\c", r"\f"})
 W_NAMESPACE = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -47,6 +48,8 @@ def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, 
         return _remove_blocks(document, blocks, markers)
     if _has_toc_field(blocks):
         return _remove_blocks(document, blocks, markers)
+    if not markers and not any(_is_header(block) for block in blocks):
+        return document
     replacement = (_title_block(_read_title(metadata)), _field_block())
     if markers:
         return _replace_markers(document, blocks, markers, replacement)
@@ -54,13 +57,14 @@ def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, 
 
 
 def _read_title(metadata: object) -> str:
-    """Baca ``toc-title`` dari metadata; nilai kosong ditolak."""
-    value = meta.get(metadata, TITLE_KEY)
+    """Baca ``titles.toc`` dari metadata; judul wajib ada dan tidak kosong."""
+    titles = meta.as_map(meta.get(metadata, TITLES_KEY))
+    value = titles.get(TITLE_KEY)
     if value is None:
-        return DEFAULT_TITLE
+        raise FilterError("TOC-TITLE", "judul daftar isi wajib diisi di 'titles.toc'")
     title = meta.as_text(value).strip()
     if not title:
-        raise FilterError("TOC-TITLE", f"'{TITLE_KEY}' harus teks tidak kosong")
+        raise FilterError("TOC-TITLE", "'titles.toc' harus teks tidak kosong")
     return title
 
 

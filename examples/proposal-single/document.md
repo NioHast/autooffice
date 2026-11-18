@@ -6,6 +6,19 @@ lang: "id-ID"
 report_name: "Tugas"
 structure: proposal
 format: undip-msi
+captions:
+  enabled: true
+  table:
+    label: "Tabel"
+  figure:
+    label: "Gambar"
+  separator: " "
+titles:
+  toc: "DAFTAR ISI"
+  tables: "DAFTAR TABEL"
+  figures: "DAFTAR GAMBAR"
+  equations: "DAFTAR PERSAMAAN"
+  appendices: "DAFTAR LAMPIRAN"
 bibliography: references.bib
 ---
 

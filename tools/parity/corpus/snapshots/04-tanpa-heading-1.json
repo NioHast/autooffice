@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "document": "docs/04-tanpa-heading-1.md",
-  "source_sha256": "9c371724b48d2cdc2be09155f983ebe8cde8fb56d61812ccb2c0458ee5c29026",
+  "source_sha256": "dd8161913c028c356686d56c675ea5b59ba4cf52cf5a5330be5e5fa6296ca810",
   "build": {
     "status": "error",
     "exit_code": 1,

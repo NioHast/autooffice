@@ -27,6 +27,16 @@ def _meta_bool(value: bool) -> dict[str, Any]:
     return {"t": "MetaBool", "c": value}
 
 
+def _meta_map(values: dict[str, Any]) -> dict[str, Any]:
+    """Bangun nilai metadata ``MetaMap``."""
+    return {"t": "MetaMap", "c": values}
+
+
+def _titles(title: str = "DAFTAR ISI") -> dict[str, Any]:
+    """Bangun metadata ``titles.toc`` yang wajib ada."""
+    return {"titles": _meta_map({"toc": _meta_text(title)})}
+
+
 def _marker() -> dict[str, Any]:
     """Bangun ``RawBlock`` HTML berisi marker daftar isi."""
     return {"t": "RawBlock", "c": ["html", "<!-- daftar-isi -->"]}
@@ -53,8 +63,10 @@ def _apply(
 ) -> list[Any]:
     """Jalankan filter pada blok dan kembalikan blok hasil."""
     document = {"blocks": blocks}
-    context = {"metadata": {} if metadata is None else metadata}
-    result = toc.apply(document, context)["blocks"]
+    merged = _titles()
+    if metadata is not None:
+        merged.update(metadata)
+    result = toc.apply(document, {"metadata": merged})["blocks"]
     assert isinstance(result, list)
     return result
 
@@ -120,9 +132,14 @@ def _marker_case() -> object:
 
 
 def _title_case() -> object:
-    """Judul daftar isi berasal dari metadata ``toc-title``."""
-    result = _apply([_marker()], {"toc-title": _meta_text("DAFTAR SINGKAT")})
+    """Judul daftar isi berasal dari metadata ``titles.toc``."""
+    result = _apply([_marker()], _titles("DAFTAR SINGKAT"))
     return _title_text(result[0])
+
+
+def _missing_title_case() -> object:
+    """Marker tanpa ``titles.toc`` harus ditolak."""
+    return toc.apply({"blocks": [_marker()]}, {"metadata": {}})
 
 
 def _duplicate_marker_case() -> object:
@@ -178,7 +195,7 @@ def _marker_respected() -> object:
     """Judul dan field berada pada posisi marker, blok lain tidak berubah."""
     result = _apply([_paragraph("Awal"), _marker(), _paragraph("Akhir")])
     return (
-        _title_text(result[1]) == toc.DEFAULT_TITLE
+        _title_text(result[1]) == "DAFTAR ISI"
         and len(_toc_fields(result)) == 1
         and result[0] == _paragraph("Awal")
         and result[-1] == _paragraph("Akhir")
@@ -221,6 +238,7 @@ CONTRACT = Contract(
             _disabled_case,
             ([_paragraph("Awal"), _paragraph("Akhir")], 0, 0),
         ),
+        Case("missing_toc_title_is_rejected", _missing_title_case, FilterError, "TOC-TITLE"),
         Case("malformed_toc_field_is_rejected", _malformed_case, FilterError, "TOC-FIELD"),
     ),
 )

@@ -70,6 +70,20 @@ def _marker(spec: lists.ListSpec) -> dict[str, Any]:
     return {"t": "RawBlock", "c": ["html", f"<!-- {spec.marker} -->"]}
 
 
+def _title_metadata() -> dict[str, Any]:
+    """Bangun konteks metadata judul daftar yang wajib ada."""
+    return {
+        "metadata": {
+            "titles": {
+                "tables": "DAFTAR TABEL",
+                "figures": "DAFTAR GAMBAR",
+                "equations": "DAFTAR PERSAMAAN",
+                "appendices": "DAFTAR LAMPIRAN",
+            }
+        }
+    }
+
+
 def _document(*blocks: dict[str, Any]) -> dict[str, Any]:
     """Bangun dokumen Pandoc minimal."""
     return {"pandoc-api-version": [1, 23, 1, 2], "meta": {}, "blocks": list(blocks)}
@@ -113,7 +127,7 @@ def _count(document: dict[str, Any], needle: str) -> int:
 
 def _apply(*blocks: dict[str, Any]) -> dict[str, Any]:
     """Jalankan filter daftar pada dokumen kecil."""
-    return lists.apply(_document(*blocks), {})
+    return lists.apply(_document(*blocks), _title_metadata())
 
 
 def _tables_before_figures() -> bool:
@@ -191,6 +205,12 @@ def _missing_marker_is_ignored() -> bool:
     return lists.apply(document, {}) == document
 
 
+def _missing_title_is_rejected() -> object:
+    """Marker yang hadir tanpa judul daftar harus ditolak."""
+    document = _document(_marker(lists.category_spec("tables")), _table("Tabel 1.1 Data"))
+    return lists.apply(document, {})
+
+
 def _unknown_category_is_rejected() -> None:
     """Nama kategori di luar empat daftar kanonik ditolak."""
     lists.category_spec("daftar-pustaka")
@@ -208,7 +228,7 @@ CONTRACT = Contract(
         Invariant("canonical_order", _appendix_last),
         Invariant("one_entry_per_caption", _caption_gets_one_tc),
     ),
-    error_codes=("LIST-CATEGORY",),
+    error_codes=("LIST-CATEGORY", "LIST-TITLE"),
     budget_ms=100,
     cases=(
         Case("tables_list_comes_before_figures", _tables_before_figures, True),
@@ -217,6 +237,12 @@ CONTRACT = Contract(
         Case("appendix_list_is_last", _appendix_last, True),
         Case("caption_gets_one_tc_entry", _caption_gets_one_tc, True),
         Case("missing_list_marker_is_ignored", _missing_marker_is_ignored, True),
+        Case(
+            "missing_list_title_is_rejected",
+            _missing_title_is_rejected,
+            FilterError,
+            "LIST-TITLE",
+        ),
         Case(
             "unknown_list_category_is_rejected",
             _unknown_category_is_rejected,

@@ -10,6 +10,8 @@ dirender saat build. Aturan visual tetap dibaca dari
 
 - [Front matter](#front-matter)
 - [Front matter Markdown](#front-matter-markdown)
+- [Konfigurasi caption](#konfigurasi-caption)
+- [Konfigurasi judul daftar](#konfigurasi-judul-daftar)
 - [Heading](#heading)
 - [Caption tabel](#caption-tabel)
 - [Tabel transparan dan tabel tanpa caption](#tabel-transparan-dan-tabel-tanpa-caption)
@@ -48,6 +50,17 @@ structure: assignment
 format: undip-msi
 bibliography: references.bib
 report_name: "Tugas"
+captions:
+  table:
+    label: "Tabel"
+  figure:
+    label: "Gambar"
+titles:
+  toc: "DAFTAR ISI"
+  tables: "DAFTAR TABEL"
+  figures: "DAFTAR GAMBAR"
+  equations: "DAFTAR PERSAMAAN"
+  appendices: "DAFTAR LAMPIRAN"
 ---
 ```
 
@@ -76,6 +89,8 @@ report_name: "Tugas"
 | `date` | teks | - | Metadata opsional; tulis bulan/tanggal di Markdown. |
 | `lang` | BCP-47 | `id-ID` | Locale sitasi. |
 | `bibliography` | path relatif | `references.bib` | Harus berekstensi `.bib` dan ada. |
+| `captions` | boolean atau mapping | - | Label caption wajib diisi; lihat [Konfigurasi caption](#konfigurasi-caption). |
+| `titles` | mapping | - | Judul daftar wajib diisi; lihat [Konfigurasi judul daftar](#konfigurasi-judul-daftar). |
 | `preface` | Markdown | - | Metadata opsional; tidak lagi dirender. Tulis kata pengantar di Markdown. |
 | `abstract_id` | Markdown | - | Metadata opsional; tidak lagi dirender. |
 | `abstract_en` | Markdown | - | Metadata opsional; tidak lagi dirender. |
@@ -233,6 +248,52 @@ Aturan penting:
 
 ## Rumusan Masalah
 ```
+
+## Konfigurasi caption
+
+Label caption wajib ditulis di front matter `document.md`. Pipeline tidak
+memakai label bawaan, label dari `reference.docx`, atau label dari format.
+
+```yaml
+captions:
+  enabled: true
+  table:
+    label: "Tabel"
+  figure:
+    label: "Gambar"
+  separator: " "
+```
+
+- `enabled: false` mematikan caption otomatis; `table.label` dan `figure.label`
+  tidak wajib.
+- `enabled: true` atau map tanpa `enabled` mewajibkan `table.label` dan
+  `figure.label`. Kunci yang hilang menggagalkan build dengan `CAPTION-CONFIG`
+  beserta daftar kunci yang hilang.
+- `separator` opsional dan default satu spasi.
+- Bentuk lama `captions: true` atau `captions: false` tetap diterima. `true`
+  tetap mewajibkan label, sedangkan `false` mematikan caption.
+- Kunci asing ditolak dengan `CONFIG-UNKNOWN-KEY`; tipe nilai yang salah
+  ditolak dengan `CONFIG-TYPE`.
+
+## Konfigurasi judul daftar
+
+Judul daftar yang tampil di dokumen juga wajib berasal dari `document.md`.
+
+```yaml
+titles:
+  toc: "DAFTAR ISI"
+  tables: "DAFTAR TABEL"
+  figures: "DAFTAR GAMBAR"
+  equations: "DAFTAR PERSAMAAN"
+  appendices: "DAFTAR LAMPIRAN"
+```
+
+- `titles.toc` wajib selama daftar isi aktif (`toc` tidak diisi `false`).
+- `titles.tables`, `titles.figures`, `titles.equations`, dan
+  `titles.appendices` wajib bila marker daftar terkait ada di body.
+- Nilai kosong atau bukan teks ditolak; kunci asing ditolak dengan
+  `CONFIG-UNKNOWN-KEY`.
+- Tidak ada judul cadangan di kode.
 
 ## Caption tabel
 

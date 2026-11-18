@@ -23,6 +23,16 @@ def _meta_bool(value: bool) -> dict[str, Any]:
     return {"t": "MetaBool", "c": value}
 
 
+def _meta_map(values: dict[str, Any]) -> dict[str, Any]:
+    """Bangun nilai metadata ``MetaMap``."""
+    return {"t": "MetaMap", "c": values}
+
+
+def _titles(title: str = "DAFTAR ISI") -> dict[str, Any]:
+    """Bangun metadata ``titles.toc`` yang wajib ada."""
+    return {"titles": _meta_map({"toc": _meta_text(title)})}
+
+
 def _marker() -> dict[str, Any]:
     """Bangun ``RawBlock`` HTML berisi marker daftar isi."""
     return {"t": "RawBlock", "c": ["html", "<!-- daftar-isi -->"]}
@@ -49,7 +59,10 @@ def _apply(
 ) -> list[dict[str, Any]]:
     """Jalankan filter pada blok dan kembalikan blok hasil."""
     document = {"blocks": blocks}
-    context = {"metadata": {} if metadata is None else metadata}
+    merged = _titles()
+    if metadata is not None:
+        merged.update(metadata)
+    context = {"metadata": merged}
     result = toc.apply(document, context)
     output = result["blocks"]
     assert isinstance(output, list)
@@ -148,7 +161,7 @@ def test_document_without_marker_inserts_before_first_header() -> None:
 def test_document_without_marker_or_header_is_unchanged() -> None:
     document = {"blocks": [_paragraph("Awal")]}
 
-    assert toc.apply(document, {}) == document
+    assert toc.apply(document, {"metadata": _titles()}) == document
 
 
 def test_disabled_toc_removes_marker_without_field() -> None:
@@ -162,10 +175,17 @@ def test_disabled_toc_removes_marker_without_field() -> None:
 
 
 def test_custom_title_comes_from_metadata() -> None:
-    blocks = _apply([_marker()], {"toc-title": _meta_text("DAFTAR SINGKAT")})
+    blocks = _apply([_marker()], _titles("DAFTAR SINGKAT"))
 
     assert _title_text(blocks[0]) == "DAFTAR SINGKAT"
     assert len(_toc_fields(blocks)) == 1
+
+
+def test_missing_title_is_rejected() -> None:
+    with pytest.raises(FilterError, match="TOC-TITLE") as error:
+        toc.apply({"blocks": [_marker()]}, {"metadata": {}})
+
+    assert error.value.code == "TOC-TITLE"
 
 
 def test_two_markers_keep_single_field() -> None:
@@ -185,8 +205,8 @@ def test_transform_is_idempotent() -> None:
         "blocks": [_paragraph("Awal"), _marker(), _header("BAB I")],
     }
 
-    first = toc.apply(original, {})
-    second = toc.apply(first, {})
+    first = toc.apply(original, {"metadata": _titles()})
+    second = toc.apply(first, {"metadata": _titles()})
 
     assert second == first
     assert len(_toc_fields(second["blocks"])) == 1
@@ -232,4 +252,4 @@ def test_malformed_existing_toc_field_is_rejected() -> None:
 
 def test_non_text_title_is_rejected() -> None:
     with pytest.raises(FilterError, match="TOC-TITLE"):
-        _apply([_marker()], {"toc-title": _meta_bool(True)})
+        _apply([_marker()], {"titles": _meta_map({"toc": _meta_bool(True)})})
