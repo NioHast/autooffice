@@ -1,9 +1,10 @@
 """Pipeline build DOCX generasi baru.
 
 Urutan build bersifat tetap: baca ``document.md``, validasi front matter dan
-caption, render blok PlantUML ke Markdown materialized, jalankan Pandoc pada
-berkas materialized, serahkan DOCX mentah ke package port, lalu tulis manifest
-``build.json`` di direktori output. Pipeline hanya bergantung pada
+caption, render blok PlantUML ke Markdown materialized, ganti marker
+``section-break`` dengan raw OpenXML, jalankan Pandoc pada berkas materialized,
+serahkan DOCX mentah ke package port, lalu tulis manifest ``build.json`` di
+direktori output. Pipeline hanya bergantung pada
 :class:`~autooffice.docx_next.ports.PackagePort` sehingga package pass dapat
 diganti pengganti saat implementasi belum ada.
 
@@ -51,6 +52,7 @@ from ..ports import PackagePort
 from ..validate import ValidationError, validate_markdown
 from ..validate.fences import masked_lines
 from .manifest import build_manifest, write_manifest
+from .section_break import materialize_section_break_file
 
 __all__ = [
     "DEFAULT_GLOSSARY",
@@ -539,6 +541,7 @@ def build_document(
             settings,
             workspace,
         )
+        materialize_section_break_file(materialized, reference)
         glossary = _read_glossary(_resolve_glossary(source_path, config.glossary))
         metadata = _write_terms_metadata(glossary)
         roles = _section_roles(document, config, source_path, settings)

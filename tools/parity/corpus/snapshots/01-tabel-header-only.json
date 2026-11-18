@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "document": "docs/01-tabel-header-only.md",
-  "source_sha256": "ecd42c55d26ea9500c82dde2ff034840aee449538fe3cee931f6027b69946ed5",
+  "source_sha256": "c8cd0c26ef943174cb5502e11621a42105dd77398f7cbef46a3ef6b056ba5aa1",
   "build": {
     "status": "ok"
   },

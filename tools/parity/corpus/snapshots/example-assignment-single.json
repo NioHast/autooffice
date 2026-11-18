@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "document": "examples/assignment-single/document.md",
-  "source_sha256": "8bcbed5aad47728e86dea3af0fc09175d2d809a236fec27154281834c71e5f44",
+  "source_sha256": "d4328f386e1cf64652aba03e34790aa44a74c6c3329bde1c04b8a1022d759e55",
   "build": {
     "status": "ok"
   },

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "document": "docs/08-campuran.md",
-  "source_sha256": "dc7c1cd9b316fd420a5d09285ab8538ee92e1f710ef7c42c7c742cf04f33bff6",
+  "source_sha256": "ab4d6bbfaf4410b8c8579951864b1270e5c501f2ae7882fe8d7d4aa9fd60c133",
   "build": {
     "status": "ok"
   },
