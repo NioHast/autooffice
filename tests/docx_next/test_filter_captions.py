@@ -215,14 +215,60 @@ def test_context_metadata_can_supply_caption_labels() -> None:
     assert _top_level_texts(result["blocks"]) == ["Tab 1.1 Data"]
 
 
-def test_filter_is_idempotent() -> None:
+def test_filter_writes_prefix_once() -> None:
     document = _document([_header(1, "Bab"), _table(_caption("Data"))])
 
-    first = captions.apply(document, {})
-    second = captions.apply(first, {})
+    result = captions.apply(document, {})
 
-    assert _top_level_texts(first["blocks"]) == ["Tabel 1.1 Data"]
-    assert _top_level_texts(second["blocks"]) == _top_level_texts(first["blocks"])
+    text = _top_level_texts(result["blocks"])[0]
+    assert text == "Tabel 1.1 Data"
+    assert text.count("Tabel") == 1
+    assert text.count("1.1") == 1
+
+
+def test_table_source_prefix_is_rejected() -> None:
+    document = _document([_header(1, "Bab"), _table(_caption("Tabel 1.1 Data"))])
+
+    with pytest.raises(FilterError, match="CAPTION-TEXT-PREFIX") as error:
+        captions.apply(document, {})
+
+    assert error.value.code == "CAPTION-TEXT-PREFIX"
+    assert "Tabel 1.1" in error.value.message
+    assert "tulis judul saja" in error.value.message
+
+
+def test_english_source_prefix_is_rejected() -> None:
+    document = _document([_header(1, "Bab"), _table(_caption("Table 1.1 Data"))])
+
+    with pytest.raises(FilterError, match="CAPTION-TEXT-PREFIX") as error:
+        captions.apply(document, {})
+
+    assert error.value.code == "CAPTION-TEXT-PREFIX"
+
+
+def test_figure_source_prefix_with_colon_is_rejected() -> None:
+    document = _document([_header(1, "Bab"), _figure(_caption("Gambar:2.3 Diagram"))])
+
+    with pytest.raises(FilterError, match="CAPTION-TEXT-PREFIX") as error:
+        captions.apply(document, {})
+
+    assert error.value.code == "CAPTION-TEXT-PREFIX"
+
+
+def test_label_without_number_is_allowed() -> None:
+    document = _document([_header(1, "Bab"), _table(_caption("Tabel kebenaran data"))])
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Tabel kebenaran data"]
+
+
+def test_figure_3d_title_is_allowed() -> None:
+    document = _document([_header(1, "Bab"), _figure(_caption("Gambar 3D"))])
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == ["Gambar 1.1 Gambar 3D"]
 
 
 def test_empty_caption_is_left_empty() -> None:

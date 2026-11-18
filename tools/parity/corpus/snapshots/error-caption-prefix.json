@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "document": "errors/caption-prefix.md",
+  "source_sha256": "788c59cc63306d6853e7ae7cd6fc1d8b7ab8347641f4ca4e17b2620c333dfa73",
+  "build": {
+    "status": "error",
+    "exit_code": 1,
+    "error_code": "CAPTION-TEXT-PREFIX",
+    "message": "[ERROR] <stage>/caption-prefix.md: PIPELINE-PANDOC: pandoc gagal dengan status 83: CAPTION-TEXT-PREFIX: caption table 'Tabel 1.1 Data responden' memuat prefix 'Tabel 1.1'; tulis judul saja tanpa label dan nomor"
+  },
+  "docx_sha256": null,
+  "docx_file": null,
+  "paragraph_count": 0,
+  "table_count": 0,
+  "caption_count": 0,
+  "captions": [],
+  "paragraphs": [],
+  "sections": [],
+  "footnotes": []
+}

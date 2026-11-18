@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
   "document": "docs/02-caption-prefix.md",
-  "source_sha256": "334a0650d1d3815d530ee1eec7a0ebaa496c3ba639425ccfecb24709c81e3c25",
+  "source_sha256": "ebbad2f230b566737f81ab72e0ece526582bc825483d2b26008db6912b65b8d6",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "c5a0452007c51e146762ded9cabc00d1507e77ea6c4c5ccd399c577489ff3f30",
+  "docx_sha256": "c30eb4d55985bad6926c73409207fa1bf7d88a4bff91a25b7c720a732183ec33",
   "docx_file": "02-caption-prefix.docx",
   "paragraph_count": 30,
   "table_count": 1,
   "caption_count": 2,
   "captions": [
     "Tabel 1.1 Data responden",
-    "Gambar 1.1 3D"
+    "Gambar 1.1 Kotak"
   ],
   "paragraphs": [
     {
@@ -43,7 +43,7 @@
     {
       "index": 3,
       "style": "FirstParagraph",
-      "text": "Dokumen ini menguji caption yang sudah memuat prefix nomor dari naskah. Pipeline harus membaca prefix lama, membuangnya, lalu menulis nomor baru berdasarkan bab dan urutan objek.",
+      "text": "Dokumen ini menguji caption yang ditulis sebagai judul saja. Filter menambahkan label dan nomor berdasarkan bab serta urutan objek.",
       "jc": "both",
       "spacing": {
         "before": "0",
@@ -73,7 +73,7 @@
     {
       "index": 5,
       "style": "Heading2",
-      "text": "Tabel dengan prefix",
+      "text": "Tabel judul saja",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -188,7 +188,7 @@
     {
       "index": 15,
       "style": "FirstParagraph",
-      "text": "Caption tabel di atas ditulis dengan titik dua tanpa spasi setelah angka. Pipeline menormalkannya menjadi satu spasi sebelum judul.",
+      "text": "Caption tabel di atas tidak memuat label maupun nomor. Filter menulis prefix Tabel 1.1 di depannya.",
       "jc": "both",
       "spacing": {
         "before": "0",
@@ -218,7 +218,7 @@
     {
       "index": 17,
       "style": "Heading2",
-      "text": "Gambar dengan prefix",
+      "text": "Gambar judul saja",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -258,7 +258,7 @@
     {
       "index": 20,
       "style": "ImageCaption",
-      "text": "Gambar 1.1 3D",
+      "text": "Gambar 1.1 Kotak",
       "jc": "center",
       "spacing": {
         "before": "0",
@@ -288,7 +288,7 @@
     {
       "index": 22,
       "style": "FirstParagraph",
-      "text": "Alt text gambar memakai bentuk Gambar 3D. Huruf D setelah angka membuat 3D bukan nomor caption, sehingga pipeline harus mempertahankan kata 3D sebagai bagian judul.",
+      "text": "Alt text gambar juga hanya memuat judul. Filter menulis prefix Gambar 1.1 di depan judul.",
       "jc": "both",
       "spacing": {
         "before": "0",
@@ -343,7 +343,7 @@
     {
       "index": 26,
       "style": "FirstParagraph",
-      "text": "Paragraf ini memenuhi urutan bab. Prefix caption pada bab pertama sudah diuji.",
+      "text": "Paragraf ini memenuhi urutan bab.",
       "jc": "both",
       "spacing": {
         "before": "0",
@@ -398,7 +398,7 @@
     {
       "index": 30,
       "style": "FirstParagraph",
-      "text": "Dokumen ini tidak memakai caption dengan label Inggris. Bentuk itu diuji pada fixture error terpisah.",
+      "text": "Paragraf penutup untuk memenuhi urutan bab.",
       "jc": "both",
       "spacing": {
         "before": "0",

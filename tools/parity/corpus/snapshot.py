@@ -86,10 +86,15 @@ CAPTION_STYLES = frozenset({"tablecaption", "imagecaption"})
 
 EXPECTED_FAILURES = {
     "docs/04-tanpa-heading-1.md": "CFG-BODY-ORDER",
+    "errors/caption-prefix.md": "CAPTION-TEXT-PREFIX",
     "errors/table-prefix-english.md": "CAPTION-PREFIX-UNKNOWN",
 }
 
-ERROR_CODE_PATTERN = re.compile(r"\(([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+)\)")
+ERROR_ENGINES = {
+    "errors/caption-prefix.md": "next",
+}
+
+ERROR_CODE_PATTERN = re.compile(r"\b([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+)\b")
 
 
 class SnapshotError(RuntimeError):
@@ -105,6 +110,7 @@ class CorpusCase:
     document_name: str
     snapshot_name: str
     expected_error: str | None = None
+    engine: str | None = None
 
 
 def _sha256(path: Path) -> str:
@@ -321,6 +327,7 @@ def _build(
     source: Path,
     out_dir: Path,
     stage_root: Path,
+    engine: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     out_dir.mkdir(parents=True, exist_ok=True)
     command = [
@@ -334,6 +341,8 @@ def _build(
         "--out",
         str(out_dir),
     ]
+    if engine is not None:
+        command.extend(("--engine", engine))
     return subprocess.run(
         command,
         cwd=source.parent,
@@ -352,7 +361,7 @@ def _failure_snapshot(
     stage_root: Path,
 ) -> dict[str, object]:
     output = f"{completed.stdout}\n{completed.stderr}"
-    codes = ERROR_CODE_PATTERN.findall(output)
+    codes = [code for code in ERROR_CODE_PATTERN.findall(output) if code != "CLI-ENGINE"]
     code = codes[-1] if codes else None
     if case.expected_error is None:
         message = _scrub(output.strip().splitlines()[-1], stage_root)
@@ -362,6 +371,8 @@ def _failure_snapshot(
             f"{case.display_path}: kode gagal {code!r}, diharapkan {case.expected_error!r}"
         )
     lines = [line.strip() for line in output.splitlines() if line.strip()]
+    error_lines = [line for line in lines if case.expected_error in line]
+    message_line = error_lines[-1] if error_lines else lines[-1] if lines else ""
     return {
         "schema_version": SCHEMA_VERSION,
         "document": case.display_path,
@@ -370,7 +381,7 @@ def _failure_snapshot(
             "status": "error",
             "exit_code": completed.returncode,
             "error_code": code,
-            "message": _scrub(lines[-1], stage_root) if lines else "",
+            "message": _scrub(message_line, stage_root),
         },
         "docx_sha256": None,
         "docx_file": None,
@@ -396,7 +407,7 @@ def _snapshot(case: CorpusCase, temp_root: Path) -> dict[str, object]:
         raise SnapshotError(f"{case.display_path}: dokumen hasil salin tidak ditemukan")
     source_sha256 = _sha256(source)
     out_dir = temp_root / "out" / case.snapshot_name
-    completed = _build(source, out_dir, stage_root)
+    completed = _build(source, out_dir, stage_root, case.engine)
     if completed.returncode != 0:
         return _failure_snapshot(case, source_sha256, completed, stage_root)
     if case.expected_error is not None:
@@ -442,6 +453,7 @@ def _corpus_cases() -> list[CorpusCase]:
                 document_name=path.name,
                 snapshot_name=f"error-{path.stem}",
                 expected_error=EXPECTED_FAILURES.get(relative),
+                engine=ERROR_ENGINES.get(relative),
             )
         )
     return cases

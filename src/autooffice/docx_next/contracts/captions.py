@@ -1,9 +1,10 @@
 """Kontrak filter caption: label config, nomor bab, dan tulis sekali.
 
 Kasus di modul ini menjalankan implementasi nyata: label dibaca dari metadata
-``captions``, nomor memakai bentuk ``bab.urut`` yang direset per bab, dan filter
-kedua tidak menambah prefix baru. Invarian menjaga idempotensi, keunikan nomor,
- serta isi ``Code`` dan ``CodeBlock`` yang tidak boleh berubah.
+``captions``, nomor memakai bentuk ``bab.urut`` yang direset per bab, dan
+caption sumber yang sudah memuat label dan nomor ditolak dengan
+``CAPTION-TEXT-PREFIX``. Invarian menjaga satu prefix per caption, keunikan
+nomor, serta isi ``Code`` dan ``CodeBlock`` yang tidak boleh berubah.
 """
 
 from typing import Any
@@ -139,11 +140,10 @@ def _chapter_ordinal() -> bool:
 
 
 def _written_once() -> bool:
-    """Filter kedua tidak boleh menambah prefix atau nomor baru."""
+    """Satu caption hanya mendapat satu prefix label dan nomor."""
     document = _document([_header(1, "Bab"), _table(_caption("Data"))])
-    first = captions.apply(document, {})
-    second = captions.apply(first, {})
-    return _caption_texts(first) == _caption_texts(second) == ["Tabel 1.1 Data"]
+    text = _caption_texts(captions.apply(document, {}))[0]
+    return text == "Tabel 1.1 Data" and text.count("Tabel") == 1 and text.count("1.1") == 1
 
 
 def _unique_per_kind() -> bool:
@@ -189,12 +189,17 @@ def _unknown_label() -> object:
     return captions.apply(document, {})
 
 
-def _idempotent() -> bool:
-    """Menerapkan filter dua kali menghasilkan teks caption yang sama."""
+def _source_prefix_rejected() -> object:
+    """Caption sumber dengan label dan nomor harus ditolak."""
+    document = _document([_header(1, "Bab"), _table(_caption("Tabel 1.1 Data"))])
+    return captions.apply(document, {})
+
+
+def _single_prefix() -> bool:
+    """Satu caption hanya memuat satu label dan satu nomor."""
     document = _document([_header(1, "Bab"), _table(_caption("Data"))])
-    first = captions.apply(document, {})
-    second = captions.apply(first, {})
-    return _caption_texts(first) == _caption_texts(second)
+    text = _caption_texts(captions.apply(document, {}))[0]
+    return text.count("Tabel") == 1 and text.count("1.1") == 1
 
 
 def _unique_number() -> bool:
@@ -229,11 +234,11 @@ CONTRACT = Contract(
     ),
     implemented=True,
     invariants=(
-        Invariant("idempotent", _idempotent),
+        Invariant("single_prefix", _single_prefix),
         Invariant("unique_number", _unique_number),
         Invariant("no_code_touch", _no_code_touch),
     ),
-    error_codes=("CAPTION-CONFIG", "CAPTION-NUMBER", "CAPTION-NODE"),
+    error_codes=("CAPTION-CONFIG", "CAPTION-NUMBER", "CAPTION-NODE", "CAPTION-TEXT-PREFIX"),
     budget_ms=50,
     cases=(
         Case("caption_label_comes_from_config", _label_from_config, True),
@@ -248,5 +253,11 @@ CONTRACT = Contract(
             "CAPTION-NUMBER",
         ),
         Case("unknown_caption_label_is_rejected", _unknown_label, FilterError, "CAPTION-CONFIG"),
+        Case(
+            "caption_source_prefix_is_rejected",
+            _source_prefix_rejected,
+            FilterError,
+            "CAPTION-TEXT-PREFIX",
+        ),
     ),
 )

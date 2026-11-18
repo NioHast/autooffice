@@ -8,10 +8,13 @@ tabel dilewati agar logo atau tanda tangan tidak menerima nomor, dan isi
 
 Label dan separator dibaca dari metadata ``captions``. Nilai boolean memakai
 label bawaan, sedangkan map mendukung ``captions.table.label``,
-``captions.figure.label``, dan ``captions.separator``.
+``captions.figure.label``, dan ``captions.separator``. Caption sumber wajib
+judul saja: label dan nomor yang sudah tertulis di ``document.md`` ditolak
+dengan ``CAPTION-TEXT-PREFIX``.
 """
 
 import copy
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -23,6 +26,7 @@ __all__ = ["apply"]
 
 _DEFAULT_LABELS: Mapping[str, str] = {"table": "Tabel", "figure": "Gambar"}
 _DEFAULT_SEPARATOR = " "
+_ENGLISH_LABELS: tuple[str, ...] = ("Table", "Figure")
 _CONFIG_KEYS = frozenset({"table", "figure", "separator"})
 _LABEL_KEYS = frozenset({"label"})
 _PLAIN_BLOCKS = frozenset({"Para", "Plain"})
@@ -124,11 +128,22 @@ def _next_number(state: _State, kind: str) -> int:
     return state.counts[kind]
 
 
-def _is_prefixed(text: str, prefix: str) -> bool:
-    """True bila caption sudah dimulai dengan prefix yang sama persis."""
-    if not text.startswith(prefix):
-        return False
-    return len(text) == len(prefix) or not text[len(prefix)].isalnum()
+def _source_prefix_pattern(config: _CaptionConfig) -> re.Pattern[str]:
+    """Bangun pola label dan nomor yang tidak boleh muncul di caption sumber."""
+    labels = {*config.labels.values(), *_DEFAULT_LABELS.values(), *_ENGLISH_LABELS}
+    ordered = sorted(labels, key=lambda value: (-len(value), value.casefold()))
+    alternation = "|".join(re.escape(label) for label in ordered)
+    return re.compile(
+        rf"^\s*(?P<label>{alternation})(?![A-Za-z0-9_])[\W_]*"
+        r"(?P<number>\d+(?:\.\d+)*)(?![A-Za-z0-9_])(?!\.\d)",
+        re.IGNORECASE,
+    )
+
+
+def _source_prefix(text: str, config: _CaptionConfig) -> str | None:
+    """Kembalikan prefix label dan nomor pada caption sumber, bila ada."""
+    match = _source_prefix_pattern(config).match(text)
+    return None if match is None else match.group(0).strip()
 
 
 def _first_text_block(blocks: list[Any]) -> dict[str, Any] | None:
@@ -186,12 +201,17 @@ def _process_caption(
     text = meta.as_text({"t": "MetaBlocks", "c": blocks})
     if not text.strip():
         return
+    source_prefix = _source_prefix(text, config)
+    if source_prefix is not None:
+        raise FilterError(
+            "CAPTION-TEXT-PREFIX",
+            f"caption {kind} '{text}' memuat prefix '{source_prefix}'; "
+            "tulis judul saja tanpa label dan nomor",
+        )
     if state.chapter is None:
         raise FilterError("CAPTION-NUMBER", f"caption {kind} muncul sebelum Header level 1")
     number = _next_number(state, kind)
     prefix = f"{config.labels[kind]}{config.separator}{state.chapter}.{number}"
-    if _is_prefixed(text, prefix):
-        return
     _prepend_prefix(blocks, prefix, kind)
 
 

@@ -45,7 +45,7 @@ nomor 4 menguji kegagalan validasi struktur dan tidak menghasilkan DOCX.
 | Berkas | Aturan | Hasil snapshot |
 | --- | --- | --- |
 | `01-tabel-header-only.md` | Tabel dengan baris header saja dan caption bawah. | Satu tabel, caption `Tabel 1.1 Data header-only`. |
-| `02-caption-prefix.md` | Caption yang sudah memuat prefix nomor. | Caption `Tabel 1.1 Data responden` dan `Gambar 1.1 3D`; prefix lama diganti nomor baru. |
+| `02-caption-prefix.md` | Caption ditulis sebagai judul saja tanpa label dan nomor. | Caption `Tabel 1.1 Data responden` dan `Gambar 1.1 Kotak`; prefix ditulis filter. |
 | `03-dua-tabel-caption-atas.md` | Dua tabel berurutan dengan caption atas. | Dua tabel, caption `Tabel 2.1 pertama` dan `Tabel 2.2 kedua`. |
 | `04-tanpa-heading-1.md` | Dokumen tanpa Heading 1. | Build berhenti dengan `CFG-BODY-ORDER`; tidak ada DOCX dan hash DOCX bernilai `null`. |
 | `05-footnote-istilah-asing.md` | Footnote berisi istilah asing. | Dua footnote gaya `FootnoteText`; istilah `machine learning` dan `transfer learning` tetap utuh. |
@@ -53,10 +53,10 @@ nomor 4 menguji kegagalan validasi struktur dan tidak menghasilkan DOCX.
 | `07-lampiran.md` | Lampiran pada struktur tesis. | Tujuh section; heading `Lampiran 1 Data Dictionary` dan `Lampiran 2 Kuesioner`; tabel lampiran menjadi `Tabel 5.1`. |
 | `08-campuran.md` | Tabel, gambar, dan blok kode dalam satu dokumen. | Dua tabel (satu tabel data dan satu tabel blok kode), satu gambar, caption `Tabel 2.1` dan `Gambar 2.1`. |
 
-Dokumen `02-caption-prefix.md` hanya memuat prefix yang diterima pipeline.
-Bentuk `Table 1.1 Data` ditolak dan diuji terpisah di
-`errors/table-prefix-english.md` supaya dokumen uji utama tetap dapat dibangun.
-Bentuk `Tabel 1.1:Data` tanpa spasi setelah titik dua berhasil dinormalkan.
+Dokumen `02-caption-prefix.md` kini memakai caption judul-saja. Prefix label
+dan nomor di caption sumber ditolak dengan `CAPTION-TEXT-PREFIX` dan diuji
+terpisah di `errors/caption-prefix.md` dengan engine `next`. Label Inggris
+`Table` tetap diuji di `errors/table-prefix-english.md`.
 
 ## Contoh nyata
 
@@ -149,11 +149,14 @@ bernilai `null` atau daftar kosong, misalnya:
 | Berkas | Kode | Alasan |
 | --- | --- | --- |
 | `docs/04-tanpa-heading-1.md` | `CFG-BODY-ORDER` | Dokumen tidak memiliki Heading 1, sehingga urutan `body` pada struktur tidak terpenuhi. |
+| `errors/caption-prefix.md` | `CAPTION-TEXT-PREFIX` | Caption sumber sudah memuat label dan nomor; judul wajib ditulis tanpa prefix. |
 | `errors/table-prefix-english.md` | `CAPTION-PREFIX-UNKNOWN` | Caption body memakai label Inggris `Table`, yang tidak didukung. |
 
-Kedua kegagalan dicatat di `snapshot.py` pada `EXPECTED_FAILURES`. Build yang
-tiba-tiba berhasil, atau gagal dengan kode lain, membuat skrip berhenti dengan
-kode keluar 2. Dengan begitu perubahan perilaku tidak lolos diam-diam.
+Ketiga kegagalan dicatat di `snapshot.py` pada `EXPECTED_FAILURES`. Fixture
+`errors/caption-prefix.md` dibangun dengan engine `next` agar error filter
+`CAPTION-TEXT-PREFIX` teruji; snapshot-nya tidak memiliki `docx_sha256`.
+Build yang tiba-tiba berhasil, atau gagal dengan kode lain, membuat skrip
+berhenti dengan kode keluar 2.
 
 ## Batasan
 
