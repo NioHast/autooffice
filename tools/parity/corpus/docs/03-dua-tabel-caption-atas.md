@@ -31,14 +31,14 @@ Paragraf pengantar untuk memenuhi urutan bab.
 
 ## Dua tabel berurutan
 
-: Tabel pertama
+: Data pertama
 
 | Kode | Nilai |
 | --- | --- |
 | A | 10 |
 | B | 20 |
 
-: Tabel kedua
+: Data kedua
 
 | Kode | Nilai |
 | --- | --- |

@@ -194,12 +194,12 @@ def test_legacy_preset_rejected(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("value", ["false", "true"])
-def test_toc_front_matter_rejected(tmp_path: Path, value: str) -> None:
+def test_toc_front_matter_ignored_on_old_path(tmp_path: Path, value: str) -> None:
     front_matter = _assignment_front_matter(f"toc: {value}\n")
-    with pytest.raises(DocgenError) as error:
-        load_project(_write_document(tmp_path, front_matter))
-    assert error.value.code == "CFG-UNKNOWN-KEY"
-    assert error.value.key == "toc"
+
+    project = load_project(_write_document(tmp_path, front_matter))
+
+    assert project.document.front_matter["toc"] is (value == "true")
 
 
 def test_unknown_document_key_rejected(tmp_path: Path) -> None:

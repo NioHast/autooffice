@@ -65,9 +65,10 @@ _DOCUMENT_KEYS = frozenset(
         "abstract_en",
         "keywords",
         "keywords_en",
-        # transisi sampai cutover: jalur lama mengabaikan blok tampilan filter.
+        # jalur lama mengabaikan kunci tampilan filter.
         "captions",
         "titles",
+        "toc",
     }
 )
 

@@ -1,0 +1,17 @@
+# Istilah asing pada contoh tugas
+BibTeX
+DOCX
+Git
+Markdown
+Microsoft Word
+Office Open XML
+PDF
+Pandoc
+PlantUML
+Python
+YAML
+build
+caption
+front matter
+pipeline
+stage

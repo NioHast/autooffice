@@ -1,10 +1,11 @@
 """Penomoran persamaan tampilan per bab pada AST Pandoc.
 
-Filter menghitung nomor bab dari urutan ``Header`` level 1, lalu memberi nomor
-``(bab.n)`` pada setiap paragraf yang memuat tepat satu ``Math`` bertipe
-``DisplayMath`` (boleh dikelilingi ``Space``). Nomor ditulis setelah tab kanan;
-posisi tab berasal dari style ``Equation`` di ``reference.docx``, bukan dari
-format langsung.
+Filter menghitung nomor bab dari urutan ``Header`` level 1 berperan ``body``
+pada metadata ``autooffice-roles``, lalu memberi nomor ``(bab.n)`` pada setiap
+paragraf yang memuat tepat satu ``Math`` bertipe ``DisplayMath`` (boleh
+dikelilingi ``Space``). Front matter dan back matter tidak menaikkan nomor bab.
+Nomor ditulis setelah tab kanan; posisi tab berasal dari style ``Equation`` di
+``reference.docx``, bukan dari format langsung.
 
 Pandoc menulis ``DisplayMath`` sebagai ``m:oMathPara`` dan memindahkan sisa
 inline paragraf ke paragraf baru. Agar nomor tetap berada pada baris persamaan,
@@ -18,10 +19,11 @@ Filter bekerja pada blok tingkat atas: ``Header``, ``Para``/``Plain``, dan
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from autooffice.docx_next.errors import FilterError
+from autooffice.docx_next.filter import roles
 
 __all__ = ["EQUATION_STYLE", "apply"]
 
@@ -36,19 +38,25 @@ NUMBER_WITHOUT_TAB = "number-without-tab"
 
 @dataclass
 class _Numbering:
-    """Penghitung bab dan nomor persamaan selama satu lintasan blok."""
+    """Penghitung bab, H1 body, dan nomor persamaan selama satu lintasan blok."""
 
     chapter: int = 0
     index: int = 0
+    body_headers: set[int] = field(default_factory=set)
 
 
 def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, Any]:
     """Beri nomor ``(bab.n)`` pada setiap paragraf persamaan tampilan."""
-    del context
     blocks = document.get("blocks")
     if not isinstance(blocks, list):
         return document
-    numbering = _Numbering()
+    plan = roles.role_plan(context)
+    body_headers = {
+        id(block)
+        for _index, block, role in roles.iter_header_roles(blocks, plan)
+        if role == roles.BODY_ROLE
+    }
+    numbering = _Numbering(body_headers=body_headers)
     updated = [
         _transform_block(block, position, numbering)
         for position, block in enumerate(blocks, start=1)
@@ -70,8 +78,8 @@ def _transform_block(block: object, position: int, numbering: _Numbering) -> obj
 
 
 def _update_chapter(block: object, numbering: _Numbering) -> None:
-    """Mulai bab baru saat ``Header`` level 1 ditemukan."""
-    if _header_level(block) == 1:
+    """Mulai bab baru saat ``Header`` level 1 berperan body ditemukan."""
+    if _header_level(block) == 1 and id(block) in numbering.body_headers:
         numbering.chapter += 1
         numbering.index = 0
 

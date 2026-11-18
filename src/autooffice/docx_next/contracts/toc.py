@@ -1,12 +1,13 @@
 """Kontrak filter daftar isi: marker, judul metadata, dan satu field TOC.
 
 Kasus di modul ini memeriksa perilaku nyata transformasi ``toc``: marker
-diganti judul dan satu field, judul berasal dari metadata, dokumen tanpa marker
-memperoleh daftar isi sebelum Header pertama, dan field TOC lama yang tidak
-lengkap ditolak.
+diganti judul bergaya ``TOCHeading`` dan satu field, judul berasal dari
+metadata, dokumen tanpa marker memperoleh daftar isi sebelum H1 body pertama,
+dan field TOC lama yang tidak lengkap ditolak.
 """
 
 from typing import Any
+from xml.etree import ElementTree
 
 from autooffice.docx_next.contracts import Case, ConfigKey, Contract, Invariant
 from autooffice.docx_next.errors import FilterError
@@ -15,6 +16,7 @@ from autooffice.docx_next.filter import toc
 __all__ = ["CONTRACT"]
 
 TOC_INSTRUCTION = 'TOC \\o "1-3" \\h \\z \\u'
+W_NAMESPACE = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 
 def _meta_text(text: str) -> dict[str, Any]:
@@ -89,35 +91,15 @@ def _marker_count(blocks: list[Any]) -> int:
     return sum(1 for block in blocks if block == _marker())
 
 
-def _inline_text(inlines: object) -> str:
-    """Gabungkan inline ``Str`` dan ``Space`` menjadi teks."""
-    if not isinstance(inlines, list):
-        return ""
-    parts: list[str] = []
-    for inline in inlines:
-        if not isinstance(inline, dict):
-            continue
-        if inline.get("t") == "Space":
-            parts.append(" ")
-        elif inline.get("t") == "Str":
-            parts.append(str(inline.get("c", "")))
-    return "".join(parts)
-
-
 def _title_text(block: object) -> str:
-    """Ambil teks dari paragraf judul bergaya span."""
+    """Ambil teks dari paragraf judul bergaya ``TOCHeading``."""
     if not isinstance(block, dict):
         return ""
     content = block.get("c")
-    if not isinstance(content, list) or len(content) != 1:
+    if not isinstance(content, list) or len(content) != 2 or content[0] != "openxml":
         return ""
-    span = content[0]
-    if not isinstance(span, dict):
-        return ""
-    span_content = span.get("c")
-    if not isinstance(span_content, list) or len(span_content) != 2:
-        return ""
-    return _inline_text(span_content[1])
+    root = ElementTree.fromstring(f'<root xmlns:w="{W_NAMESPACE}">{content[1]}</root>')
+    return "".join(root.itertext())
 
 
 def _marker_case() -> object:
@@ -240,19 +222,19 @@ CONTRACT = Contract(
         Case(
             "toc_marker_replaced_by_single_field",
             _marker_case,
-            (["Para", "Para", "RawBlock", "Para"], "DAFTAR ISI", 1, 0),
+            (["Para", "RawBlock", "RawBlock", "Para"], "DAFTAR ISI", 1, 0),
         ),
         Case("toc_title_comes_from_metadata", _title_case, "DAFTAR SINGKAT"),
         Case("second_toc_field_is_not_created", _duplicate_marker_case, (1, 0)),
         Case(
             "toc_without_marker_inserted_before_first_header",
             _without_marker_case,
-            (["Para", "Para", "RawBlock", "Header", "Para"], 1),
+            (["Para", "RawBlock", "RawBlock", "Header", "Para"], 1),
         ),
         Case(
             "toc_marker_inside_code_block_is_ignored",
             _code_block_case,
-            (True, ["CodeBlock", "Para", "RawBlock", "Header"], 1),
+            (True, ["CodeBlock", "RawBlock", "RawBlock", "Header"], 1),
         ),
         Case(
             "toc_disabled_removes_marker",

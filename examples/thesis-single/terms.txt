@@ -1,0 +1,22 @@
+# Istilah asing pada contoh tesis
+AST
+AutoOffice
+BibTeX
+CommonMark
+DOCX
+LaTeX
+Lua
+Markdown
+Microsoft Word
+Office Open XML
+OMML
+PDF
+PNG
+Pandoc
+PlantUML
+ZIP
+build
+caption
+field
+front matter
+pipeline

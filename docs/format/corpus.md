@@ -46,7 +46,7 @@ nomor 4 menguji kegagalan validasi struktur dan tidak menghasilkan DOCX.
 | --- | --- | --- |
 | `01-tabel-header-only.md` | Tabel dengan baris header saja dan caption bawah. | Satu tabel, caption `Tabel 1.1 Data header-only`. |
 | `02-caption-prefix.md` | Caption ditulis sebagai judul saja tanpa label dan nomor. | Caption `Tabel 1.1 Data responden` dan `Gambar 1.1 Kotak`; prefix ditulis filter. |
-| `03-dua-tabel-caption-atas.md` | Dua tabel berurutan dengan caption atas. | Dua tabel, caption `Tabel 2.1 pertama` dan `Tabel 2.2 kedua`. |
+| `03-dua-tabel-caption-atas.md` | Dua tabel berurutan dengan caption atas. | Dua tabel, caption `Tabel 2.1 Data pertama` dan `Tabel 2.2 Data kedua`. |
 | `04-tanpa-heading-1.md` | Dokumen tanpa Heading 1. | Build berhenti dengan `CFG-BODY-ORDER`; tidak ada DOCX dan hash DOCX bernilai `null`. |
 | `05-footnote-istilah-asing.md` | Footnote berisi istilah asing. | Dua footnote gaya `FootnoteText`; istilah `machine learning` dan `transfer learning` tetap utuh. |
 | `06-persamaan-nomor-bab.md` | Persamaan tampil dan nomor per bab. | Dua persamaan tampil dengan nomor `(1.1)` dan `(2.1)`. |

@@ -1,10 +1,12 @@
 """Transformasi caption tabel dan gambar.
 
-Filter menelusuri AST secara topdown, menghitung bab dari ``Header`` level 1,
-lalu menulis prefix ``label separator bab.urut`` pada caption ``Table`` dan
-``Figure``. Counter setiap jenis direset pada bab baru. Caption di dalam sel
-tabel dilewati agar logo atau tanda tangan tidak menerima nomor, dan isi
-``Code``, ``CodeBlock``, serta ``Math`` tidak pernah diubah.
+Filter menelusuri AST secara topdown, menghitung bab dari ``Header`` level 1
+berperan ``body`` pada metadata ``autooffice-roles``, lalu menulis prefix
+``label separator bab.urut`` pada caption ``Table`` dan ``Figure``. Front
+matter dan back matter tidak menaikkan nomor bab. Counter setiap jenis direset
+pada bab baru. Caption di dalam sel tabel dilewati agar logo atau tanda tangan
+tidak menerima nomor, dan isi ``Code``, ``CodeBlock``, serta ``Math`` tidak
+pernah diubah.
 
 Label caption wajib berasal dari metadata ``captions`` di ``document.md``:
 ``captions.table.label`` dan ``captions.figure.label`` tidak memiliki nilai
@@ -21,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..errors import FilterError
-from . import meta
+from . import meta, roles
 
 __all__ = ["apply"]
 
@@ -45,9 +47,10 @@ class _CaptionConfig:
 
 @dataclass
 class _State:
-    """Bab aktif dan jumlah caption per jenis selama traversal."""
+    """Bab aktif, H1 body, dan jumlah caption per jenis selama traversal."""
 
     chapter: int | None = None
+    body_headers: set[int] = field(default_factory=set)
     counts: dict[str, int] = field(default_factory=dict)
 
 
@@ -305,7 +308,7 @@ def _process_figure(
 
 
 def _process_header(header: Mapping[str, Any], state: _State, in_table: bool) -> None:
-    """Naikkan nomor bab pada ``Header`` level 1 di luar sel tabel."""
+    """Naikkan nomor bab pada ``Header`` level 1 berperan body di luar sel tabel."""
     if in_table:
         return
     content = header.get("c")
@@ -313,6 +316,8 @@ def _process_header(header: Mapping[str, Any], state: _State, in_table: bool) ->
         return
     level = content[0]
     if isinstance(level, bool) or not isinstance(level, int) or level != 1:
+        return
+    if id(header) not in state.body_headers:
         return
     state.chapter = 1 if state.chapter is None else state.chapter + 1
     state.counts.clear()
@@ -361,6 +366,12 @@ def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, 
     config = _caption_config_from_metadata(document, context)
     if not config.enabled:
         return document
+    plan = roles.role_plan(context)
     result = copy.deepcopy(document)
-    _visit(result["blocks"], _State(), config, False)
+    body_headers = {
+        id(block)
+        for _index, block, role in roles.iter_header_roles(result["blocks"], plan)
+        if role == roles.BODY_ROLE
+    }
+    _visit(result["blocks"], _State(body_headers=body_headers), config, False)
     return result

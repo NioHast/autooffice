@@ -39,4 +39,4 @@ def test_front_matter_matches_schema(path: Path) -> None:
     config = validate_front_matter(document.front_matter)
 
     assert config.titles.toc
-    assert config.toc is True
+    assert config.toc is (path.parent.name != "assignment-single")

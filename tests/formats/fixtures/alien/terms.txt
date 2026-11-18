@@ -1,0 +1,5 @@
+# Istilah asing untuk fixture format alien.
+# Satu istilah per baris; baris kosong dan komentar diabaikan.
+machine learning
+remote sensing
+ground truth

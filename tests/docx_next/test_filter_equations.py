@@ -60,6 +60,15 @@ def _document(*blocks: object) -> dict[str, Any]:
     return {"pandoc-api-version": [1, 23, 1], "meta": {}, "blocks": list(blocks)}
 
 
+def _role_context(*plan: str) -> dict[str, object]:
+    """Bangun konteks filter dengan metadata peran section."""
+    return {
+        "metadata": {
+            "autooffice-roles": {"t": "MetaString", "c": ",".join(plan)},
+        }
+    }
+
+
 def _applied(*blocks: object) -> dict[str, Any]:
     """Jalankan filter persamaan pada blok yang diberikan."""
     return equations.apply(_document(*blocks), {})
@@ -155,6 +164,31 @@ def test_right_tab_and_inline_math_are_emitted_before_number() -> None:
     # matematika yang sama ditulis sebagai inline dalam paragraf bergaya.
     assert inlines[0] == {"t": "Math", "c": [{"t": "InlineMath"}, "x^2"]}
     assert inlines[1] == {"t": "RawInline", "c": ["openxml", TAB_MARKUP]}
+
+
+def test_front_and_back_headings_do_not_increment_chapter() -> None:
+    blocks = (
+        *(_header(title=f"Front {number}") for number in range(1, 6)),
+        _header(title="Bab Satu"),
+        _equation("a"),
+        _header(title="Bab Dua"),
+        _equation("b"),
+        _header(title="Lampiran"),
+    )
+
+    document = equations.apply(
+        _document(*blocks),
+        _role_context("front", "front", "front", "front", "front", "body", "body", "back"),
+    )
+
+    assert _numbers(document) == ["(1.1)", "(2.1)"]
+
+
+def test_equation_before_first_body_chapter_is_rejected() -> None:
+    document = _document(_header(title="Lembar Pengesahan"), _equation("x^2"))
+
+    with pytest.raises(FilterError, match="EQUATION-CHAPTER"):
+        equations.apply(document, _role_context("front"))
 
 
 def test_equation_before_chapter_is_rejected() -> None:
