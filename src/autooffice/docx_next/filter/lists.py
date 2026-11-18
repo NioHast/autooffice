@@ -7,8 +7,10 @@ tidak ada judul cadangan di kode. Nomor caption ditulis literal oleh filter
 caption, bukan field ``SEQ``, sehingga daftar memakai ``TC`` dan ``TOC \f``;
 ``TOC \c`` tidak dapat menemukan caption tanpa field ``SEQ``.
 
-Satu caption menghasilkan tepat satu field ``TC``. Caption yang sudah memuat
-field ``TC`` tidak menerima field kedua, sehingga filter aman dijalankan ulang.
+Satu caption atau persamaan menghasilkan tepat satu field ``TC``. Paragraf
+persamaan ditelusuri sampai ke dalam ``Div`` dan wadah blok lain. Node yang
+sudah memuat field ``TC`` tidak menerima field kedua, sehingga filter aman
+dijalankan ulang.
 """
 
 import re
@@ -19,6 +21,7 @@ from typing import Any
 
 from autooffice.docx_next.errors import FilterError
 from autooffice.docx_next.filter import meta
+from autooffice.docx_next.filter.equations import EQUATION_STYLE
 
 __all__ = ["CATEGORIES", "ListSpec", "apply", "category_spec"]
 
@@ -200,28 +203,94 @@ def _last_inlines(blocks: list[Any]) -> list[Any] | None:
 
 def _add_equation_fields(blocks: list[Any], spec: ListSpec) -> None:
     """Tambahkan satu field ``TC`` pada setiap paragraf persamaan display."""
-    for block in blocks:
-        if _tag(block) not in spec.block_tags:
-            continue
-        inlines = _content(block)
-        if not isinstance(inlines, list) or not _has_display_math(inlines):
-            continue
-        if _contains_tc(block):
-            continue
-        number = _normalize(_inlines_text(inlines))
-        inlines.append(_tc_inline(number, spec))
+    _visit_equation_blocks(blocks, spec, in_equation_div=False)
+
+
+def _visit_equation_blocks(value: object, spec: ListSpec, *, in_equation_div: bool) -> None:
+    """Telusuri wadah blok dan beri ``TC`` pada setiap paragraf persamaan."""
+    if isinstance(value, list):
+        for item in value:
+            _visit_equation_blocks(item, spec, in_equation_div=in_equation_div)
+        return
+    if not isinstance(value, dict):
+        return
+    tag = _tag(value)
+    if tag in _TEXT_BLOCKS:
+        _add_equation_tc(value, spec, in_equation_div=in_equation_div)
+        return
+    if tag not in {"BlockQuote", "Div"}:
+        return
+    content = _content(value)
+    children = _div_children(content) if tag == "Div" else content
+    nested = tag == "Div" and _is_equation_div(content)
+    _visit_equation_blocks(children, spec, in_equation_div=nested)
+
+
+def _add_equation_tc(block: object, spec: ListSpec, *, in_equation_div: bool) -> None:
+    """Tambahkan ``TC`` bila paragraf memuat persamaan display atau persamaan bernomor."""
+    inlines = _content(block)
+    if not isinstance(inlines, list):
+        return
+    if not _has_display_math(inlines) and not (in_equation_div and _has_inline_math(inlines)):
+        return
+    if _contains_tc(block):
+        return
+    number = _normalize(_inlines_text(inlines))
+    inlines.append(_tc_inline(number, spec))
+
+
+def _div_children(content: object) -> object:
+    """Ambil daftar blok anak ``Div``, atau isi apa adanya bila bentuknya asing."""
+    if isinstance(content, list) and len(content) == 2:
+        return content[1]
+    return content
+
+
+def _is_equation_div(content: object) -> bool:
+    """True bila atribut ``Div`` memakai ``custom-style`` ``Equation``."""
+    if not isinstance(content, list) or len(content) != 2:
+        return False
+    return _style_name(content[0]) == EQUATION_STYLE
+
+
+def _style_name(attributes: object) -> str | None:
+    """Cari nilai ``custom-style`` pada atribut node Pandoc."""
+    if not isinstance(attributes, list) or len(attributes) != 3:
+        return None
+    pairs = attributes[2]
+    if not isinstance(pairs, list):
+        return None
+    for pair in pairs:
+        if (
+            isinstance(pair, list)
+            and len(pair) == 2
+            and pair[0] == "custom-style"
+            and isinstance(pair[1], str)
+        ):
+            return pair[1]
+    return None
 
 
 def _has_display_math(inlines: list[Any]) -> bool:
     """True bila paragraf memuat matematika display."""
+    return _has_math(inlines, "DisplayMath")
+
+
+def _has_inline_math(inlines: list[Any]) -> bool:
+    """True bila paragraf memuat matematika inline."""
+    return _has_math(inlines, "InlineMath")
+
+
+def _has_math(inlines: list[Any], math_type: str) -> bool:
+    """True bila salah satu inline ``Math`` memakai tipe yang dicari."""
     for node in inlines:
         if _tag(node) != "Math":
             continue
         content = _content(node)
         if not isinstance(content, list) or not content:
             continue
-        math_type = content[0]
-        if _tag(math_type) == "DisplayMath":
+        kind = content[0]
+        if _tag(kind) == math_type:
             return True
     return False
 
