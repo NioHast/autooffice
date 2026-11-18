@@ -4,17 +4,17 @@ import importlib
 import importlib.metadata
 
 ENTRY_POINT_NAME = "autooffice-pandoc-filter"
-ENTRY_POINT_VALUE = "autooffice.docx_next.filter.__main__:main"
+ENTRY_POINT_VALUE = "autooffice.docx.filter.__main__:main"
 
 
 def test_filter_module_exposes_main() -> None:
-    module = importlib.import_module("autooffice.docx_next.filter.__main__")
+    module = importlib.import_module("autooffice.docx.filter.__main__")
 
     assert callable(module.main)
 
 
 def test_filter_console_script_resolves() -> None:
-    module = importlib.import_module("autooffice.docx_next.filter.__main__")
+    module = importlib.import_module("autooffice.docx.filter.__main__")
     matches = [
         entry
         for entry in importlib.metadata.entry_points(group="console_scripts")

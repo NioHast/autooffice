@@ -68,10 +68,10 @@ tidak lolos secara vakum.
 
 ## Kepemilikan
 
-- `tests/docx/test_tables.py`
-- `tests/docx/test_stages_captions.py`
-- `src/autooffice/docx/package/tables.py`
-- `src/autooffice/docx/package/captions.py`
+- `tests/docx/test_tables.py` (dihapus)
+- `tests/docx/test_stages_captions.py` (dihapus)
+- `src/autooffice/docx/package/tables.py` (dihapus)
+- `src/autooffice/docx/package/captions.py` (dihapus)
 
 ## Di luar scope
 

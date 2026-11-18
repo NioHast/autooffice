@@ -36,8 +36,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCHEMA_FILE = Path("src/autooffice/docx_next/config/schema.py")
-ENGINE_DIRECTORY = Path("src/autooffice/docx_next")
+SCHEMA_FILE = Path("src/autooffice/docx/config/schema.py")
+ENGINE_DIRECTORY = Path("src/autooffice/docx")
 CONFIG_CLASS = "DocumentConfig"
 CONFIG_FACTORIES = frozenset({"DocumentConfig", "validate_config", "validate_front_matter"})
 CONFIG_NAMES = frozenset({"config"})

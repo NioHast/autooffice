@@ -36,7 +36,7 @@ google = [
 
 [project.scripts]
 autooffice = "autooffice.cli.main:main"
-autooffice-pandoc-filter = "autooffice.docx_next.filter.__main__:main"
+autooffice-pandoc-filter = "autooffice.docx.filter.__main__:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
@@ -50,7 +50,6 @@ autooffice = [
     "assets/**/*",
     "design/data/**/*",
     "docx/data/**/*",
-    "docx_next/data/**/*",
 ]
 
 [tool.ruff]
@@ -226,6 +225,12 @@ forbidden_modules = [
     "autooffice.google",
     "autooffice.cli",
 ]
+# Kontrak CLI adalah harness verifikasi, bukan kode runtime: modul ini
+# sengaja memanggil parser dan validator CLI untuk menguji permukaan publik.
+ignore_imports = [
+    "autooffice.docx.contracts.cli -> autooffice.cli",
+    "autooffice.docx.contracts.cli -> autooffice.cli.*",
+]
 
 [[tool.importlinter.contracts]]
 name = "domain AutoOffice tidak boleh mengimpor CLI"
@@ -238,3 +243,8 @@ source_modules = [
     "autooffice.docx",
 ]
 forbidden_modules = ["autooffice.cli"]
+# Alasan sama dengan kontrak autooffice.docx di atas.
+ignore_imports = [
+    "autooffice.docx.contracts.cli -> autooffice.cli",
+    "autooffice.docx.contracts.cli -> autooffice.cli.*",
+]

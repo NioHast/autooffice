@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pemeriksa konsistensi kontrak kode AutoOffice.
 
-Checker memuat setiap modul di ``src/autooffice/docx_next/contracts`` kecuali
+Checker memuat setiap modul di ``src/autooffice/docx/contracts`` kecuali
 ``__init__``, memastikan modul mengekspor ``CONTRACT``, lalu memeriksa nama
 jalur kerja, cakupan berkas, invarian, kode error, budget, jumlah kasus, dan
 kesesuaian jumlah kasus dengan dokumen kontraknya.
@@ -29,10 +29,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from autooffice.docx_next.contracts import Case, ConfigKey, Contract, Invariant
+from autooffice.docx.contracts import Case, ConfigKey, Contract, Invariant
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CONTRACTS_DIR = Path("src/autooffice/docx_next/contracts")
+CONTRACTS_DIR = Path("src/autooffice/docx/contracts")
 DOCS_DIR = Path("docs/dev/lanes")
 MODULE_INIT = "__init__.py"
 MIN_CASES = 6
@@ -313,7 +313,7 @@ def _document_config_fields() -> frozenset[str]:
     """Field publik ``DocumentConfig`` yang boleh menjadi segmen path pertama."""
     from dataclasses import fields
 
-    from autooffice.docx_next.config.schema import DocumentConfig
+    from autooffice.docx.config.schema import DocumentConfig
 
     return frozenset(item.name for item in fields(DocumentConfig))
 
@@ -338,8 +338,8 @@ def _config_path_known(path: str) -> bool:
     ``CONFIG-UNKNOWN-KEY``. Dengan begitu checker membaca perilaku
     ``DocumentConfig`` yang sebenarnya, bukan daftar salinan manual.
     """
-    from autooffice.docx_next.config.schema import validate_front_matter
-    from autooffice.docx_next.errors import ConfigError
+    from autooffice.docx.config.schema import validate_front_matter
+    from autooffice.docx.errors import ConfigError
 
     parts = tuple(path.split("."))
     if not path or any(not part.strip() for part in parts):

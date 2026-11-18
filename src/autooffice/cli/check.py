@@ -54,30 +54,57 @@ class CheckResult:
         return sum(1 for finding in self.findings if finding.severity == "error")
 
 
-def load_markdown_project(source: Path) -> Any:
-    """Muat dan validasi project Markdown memakai API domain DOCX.
+def load_markdown_document(source: Path) -> Any:
+    """Baca dan validasi ``document.md`` memakai API domain DOCX.
 
-    Fungsi ini tidak menjalankan Pandoc. Front matter, format, struktur, aset,
-    dan urutan heading divalidasi oleh ``load_project`` serta
-    ``validate_body``.
+    Fungsi ini tidak menjalankan Pandoc. Front matter divalidasi oleh skema
+    engine, sedangkan isi Markdown divalidasi terpisah oleh
+    :func:`autooffice.docx.validate.validate_markdown`.
     """
-    from autooffice.docx.document import load_project
-    from autooffice.docx.stages.validate import validate_body
+    from autooffice.docx.config.schema import validate_front_matter
+    from autooffice.docx.document import read_document
 
-    project = load_project(source)
-    validate_body(project.document)
-    return project
+    document = read_document(source)
+    validate_front_matter(document.front_matter)
+    return document
 
 
 def check_markdown(
     source: Path,
     targets: tuple[str, ...],
 ) -> CheckResult:
-    """Validasi front matter, format, struktur, aset, heading, dan caption."""
-    project = load_markdown_project(source)
+    """Validasi front matter, caption, alt text, dan urutan heading body."""
+    from autooffice.docx.errors import DocxNextError
+    from autooffice.docx.validate import validate_markdown
+
+    try:
+        document = load_markdown_document(source)
+    except DocxNextError as exc:
+        return CheckResult(
+            source=source,
+            kind=InputKind.MARKDOWN,
+            targets=targets,
+            findings=(
+                Finding(
+                    severity="error",
+                    message=exc.message,
+                    rule=exc.code,
+                    file=str(source),
+                ),
+            ),
+        )
+
+    line_offset = document.source.count("\n", 0, document.body_start)
+    issues = validate_markdown(document.body, path=source, line_offset=line_offset)
     findings = [
-        Finding(severity="warning", message=str(warning), rule="docx", file=str(source))
-        for warning in getattr(project, "warnings", ())
+        Finding(
+            severity="error",
+            message=f"{issue.kind} {issue.message}",
+            rule=issue.code,
+            file=str(source),
+            line=issue.line,
+        )
+        for issue in issues
     ]
     return CheckResult(
         source=source,
@@ -334,5 +361,5 @@ __all__ = [
     "Finding",
     "check_deck",
     "check_markdown",
-    "load_markdown_project",
+    "load_markdown_document",
 ]

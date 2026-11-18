@@ -22,7 +22,7 @@ pytestmark = [pytest.mark.packaging, pytest.mark.integration, pytest.mark.slow]
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BUILD_TIMEOUT_S = 600
 ENTRY_POINT = "autooffice.cli.main:main"
-FILTER_ENTRY_POINT = "autooffice.docx_next.filter.__main__:main"
+FILTER_ENTRY_POINT = "autooffice.docx.filter.__main__:main"
 
 _EXCLUDED_NAMES = frozenset(
     {
@@ -64,11 +64,8 @@ _PACKAGE_DATA_FILES = (
     "autooffice/design/data/themes.yaml",
     "autooffice/design/data/tokens.yaml",
     "autooffice/docx/data/formats/undip-msi/citation.csl",
-    "autooffice/docx/data/formats/undip-msi/format.yaml",
     "autooffice/docx/data/formats/undip-msi/logo.jpg",
     "autooffice/docx/data/formats/undip-msi/reference.docx",
-    "autooffice/docx/data/glossary/istilah.tsv",
-    "autooffice/docx/data/structures/assignment/structure.yaml",
 )
 
 

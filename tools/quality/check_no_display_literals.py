@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Pemeriksa teks tampilan yang di-hardcode pada engine docx_next.
+"""Pemeriksa teks tampilan yang di-hardcode pada engine docx.
 
 Checker memindai string literal Python pada tiga direktori engine:
-``src/autooffice/docx_next/filter``, ``engine``, dan ``package``. Literal
+``src/autooffice/docx/filter``, ``engine``, dan ``package``. Literal
 dianggap teks tampilan bila memuat kata label dokumen Indonesia yang dikenali
 (``Tabel``, ``Gambar``, ``Lampiran``, ``Persamaan``, ``Pustaka``, ``Daftar``,
 ``DAFTAR``) atau rangkaian minimal dua kata huruf kapital, misalnya
@@ -37,7 +37,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-TARGET_RELATIVE = Path("src") / "autooffice" / "docx_next"
+TARGET_RELATIVE = Path("src") / "autooffice" / "docx"
 SCAN_DIRECTORIES: tuple[str, ...] = ("filter", "engine", "package")
 PATTERN_FUNCTIONS: frozenset[str] = frozenset({"compile", "fullmatch", "match"})
 PATTERN_MODULE = "re"
@@ -126,11 +126,11 @@ def _resolve_root(root: str | Path) -> Path:
 
 
 def _target_directory(root: Path) -> Path:
-    """Pilih direktori engine: root repo, direktori docx_next, atau root langsung."""
-    for candidate in (root / TARGET_RELATIVE, root / "docx_next"):
+    """Pilih direktori engine: root repo, direktori docx, atau root langsung."""
+    for candidate in (root / TARGET_RELATIVE, root / "docx"):
         if candidate.is_dir():
             return candidate
-    if root.name == "docx_next" or any(root.glob("*.py")):
+    if root.name == "docx" or any(root.glob("*.py")):
         return root
     return root / TARGET_RELATIVE
 
@@ -364,7 +364,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="check_no_display_literals.py",
         description=(
-            "Periksa literal teks dokumen yang di-hardcode pada engine src/autooffice/docx_next."
+            "Periksa literal teks dokumen yang di-hardcode pada engine src/autooffice/docx."
         ),
     )
     parser.add_argument(
@@ -372,7 +372,7 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         type=Path,
         default=None,
-        help="akar repo atau direktori docx_next; default direktori kerja",
+        help="akar repo atau direktori docx; default direktori kerja",
     )
     parser.add_argument(
         "--json",

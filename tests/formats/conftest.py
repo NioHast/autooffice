@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from autooffice.docx_next.engine.pipeline import PipelineOptions, PipelineResult, run_pipeline
-from autooffice.docx_next.package import DocumentPackage, apply_sections, verify_or_raise
+from autooffice.docx.engine.pipeline import PipelineOptions, PipelineResult, run_pipeline
+from autooffice.docx.package import DocumentPackage, apply_sections, verify_or_raise
 
 __all__ = [
     "BuiltDocument",

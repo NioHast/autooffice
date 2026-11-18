@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG_SCRIPT = ROOT / "tools" / "reference" / "catalog.py"
 REFERENCE_DOCX = (
-    ROOT / "src" / "autooffice" / "docx_next" / "data" / "formats" / "undip-msi" / "reference.docx"
+    ROOT / "src" / "autooffice" / "docx" / "data" / "formats" / "undip-msi" / "reference.docx"
 )
 MARKDOWN_CATALOG = ROOT / "docs" / "format" / "reference-catalog.md"
 JSON_CATALOG = ROOT / "tools" / "reference" / "reference-catalog.json"

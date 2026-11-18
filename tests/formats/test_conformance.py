@@ -1,6 +1,6 @@
 """Harness konformasi keluaran DOCX untuk setiap fixture format.
 
-Setiap fixture dibangun lewat :func:`autooffice.docx_next.engine.pipeline.run_pipeline`
+Setiap fixture dibangun lewat :func:`autooffice.docx.engine.pipeline.run_pipeline`
 langsung, bukan lewat CLI. Ekspektasi dihitung ulang dari ``document.md`` dengan
 parser sederhana di modul ini; oracle tidak memanggil fungsi filter atau helper
 pipeline agar tidak ikut mewarisi bug implementasi yang sedang diuji.
@@ -18,11 +18,11 @@ import pytest
 from lxml import etree
 from ruamel.yaml import YAML
 
-from autooffice.docx_next.engine.manifest import sha256_file, verify_manifest
-from autooffice.docx_next.engine.pipeline import PipelineOptions, run_pipeline
-from autooffice.docx_next.errors import DocxNextError
-from autooffice.docx_next.package import DocumentPackage, field_balance_problems
-from autooffice.docx_next.package.verify import FORMAT_CODE, verify_package
+from autooffice.docx.engine.manifest import sha256_file, verify_manifest
+from autooffice.docx.engine.pipeline import PipelineOptions, run_pipeline
+from autooffice.docx.errors import DocxNextError
+from autooffice.docx.package import DocumentPackage, field_balance_problems
+from autooffice.docx.package.verify import FORMAT_CODE, verify_package
 from tests.formats.conftest import BuiltDocument, FormatFixture, PackageAdapter
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"

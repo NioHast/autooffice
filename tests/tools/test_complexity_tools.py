@@ -34,7 +34,7 @@ def _large_function_source() -> str:
 def test_simple_function_passes(tmp_path: Path) -> None:
     path = _write(
         tmp_path,
-        "src/autooffice/docx_next/module.py",
+        "src/autooffice/docx/module.py",
         "def add(left: int, right: int) -> int:\n    return left + right\n",
     )
 
@@ -48,7 +48,7 @@ def test_simple_function_passes(tmp_path: Path) -> None:
 def test_simple_function_metrics_are_counted(tmp_path: Path) -> None:
     path = _write(
         tmp_path,
-        "src/autooffice/docx_next/module.py",
+        "src/autooffice/docx/module.py",
         "def add(left: int, right: int) -> int:\n    return left + right\n",
     )
 
@@ -68,7 +68,7 @@ def test_simple_function_metrics_are_counted(tmp_path: Path) -> None:
 def test_function_over_every_soft_limit_fails(tmp_path: Path) -> None:
     path = _write(
         tmp_path,
-        "src/autooffice/docx_next/module.py",
+        "src/autooffice/docx/module.py",
         _large_function_source(),
     )
 
@@ -86,7 +86,7 @@ def test_function_over_every_soft_limit_fails(tmp_path: Path) -> None:
 
 
 def test_empty_file_passes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    path = _write(tmp_path, "src/autooffice/docx_next/empty.py", "")
+    path = _write(tmp_path, "src/autooffice/docx/empty.py", "")
 
     result = check_complexity.check([str(path)])
     code = check_complexity.main([str(path)])
@@ -119,7 +119,7 @@ def test_json_output_is_machine_readable(
 ) -> None:
     path = _write(
         tmp_path,
-        "src/autooffice/docx_next/module.py",
+        "src/autooffice/docx/module.py",
         "def wide(a, b, c, d, e, f):\n    return a\n",
     )
 
@@ -142,7 +142,7 @@ def test_text_output_prints_violation_table(
 ) -> None:
     path = _write(
         tmp_path,
-        "src/autooffice/docx_next/module.py",
+        "src/autooffice/docx/module.py",
         "def wide(a, b, c, d, e, f):\n    return a\n",
     )
 
@@ -158,10 +158,10 @@ def test_text_output_prints_violation_table(
     assert "params" in output
 
 
-def test_default_target_scans_docx_next(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_default_target_scans_docx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _write(
         tmp_path,
-        "src/autooffice/docx_next/module.py",
+        "src/autooffice/docx/module.py",
         "def add(left: int, right: int) -> int:\n    return left + right\n",
     )
     monkeypatch.chdir(tmp_path)
@@ -176,10 +176,10 @@ def test_default_target_scans_docx_next(tmp_path: Path, monkeypatch: pytest.Monk
 def test_glob_pattern_selects_nested_files(tmp_path: Path) -> None:
     _write(
         tmp_path,
-        "src/autooffice/docx_next/deep/module.py",
+        "src/autooffice/docx/deep/module.py",
         "def add(left: int, right: int) -> int:\n    return left + right\n",
     )
-    pattern = str(tmp_path / "src" / "autooffice" / "docx_next" / "**" / "*.py")
+    pattern = str(tmp_path / "src" / "autooffice" / "docx" / "**" / "*.py")
 
     result = check_complexity.check([pattern])
 

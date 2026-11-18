@@ -16,7 +16,7 @@ CHECK_SCRIPT = ROOT / "tools" / "reference" / "check_ref.py"
 BASE_DOCX = ROOT / "tools" / "reference" / "base.docx"
 REFERENCE_DOCX = ROOT / "tools" / "reference" / "reference.docx"
 DATA_REFERENCE_DOCX = (
-    ROOT / "src" / "autooffice" / "docx_next" / "data" / "formats" / "undip-msi" / "reference.docx"
+    ROOT / "src" / "autooffice" / "docx" / "data" / "formats" / "undip-msi" / "reference.docx"
 )
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"

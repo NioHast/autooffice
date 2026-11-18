@@ -1,14 +1,14 @@
 # Katalog reference.docx
 
 Berkas ini dihasilkan oleh `tools/reference/catalog.py` dari
-`src/autooffice/docx_next/data/formats/undip-msi/reference.docx`.
+`src/autooffice/docx/data/formats/undip-msi/reference.docx`.
 Jangan sunting manual: ubah `build.py` lalu jalankan ulang katalog.
 Katalog memuat seluruh isi reference, termasuk style bawaan
 `base.docx` yang tidak ditulis di `build.py`.
 
 | Ringkasan | Nilai |
 | --- | --- |
-| Sumber | `src/autooffice/docx_next/data/formats/undip-msi/reference.docx` |
+| Sumber | `src/autooffice/docx/data/formats/undip-msi/reference.docx` |
 | SHA-256 | `30a2e3d1eef0f514b548f0fbe307141ca64f2560bc202a217c0ffe9b5f592c79` |
 | Ukuran | 13192 byte (19 part) |
 | Style | 70 |

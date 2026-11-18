@@ -32,7 +32,7 @@ A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
-FORMATS_DIR = REPO_ROOT / "src" / "autooffice" / "docx_next" / "data" / "formats"
+FORMATS_DIR = REPO_ROOT / "src" / "autooffice" / "docx" / "data" / "formats"
 DEFAULT_REFERENCE = FORMATS_DIR / "undip-msi" / "reference.docx"
 DEFAULT_MARKDOWN = REPO_ROOT / "docs" / "format" / "reference-catalog.md"
 DEFAULT_JSON = HERE / "reference-catalog.json"

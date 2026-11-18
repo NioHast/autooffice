@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": {
-    "path": "src/autooffice/docx_next/data/formats/undip-msi/reference.docx",
+    "path": "src/autooffice/docx/data/formats/undip-msi/reference.docx",
     "sha256": "30a2e3d1eef0f514b548f0fbe307141ca64f2560bc202a217c0ffe9b5f592c79",
     "bytes": 13192,
     "partCount": 19

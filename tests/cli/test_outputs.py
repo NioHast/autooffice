@@ -9,37 +9,29 @@ from autooffice.cli.outputs import (
     atomic_copy,
     atomic_write_text,
     deck_outputs,
-    docx_outputs,
+    docx_output_path,
     planned_deck_files,
-    planned_docx_files,
     resolve_output_directory,
 )
 
 
-def test_docx_outputs_example_uses_out_directory(tmp_path: Path) -> None:
+def test_docx_output_path_example_uses_out_directory(tmp_path: Path) -> None:
     source = tmp_path / "examples" / "demo" / "document.md"
-    outputs = docx_outputs(source, "Laporan")
-    assert outputs.output_dir == source.parent / "out"
-    assert outputs.docx == source.parent / "out" / "Laporan.docx"
-    assert outputs.manifest == source.parent / ".laporan" / "manifest.json"
-    assert outputs.terms == source.parent / ".laporan" / "istilah-baru.txt"
-    assert outputs.build_dir == source.parent / ".laporan-build"
+
+    assert docx_output_path(source, "Laporan") == source.parent / "out" / "Laporan.docx"
 
 
-def test_docx_outputs_user_document_uses_source_directory(tmp_path: Path) -> None:
+def test_docx_output_path_user_document_uses_source_directory(tmp_path: Path) -> None:
     source = tmp_path / "document.md"
-    outputs = docx_outputs(source, "Tugas")
-    assert outputs.output_dir == tmp_path
-    assert outputs.docx == tmp_path / "Tugas.docx"
+
+    assert docx_output_path(source, "Tugas") == tmp_path / "Tugas.docx"
 
 
-def test_docx_outputs_out_overrides_only_final_artifacts(tmp_path: Path) -> None:
+def test_docx_output_path_out_overrides_final_artifact(tmp_path: Path) -> None:
     source = tmp_path / "examples" / "demo" / "document.md"
     out = tmp_path / "custom"
-    outputs = docx_outputs(source, "Laporan", out)
-    assert outputs.docx == out / "Laporan.docx"
-    assert outputs.manifest == source.parent / ".laporan" / "manifest.json"
-    assert outputs.build_dir == source.parent / ".laporan-build"
+
+    assert docx_output_path(source, "Laporan", out) == out / "Laporan.docx"
 
 
 def test_deck_outputs_example_layout(tmp_path: Path) -> None:
@@ -72,9 +64,9 @@ def test_resolve_output_directory_rejects_file(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("report_name", ["", "../escape", "a/b", "bad:name"])
-def test_docx_outputs_rejects_unsafe_report_name(tmp_path: Path, report_name: str) -> None:
+def test_docx_output_path_rejects_unsafe_report_name(tmp_path: Path, report_name: str) -> None:
     with pytest.raises(CliError, match="report_name"):
-        docx_outputs(tmp_path / "document.md", report_name)
+        docx_output_path(tmp_path / "document.md", report_name)
 
 
 @pytest.mark.parametrize("file_name", ["...yaml", "..yaml", ".. .yaml", ".yaml"])
@@ -105,7 +97,7 @@ def test_report_name_rejects_windows_reserved_devices(
     report_name: str,
 ) -> None:
     with pytest.raises(CliError, match="perangkat Windows") as error:
-        docx_outputs(tmp_path / "document.md", report_name)
+        docx_output_path(tmp_path / "document.md", report_name)
 
     assert error.value.code == "CLI-REPORT-NAME"
 
@@ -124,7 +116,7 @@ def test_output_names_reject_excessive_length(tmp_path: Path) -> None:
     long_name = "laporan-" + "a" * 220
 
     with pytest.raises(CliError, match="terlalu panjang") as error:
-        docx_outputs(tmp_path / "document.md", long_name)
+        docx_output_path(tmp_path / "document.md", long_name)
 
     assert error.value.code == "CLI-REPORT-NAME"
 
@@ -136,18 +128,9 @@ def test_output_names_reject_excessive_length(tmp_path: Path) -> None:
 
 
 def test_report_name_allows_internal_dots(tmp_path: Path) -> None:
-    outputs = docx_outputs(tmp_path / "document.md", "Laporan 2026.1")
+    output = docx_output_path(tmp_path / "document.md", "Laporan 2026.1")
 
-    assert outputs.docx.name == "Laporan 2026.1.docx"
-
-
-def test_planned_docx_files_follow_targets_and_terms(tmp_path: Path) -> None:
-    outputs = docx_outputs(tmp_path / "document.md", "Tugas")
-    assert planned_docx_files(outputs, ("docx",), terms=True) == (
-        outputs.docx,
-        outputs.manifest,
-        outputs.terms,
-    )
+    assert output.name == "Laporan 2026.1.docx"
 
 
 def test_planned_deck_files_include_transcript_only_when_present(tmp_path: Path) -> None:

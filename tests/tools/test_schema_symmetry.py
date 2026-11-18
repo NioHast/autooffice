@@ -38,8 +38,8 @@ def _write(root: Path, relative: str, text: str) -> Path:
 
 
 def _repo(root: Path, source: str, schema: str = SCHEMA_SOURCE) -> Path:
-    _write(root, "src/autooffice/docx_next/config/schema.py", schema)
-    _write(root, "src/autooffice/docx_next/engine/pipeline.py", source)
+    _write(root, "src/autooffice/docx/config/schema.py", schema)
+    _write(root, "src/autooffice/docx/engine/pipeline.py", source)
     return root
 
 
@@ -81,7 +81,7 @@ def test_undeclared_key_is_reported(tmp_path: Path) -> None:
 
     assert result.read_keys == ("alpha", "beta", "gamma")
     assert _pairs(result) == [("undeclared-key", "gamma")]
-    assert result.findings[0].locations == ("src/autooffice/docx_next/engine/pipeline.py:6 (get)",)
+    assert result.findings[0].locations == ("src/autooffice/docx/engine/pipeline.py:6 (get)",)
 
 
 def test_allowlist_suppresses_findings(tmp_path: Path) -> None:
@@ -141,7 +141,7 @@ def test_symmetric_schema_passes(tmp_path: Path, capsys: pytest.CaptureFixture[s
 def test_all_read_patterns_are_recognized(tmp_path: Path) -> None:
     _write(
         tmp_path,
-        "src/autooffice/docx_next/config/schema.py",
+        "src/autooffice/docx/config/schema.py",
         """from dataclasses import dataclass
 
 
@@ -155,7 +155,7 @@ class DocumentConfig:
     )
     _write(
         tmp_path,
-        "src/autooffice/docx_next/engine/pipeline.py",
+        "src/autooffice/docx/engine/pipeline.py",
         "from .config.schema import DocumentConfig, validate_front_matter\n"
         "from .filter import meta\n\n\n"
         "def load(front_matter: dict[str, object]) -> tuple[object, object, object, object]:\n"
@@ -197,7 +197,7 @@ def test_plain_config_argument_is_recognized_and_shadowing_is_ignored(tmp_path: 
     )
     _write(
         root,
-        "src/autooffice/docx_next/engine/other.py",
+        "src/autooffice/docx/engine/other.py",
         "class OtherConfig:\n"
         "    unknown = 'x'\n\n\n"
         "def unrelated(config: OtherConfig) -> str:\n"
@@ -230,7 +230,7 @@ def test_json_payload_lists_findings(tmp_path: Path, capsys: pytest.CaptureFixtu
             "kind": "dead-key",
             "key": "beta",
             "detail": "field DocumentConfig tidak dibaca kode engine",
-            "locations": ["src/autooffice/docx_next/config/schema.py:7"],
+            "locations": ["src/autooffice/docx/config/schema.py:7"],
         }
     ]
 

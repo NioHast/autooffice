@@ -11,14 +11,14 @@ import tomllib
 import pytest
 
 from autooffice.design import fonts, tokens
-from autooffice.docx import paths
+from autooffice.docx.config.resolve import format_path, resolve_reference
 from tests._helpers.paths import repo_root
 
 pytestmark = pytest.mark.packaging
 
 REPO_ROOT = repo_root()
 ENTRY_POINT = "autooffice.cli.main:main"
-FILTER_ENTRY_POINT = "autooffice.docx_next.filter.__main__:main"
+FILTER_ENTRY_POINT = "autooffice.docx.filter.__main__:main"
 
 
 def _console_scripts() -> dict[str, str]:
@@ -92,18 +92,12 @@ def test_design_package_data_resolves() -> None:
 
 
 def test_docx_package_data_resolves() -> None:
-    """Format, structure, and glossary data resolve inside the package."""
+    """Format assets resolve inside the package."""
 
-    format_root = paths.format_dir("undip-msi")
-    assert (format_root / "format.yaml").is_file()
+    format_root = format_path("undip-msi")
+    assert resolve_reference("undip-msi") == format_root / "reference.docx"
     assert (format_root / "citation.csl").is_file()
-    assert (format_root / "reference.docx").is_file()
     assert (format_root / "logo.jpg").is_file()
-
-    structure_root = paths.structure_dir("assignment")
-    assert (structure_root / "structure.yaml").is_file()
-
-    assert paths.glossary_file().is_file()
 
 
 def test_legacy_entry_point_and_package_are_removed() -> None:

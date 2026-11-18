@@ -6,11 +6,7 @@ from pathlib import Path
 import pytest
 
 from autooffice.cli import CliError
-from autooffice.cli.outputs import (
-    deck_outputs,
-    docx_outputs,
-    require_safe_build_directory,
-)
+from autooffice.cli.outputs import deck_outputs, require_safe_build_directory
 
 _SENTINEL = "jangan hilang"
 _OUTSIDE = "sentinel luar"
@@ -69,27 +65,6 @@ def _target_with_sentinel(document: Path, target_name: str) -> tuple[Path, Path]
     sentinel = target / "sentinel.txt"
     sentinel.write_text(_SENTINEL, encoding="utf-8")
     return target, sentinel
-
-
-@pytest.mark.parametrize("target_name", [".git", "assets", "."])
-def test_docx_outputs_rejects_report_build_link_to_internal_target(
-    tmp_path: Path,
-    target_name: str,
-) -> None:
-    source, outside = _source_with_sentinel(tmp_path)
-    target, sentinel = _target_with_sentinel(source.parent, target_name)
-    link = source.parent / ".laporan-build"
-    _dir_link_or_skip(link, target)
-    try:
-        with pytest.raises(CliError) as error:
-            docx_outputs(source, "Laporan")
-
-        assert error.value.code == "CLI-BUILD-PATH"
-        assert source.read_text(encoding="utf-8") == "sumber"
-        assert outside.read_text(encoding="utf-8") == _OUTSIDE
-        assert sentinel.read_text(encoding="utf-8") == _SENTINEL
-    finally:
-        _remove_dir_link(link)
 
 
 @pytest.mark.parametrize("target_name", [".git", "."])
@@ -178,38 +153,10 @@ def test_deck_outputs_rejects_state_child_link_to_git(tmp_path: Path, child: str
 def test_normal_internal_workspace_directories_are_accepted(tmp_path: Path) -> None:
     source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
     document = source.parent
-    (document / ".laporan-build").mkdir()
     (document / ".autooffice-build" / "deck").mkdir(parents=True)
     (document / ".autooffice" / "state").mkdir(parents=True)
-    markdown = document / "document.md"
-    markdown.write_text("sumber", encoding="utf-8")
 
-    assert docx_outputs(markdown, "Laporan").build_dir == document / ".laporan-build"
     assert deck_outputs(source).build_dir == document / ".autooffice-build" / "deck"
-
-
-def test_require_safe_build_directory_revalidates_replaced_report_root(
-    tmp_path: Path,
-) -> None:
-    source, _ = _source_with_sentinel(tmp_path)
-    document = source.parent
-    outputs = docx_outputs(source, "Laporan")
-    target, sentinel = _target_with_sentinel(document, ".git")
-    link = document / ".laporan-build"
-    _dir_link_or_skip(link, target)
-    try:
-        with pytest.raises(CliError) as error:
-            require_safe_build_directory(
-                source,
-                outputs.build_dir,
-                ".laporan-build",
-                per_stem=False,
-            )
-
-        assert error.value.code == "CLI-BUILD-PATH"
-        assert sentinel.read_text(encoding="utf-8") == _SENTINEL
-    finally:
-        _remove_dir_link(link)
 
 
 def test_require_safe_build_directory_revalidates_replaced_stem_link(
@@ -231,26 +178,3 @@ def test_require_safe_build_directory_revalidates_replaced_stem_link(
         assert sentinel.read_text(encoding="utf-8") == _SENTINEL
     finally:
         _remove_dir_link(build_dir)
-
-
-@pytest.mark.skipif(os.name != "nt", reason="junction hanya tersedia di Windows")
-def test_windows_junction_report_build_to_git_is_rejected(tmp_path: Path) -> None:
-    source, outside = _source_with_sentinel(tmp_path)
-    document = source.parent
-    target = document / ".git"
-    target.mkdir()
-    sentinel = target / "config"
-    sentinel.write_text(_SENTINEL, encoding="utf-8")
-    link = document / ".laporan-build"
-    _junction_or_skip(link, target)
-    try:
-        assert link.is_junction()
-        with pytest.raises(CliError) as error:
-            docx_outputs(source, "Laporan")
-
-        assert error.value.code == "CLI-BUILD-PATH"
-        assert source.is_file()
-        assert outside.read_text(encoding="utf-8") == _OUTSIDE
-        assert sentinel.read_text(encoding="utf-8") == _SENTINEL
-    finally:
-        _remove_dir_link(link)
