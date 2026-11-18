@@ -29,3 +29,8 @@ terdaftar pada indeks dan tidak dianggap "tidak terdaftar di indeks kontrak".
 | 1.3 CLI engine | `1.3-cli-engine.md` | aktif |
 | 1.4 reference final | `1.4-reference-final.md` | aktif |
 | 1.5 manifest | `1.5-manifest.md` | aktif |
+| 2.1 filter captions | [`2.1-captions.md`](2.1-captions.md) | aktif |
+| 2.2 filter toc | [`2.2-toc.md`](2.2-toc.md) | aktif |
+| 2.3 filter lists | [`2.3-lists.md`](2.3-lists.md) | aktif |
+| 2.4 filter equations | [`2.4-equations.md`](2.4-equations.md) | aktif |
+| 2.5 filter terms | [`2.5-terms.md`](2.5-terms.md) | aktif |
