@@ -1,0 +1,2240 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "path": "src/autooffice/docx_next/data/formats/undip-msi/reference.docx",
+    "sha256": "bb2e6ff3655e7243013c673f6b9e96e89a60dfd70039d990fe6f4be81076913a",
+    "bytes": 12964,
+    "partCount": 19
+  },
+  "theme": {
+    "major": {
+      "latin": "Aptos Display",
+      "eastAsia": "",
+      "complexScript": ""
+    },
+    "minor": {
+      "latin": "Aptos",
+      "eastAsia": "",
+      "complexScript": ""
+    }
+  },
+  "sectPr": {
+    "pgSz": {
+      "h": 16838,
+      "w": 11906
+    },
+    "pgMar": {
+      "bottom": 1701,
+      "footer": 720,
+      "gutter": 0,
+      "header": 720,
+      "left": 2268,
+      "right": 1701,
+      "top": 2268
+    },
+    "titlePg": true,
+    "footerReferences": [
+      {
+        "type": "default",
+        "relationshipId": "rId9",
+        "part": "word/footer-right.xml"
+      },
+      {
+        "type": "first",
+        "relationshipId": "rId10",
+        "part": "word/footer-center.xml"
+      },
+      {
+        "type": "even",
+        "relationshipId": "rId11",
+        "part": "word/footer-empty.xml"
+      }
+    ]
+  },
+  "footers": [
+    {
+      "part": "word/footer-right.xml",
+      "type": "default",
+      "alignment": "right",
+      "fields": [
+        "PAGE"
+      ]
+    },
+    {
+      "part": "word/footer-center.xml",
+      "type": "first",
+      "alignment": "center",
+      "fields": [
+        "PAGE"
+      ]
+    },
+    {
+      "part": "word/footer-empty.xml",
+      "type": "even",
+      "alignment": null,
+      "fields": []
+    }
+  ],
+  "numbering": [
+    {
+      "abstractNumId": 1,
+      "numIds": [
+        1
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "start": 1,
+          "numFmt": "upperRoman",
+          "pStyle": "Heading1",
+          "isLgl": null,
+          "suff": "nothing",
+          "lvlText": "BAB %1",
+          "lvlJc": "left",
+          "ind": {
+            "firstLine": 0,
+            "left": 0
+          },
+          "tabs": [
+            {
+              "pos": 0,
+              "val": "num"
+            }
+          ]
+        },
+        {
+          "level": 1,
+          "start": 1,
+          "numFmt": "decimal",
+          "pStyle": "Heading2",
+          "isLgl": true,
+          "suff": "tab",
+          "lvlText": "%1.%2.",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 709,
+            "left": 709
+          },
+          "tabs": [
+            {
+              "pos": 720,
+              "val": "num"
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "start": 1,
+          "numFmt": "decimal",
+          "pStyle": "Heading3",
+          "isLgl": true,
+          "suff": "tab",
+          "lvlText": "%1.%2.%3.",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 709,
+            "left": 709
+          },
+          "tabs": [
+            {
+              "pos": 720,
+              "val": "num"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "abstractNumId": 990,
+      "numIds": [
+        1000
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "start": null,
+          "numFmt": "bullet",
+          "pStyle": null,
+          "isLgl": null,
+          "suff": null,
+          "lvlText": " ",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 480,
+            "left": 480
+          },
+          "tabs": [
+            {
+              "pos": 0,
+              "val": "num"
+            }
+          ]
+        },
+        {
+          "level": 1,
+          "start": null,
+          "numFmt": "bullet",
+          "pStyle": null,
+          "isLgl": null,
+          "suff": null,
+          "lvlText": " ",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 480,
+            "left": 1200
+          },
+          "tabs": [
+            {
+              "pos": 720,
+              "val": "num"
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "start": null,
+          "numFmt": "bullet",
+          "pStyle": null,
+          "isLgl": null,
+          "suff": null,
+          "lvlText": " ",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 480,
+            "left": 1920
+          },
+          "tabs": [
+            {
+              "pos": 1440,
+              "val": "num"
+            }
+          ]
+        },
+        {
+          "level": 3,
+          "start": null,
+          "numFmt": "bullet",
+          "pStyle": null,
+          "isLgl": null,
+          "suff": null,
+          "lvlText": " ",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 480,
+            "left": 2640
+          },
+          "tabs": [
+            {
+              "pos": 2160,
+              "val": "num"
+            }
+          ]
+        },
+        {
+          "level": 4,
+          "start": null,
+          "numFmt": "bullet",
+          "pStyle": null,
+          "isLgl": null,
+          "suff": null,
+          "lvlText": " ",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 480,
+            "left": 3360
+          },
+          "tabs": [
+            {
+              "pos": 2880,
+              "val": "num"
+            }
+          ]
+        },
+        {
+          "level": 5,
+          "start": null,
+          "numFmt": "bullet",
+          "pStyle": null,
+          "isLgl": null,
+          "suff": null,
+          "lvlText": " ",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 480,
+            "left": 4080
+          },
+          "tabs": [
+            {
+              "pos": 3600,
+              "val": "num"
+            }
+          ]
+        },
+        {
+          "level": 6,
+          "start": null,
+          "numFmt": "bullet",
+          "pStyle": null,
+          "isLgl": null,
+          "suff": null,
+          "lvlText": " ",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 480,
+            "left": 4800
+          },
+          "tabs": [
+            {
+              "pos": 4320,
+              "val": "num"
+            }
+          ]
+        },
+        {
+          "level": 7,
+          "start": null,
+          "numFmt": "bullet",
+          "pStyle": null,
+          "isLgl": null,
+          "suff": null,
+          "lvlText": " ",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 480,
+            "left": 5520
+          },
+          "tabs": [
+            {
+              "pos": 5040,
+              "val": "num"
+            }
+          ]
+        },
+        {
+          "level": 8,
+          "start": null,
+          "numFmt": "bullet",
+          "pStyle": null,
+          "isLgl": null,
+          "suff": null,
+          "lvlText": " ",
+          "lvlJc": "left",
+          "ind": {
+            "hanging": 480,
+            "left": 6240
+          },
+          "tabs": [
+            {
+              "pos": 5760,
+              "val": "num"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": [
+    {
+      "styleId": "Abstract",
+      "name": "Abstract",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 20,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 300,
+        "before": 100
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "AbstractBody",
+      "name": "AbstractBody",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 20,
+      "bold": null,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 240,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 709,
+        "left": 0,
+        "right": 0
+      },
+      "tabs": [],
+      "jc": "both",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "AbstractBodyEn",
+      "name": "AbstractBodyEn",
+      "type": "paragraph",
+      "basedOn": "AbstractBody",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": true,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "AbstractKeywordText",
+      "name": "AbstractKeywordText",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": true,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "AbstractKeywords",
+      "name": "AbstractKeywords",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 20,
+      "bold": null,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 240,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 0,
+        "right": 0
+      },
+      "tabs": [],
+      "jc": "both",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "AbstractTitle",
+      "name": "Abstract Title",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 20,
+      "bold": true,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 0,
+        "before": 300
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": "center",
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Author",
+      "name": "Author",
+      "type": "paragraph",
+      "basedOn": "Title",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Bibliography",
+      "name": "Bibliography",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 120,
+        "before": 0,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "hanging": 709,
+        "left": 709
+      },
+      "tabs": [],
+      "jc": "both",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "BlockText",
+      "name": "Block Text",
+      "type": "paragraph",
+      "basedOn": "BodyText",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 100,
+        "before": 100
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 480,
+        "right": 480
+      },
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "BodyText",
+      "name": "Body Text",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 709
+      },
+      "tabs": [],
+      "jc": "both",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "BodyTextChar",
+      "name": "Body Text Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Caption",
+      "name": "Caption",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": true,
+      "color": null,
+      "spacing": {
+        "after": 120,
+        "before": 0
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "CaptionedFigure",
+      "name": "Captioned Figure",
+      "type": "paragraph",
+      "basedOn": "Figure",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Compact",
+      "name": "Compact",
+      "type": "paragraph",
+      "basedOn": "BodyText",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 36,
+        "before": 36
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Date",
+      "name": "Date",
+      "type": "paragraph",
+      "basedOn": "Title",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "DefaultParagraphFont",
+      "name": "Default Paragraph Font",
+      "type": "character",
+      "basedOn": null,
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Definition",
+      "name": "Definition",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "DefinitionTerm",
+      "name": "Definition Term",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": true,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 0
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Figure",
+      "name": "Figure",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "FirstParagraph",
+      "name": "First Paragraph",
+      "type": "paragraph",
+      "basedOn": "BodyText",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "FootnoteBlockText",
+      "name": "Footnote Block Text",
+      "type": "paragraph",
+      "basedOn": "FootnoteText",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 100,
+        "before": 100
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 480,
+        "right": 480
+      },
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "FootnoteReference",
+      "name": "Footnote Reference",
+      "type": "character",
+      "basedOn": "BodyTextChar",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "FootnoteText",
+      "name": "Footnote Text",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "ForeignTerm",
+      "name": "Foreign Term",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": true,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading1",
+      "name": "heading 1",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": true,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0
+      },
+      "tabs": [],
+      "jc": "center",
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": 0,
+      "numPr": {
+        "ilvl": 0,
+        "numId": 1
+      }
+    },
+    {
+      "styleId": "Heading1Char",
+      "name": "Heading 1 Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": "majorHAnsi",
+        "hAnsiTheme": "majorHAnsi",
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": 40,
+      "bold": null,
+      "italic": null,
+      "color": "0F4761",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading2",
+      "name": "heading 2",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": true,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 240,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": "left",
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": 1,
+      "numPr": {
+        "ilvl": 1,
+        "numId": 1
+      }
+    },
+    {
+      "styleId": "Heading2Char",
+      "name": "Heading 2 Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": "majorHAnsi",
+        "hAnsiTheme": "majorHAnsi",
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": 32,
+      "bold": null,
+      "italic": null,
+      "color": "0F4761",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading3",
+      "name": "heading 3",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": true,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 240,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": "left",
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": 2,
+      "numPr": {
+        "ilvl": 2,
+        "numId": 1
+      }
+    },
+    {
+      "styleId": "Heading3Char",
+      "name": "Heading 3 Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": 28,
+      "bold": null,
+      "italic": null,
+      "color": "0F4761",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading4",
+      "name": "heading 4",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": true,
+      "color": "0F4761",
+      "spacing": {
+        "after": 40,
+        "before": 80
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": 3,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading4Char",
+      "name": "Heading 4 Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": true,
+      "color": "0F4761",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading5",
+      "name": "heading 5",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": "0F4761",
+      "spacing": {
+        "after": 40,
+        "before": 80
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": 4,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading5Char",
+      "name": "Heading 5 Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": "0F4761",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading6",
+      "name": "heading 6",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": true,
+      "color": "595959",
+      "spacing": {
+        "after": 0,
+        "before": 40
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": 5,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading6Char",
+      "name": "Heading 6 Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": true,
+      "color": "595959",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading7",
+      "name": "heading 7",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": "595959",
+      "spacing": {
+        "after": 0,
+        "before": 40
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": 6,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading7Char",
+      "name": "Heading 7 Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": "595959",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading8",
+      "name": "heading 8",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": true,
+      "color": "272727",
+      "spacing": {
+        "after": 0
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": 7,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading8Char",
+      "name": "Heading 8 Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": true,
+      "color": "272727",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading9",
+      "name": "heading 9",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": "272727",
+      "spacing": {
+        "after": 0
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": true,
+      "keepLines": true,
+      "outlineLvl": 8,
+      "numPr": null
+    },
+    {
+      "styleId": "Heading9Char",
+      "name": "Heading 9 Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": "272727",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Hyperlink",
+      "name": "Hyperlink",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": "000000",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "ImageCaption",
+      "name": "Image Caption",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 240,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 0,
+        "right": 0
+      },
+      "tabs": [],
+      "jc": "center",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "ListParagraph",
+      "name": "List Paragraph",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": {
+        "left": 720
+      },
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Normal",
+      "name": "Normal",
+      "type": "paragraph",
+      "basedOn": null,
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": "both",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "SectionNumber",
+      "name": "Section Number",
+      "type": "character",
+      "basedOn": "BodyTextChar",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "SourceCode",
+      "name": "Source Code",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Courier New",
+        "hAnsi": "Courier New",
+        "cs": "Courier New",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 20,
+      "bold": null,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 240,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 0,
+        "right": 0
+      },
+      "tabs": [],
+      "jc": "left",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Subtitle",
+      "name": "Subtitle",
+      "type": "paragraph",
+      "basedOn": "Title",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": 28,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": {
+        "ilvl": 1,
+        "numId": null
+      }
+    },
+    {
+      "styleId": "SubtitleChar",
+      "name": "Subtitle Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": 28,
+      "bold": null,
+      "italic": null,
+      "color": "595959",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TOC1",
+      "name": "toc 1",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 240,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 0,
+        "right": 0
+      },
+      "tabs": [
+        {
+          "leader": "dot",
+          "pos": 7937,
+          "val": "right"
+        }
+      ],
+      "jc": "left",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TOC2",
+      "name": "toc 2",
+      "type": "paragraph",
+      "basedOn": "TOC1",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 240,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 240,
+        "right": 0
+      },
+      "tabs": [
+        {
+          "pos": 240,
+          "val": "left"
+        },
+        {
+          "leader": "dot",
+          "pos": 7937,
+          "val": "right"
+        }
+      ],
+      "jc": "left",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TOC3",
+      "name": "toc 3",
+      "type": "paragraph",
+      "basedOn": "TOC2",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 240,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 480,
+        "right": 0
+      },
+      "tabs": [
+        {
+          "pos": 480,
+          "val": "left"
+        },
+        {
+          "leader": "dot",
+          "pos": 7937,
+          "val": "right"
+        }
+      ],
+      "jc": "left",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TOCHeading",
+      "name": "TOC Heading",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": true,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0
+      },
+      "tabs": [],
+      "jc": "center",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": 9,
+      "numPr": {
+        "ilvl": null,
+        "numId": 0
+      }
+    },
+    {
+      "styleId": "Table",
+      "name": "Table",
+      "type": "table",
+      "basedOn": "TableNormal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TableCaption",
+      "name": "Table Caption",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 240,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 0,
+        "right": 0
+      },
+      "tabs": [],
+      "jc": "left",
+      "keepNext": true,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TableofFigures",
+      "name": "table of figures",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": null,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 0,
+        "right": 0
+      },
+      "tabs": [
+        {
+          "leader": "dot",
+          "pos": 7937,
+          "val": "right"
+        }
+      ],
+      "jc": "left",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "Title",
+      "name": "Title",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": "majorHAnsi",
+        "hAnsiTheme": "majorHAnsi",
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": 56,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 80,
+        "line": 240,
+        "lineRule": "auto"
+      },
+      "ind": null,
+      "tabs": [],
+      "jc": "center",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TitleChar",
+      "name": "Title Char",
+      "type": "character",
+      "basedOn": "DefaultParagraphFont",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": "majorHAnsi",
+        "hAnsiTheme": "majorHAnsi",
+        "cstheme": "majorBidi",
+        "eastAsiaTheme": "majorEastAsia"
+      },
+      "size": 56,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "VerbatimChar",
+      "name": "Verbatim Char",
+      "type": "character",
+      "basedOn": "BodyTextChar",
+      "font": {
+        "ascii": "Courier New",
+        "hAnsi": "Courier New",
+        "cs": "Courier New",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 20,
+      "bold": null,
+      "italic": null,
+      "color": "000000",
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    }
+  ]
+}
