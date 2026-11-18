@@ -68,6 +68,30 @@ def _equation(source: str, number: str = "") -> dict[str, Any]:
     return {"t": "Para", "c": inlines}
 
 
+def _equation_div(source: str, number: str = "", *, inline: bool = False) -> dict[str, Any]:
+    """Bangun ``Div`` bergaya ``Equation`` dengan satu paragraf persamaan."""
+    math_type = "InlineMath" if inline else "DisplayMath"
+    inlines: list[dict[str, Any]] = [{"t": "Math", "c": [{"t": math_type}, source]}]
+    if inline:
+        inlines.append({"t": "RawInline", "c": ["openxml", "<w:r><w:tab/></w:r>"]})
+    elif number:
+        inlines.append(_space())
+    if number:
+        inlines.append(_str(number))
+    return {
+        "t": "Div",
+        "c": [
+            ["", [], [["custom-style", "Equation"]]],
+            [{"t": "Para", "c": inlines}],
+        ],
+    }
+
+
+def _inline_math(source: str = "x") -> dict[str, Any]:
+    """Bangun inline matematika tanpa tipe display."""
+    return {"t": "Math", "c": [{"t": "InlineMath"}, source]}
+
+
 def _marker(name: str) -> dict[str, Any]:
     """Bangun blok marker daftar sebagai komentar HTML."""
     return {"t": "RawBlock", "c": ["html", f"<!-- {name} -->"]}
@@ -277,6 +301,80 @@ def test_equation_uses_literal_number_for_tc() -> None:
 
     assert _count(result, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
     assert _titles(result) == ["DAFTAR PERSAMAAN"]
+
+
+def test_equation_inside_div_gets_one_tc() -> None:
+    document = _document(
+        _marker("daftar-persamaan"),
+        _equation_div("x = y", "(2.1)"),
+    )
+
+    result = lists.apply(document, _context())
+
+    assert _count(result, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
+    assert _count(result, "TC ") == 1
+
+
+def test_numbered_equation_div_with_inline_math_gets_one_tc() -> None:
+    document = _document(
+        _marker("daftar-persamaan"),
+        _equation_div("x = y", "(2.1)", inline=True),
+    )
+
+    result = lists.apply(document, _context())
+
+    assert _count(result, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
+    assert _count(result, "TC ") == 1
+
+
+def test_two_equations_inside_divs_get_two_tc() -> None:
+    document = _document(
+        _marker("daftar-persamaan"),
+        _equation_div("x = y", "(2.1)"),
+        _equation_div("a = b", "(2.2)"),
+    )
+
+    result = lists.apply(document, _context())
+
+    assert _count(result, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
+    assert _count(result, 'TC "(2.2)" \\f "Equation" \\l 1') == 1
+    assert _count(result, "TC ") == 2
+
+
+def test_equation_div_tc_is_not_duplicated_on_repeat() -> None:
+    document = _document(
+        _marker("daftar-persamaan"),
+        _equation_div("x = y", "(2.1)"),
+        _equation_div("a = b", "(2.2)"),
+    )
+
+    first = lists.apply(document, _context())
+    repeated = lists.apply(
+        {**first, "blocks": [*first["blocks"], _marker("daftar-persamaan")]},
+        _context(),
+    )
+
+    assert _count(repeated, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
+    assert _count(repeated, 'TC "(2.2)" \\f "Equation" \\l 1') == 1
+    assert _count(repeated, "TC ") == 2
+
+
+def test_inline_math_is_not_counted_as_equation() -> None:
+    document = _document(
+        _marker("daftar-persamaan"),
+        {"t": "Para", "c": [_str("Nilai"), _space(), _inline_math()]},
+        {
+            "t": "Div",
+            "c": [
+                ["", [], [["custom-style", "BodyText"]]],
+                [{"t": "Para", "c": [_inline_math()]}],
+            ],
+        },
+    )
+
+    result = lists.apply(document, _context())
+
+    assert _count(result, "TC ") == 0
 
 
 def test_appendix_heading_gets_tc_and_list() -> None:
