@@ -36,6 +36,48 @@ from .docx import (
 )
 from .errors import FooterError, SectionError
 
+PPR_ORDER = (
+    "pStyle",
+    "keepNext",
+    "keepLines",
+    "pageBreakBefore",
+    "framePr",
+    "widowControl",
+    "numPr",
+    "suppressLineNumbers",
+    "pBdr",
+    "shd",
+    "tabs",
+    "suppressAutoHyphens",
+    "kinsoku",
+    "wordWrap",
+    "overflowPunct",
+    "topLinePunct",
+    "autoSpaceDE",
+    "autoSpaceDN",
+    "bidi",
+    "adjustRightInd",
+    "snapToGrid",
+    "spacing",
+    "ind",
+    "contextualSpacing",
+    "mirrorIndents",
+    "suppressOverlap",
+    "jc",
+    "textDirection",
+    "textAlignment",
+    "textboxTightWrap",
+    "outlineLvl",
+    "divId",
+    "cnfStyle",
+    "rPr",
+    "sectPr",
+    "pPrChange",
+)
+
+HEADING_STYLE_IDS = frozenset({"Heading1", "Heading2", "Heading3"})
+UNNUMBERED_ROLES = frozenset({"front", "back"})
+
 SECTPR_ORDER = (
     "headerReference",
     "footerReference",
@@ -332,12 +374,87 @@ def _apply_footers(
     return tuple(selected)
 
 
+def _insert_ppr_child(ppr: etree._Element, child: etree._Element) -> None:
+    """Sisipkan anak ``w:pPr`` menurut urutan schema ECMA-376."""
+
+    name = etree.QName(child).localname
+    if name not in PPR_ORDER:
+        ppr.append(child)
+        return
+    target = PPR_ORDER.index(name)
+    position = len(ppr)
+    for index, existing in enumerate(ppr):
+        existing_name = etree.QName(existing).localname
+        if existing_name in PPR_ORDER and PPR_ORDER.index(existing_name) > target:
+            position = index
+            break
+    ppr.insert(position, child)
+
+
+def _heading_style(paragraph: etree._Element) -> str | None:
+    """Nilai ``w:pStyle`` bila paragraf memakai style heading H1-H3."""
+
+    ppr = paragraph.find(W + "pPr")
+    if ppr is None:
+        return None
+    style = ppr.find(W + "pStyle")
+    if style is None:
+        return None
+    value = style.get(W + "val")
+    if value is None:
+        return None
+    normalized = value.replace(" ", "")
+    return normalized if normalized in HEADING_STYLE_IDS else None
+
+
+def _set_paragraph_unnumbered(paragraph: etree._Element) -> None:
+    """Tulis override ``w:numPr``/``w:numId=0`` tanpa mengubah teks paragraf."""
+
+    ppr = paragraph.find(W + "pPr")
+    if ppr is None:
+        ppr = etree.Element(W + "pPr")
+        paragraph.insert(0, ppr)
+    num_pr = ppr.find(W + "numPr")
+    if num_pr is None:
+        num_pr = etree.Element(W + "numPr")
+        _insert_ppr_child(ppr, num_pr)
+    for child in list(num_pr):
+        if isinstance(child.tag, str):
+            num_pr.remove(child)
+    num_id = etree.SubElement(num_pr, W + "numId")
+    num_id.set(W + "val", "0")
+
+
+def _apply_heading_roles(
+    package: DocumentPackage,
+    roles: Sequence[str],
+) -> None:
+    """Matikan numbering H1-H3 pada section berperan ``front`` dan ``back``."""
+
+    body = package.xml(DOCUMENT_PART).find(W + "body")
+    if body is None:
+        return
+    section = 0
+    for paragraph in body.iter(W + "p"):
+        if (
+            section < len(roles)
+            and roles[section] in UNNUMBERED_ROLES
+            and _heading_style(paragraph) is not None
+        ):
+            _set_paragraph_unnumbered(paragraph)
+        ppr = paragraph.find(W + "pPr")
+        if ppr is not None and ppr.find(W + "sectPr") is not None:
+            section += 1
+
+
 def apply_sections(package: DocumentPackage, roles: Sequence[str]) -> SectionsResult:
     """Terapkan peran section berurutan pada seluruh ``w:sectPr``.
 
     Jumlah ``roles`` wajib sama dengan jumlah section. Peran yang tidak
     dikenal atau jumlah yang tidak cocok menghasilkan :class:`SectionError`.
-    Pemanggil wajib menyimpan paket setelah fungsi ini selesai.
+    Heading H1-H3 pada section ``front`` dan ``back`` memperoleh ``numId=0``
+    agar tidak mewarisi numbering bab body. Pemanggil wajib menyimpan paket
+    setelah fungsi ini selesai.
     """
 
     sections = iter_sections(package)
@@ -365,6 +482,7 @@ def apply_sections(package: DocumentPackage, roles: Sequence[str]) -> SectionsRe
                 footer_ids=footer_ids,
             )
         )
+    _apply_heading_roles(package, roles)
     package.touch(DOCUMENT_PART)
     return SectionsResult(sections=tuple(states), created_parts=tuple(created))
 
