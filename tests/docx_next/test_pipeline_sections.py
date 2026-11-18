@@ -51,6 +51,7 @@ def test_two_headings_produce_two_sections(tmp_path: Path) -> None:
         source,
         output,
         resolve_reference(),
+        toc=False,
     )
 
     completed = subprocess.run(
@@ -80,7 +81,7 @@ def test_cover_custom_style_uses_reference_definition(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     output = tmp_path / "out.docx"
-    command = pipeline.build_pandoc_command(source, output, resolve_reference())
+    command = pipeline.build_pandoc_command(source, output, resolve_reference(), toc=False)
 
     completed = subprocess.run(
         command,

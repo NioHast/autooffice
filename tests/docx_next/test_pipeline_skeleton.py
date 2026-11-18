@@ -1,5 +1,6 @@
 """Tes skema config, pembacaan dokumen, dan urutan pipeline dengan package palsu."""
 
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -411,7 +412,10 @@ def test_pandoc_command_includes_document_resource_path(tmp_path: Path) -> None:
         tmp_path / "reference.docx",
     )
 
-    assert f"--resource-path={source.parent}" in command
+    resource_argument = next(item for item in command if item.startswith("--resource-path="))
+    entries = resource_argument.split("=", 1)[1].split(os.pathsep)
+    assert str(source.parent) in entries
+    assert str(tmp_path) in entries
 
 
 def test_pipeline_options_default_keep_is_false() -> None:
