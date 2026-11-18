@@ -321,12 +321,19 @@ def test_empty_metadata_entry_is_rejected() -> None:
 
 
 def test_schema_validates_glossary_type_without_checking_file() -> None:
-    config = validate_front_matter({"glossary": "belum-ada.txt"})
+    base = {
+        "captions": {
+            "table": {"label": "Tabel"},
+            "figure": {"label": "Gambar"},
+        },
+        "titles": {"toc": "DAFTAR ISI"},
+    }
+    config = validate_front_matter({**base, "glossary": "belum-ada.txt"})
 
     assert config.glossary == "belum-ada.txt"
-    assert validate_front_matter({"glossary": ""}).glossary == ""
+    assert validate_front_matter({**base, "glossary": ""}).glossary == ""
     with pytest.raises(ConfigError, match="CONFIG-TYPE"):
-        validate_front_matter({"glossary": 3})
+        validate_front_matter({**base, "glossary": 3})
 
 
 class _FakePackage:
@@ -375,7 +382,19 @@ class _RecordingRunner:
 def _source(tmp_path: Path, front_matter: str) -> Path:
     """Tulis ``document.md`` sintetis di ``tmp_path``."""
     source = tmp_path / "document.md"
-    source.write_text(f"---\n{front_matter}\n---\n\n# Bab\n\nMachine learning.\n", encoding="utf-8")
+    display = (
+        "captions:\n"
+        "  table:\n"
+        '    label: "Tabel"\n'
+        "  figure:\n"
+        '    label: "Gambar"\n'
+        "titles:\n"
+        '  toc: "DAFTAR ISI"\n'
+    )
+    source.write_text(
+        f"---\n{display}{front_matter}\n---\n\n# Bab\n\nMachine learning.\n",
+        encoding="utf-8",
+    )
     return source
 
 

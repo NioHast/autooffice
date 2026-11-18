@@ -73,9 +73,29 @@ def _meta_string(value: str) -> dict[str, Any]:
     return {"t": "MetaString", "c": value}
 
 
+def _meta_bool(value: bool) -> dict[str, Any]:
+    """Bangun node ``MetaBool``."""
+    return {"t": "MetaBool", "c": value}
+
+
 def _meta_map(values: dict[str, Any]) -> dict[str, Any]:
     """Bangun node ``MetaMap``."""
     return {"t": "MetaMap", "c": values}
+
+
+def _labels(
+    table: str = "Tabel",
+    figure: str = "Gambar",
+    separator: str | None = None,
+) -> dict[str, Any]:
+    """Bangun metadata caption lengkap dengan label yang dapat diganti."""
+    values: dict[str, Any] = {
+        "table": _meta_map({"label": _meta_string(table)}),
+        "figure": _meta_map({"label": _meta_string(figure)}),
+    }
+    if separator is not None:
+        values["separator"] = _meta_string(separator)
+    return _meta_map(values)
 
 
 def _caption_text(caption_node: object) -> str:
@@ -119,7 +139,8 @@ def test_chapter_number_resets_per_chapter_and_uses_ordinal() -> None:
             _table(_caption("Kedua")),
             _header(1, "Pembahasan"),
             _table(_caption("Ketiga")),
-        ]
+        ],
+        _labels(),
     )
 
     result = captions.apply(document, {})
@@ -138,7 +159,8 @@ def test_figure_counter_is_independent_from_table_counter() -> None:
             _figure(_caption("Diagram")),
             _table(_caption("Data")),
             _figure(_caption("Skema")),
-        ]
+        ],
+        _labels(),
     )
 
     result = captions.apply(document, {})
@@ -152,7 +174,7 @@ def test_figure_counter_is_independent_from_table_counter() -> None:
 
 def test_figure_inside_table_cell_is_untouched() -> None:
     inner = _figure(_caption("Logo"))
-    document = _document([_header(1, "Bab"), _table(_caption("Data"), [inner])])
+    document = _document([_header(1, "Bab"), _table(_caption("Data"), [inner])], _labels())
 
     result = captions.apply(document, {})
 
@@ -164,7 +186,7 @@ def test_figure_inside_table_cell_is_untouched() -> None:
 
 def test_nested_table_inside_cell_is_untouched() -> None:
     inner = _table(_caption("Dalam"))
-    document = _document([_header(1, "Bab"), _table(_caption("Luar"), [inner])])
+    document = _document([_header(1, "Bab"), _table(_caption("Luar"), [inner])], _labels())
 
     result = captions.apply(document, {})
 
@@ -178,7 +200,8 @@ def test_untagged_pandoc_caption_pair_is_supported() -> None:
             _header(1, "Bab"),
             _table([None, [_paragraph("Data")]]),
             _figure([None, [_paragraph("Diagram")]]),
-        ]
+        ],
+        _labels(),
     )
 
     result = captions.apply(document, {})
@@ -187,16 +210,9 @@ def test_untagged_pandoc_caption_pair_is_supported() -> None:
 
 
 def test_labels_and_separator_come_from_metadata() -> None:
-    config = _meta_map(
-        {
-            "table": _meta_map({"label": _meta_string("Tab")}),
-            "figure": _meta_map({"label": _meta_string("Gbr")}),
-            "separator": _meta_string(": "),
-        }
-    )
     document = _document(
         [_header(1, "Bab"), _table(_caption("Data")), _figure(_caption("Diagram"))],
-        config,
+        _labels("Tab", "Gbr", ": "),
     )
 
     result = captions.apply(document, {})
@@ -204,10 +220,19 @@ def test_labels_and_separator_come_from_metadata() -> None:
     assert _top_level_texts(result["blocks"]) == ["Tab: 1.1 Data", "Gbr: 1.1 Diagram"]
 
 
+def test_separator_defaults_to_single_space() -> None:
+    document = _document(
+        [_header(1, "Bab"), _table(_caption("Data")), _figure(_caption("Diagram"))],
+        _labels(),
+    )
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Data", "Gambar 1.1 Diagram"]
+
+
 def test_context_metadata_can_supply_caption_labels() -> None:
-    context = {
-        "metadata": {"captions": _meta_map({"table": _meta_map({"label": _meta_string("Tab")})})}
-    }
+    context = {"metadata": {"captions": _labels("Tab", "Gbr")}}
     document = _document([_header(1, "Bab"), _table(_caption("Data"))])
 
     result = captions.apply(document, context)
@@ -216,7 +241,7 @@ def test_context_metadata_can_supply_caption_labels() -> None:
 
 
 def test_filter_writes_prefix_once() -> None:
-    document = _document([_header(1, "Bab"), _table(_caption("Data"))])
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], _labels())
 
     result = captions.apply(document, {})
 
@@ -227,7 +252,7 @@ def test_filter_writes_prefix_once() -> None:
 
 
 def test_table_source_prefix_is_rejected() -> None:
-    document = _document([_header(1, "Bab"), _table(_caption("Tabel 1.1 Data"))])
+    document = _document([_header(1, "Bab"), _table(_caption("Tabel 1.1 Data"))], _labels())
 
     with pytest.raises(FilterError, match="CAPTION-TEXT-PREFIX") as error:
         captions.apply(document, {})
@@ -238,7 +263,7 @@ def test_table_source_prefix_is_rejected() -> None:
 
 
 def test_english_source_prefix_is_rejected() -> None:
-    document = _document([_header(1, "Bab"), _table(_caption("Table 1.1 Data"))])
+    document = _document([_header(1, "Bab"), _table(_caption("Table 1.1 Data"))], _labels())
 
     with pytest.raises(FilterError, match="CAPTION-TEXT-PREFIX") as error:
         captions.apply(document, {})
@@ -247,7 +272,7 @@ def test_english_source_prefix_is_rejected() -> None:
 
 
 def test_figure_source_prefix_with_colon_is_rejected() -> None:
-    document = _document([_header(1, "Bab"), _figure(_caption("Gambar:2.3 Diagram"))])
+    document = _document([_header(1, "Bab"), _figure(_caption("Gambar:2.3 Diagram"))], _labels())
 
     with pytest.raises(FilterError, match="CAPTION-TEXT-PREFIX") as error:
         captions.apply(document, {})
@@ -256,7 +281,7 @@ def test_figure_source_prefix_with_colon_is_rejected() -> None:
 
 
 def test_label_without_number_is_allowed() -> None:
-    document = _document([_header(1, "Bab"), _table(_caption("Tabel kebenaran data"))])
+    document = _document([_header(1, "Bab"), _table(_caption("Tabel kebenaran data"))], _labels())
 
     result = captions.apply(document, {})
 
@@ -264,7 +289,7 @@ def test_label_without_number_is_allowed() -> None:
 
 
 def test_figure_3d_title_is_allowed() -> None:
-    document = _document([_header(1, "Bab"), _figure(_caption("Gambar 3D"))])
+    document = _document([_header(1, "Bab"), _figure(_caption("Gambar 3D"))], _labels())
 
     result = captions.apply(document, {})
 
@@ -277,7 +302,8 @@ def test_empty_caption_is_left_empty() -> None:
             _header(1, "Bab"),
             _table(_empty_caption()),
             _figure(_empty_caption()),
-        ]
+        ],
+        _labels(),
     )
 
     result = captions.apply(document, {})
@@ -290,7 +316,10 @@ def test_code_and_math_are_untouched() -> None:
     code_inline = {"t": "Code", "c": [list(_ATTR), "Gambar 1.1"]}
     math_inline = {"t": "Math", "c": ["InlineMath", "x^2"]}
     paragraph = {"t": "Para", "c": [code_inline, _space_node(), math_inline]}
-    document = _document([_header(1, "Bab"), code_block, paragraph, _table(_caption("Data"))])
+    document = _document(
+        [_header(1, "Bab"), code_block, paragraph, _table(_caption("Data"))],
+        _labels(),
+    )
 
     result = captions.apply(document, {})
 
@@ -302,7 +331,7 @@ def test_code_and_math_are_untouched() -> None:
 def test_disabled_captions_leave_document_unchanged() -> None:
     document = _document(
         [_header(1, "Bab"), _table(_caption("Data"))],
-        {"t": "MetaBool", "c": False},
+        _meta_bool(False),
     )
 
     result = captions.apply(document, {})
@@ -311,8 +340,50 @@ def test_disabled_captions_leave_document_unchanged() -> None:
     assert _top_level_texts(result["blocks"]) == ["Data"]
 
 
+def test_disabled_map_without_labels_is_accepted() -> None:
+    document = _document(
+        [_header(1, "Bab"), _table(_caption("Data"))],
+        _meta_map({"enabled": _meta_bool(False)}),
+    )
+
+    result = captions.apply(document, {})
+
+    assert result == document
+
+
+def test_missing_caption_labels_are_rejected() -> None:
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))])
+
+    with pytest.raises(FilterError, match="CAPTION-CONFIG") as error:
+        captions.apply(document, {})
+
+    assert "table.label" in error.value.message
+    assert "figure.label" in error.value.message
+
+
+def test_missing_figure_label_is_rejected() -> None:
+    config = _meta_map({"table": _meta_map({"label": _meta_string("Tabel")})})
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], config)
+
+    with pytest.raises(FilterError, match="CAPTION-CONFIG") as error:
+        captions.apply(document, {})
+
+    assert "figure.label" in error.value.message
+    assert "table.label" not in error.value.message
+
+
+def test_captions_true_without_labels_is_rejected() -> None:
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], _meta_bool(True))
+
+    with pytest.raises(FilterError, match="CAPTION-CONFIG") as error:
+        captions.apply(document, {})
+
+    assert "table.label" in error.value.message
+    assert "figure.label" in error.value.message
+
+
 def test_caption_before_first_chapter_is_rejected() -> None:
-    document = _document([_table(_caption("Data"))])
+    document = _document([_table(_caption("Data"))], _labels())
 
     with pytest.raises(FilterError, match="CAPTION-NUMBER") as error:
         captions.apply(document, {})
@@ -324,7 +395,65 @@ def test_unknown_caption_label_key_is_rejected() -> None:
     config = _meta_map({"table": _meta_map({"name": _meta_string("Tabel")})})
     document = _document([_header(1, "Bab"), _table(_caption("Data"))], config)
 
-    with pytest.raises(FilterError, match="CAPTION-CONFIG") as error:
+    with pytest.raises(FilterError, match="CONFIG-UNKNOWN-KEY") as error:
         captions.apply(document, {})
 
-    assert error.value.code == "CAPTION-CONFIG"
+    assert error.value.code == "CONFIG-UNKNOWN-KEY"
+
+
+def test_unknown_caption_config_key_is_rejected() -> None:
+    config = _meta_map(
+        {
+            "table": _meta_map({"label": _meta_string("Tabel")}),
+            "figure": _meta_map({"label": _meta_string("Gambar")}),
+            "prefix": _meta_string("x"),
+        }
+    )
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], config)
+
+    with pytest.raises(FilterError, match="CONFIG-UNKNOWN-KEY") as error:
+        captions.apply(document, {})
+
+    assert error.value.code == "CONFIG-UNKNOWN-KEY"
+
+
+def test_non_boolean_enabled_is_rejected() -> None:
+    config = _meta_map(
+        {
+            "enabled": _meta_string("true"),
+            "table": _meta_map({"label": _meta_string("Tabel")}),
+            "figure": _meta_map({"label": _meta_string("Gambar")}),
+        }
+    )
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], config)
+
+    with pytest.raises(FilterError, match="CONFIG-TYPE") as error:
+        captions.apply(document, {})
+
+    assert error.value.code == "CONFIG-TYPE"
+
+
+def test_non_text_label_is_rejected() -> None:
+    config = _meta_map({"table": _meta_map({"label": _meta_bool(True)})})
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], config)
+
+    with pytest.raises(FilterError, match="CONFIG-TYPE") as error:
+        captions.apply(document, {})
+
+    assert error.value.code == "CONFIG-TYPE"
+
+
+def test_non_text_separator_is_rejected() -> None:
+    config = _meta_map(
+        {
+            "table": _meta_map({"label": _meta_string("Tabel")}),
+            "figure": _meta_map({"label": _meta_string("Gambar")}),
+            "separator": _meta_bool(True),
+        }
+    )
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], config)
+
+    with pytest.raises(FilterError, match="CONFIG-TYPE") as error:
+        captions.apply(document, {})
+
+    assert error.value.code == "CONFIG-TYPE"

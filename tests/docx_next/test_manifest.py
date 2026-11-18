@@ -35,7 +35,19 @@ def _files(
     output = root / "out" / output_name
     source.parent.mkdir(parents=True, exist_ok=True)
     output.parent.mkdir(parents=True, exist_ok=True)
-    source.write_text("# Bab\n", encoding="utf-8")
+    source.write_text(
+        "---\n"
+        "captions:\n"
+        "  table:\n"
+        '    label: "Tabel"\n'
+        "  figure:\n"
+        '    label: "Gambar"\n'
+        "titles:\n"
+        '  toc: "DAFTAR ISI"\n'
+        "---\n\n"
+        "# Bab\n",
+        encoding="utf-8",
+    )
     output.write_bytes(b"docx-bytes")
     return source, output
 

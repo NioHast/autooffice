@@ -209,6 +209,24 @@ def test_unknown_document_key_rejected(tmp_path: Path) -> None:
     assert error.value.code == "CFG-UNKNOWN-KEY"
 
 
+def test_caption_and_title_blocks_are_ignored_on_old_path(tmp_path: Path) -> None:
+    front_matter = _assignment_front_matter(
+        "captions:\n"
+        "  table:\n"
+        '    label: "Tabel"\n'
+        "  figure:\n"
+        '    label: "Gambar"\n'
+        "titles:\n"
+        '  toc: "DAFTAR ISI"\n'
+    )
+
+    project = load_project(_write_document(tmp_path, front_matter))
+
+    captions = project.document.front_matter["captions"]
+    assert captions["table"]["label"] == "Tabel"
+    assert project.document.front_matter["titles"]["toc"] == "DAFTAR ISI"
+
+
 def test_bibliography_path_escape_rejected(tmp_path: Path) -> None:
     front_matter = _assignment_front_matter().replace(
         "bibliography: references.bib", "bibliography: ../references.bib"

@@ -107,8 +107,12 @@ def build_pandoc_command(
     reference: str | Path,
     **options: object,
 ) -> tuple[str, ...]:
-    """Susun argv Pandoc dari opsi ``captions``, ``pandoc``, dan ``metadata``."""
-    caption_value = "true" if options.get("captions", True) else "false"
+    """Susun argv Pandoc dari opsi ``pandoc`` dan ``metadata``.
+
+    Front matter ``document.md`` sudah menjadi metadata Pandoc. Pipeline tidak
+    menulis ulang ``captions`` atau ``titles`` lewat ``--metadata`` agar blok
+    dari naskah tidak tertimpa nilai boolean.
+    """
     pandoc = str(options.get("pandoc", PANDOC_EXECUTABLE))
     metadata = options.get("metadata")
     arguments = [
@@ -116,7 +120,6 @@ def build_pandoc_command(
         str(source),
         "--to=docx",
         f"--reference-doc={reference}",
-        f"--metadata=captions={caption_value}",
     ]
     if metadata is not None:
         arguments.append(f"--metadata-file={metadata}")
@@ -283,7 +286,6 @@ def build_document(
             source,
             intermediate,
             reference,
-            captions=config.captions,
             pandoc=settings.pandoc,
             metadata=metadata,
         )

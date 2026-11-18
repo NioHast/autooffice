@@ -122,7 +122,7 @@ Catatan: `docs/format/` perlu didaftarkan di `docs/README.md` dan `docs/format/R
 | Lane | Deliverable | File |
 | --- | --- | --- |
 | 2.1 | caption: label, ordinal bab, `SEQ` | `filter/captions.py` |
-| 2.2 | TOC di marker struktur (TOC/section-break) + `toc-title` | `filter/toc.py` |
+| 2.2 | TOC di marker struktur (TOC/section-break) + `titles.toc` | `filter/toc.py` |
 | 2.3 | daftar tabel/gambar: `TC` + `TOC \c` | `filter/lists.py` |
 | 2.4 | nomor persamaan + tab kanan | `filter/equations.py` |
 | 2.5 | terms: italic (`ForeignTerm`) | `filter/terms.py` |

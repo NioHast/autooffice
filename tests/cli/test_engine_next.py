@@ -27,6 +27,13 @@ def _markdown(tmp_path: Path) -> Path:
         f'report_name: "{REPORT_NAME}"\n'
         "structure: assignment\n"
         "format: undip-msi\n"
+        "captions:\n"
+        "  table:\n"
+        '    label: "Tabel"\n'
+        "  figure:\n"
+        '    label: "Gambar"\n'
+        "titles:\n"
+        '  toc: "DAFTAR ISI"\n'
         "---\n\n"
         "# Pendahuluan\n\nTeks pendahuluan.\n",
         encoding="utf-8",

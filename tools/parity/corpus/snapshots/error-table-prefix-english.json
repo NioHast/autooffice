@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "document": "errors/table-prefix-english.md",
-  "source_sha256": "0d7de8ab783b588bcc853d37409314c00c5abb23d8ab169b5252da1ff7cee836",
+  "source_sha256": "eb40995f487618c12c8960ea123ca30d3743ca7560cf8a339a697d18463fea2c",
   "build": {
     "status": "error",
     "exit_code": 1,

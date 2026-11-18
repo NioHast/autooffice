@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "document": "examples/thesis-single/document.md",
-  "source_sha256": "b4f31c523a7ad8403a2de1e15e941b3c5227c2b92f1dd5125de37696d0b6caa1",
+  "source_sha256": "bc2b8c44c922b7a5fb56f64998834ad373c6ac54fa0f2911bb6af04fef433b5d",
   "build": {
     "status": "ok"
   },
