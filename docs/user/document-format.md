@@ -127,9 +127,8 @@ author:
 Jangan menambahkan `daftar_gambar`, `daftar_tabel`, `preset`, `margin_preset`,
 `approval`, `statement`, `references`, `csl`, `reference-doc`, `template`, atau
 `cover` ke front matter. Kunci itu sudah dihapus dan menghasilkan error
-migrasi. Kunci `toc` di front matter juga ditolak sebagai kunci tidak dikenal
-(`CFG-UNKNOWN-KEY`); daftar isi dikendalikan flag `toc` di `structure.yaml`,
-bukan oleh naskah.
+migrasi. Kunci `toc` di front matter dibaca oleh engine `next`; jalur lama
+mengabaikannya sehingga daftar isi dikendalikan flag `toc` di `structure.yaml`.
 
 ## Front matter Markdown
 
