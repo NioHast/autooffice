@@ -19,6 +19,7 @@ titles:
   figures: "DAFTAR GAMBAR"
   equations: "DAFTAR PERSAMAAN"
   appendices: "DAFTAR LAMPIRAN"
+  bibliography: "DAFTAR PUSTAKA"
 bibliography: references.bib
 ---
 

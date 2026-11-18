@@ -48,6 +48,14 @@ REQUIRED_STYLE_IDS = frozenset(
         "ForeignTerm",
         "AbstractBody",
         "AbstractKeywords",
+        "CoverTitle",
+        "CoverSubtitle",
+        "CoverName",
+        "CoverInstitution",
+        "CoverCourse",
+        "CoverLecturer",
+        "CoverImage",
+        "CoverLine",
     }
 )
 

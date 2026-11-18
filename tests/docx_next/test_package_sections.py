@@ -111,6 +111,31 @@ def test_apply_sections_per_role_writes_numbering_and_footers() -> None:
     assert _footer_has_page(package, sections[2].sect_pr, "first")
 
 
+def test_repeated_body_role_restarts_only_first_section() -> None:
+    package = _load_reference()
+    _add_sections(package, 2)
+    result = apply_sections(package, ("body", "body", "body"))
+    sections = iter_sections(package)
+
+    assert [state.number_start for state in result.sections] == [1, None, None]
+    assert _numbering(sections[0].sect_pr) == ("decimal", 1, True)
+    for section in sections[1:]:
+        number_format, start, title_page = _numbering(section.sect_pr)
+        assert number_format == "decimal"
+        assert start is None
+        assert title_page is True
+
+
+def test_repeated_front_role_restarts_only_first_section() -> None:
+    package = _load_reference()
+    _add_sections(package, 2)
+    result = apply_sections(package, ("cover", "front", "front"))
+
+    assert [state.number_start for state in result.sections] == [None, 1, None]
+    assert _numbering(iter_sections(package)[1].sect_pr)[:2] == ("lowerRoman", 1)
+    assert _numbering(iter_sections(package)[2].sect_pr)[:2] == ("lowerRoman", None)
+
+
 def test_apply_sections_back_matter_continues_decimal_numbering() -> None:
     package = _load_reference()
     result = apply_sections(package, ("back",))

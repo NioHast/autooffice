@@ -270,6 +270,88 @@ class ReferenceSpec:
 
 SPEC = ReferenceSpec()
 
+
+@dataclass(frozen=True)
+class CoverStyle:
+    """Nilai satu style sampul yang dirujuk div ``custom-style`` di naskah."""
+
+    style_id: str
+    # Style induk pada ``word/styles.xml``; baris lanjutan memakai
+    # ``CoverLine`` agar ukuran dan perataan sampul tetap seragam.
+    based_on: str = "Normal"
+    # Jarak sebelum paragraf twip; ``None`` berarti properti tidak ditulis.
+    space_before_twips: int | None = None
+    # Jarak antarbaris twip; ``None`` berarti properti tidak ditulis.
+    line_twips: int | None = None
+    # Ukuran huruf setengah poin; ``None`` berarti mewarisi ``based_on``.
+    size_half_points: int | None = None
+    # Tebal huruf untuk judul dan institusi.
+    bold: bool = False
+
+
+# Delapan style sampul dipakai div ``custom-style`` di ``examples/*/document.md``.
+# Nilai diambil dari reference lama
+# ``src/autooffice/docx/data/formats/undip-msi/reference.docx`` agar tampilan
+# sampul tetap parity. Panduan.md hal. 5 (KRT-06..KRT-08), hal. 10 (FRT-09), dan
+# hal. 13 (FRT-10) mengatur isi sampul; hal. 19-20 (FRT-11..FRT-13) memberi
+# contoh judul kapital dan institusi pada baris terpisah. Panduan tidak
+# menetapkan ukuran huruf maupun jarak vertikal sampul (hal. 5, 10, 13), jadi
+# angka mengikuti kontrak format dan reference lama.
+COVER_STYLES: tuple[CoverStyle, ...] = (
+    # Judul sampul kapital, tebal, 14 pt, dan berjarak atas satu baris lebih;
+    # panduan.md hal. 19-20 (FRT-13).
+    CoverStyle(
+        "CoverTitle",
+        space_before_twips=567,
+        line_twips=300,
+        size_half_points=28,
+        bold=True,
+    ),
+    # Subjudul sampul mengikuti judul dengan jarak atas lebih kecil.
+    CoverStyle(
+        "CoverSubtitle",
+        space_before_twips=170,
+        line_twips=300,
+        size_half_points=28,
+        bold=True,
+    ),
+    # Baris nama penulis melanjutkan ukuran 12 pt dari ``CoverLine``.
+    CoverStyle(
+        "CoverName",
+        based_on="CoverLine",
+        space_before_twips=170,
+        line_twips=300,
+    ),
+    # Institusi tujuan ditulis kapital tebal 14 pt pada baris terpisah;
+    # panduan.md hal. 10 dan 13 (FRT-09, FRT-10).
+    CoverStyle(
+        "CoverInstitution",
+        line_twips=300,
+        size_half_points=28,
+        bold=True,
+    ),
+    # Mata kuliah atau maksud proposal di bawah baris identitas.
+    CoverStyle(
+        "CoverCourse",
+        based_on="CoverLine",
+        space_before_twips=454,
+        line_twips=300,
+    ),
+    # Dosen pembimbing dengan jarak sedang di atas nama penulis.
+    CoverStyle(
+        "CoverLecturer",
+        based_on="CoverLine",
+        space_before_twips=227,
+        line_twips=300,
+    ),
+    # Paragraf gambar lambang; hanya jarak bawah yang dinolkan agar gambar
+    # dapat diratakan tengah; panduan.md hal. 10 dan 13 (FRT-09, FRT-10).
+    CoverStyle("CoverImage"),
+    # Baris teks sampul 12 pt rata tengah; nilai sama dengan reference lama.
+    CoverStyle("CoverLine", line_twips=300, size_half_points=24),
+)
+
+
 FOOTER_PARTS = {
     # Footer halaman biasa, nomor di kanan bawah; panduan.md hal. 6 (HLM-05).
     "default": "word/footer-right.xml",
@@ -307,6 +389,14 @@ REQUIRED_STYLE_IDS = (
     "AbstractBody",
     "AbstractKeywords",
     "Equation",
+    "CoverTitle",
+    "CoverSubtitle",
+    "CoverName",
+    "CoverInstitution",
+    "CoverCourse",
+    "CoverLecturer",
+    "CoverImage",
+    "CoverLine",
 )
 
 
@@ -1187,6 +1277,45 @@ def _style_abstract_keyword_text() -> etree._Element:
     return style
 
 
+def _style_cover(spec: ReferenceSpec, cover: CoverStyle) -> etree._Element:
+    """Buat satu style sampul dari nilai pada :data:`COVER_STYLES`.
+
+    Sampul tidak ditulis ulang oleh filter; Pandoc hanya memetakan div
+    ``custom-style`` menjadi ``w:pStyle``. Karena itu ukuran, ketebalan,
+    perataan, dan jarak harus didefinisikan di reference.
+    """
+
+    style = _new_style(cover.style_id, custom=True)
+    _add_style_name(style, cover.style_id)
+    _add_style_child(style, "basedOn", cover.based_on)
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    spacing: dict[str, str] = {}
+    if cover.space_before_twips is not None:
+        spacing["before"] = str(cover.space_before_twips)
+    # Semua baris sampul menolkan jarak bawah; panduan.md hal. 5, 10, dan 13
+    # tidak menetapkan jarak antarbaris sampul, nilai mengikuti reference lama.
+    spacing["after"] = "0"
+    if cover.line_twips is not None:
+        spacing["line"] = str(cover.line_twips)
+        spacing["lineRule"] = "auto"
+    _add_property(ppr, "spacing", spacing)
+    # Teks sampul rata tengah; panduan.md hal. 19-20 (FRT-13).
+    _add_property(ppr, "jc", {"val": "center"})
+
+    if cover.size_half_points is not None:
+        rpr = etree.SubElement(style, _w("rPr"))
+        _add_run_properties(
+            rpr,
+            font=spec.body_font,
+            size_half_points=cover.size_half_points,
+            bold=cover.bold,
+            color="000000",
+        )
+    return style
+
+
 def _style_replacements(spec: ReferenceSpec) -> dict[str, etree._Element]:
     """Peta ``styleId`` ke elemen style final yang harus ada di reference."""
 
@@ -1232,6 +1361,7 @@ def _style_replacements(spec: ReferenceSpec) -> dict[str, etree._Element]:
         "AbstractBodyEn": _style_abstract_body_en(),
         "AbstractKeywordText": _style_abstract_keyword_text(),
         "Equation": _style_equation(spec),
+        **{cover.style_id: _style_cover(spec, cover) for cover in COVER_STYLES},
     }
 
 

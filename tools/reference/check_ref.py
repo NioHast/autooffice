@@ -58,6 +58,14 @@ REQUIRED_STYLE_IDS = (
     "AbstractBody",
     "AbstractKeywords",
     "Equation",
+    "CoverTitle",
+    "CoverSubtitle",
+    "CoverName",
+    "CoverInstitution",
+    "CoverCourse",
+    "CoverLecturer",
+    "CoverImage",
+    "CoverLine",
 )
 
 
