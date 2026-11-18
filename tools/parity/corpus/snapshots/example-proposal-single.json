@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "document": "examples/proposal-single/document.md",
-  "source_sha256": "ddf5cd1f3a4f19fc7c061d8d3593a9dc130ac87adf7e295bb331790a903beadd",
+  "source_sha256": "3cbcb0879cdecbd17b672959e58a86ed2fe0b8f60abc5a225e2fec8cab360f8a",
   "build": {
     "status": "ok"
   },

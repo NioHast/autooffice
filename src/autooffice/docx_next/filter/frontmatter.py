@@ -1,11 +1,12 @@
 """Finalisasi heading berdasarkan peran section dari metadata Pandoc.
 
 Filter membaca rencana peran ``autooffice-roles`` yang disiapkan pipeline.
-Setiap H1 mewakili satu section; ``section-break`` juga menutup section tanpa
-heading. Hanya H1 pada section ``body`` yang di-uppercase. Bila penomoran body
-memakai ``BAB_ROMAN``, satu ``RawInline`` OpenXML ``<w:br/>`` disisipkan sebelum
-judul agar label ``BAB`` dan judul berada pada baris berbeda. Inline code,
-math, dan literal mentah tidak diubah. Transformasi bersifat idempoten.
+Setiap H1 mewakili satu section; marker ``section-break`` dan raw OpenXML
+``w:sectPr`` hasil materialisasinya juga menutup section tanpa heading. Hanya
+H1 pada section ``body`` yang di-uppercase. Bila penomoran body memakai
+``BAB_ROMAN``, satu ``RawInline`` OpenXML ``<w:br/>`` disisipkan sebelum judul
+agar label ``BAB`` dan judul berada pada baris berbeda. Inline code, math, dan
+literal mentah tidak diubah. Transformasi bersifat idempoten.
 """
 
 import re
@@ -89,15 +90,19 @@ def _numbering(context: Mapping[str, object]) -> str:
 
 
 def _is_section_break(block: object) -> bool:
-    """True bila blok adalah komentar HTML ``section-break`` dari AST."""
+    """True bila blok menutup section lewat marker HTML atau raw ``w:sectPr``."""
     if not isinstance(block, Mapping) or block.get("t") != "RawBlock":
         return False
     content = block.get("c")
     if not isinstance(content, list) or len(content) < 2:
         return False
-    if content[0] != "html" or not isinstance(content[1], str):
+    if not isinstance(content[1], str):
         return False
-    return _SECTION_BREAK.fullmatch(content[1].strip()) is not None
+    if content[0] == "html":
+        return _SECTION_BREAK.fullmatch(content[1].strip()) is not None
+    if content[0] == "openxml":
+        return "<w:sectPr" in content[1]
+    return False
 
 
 def _is_level_one(block: object) -> bool:

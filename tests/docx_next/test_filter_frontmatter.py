@@ -28,6 +28,17 @@ def _section_break() -> dict[str, Any]:
     return {"t": "RawBlock", "c": ["html", "<!-- section-break -->"]}
 
 
+def _materialized_section_break() -> dict[str, Any]:
+    """Bangun ``RawBlock`` OpenXML hasil materialisasi marker section-break."""
+    return {
+        "t": "RawBlock",
+        "c": [
+            "openxml",
+            '<w:p><w:pPr><w:sectPr><w:type w:val="nextPage"/></w:sectPr></w:pPr></w:p>',
+        ],
+    }
+
+
 def _document(*blocks: dict[str, Any]) -> dict[str, Any]:
     """Bangun dokumen Pandoc minimal."""
     return {"pandoc-api-version": [1, 23, 1], "meta": {}, "blocks": list(blocks)}
@@ -107,6 +118,18 @@ def test_arabic_dotted_body_heading_has_no_break() -> None:
 def test_section_break_offsets_the_role_plan() -> None:
     document = _document(
         _section_break(),
+        _header("Lembar Pengesahan"),
+        _header("Pendahuluan"),
+    )
+
+    result = frontmatter.apply(document, _context("cover,front,body"))
+
+    assert _header_texts(result) == ["Lembar Pengesahan", "PENDAHULUAN"]
+
+
+def test_materialized_section_break_offsets_the_role_plan() -> None:
+    document = _document(
+        _materialized_section_break(),
         _header("Lembar Pengesahan"),
         _header("Pendahuluan"),
     )
