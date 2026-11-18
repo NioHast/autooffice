@@ -25,8 +25,6 @@ from autooffice.docx_next.package import DocumentPackage, field_balance_problems
 from autooffice.docx_next.package.verify import FORMAT_CODE, verify_package
 from tests.formats.conftest import BuiltDocument, FormatFixture, PackageAdapter
 
-pytestmark = pytest.mark.slow
-
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W = f"{{{W_NS}}}"
 DOCUMENT_PART = "word/document.xml"
