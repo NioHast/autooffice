@@ -100,6 +100,7 @@ Kontrak internal lama sudah dihapus. Acuan aktif berada di
 | [spikes/package.md](spikes/package.md) | Spike Wave 0.5: bukti `lxml` cukup untuk package pass DOCX tanpa `python-docx` runtime. |
 | [spikes/section-roles.md](spikes/section-roles.md) | Spike desain peran section, marker peran, finalisasi heading, dan kontrak role `apply_sections`. |
 | [test-migration.md](test-migration.md) | Triase test DOCX per berkas: klasifikasi keep/rewrite/drop/museum, anti-test, museum wajib, dan ringkasan angka. |
+| [test-generalization-plan.md](test-generalization-plan.md) | Rencana generalisasi test format: harness conformance, sepuluh oracle, fixture alien, fase G0–G4, dan metrik. |
 | [test-quality.md](test-quality.md) | Prinsip memilih kasus test dan alat pemeriksa deterministik. |
 | [test-audit.md](test-audit.md) | Inventaris test yatim, basi, duplikat, lemah, dan runtime Fase 1b. |
 | [mutation-testing.md](mutation-testing.md) | Mutation testing manual modul kritis: tool, scope, perintah, runtime, dan survivor. |
