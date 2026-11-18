@@ -5,9 +5,9 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "7398468662c20c719650e3538dd6b634f8ad8182ca56be4a0cefc20428703bd6",
+  "docx_sha256": "4f99b8693d340d2782888d3f095f3f5a68302c75468eaab6432a9baf4dcd8dd9",
   "docx_file": "01-tabel-header-only.docx",
-  "paragraph_count": 19,
+  "paragraph_count": 13,
   "table_count": 1,
   "caption_count": 1,
   "captions": [
@@ -17,7 +17,7 @@
     {
       "index": 1,
       "style": "Heading1",
-      "text": "PENDAHULUAN",
+      "text": "\nPENDAHULUAN",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -26,51 +26,16 @@
     },
     {
       "index": 2,
-      "style": null,
-      "text": "",
+      "style": "FirstParagraph",
+      "text": "Dokumen ini menguji tabel yang hanya memiliki baris header. Caption ditulis setelah tabel dan harus tetap terikat pada tabel yang benar.",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 3,
-      "style": "FirstParagraph",
-      "text": "Dokumen ini menguji tabel yang hanya memiliki baris header. Caption ditulis setelah tabel dan harus tetap terikat pada tabel yang benar.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 4,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 5,
       "style": "Heading2",
       "text": "Tabel tanpa baris data",
       "jc": null,
@@ -80,37 +45,17 @@
       "in_table": false
     },
     {
-      "index": 6,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 7,
+      "index": 4,
       "style": "TableCaption",
       "text": "Tabel 1.1 Data header-only",
-      "jc": "left",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "240",
-        "lineRule": "auto"
-      },
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
-      "index": 8,
+      "index": 5,
       "style": "Compact",
       "text": "Kolom A",
       "jc": null,
@@ -120,7 +65,7 @@
       "in_table": true
     },
     {
-      "index": 9,
+      "index": 6,
       "style": "Compact",
       "text": "Kolom B",
       "jc": null,
@@ -130,141 +75,71 @@
       "in_table": true
     },
     {
-      "index": 10,
+      "index": 7,
+      "style": "FirstParagraph",
+      "text": "Tabel di atas tidak memiliki baris data. Validasi caption harus menerima caption bawah walaupun tabel tidak memiliki baris isi.",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 8,
       "style": null,
       "text": "",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 9,
+      "style": "Heading1",
+      "text": "\nPEMBAHASAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 10,
+      "style": "FirstParagraph",
+      "text": "Paragraf ini memenuhi urutan bab pada struktur tugas. Tidak ada tabel lain di bab ini.",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 11,
-      "style": "FirstParagraph",
-      "text": "Tabel di atas tidak memiliki baris data. Validasi caption harus menerima caption bawah walaupun tabel tidak memiliki baris isi.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 12,
-      "style": null,
-      "text": "",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "style": "Heading1",
+      "text": "\nPENUTUP",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 13,
-      "style": "Heading1",
-      "text": "PEMBAHASAN",
-      "jc": null,
-      "spacing": null,
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 14,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 15,
-      "style": "FirstParagraph",
-      "text": "Paragraf ini memenuhi urutan bab pada struktur tugas. Tidak ada tabel lain di bab ini.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 16,
-      "style": null,
-      "text": "",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 17,
-      "style": "Heading1",
-      "text": "PENUTUP",
-      "jc": null,
-      "spacing": null,
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 18,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 19,
       "style": "FirstParagraph",
       "text": "Tabel header-only dengan caption bawah sudah diperiksa pada bab pertama.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
@@ -275,8 +150,7 @@
       "index": 1,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -295,13 +169,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId11",
-          "target": "word/footer2.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     },
@@ -309,8 +183,7 @@
       "index": 2,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -328,13 +201,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId14",
-          "target": "word/footer3.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     },
@@ -342,8 +215,7 @@
       "index": 3,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -361,13 +233,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId17",
-          "target": "word/footer4.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     }

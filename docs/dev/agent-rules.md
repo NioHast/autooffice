@@ -135,7 +135,7 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   `file_size = 0`. Mutation run `title_case` menyisakan 22 survivor karena
   assertion lemah.
 - **Ditegakkan oleh:** `tools/quality/check_tests.py` (langkah gate
-  `test-quality`), `tests/docx/test_package_security.py`, dan
+  `test-quality`), `tests/docx/test_package_roundtrip.py`, dan
   `tools/mutation/cosmic-ray.toml`.
 
 ## 10. Jangan menulis nama fase, task, atau plan di kode dan dokumen aktif
@@ -160,7 +160,7 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   hilang, environment Pandoc invalid, dan sync Google tanpa hasil eksplisit
   sempat diterima sebagai sukses.
 - **Ditegakkan oleh:** `tests/deck/layout/test_registry.py`,
-  `tests/deck/layout/test_custom.py`, `tests/docx/test_docx_config.py`, dan
+  `tests/deck/layout/test_custom.py`, `tests/docx/test_front_matter_corpus.py`, dan
   `tests/google/test_text_sync.py`; setiap penghapusan fallback dicatat di
   `AUTO_OFFICE_EXECUTION_LOG.md`.
 
@@ -173,7 +173,7 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   validasi byte ZIP baru benar setelah test regresi ditambahkan.
 - **Ditegakkan oleh:** `tools/quality/check_tests.py`, konfigurasi mutation
   `tools/mutation/cosmic-ray.toml`, dan test regresi di
-  `tests/deck/render/pptx/` serta `tests/docx/test_package_security.py`.
+  `tests/deck/render/pptx/` serta `tests/docx/test_package_roundtrip.py`.
 
 ## 13. Verifikasi artefak final, bukan metadata build
 
@@ -205,7 +205,7 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Alasan:** `ZipInfo.file_size` dan `compress_size` dipercaya; central
   directory dengan `file_size = 0` melewati batas. Loader YAML memakai `stat()`
   lalu `read_bytes()` sehingga file dapat membesar di antara kedua operasi.
-- **Ditegakkan oleh:** `tests/docx/test_package_security.py`
+- **Ditegakkan oleh:** `tests/docx/test_package_roundtrip.py`
   (`test_read_zip_rejects_understated_file_size_bomb`,
   `test_read_zip_rejects_actual_compression_ratio`) dan
   `tests/deck/model/test_loader_limits.py::test_load_deck_reads_at_most_limit_plus_one`.
@@ -218,9 +218,9 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Alasan:** Tahap update field pernah membuka dan menyimpan DOCX sumber
   langsung; cleanup ambigu pernah menghapus workspace dan temp; jalur PDF lama
   pernah menghapus DOCX final lama.
-- **Ditegakkan oleh:** `tests/cli/test_build_markdown.py`,
+- **Ditegakkan oleh:** `tests/cli/test_build_docx.py`,
   `tests/cli/test_deck_build_errors.py`, dan
-  `tests/docx/test_pipeline_edges.py`; bukti perilaku ada di
+  `tests/docx/test_pipeline_roles.py`; bukti perilaku ada di
   `AUTO_OFFICE_EXECUTION_LOG.md`.
 
 ## 17. Jalankan gate penuh, bukan test subset

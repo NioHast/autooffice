@@ -89,8 +89,8 @@ normal.
 
 ## Kepemilikan
 
-- `src/autooffice/docx/stages/validate.py`
-- `tests/docx/test_validate_captions.py`
+- `src/autooffice/docx/stages/validate.py` (dihapus)
+- `tests/docx/test_validate_captions.py` (dihapus)
 - `docs/dev/pipeline/stages.md`
 - `docs/dev/docx/captions.md`
 - `docs/dev/audit-register.md`

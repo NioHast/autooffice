@@ -14,6 +14,7 @@ dirender saat build. Aturan visual tetap dibaca dari
 - [Konfigurasi caption](#konfigurasi-caption)
 - [Konfigurasi judul daftar](#konfigurasi-judul-daftar)
 - [Heading](#heading)
+- [Penomoran heading](#penomoran-heading)
 - [Caption tabel](#caption-tabel)
 - [Tabel transparan dan tabel tanpa caption](#tabel-transparan-dan-tabel-tanpa-caption)
 - [Caption gambar](#caption-gambar)
@@ -49,6 +50,7 @@ date: "Agustus 2026"
 lang: "id-ID"
 structure: assignment
 format: undip-msi
+heading_numbering: bab_roman
 bibliography: references.bib
 report_name: "Tugas"
 captions:
@@ -93,6 +95,7 @@ titles:
 | `bibliography` | path relatif | `references.bib` | Harus berekstensi `.bib` dan ada. |
 | `captions` | boolean atau mapping | - | Label caption wajib diisi; lihat [Konfigurasi caption](#konfigurasi-caption). |
 | `toc` | boolean | `true` | `true` mewajibkan marker `<!-- daftar-isi -->`; `false` melarang marker itu. |
+| `heading_numbering` | enum | `bab_roman` | `bab_roman` atau `arabic_dotted`; lihat [Penomoran heading](#penomoran-heading). |
 | `titles` | mapping | - | Judul daftar wajib diisi; lihat [Konfigurasi judul daftar](#konfigurasi-judul-daftar). |
 | `preface` | Markdown | - | Metadata opsional; tidak lagi dirender. Tulis kata pengantar di Markdown. |
 | `abstract_id` | Markdown | - | Metadata opsional; tidak lagi dirender. |
@@ -128,7 +131,7 @@ author:
 Jangan menambahkan `daftar_gambar`, `daftar_tabel`, `preset`, `margin_preset`,
 `approval`, `statement`, `references`, `csl`, `reference-doc`, `template`, atau
 `cover` ke front matter. Kunci itu sudah dihapus dan menghasilkan error
-migrasi. Kunci `toc` di front matter dibaca oleh engine `next` dengan default
+migrasi. Kunci `toc` di front matter dibaca oleh pipeline DOCX dengan default
 `true`; nilai itu harus konsisten dengan marker `<!-- daftar-isi -->` di body.
 
 ## Front matter Markdown
@@ -301,6 +304,26 @@ JUDUL LAPORAN
 
 ## Rumusan Masalah
 ```
+
+## Penomoran heading
+
+Format nomor Heading 1 sampai Heading 3 dipilih eksplisit di front matter.
+Kunci ini tidak lagi diturunkan dari `structure`.
+
+```yaml
+heading_numbering: bab_roman
+```
+
+| Nilai | Heading 1 | Heading 2 | Heading 3 |
+| --- | --- | --- | --- |
+| `bab_roman` (default) | `BAB I` | `1.1.` | `1.1.1.` |
+| `arabic_dotted` | `1.` | `1.1.` | `1.1.1.` |
+
+- Nilai tidak membedakan huruf besar-kecil, sehingga `BAB_ROMAN` juga diterima.
+- Nilai lain ditolak dengan `CONFIG-TYPE` beserta daftar nilai yang didukung.
+- Tesis memakai `bab_roman`; proposal dan tugas memakai `arabic_dotted`.
+- Label `BAB` pada `bab_roman` berada di baris pertama dan judul bab di baris
+  kedua. Pada `arabic_dotted`, nomor dan judul berada pada baris yang sama.
 
 ## Konfigurasi caption
 

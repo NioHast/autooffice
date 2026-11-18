@@ -16,7 +16,7 @@ CHECK_SCRIPT = ROOT / "tools" / "reference" / "check_ref.py"
 BASE_DOCX = ROOT / "tools" / "reference" / "base.docx"
 REFERENCE_DOCX = ROOT / "tools" / "reference" / "reference.docx"
 DATA_REFERENCE_DOCX = (
-    ROOT / "src" / "autooffice" / "docx_next" / "data" / "formats" / "undip-msi" / "reference.docx"
+    ROOT / "src" / "autooffice" / "docx" / "data" / "formats" / "undip-msi" / "reference.docx"
 )
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -84,6 +84,28 @@ def _styles(path: Path) -> dict[str, etree._Element]:
         for style in root.findall(_tag("style"))
         if style.get(_tag("styleId")) is not None
     }
+
+
+def _abstract_for_num(numbering: etree._Element, num_id: str) -> etree._Element:
+    """Kembalikan ``w:abstractNum`` yang dirujuk ``w:num`` tertentu."""
+
+    abstract_id = None
+    for num in numbering.findall(_tag("num")):
+        if num.get(_tag("numId")) != num_id:
+            continue
+        reference = num.find(_tag("abstractNumId"))
+        abstract_id = None if reference is None else reference.get(_tag("val"))
+    assert abstract_id is not None
+    abstract = next(
+        (
+            item
+            for item in numbering.findall(_tag("abstractNum"))
+            if item.get(_tag("abstractNumId")) == abstract_id
+        ),
+        None,
+    )
+    assert abstract is not None
+    return abstract
 
 
 def _run(script: Path, *arguments: Path | str) -> subprocess.CompletedProcess[str]:
@@ -195,6 +217,19 @@ def test_reference_has_required_styles_and_numbering(tmp_path: Path) -> None:
     assert levels["2"].find(_tag("lvlText")).get(_tag("val")) == "%1.%2.%3."
     for level in ("1", "2"):
         assert levels[level].find(_tag("isLgl")) is not None
+
+    arabic_abstract = _abstract_for_num(numbering, "2")
+    arabic_levels = {
+        level.get(_tag("ilvl")): level for level in arabic_abstract.findall(_tag("lvl"))
+    }
+    assert arabic_levels["0"].find(_tag("numFmt")).get(_tag("val")) == "decimal"
+    assert arabic_levels["0"].find(_tag("lvlText")).get(_tag("val")) == "%1."
+    assert arabic_levels["0"].find(_tag("suff")).get(_tag("val")) == "space"
+    assert arabic_levels["1"].find(_tag("lvlText")).get(_tag("val")) == "%1.%2."
+    assert arabic_levels["2"].find(_tag("lvlText")).get(_tag("val")) == "%1.%2.%3."
+    assert arabic_abstract.find(_tag("tmpl")).get(_tag("val")) != (
+        abstract.find(_tag("tmpl")).get(_tag("val"))
+    )
 
 
 def test_reference_has_cover_styles_with_values(tmp_path: Path) -> None:

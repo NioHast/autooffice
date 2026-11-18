@@ -25,7 +25,7 @@ Pemakaian:
     python tools/quality/check_complexity.py src/autooffice/docx
     python tools/quality/check_complexity.py --json src/autooffice/docx
 
-Target default adalah ``src/autooffice/docx_next/**/*.py``. Argumen path boleh
+Target default adalah ``src/autooffice/docx/**/*.py``. Argumen path boleh
 berupa berkas, direktori, atau pola glob. Kode keluar 0 bila tidak ada
 pelanggaran, 1 bila ada pelanggaran, dan 2 bila path tidak ditemukan atau
 berkas tidak dapat dibaca atau diparse.
@@ -42,7 +42,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_PATTERN = "src/autooffice/docx_next/**/*.py"
+DEFAULT_PATTERN = "src/autooffice/docx/**/*.py"
 GLOB_CHARACTERS = frozenset("*?[")
 
 

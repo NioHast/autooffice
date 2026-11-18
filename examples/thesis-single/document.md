@@ -6,6 +6,7 @@ lang: "id-ID"
 report_name: "Tugas"
 structure: thesis
 format: undip-msi
+heading_numbering: bab_roman
 captions:
   enabled: true
   table:

@@ -55,8 +55,8 @@ nomor 4 menguji kegagalan validasi struktur dan tidak menghasilkan DOCX.
 
 Dokumen `02-caption-prefix.md` kini memakai caption judul-saja. Prefix label
 dan nomor di caption sumber ditolak dengan `CAPTION-TEXT-PREFIX` dan diuji
-terpisah di `errors/caption-prefix.md` dengan engine `next`. Label Inggris
-`Table` tetap diuji di `errors/table-prefix-english.md`.
+terpisah di `errors/caption-prefix.md`. Label Inggris `Table` tetap diuji di
+`errors/table-prefix-english.md`.
 
 ## Contoh nyata
 
@@ -150,10 +150,10 @@ bernilai `null` atau daftar kosong, misalnya:
 | --- | --- | --- |
 | `docs/04-tanpa-heading-1.md` | `CFG-BODY-ORDER` | Dokumen tidak memiliki Heading 1, sehingga urutan `body` pada struktur tidak terpenuhi. |
 | `errors/caption-prefix.md` | `CAPTION-TEXT-PREFIX` | Caption sumber sudah memuat label dan nomor; judul wajib ditulis tanpa prefix. |
-| `errors/table-prefix-english.md` | `CAPTION-PREFIX-UNKNOWN` | Caption body memakai label Inggris `Table`, yang tidak didukung. |
+| `errors/table-prefix-english.md` | `CAPTION-TEXT-PREFIX` | Caption body memakai label dan nomor Inggris `Table 1.1`; judul wajib ditulis tanpa prefix. |
 
 Ketiga kegagalan dicatat di `snapshot.py` pada `EXPECTED_FAILURES`. Fixture
-`errors/caption-prefix.md` dibangun dengan engine `next` agar error filter
+`errors/caption-prefix.md` dibangun dengan pipeline DOCX agar error filter
 `CAPTION-TEXT-PREFIX` teruji; snapshot-nya tidak memiliki `docx_sha256`.
 Build yang tiba-tiba berhasil, atau gagal dengan kode lain, membuat skrip
 berhenti dengan kode keluar 2.

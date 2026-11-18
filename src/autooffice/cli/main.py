@@ -7,14 +7,11 @@ from pathlib import Path
 from typing import cast
 
 from autooffice import __version__
-from autooffice.docx.errors import DocgenError
+from autooffice.docx.errors import DocxNextError
 from autooffice.errors import AutoOfficeError
 
 from . import CliError
 from .build import (
-    ENGINE_LEGACY,
-    ENGINE_NEXT,
-    ENGINES,
     BuildOutcome,
     build_deck,
     build_markdown,
@@ -58,19 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     build_parser_.add_argument("--out", type=Path, help="Direktori output final.")
     build_parser_.add_argument(
-        "--engine",
-        default=ENGINE_LEGACY,
-        metavar="ENGINE",
-        help="Mesin DOCX untuk input .md: legacy (default) atau next.",
-    )
-    build_parser_.add_argument(
         "--theme",
         help="Theme deck: indigo atau hitam (hanya .yaml).",
-    )
-    build_parser_.add_argument(
-        "--terms",
-        action="store_true",
-        help="Aktifkan gate istilah (hanya .md).",
     )
     build_parser_.add_argument(
         "--dry-run",
@@ -78,14 +64,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Validasi dan cetak rencana tanpa menulis output atau memanggil Google.",
     )
     build_parser_.add_argument(
-        "--keep-intermediate",
-        action="store_true",
-        help="Pertahankan intermediate DOCX/PPTX/staging di lokasi terdokumentasi.",
-    )
-    build_parser_.add_argument(
         "--keep",
         action="store_true",
-        help="Pertahankan intermediate engine next; dipakai bersama --engine next.",
+        help="Pertahankan intermediate DOCX (hanya .md).",
     )
     build_parser_.add_argument(
         "--sync",
@@ -145,9 +126,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except CliError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return exc.exit_code
-    except DocgenError as exc:
+    except DocxNextError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
-        return exc.exit_code
+        return 1
     except AutoOfficeError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
@@ -164,22 +145,13 @@ def _run_build(args: argparse.Namespace) -> int:
     kind = detect_input_kind(source)
     theme = cast("str | None", args.theme)
     sync = cast("str | None", args.sync)
-    terms = bool(args.terms)
     dry_run = bool(args.dry_run)
     keep = bool(args.keep)
-    keep_intermediate = bool(args.keep_intermediate) or keep
     out = cast("Path | None", args.out)
-    engine = cast("str", args.engine)
 
-    _validate_engine_flags(engine, kind, keep=keep, terms=terms)
+    _validate_keep(keep, kind)
     _validate_theme(theme, kind)
     _validate_sync(sync, kind)
-    if terms and kind is not InputKind.MARKDOWN:
-        raise CliError(
-            "--terms hanya valid untuk input .md",
-            code="CLI-TERMS-TARGET",
-            exit_code=2,
-        )
     if out is not None:
         resolve_output_directory(source, out)
     targets = parse_targets(cast("str | None", args.target), kind, required=True)
@@ -197,10 +169,8 @@ def _run_build(args: argparse.Namespace) -> int:
             source,
             targets,
             out,
-            terms,
-            keep_intermediate,
-            dry_run,
-            engine=engine,
+            keep=keep,
+            dry_run=dry_run,
         )
         if kind is InputKind.MARKDOWN
         else build_deck(
@@ -209,7 +179,7 @@ def _run_build(args: argparse.Namespace) -> int:
             out,
             theme,
             dry_run,
-            keep_intermediate,
+            False,
             sync,
         )
     )
@@ -294,37 +264,11 @@ def _require_input(path: Path) -> Path:
     return source
 
 
-def _validate_engine_flags(
-    engine: str,
-    kind: InputKind,
-    *,
-    keep: bool,
-    terms: bool,
-) -> None:
-    """Validasi nama engine dan kombinasinya dengan jenis input serta flag lain."""
-    if engine not in ENGINES:
+def _validate_keep(keep: bool, kind: InputKind) -> None:
+    """Tolak ``--keep`` untuk input yang tidak memiliki intermediate DOCX."""
+    if keep and kind is not InputKind.MARKDOWN:
         raise CliError(
-            f"engine tidak valid: {engine}; pilihan: {', '.join(ENGINES)}",
-            code="CLI-ENGINE",
-            exit_code=2,
-        )
-    if keep and (kind is not InputKind.MARKDOWN or engine != ENGINE_NEXT):
-        raise CliError(
-            "--keep hanya berlaku untuk input .md dengan --engine next",
-            code="CLI-FLAG",
-            exit_code=2,
-        )
-    if engine != ENGINE_NEXT:
-        return
-    if kind is not InputKind.MARKDOWN:
-        raise CliError(
-            "--engine next hanya valid untuk input .md",
-            code="CLI-ENGINE",
-            exit_code=2,
-        )
-    if terms:
-        raise CliError(
-            "--terms tidak berlaku untuk engine next; atur kunci 'glossary' pada front matter",
+            "--keep hanya berlaku untuk input .md",
             code="CLI-FLAG",
             exit_code=2,
         )

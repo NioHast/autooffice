@@ -1,4 +1,4 @@
-"""Tes checker literal teks tampilan hardcode pada engine docx_next."""
+"""Tes checker literal teks tampilan hardcode pada engine docx."""
 
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ import pytest
 
 from tools.quality import check_no_display_literals
 
-TARGET = "src/autooffice/docx_next"
+TARGET = "src/autooffice/docx"
 
 
 def _write(root: Path, relative: str, text: str) -> Path:

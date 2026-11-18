@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "document": "errors/table-prefix-english.md",
-  "source_sha256": "eb40995f487618c12c8960ea123ca30d3743ca7560cf8a339a697d18463fea2c",
+  "source_sha256": "0932ae447068b91a602c28e1c65e893c28aab73491b5d3a633778ca4bcc7a9b8",
   "build": {
     "status": "error",
     "exit_code": 1,
-    "error_code": "CAPTION-PREFIX-UNKNOWN",
-    "message": "[ERROR] prefix caption tidak dikenal: 'Table 1.1' (label 'Table'); label yang dikenal: Gambar, Tabel (CAPTION-PREFIX-UNKNOWN)"
+    "error_code": "CAPTION-TEXT-PREFIX",
+    "message": "[ERROR] <stage>/table-prefix-english.md: PIPELINE-PANDOC: pandoc gagal dengan status 83: CAPTION-TEXT-PREFIX: caption table 'Table 1.1 Data responden' memuat prefix 'Table 1.1'; tulis judul saja tanpa label dan nomor"
   },
   "docx_sha256": null,
   "docx_file": null,

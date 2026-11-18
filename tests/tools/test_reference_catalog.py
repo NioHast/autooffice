@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG_SCRIPT = ROOT / "tools" / "reference" / "catalog.py"
 REFERENCE_DOCX = (
-    ROOT / "src" / "autooffice" / "docx_next" / "data" / "formats" / "undip-msi" / "reference.docx"
+    ROOT / "src" / "autooffice" / "docx" / "data" / "formats" / "undip-msi" / "reference.docx"
 )
 MARKDOWN_CATALOG = ROOT / "docs" / "format" / "reference-catalog.md"
 JSON_CATALOG = ROOT / "tools" / "reference" / "reference-catalog.json"
@@ -115,6 +115,13 @@ def test_catalog_contains_heading_numbering(tmp_path: Path) -> None:
     assert levels[1]["lvlText"] == "%1.%2."
     assert levels[1]["isLgl"] is True
     assert levels[2]["lvlText"] == "%1.%2.%3."
+
+    arabic = next(record for record in data["numbering"] if record["numIds"] == [2])
+    assert arabic["levels"][0]["lvlText"] == "%1."
+    assert arabic["levels"][0]["numFmt"] == "decimal"
+    assert arabic["levels"][0]["suff"] == "space"
+    assert arabic["levels"][1]["lvlText"] == "%1.%2."
+    assert arabic["levels"][2]["lvlText"] == "%1.%2.%3."
 
 
 def test_catalog_contains_footers_and_page_geometry(tmp_path: Path) -> None:

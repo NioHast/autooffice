@@ -1,813 +1,499 @@
-"""Model dan mutator section DOCX.
+"""Penerapan peran section, nomor halaman, dan part footer.
 
-Modul ini adalah satu-satunya pintu untuk membaca dan mengubah section,
-ukuran halaman, margin, format nomor halaman, serta part header/footer.
-Stage tidak memakai ``zipfile`` atau regex terhadap ``document.xml``;
-semua perubahan melewati helper di sini. Penomoran heading body berada di
-:mod:`autooffice.docx.package.heading_numbering`, bukan di modul ini.
+`apply_sections` membaca seluruh ``w:sectPr`` pada ``word/document.xml``,
+mencocokkan jumlahnya dengan daftar peran, lalu menulis:
 
-Section pada OOXML diakhiri oleh ``w:sectPr``. Section terakhir memakai
-``w:sectPr`` di akhir ``w:body``; section lain memakai ``w:sectPr`` di dalam
-``w:pPr`` paragraf pemutus. Model :class:`Section` memakai indeks child
-langsung ``w:body`` agar stabil untuk pembacaan dan penyisipan.
+- ``w:pgNumType``: ``lowerRoman`` dengan ``start=1`` untuk section pertama
+  setiap rentang front matter, ``decimal`` dengan ``start=1`` untuk section
+  pertama setiap rentang body, dan ``decimal`` tanpa ``start`` untuk section
+  berikutnya pada rentang yang sama serta untuk back matter; cover tidak
+  memakai format nomor;
+- ``w:titlePg`` untuk body;
+- ``w:footerReference`` default dan first sesuai peran.
 
-Referensi: https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing?view=openxml-3.0.1
+Footer baru dibuat sebagai part ``word/footerN.xml`` beserta relationship dan
+``Override`` content type. Footer cover kosong, footer lain memuat field
+``PAGE``. Modul ini tidak menulis ``rFonts``, ``w:sz``, ``w:jc``, atau
+``w:ind``; perataan dan tipografi footer sepenuhnya milik style part.
 """
 
-import copy
 import posixpath
-import re
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
 
 from lxml import etree
 
-from ..errors import DocgenError
-from . import paragraphs
-from .heading_numbering import body_host, classify_chapters, iter_chapter_candidates
-from .names import R_ID, W_P, W_PPR, W_SECTPR, W_TBL, W, local_name
-from .package import (
+from . import fields
+from .docx import (
     DOCUMENT_PART,
-    REL_TYPE_FOOTER,
-    REL_TYPE_HEADER,
+    FOOTER_CONTENT_TYPE,
+    FOOTER_RELATIONSHIP,
+    R_NS,
+    W_NS,
     DocumentPackage,
-    Relationship,
+    R,
+    W,
 )
-from .xml import SECTPR_ORDER, get_or_add, insert_ordered, iter_paragraphs, serialize_xml
+from .errors import FooterError, SectionError
 
-SectionKind = Literal["cover", "front_matter", "body", "back_matter"]
-SectionType = Literal["nextPage", "continuous", "evenPage", "oddPage"]
-PageNumberFormat = Literal["decimal", "lowerRoman", "upperRoman", "lowerLetter", "upperLetter"]
-HeaderFooterKind = Literal["header", "footer"]
-HeaderFooterReferenceType = Literal["default", "first", "even"]
-
-HEADER_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"
-FOOTER_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"
-
-_PAGE_NUMBER_FORMATS = frozenset(
-    {"decimal", "lowerRoman", "upperRoman", "lowerLetter", "upperLetter"}
+PPR_ORDER = (
+    "pStyle",
+    "keepNext",
+    "keepLines",
+    "pageBreakBefore",
+    "framePr",
+    "widowControl",
+    "numPr",
+    "suppressLineNumbers",
+    "pBdr",
+    "shd",
+    "tabs",
+    "suppressAutoHyphens",
+    "kinsoku",
+    "wordWrap",
+    "overflowPunct",
+    "topLinePunct",
+    "autoSpaceDE",
+    "autoSpaceDN",
+    "bidi",
+    "adjustRightInd",
+    "snapToGrid",
+    "spacing",
+    "ind",
+    "contextualSpacing",
+    "mirrorIndents",
+    "suppressOverlap",
+    "jc",
+    "textDirection",
+    "textAlignment",
+    "textboxTightWrap",
+    "outlineLvl",
+    "divId",
+    "cnfStyle",
+    "rPr",
+    "sectPr",
+    "pPrChange",
 )
-_SECTION_TYPES = frozenset({"nextPage", "continuous", "evenPage", "oddPage"})
-_HEADER_FOOTER_TYPES = frozenset({"default", "first", "even"})
 
-_PAGE_BREAK_TYPES = frozenset({"page"})
+HEADING_STYLE_IDS = frozenset({"Heading1", "Heading2", "Heading3"})
+UNNUMBERED_ROLES = frozenset({"front", "back"})
 
-
-class SectionError(DocgenError):
-    """Struktur section tidak valid atau format nomor halaman tidak dikenal."""
-
-    default_code = "SECTION"
-
-
-class HeaderFooterError(SectionError):
-    """Part atau relationship header/footer tidak valid."""
-
-    default_code = "HEADER-FOOTER"
+SECTPR_ORDER = (
+    "headerReference",
+    "footerReference",
+    "footnotePr",
+    "endnotePr",
+    "type",
+    "pgSz",
+    "pgMar",
+    "paperSrc",
+    "pgBorders",
+    "lnNumType",
+    "pgNumType",
+    "cols",
+    "formProt",
+    "vAlign",
+    "noEndnote",
+    "titlePg",
+    "textDirection",
+    "bidi",
+    "rtlGutter",
+    "docGrid",
+    "printerSettings",
+    "sectPrChange",
+)
 
 
 @dataclass(frozen=True)
 class Section:
-    """Satu section logis di dalam ``w:body``.
-
-    ``start`` dan ``end`` adalah indeks child langsung ``w:body`` (setengah
-    terbuka). ``end`` mencakup paragraf pemutus yang membawa ``sect_pr``.
-    """
+    """Satu ``w:sectPr`` pada dokumen beserta indeks urutnya."""
 
     index: int
-    start: int
-    end: int
     sect_pr: etree._Element
-    kind: SectionKind
 
 
 @dataclass(frozen=True)
-class HeaderFooterRefs:
-    """Relationship ID header/footer efektif untuk satu section."""
+class SectionRule:
+    """Aturan nomor halaman dan footer untuk satu peran section."""
 
-    header: str | None
-    footer: str | None
-    first_page_header: str | None
-    first_page_footer: str | None
-
-
-# ---------------------------------------------------------------------------
-# Pembacaan section
-# ---------------------------------------------------------------------------
+    number_format: str | None
+    number_start: int | None
+    title_page: bool
+    footer_types: tuple[str, ...]
+    page_footer: bool
 
 
-def _body(package: DocumentPackage) -> etree._Element:
-    try:
-        return paragraphs.document_body(package)
-    except paragraphs.ParagraphError as exc:
-        raise SectionError(str(exc)) from exc
+@dataclass(frozen=True)
+class SectionState:
+    """Nilai efektif satu section setelah aturan peran diterapkan."""
+
+    index: int
+    role: str
+    number_format: str | None
+    number_start: int | None
+    title_page: bool
+    footer_ids: tuple[tuple[str, str], ...]
 
 
-def _paragraph_sect_pr(paragraph: etree._Element) -> etree._Element | None:
-    if paragraph.tag != W_P:
-        return None
-    ppr = paragraph.find(W_PPR)
-    if ppr is None:
-        return None
-    matches = ppr.findall(W_SECTPR)
-    if len(matches) > 1:
-        raise SectionError("Satu paragraf memiliki lebih dari satu w:sectPr")
-    return matches[0] if matches else None
+@dataclass(frozen=True)
+class SectionsResult:
+    """Hasil penerapan peran section dan daftar part footer yang dibuat."""
+
+    sections: tuple[SectionState, ...]
+    created_parts: tuple[str, ...]
 
 
-def _text(paragraph: etree._Element) -> str:
-    return " ".join(paragraphs.paragraph_text(paragraph).split())
+ROLE_RULES: dict[str, SectionRule] = {
+    "cover": SectionRule(
+        number_format=None,
+        number_start=None,
+        title_page=False,
+        footer_types=("default",),
+        page_footer=False,
+    ),
+    "front": SectionRule(
+        number_format="lowerRoman",
+        number_start=1,
+        title_page=False,
+        footer_types=("default",),
+        page_footer=True,
+    ),
+    "body": SectionRule(
+        number_format="decimal",
+        number_start=1,
+        title_page=True,
+        footer_types=("default", "first"),
+        page_footer=True,
+    ),
+    "back": SectionRule(
+        number_format="decimal",
+        number_start=None,
+        title_page=False,
+        footer_types=("default",),
+        page_footer=True,
+    ),
+}
 
 
-def _has_visible_content(child: etree._Element) -> bool:
-    if child.tag != W_P:
-        return True
-    if _text(child):
-        return True
-    if child.find(".//" + W + "drawing") is not None:
-        return True
-    if child.find(".//" + W + "pict") is not None:
-        return True
-    if child.find(".//" + W + "object") is not None:
-        return True
-    if child.find(".//" + W + "txbxContent") is not None:
-        return True
-    if child.find(".//" + W + "instrText") is not None:
-        return True
-    for br in child.iter(W + "br"):
-        if (br.get(W + "type") or "").casefold() in _PAGE_BREAK_TYPES:
-            return True
-    return False
+def iter_sections(package: DocumentPackage) -> tuple[Section, ...]:
+    """Seluruh ``w:sectPr`` pada body dokumen dalam urutan kemunculan."""
 
-
-def _host_paragraphs(host: etree._Element) -> Iterator[etree._Element]:
-    """Paragraf struktur di dalam satu host body.
-
-    Wrapper transparan ditembus; ``w:tbl`` tetap batas struktur dan konten
-    terhapus dilewati.
-    """
-
-    from .layout import has_deleted_ancestor
-
-    candidates: Iterable[etree._Element]
-    if host.tag == W_P:
-        candidates = (host,)
-    elif host.tag == W_TBL:
-        return
-    else:
-        candidates = iter_paragraphs(host, include_tables=False)
-    for paragraph in candidates:
-        if has_deleted_ancestor(paragraph):
-            continue
-        yield paragraph
-
-
-def _section_break_paragraphs(host: etree._Element) -> tuple[etree._Element, ...]:
-    """Semua paragraf ber-``w:sectPr`` di dalam satu host body."""
-
-    return tuple(
-        paragraph
-        for paragraph in _host_paragraphs(host)
-        if _paragraph_sect_pr(paragraph) is not None
-    )
-
-
-def _section_break_paragraph(host: etree._Element) -> etree._Element | None:
-    """Paragraf ber-``w:sectPr`` di dalam satu host body, atau ``None``.
-
-    Satu wrapper hanya boleh memuat satu break karena ``Section`` memakai
-    indeks child langsung ``w:body``; lebih dari satu break ditolak.
-    """
-
-    breaks = _section_break_paragraphs(host)
-    if len(breaks) > 1:
-        raise SectionError("Satu host body memuat lebih dari satu w:sectPr")
-    return breaks[0] if breaks else None
-
-
-def _section_paragraphs(
-    children: list[etree._Element],
-    start: int,
-    end: int,
-) -> list[etree._Element]:
-    """Paragraf struktur dalam rentang child langsung ``w:body``."""
-
-    return [paragraph for child in children[start:end] for paragraph in _host_paragraphs(child)]
-
-
-def _section_kind(
-    children: list[etree._Element],
-    index: int,
-    start: int,
-    end: int,
-    body_start: int | None,
-    back_start: int | None,
-) -> SectionKind:
-    section_paragraphs = _section_paragraphs(children, start, end)
-    cover_flags = [
-        (style := paragraphs.paragraph_style_id(paragraph)) is not None
-        and style.casefold().startswith("cover")
-        for paragraph in section_paragraphs
-    ]
-    cover_at_start = bool(cover_flags and cover_flags[0])
-    cover_majority = bool(cover_flags) and sum(cover_flags) * 2 > len(cover_flags)
-    has_cover_style = cover_at_start or cover_majority
-    if index == 0 and has_cover_style:
-        return "cover"
-    if body_start is not None and start >= body_start:
-        if back_start is not None and start >= back_start:
-            return "back_matter"
-        return "body"
-    if not section_paragraphs:
-        return "cover" if index == 0 else "front_matter"
-    return "front_matter"
-
-
-def iter_sections(
-    package: DocumentPackage,
-    *,
-    body_titles: Sequence[str] = (),
-    has_back_matter: bool = True,
-) -> tuple[Section, ...]:
-    """Kembalikan seluruh section di ``word/document.xml``.
-
-    ``body_titles`` berasal dari ``structure.body``; dipakai untuk mengenali
-    batas front matter/body/back matter berdasarkan urutan judul bab, bukan
-    nama teks. Tanpa argumen ini, klasifikasi jatuh ke status numbering H1.
-    """
-
-    body = _body(package)
-    children = paragraphs.body_children(body)
-    final_sect = body.find(W_SECTPR)
-    if final_sect is None:
-        raise SectionError("w:sectPr terakhir tidak ditemukan di w:body")
-
-    boundaries: list[tuple[int, etree._Element, int]] = []
-    start = 0
-    for index, child in enumerate(children):
-        break_paragraph = _section_break_paragraph(child)
-        if break_paragraph is None:
-            continue
-        sect = _paragraph_sect_pr(break_paragraph)
-        if sect is not None:
-            boundaries.append((start, sect, index + 1))
-            start = index + 1
-    boundaries.append((start, final_sect, len(children)))
-
-    roles = classify_chapters(
-        package,
-        body_titles=body_titles,
-        has_back_matter=has_back_matter,
-    )
-    from .layout import has_deleted_ancestor
-
-    body_start: int | None = None
-    back_start: int | None = None
-    for heading in iter_chapter_candidates(package):
-        if has_deleted_ancestor(heading.paragraph):
-            continue
-        role = roles.get(heading.paragraph)
-        index = children.index(body_host(heading.paragraph))
-        if role == "body" and body_start is None:
-            body_start = index
-        elif role == "back_matter" and body_start is not None and back_start is None:
-            back_start = index
-            break
-
+    root = package.xml(DOCUMENT_PART)
+    body = root.find(W + "body")
+    if body is None:
+        raise SectionError("word/document.xml tidak memiliki w:body")
     sections: list[Section] = []
-    for section_index, (section_start, sect_pr, section_end) in enumerate(boundaries):
-        sections.append(
-            Section(
-                index=section_index,
-                start=section_start,
-                end=section_end,
-                sect_pr=sect_pr,
-                kind=_section_kind(
-                    children,
-                    section_index,
-                    section_start,
-                    section_end,
-                    body_start,
-                    back_start,
-                ),
-            )
-        )
+    for element in body.iter(W + "sectPr"):
+        parent = element.getparent()
+        if parent is not None and parent.tag == W + "sectPrChange":
+            continue
+        sections.append(Section(index=len(sections), sect_pr=element))
+    if not sections:
+        raise SectionError("dokumen tidak memiliki w:sectPr")
     return tuple(sections)
 
 
-def section_at(package: DocumentPackage, paragraph_index: int) -> Section:
-    """Section yang memuat child ``w:body`` pada ``paragraph_index``."""
+def _rule(role: str) -> SectionRule:
+    """Aturan peran atau :class:`SectionError` untuk nama yang tidak dikenal."""
 
-    if not isinstance(paragraph_index, int) or paragraph_index < 0:
-        raise SectionError("Indeks paragraf section harus bilangan bulat >= 0")
-    children = paragraphs.body_children(_body(package))
-    if paragraph_index >= len(children):
-        raise SectionError(
-            f"Indeks paragraf {paragraph_index} di luar batas body ({len(children)} child)"
-        )
-    for section in iter_sections(package):
-        if section.start <= paragraph_index < section.end:
-            return section
-    raise SectionError(f"Section untuk paragraf {paragraph_index} tidak ditemukan")
+    try:
+        return ROLE_RULES[role]
+    except KeyError as error:
+        raise SectionError(f"peran section tidak dikenal: {role!r}") from error
 
 
-# ---------------------------------------------------------------------------
-# Mutator w:sectPr
-# ---------------------------------------------------------------------------
+def _insert_ordered(parent: etree._Element, child: etree._Element) -> None:
+    """Sisipkan anak ``w:sectPr`` menurut urutan schema ECMA-376."""
+
+    name = etree.QName(child).localname
+    if name not in SECTPR_ORDER:
+        parent.append(child)
+        return
+    target = SECTPR_ORDER.index(name)
+    position = len(parent)
+    for index, existing in enumerate(parent):
+        existing_name = etree.QName(existing).localname
+        if existing_name in SECTPR_ORDER and SECTPR_ORDER.index(existing_name) > target:
+            position = index
+            break
+    parent.insert(position, child)
 
 
-def _require_sect_pr(section: Section) -> etree._Element:
-    sect_pr = section.sect_pr
-    if not isinstance(sect_pr, etree._Element) or sect_pr.tag != W_SECTPR:
-        raise SectionError(f"Section {section.index} tidak memiliki w:sectPr")
-    return sect_pr
+def _get_or_add(sect_pr: etree._Element, tag: str) -> etree._Element:
+    """Ambil anak ``w:<tag>`` atau sisipkan elemen baru pada urutan schema."""
+
+    existing = sect_pr.find(W + tag)
+    if existing is not None:
+        return existing
+    element = etree.Element(W + tag)
+    _insert_ordered(sect_pr, element)
+    return element
 
 
-def _check_non_negative(value: int, label: str) -> int:
-    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-        raise SectionError(f"{label} harus bilangan bulat >= 0")
-    return value
+def _set_numbering(sect_pr: etree._Element, rule: SectionRule, *, start: int | None) -> None:
+    """Terapkan ``w:pgNumType``; ``start`` hanya ditulis pada section pembuka rentang."""
 
-
-def set_page_size(
-    section: Section,
-    *,
-    width: int,
-    height: int,
-    orientation: Literal["portrait", "landscape"],
-) -> None:
-    """Set ``w:pgSz`` pada section."""
-
-    _check_non_negative(width, "Lebar halaman")
-    _check_non_negative(height, "Tinggi halaman")
-    if width == 0 or height == 0:
-        raise SectionError("Lebar dan tinggi halaman harus > 0")
-    if orientation not in ("portrait", "landscape"):
-        raise SectionError(f"Orientasi halaman tidak dikenal: {orientation!r}")
-    pg_sz = get_or_add(_require_sect_pr(section), "w:pgSz", SECTPR_ORDER)
-    pg_sz.set(W + "w", str(width))
-    pg_sz.set(W + "h", str(height))
-    pg_sz.set(W + "orient", orientation)
-
-
-def set_margins(
-    section: Section,
-    *,
-    top: int,
-    right: int,
-    bottom: int,
-    left: int,
-    header: int,
-    footer: int,
-    gutter: int,
-) -> None:
-    """Set ``w:pgMar`` pada section; seluruh nilai dalam twip."""
-
-    values = {
-        "top": _check_non_negative(top, "Margin atas"),
-        "right": _check_non_negative(right, "Margin kanan"),
-        "bottom": _check_non_negative(bottom, "Margin bawah"),
-        "left": _check_non_negative(left, "Margin kiri"),
-        "header": _check_non_negative(header, "Jarak header"),
-        "footer": _check_non_negative(footer, "Jarak footer"),
-        "gutter": _check_non_negative(gutter, "Gutter"),
-    }
-    pg_mar = get_or_add(_require_sect_pr(section), "w:pgMar", SECTPR_ORDER)
-    for name, value in values.items():
-        pg_mar.set(W + name, str(value))
-
-
-def set_page_number_format(
-    section: Section,
-    *,
-    fmt: PageNumberFormat,
-    start: int | None = None,
-) -> None:
-    """Set ``w:pgNumType``; ``start=None`` menghapus atribut ``w:start``."""
-
-    if fmt not in _PAGE_NUMBER_FORMATS:
-        raise SectionError(f"Format nomor halaman tidak dikenal: {fmt!r}")
-    if start is not None:
-        _check_non_negative(start, "Nomor awal halaman")
-        if start == 0:
-            raise SectionError("Nomor awal halaman harus >= 1")
-    pg_num = get_or_add(_require_sect_pr(section), "w:pgNumType", SECTPR_ORDER)
-    pg_num.set(W + "fmt", fmt)
+    if rule.number_format is None:
+        for element in sect_pr.findall(W + "pgNumType"):
+            sect_pr.remove(element)
+        return
+    pg_num = _get_or_add(sect_pr, "pgNumType")
+    pg_num.set(W + "fmt", rule.number_format)
     if start is None:
         pg_num.attrib.pop(W + "start", None)
     else:
         pg_num.set(W + "start", str(start))
 
 
-def set_title_page(section: Section, value: bool) -> None:
-    """Aktifkan atau matikan header/footer halaman pertama berbeda."""
+def _first_in_role_run(roles: Sequence[str]) -> tuple[bool, ...]:
+    """Tandai section pertama pada setiap rentang peran yang berurutan.
 
-    sect_pr = _require_sect_pr(section)
+    Nomor halaman hanya di-restart di section pembuka rentang. Section
+    berikutnya dengan peran sama melanjutkan nomor section sebelumnya, sesuai
+    perilaku stage lama yang memasang ``start=1`` sekali per kelompok.
+    """
+
+    flags: list[bool] = []
+    previous: str | None = None
+    for role in roles:
+        flags.append(role != previous)
+        previous = role
+    return tuple(flags)
+
+
+def _set_title_page(sect_pr: etree._Element, enabled: bool) -> None:
+    """Tambahkan atau hapus ``w:titlePg`` tanpa atribut nilai eksplisit."""
+
     existing = sect_pr.find(W + "titlePg")
-    if value:
+    if enabled:
         if existing is None:
-            insert_ordered(sect_pr, etree.Element(W + "titlePg"), SECTPR_ORDER)
-            return
-        # ``w:val="false"`` adalah nilai eksplisit yang harus ditimpa; elemen
-        # tanpa atribut sudah berarti aktif dan dipertahankan agar XML tetap
-        # identik dengan output lama.
-        current = (existing.get(W + "val") or "").strip().casefold()
-        if current in {"false", "0", "off", "no"}:
-            existing.set(W + "val", "true")
+            _insert_ordered(sect_pr, etree.Element(W + "titlePg"))
+        else:
+            existing.attrib.pop(W + "val", None)
         return
     if existing is not None:
         sect_pr.remove(existing)
 
 
-def set_section_type(
-    section: Section,
-    value: Literal["nextPage", "continuous", "evenPage", "oddPage"],
-) -> None:
-    """Set ``w:type`` pada section."""
+def _footer_references(sect_pr: etree._Element) -> dict[str, str]:
+    """Peta jenis footer ke ``r:id`` pada satu ``w:sectPr``."""
 
-    if value not in _SECTION_TYPES:
-        raise SectionError(f"Tipe section tidak dikenal: {value!r}")
-    sect_pr = _require_sect_pr(section)
-    existing = sect_pr.find(W + "type")
-    if existing is None:
-        existing = etree.Element(W + "type")
-        insert_ordered(sect_pr, existing, SECTPR_ORDER)
-    existing.set(W + "val", value)
+    references: dict[str, str] = {}
+    for element in sect_pr.findall(W + "footerReference"):
+        reference_type = element.get(W + "type") or "default"
+        relationship_id = element.get(R + "id")
+        if relationship_id:
+            references[reference_type] = relationship_id
+    return references
 
 
-def _section_is_empty(
-    children: list[etree._Element],
-    section: Section,
-) -> bool:
-    break_index = section.end - 1
-    if break_index < section.start:
-        return True
-    for index in range(section.start, break_index):
-        child = children[index]
-        if _has_visible_content(child):
-            return False
-    break_host = children[break_index]
-    break_paragraph = _section_break_paragraph(break_host)
-    if break_paragraph is None:
-        return True
-    if break_paragraph is not break_host:
-        for paragraph in _host_paragraphs(break_host):
-            if paragraph is break_paragraph:
-                break
-            if _has_visible_content(paragraph):
-                return False
-        if break_host.find(".//" + W_TBL) is not None:
-            return False
-    # Paragraf pemutus boleh kosong, tetapi teks/gambar/page break di dalamnya
-    # adalah konten yang sah dan tidak boleh ikut dihapus.
-    return not _has_visible_content(break_paragraph)
+def _clear_footer_references(sect_pr: etree._Element) -> None:
+    """Hapus seluruh ``w:footerReference`` sebelum ditulis ulang."""
+
+    for element in sect_pr.findall(W + "footerReference"):
+        sect_pr.remove(element)
 
 
-def remove_empty_sections(package: DocumentPackage) -> int:
-    """Hapus section kosong yang tidak membawa konten.
-
-    Paragraf pemutus yang hanya berisi ``w:sectPr`` dihapus bila section
-    sebelum pemutus tidak punya teks, gambar, tabel, field, atau page break.
-    Pemutus boleh berada di dalam wrapper transparan; isi wrapper sebelum
-    pemutus dan teks pada paragraf pemutus ikut diperiksa. Section terakhir
-    tidak dihapus. Mengembalikan jumlah section dihapus.
-    """
-
-    removed = 0
-    while True:
-        body = _body(package)
-        children = paragraphs.body_children(body)
-        sections = iter_sections(package)
-        candidate: Section | None = None
-        for section in sections[:-1]:
-            if _section_is_empty(children, section):
-                candidate = section
-                break
-        if candidate is None:
-            return removed
-        break_index = candidate.end - 1
-        break_child = _section_break_paragraph(children[break_index])
-        if break_child is None:
-            return removed
-        parent = break_child.getparent()
-        if parent is None:
-            return removed
-        parent.remove(break_child)
-        removed += 1
-
-
-def _section_start_child(
-    package: DocumentPackage, before: etree._Element
-) -> tuple[etree._Element, int]:
-    body = _body(package)
-    if before.getparent() is not body:
-        raise SectionError("Paragraf target section break bukan child langsung w:body")
-    children = paragraphs.body_children(body)
-    try:
-        index = children.index(before)
-    except ValueError as exc:
-        raise SectionError("Paragraf target section break tidak ditemukan") from exc
-    return body, index
-
-
-def add_section_break(
+def _footer_matches(
     package: DocumentPackage,
+    relationship_id: str,
     *,
-    before: etree._Element,
-    kind: Literal["nextPage", "continuous"],
-) -> Section:
-    """Sisipkan section break tepat sebelum ``before``.
+    page: bool,
+) -> bool:
+    """True bila footer target punya status field ``PAGE`` yang diminta."""
 
-    Paragraf pemutus membawa salinan ``w:sectPr`` section yang berakhir.
-    Operasi idempoten: bila ``before`` sudah menjadi awal section, section
-    yang ada dikembalikan tanpa menambah paragraf baru.
-    """
-
-    if kind not in ("nextPage", "continuous"):
-        raise SectionError(f"Tipe section break tidak dikenal: {kind!r}")
-    body, index = _section_start_child(package, before)
-    current = section_at(package, index)
-    if current.start == index:
-        return current
-
-    sect_pr = copy.deepcopy(current.sect_pr)
-    for tag in ("headerReference", "footerReference"):
-        for reference in list(sect_pr.findall(W + tag)):
-            sect_pr.remove(reference)
-    for tag in ("pgNumType", "titlePg"):
-        for element in list(sect_pr.findall(W + tag)):
-            sect_pr.remove(element)
-    type_element = sect_pr.find(W + "type")
-    if type_element is None:
-        type_element = etree.Element(W + "type")
-        insert_ordered(sect_pr, type_element, SECTPR_ORDER)
-    type_element.set(W + "val", kind)
-
-    paragraph = etree.Element(W_P)
-    ppr = etree.SubElement(paragraph, W_PPR)
-    ppr.append(sect_pr)
-    body.insert(index, paragraph)
-
-    new_index = index + 1
-    for section in iter_sections(package):
-        if section.start <= new_index < section.end:
-            return section
-    raise SectionError("Section baru tidak ditemukan setelah penyisipan break")
+    relationship = package.relationship(DOCUMENT_PART, relationship_id)
+    if relationship is None or relationship.type != FOOTER_RELATIONSHIP:
+        return False
+    target = package.resolve_relationship(DOCUMENT_PART, relationship_id)
+    if target is None or not package.has_part(target):
+        return False
+    instructions = fields.read_instructions(package.xml(target))
+    has_page = any(instruction.strip().upper() == "PAGE" for instruction in instructions)
+    return has_page if page else not has_page
 
 
-# ---------------------------------------------------------------------------
-# Header/footer reference dan part
-# ---------------------------------------------------------------------------
+def _next_footer_name(package: DocumentPackage) -> str:
+    """Nama ``word/footerN.xml`` pertama yang belum dipakai."""
 
-
-def section_header_footer(section: Section) -> HeaderFooterRefs:
-    """Baca reference header/footer efektif dari ``w:sectPr``."""
-
-    sect_pr = _require_sect_pr(section)
-    values: dict[str, str | None] = {
-        "header": None,
-        "footer": None,
-        "first_header": None,
-        "first_footer": None,
-    }
-    for reference in sect_pr:
-        if not isinstance(reference.tag, str):
-            continue
-        name = local_name(reference.tag)
-        if name not in ("headerReference", "footerReference"):
-            continue
-        ref_type = reference.get(W + "type") or "default"
-        rel_id = reference.get(R_ID)
-        if ref_type not in _HEADER_FOOTER_TYPES or not rel_id:
-            continue
-        prefix = "header" if name == "headerReference" else "footer"
-        key = f"first_{prefix}" if ref_type == "first" else prefix
-        if ref_type == "default" or ref_type == "first":
-            values[key] = rel_id
-    return HeaderFooterRefs(
-        header=values["header"],
-        footer=values["footer"],
-        first_page_header=values["first_header"],
-        first_page_footer=values["first_footer"],
-    )
-
-
-def set_header_footer_reference(
-    section: Section,
-    *,
-    kind: HeaderFooterKind,
-    reference_type: HeaderFooterReferenceType,
-    rel_id: str | None,
-) -> None:
-    """Ganti satu reference header/footer pada section.
-
-    ``rel_id=None`` menghapus reference dengan tipe yang sama. Reference
-    lain tidak disentuh sehingga gambar/header khusus pengguna tetap aman.
-    """
-
-    if kind not in ("header", "footer"):
-        raise SectionError(f"Jenis header/footer tidak dikenal: {kind!r}")
-    if reference_type not in _HEADER_FOOTER_TYPES:
-        raise SectionError(f"Tipe reference header/footer tidak dikenal: {reference_type!r}")
-    if rel_id is not None and not isinstance(rel_id, str):
-        raise SectionError("Relationship ID header/footer harus string")
-
-    sect_pr = _require_sect_pr(section)
-    tag = W + ("headerReference" if kind == "header" else "footerReference")
-    for reference in list(sect_pr.findall(tag)):
-        if (reference.get(W + "type") or "default") == reference_type:
-            sect_pr.remove(reference)
-    if rel_id is None:
-        return
-
-    reference = etree.Element(tag)
-    reference.set(W + "type", reference_type)
-    reference.set(R_ID, rel_id)
-
-    if kind == "header":
-        header_positions = [
-            index
-            for index, child in enumerate(sect_pr)
-            if isinstance(child.tag, str) and local_name(child.tag) == "headerReference"
-        ]
-        insert_at = (header_positions[-1] + 1) if header_positions else 0
-        sect_pr.insert(insert_at, reference)
-        return
-
-    footer_positions = [
-        index
-        for index, child in enumerate(sect_pr)
-        if isinstance(child.tag, str)
-        and local_name(child.tag) in ("headerReference", "footerReference")
-    ]
-    insert_at = (footer_positions[-1] + 1) if footer_positions else 0
-    sect_pr.insert(insert_at, reference)
-
-
-def clear_header_footer_references(section: Section) -> None:
-    """Hapus semua reference header/footer pada section."""
-
-    sect_pr = _require_sect_pr(section)
-    for tag in ("headerReference", "footerReference"):
-        for reference in list(sect_pr.findall(W + tag)):
-            sect_pr.remove(reference)
-
-
-def _next_relationship_id(package: object) -> str:
-    relationships = package.relationships(DOCUMENT_PART)  # type: ignore[attr-defined]
-    used = {rel.rel_id for rel in relationships}
-    numbers = [
-        int(match.group(1)) for rel_id in used if (match := re.fullmatch(r"rId(\d+)", rel_id))
-    ]
-    number = max(numbers, default=0) + 1
-    while f"rId{number}" in used:
+    number = 1
+    while package.has_part(f"word/footer{number}.xml"):
         number += 1
-    return f"rId{number}"
+    return f"word/footer{number}.xml"
 
 
-def _next_part_name(package: object, kind: HeaderFooterKind) -> str:
-    names = package.part_names()  # type: ignore[attr-defined]
-    pattern = re.compile(rf"word/{kind}(\d+)\.xml$")
-    numbers = [int(match.group(1)) for name in names if (match := pattern.fullmatch(name))]
-    number = max(numbers, default=0) + 1
-    while f"word/{kind}{number}.xml" in names:
-        number += 1
-    return f"word/{kind}{number}.xml"
+def _create_footer(package: DocumentPackage, *, page: bool) -> tuple[str, str]:
+    """Buat part footer, relationship, dan content type; kembalikan nama dan ``rId``."""
 
-
-def create_header_footer_part(
-    package: object,
-    *,
-    kind: HeaderFooterKind,
-    content: etree._Element | bytes,
-) -> str:
-    """Buat part header/footer baru, content type, dan relationship.
-
-    Mengembalikan relationship ID yang siap ditulis ke ``w:sectPr``.
-    """
-
-    if kind not in ("header", "footer"):
-        raise HeaderFooterError(f"Jenis part tidak dikenal: {kind!r}")
-    if isinstance(content, etree._Element):
-        payload = serialize_xml(content)
-        root = content
-    else:
-        payload = bytes(content)
-        root = None
-    expected = W + ("hdr" if kind == "header" else "ftr")
-    if root is not None and root.tag != expected:
-        raise HeaderFooterError(f"Root part {kind} harus {expected}, bukan {root.tag}")
-    part_name = _next_part_name(package, kind)
-    content_type = HEADER_CONTENT_TYPE if kind == "header" else FOOTER_CONTENT_TYPE
-    package.set_part(part_name, payload, content_type=content_type)  # type: ignore[attr-defined]
-    rel_id = _next_relationship_id(package)
-    package.add_relationship(  # type: ignore[attr-defined]
+    name = _next_footer_name(package)
+    root = etree.Element(W + "ftr", nsmap={"w": W_NS, "r": R_NS})
+    paragraph = etree.SubElement(root, W + "p")
+    if page:
+        fields.write_field(paragraph, fields.PAGE, cached="1")
+    package.set_xml(name, root)
+    relationship_id = package.add_relationship(
         DOCUMENT_PART,
-        Relationship(
-            rel_id=rel_id,
-            rel_type=REL_TYPE_HEADER if kind == "header" else REL_TYPE_FOOTER,
-            target=posixpath.basename(part_name),
-        ),
+        FOOTER_RELATIONSHIP,
+        posixpath.basename(name),
     )
-    return rel_id
+    package.ensure_content_type(name, FOOTER_CONTENT_TYPE)
+    return name, relationship_id
 
 
-def header_footer_part(
-    package: object,
-    rel_id: str,
-) -> tuple[str, etree._Element]:
-    """Kembalikan ``(nama_part, root)`` untuk relationship header/footer."""
+def _apply_footers(
+    package: DocumentPackage,
+    sect_pr: etree._Element,
+    rule: SectionRule,
+    cache: dict[bool, tuple[str, str]],
+    created: list[str],
+) -> tuple[tuple[str, str], ...]:
+    """Tulis ulang ``w:footerReference`` sesuai kebutuhan peran."""
 
-    for relationship in package.relationships(DOCUMENT_PART):  # type: ignore[attr-defined]
-        if relationship.rel_id != rel_id:
+    existing = _footer_references(sect_pr)
+    selected: list[tuple[str, str]] = []
+    for reference_type in rule.footer_types:
+        relationship_id = existing.get(reference_type)
+        if relationship_id and _footer_matches(
+            package,
+            relationship_id,
+            page=rule.page_footer,
+        ):
+            selected.append((reference_type, relationship_id))
             continue
-        if relationship.rel_type not in (REL_TYPE_HEADER, REL_TYPE_FOOTER):
-            raise HeaderFooterError(
-                f"Relationship {rel_id} bukan header/footer: {relationship.rel_type}"
+        if rule.page_footer not in cache:
+            name, new_id = _create_footer(package, page=rule.page_footer)
+            cache[rule.page_footer] = (name, new_id)
+            created.append(name)
+        selected.append((reference_type, cache[rule.page_footer][1]))
+    _clear_footer_references(sect_pr)
+    for reference_type, relationship_id in selected:
+        reference = etree.Element(W + "footerReference")
+        reference.set(W + "type", reference_type)
+        reference.set(R + "id", relationship_id)
+        _insert_ordered(sect_pr, reference)
+    return tuple(selected)
+
+
+def _insert_ppr_child(ppr: etree._Element, child: etree._Element) -> None:
+    """Sisipkan anak ``w:pPr`` menurut urutan schema ECMA-376."""
+
+    name = etree.QName(child).localname
+    if name not in PPR_ORDER:
+        ppr.append(child)
+        return
+    target = PPR_ORDER.index(name)
+    position = len(ppr)
+    for index, existing in enumerate(ppr):
+        existing_name = etree.QName(existing).localname
+        if existing_name in PPR_ORDER and PPR_ORDER.index(existing_name) > target:
+            position = index
+            break
+    ppr.insert(position, child)
+
+
+def _heading_style(paragraph: etree._Element) -> str | None:
+    """Nilai ``w:pStyle`` bila paragraf memakai style heading H1-H3."""
+
+    ppr = paragraph.find(W + "pPr")
+    if ppr is None:
+        return None
+    style = ppr.find(W + "pStyle")
+    if style is None:
+        return None
+    value = style.get(W + "val")
+    if value is None:
+        return None
+    normalized = value.replace(" ", "")
+    return normalized if normalized in HEADING_STYLE_IDS else None
+
+
+def _set_paragraph_unnumbered(paragraph: etree._Element) -> None:
+    """Tulis override ``w:numPr``/``w:numId=0`` tanpa mengubah teks paragraf."""
+
+    ppr = paragraph.find(W + "pPr")
+    if ppr is None:
+        ppr = etree.Element(W + "pPr")
+        paragraph.insert(0, ppr)
+    num_pr = ppr.find(W + "numPr")
+    if num_pr is None:
+        num_pr = etree.Element(W + "numPr")
+        _insert_ppr_child(ppr, num_pr)
+    for child in list(num_pr):
+        if isinstance(child.tag, str):
+            num_pr.remove(child)
+    num_id = etree.SubElement(num_pr, W + "numId")
+    num_id.set(W + "val", "0")
+
+
+def _apply_heading_roles(
+    package: DocumentPackage,
+    roles: Sequence[str],
+) -> None:
+    """Matikan numbering H1-H3 pada section berperan ``front`` dan ``back``."""
+
+    body = package.xml(DOCUMENT_PART).find(W + "body")
+    if body is None:
+        return
+    section = 0
+    for paragraph in body.iter(W + "p"):
+        if (
+            section < len(roles)
+            and roles[section] in UNNUMBERED_ROLES
+            and _heading_style(paragraph) is not None
+        ):
+            _set_paragraph_unnumbered(paragraph)
+        ppr = paragraph.find(W + "pPr")
+        if ppr is not None and ppr.find(W + "sectPr") is not None:
+            section += 1
+
+
+def apply_sections(package: DocumentPackage, roles: Sequence[str]) -> SectionsResult:
+    """Terapkan peran section berurutan pada seluruh ``w:sectPr``.
+
+    Jumlah ``roles`` wajib sama dengan jumlah section. Peran yang tidak
+    dikenal atau jumlah yang tidak cocok menghasilkan :class:`SectionError`.
+    Heading H1-H3 pada section ``front`` dan ``back`` memperoleh ``numId=0``
+    agar tidak mewarisi numbering bab body. Pemanggil wajib menyimpan paket
+    setelah fungsi ini selesai.
+    """
+
+    sections = iter_sections(package)
+    if len(roles) != len(sections):
+        raise SectionError(
+            f"jumlah peran {len(roles)} tidak sama dengan jumlah section {len(sections)}"
+        )
+    cache: dict[bool, tuple[str, str]] = {}
+    created: list[str] = []
+    states: list[SectionState] = []
+    first_flags = _first_in_role_run(roles)
+    for section, role, first_in_run in zip(sections, roles, first_flags, strict=True):
+        rule = _rule(role)
+        footer_ids = _apply_footers(package, section.sect_pr, rule, cache, created)
+        number_start = rule.number_start if first_in_run else None
+        _set_numbering(section.sect_pr, rule, start=number_start)
+        _set_title_page(section.sect_pr, rule.title_page)
+        states.append(
+            SectionState(
+                index=section.index,
+                role=role,
+                number_format=rule.number_format,
+                number_start=number_start,
+                title_page=rule.title_page,
+                footer_ids=footer_ids,
             )
-        target = relationship.target
-        if target.startswith("/"):
-            part_name = target.lstrip("/")
-        else:
-            part_name = posixpath.normpath(posixpath.join(posixpath.dirname(DOCUMENT_PART), target))
-        if not package.has_part(part_name):  # type: ignore[attr-defined]
-            raise HeaderFooterError(f"Part header/footer tidak ditemukan: {part_name}")
-        return part_name, package.xml(part_name)  # type: ignore[attr-defined]
-    raise HeaderFooterError(f"Relationship header/footer tidak ditemukan: {rel_id}")
+        )
+    _apply_heading_roles(package, roles)
+    package.touch(DOCUMENT_PART)
+    return SectionsResult(sections=tuple(states), created_parts=tuple(created))
 
 
-def set_part_xml(package: object, part_name: str, root: etree._Element) -> None:
-    """Ganti payload root part yang sudah ada."""
+def footer_part(package: DocumentPackage, relationship_id: str) -> str:
+    """Path part footer untuk ``rId`` atau :class:`FooterError` bila tidak resolve."""
 
-    if not package.has_part(part_name):  # type: ignore[attr-defined]
-        raise HeaderFooterError(f"Part tidak ditemukan: {part_name}")
-    package.set_xml(part_name, root)  # type: ignore[attr-defined]
-
-
-def _referenced_header_footer_parts(package: DocumentPackage) -> set[str]:
-    referenced: set[str] = set()
-    relationships = {
-        relationship.rel_id: relationship for relationship in package.relationships(DOCUMENT_PART)
-    }
-    for section in iter_sections(package):
-        for reference in section.sect_pr:
-            if not isinstance(reference.tag, str):
-                continue
-            name = local_name(reference.tag)
-            if name not in ("headerReference", "footerReference"):
-                continue
-            rel_id = reference.get(R_ID)
-            if not rel_id or rel_id not in relationships:
-                continue
-            relationship = relationships[rel_id]
-            target = relationship.target
-            if target.startswith("/"):
-                part_name = target.lstrip("/")
-            else:
-                part_name = posixpath.normpath(
-                    posixpath.join(posixpath.dirname(DOCUMENT_PART), target)
-                )
-            if package.has_part(part_name):
-                referenced.add(part_name)
-    return referenced
-
-
-def remove_unused_header_footer_parts(package: DocumentPackage) -> int:
-    """Hapus part header/footer yang tidak dirujuk section mana pun."""
-
-    referenced = _referenced_header_footer_parts(package)
-    removed = 0
-    for name in list(package.part_names()):
-        if not re.fullmatch(r"word/(?:header|footer)\d+\.xml", name):
-            continue
-        if name in referenced:
-            continue
-        package.remove_part(name)
-        removed += 1
-    return removed
-
-
-__all__ = [
-    "FOOTER_CONTENT_TYPE",
-    "HEADER_CONTENT_TYPE",
-    "HeaderFooterError",
-    "HeaderFooterRefs",
-    "Section",
-    "SectionError",
-    "add_section_break",
-    "clear_header_footer_references",
-    "create_header_footer_part",
-    "header_footer_part",
-    "iter_sections",
-    "remove_empty_sections",
-    "remove_unused_header_footer_parts",
-    "section_at",
-    "section_header_footer",
-    "set_header_footer_reference",
-    "set_margins",
-    "set_page_number_format",
-    "set_page_size",
-    "set_part_xml",
-    "set_section_type",
-    "set_title_page",
-]
+    relationship = package.relationship(DOCUMENT_PART, relationship_id)
+    if relationship is None or relationship.type != FOOTER_RELATIONSHIP:
+        raise FooterError(f"relationship footer tidak ditemukan: {relationship_id}")
+    target = package.resolve_relationship(DOCUMENT_PART, relationship_id)
+    if target is None or not package.has_part(target):
+        raise FooterError(f"part footer tidak ditemukan untuk {relationship_id}: {target}")
+    return target

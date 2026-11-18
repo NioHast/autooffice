@@ -7,7 +7,7 @@ import pytest
 
 from tools.quality import check_filter_contract
 
-FILTER_DIRECTORY = "src/autooffice/docx_next/filter"
+FILTER_DIRECTORY = "src/autooffice/docx/filter"
 
 
 def _write(root: Path, name: str, text: str) -> Path:
@@ -133,23 +133,6 @@ def test_stdout_alias_is_rejected(tmp_path: Path) -> None:
     result = _check(tmp_path)
 
     assert [item.kind for item in result.violations] == ["stdout"]
-
-
-@pytest.mark.parametrize(
-    "source",
-    [
-        "import autooffice.docx\n",
-        "from autooffice.docx.render import render\n",
-        "from autooffice import docx\n",
-    ],
-)
-def test_legacy_package_import_is_rejected(tmp_path: Path, source: str) -> None:
-    _write(tmp_path, "frontmatter.py", source)
-
-    result = _check(tmp_path)
-
-    assert [item.kind for item in result.violations] == ["legacy-import"]
-    assert check_filter_contract.main([str(tmp_path)]) == 1
 
 
 @pytest.mark.parametrize(

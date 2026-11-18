@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Pemeriksa batas modul filter DOCX generasi baru AutoOffice.
+"""Pemeriksa batas modul filter DOCX AutoOffice.
 
-Checker memindai AST berkas Python di ``src/autooffice/docx_next/filter`` dan
-menolak penulisan ke stdout, impor proses atau jaringan, penulisan berkas, dan
-impor paket DOCX lama. Modul ``__main__.py`` dikecualikan dari aturan stdout
-karena menjadi entry point filter. Bila direktori filter belum ada, checker
-keluar 0 dengan pesan "belum ada modul filter" agar gate tidak gagal sebelum
-modul dibuat.
+Checker memindai AST berkas Python di ``src/autooffice/docx/filter`` dan
+menolak penulisan ke stdout, impor proses atau jaringan, serta penulisan
+berkas. Modul ``__main__.py`` dikecualikan dari aturan stdout karena menjadi
+entry point filter. Bila direktori filter belum ada, checker keluar 0 dengan
+pesan "belum ada modul filter".
 
 Pemakaian:
     python tools/quality/check_filter_contract.py [akar-repo]
@@ -25,9 +24,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FILTER_DIRECTORY = Path("src/autooffice/docx_next/filter")
+FILTER_DIRECTORY = Path("src/autooffice/docx/filter")
 MAIN_MODULE = "__main__.py"
-OLD_PACKAGE = "autooffice.docx"
 STREAM_NAMES = frozenset(
     {
         "sys.__stdin__",
@@ -140,7 +138,7 @@ def _resolve_name(node: ast.AST, aliases: dict[str, str]) -> str | None:
 
 
 def _check_imports(node: ast.Import | ast.ImportFrom, display: str) -> list[Violation]:
-    """Tolak impor proses, jaringan, shutil, dan paket DOCX lama."""
+    """Tolak impor proses, jaringan, dan shutil."""
     targets = tuple(_import_targets(node))
     roots = {target.split(".", 1)[0] for target in targets}
     violations: list[Violation] = []
@@ -161,15 +159,6 @@ def _check_imports(node: ast.Import | ast.ImportFrom, display: str) -> list[Viol
                 node.lineno,
                 "file-write",
                 "impor shutil dilarang karena menulis atau memindahkan berkas",
-            )
-        )
-    if any(target == OLD_PACKAGE or target.startswith(f"{OLD_PACKAGE}.") for target in targets):
-        violations.append(
-            Violation(
-                display,
-                node.lineno,
-                "legacy-import",
-                f"impor {OLD_PACKAGE}.* dilarang di modul filter",
             )
         )
     return violations

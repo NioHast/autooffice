@@ -15,27 +15,20 @@ from typing import Any, Protocol, cast
 from autooffice.errors import AutoOfficeError
 
 from . import CliError
-from .check import load_markdown_project
 from .outputs import (
     DeckOutputs,
     atomic_copy,
     deck_outputs,
     deck_sync_path,
-    docx_outputs,
     ensure_directory,
     format_missing_assets,
     missing_deck_assets,
     planned_deck_files,
-    planned_docx_files,
     require_safe_build_directory,
     resolve_output_directory,
     stage_deck_assets,
 )
 from .targets import DECK_TARGETS, MD_TARGETS, InputKind
-
-ENGINE_LEGACY = "legacy"
-ENGINE_NEXT = "next"
-ENGINES = (ENGINE_LEGACY, ENGINE_NEXT)
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,74 +56,22 @@ def build_markdown(
     input: Path,
     targets: Sequence[str],
     out: Path | None = None,
-    terms: bool = False,
-    keep_intermediate: bool = False,
+    keep: bool = False,
     dry_run: bool = False,
-    *,
-    engine: str = ENGINE_LEGACY,
 ) -> BuildOutcome:
-    """Bangun DOCX dari ``document.md`` dengan API ``build_docx`` atau engine baru."""
+    """Bangun DOCX dari ``document.md`` dengan engine DOCX."""
     requested = _validated_targets(targets, MD_TARGETS, "markdown")
-    _validate_engine(engine)
     if out is not None:
         out = resolve_output_directory(input, out)
 
-    if engine == ENGINE_NEXT:
-        from .next_engine import build_next_document
+    from .docx_build import build_document
 
-        return build_next_document(
-            input,
-            requested,
-            out=out,
-            keep=keep_intermediate,
-            dry_run=dry_run,
-        )
-
-    if dry_run:
-        project = load_markdown_project(input)
-        report_name = str(project.document.metadata.report_name)
-        outputs = docx_outputs(input, report_name, out)
-        _preflight_markdown_apis()
-        dry_notes = [f"direktori output: {outputs.output_dir}"]
-        if keep_intermediate:
-            dry_notes.append(f"intermediate dipertahankan: {outputs.build_dir}")
-        return BuildOutcome(
-            source=input,
-            kind=InputKind.MARKDOWN,
-            targets=requested,
-            files=planned_docx_files(outputs, requested, terms=terms),
-            warnings=tuple(str(warning) for warning in project.warnings),
-            notes=tuple(dry_notes),
-            dry_run=True,
-        )
-
-    from autooffice.docx.command import build_docx
-
-    result = build_docx(
-        input=input,
+    return build_document(
+        input,
+        requested,
         out=out,
-        terms=terms,
-        keep_intermediate=keep_intermediate,
-    )
-    files: list[Path] = []
-    notes: list[str] = []
-
-    if "docx" in requested:
-        files.append(result.docx)
-    if result.manifest is not None:
-        files.append(result.manifest)
-    if result.terms is not None:
-        files.append(result.terms)
-    if result.workspace is not None:
-        notes.append(f"workspace dipertahankan: {result.workspace}")
-
-    return BuildOutcome(
-        source=input,
-        kind=InputKind.MARKDOWN,
-        targets=requested,
-        files=tuple(files),
-        warnings=tuple(str(warning) for warning in result.warnings),
-        notes=tuple(notes),
+        keep=keep,
+        dry_run=dry_run,
     )
 
 
@@ -270,7 +211,7 @@ def build_deck(
             written.append(atomic_copy(transcript_source, outputs.transcript))
     finally:
         # Sync-only tidak me-render dan tidak membuat workspace; jangan hapus
-        # direktori build yang mungkin ditinggalkan --keep-intermediate.
+        # direktori build yang mungkin ditinggalkan ``keep_intermediate``.
         if not keep_intermediate and not sync_only:
             _cleanup_build_directory(input, outputs.build_dir, ".autooffice-build")
 
@@ -289,17 +230,6 @@ def build_deck(
         files=files,
         warnings=tuple(dict.fromkeys(warnings)),
         notes=tuple(notes),
-    )
-
-
-def _validate_engine(engine: str) -> None:
-    """Tolak nama engine di luar pilihan ``ENGINES``."""
-    if engine in ENGINES:
-        return
-    raise CliError(
-        f"engine tidak valid: {engine}; pilihan: {', '.join(ENGINES)}",
-        code="CLI-ENGINE",
-        exit_code=2,
     )
 
 
@@ -479,19 +409,6 @@ def _format_diagnostic(diagnostic: Any) -> str:
     if callable(formatter):
         return str(formatter())
     return str(diagnostic)
-
-
-def _preflight_markdown_apis() -> None:
-    """Validasi API Markdown pada dry-run tanpa memanggil Pandoc."""
-
-    from autooffice.docx.command import build_docx
-
-    if not callable(build_docx):
-        raise CliError(
-            "API build DOCX tidak tersedia",
-            code="CLI-DOCX",
-            exit_code=1,
-        )
 
 
 class _Renderer(Protocol):
@@ -708,8 +625,6 @@ def _cleanup_build_directory(
     source: Path,
     build_dir: Path,
     root_name: str,
-    *,
-    per_stem: bool = True,
 ) -> None:
     """Validasi ulang lalu hapus workspace build, tidak pernah path lain."""
 
@@ -717,7 +632,6 @@ def _cleanup_build_directory(
         source,
         build_dir,
         root_name,
-        per_stem=per_stem,
     )
     if safe_build_dir == source.resolve() or safe_build_dir == source.parent.resolve():
         raise CliError(
@@ -913,9 +827,6 @@ def _require_state(path: Path) -> None:
 
 
 __all__ = [
-    "ENGINES",
-    "ENGINE_LEGACY",
-    "ENGINE_NEXT",
     "BuildOutcome",
     "build_deck",
     "build_markdown",

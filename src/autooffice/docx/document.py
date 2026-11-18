@@ -1,536 +1,93 @@
-"""Parser ``document.md``, validasi front matter, dan validasi body.
+"""Pembaca ``document.md`` dengan front matter YAML terpisah.
 
-API masuk adalah :func:`parse_document` untuk membaca front matter dan body
-mentah, serta :func:`load_project` untuk memuat struktur, format, metadata, dan
-aset lalu memvalidasi silang semuanya. Error input dilempar sebagai
-``DocumentError``/``ConfigError``/``MetadataError`` dengan kode stabil.
+Modul ini hanya membaca dan memecah teks. Validasi nilai front matter menjadi
+tanggung jawab :mod:`autooffice.docx.config.schema`, sedangkan validasi
+isi dan aset menyusul di jalur pipeline.
 
-Modul ini tidak menjalankan Pandoc/Word, tidak menulis berkas, dan tidak
-memvalidasi DOCX. Semua validasi yang bisa dilakukan tanpa DOCX berada di sini
-agar ``autooffice check`` aman dijalankan di lingkungan tanpa Word.
+``body_start`` adalah offset karakter pada ``source`` tepat setelah baris
+penutup front matter. Slice ``source[body_start:]`` selalu menghasilkan body
+Markdown tanpa front matter.
 """
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from types import MappingProxyType
 from typing import Any
 
-from . import paths as path_mod
-from .assets import Assets, resolve_assets
-from .config import (
-    Format,
-    Structure,
-    format_override_warning,
-    load_format,
-    load_structure,
-    parse_yaml_mapping,
-)
-from .errors import ConfigError, DocumentError
-from .markdown.fences import masked_lines
-from .markdown.headings import parse_heading
-from .metadata import Metadata, normalize_metadata
+from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
-_FRONT_MATTER_START = "---"
-_FRONT_MATTER_END = {"---", "..."}
-_HEADING_RE = re.compile(r"^ {0,3}(?P<hashes>#{1,6})[ \t]+(?P<text>.*?)[ \t]*$")
-_CLOSING_HASHES_RE = re.compile(r"[ \t]+#+[ \t]*$")
-_NUMBERED_HEADING_RE = re.compile(r"^(?:BAB\s+[IVXLCDM]+|[0-9]+(?:\.[0-9]+)*\.?)(?:\s+|$)")
-_APPENDIX_HEADING_RE = re.compile(r"^Lampiran\s+\d+\b", re.IGNORECASE)
-_INLINE_LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
-_HTML_TAG_RE = re.compile(r"<[^>]+>")
-_ESCAPE_RE = re.compile(r"\\([\\`*_{}\[\]()#+.!-])")
+from .errors import ConfigError
 
-_DOCUMENT_KEYS = frozenset(
-    {
-        "title",
-        "subtitle",
-        "author",
-        "nim",
-        "lecturer",
-        "lecturer_label",
-        "course",
-        "institution",
-        "faculty",
-        "year",
-        "date",
-        "lang",
-        "structure",
-        "format",
-        "bibliography",
-        "report_name",
-        "preface",
-        "abstract_id",
-        "abstract_en",
-        "keywords",
-        "keywords_en",
-        # jalur lama mengabaikan kunci tampilan filter.
-        "captions",
-        "titles",
-        "toc",
-    }
-)
+__all__ = ["Document", "parse_document", "read_document"]
 
-
-@dataclass(frozen=True)
-class RawDocument:
-    path: Path
-    front_matter: Mapping[str, Any]
-    body: str
+FRONT_MATTER_START = "---"
+FRONT_MATTER_END = frozenset({"---", "..."})
 
 
 @dataclass(frozen=True)
 class Document:
-    path: Path
+    """Sumber Markdown lengkap, front matter terurai, dan offset body."""
+
+    source: str
     front_matter: Mapping[str, Any]
-    body: str
-    metadata: Metadata
-    structure_id: str
-    format_id: str
-    bibliography: str | None
-    # Indeks baris (0-based) Heading 1 bab pertama di ``body``. Baris sebelum
-    # itu adalah front matter yang ditulis langsung di ``document.md``.
-    body_start: int = 0
+    body_start: int
+
+    @property
+    def body(self) -> str:
+        """Body Markdown tanpa blok front matter."""
+        return self.source[self.body_start :]
 
 
-@dataclass(frozen=True)
-class Project:
-    document: Document
-    structure: Structure
-    format: Format
-    assets: Assets
-    warnings: tuple[str, ...] = ()
+def _yaml_error(message: str, *, path: Path | None) -> ConfigError:
+    """Bangun error YAML dengan lokasi sumber bila tersedia."""
+    location = f" ({path})" if path is not None else ""
+    return ConfigError("CONFIG-YAML", f"{message}{location}")
 
 
-def _doc_error(
-    message: str,
-    *,
-    code: str,
-    path: Path,
-    key: str | None = None,
-) -> DocumentError:
-    return DocumentError(message, code=code, path=path, key=key)
-
-
-def _resolve_document_path(document: str | Path) -> Path:
-    path = Path(document).expanduser()
-    if not path.is_absolute():
-        path = Path.cwd() / path
+def _parse_yaml(text: str, *, path: Path | None = None) -> Mapping[str, Any]:
+    """Parse front matter sebagai mapping YAML aman tanpa alias atau duplikat."""
+    if not text.strip():
+        return {}
+    loader = YAML(typ="safe", pure=True)
+    loader.allow_duplicate_keys = False
     try:
-        path = path.resolve()
-    except OSError as exc:
-        raise _doc_error(
-            f"path tidak dapat dibaca: {exc}",
-            code="CFG-ASSET-MISSING",
-            path=path,
-        ) from exc
-    if not path.exists():
-        raise _doc_error(
-            "berkas dokumen tidak ditemukan",
-            code="CFG-ASSET-MISSING",
-            path=path,
-        )
-    if not path.is_file():
-        raise _doc_error(
-            "dokumen harus berupa berkas biasa",
-            code="CFG-ASSET-MISSING",
-            path=path,
-        )
-    if path.suffix.lower() not in {".md", ".markdown"}:
-        raise _doc_error(
-            "dokumen harus berekstensi .md atau .markdown",
-            code="CFG-TYPE",
-            path=path,
-        )
-    return path
+        data = loader.load(text)
+    except YAMLError as error:
+        raise _yaml_error(f"front matter YAML tidak valid: {error}", path=path) from error
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise ConfigError("CONFIG-TYPE", "front matter wajib berupa mapping YAML")
+    return {str(key): value for key, value in data.items()}
 
 
-def _split_front_matter(text: str, *, path: Path) -> tuple[str, str]:
-    text = text.lstrip("\ufeff")
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != _FRONT_MATTER_START:
-        raise _doc_error(
-            "front matter wajib dimulai dengan baris '---' di awal berkas",
-            code="CFG-FRONT-MATTER",
-            path=path,
-        )
+def parse_document(text: str, *, path: Path | None = None) -> Document:
+    """Pecah teks Markdown menjadi ``Document`` tanpa menyentuh filesystem."""
+    source = text.lstrip("\ufeff")
+    lines = source.splitlines(keepends=True)
+    if not lines or lines[0].strip() != FRONT_MATTER_START:
+        return Document(source=source, front_matter={}, body_start=0)
     for index in range(1, len(lines)):
-        if lines[index].strip() in _FRONT_MATTER_END:
-            front = "".join(lines[1:index])
-            body = "".join(lines[index + 1 :])
-            return front, body
-    raise _doc_error(
-        "front matter belum ditutup dengan '---' atau '...'",
-        code="CFG-FRONT-MATTER",
-        path=path,
-    )
+        if lines[index].strip() in FRONT_MATTER_END:
+            front_text = "".join(lines[1:index])
+            body_start = sum(len(line) for line in lines[: index + 1])
+            front_matter = _parse_yaml(front_text, path=path)
+            return Document(source=source, front_matter=front_matter, body_start=body_start)
+    raise ConfigError("DOCUMENT-FRONT-MATTER", "front matter belum ditutup dengan '---' atau '...'")
 
 
-def parse_document(document: str | Path) -> RawDocument:
-    """Baca satu ``document.md`` dan pisahkan YAML front matter dari body.
-
-    Mengembalikan ``RawDocument`` dengan front matter read-only dan body
-    mentah. Melempar ``DocumentError`` bila path bukan berkas ``.md``, front
-    matter tidak lengkap, YAML tidak valid, atau body kosong. Tidak menulis
-    berkas.
-    """
-
-    path = _resolve_document_path(document)
+def read_document(path: str | Path) -> Document:
+    """Baca ``document.md`` UTF-8 dan kembalikan ``Document``."""
+    source_path = Path(path)
     try:
-        text = path.read_text(encoding="utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise _doc_error(
-            f"berkas harus UTF-8: {exc}",
-            code="CFG-YAML",
-            path=path,
-        ) from exc
-    except OSError as exc:
-        raise _doc_error(
-            f"berkas tidak dapat dibaca: {exc}",
-            code="CFG-ASSET-MISSING",
-            path=path,
-        ) from exc
-
-    front_text, body = _split_front_matter(text, path=path)
-    if not body.strip():
-        raise _doc_error(
-            "body Markdown kosong setelah front matter",
-            code="CFG-REQUIRED",
-            path=path,
-            key="body",
-        )
-
-    try:
-        front_matter = parse_yaml_mapping(
-            front_text,
-            source=path,
-            label="front matter",
-        )
-    except ConfigError as exc:
-        # Pertahankan kode/key ConfigError, tetapi bungkus sebagai DocumentError
-        # agar pemanggil document.py punya satu tipe error.
-        raise _doc_error(
-            exc.message,
-            code=exc.code,
-            path=path,
-            key=exc.key,
-        ) from exc
-
-    return RawDocument(
-        path=path,
-        front_matter=MappingProxyType(front_matter),
-        body=body,
-    )
-
-
-def _check_front_matter_keys(front_matter: Mapping[str, Any], *, path: Path) -> None:
-    for raw_key in front_matter:
-        key = str(raw_key)
-        if key in _DOCUMENT_KEYS:
-            continue
-        raise _doc_error(
-            f"kunci '{key}' tidak dikenal di front matter",
-            code="CFG-UNKNOWN-KEY",
-            path=path,
-            key=key,
-        )
-
-
-def _front_text(
-    front_matter: Mapping[str, Any],
-    key: str,
-    *,
-    path: Path,
-    required: bool = False,
-) -> str | None:
-    value = front_matter.get(key)
-    if value is None:
-        if required:
-            raise _doc_error(
-                f"kunci '{key}' wajib diisi",
-                code="CFG-REQUIRED",
-                path=path,
-                key=key,
-            )
-        return None
-    if not isinstance(value, str):
-        raise _doc_error(
-            f"kunci '{key}' harus berupa teks",
-            code="CFG-TYPE",
-            path=path,
-            key=key,
-        )
-    text = value.strip()
-    if required and not text:
-        raise _doc_error(
-            f"kunci '{key}' tidak boleh kosong",
-            code="CFG-REQUIRED",
-            path=path,
-            key=key,
-        )
-    return text or None
-
-
-def _required_id(
-    front_matter: Mapping[str, Any],
-    key: str,
-    *,
-    path: Path,
-    kind: str,
-) -> str:
-    value = _front_text(front_matter, key, path=path, required=True)
-    assert value is not None
-    return path_mod.validate_id(value, kind=kind)
-
-
-def _plain_heading(text: str) -> str:
-    text = _CLOSING_HASHES_RE.sub("", text)
-    text = _INLINE_LINK_RE.sub(lambda match: match.group(1), text)
-    text = _HTML_TAG_RE.sub("", text)
-    text = _ESCAPE_RE.sub(r"\1", text)
-    text = re.sub(r"[*_~`]", "", text)
-    return " ".join(text.split())
-
-
-def _body_start_line(body: str, *, structure: Structure) -> int:
-    """Indeks baris Heading 1 bab pertama, atau 0 bila tidak ditemukan.
-
-    Front matter ditulis langsung di ``document.md`` sebelum bab pertama.
-    Pencarian memakai heading yang sudah di-mask agar ``#`` di dalam code fence
-    tidak dianggap heading.
-    """
-
-    if not structure.body:
-        return 0
-    target = " ".join(structure.body[0].title.split()).casefold()
-    for index, line in enumerate(masked_lines(body)):
-        parsed = parse_heading(line)
-        if parsed is None or parsed.level != 1:
-            continue
-        text = _plain_heading(parsed.text)
-        if " ".join(text.split()).casefold() == target:
-            return index
-    return 0
-
-
-def _validate_body(
-    body: str,
-    *,
-    structure: Structure,
-    path: Path,
-    body_start: int = 0,
-) -> None:
-    """Validasi urutan heading body terhadap ``structure.body``.
-
-    Heading sebelum bab pertama adalah front matter: hanya heading bertanda
-    ``{-}``/``.unnumbered`` yang diperbolehkan. Heading 1 body harus cocok
-    berurutan dengan chapter, heading 2/3 harus berada di bawah level yang
-    tepat, dan ``# Lampiran``/``# Lampiran N ...`` hanya boleh muncul setelah
-    semua bab bila ``back_matter`` memuat ``appendices``. Pelanggaran melempar
-    ``DocumentError`` dengan kode ``CFG-BODY-*``; input tidak dimutasi.
-    """
-
-    chapters = structure.body
-    appendices = any(item.id == "appendices" for item in structure.back_matter)
-    expected_index = 0
-    current_level = 0
-    appendix_seen = False
-
-    for line_number, line in enumerate(masked_lines(body), start=1):
-        if line_number - 1 < body_start:
-            parsed_front = parse_heading(line)
-            if parsed_front is not None and parsed_front.text and not parsed_front.unnumbered:
-                text = _plain_heading(parsed_front.text)
-                raise _doc_error(
-                    f"Heading front matter '{text}' harus memakai tanda {{-}}",
-                    code="CFG-BODY-ORDER",
-                    path=path,
-                    key=f"body:{line_number}",
-                )
-            continue
-        match = _HEADING_RE.match(line)
-        if match is None:
-            continue
-        level = len(match.group("hashes"))
-        text = _plain_heading(match.group("text"))
-        if not text:
-            continue
-
-        if level == 1:
-            is_appendix_root = text.casefold() == "lampiran"
-            is_numbered_appendix = _APPENDIX_HEADING_RE.match(text) is not None
-            if is_appendix_root or is_numbered_appendix:
-                if not appendices:
-                    raise _doc_error(
-                        "# Lampiran hanya boleh muncul jika back_matter memuat appendices",
-                        code="CFG-BODY-ORDER",
-                        path=path,
-                        key=f"body:{line_number}",
-                    )
-                if is_appendix_root and appendix_seen:
-                    raise _doc_error(
-                        "# Lampiran hanya boleh muncul sekali",
-                        code="CFG-DUPLICATE",
-                        path=path,
-                        key=f"body:{line_number}",
-                    )
-                if expected_index != len(chapters):
-                    raise _doc_error(
-                        "# Lampiran harus berada setelah semua bab body",
-                        code="CFG-BODY-ORDER",
-                        path=path,
-                        key=f"body:{line_number}",
-                    )
-                appendix_seen = True
-                current_level = 1
-                continue
-
-            if _NUMBERED_HEADING_RE.match(text):
-                raise _doc_error(
-                    f"Heading 1 '{text}' sudah bernomor; tulis tanpa nomor",
-                    code="CFG-BODY-NUMBER",
-                    path=path,
-                    key=f"body:{line_number}",
-                )
-            if expected_index >= len(chapters):
-                raise _doc_error(
-                    f"Heading 1 '{text}' tidak ada di structure.body",
-                    code="CFG-BODY-ORDER",
-                    path=path,
-                    key=f"body:{line_number}",
-                )
-            expected = chapters[expected_index]
-            actual_normalized = " ".join(text.split()).casefold()
-            expected_normalized = " ".join(expected.title.split()).casefold()
-            if actual_normalized != expected_normalized:
-                raise _doc_error(
-                    f"Heading 1 '{text}' tidak cocok dengan urutan body; "
-                    f"diharapkan '{expected.title}'",
-                    code="CFG-BODY-ORDER",
-                    path=path,
-                    key=f"body:{line_number}",
-                )
-            expected_index += 1
-            current_level = 1
-        elif level == 2:
-            if expected_index == 0 or current_level < 1:
-                raise _doc_error(
-                    f"Heading 2 '{text}' muncul sebelum Heading 1",
-                    code="CFG-BODY-ORDER",
-                    path=path,
-                    key=f"body:{line_number}",
-                )
-            current_level = 2
-        elif level == 3:
-            if current_level < 2:
-                raise _doc_error(
-                    f"Heading 3 '{text}' muncul sebelum Heading 2",
-                    code="CFG-BODY-ORDER",
-                    path=path,
-                    key=f"body:{line_number}",
-                )
-            current_level = 3
-        # Heading 4-9 tidak diklasifikasikan dan tidak mengubah counter.
-
-    if expected_index < len(chapters):
-        missing = ", ".join(chapter.title for chapter in chapters[expected_index:])
-        raise _doc_error(
-            f"body belum memuat bab: {missing}",
-            code="CFG-BODY-ORDER",
-            path=path,
-            key="body",
-        )
-    if appendices and not appendix_seen:
-        raise _doc_error(
-            "back_matter memuat appendices, tetapi body tidak memiliki "
-            "'# Lampiran'/'# Lampiran N ...'",
-            code="CFG-BODY-ORDER",
-            path=path,
-            key="body",
-        )
-
-
-def load_project(document: str | Path, *, root: Path | None = None) -> Project:
-    """Muat dan validasi silang dokumen, struktur, format, metadata, dan aset.
-
-    ``root`` opsional mengarahkan pencarian data format/struktur ke direktori
-    lain, misalnya fixture pengujian. Mengembalikan ``Project`` siap dipakai
-    pipeline; peringatan non-fatal seperti format override tersedia di
-    ``Project.warnings``. Error input dilempar sebagai ``DocumentError``,
-    ``ConfigError``, atau ``MetadataError`` dan tidak ada berkas output yang
-    ditulis.
-    """
-
-    raw = parse_document(document)
-    _check_front_matter_keys(raw.front_matter, path=raw.path)
-
-    structure_id = _required_id(
-        raw.front_matter,
-        "structure",
-        path=raw.path,
-        kind="struktur",
-    )
-    format_id = _required_id(
-        raw.front_matter,
-        "format",
-        path=raw.path,
-        kind="format",
-    )
-    structure = load_structure(structure_id, root=root)
-    format_ = load_format(format_id, root=root)
-    if structure.format_id != format_id:
-        # Pastikan format default struktur juga merupakan format yang valid,
-        # meskipun dokumen memilih format lain.
-        load_format(structure.format_id, root=root)
-
-    metadata = normalize_metadata(raw.front_matter, source=raw.path)
-    body_start = _body_start_line(raw.body, structure=structure)
-    _validate_body(
-        raw.body,
-        structure=structure,
-        path=raw.path,
-        body_start=body_start,
-    )
-
-    bibliography_value = raw.front_matter.get("bibliography")
-    if bibliography_value is not None and not isinstance(bibliography_value, str):
-        raise _doc_error(
-            "kunci 'bibliography' harus berupa teks path relatif",
-            code="CFG-TYPE",
-            path=raw.path,
-            key="bibliography",
-        )
-
-    assets = resolve_assets(
-        raw.path,
-        structure=structure,
-        format=format_,
-        bibliography=bibliography_value,
-        body=raw.body,
-        body_start=body_start,
-    )
-
-    warnings: list[str] = []
-    override_warning = format_override_warning(format_id, structure)
-    if override_warning is not None:
-        warnings.append(override_warning)
-
-    document_model = Document(
-        path=raw.path,
-        front_matter=raw.front_matter,
-        body=raw.body,
-        metadata=metadata,
-        structure_id=structure_id,
-        format_id=format_id,
-        bibliography=bibliography_value
-        or (format_.citation.bibliography if assets.bibliography is not None else None),
-        body_start=body_start,
-    )
-    return Project(
-        document=document_model,
-        structure=structure,
-        format=format_,
-        assets=assets,
-        warnings=tuple(warnings),
-    )
+        text = source_path.read_text(encoding="utf-8-sig")
+    except FileNotFoundError as error:
+        raise ConfigError("DOCUMENT-INPUT", f"dokumen tidak ditemukan: {source_path}") from error
+    except UnicodeDecodeError as error:
+        raise ConfigError("DOCUMENT-INPUT", f"dokumen harus UTF-8: {source_path}") from error
+    except OSError as error:
+        raise ConfigError(
+            "DOCUMENT-INPUT", f"dokumen tidak dapat dibaca: {source_path}: {error}"
+        ) from error
+    return parse_document(text, path=source_path)

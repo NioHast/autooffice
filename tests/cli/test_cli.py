@@ -33,6 +33,13 @@ def _document(tmp_path: Path, *, body: str | None = None) -> Path:
         'report_name: "Laporan Uji"\n'
         "structure: assignment\n"
         "format: undip-msi\n"
+        "captions:\n"
+        "  table:\n"
+        '    label: "Tabel"\n'
+        "  figure:\n"
+        '    label: "Gambar"\n'
+        "titles:\n"
+        '  toc: "DAFTAR ISI"\n'
         "---\n\n"
         f"{content}",
         encoding="utf-8",
@@ -117,40 +124,17 @@ def test_build_markdown_dry_run_records_expanded_home_out(
     assert not (tmp_path / "~").exists()
 
 
-def test_build_markdown_dry_run_does_not_call_build_docx(
+def test_build_markdown_dry_run_does_not_call_pipeline(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = _document(tmp_path)
 
     def fail(*_args: object, **_kwargs: object) -> None:
-        raise AssertionError("build_docx tidak boleh dipanggil pada --dry-run")
+        raise AssertionError("pipeline tidak boleh dipanggil pada --dry-run")
 
-    monkeypatch.setattr("autooffice.docx.command.build_docx", fail)
+    monkeypatch.setattr("autooffice.docx.engine.pipeline.run_pipeline", fail)
     assert main(["build", str(source), "--target", "docx", "--dry-run"]) == 0
-
-
-def test_build_markdown_dry_run_lists_terms(
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    source = _document(tmp_path)
-    assert (
-        main(
-            [
-                "build",
-                str(source),
-                "--target",
-                "docx",
-                "--terms",
-                "--dry-run",
-            ]
-        )
-        == 0
-    )
-    output = capsys.readouterr().out
-    assert str(tmp_path / "Laporan Uji.docx") in output
-    assert str(tmp_path / ".laporan" / "istilah-baru.txt") in output
 
 
 def test_build_requires_target(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -183,13 +167,6 @@ def test_build_rejects_theme_for_markdown(
     source = _document(tmp_path)
     assert main(["build", str(source), "--target", "docx", "--theme", "hitam"]) == 2
     assert "--theme" in capsys.readouterr().err
-
-
-def test_build_rejects_terms_for_yaml(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    source = tmp_path / "deck.yaml"
-    source.write_text("schema: autooffice.deck/v1\n", encoding="utf-8")
-    assert main(["build", str(source), "--target", "pptx", "--terms"]) == 2
-    assert "--terms" in capsys.readouterr().err
 
 
 def test_build_rejects_sync_without_slides(
@@ -272,13 +249,22 @@ def test_check_markdown_clean(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     assert "bersih" in output.out
 
 
-def test_check_markdown_reports_structure_error(
+def test_check_markdown_reports_body_order_error(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    source = _document(tmp_path, body="# Pendahuluan\n\nTeks pendahuluan.\n")
+    source = _document(
+        tmp_path,
+        body=(
+            "<!-- section: body -->\n\n"
+            "## Latar Belakang\n\nTeks.\n\n# Pendahuluan\n\nTeks pendahuluan.\n"
+        ),
+    )
+
     assert main(["check", str(source)]) == 1
-    assert "[ERROR]" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "[ERROR]" in error
+    assert "CFG-BODY-ORDER" in error
 
 
 @pytest.mark.parametrize("marker", ["<!-- tabel-transparan -->", "<!-- tabel-tanpa-caption -->"])

@@ -33,18 +33,6 @@ _WINDOWS_RESERVED_NAMES = frozenset(
 
 
 @dataclass(frozen=True, slots=True)
-class DocxOutputs:
-    """Path output satu build Markdown/DOCX."""
-
-    source: Path
-    output_dir: Path
-    docx: Path
-    manifest: Path
-    terms: Path
-    build_dir: Path
-
-
-@dataclass(frozen=True, slots=True)
 class DeckOutputs:
     """Path output, state, cache, review, dan intermediate satu build deck."""
 
@@ -114,38 +102,8 @@ def resolve_output_directory(source: Path, out: Path | None) -> Path:
     return parent
 
 
-def docx_outputs(
-    source: Path,
-    report_name: str,
-    out: Path | None = None,
-) -> DocxOutputs:
-    """Bangun path DOCX, manifest, istilah, dan intermediate.
-
-    Nama final berasal dari ``report_name`` front matter. Manifest, istilah,
-    dan ``.laporan-build`` tetap berada di samping dokumen sumber walaupun
-    ``--out`` diberikan.
-    """
-    name = _safe_report_name(report_name, source)
-    output_dir = resolve_output_directory(source, out)
-    document_dir = source.parent
-    build_dir = _safe_workspace_root(
-        source,
-        document_dir,
-        ".laporan-build",
-        protected=(output_dir,),
-    )
-    return DocxOutputs(
-        source=source,
-        output_dir=output_dir,
-        docx=output_dir / f"{name}.docx",
-        manifest=document_dir / ".laporan" / "manifest.json",
-        terms=document_dir / ".laporan" / "istilah-baru.txt",
-        build_dir=build_dir,
-    )
-
-
-def next_docx_path(source: Path, report_name: str, out: Path | None = None) -> Path:
-    """Path DOCX final engine baru: ``<report_name>.docx`` di direktori output."""
+def docx_output_path(source: Path, report_name: str, out: Path | None = None) -> Path:
+    """Path DOCX final: ``<report_name>.docx`` di direktori output."""
     name = _safe_report_name(report_name, source)
     return resolve_output_directory(source, out) / f"{name}.docx"
 
@@ -182,25 +140,6 @@ def deck_outputs(source: Path, out: Path | None = None) -> DeckOutputs:
     )
 
 
-def planned_docx_files(
-    outputs: DocxOutputs,
-    targets: tuple[str, ...],
-    *,
-    terms: bool,
-) -> tuple[Path, ...]:
-    """Daftar file final yang akan ditulis build Markdown.
-
-    DOCX selalu dilaporkan karena target Markdown hanya menghasilkan DOCX.
-    """
-    paths: list[Path] = []
-    if "docx" in targets:
-        paths.append(outputs.docx)
-    paths.append(outputs.manifest)
-    if terms:
-        paths.append(outputs.terms)
-    return _deduplicate(paths)
-
-
 def planned_deck_files(
     outputs: DeckOutputs,
     targets: tuple[str, ...],
@@ -210,7 +149,7 @@ def planned_deck_files(
 ) -> tuple[Path, ...]:
     """Daftar artefak yang akan ditulis build deck pada target yang diminta.
 
-    Staging Slides hanya masuk daftar bila ``--keep-intermediate`` aktif. File
+    Staging Slides hanya masuk daftar bila ``keep_intermediate`` aktif. File
     review sync masuk daftar untuk mode ``pull``, ``diff``, dan ``apply``.
     """
     paths: list[Path] = []
@@ -759,75 +698,6 @@ def _safe_state_root(document_dir: Path, source: Path) -> Path:
     return resolved_state
 
 
-def _safe_workspace_root(
-    source: Path,
-    document_dir: Path,
-    root_name: str,
-    *,
-    protected: tuple[Path, ...] = (),
-) -> Path:
-    """Resolve root workspace tetap (mis. ``.laporan-build``) dengan aman.
-
-    Root harus memiliki identitas ``<document_dir>/<root_name>`` setelah
-    resolve. Link yang dialihkan ke ``.git``, ``assets``, direktori dokumen,
-    atau nama lain ditolak walaupun targetnya masih di bawah dokumen.
-    """
-
-    resolved_document = _resolve_document_directory(
-        document_dir,
-        code="CLI-BUILD-PATH",
-        source=source,
-    )
-    root = document_dir / root_name
-    resolved_root = _require_exact_internal_path(
-        root,
-        resolved_document / root_name,
-        document_dir=resolved_document,
-        code="CLI-BUILD-PATH",
-        source=source,
-    )
-    if root.exists() and not root.is_dir():
-        raise CliError(
-            f"root build bukan direktori: {root}",
-            code="CLI-BUILD-PATH",
-            exit_code=2,
-            path=str(source),
-        )
-    try:
-        resolved_source = source.resolve()
-        protected_paths = tuple(path.resolve() for path in protected)
-    except (OSError, RuntimeError) as exc:
-        raise CliError(
-            f"direktori build tidak dapat di-resolve: {root}: {exc}",
-            code="CLI-BUILD-PATH",
-            exit_code=2,
-            path=str(source),
-        ) from exc
-    if resolved_root == resolved_document or not resolved_root.is_relative_to(resolved_document):
-        raise CliError(
-            f"root build keluar dari direktori dokumen: {resolved_root}",
-            code="CLI-BUILD-PATH",
-            exit_code=2,
-            path=str(source),
-        )
-    if resolved_source == resolved_root or resolved_source.is_relative_to(resolved_root):
-        raise CliError(
-            f"root build memuat berkas sumber: {resolved_source}",
-            code="CLI-BUILD-PATH",
-            exit_code=2,
-            path=str(source),
-        )
-    for protected_path in protected_paths:
-        if protected_path == resolved_root or protected_path.is_relative_to(resolved_root):
-            raise CliError(
-                f"root build memuat output yang dilindungi: {protected_path}",
-                code="CLI-BUILD-PATH",
-                exit_code=2,
-                path=str(source),
-            )
-    return resolved_root
-
-
 def _safe_build_directory(
     source: Path,
     document_dir: Path,
@@ -924,8 +794,6 @@ def require_safe_build_directory(
     source: Path,
     build_dir: Path,
     root_name: str,
-    *,
-    per_stem: bool = True,
 ) -> Path:
     """Validasi ulang direktori build tepat sebelum pembersihan.
 
@@ -933,28 +801,6 @@ def require_safe_build_directory(
     output, atau path di luar ``<document_dir>/<root_name>``.
     """
 
-    if not per_stem:
-        if build_dir.name != root_name:
-            raise CliError(
-                f"workspace build bukan root yang diharapkan: {build_dir}",
-                code="CLI-BUILD-PATH",
-                exit_code=1,
-                path=str(source),
-            )
-        safe_root = _safe_workspace_root(
-            source,
-            source.parent,
-            root_name,
-            protected=(source.parent,),
-        )
-        if _resolve_for_cleanup(build_dir, source) != safe_root:
-            raise CliError(
-                f"workspace build tidak cocok dengan root yang divalidasi: {build_dir}",
-                code="CLI-BUILD-PATH",
-                exit_code=1,
-                path=str(source),
-            )
-        return safe_root
     stem = _input_stem(source)
     if build_dir.name != stem:
         raise CliError(
@@ -1008,7 +854,6 @@ def _deduplicate(paths: list[Path]) -> tuple[Path, ...]:
 __all__ = [
     "AssetReference",
     "DeckOutputs",
-    "DocxOutputs",
     "MissingAsset",
     "atomic_copy",
     "atomic_write_bytes",
@@ -1016,13 +861,11 @@ __all__ = [
     "deck_asset_references",
     "deck_outputs",
     "deck_sync_path",
-    "docx_outputs",
+    "docx_output_path",
     "ensure_directory",
     "format_missing_assets",
     "missing_deck_assets",
-    "next_docx_path",
     "planned_deck_files",
-    "planned_docx_files",
     "require_safe_build_directory",
     "resolve_output_directory",
     "stage_deck_assets",

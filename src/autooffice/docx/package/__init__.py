@@ -1,290 +1,125 @@
-"""Fondasi DOCX: satu package, satu load, satu save.
+"""Lapisan package DOCX berbasis ``lxml``.
 
-Semua operasi ZIP/OPC dan XML untuk pipeline melewati modul ini. Stage tidak
-boleh memakai ``zipfile``, ``python-docx``, atau traversal ``lxml`` sendiri.
+Paket ini adalah satu-satunya pintu untuk membaca dan menulis kontainer DOCX,
+``w:sectPr``, footer, field, dan footnote pada engine baru. Semua part disimpan
+sebagai byte asli sampai pohon XML-nya dimutasi, lalu paket ditulis ulang
+secara deterministik dan atomik.
 """
 
-from ..errors import DocgenError
-
-
-class DocxError(DocgenError):
-    """Kesalahan umum pada operasi DOCX."""
-
-    default_code = "DOCX"
-
-
-class PackageError(DocxError):
-    """ZIP atau struktur OPC tidak dapat dibaca."""
-
-    default_code = "PKG"
-
-
-class PartNotFoundError(PackageError):
-    """Part yang diminta tidak ada di dalam package."""
-
-    default_code = "PART-MISSING"
-
-
-class PartExistsError(PackageError):
-    """Part atau relationship baru bentrok dengan yang sudah ada."""
-
-    default_code = "PART-EXISTS"
-
-
-class InvalidPackageError(PackageError):
-    """Package tidak valid saat ``validate()`` dijalankan."""
-
-    default_code = "PKG-INVALID"
-
-
-class SaveError(PackageError):
-    """Package gagal ditulis ke disk."""
-
-    default_code = "SAVE"
-
-
-class XmlError(DocxError):
-    """XML tidak well-formed, memakai entity, atau tidak didukung."""
-
-    default_code = "XML"
-
-
-# Impor setelah kelas error didefinisikan agar submodule dapat mengimpor balik
-# dari package ini tanpa siklus inisialisasi.
-from .fields import (  # noqa: E402
-    EXEMPT_FIELDS,
-    SETTINGS_PART,
-    Field,
-    FieldError,
-    FieldKind,
-    FieldMarkerKind,
-    FieldPosition,
-    FieldScan,
-    ensure_no_blank_page_after_toc,
-    field_has_result,
-    field_instruction,
-    field_kind,
-    field_marker_kind,
-    field_name,
-    field_result_text,
-    field_text_ranges,
-    has_exempt_field,
-    has_field,
-    insert_field,
-    insert_pageref,
-    insert_seq,
-    insert_toc,
-    is_bold_exempt,
-    is_field_run,
-    is_list_toc_instruction,
-    iter_field_instructions,
-    iter_field_markers,
-    iter_field_runs,
-    iter_fields,
-    iter_fields_in_paragraph,
-    iter_fields_in_part,
-    iter_fields_in_root,
-    remove_list_toc_entries,
-    scan_fields_in_root,
-)
-from .heading_numbering import (  # noqa: E402
-    ChapterRole,
-    Heading,
-    HeadingError,
-    HeadingReport,
-    NumberingSpec,
-    apply_heading_numbering,
-    classify_chapters,
-    heading_bookmark_name,
-    is_numbered_heading,
-    is_unnumbered,
-    iter_chapter_candidates,
-    iter_chapter_headings,
-    iter_headings,
-    paragraph_numbering,
-)
-from .names import *  # noqa: E402, F403
-from .names import __all__ as _names_all  # noqa: E402
-from .numbering import roman_to_int, to_roman  # noqa: E402
-from .package import (  # noqa: E402
+from .docx import (
     CONTENT_TYPES_PART,
     DOCUMENT_PART,
-    MAIN_DOCUMENT_CONTENT_TYPE,
-    PACKAGE_RELS_PART,
-    REL_TYPE_FOOTER,
-    REL_TYPE_HEADER,
-    REL_TYPE_HYPERLINK,
-    REL_TYPE_IMAGE,
-    REL_TYPE_OFFICE_DOCUMENT,
-    REL_TYPE_STYLES,
-    RELATIONSHIPS_CONTENT_TYPE,
+    FOOTER_CONTENT_TYPE,
+    FOOTER_RELATIONSHIP,
+    FOOTNOTES_CONTENT_TYPE,
+    FOOTNOTES_PART,
+    FOOTNOTES_RELATIONSHIP,
+    STYLES_CONTENT_TYPE,
+    STYLES_PART,
     DocumentPackage,
-    DocxPackage,
-    PartInfo,
     Relationship,
-)
-from .page import PAGE_SIZES, PageError, content_width, page_size  # noqa: E402
-from .paragraphs import (  # noqa: E402
-    EMPTY_PARAGRAPH_FONT,
-    EMPTY_PARAGRAPH_HALF_POINTS,
-    EMPTY_PARAGRAPH_LINE_TWIPS,
-    ParagraphError,
-    body_children,
-    document_body,
-    heading_level,
-    int_attribute,
-    make_empty_paragraph,
-    paragraph_style_id,
-    paragraph_text,
-    remove_direct_children,
-)
-from .runs import (  # noqa: E402
-    append_text_run,
-    build_run,
-    clone_run,
-    copy_rpr,
-    make_run,
-    strip_bold_from_rpr,
-)
-from .xml import (  # noqa: E402
-    PPR_ORDER,
-    RPR_ORDER,
-    SECTPR_ORDER,
-    TBLPR_ORDER,
-    TCPR_ORDER,
-    canonicalize_xml,
-    ensure_ppr,
-    ensure_rpr,
-    ensure_tblpr,
-    ensure_tcpr,
-    get_or_add,
-    insert_ordered,
-    is_on,
-    iter_paragraphs,
-    iter_runs,
     parse_xml,
-    qn,
-    run_text,
     serialize_xml,
-    sha256_c14n,
 )
+from .errors import (
+    FieldError,
+    FooterError,
+    FootnoteError,
+    NumberingError,
+    PackageError,
+    PackageOpenError,
+    PackageSaveError,
+    PackageVerifyError,
+    SectionError,
+)
+from .fields import (
+    Field,
+    field_balance_problems,
+    read_fields,
+    read_instructions,
+    write_field,
+    write_field_chunks,
+    write_simple_field,
+)
+from .footnotes import (
+    Footnote,
+    add_footnote,
+    add_footnote_reference,
+    add_footnote_with_reference,
+    footnote_ids,
+    read_footnotes,
+    referenced_footnote_ids,
+    verify_references,
+)
+from .numbering import (
+    NUMBERING_PART,
+    apply_heading_numbering,
+    style_heading_num_ids,
+    verify_heading_numbering,
+)
+from .sections import (
+    ROLE_RULES,
+    Section,
+    SectionRule,
+    SectionsResult,
+    SectionState,
+    apply_sections,
+    footer_part,
+    iter_sections,
+)
+from .verify import Violation, verify_or_raise, verify_package
 
 __all__ = [
     "CONTENT_TYPES_PART",
     "DOCUMENT_PART",
-    "DocxError",
+    "FOOTER_CONTENT_TYPE",
+    "FOOTER_RELATIONSHIP",
+    "FOOTNOTES_CONTENT_TYPE",
+    "FOOTNOTES_PART",
+    "FOOTNOTES_RELATIONSHIP",
+    "NUMBERING_PART",
+    "ROLE_RULES",
+    "STYLES_CONTENT_TYPE",
+    "STYLES_PART",
     "DocumentPackage",
-    "DocxPackage",
-    "EMPTY_PARAGRAPH_FONT",
-    "EMPTY_PARAGRAPH_HALF_POINTS",
-    "EMPTY_PARAGRAPH_LINE_TWIPS",
-    "InvalidPackageError",
-    "MAIN_DOCUMENT_CONTENT_TYPE",
-    "PACKAGE_RELS_PART",
-    "PAGE_SIZES",
-    "PPR_ORDER",
-    "PackageError",
-    "PageError",
-    "ParagraphError",
-    "PartExistsError",
-    "PartInfo",
-    "PartNotFoundError",
-    "RELATIONSHIPS_CONTENT_TYPE",
-    "REL_TYPE_FOOTER",
-    "REL_TYPE_HEADER",
-    "REL_TYPE_HYPERLINK",
-    "REL_TYPE_IMAGE",
-    "REL_TYPE_OFFICE_DOCUMENT",
-    "REL_TYPE_STYLES",
-    "RPR_ORDER",
-    "Relationship",
-    "SECTPR_ORDER",
-    "SaveError",
-    "TBLPR_ORDER",
-    "TCPR_ORDER",
-    "XmlError",
-    "append_text_run",
-    "body_children",
-    "build_run",
-    "canonicalize_xml",
-    "clone_run",
-    "content_width",
-    "copy_rpr",
-    "document_body",
-    "ensure_ppr",
-    "ensure_rpr",
-    "ensure_tblpr",
-    "ensure_tcpr",
-    "get_or_add",
-    "heading_level",
-    "insert_ordered",
-    "int_attribute",
-    "is_on",
-    "iter_paragraphs",
-    "iter_runs",
-    "make_empty_paragraph",
-    "make_run",
-    "page_size",
-    "paragraph_style_id",
-    "paragraph_text",
-    "parse_xml",
-    "qn",
-    "remove_direct_children",
-    "roman_to_int",
-    "run_text",
-    "serialize_xml",
-    "sha256_c14n",
-    "strip_bold_from_rpr",
-    "to_roman",
-    # Field API
-    "EXEMPT_FIELDS",
-    "SETTINGS_PART",
     "Field",
     "FieldError",
-    "FieldKind",
-    "FieldMarkerKind",
-    "FieldPosition",
-    "FieldScan",
-    "ensure_no_blank_page_after_toc",
-    "field_has_result",
-    "field_instruction",
-    "field_kind",
-    "field_marker_kind",
-    "field_name",
-    "field_result_text",
-    "field_text_ranges",
-    "has_exempt_field",
-    "has_field",
-    "insert_field",
-    "insert_pageref",
-    "insert_seq",
-    "insert_toc",
-    "is_bold_exempt",
-    "is_field_run",
-    "is_list_toc_instruction",
-    "iter_field_instructions",
-    "iter_field_markers",
-    "iter_field_runs",
-    "iter_fields",
-    "iter_fields_in_paragraph",
-    "iter_fields_in_part",
-    "iter_fields_in_root",
-    "remove_list_toc_entries",
-    "scan_fields_in_root",
-    # Heading numbering API
-    "ChapterRole",
-    "Heading",
-    "HeadingError",
-    "HeadingReport",
-    "NumberingSpec",
+    "FooterError",
+    "Footnote",
+    "FootnoteError",
+    "NumberingError",
+    "PackageError",
+    "PackageOpenError",
+    "PackageSaveError",
+    "PackageVerifyError",
+    "Relationship",
+    "Section",
+    "SectionError",
+    "SectionRule",
+    "SectionState",
+    "SectionsResult",
+    "Violation",
+    "add_footnote",
+    "add_footnote_reference",
+    "add_footnote_with_reference",
     "apply_heading_numbering",
-    "classify_chapters",
-    "heading_bookmark_name",
-    "is_numbered_heading",
-    "is_unnumbered",
-    "iter_chapter_candidates",
-    "iter_chapter_headings",
-    "iter_headings",
-    "paragraph_numbering",
-    *_names_all,
+    "apply_sections",
+    "field_balance_problems",
+    "footer_part",
+    "footnote_ids",
+    "iter_sections",
+    "parse_xml",
+    "read_fields",
+    "read_footnotes",
+    "read_instructions",
+    "referenced_footnote_ids",
+    "serialize_xml",
+    "style_heading_num_ids",
+    "verify_heading_numbering",
+    "verify_or_raise",
+    "verify_package",
+    "verify_references",
+    "write_field",
+    "write_field_chunks",
+    "write_simple_field",
 ]

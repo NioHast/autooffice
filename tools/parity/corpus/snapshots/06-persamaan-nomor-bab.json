@@ -5,9 +5,9 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "186960f995dfbaa3aa4adbb2a8e7c990501ff382a0eeffc5bd5eaa0a87cbdcc7",
+  "docx_sha256": "cf45bba3c396e37763df1c226d4c76b0567cc21e7bcd23f46e564761f52520a9",
   "docx_file": "06-persamaan-nomor-bab.docx",
-  "paragraph_count": 19,
+  "paragraph_count": 12,
   "table_count": 0,
   "caption_count": 0,
   "captions": [],
@@ -15,7 +15,7 @@
     {
       "index": 1,
       "style": "Heading1",
-      "text": "PENDAHULUAN",
+      "text": "\nPENDAHULUAN",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -24,78 +24,50 @@
     },
     {
       "index": 2,
-      "style": null,
-      "text": "",
+      "style": "FirstParagraph",
+      "text": "Persamaan tampil pada bab pertama memakai nomor yang mengikuti bab.",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 3,
-      "style": "FirstParagraph",
-      "text": "Persamaan tampil pada bab pertama memakai nomor yang mengikuti bab.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "style": "Equation",
+      "text": "P=NsamaNtotal×100%\t(1.1)",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 4,
-      "style": null,
-      "text": "",
+      "style": "BodyText",
+      "text": "Nomor persamaan ditulis oleh pipeline, bukan oleh naskah.",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 5,
-      "style": "BodyText",
-      "text": "P=NsamaNtotal×100%\t(1.1)",
-      "jc": "left",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": {
-        "left": "1440",
-        "firstLine": "0"
-      },
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 6,
-      "style": null,
-      "text": "",
+      "style": "Heading1",
+      "text": "\nPEMBAHASAN",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
@@ -103,37 +75,27 @@
     {
       "index": 7,
       "style": "FirstParagraph",
-      "text": "Nomor persamaan ditulis oleh pipeline, bukan oleh naskah.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "text": "Persamaan pada bab kedua harus memulai ulang nomor urut dari satu.",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 8,
-      "style": null,
-      "text": "",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "style": "Equation",
+      "text": "x=1ni=1nxi\t(2.1)",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 9,
-      "style": "Heading1",
-      "text": "PEMBAHASAN",
+      "style": "BodyText",
+      "text": "Dua persamaan pada dua bab menguji penomoran per bab.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -145,113 +107,15 @@
       "style": null,
       "text": "",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 11,
-      "style": "FirstParagraph",
-      "text": "Persamaan pada bab kedua harus memulai ulang nomor urut dari satu.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 12,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 13,
-      "style": "BodyText",
-      "text": "x=1ni=1nxi\t(2.1)",
-      "jc": "left",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": {
-        "left": "1440",
-        "firstLine": "0"
-      },
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 14,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 15,
-      "style": "FirstParagraph",
-      "text": "Dua persamaan pada dua bab menguji penomoran per bab.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 16,
-      "style": null,
-      "text": "",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 17,
       "style": "Heading1",
-      "text": "PENUTUP",
+      "text": "\nPENUTUP",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -259,31 +123,11 @@
       "in_table": false
     },
     {
-      "index": 18,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 19,
+      "index": 12,
       "style": "FirstParagraph",
       "text": "Tidak ada persamaan pada bab penutup.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
@@ -294,8 +138,7 @@
       "index": 1,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -314,13 +157,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId11",
-          "target": "word/footer2.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     },
@@ -328,8 +171,7 @@
       "index": 2,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -347,13 +189,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId14",
-          "target": "word/footer3.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     },
@@ -361,8 +203,7 @@
       "index": 3,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -380,13 +221,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId17",
-          "target": "word/footer4.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     }

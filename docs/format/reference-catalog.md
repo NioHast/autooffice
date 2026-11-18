@@ -1,18 +1,18 @@
 # Katalog reference.docx
 
 Berkas ini dihasilkan oleh `tools/reference/catalog.py` dari
-`src/autooffice/docx_next/data/formats/undip-msi/reference.docx`.
+`src/autooffice/docx/data/formats/undip-msi/reference.docx`.
 Jangan sunting manual: ubah `build.py` lalu jalankan ulang katalog.
 Katalog memuat seluruh isi reference, termasuk style bawaan
 `base.docx` yang tidak ditulis di `build.py`.
 
 | Ringkasan | Nilai |
 | --- | --- |
-| Sumber | `src/autooffice/docx_next/data/formats/undip-msi/reference.docx` |
-| SHA-256 | `30a2e3d1eef0f514b548f0fbe307141ca64f2560bc202a217c0ffe9b5f592c79` |
-| Ukuran | 13192 byte (19 part) |
+| Sumber | `src/autooffice/docx/data/formats/undip-msi/reference.docx` |
+| SHA-256 | `bc22ff259fdfbbce802a7e0ceba034b982dc5fa0306188d0d2e6888e8f753a71` |
+| Ukuran | 13232 byte (19 part) |
 | Style | 70 |
-| Numbering | 2 abstractNum, 2 num, 12 level |
+| Numbering | 3 abstractNum, 3 num, 15 level |
 | Footer | 3 |
 | Tema | major `Aptos Display`, minor `Aptos` |
 
@@ -221,6 +221,9 @@ Setiap baris mewakili satu level `w:lvl`; level diurutkan menaik.
 | 1 | 1 | 0 | upperRoman | "BAB %1" | nothing | Heading1 | — | left=0 firstLine=0 | num@0 |
 | 1 | 1 | 1 | decimal | "%1.%2." | tab | Heading2 | ya | left=709 hanging=709 | num@720 |
 | 1 | 1 | 2 | decimal | "%1.%2.%3." | tab | Heading3 | ya | left=709 hanging=709 | num@720 |
+| 2 | 2 | 0 | decimal | "%1." | space | Heading1 | — | left=0 firstLine=0 | num@0 |
+| 2 | 2 | 1 | decimal | "%1.%2." | tab | Heading2 | ya | left=709 hanging=709 | num@720 |
+| 2 | 2 | 2 | decimal | "%1.%2.%3." | tab | Heading3 | ya | left=709 hanging=709 | num@720 |
 | 990 | 1000 | 0 | bullet | " " | — | — | — | left=480 hanging=480 | num@0 |
 | 990 | 1000 | 1 | bullet | " " | — | — | — | left=1200 hanging=480 | num@720 |
 | 990 | 1000 | 2 | bullet | " " | — | — | — | left=1920 hanging=480 | num@1440 |
