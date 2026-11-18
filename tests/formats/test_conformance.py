@@ -246,18 +246,46 @@ def _is_delimiter_row(line: str) -> bool:
     return bool(cells) and all(_DELIMITER_CELL.fullmatch(cell) is not None for cell in cells)
 
 
-def _table_start(masked: list[str], caption_index: int) -> int | None:
-    """Indeks header tabel yang didahului caption pada ``caption_index``."""
-    position = caption_index + 1
+def _is_table_row(line: str) -> bool:
+    """True bila baris adalah baris data tabel pipa, bukan caption ``:``."""
+    stripped = line.strip()
+    return bool(stripped) and "|" in stripped and _TABLE_CAPTION.match(line) is None
+
+
+def _table_blocks(masked: list[str]) -> list[tuple[int, int]]:
+    """Indeks header dan baris terakhir setiap tabel pipa."""
+    blocks: list[tuple[int, int]] = []
+    index = 0
+    while index + 1 < len(masked):
+        if "|" not in masked[index] or not _is_delimiter_row(masked[index + 1]):
+            index += 1
+            continue
+        end = index + 1
+        while end + 1 < len(masked) and _is_table_row(masked[end + 1]):
+            end += 1
+        blocks.append((index, end))
+        index = end + 1
+    return blocks
+
+
+def _caption_index_above(masked: list[str], start: int) -> int | None:
+    """Indeks caption tepat di atas header tabel."""
+    position = start - 1
+    while position >= 0 and not masked[position].strip():
+        position -= 1
+    if position >= 0 and _TABLE_CAPTION.match(masked[position]) is not None:
+        return position
+    return None
+
+
+def _caption_index_below(masked: list[str], end: int) -> int | None:
+    """Indeks caption tepat di bawah baris terakhir tabel."""
+    position = end + 1
     while position < len(masked) and not masked[position].strip():
         position += 1
-    if position + 1 >= len(masked):
-        return None
-    header = masked[position]
-    delimiter = masked[position + 1]
-    if "|" not in header or not _is_delimiter_row(delimiter):
-        return None
-    return position
+    if position < len(masked) and _TABLE_CAPTION.match(masked[position]) is not None:
+        return position
+    return None
 
 
 def _source_captions(
@@ -265,31 +293,43 @@ def _source_captions(
     line_roles: tuple[str, ...],
     line_chapters: tuple[int, ...],
 ) -> tuple[SourceCaption, ...]:
-    """Kumpulkan caption tabel dan gambar beserta nomor body-only."""
+    """Kumpulkan caption tabel dan gambar beserta nomor body-only.
+
+    Caption tabel boleh berada di atas atau di bawah tabel. Urutan caption
+    mengikuti posisi baris caption di sumber karena DOCX menulis caption pada
+    posisi tersebut relatif terhadap tabel.
+    """
+    records: list[tuple[int, str, int, str]] = []
+    for start, end in _table_blocks(masked):
+        caption_index = _caption_index_above(masked, start)
+        if caption_index is None:
+            caption_index = _caption_index_below(masked, end)
+        if caption_index is None:
+            continue
+        chapter = line_chapters[start]
+        if chapter <= 0 or line_roles[start] != "body":
+            continue
+        title = _TABLE_CAPTION.match(masked[caption_index])
+        if title is not None:
+            records.append((caption_index, "table", chapter, title.group("title").strip()))
+    for index, line in enumerate(masked):
+        figure = _FIGURE.fullmatch(line)
+        if figure is None:
+            continue
+        alt = figure.group("alt").strip()
+        chapter = line_chapters[index]
+        if not alt or chapter <= 0 or line_roles[index] != "body":
+            continue
+        records.append((index, "figure", chapter, alt))
     counters = {"table": 0, "figure": 0}
     active_chapter = 0
     captions: list[SourceCaption] = []
-    for index, line in enumerate(masked):
-        chapter = line_chapters[index]
+    for _position, kind, chapter, title in sorted(records):
         if chapter != active_chapter:
             active_chapter = chapter
             counters = {"table": 0, "figure": 0}
-        if chapter <= 0 or line_roles[index] != "body":
-            continue
-        figure = _FIGURE.fullmatch(line)
-        if figure is not None:
-            alt = figure.group("alt").strip()
-            if alt:
-                counters["figure"] += 1
-                captions.append(SourceCaption("figure", chapter, counters["figure"], alt))
-            continue
-        caption = _TABLE_CAPTION.match(line)
-        if caption is None or _table_start(masked, index) is None:
-            continue
-        counters["table"] += 1
-        captions.append(
-            SourceCaption("table", chapter, counters["table"], caption.group("title").strip())
-        )
+        counters[kind] += 1
+        captions.append(SourceCaption(kind, chapter, counters[kind], title))
     return tuple(captions)
 
 
