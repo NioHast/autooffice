@@ -1,10 +1,15 @@
 """Pipeline build DOCX generasi baru.
 
-Urutan build bersifat tetap: baca ``document.md``, validasi front matter,
-susun perintah Pandoc, jalankan Pandoc, serahkan DOCX mentah ke package port,
-lalu tulis manifest ``build.json`` di direktori output. Pipeline hanya
-bergantung pada :class:`~autooffice.docx_next.ports.PackagePort` sehingga
-package pass dapat diganti pengganti saat implementasi belum ada.
+Urutan build bersifat tetap: baca ``document.md``, validasi front matter dan
+caption, render blok PlantUML ke Markdown materialized, jalankan Pandoc pada
+berkas materialized, serahkan DOCX mentah ke package port, lalu tulis manifest
+``build.json`` di direktori output. Pipeline hanya bergantung pada
+:class:`~autooffice.docx_next.ports.PackagePort` sehingga package pass dapat
+diganti pengganti saat implementasi belum ada.
+
+Markdown materialized dan PNG PlantUML ditulis di workspace build. Opsi
+``keep`` dapat mempertahankan workspace setelah build selesai; pemanggil CLI
+tetap mengatur intermediate ``.pandoc.docx`` lewat flag ``--keep``.
 
 Manifest ditulis setelah package menyimpan DOCX. Kegagalan menulis manifest
 dilempar sebagai ``MANIFEST-WRITE`` dan menggagalkan build; DOCX yang sudah
@@ -12,21 +17,26 @@ tersimpan tidak dihapus agar hasilnya dapat diperiksa.
 """
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import tempfile
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 
 from ..config.resolve import DEFAULT_FORMAT, resolve_reference
 from ..config.schema import DocumentConfig, validate_front_matter
 from ..document import Document, read_document
 from ..errors import ConfigError, PipelineError
 from ..filter.terms import TERMS_METADATA_KEY, parse_terms
+from ..plantuml import SOURCE_DATE_EPOCH, RenderOptions, RenderSettings, render_plantuml
+from ..plantuml.cache import default_cache_dir
 from ..ports import PackagePort
+from ..validate import ValidationError, validate_markdown
 from .manifest import build_manifest, write_manifest
 
 __all__ = [
@@ -37,6 +47,7 @@ __all__ = [
     "PipelineResult",
     "build_document",
     "build_pandoc_command",
+    "build_pandoc_environment",
     "run_pipeline",
 ]
 
@@ -72,6 +83,11 @@ class PipelineOptions:
     roles: tuple[str, ...] = DEFAULT_ROLES
     pandoc_version: str | None = None
     warnings: tuple[str, ...] = ()
+    plantuml: str | Path | None = None
+    plantuml_options: RenderOptions | None = None
+    plantuml_cache_dir: Path | None = None
+    workspace: Path | None = None
+    keep: bool = True
 
 
 @dataclass(frozen=True)
@@ -86,6 +102,8 @@ class PipelineResult:
     command: tuple[str, ...]
     manifest: Path
     warnings: tuple[str, ...] = ()
+    materialized: Path | None = None
+    workspace: Path | None = None
 
 
 def _run_subprocess(
@@ -103,6 +121,25 @@ def _run_subprocess(
     )
 
 
+def build_pandoc_environment(overrides: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Salin environment proses dan pasang waktu Pandoc yang deterministik.
+
+    Pandoc memakai ``SOURCE_DATE_EPOCH`` untuk ``dcterms:created``,
+    ``dcterms:modified``, dan timestamp ZIP. Nilai tetap membuat hasil build
+    sama di mesin dan waktu berbeda. Variabel lain, termasuk ``PATH`` dan
+    ``SYSTEMROOT``, tetap diwarisi agar executable dan library Pandoc dapat
+    ditemukan.
+    """
+
+    environment = dict(os.environ)
+    if overrides is not None:
+        environment.update(overrides)
+    # Nilai tetap dipasang terakhir: override pemanggil tidak boleh membuat
+    # output kembali bergantung pada jam dinding.
+    environment["SOURCE_DATE_EPOCH"] = SOURCE_DATE_EPOCH
+    return environment
+
+
 def build_pandoc_command(
     source: str | Path,
     output: str | Path,
@@ -114,18 +151,25 @@ def build_pandoc_command(
     Front matter ``document.md`` sudah menjadi metadata Pandoc. Pipeline tidak
     menulis ulang ``captions`` atau ``titles`` lewat ``--metadata`` agar blok
     dari naskah tidak tertimpa nilai boolean. ``--resource-path`` selalu
-    menunjuk direktori ``document.md`` supaya gambar relatif seperti
-    ``gambar/…`` ditemukan. ``--citeproc`` ditambahkan hanya bila naskah
-    meminta sitasi.
+    menunjuk direktori sumber Markdown; pipeline dapat menambahkan direktori
+    dokumen asli lewat ``resource_paths`` agar gambar dan bibliografi relatif
+    tetap ditemukan. ``--citeproc`` ditambahkan hanya bila naskah meminta
+    sitasi.
     """
     pandoc = str(options.get("pandoc", PANDOC_EXECUTABLE))
     metadata = options.get("metadata")
+    resource_paths = options.get("resource_paths")
+    if resource_paths is None:
+        paths: tuple[Path, ...] = (Path(source).parent,)
+    else:
+        entries = cast("Sequence[str | Path]", resource_paths)
+        paths = tuple(Path(path) for path in entries)
     arguments = [
         pandoc,
         str(source),
         "--to=docx",
         f"--reference-doc={reference}",
-        f"--resource-path={Path(source).parent}",
+        f"--resource-path={os.pathsep.join(str(path) for path in paths)}",
     ]
     if metadata is not None:
         arguments.append(f"--metadata-file={metadata}")
@@ -166,7 +210,7 @@ def _run_pandoc(command: tuple[str, ...], options: PipelineOptions) -> None:
     """Jalankan Pandoc dan ubah kegagalan proses menjadi ``PipelineError``."""
     runner = _run_subprocess if options.runner is None else options.runner
     try:
-        completed = runner(command, env=options.environment)
+        completed = runner(command, env=build_pandoc_environment(options.environment))
     except OSError as error:
         raise PipelineError("PIPELINE-PANDOC", f"pandoc tidak dapat dijalankan: {error}") from error
     returncode = getattr(completed, "returncode", 0)
@@ -286,6 +330,51 @@ def _elapsed_ms(started: float) -> int:
     return max(0, round((time.perf_counter() - started) * 1000))
 
 
+def _validate_captions(document: Document, source: Path) -> None:
+    """Validasi caption body dan lempar ``ValidationError`` bila ada temuan."""
+    line_offset = document.source.count("\n", 0, document.body_start)
+    reports = validate_markdown(document.body, path=source, line_offset=line_offset)
+    if reports:
+        raise ValidationError(source, reports, line_offset=line_offset)
+
+
+def _workspace_path(destination: Path, settings: PipelineOptions) -> Path:
+    """Direktori materialisasi Markdown dan PNG untuk satu build."""
+    if settings.workspace is not None:
+        return Path(settings.workspace)
+    return destination.parent / f"{destination.stem}.build"
+
+
+def _plantuml_cache_dir(source: Path, settings: PipelineOptions) -> Path | None:
+    """Cache persisten PlantUML di samping dokumen sumber."""
+    if settings.plantuml_cache_dir is not None:
+        return Path(settings.plantuml_cache_dir)
+    return default_cache_dir(source.parent)
+
+
+def _materialize_markdown(
+    document: Document,
+    destination: Path,
+    source: Path,
+    settings: PipelineOptions,
+    workspace: Path,
+) -> Path:
+    """Render blok PlantUML dan tulis Markdown materialized untuk Pandoc."""
+    render_settings = RenderSettings(
+        plantuml=settings.plantuml,
+        options=settings.plantuml_options,
+        path=source,
+        cache_dir=_plantuml_cache_dir(source, settings),
+        filename=f"{destination.stem}.materialized.md",
+    )
+    return render_plantuml(document.source, workspace, render_settings)
+
+
+def _discard_workspace(workspace: Path) -> None:
+    """Hapus workspace materialisasi tanpa menggagalkan build."""
+    shutil.rmtree(workspace, ignore_errors=True)
+
+
 def build_document(
     source: str | Path,
     output: str | Path,
@@ -296,42 +385,57 @@ def build_document(
     settings = PipelineOptions() if options is None else options
     document = read_document(source)
     config = validate_front_matter(document.front_matter)
+    source_path = Path(source)
+    _validate_captions(document, source_path)
     reference = _reference_path(document, settings)
     destination = Path(output)
+    workspace = _workspace_path(destination, settings)
     intermediate = destination.with_name(f"{destination.stem}.pandoc.docx")
-    glossary = _read_glossary(_resolve_glossary(Path(source), config.glossary))
-    metadata = _write_terms_metadata(glossary)
     try:
-        command = build_pandoc_command(
-            source,
-            intermediate,
-            reference,
-            pandoc=settings.pandoc,
-            metadata=metadata,
-            citeproc=_citeproc_requested(document.front_matter, Path(source)),
+        materialized = _materialize_markdown(
+            document,
+            destination,
+            source_path,
+            settings,
+            workspace,
         )
-        warnings = list(settings.warnings)
-        pandoc_started = time.perf_counter()
-        _run_pandoc(command, settings)
-        pandoc_ms = _elapsed_ms(pandoc_started)
+        glossary = _read_glossary(_resolve_glossary(source_path, config.glossary))
+        metadata = _write_terms_metadata(glossary)
+        try:
+            command = build_pandoc_command(
+                materialized,
+                intermediate,
+                reference,
+                pandoc=settings.pandoc,
+                metadata=metadata,
+                resource_paths=(materialized.parent, source_path.parent),
+                citeproc=_citeproc_requested(document.front_matter, source_path),
+            )
+            warnings = list(settings.warnings)
+            pandoc_started = time.perf_counter()
+            _run_pandoc(command, settings)
+            pandoc_ms = _elapsed_ms(pandoc_started)
+        finally:
+            _discard_metadata(metadata)
+        package_started = time.perf_counter()
+        package.open(intermediate)
+        package.apply_sections(settings.roles)
+        package.verify()
+        package.save(destination)
+        package_ms = _elapsed_ms(package_started)
+        version, version_warnings = _pandoc_identity(settings)
+        warnings.extend(version_warnings)
+        manifest = build_manifest(
+            source_path,
+            destination,
+            pandoc_version=version,
+            duration_ms={"pandoc": pandoc_ms, "package": package_ms},
+            warnings=warnings,
+        )
+        manifest_path = write_manifest(manifest, destination.parent)
     finally:
-        _discard_metadata(metadata)
-    package_started = time.perf_counter()
-    package.open(intermediate)
-    package.apply_sections(settings.roles)
-    package.verify()
-    package.save(destination)
-    package_ms = _elapsed_ms(package_started)
-    version, version_warnings = _pandoc_identity(settings)
-    warnings.extend(version_warnings)
-    manifest = build_manifest(
-        source,
-        destination,
-        pandoc_version=version,
-        duration_ms={"pandoc": pandoc_ms, "package": package_ms},
-        warnings=warnings,
-    )
-    manifest_path = write_manifest(manifest, destination.parent)
+        if not settings.keep:
+            _discard_workspace(workspace)
     return PipelineResult(
         document=document,
         config=config,
@@ -341,6 +445,8 @@ def build_document(
         command=command,
         manifest=manifest_path,
         warnings=tuple(warnings),
+        materialized=materialized,
+        workspace=workspace,
     )
 
 
