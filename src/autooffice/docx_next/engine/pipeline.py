@@ -30,15 +30,26 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, cast
 
+from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
+
 from ..config.resolve import DEFAULT_FORMAT, resolve_reference
 from ..config.schema import CITATION_KEYS, DocumentConfig, validate_front_matter
 from ..document import Document, read_document
 from ..errors import ConfigError, PipelineError
+from ..filter.frontmatter import (
+    ARABIC_DOTTED,
+    NUMBERING_METADATA_KEY,
+    ROLES_METADATA_KEY,
+    ROMAN_CHAPTER,
+)
 from ..filter.terms import TERMS_METADATA_KEY, parse_terms
+from ..package.errors import SectionError
 from ..plantuml import SOURCE_DATE_EPOCH, RenderOptions, RenderSettings, render_plantuml
 from ..plantuml.cache import default_cache_dir
 from ..ports import PackagePort
 from ..validate import ValidationError, validate_markdown
+from ..validate.fences import masked_lines
 from .manifest import build_manifest, write_manifest
 
 __all__ = [
@@ -50,6 +61,7 @@ __all__ = [
     "build_document",
     "build_pandoc_command",
     "build_pandoc_environment",
+    "roles_from_markdown",
     "run_pipeline",
 ]
 
@@ -57,7 +69,19 @@ PANDOC_EXECUTABLE = "pandoc"
 PANDOC_FILTER = "autooffice-pandoc-filter"
 DEFAULT_GLOSSARY = "terms.txt"
 DEFAULT_ROLES: tuple[str, ...] = ("body",)
+DEFAULT_NUMBERING_BODY = ROMAN_CHAPTER
 DEFAULT_BIBLIOGRAPHY = "references.bib"
+STRUCTURE_RELATIVE = Path("docx") / "data" / "structures"
+STRUCTURE_FILENAME = "structure.yaml"
+_STRUCTURE_ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+_ROLE_MARKER = re.compile(
+    r"^<!--[ \t]*section[ \t]*:[ \t]*(?P<role>cover|front|body|back)[ \t]*-->$",
+    re.IGNORECASE,
+)
+_SECTION_BREAK = re.compile(r"^<!--[ \t]*section-break[ \t]*-->$", re.IGNORECASE)
+_LEVEL_ONE = re.compile(r"^ {0,3}#[ \t]+\S")
+_CITATION = re.compile(r"(?<![\w@])@[\w:.#$%&+?<>~/-]+")
+_SUPPORTED_NUMBERING = frozenset({ROMAN_CHAPTER, ARABIC_DOTTED})
 _PANDOC_VERSION_LINE = re.compile(r"^pandoc(?:\.exe)?\s+(?P<version>\S+)", re.IGNORECASE)
 
 
@@ -81,7 +105,7 @@ class PipelineOptions:
     pandoc: str = PANDOC_EXECUTABLE
     runner: PandocRunner | None = None
     environment: Mapping[str, str] | None = None
-    roles: tuple[str, ...] = DEFAULT_ROLES
+    roles: tuple[str, ...] | None = None
     pandoc_version: str | None = None
     warnings: tuple[str, ...] = ()
     plantuml: str | Path | None = None
@@ -150,15 +174,17 @@ def build_pandoc_command(
     """Susun argv Pandoc dari opsi ``pandoc``, ``metadata``, dan ``citeproc``.
 
     ``--top-level-division=chapter`` membuat Pandoc menulis satu ``w:sectPr``
-    per H1 sehingga peran section dapat diterapkan per bab. Front matter
-    ``document.md`` sudah menjadi metadata Pandoc. Pipeline tidak menulis ulang
-    ``captions`` atau ``titles`` lewat ``--metadata`` agar blok dari naskah
-    tidak tertimpa nilai boolean, kecuali ``titles.bibliography`` yang dikirim
-    sebagai ``reference-section-title`` milik citeproc. ``--resource-path``
-    selalu menunjuk direktori sumber Markdown; pipeline dapat menambahkan
-    direktori dokumen asli lewat ``resource_paths`` agar gambar dan bibliografi
-    relatif tetap ditemukan. ``--citeproc`` ditambahkan hanya bila naskah
-    meminta sitasi.
+    per H1 sehingga peran section dapat diterapkan per bab. Rencana peran
+    dikirim sebagai metadata ``autooffice-roles`` agar filter dapat memetakan
+    setiap H1 ke section yang tepat. Front matter ``document.md`` sudah menjadi
+    metadata Pandoc. Pipeline tidak menulis ulang ``captions`` atau ``titles``
+    lewat ``--metadata`` agar blok dari naskah tidak tertimpa nilai boolean,
+    kecuali ``titles.bibliography`` yang dikirim sebagai
+    ``reference-section-title`` milik citeproc. ``--resource-path`` selalu
+    menunjuk direktori sumber Markdown; pipeline dapat menambahkan direktori
+    dokumen asli lewat ``resource_paths`` agar gambar dan bibliografi relatif
+    tetap ditemukan. ``--citeproc`` ditambahkan hanya bila naskah meminta
+    sitasi.
     """
     pandoc = str(options.get("pandoc", PANDOC_EXECUTABLE))
     metadata = options.get("metadata")
@@ -178,6 +204,13 @@ def build_pandoc_command(
     ]
     if metadata is not None:
         arguments.append(f"--metadata-file={metadata}")
+    roles = options.get("roles")
+    if roles is not None:
+        plan = cast("Sequence[str]", roles)
+        arguments.append(f"--metadata={ROLES_METADATA_KEY}={','.join(plan)}")
+    numbering = options.get("numbering_body")
+    if numbering is not None:
+        arguments.append(f"--metadata={NUMBERING_METADATA_KEY}={numbering}")
     reference_section_title = options.get("reference_section_title")
     if reference_section_title is not None:
         arguments.append(f"--metadata=reference-section-title={reference_section_title}")
@@ -197,6 +230,81 @@ def _citeproc_requested(front_matter: Mapping[str, object], source: Path) -> boo
     if any(front_matter.get(key) is not None for key in CITATION_KEYS):
         return True
     return (source.parent / DEFAULT_BIBLIOGRAPHY).is_file()
+
+
+def roles_from_markdown(markdown: str, *, generated_sections: int = 0) -> tuple[str, ...]:
+    """Susun peran section dari marker ``<!-- section: ... -->``.
+
+    Marker membuka rentang: section berikutnya mewarisi peran sampai marker
+    lain muncul. Setiap H1 dan setiap ``section-break`` di luar code fence
+    menambah satu section. Tanpa marker, semua section berperan ``body``.
+    ``generated_sections`` menampung H1 bibliografi yang dibuat citeproc
+    sesudah Markdown sumber dibaca.
+    """
+    roles: list[str] = []
+    current = DEFAULT_ROLES[0]
+    marked = False
+    for line in masked_lines(markdown):
+        content = line.strip()
+        marker = _ROLE_MARKER.fullmatch(content)
+        if marker is not None:
+            current = marker.group("role").casefold()
+            marked = True
+            continue
+        if _SECTION_BREAK.fullmatch(content) or _LEVEL_ONE.match(content):
+            roles.append(current)
+    if not roles:
+        roles.append(current if marked else DEFAULT_ROLES[0])
+    roles.extend(current for _ in range(max(0, generated_sections)))
+    return tuple(roles)
+
+
+def _has_citation(markdown: str) -> bool:
+    """True bila ada sitasi Pandoc di luar code fence dan code span."""
+    return any(_CITATION.search(line) for line in masked_lines(markdown))
+
+
+def _generated_sections(document: Document, config: DocumentConfig, source: Path) -> int:
+    """Perkirakan jumlah H1 bibliografi yang akan dibuat citeproc."""
+    if config.titles.bibliography is None:
+        return 0
+    if not _citeproc_requested(document.front_matter, source):
+        return 0
+    return 1 if _has_citation(document.body) else 0
+
+
+def _structure_numbering(structure_id: str) -> str:
+    """Baca ``numbering.body`` dari ``structure.yaml``; default bila tidak ada."""
+    path = (
+        Path(__file__).resolve().parents[2] / STRUCTURE_RELATIVE / structure_id / STRUCTURE_FILENAME
+    )
+    if not path.is_file():
+        return DEFAULT_NUMBERING_BODY
+    try:
+        data = YAML(typ="safe", pure=True).load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, YAMLError) as error:
+        raise PipelineError(
+            "PIPELINE-HEADING",
+            f"structure.yaml tidak dapat dibaca: {path}: {error}",
+        ) from error
+    numbering = data.get("numbering") if isinstance(data, Mapping) else None
+    value = numbering.get("body") if isinstance(numbering, Mapping) else None
+    if value not in _SUPPORTED_NUMBERING:
+        raise PipelineError(
+            "PIPELINE-HEADING",
+            f"numbering.body tidak dikenal pada struktur '{structure_id}': {value!r}",
+        )
+    return str(value)
+
+
+def _numbering_body(document: Document) -> str:
+    """Tentukan format penomoran body dari front matter ``structure``."""
+    structure = document.front_matter.get("structure")
+    if structure is None:
+        return DEFAULT_NUMBERING_BODY
+    if not isinstance(structure, str) or _STRUCTURE_ID.fullmatch(structure.strip()) is None:
+        raise ConfigError("CONFIG-TYPE", "'structure' harus ID struktur yang valid")
+    return _structure_numbering(structure.strip())
 
 
 def _format_id(document: Document) -> str:
@@ -383,6 +491,30 @@ def _discard_workspace(workspace: Path) -> None:
     shutil.rmtree(workspace, ignore_errors=True)
 
 
+def _section_roles(
+    document: Document,
+    config: DocumentConfig,
+    source: Path,
+    settings: PipelineOptions,
+) -> tuple[str, ...]:
+    """Pilih rencana peran eksplisit atau susun dari marker Markdown."""
+    if settings.roles is not None:
+        return settings.roles
+    generated = _generated_sections(document, config, source)
+    return roles_from_markdown(document.body, generated_sections=generated)
+
+
+def _apply_roles(package: PackagePort, roles: Sequence[str]) -> None:
+    """Terapkan peran section dan bungkus kegagalan jumlah sebagai pipeline error."""
+    try:
+        package.apply_sections(roles)
+    except SectionError as error:
+        raise PipelineError(
+            "PIPELINE-ROLES",
+            f"rencana {len(roles)} peran tidak sesuai dengan section DOCX: {error}",
+        ) from error
+
+
 def build_document(
     source: str | Path,
     output: str | Path,
@@ -409,6 +541,7 @@ def build_document(
         )
         glossary = _read_glossary(_resolve_glossary(source_path, config.glossary))
         metadata = _write_terms_metadata(glossary)
+        roles = _section_roles(document, config, source_path, settings)
         try:
             command = build_pandoc_command(
                 materialized,
@@ -416,6 +549,8 @@ def build_document(
                 reference,
                 pandoc=settings.pandoc,
                 metadata=metadata,
+                roles=roles,
+                numbering_body=_numbering_body(document),
                 resource_paths=(materialized.parent, source_path.parent),
                 citeproc=_citeproc_requested(document.front_matter, source_path),
                 reference_section_title=config.titles.bibliography,
@@ -428,7 +563,7 @@ def build_document(
             _discard_metadata(metadata)
         package_started = time.perf_counter()
         package.open(intermediate)
-        package.apply_sections(settings.roles)
+        _apply_roles(package, roles)
         package.verify()
         package.save(destination)
         package_ms = _elapsed_ms(package_started)
