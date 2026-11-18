@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Pemeriksa teks tampilan yang di-hardcode pada engine docx_next.
 
-Checker memindai string literal Python (termasuk docstring) pada
-``src/autooffice/docx_next`` memakai AST. Literal dianggap teks tampilan bila
-memuat kata label dokumen Indonesia yang dikenali (``Tabel``, ``Gambar``,
-``Lampiran``, ``Persamaan``, ``Pustaka``, ``Daftar``, ``DAFTAR``) atau
-rangkaian minimal dua kata huruf kapital, misalnya ``DAFTAR TABEL``.
+Checker memindai string literal Python pada tiga direktori engine:
+``src/autooffice/docx_next/filter``, ``engine``, dan ``package``. Literal
+dianggap teks tampilan bila memuat kata label dokumen Indonesia yang dikenali
+(``Tabel``, ``Gambar``, ``Lampiran``, ``Persamaan``, ``Pustaka``, ``Daftar``,
+``DAFTAR``) atau rangkaian minimal dua kata huruf kapital, misalnya
+``DAFTAR TABEL``.
 
-Literal XML/OpenXML, nama style atau identifier CamelCase, instruksi field,
-dan string format dikecualikan. Komentar tidak pernah diperiksa karena tidak
-masuk AST. Docstring ikut diperiksa. Pengecualian dapat diberikan lewat
-allowlist eksplisit ``(path, literal, alasan)`` di :data:`ALLOWLIST` atau
-komentar ``# display-ok`` pada baris literal/docstring.
+Docstring selalu dilewati karena menjelaskan perilaku, bukan menulis tampilan.
+Literal yang menjadi argumen ``re.compile``, ``re.match``, atau
+``re.fullmatch`` juga dilewati karena pola regex bukan teks tampilan. Literal
+XML/OpenXML, nama style atau identifier CamelCase, instruksi field, dan string
+format dikecualikan. Komentar tidak pernah diperiksa karena tidak masuk AST.
+Pengecualian lain dapat diberikan lewat allowlist eksplisit
+``(path, literal, alasan)`` di :data:`ALLOWLIST` atau komentar ``# display-ok``
+pada baris literal.
 
 Pemakaian:
     python tools/quality/check_no_display_literals.py
@@ -34,6 +38,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 TARGET_RELATIVE = Path("src") / "autooffice" / "docx_next"
+SCAN_DIRECTORIES: tuple[str, ...] = ("filter", "engine", "package")
+PATTERN_FUNCTIONS: frozenset[str] = frozenset({"compile", "fullmatch", "match"})
+PATTERN_MODULE = "re"
+DOCSTRING_PARENTS = (
+    ast.Module,
+    ast.ClassDef,
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+)
 
 DISPLAY_WORDS: tuple[str, ...] = (
     "Tabel",
@@ -131,7 +144,13 @@ def _collect_files(root: Path) -> tuple[list[Path], Path, Path]:
     target = _target_directory(root)
     if not target.is_dir():
         raise FileNotFoundError(str(root))
-    files = sorted(target.rglob("*.py"), key=lambda item: item.as_posix())
+    if target.name in SCAN_DIRECTORIES:
+        files = sorted(target.rglob("*.py"), key=lambda item: item.as_posix())
+        return files, root, target
+    files = sorted(
+        (path for name in SCAN_DIRECTORIES for path in (target / name).rglob("*.py")),
+        key=lambda item: item.as_posix(),
+    )
     return files, root, target
 
 
@@ -195,6 +214,38 @@ def _joined_string_parts(tree: ast.AST) -> frozenset[int]:
     return frozenset(result)
 
 
+def _docstring_ids(tree: ast.AST) -> frozenset[int]:
+    """Id node Constant yang menjadi docstring modul, kelas, atau fungsi."""
+    result: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, DOCSTRING_PARENTS) or not node.body:
+            continue
+        first = node.body[0]
+        if not isinstance(first, ast.Expr):
+            continue
+        value = first.value
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            result.add(id(value))
+    return frozenset(result)
+
+
+def _regex_argument_ids(tree: ast.AST) -> frozenset[int]:
+    """Id node argumen literal milik ``re.compile``, ``re.match``, ``re.fullmatch``."""
+    result: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        target = node.func
+        if not isinstance(target, ast.Attribute):
+            continue
+        if target.attr not in PATTERN_FUNCTIONS:
+            continue
+        if not isinstance(target.value, ast.Name) or target.value.id != PATTERN_MODULE:
+            continue
+        result.update(id(argument) for argument in node.args)
+    return frozenset(result)
+
+
 def _is_ignored_literal(value: str) -> bool:
     """True untuk literal yang bukan teks tampilan menurut aturan checker."""
     if "<" in value:
@@ -231,12 +282,12 @@ def _scan_source(
     """Periksa satu sumber Python dan kembalikan pelanggaran literal."""
     tree = ast.parse(source, filename=display)
     allowed_lines = _allowed_lines(source)
-    joined_parts = _joined_string_parts(tree)
+    ignored = _joined_string_parts(tree) | _docstring_ids(tree) | _regex_argument_ids(tree)
     violations: list[Violation] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
             continue
-        if id(node) in joined_parts:
+        if id(node) in ignored:
             continue
         line = node.lineno
         end_line = node.end_lineno or line

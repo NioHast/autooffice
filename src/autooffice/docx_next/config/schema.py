@@ -29,12 +29,8 @@ __all__ = [
 CONFIG_KEYS = frozenset(
     {
         "glossary",
-        "heading_numbering",
-        "pagination",
-        "tables",
         "captions",
         "titles",
-        "lists",
         "toc",
     }
 )
@@ -56,6 +52,7 @@ METADATA_KEYS = frozenset(
         "structure",
         "format",
         "bibliography",
+        "csl",
         "report_name",
         "preface",
         "abstract_id",
@@ -67,9 +64,6 @@ METADATA_KEYS = frozenset(
 
 ALLOWED_FRONT_MATTER_KEYS = CONFIG_KEYS | METADATA_KEYS
 
-HEADING_NUMBERING_VALUES = frozenset({"thesis", "arabic", "none"})
-PAGINATION_VALUES = frozenset({"thesis", "footer", "none"})
-TABLE_STYLE_VALUES = frozenset({"scientific", "grid"})
 CAPTION_KEYS = frozenset({"enabled", "table", "figure", "separator"})
 CAPTION_KIND_KEYS = frozenset({"label"})
 TITLE_KEYS = frozenset({"toc", "tables", "figures", "equations", "appendices"})
@@ -101,12 +95,8 @@ class DocumentConfig:
     """Nilai perilaku dokumen yang sudah divalidasi dan dinormalisasi."""
 
     glossary: str | None = None
-    heading_numbering: str = "thesis"
-    pagination: str = "thesis"
-    tables: str = "scientific"
     captions: CaptionConfig = field(default_factory=CaptionConfig)
     titles: TitleConfig = field(default_factory=TitleConfig)
-    lists: Mapping[str, bool] = field(default_factory=dict)
     toc: bool = True
 
 
@@ -126,14 +116,6 @@ def _raw_text(value: object, key: str) -> str:
     """Validasi teks tanpa memangkas spasi, untuk separator."""
     if not isinstance(value, str):
         raise _type_error(key, "teks")
-    return value
-
-
-def _choice(value: object, key: str, allowed: frozenset[str]) -> str:
-    """Validasi nilai enum dan kembalikan nilainya."""
-    if not isinstance(value, str) or value not in allowed:
-        choices = ", ".join(sorted(allowed))
-        raise _type_error(key, f"salah satu dari: {choices}")
     return value
 
 
@@ -253,22 +235,6 @@ def _glossary(value: object) -> str | None:
     return _text(value, "glossary")
 
 
-def _lists(value: object) -> Mapping[str, bool]:
-    """Normalisasi daftar menjadi mapping nama ke boolean."""
-    if isinstance(value, Mapping):
-        result: dict[str, bool] = {}
-        for item_key, item_value in value.items():
-            if not isinstance(item_key, str):
-                raise _type_error("lists", "mapping dengan kunci teks")
-            result[item_key] = _boolean(item_value, f"lists.{item_key}")
-        return result
-    if isinstance(value, list | tuple):
-        if not all(isinstance(item, str) for item in value):
-            raise _type_error("lists", "daftar nama teks")
-        return {item: True for item in value}
-    raise _type_error("lists", "mapping boolean atau daftar nama")
-
-
 def validate_front_matter(front_matter: Mapping[str, object]) -> DocumentConfig:
     """Validasi front matter dan kembalikan konfigurasi yang dinormalisasi."""
     unknown = sorted(str(key) for key in front_matter if str(key) not in ALLOWED_FRONT_MATTER_KEYS)
@@ -278,19 +244,10 @@ def validate_front_matter(front_matter: Mapping[str, object]) -> DocumentConfig:
             f"kunci front matter tidak dikenal: {unknown[0]}",
         )
     data: dict[str, Any] = {str(key): value for key, value in front_matter.items()}
-    lists_value = data.get("lists", {})
     titles = _titles(data.get("titles"))
     captions = _captions(data.get("captions"))
     toc = _boolean(data.get("toc", True), "toc")
-    lists = _lists(lists_value)
     glossary = _glossary(data.get("glossary"))
-    heading_numbering = _choice(
-        data.get("heading_numbering", "thesis"),
-        "heading_numbering",
-        HEADING_NUMBERING_VALUES,
-    )
-    pagination = _choice(data.get("pagination", "thesis"), "pagination", PAGINATION_VALUES)
-    tables = _choice(data.get("tables", "scientific"), "tables", TABLE_STYLE_VALUES)
     _require_caption_labels(captions)
     if toc and titles.toc is None:
         raise ConfigError(
@@ -299,12 +256,8 @@ def validate_front_matter(front_matter: Mapping[str, object]) -> DocumentConfig:
         )
     return DocumentConfig(
         glossary=glossary,
-        heading_numbering=heading_numbering,
-        pagination=pagination,
-        tables=tables,
         captions=captions,
         titles=titles,
-        lists=lists,
         toc=toc,
     )
 

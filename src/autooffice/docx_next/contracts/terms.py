@@ -10,7 +10,7 @@ whole word, dan istilah terpanjang menang atas istilah yang lebih pendek.
 import copy
 from typing import Any
 
-from autooffice.docx_next.contracts import Case, Contract, Invariant
+from autooffice.docx_next.contracts import Case, ConfigKey, Contract, Invariant
 from autooffice.docx_next.errors import FilterError
 from autooffice.docx_next.filter import terms
 
@@ -112,6 +112,12 @@ def _term_outside_glossary_is_untouched() -> object:
     return _foreign_spans(result) == [] and result == document
 
 
+def _missing_glossary_is_allowed() -> bool:
+    """Tanpa metadata glosarium, dokumen dikembalikan tanpa span istilah."""
+    document = _document(_paragraph("Machine learning."))
+    return terms.apply(copy.deepcopy(document), {}) == document
+
+
 def _code_span_term_is_untouched() -> object:
     """Istilah di dalam code span dan code block tidak diubah."""
     document = _document(
@@ -193,8 +199,18 @@ CONTRACT = Contract(
     ),
     error_codes=("TERMS-GLOSSARY", "TERMS-DUPLICATE"),
     budget_ms=100,
+    config=(
+        ConfigKey(
+            "glossary",
+            "document.md",
+            "opsional; tanpa glossary tidak ada span istilah",
+            "missing_glossary_is_allowed",
+        ),
+    ),
+    literals=(),
     cases=(
         Case("glossary_term_becomes_foreign_span", _glossary_term_becomes_foreign_span, True),
+        Case("missing_glossary_is_allowed", _missing_glossary_is_allowed, True),
         Case("term_outside_glossary_is_untouched", _term_outside_glossary_is_untouched, True),
         Case("code_span_term_is_untouched", _code_span_term_is_untouched, True),
         Case("math_term_is_untouched", _math_term_is_untouched, True),

@@ -8,7 +8,7 @@ lengkap ditolak.
 
 from typing import Any
 
-from autooffice.docx_next.contracts import Case, Contract, Invariant
+from autooffice.docx_next.contracts import Case, ConfigKey, Contract, Invariant
 from autooffice.docx_next.errors import FilterError
 from autooffice.docx_next.filter import toc
 
@@ -172,6 +172,12 @@ def _disabled_case() -> object:
     return (result, len(_toc_fields(result)), _marker_count(result))
 
 
+def _default_case() -> object:
+    """Tanpa metadata ``toc``, daftar isi tetap aktif."""
+    result = _apply([_marker()])
+    return (len(_toc_fields(result)), _marker_count(result))
+
+
 def _malformed_case() -> object:
     """Field TOC lama yang tidak lengkap ditolak."""
     malformed = {
@@ -215,6 +221,21 @@ CONTRACT = Contract(
     ),
     error_codes=("TOC-TITLE", "TOC-FIELD"),
     budget_ms=50,
+    config=(
+        ConfigKey(
+            "toc",
+            "document.md",
+            "opsional; default true",
+            "toc_defaults_to_enabled",
+        ),
+        ConfigKey(
+            "titles.toc",
+            "document.md",
+            "toc tidak false",
+            "missing_toc_title_is_rejected",
+        ),
+    ),
+    literals=(),
     cases=(
         Case(
             "toc_marker_replaced_by_single_field",
@@ -238,6 +259,7 @@ CONTRACT = Contract(
             _disabled_case,
             ([_paragraph("Awal"), _paragraph("Akhir")], 0, 0),
         ),
+        Case("toc_defaults_to_enabled", _default_case, (1, 0)),
         Case("missing_toc_title_is_rejected", _missing_title_case, FilterError, "TOC-TITLE"),
         Case("malformed_toc_field_is_rejected", _malformed_case, FilterError, "TOC-FIELD"),
     ),

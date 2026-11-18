@@ -142,6 +142,8 @@ CONTRACT = Contract(
     ),
     error_codes=("EQUATION-CHAPTER", "EQUATION-TAB", "EQUATION-NODE"),
     budget_ms=50,
+    config=(),
+    literals=(),
     cases=(
         Case("equation_number_uses_chapter_ordinal", _chapter_ordinal, ("(1.1)",)),
         Case("equation_number_resets_per_chapter", _resets_per_chapter, ("(1.1)", "(2.1)")),

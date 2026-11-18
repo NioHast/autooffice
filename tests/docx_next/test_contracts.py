@@ -5,7 +5,7 @@ import pkgutil
 from pathlib import Path
 
 from autooffice.docx_next import contracts as contracts_package
-from autooffice.docx_next.contracts import Case, Contract, Invariant, run_cases
+from autooffice.docx_next.contracts import Case, ConfigKey, Contract, Invariant, run_cases
 from tools.quality import check_contracts, gate
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -178,3 +178,101 @@ def test_gate_contracts_step_is_blocking() -> None:
         "tools/quality/check_contracts.py",
     )
     assert steps["contracts"].blocking is True
+
+
+def test_gate_wires_schema_and_display_checkers_after_contracts() -> None:
+    steps = {step.name: step for step in gate.build_steps()}
+    names = gate.step_names()
+
+    assert names.index("schema-symmetry") == names.index("contracts") + 1
+    assert names.index("display-literals") == names.index("schema-symmetry") + 1
+    assert names.index("display-literals") < names.index("lane-contracts")
+    assert steps["schema-symmetry"].command == (
+        "uv",
+        "run",
+        "python",
+        "tools/quality/check_schema_symmetry.py",
+    )
+    assert steps["display-literals"].command == (
+        "uv",
+        "run",
+        "python",
+        "tools/quality/check_no_display_literals.py",
+    )
+    assert steps["schema-symmetry"].blocking is True
+    assert steps["display-literals"].blocking is True
+
+
+def _config_contract(config: tuple[ConfigKey, ...]) -> Contract:
+    """Kontrak sintetis dengan kasus bernama tetap untuk uji ConfigKey."""
+    return Contract(
+        lane="synthetic",
+        scope=("src/autooffice/__init__.py",),
+        implemented=True,
+        invariants=(Invariant("synthetic", lambda: None),),
+        error_codes=("SYNTHETIC",),
+        budget_ms=100,
+        cases=(Case("missing_key_is_rejected", lambda: None, None),),
+        config=config,
+    )
+
+
+def test_config_key_path_is_checked_against_schema() -> None:
+    contract = _config_contract(
+        (ConfigKey("lists", "document.md", "selalu", "missing_key_is_rejected"),)
+    )
+
+    problems = check_contracts._validate_config(contract, "synthetic.py")
+
+    assert any("ConfigKey.path tidak ada di schema: lists" in item.message for item in problems)
+
+
+def test_config_key_known_path_passes() -> None:
+    contract = _config_contract(
+        (ConfigKey("titles.toc", "document.md", "toc aktif", "missing_key_is_rejected"),)
+    )
+
+    assert check_contracts._validate_config(contract, "synthetic.py") == []
+
+
+def test_config_key_negative_case_must_exist() -> None:
+    contract = _config_contract(
+        (ConfigKey("titles.toc", "document.md", "toc aktif", "case_tidak_ada"),)
+    )
+
+    problems = check_contracts._validate_config(contract, "synthetic.py")
+
+    assert any("negative_case tidak ada di cases" in item.message for item in problems)
+
+
+def test_literal_without_reason_is_rejected() -> None:
+    contract = Contract(
+        lane="synthetic",
+        scope=("src/autooffice/__init__.py",),
+        implemented=True,
+        invariants=(Invariant("synthetic", lambda: None),),
+        error_codes=("SYNTHETIC",),
+        budget_ms=100,
+        cases=(Case("case_1", lambda: None, None),),
+        literals=("DAFTAR TABEL",),
+    )
+
+    problems = check_contracts._validate_literals(contract, "synthetic.py")
+
+    assert any("literal tanpa alasan" in item.message for item in problems)
+
+
+def test_literal_with_reason_passes() -> None:
+    contract = Contract(
+        lane="synthetic",
+        scope=("src/autooffice/__init__.py",),
+        implemented=True,
+        invariants=(Invariant("synthetic", lambda: None),),
+        error_codes=("SYNTHETIC",),
+        budget_ms=100,
+        cases=(Case("case_1", lambda: None, None),),
+        literals=("DAFTAR TABEL",),
+        literal_reasons={"DAFTAR TABEL": "judul fixture kontrak"},
+    )
+
+    assert check_contracts._validate_literals(contract, "synthetic.py") == []

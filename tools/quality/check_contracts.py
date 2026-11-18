@@ -6,6 +6,11 @@ Checker memuat setiap modul di ``src/autooffice/docx_next/contracts`` kecuali
 jalur kerja, cakupan berkas, invarian, kode error, budget, jumlah kasus, dan
 kesesuaian jumlah kasus dengan dokumen kontraknya.
 
+Setiap ``ConfigKey`` juga diperiksa terhadap schema nyata ``DocumentConfig``:
+path bertitik wajib dikenal validator front matter, dan ``negative_case`` wajib
+menamai ``Case`` pada kontrak yang sama. ``literals`` hanya boleh diisi bila
+setiap literal punya alasan eksplisit di ``literal_reasons``.
+
 Pemakaian:
     python tools/quality/check_contracts.py [akar-repo]
 
@@ -18,17 +23,24 @@ import argparse
 import importlib.util
 import re
 import sys
+from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from autooffice.docx_next.contracts import Case, Contract, Invariant
+from autooffice.docx_next.contracts import Case, ConfigKey, Contract, Invariant
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS_DIR = Path("src/autooffice/docx_next/contracts")
 DOCS_DIR = Path("docs/dev/lanes")
 MODULE_INIT = "__init__.py"
 MIN_CASES = 6
+CONFIG_PROBE = ("probe",)
+BASE_FRONT_MATTER: dict[str, object] = {
+    "titles": {"toc": "DAFTAR ISI"},
+    "captions": {"enabled": False},
+}
 
 HEADING_PATTERN = re.compile(r"^(?P<marks>#{1,6})[ \t]+(?P<title>.+?)[ \t]*$")
 FENCE_PATTERN = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
@@ -57,6 +69,8 @@ class Result:
 
     contract_count: int = 0
     case_count: int = 0
+    config_count: int = 0
+    literal_count: int = 0
     problems: tuple[Problem, ...] = ()
 
 
@@ -295,6 +309,117 @@ def _validate_cases(contract: Contract, display: str) -> list[Problem]:
     return problems
 
 
+def _document_config_fields() -> frozenset[str]:
+    """Field publik ``DocumentConfig`` yang boleh menjadi segmen path pertama."""
+    from dataclasses import fields
+
+    from autooffice.docx_next.config.schema import DocumentConfig
+
+    return frozenset(item.name for item in fields(DocumentConfig))
+
+
+def _assign_path(front_matter: dict[str, object], parts: tuple[str, ...], value: object) -> None:
+    """Tulis nilai pada path bertitik ke mapping front matter sintetis."""
+    current = front_matter
+    for part in parts[:-1]:
+        nested = current.get(part)
+        if not isinstance(nested, dict):
+            nested = {}
+            current[part] = nested
+        current = nested
+    current[parts[-1]] = value
+
+
+def _config_path_known(path: str) -> bool:
+    """True bila validator schema mengenali ``path`` sebagai kunci front matter.
+
+    Nilai probe sengaja bertipe salah: kunci yang dikenal akan ditolak dengan
+    ``CONFIG-TYPE``, sedangkan kunci yang sudah dihapus ditolak dengan
+    ``CONFIG-UNKNOWN-KEY``. Dengan begitu checker membaca perilaku
+    ``DocumentConfig`` yang sebenarnya, bukan daftar salinan manual.
+    """
+    from autooffice.docx_next.config.schema import validate_front_matter
+    from autooffice.docx_next.errors import ConfigError
+
+    parts = tuple(path.split("."))
+    if not path or any(not part.strip() for part in parts):
+        return False
+    if parts[0] not in _document_config_fields():
+        return False
+    front_matter = deepcopy(BASE_FRONT_MATTER)
+    _assign_path(front_matter, parts, CONFIG_PROBE)
+    try:
+        validate_front_matter(front_matter)
+    except ConfigError as error:
+        return error.code != "CONFIG-UNKNOWN-KEY"
+    return False
+
+
+def _case_names(contract: Contract) -> frozenset[str]:
+    """Nama kasus valid pada satu kontrak."""
+    if not isinstance(contract.cases, tuple):
+        return frozenset()
+    return frozenset(
+        case.name
+        for case in contract.cases
+        if isinstance(case, Case) and isinstance(case.name, str)
+    )
+
+
+def _validate_config(contract: Contract, display: str) -> list[Problem]:
+    """Periksa path schema dan kasus negatif setiap ``ConfigKey``."""
+    if not isinstance(contract.config, tuple):
+        return [Problem(display, "config wajib tuple ConfigKey")]
+    problems: list[Problem] = []
+    cases = _case_names(contract)
+    seen: set[str] = set()
+    for entry in contract.config:
+        if not isinstance(entry, ConfigKey):
+            problems.append(Problem(display, f"config bukan ConfigKey: {entry!r}"))
+            continue
+        for label, value in (
+            ("path", entry.path),
+            ("owner", entry.owner),
+            ("required_when", entry.required_when),
+            ("negative_case", entry.negative_case),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                problems.append(Problem(display, f"ConfigKey.{label} wajib teks tidak kosong"))
+        if not isinstance(entry.path, str) or not entry.path.strip():
+            continue
+        if entry.path in seen:
+            problems.append(Problem(display, f"ConfigKey.path ganda: {entry.path}"))
+            continue
+        seen.add(entry.path)
+        if not _config_path_known(entry.path):
+            problems.append(Problem(display, f"ConfigKey.path tidak ada di schema: {entry.path}"))
+        if entry.negative_case not in cases:
+            problems.append(
+                Problem(
+                    display,
+                    f"ConfigKey.negative_case tidak ada di cases: {entry.negative_case}",
+                )
+            )
+    return problems
+
+
+def _validate_literals(contract: Contract, display: str) -> list[Problem]:
+    """Periksa bahwa literal tampilan yang diizinkan punya alasan eksplisit."""
+    if not isinstance(contract.literals, tuple):
+        return [Problem(display, "literals wajib tuple teks")]
+    if not isinstance(contract.literal_reasons, Mapping):
+        return [Problem(display, "literal_reasons wajib mapping teks ke alasan")]
+    problems: list[Problem] = []
+    for literal in contract.literals:
+        if not isinstance(literal, str) or not literal.strip():
+            problems.append(Problem(display, f"literal tidak valid: {literal!r}"))
+            continue
+        reason = contract.literal_reasons.get(literal)
+        if not isinstance(reason, str) or not reason.strip():
+            problems.append(Problem(display, f"literal tanpa alasan: {literal!r}"))
+    return problems
+
+
 def _validate_document(contract: Contract, display: str, root: Path) -> list[Problem]:
     """Periksa dokumen kontrak: nama jalur dan jumlah kasus yang sama."""
     lane = contract.lane
@@ -344,6 +469,8 @@ def _validate_contract(
     problems.extend(_validate_invariants(contract, display))
     problems.extend(_validate_error_codes(contract, display))
     problems.extend(_validate_cases(contract, display))
+    problems.extend(_validate_config(contract, display))
+    problems.extend(_validate_literals(contract, display))
     if contract.budget_ms is not None and (
         not isinstance(contract.budget_ms, int) or contract.budget_ms <= 0
     ):
@@ -387,6 +514,14 @@ def check(root: Path = REPO_ROOT) -> Result:
     return Result(
         contract_count=len(contracts),
         case_count=sum(len(contract.cases) for contract in contracts),
+        config_count=sum(
+            len(contract.config) if isinstance(contract.config, tuple) else 0
+            for contract in contracts
+        ),
+        literal_count=sum(
+            len(contract.literals) if isinstance(contract.literals, tuple) else 0
+            for contract in contracts
+        ),
         problems=tuple(problems),
     )
 
@@ -418,6 +553,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(f"Kontrak diperiksa: {result.contract_count}")
     print(f"Kasus diperiksa: {result.case_count}")
+    print(f"ConfigKey diperiksa: {result.config_count}")
+    print(f"Literal tampilan: {result.literal_count}")
     print(f"Pelanggaran: {len(result.problems)}")
     for problem in sorted(result.problems, key=lambda item: (item.file, item.message)):
         print(f"- {problem}")

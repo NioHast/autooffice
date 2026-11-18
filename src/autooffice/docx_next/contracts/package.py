@@ -1,11 +1,16 @@
 """Kontrak package pass DOCX: buka, simpan, sectPr, footer, field, dan footnote.
 
 Kasus di modul ini menjalankan operasi nyata pada ``reference.docx`` milik
-format ``undip-msi``. Setiap kasus mengembalikan ``True`` bila invariant
-terpenuhi atau melempar exception domain dengan kode yang tercantum pada
-``error_codes``.
+format ``undip-msi`` yang dipaketkan di ``docx_next/data/formats``. Setiap
+kasus mengembalikan ``True`` bila invariant terpenuhi atau melempar exception
+domain dengan kode yang tercantum pada ``error_codes``.
+
+Hash referensi dibaca dari berkas nyata, sehingga path atau isi
+``reference.docx`` yang bergeser menggagalkan kasus
+``reference_package_is_pinned`` sebelum kasus package lain berjalan.
 """
 
+import hashlib
 import tempfile
 from pathlib import Path
 
@@ -30,14 +35,21 @@ from autooffice.docx_next.package.docx import W
 
 REFERENCE = (
     Path(__file__).resolve().parents[4]
-    / "src/autooffice/docx/data/formats/undip-msi/reference.docx"
+    / "src/autooffice/docx_next/data/formats/undip-msi/reference.docx"
 )
+REFERENCE_SHA256 = "24b3df3f5bcec53bea6e8b1be57725c62fdf45d475f9e4dde24b579ce35a44fe"
 
 
 def _reference() -> DocumentPackage:
     """Buka DOCX reference read-only sebagai bahan kasus kontrak."""
 
     return DocumentPackage.load(REFERENCE)
+
+
+def _reference_pinned() -> bool:
+    """Hash ``reference.docx`` yang dipaketkan sama dengan hash kontrak."""
+
+    return hashlib.sha256(REFERENCE.read_bytes()).hexdigest() == REFERENCE_SHA256
 
 
 def _roundtrip_stable() -> bool:
@@ -202,7 +214,10 @@ CONTRACT = Contract(
         "PACKAGE-VERIFY",
     ),
     budget_ms=200,
+    config=(),
+    literals=(),
     cases=(
+        Case("reference_package_is_pinned", _reference_pinned, True),
         Case("untouched_package_roundtrip", _roundtrip_stable, True),
         Case("atomic_save_preserves_original_on_failure", _atomic_write, True),
         Case("sectpr_per_role", _sectpr_per_role, True),

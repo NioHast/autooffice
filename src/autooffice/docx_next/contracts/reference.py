@@ -464,6 +464,8 @@ CONTRACT = Contract(
     ),
     error_codes=("REF-INPUT", "REF-BUILD", "REF-DRIFT", "REF-VERIFY"),
     budget_ms=500,
+    config=(),
+    literals=(),
     cases=(
         Case("rebuild_is_identical", _rebuild_is_identical, True),
         Case("style_contract_matches", _style_contract_matches, True),

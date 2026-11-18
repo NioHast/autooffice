@@ -43,7 +43,12 @@ _INLINE_SECOND = frozenset({"Cite", "Image", "Link", "Quoted", "Span"})
 
 @dataclass(frozen=True)
 class ListSpec:
-    """Satu kategori daftar dengan marker dan identifier TC."""
+    r"""Satu kategori daftar dengan marker dan identifier TC.
+
+    ``identifier`` adalah nama kategori internal field ``TC``/``TOC \f``.
+    Nilainya sengaja bahasa Inggris karena tidak pernah tampil di dokumen dan
+    bukan teks tampilan yang boleh di-hardcode.
+    """
 
     key: str
     marker: str
@@ -52,10 +57,10 @@ class ListSpec:
 
 
 CATEGORIES: tuple[ListSpec, ...] = (
-    ListSpec("tables", "daftar-tabel", "Tabel", ("Table",)),
-    ListSpec("figures", "daftar-gambar", "Gambar", ("Figure",)),
-    ListSpec("equations", "daftar-persamaan", "Persamaan", ("Para", "Plain")),
-    ListSpec("appendices", "daftar-lampiran", "Lampiran", ("Header",)),
+    ListSpec("tables", "daftar-tabel", "Table", ("Table",)),
+    ListSpec("figures", "daftar-gambar", "Figure", ("Figure",)),
+    ListSpec("equations", "daftar-persamaan", "Equation", ("Para", "Plain")),
+    ListSpec("appendices", "daftar-lampiran", "Appendix", ("Header",)),
 )
 
 _SPEC_BY_MARKER = {spec.marker: spec for spec in CATEGORIES}

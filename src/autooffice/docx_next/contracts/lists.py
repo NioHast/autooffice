@@ -8,7 +8,7 @@ filter caption, sehingga tidak ada field ``SEQ`` yang dapat ditemukan oleh
 
 from typing import Any
 
-from autooffice.docx_next.contracts import Case, Contract, Invariant
+from autooffice.docx_next.contracts import Case, ConfigKey, Contract, Invariant
 from autooffice.docx_next.errors import FilterError
 from autooffice.docx_next.filter import lists
 
@@ -230,6 +230,36 @@ CONTRACT = Contract(
     ),
     error_codes=("LIST-CATEGORY", "LIST-TITLE"),
     budget_ms=100,
+    config=(
+        ConfigKey(
+            "titles.tables",
+            "document.md",
+            "marker daftar-tabel hadir",
+            "missing_list_title_is_rejected",
+        ),
+        ConfigKey(
+            "titles.figures",
+            "document.md",
+            "marker daftar-gambar hadir",
+            "missing_list_title_is_rejected",
+        ),
+        ConfigKey(
+            "titles.equations",
+            "document.md",
+            "marker daftar-persamaan hadir",
+            "missing_list_title_is_rejected",
+        ),
+        ConfigKey(
+            "titles.appendices",
+            "document.md",
+            "marker daftar-lampiran hadir",
+            "missing_list_title_is_rejected",
+        ),
+    ),
+    literals=(r"^Lampiran\s+\d+\b",),
+    literal_reasons={
+        r"^Lampiran\s+\d+\b": "pola regex penanda heading lampiran; bukan teks tampilan",
+    },
     cases=(
         Case("tables_list_comes_before_figures", _tables_before_figures, True),
         Case("figures_list_comes_before_equations", _figures_before_equations, True),

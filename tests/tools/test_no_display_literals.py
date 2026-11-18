@@ -18,7 +18,7 @@ def _write(root: Path, relative: str, text: str) -> Path:
 
 
 def _check(
-    root: Path, source: str, relative: str = f"{TARGET}/sample.py"
+    root: Path, source: str, relative: str = f"{TARGET}/filter/sample.py"
 ) -> check_no_display_literals.Result:
     _write(root, relative, source)
     return check_no_display_literals.check(root)
@@ -31,7 +31,7 @@ def test_table_of_contents_literal_fails(
 
     assert [(item.line, item.literal) for item in result.violations] == [(1, "DAFTAR ISI")]
     assert check_no_display_literals.main([str(tmp_path)]) == 1
-    assert f"{TARGET}/sample.py:1: DAFTAR ISI" in capsys.readouterr().out
+    assert f"{TARGET}/filter/sample.py:1: DAFTAR ISI" in capsys.readouterr().out
 
 
 def test_table_literal_fails(tmp_path: Path) -> None:
@@ -91,28 +91,48 @@ def test_comments_are_not_checked(tmp_path: Path) -> None:
     assert result.violations == ()
 
 
-def test_docstring_is_checked(tmp_path: Path) -> None:
+def test_docstring_is_skipped(tmp_path: Path) -> None:
     result = _check(
         tmp_path,
         'def build():\n    """Judul DAFTAR ISI."""\n    return None\n',
     )
 
-    assert [(item.line, item.literal) for item in result.violations] == [(2, "Judul DAFTAR ISI.")]
+    assert result.violations == ()
 
 
-def test_display_ok_marker_exempts_docstring(tmp_path: Path) -> None:
+def test_docstring_with_display_marker_is_skipped(tmp_path: Path) -> None:
     result = _check(
         tmp_path,
-        'def build():\n    """Judul DAFTAR ISI."""  # display-ok\n    return None\n',
+        '"""Modul DAFTAR TABEL."""\n\nTEXT = "body"\n',
     )
 
     assert result.violations == ()
 
 
+@pytest.mark.parametrize(
+    "source",
+    [
+        'PATTERN = re.compile(r"^Lampiran \\d+\\b")\n',
+        'PATTERN = re.match(r"DAFTAR TABEL", text)\n',
+        'PATTERN = re.fullmatch("Judul Tabel", text)\n',
+    ],
+)
+def test_regex_arguments_are_skipped(tmp_path: Path, source: str) -> None:
+    result = _check(tmp_path, source)
+
+    assert result.violations == ()
+
+
+def test_display_literal_outside_regex_still_fails(tmp_path: Path) -> None:
+    result = _check(tmp_path, 'TEXT = "DAFTAR TABEL"\n')
+
+    assert [item.literal for item in result.violations] == ["DAFTAR TABEL"]
+
+
 def test_allowlist_exempts_matching_path_and_literal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    relative = f"{TARGET}/sample.py"
+    relative = f"{TARGET}/filter/sample.py"
     _write(tmp_path, relative, 'TITLE = "DAFTAR ISI"\n')
     monkeypatch.setattr(
         check_no_display_literals,
@@ -128,7 +148,7 @@ def test_allowlist_exempts_matching_path_and_literal(
 def test_allowlist_is_scoped_to_exact_literal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    relative = f"{TARGET}/sample.py"
+    relative = f"{TARGET}/filter/sample.py"
     _write(tmp_path, relative, 'TITLE = "DAFTAR ISI"\n')
     monkeypatch.setattr(
         check_no_display_literals,
@@ -157,9 +177,10 @@ def test_clean_file_passes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert capsys.readouterr().out == ""
 
 
-def test_only_docx_next_is_scanned(tmp_path: Path) -> None:
+def test_only_engine_directories_are_scanned(tmp_path: Path) -> None:
     _write(tmp_path, "src/autooffice/docx/legacy.py", 'LABEL = "Tabel"\n')
-    _write(tmp_path, f"{TARGET}/sample.py", "VALUE = 1\n")
+    _write(tmp_path, f"{TARGET}/config/sample.py", 'LABEL = "Tabel"\n')
+    _write(tmp_path, f"{TARGET}/filter/sample.py", "VALUE = 1\n")
 
     result = check_no_display_literals.check(tmp_path)
 
@@ -170,18 +191,26 @@ def test_only_docx_next_is_scanned(tmp_path: Path) -> None:
 def test_default_target_uses_current_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _write(tmp_path, f"{TARGET}/deep/sample.py", 'LABEL = "Tabel"\n')
+    _write(tmp_path, f"{TARGET}/filter/deep/sample.py", 'LABEL = "Tabel"\n')
     monkeypatch.chdir(tmp_path)
 
     result = check_no_display_literals.check()
 
-    assert [item.file for item in result.violations] == [f"{TARGET}/deep/sample.py"]
+    assert [item.file for item in result.violations] == [f"{TARGET}/filter/deep/sample.py"]
+
+
+def test_engine_subdirectory_can_be_scanned_directly(tmp_path: Path) -> None:
+    _write(tmp_path, f"{TARGET}/package/sample.py", 'LABEL = "Tabel"\n')
+
+    result = check_no_display_literals.check(tmp_path / TARGET / "package")
+
+    assert [item.literal for item in result.violations] == ["Tabel"]
 
 
 def test_json_output_is_machine_readable(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    relative = f"{TARGET}/sample.py"
+    relative = f"{TARGET}/filter/sample.py"
     _write(tmp_path, relative, 'TITLE = "DAFTAR ISI"\n')
 
     code = check_no_display_literals.main(["--json", str(tmp_path)])

@@ -78,7 +78,13 @@ def test_wrong_front_matter_type_is_rejected() -> None:
     with pytest.raises(ConfigError, match="CONFIG-TYPE"):
         validate_front_matter({"toc": "yes"})
     with pytest.raises(ConfigError, match="CONFIG-TYPE"):
-        validate_front_matter({"lists": {"tables": "yes"}})
+        validate_front_matter({"glossary": 1})
+
+
+def test_removed_keys_are_unknown() -> None:
+    for removed in ("heading_numbering", "pagination", "tables", "lists"):
+        with pytest.raises(ConfigError, match="CONFIG-UNKNOWN-KEY"):
+            validate_front_matter({removed: {}})
 
 
 def test_valid_front_matter_is_normalized() -> None:
@@ -86,23 +92,25 @@ def test_valid_front_matter_is_normalized() -> None:
         {
             "title": "Contoh",
             "glossary": "terms.txt",
-            "heading_numbering": "arabic",
-            "pagination": "footer",
-            "tables": "grid",
             "captions": {"enabled": False},
             "titles": {"toc": "DAFTAR ISI"},
-            "lists": {"tables": True, "figures": False},
             "toc": True,
         }
     )
 
     assert config.glossary == "terms.txt"
-    assert config.heading_numbering == "arabic"
-    assert config.pagination == "footer"
-    assert config.tables == "grid"
     assert config.captions.enabled is False
-    assert config.lists == {"tables": True, "figures": False}
+    assert config.titles.toc == "DAFTAR ISI"
     assert config.toc is True
+
+
+def test_toc_defaults_to_enabled() -> None:
+    config = validate_front_matter(
+        {"captions": {"enabled": False}, "titles": {"toc": "DAFTAR ISI"}}
+    )
+
+    assert config.toc is True
+    assert DocumentConfig().toc is True
 
 
 def test_caption_config_is_normalized_from_front_matter() -> None:
@@ -349,3 +357,124 @@ def test_pipeline_validates_before_running_pandoc(
         )
 
     assert events == ["read"]
+
+
+def test_pandoc_command_includes_document_resource_path(tmp_path: Path) -> None:
+    source = tmp_path / "naskah" / "document.md"
+    command = pipeline.build_pandoc_command(
+        source,
+        tmp_path / "out.docx",
+        tmp_path / "reference.docx",
+    )
+
+    assert f"--resource-path={source.parent}" in command
+
+
+def test_pandoc_command_adds_citeproc_when_requested(tmp_path: Path) -> None:
+    source = tmp_path / "document.md"
+    with_citations = pipeline.build_pandoc_command(
+        source,
+        tmp_path / "out.docx",
+        tmp_path / "reference.docx",
+        citeproc=True,
+    )
+    without_citations = pipeline.build_pandoc_command(
+        source,
+        tmp_path / "out.docx",
+        tmp_path / "reference.docx",
+    )
+
+    assert with_citations.count("--citeproc") == 1
+    assert "--citeproc" not in without_citations
+
+
+def _command_with_front_matter(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    front_matter: dict[str, object],
+) -> tuple[str, ...]:
+    """Jalankan pipeline palsu dengan front matter tertentu dan ambil argv."""
+    events: list[str] = []
+    runner = _FakeRunner(events)
+
+    def fake_read(path: str | Path) -> Document:
+        return Document(source="---\n---\n", front_matter=front_matter, body_start=0)
+
+    monkeypatch.setattr(pipeline, "read_document", fake_read)
+    source = tmp_path / "document.md"
+    source.write_text("---\n---\n", encoding="utf-8")
+    result = pipeline.build_document(
+        source,
+        tmp_path / "Tugas.docx",
+        _FakePackage(events),
+        pipeline.PipelineOptions(
+            reference=tmp_path / "reference.docx",
+            runner=runner,
+            pandoc_version="3.13",
+        ),
+    )
+    return result.command
+
+
+def test_pipeline_enables_citeproc_for_bibliography_front_matter(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    command = _command_with_front_matter(
+        tmp_path,
+        monkeypatch,
+        {
+            "format": "undip-msi",
+            "toc": False,
+            "captions": {"enabled": False},
+            "bibliography": "references.bib",
+        },
+    )
+
+    assert "--citeproc" in command
+
+
+def test_pipeline_enables_citeproc_for_csl_front_matter(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    command = _command_with_front_matter(
+        tmp_path,
+        monkeypatch,
+        {
+            "format": "undip-msi",
+            "toc": False,
+            "captions": {"enabled": False},
+            "csl": "gaya.csl",
+        },
+    )
+
+    assert "--citeproc" in command
+
+
+def test_pipeline_enables_citeproc_for_sibling_bibliography(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / "references.bib").write_text("@book{contoh}", encoding="utf-8")
+
+    command = _command_with_front_matter(
+        tmp_path,
+        monkeypatch,
+        {"format": "undip-msi", "toc": False, "captions": {"enabled": False}},
+    )
+
+    assert "--citeproc" in command
+
+
+def test_pipeline_omits_citeproc_without_citation_source(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    command = _command_with_front_matter(
+        tmp_path,
+        monkeypatch,
+        {"format": "undip-msi", "toc": False, "captions": {"enabled": False}},
+    )
+
+    assert "--citeproc" not in command

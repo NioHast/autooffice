@@ -27,6 +27,16 @@ sebelum lane berjalan.>
 - <Perilaku yang wajib benar setelah perbaikan.>
 - <Perilaku lama yang tidak boleh berubah.>
 
+## Nilai yang dikonfigurasi
+
+Tabel ini adalah cermin `ConfigKey` pada kontrak kode. Setiap baris wajib
+menunjuk path schema yang benar dan menamai kasus negatif yang ada di bagian
+Matriks kasus. Isi `-` bila lane tidak memiliki kunci konfigurasi.
+
+| Path | Owner | Required when | Kasus negatif |
+| --- | --- | --- | --- |
+| `<kunci.bertitik>` | `<document.md / metadata>` | `<kondisi kunci wajib ada>` | `<nama kasus>` |
+
 ## Error mode
 
 | Kondisi | Error/pesan | Path/exit code |

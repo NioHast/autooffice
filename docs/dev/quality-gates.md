@@ -64,7 +64,9 @@ tanpa menjalankannya. Nama langkah yang tidak dikenal ditolak dengan exit 2.
 | `python-style` | `uv run python tools/quality/check_python.py` | Future import, alias typing warisan, dan API stdlib deprecated. |
 | `identifiers` | `uv run python tools/quality/check_identifiers.py` | Identifier definisi dan referensi wajib bahasa Inggris. |
 | `source-style` | `uv run python tools/quality/check_source_style.py` | Komentar dan docstring bebas bahasa rencana atau riwayat. |
-| `contracts` | `uv run python tools/quality/check_contracts.py` | Konsistensi kontrak kode: ekspor `CONTRACT`, kasus minimum, cakupan, dan jumlah kasus dokumen. |
+| `contracts` | `uv run python tools/quality/check_contracts.py` | Konsistensi kontrak kode: ekspor `CONTRACT`, kasus minimum, cakupan, jumlah kasus dokumen, `ConfigKey`, dan alasan literal. |
+| `schema-symmetry` | `uv run python tools/quality/check_schema_symmetry.py` | Simetri field `DocumentConfig` dan pembacaan kunci konfigurasi engine; `titles` masuk allowlist beralasan. |
+| `display-literals` | `uv run python tools/quality/check_no_display_literals.py` | Teks tampilan hardcode pada `filter/**`, `engine/**`, dan `package/**`; docstring dan argumen regex dilewati. |
 | `complexity` | `uv run python tools/quality/check_complexity.py` | Kompleksitas AST: statements 50/80, effective lines 80, branches 10/12, depth 4, params 5. |
 | `filter-contract` | `uv run python tools/quality/check_filter_contract.py` | Batas modul filter: stdout, impor proses/jaringan, tulis berkas, dan impor paket lama. |
 | `lane-contracts` | `uv run python tools/quality/check_lane_contracts.py` | Struktur kontrak kerja: heading wajib, kasus minimum, path kepemilikan, dan ID register. |
@@ -96,8 +98,22 @@ Langkah `contracts` bersifat blocking dan memeriksa kontrak kode di
 `src/autooffice/docx_next/contracts/`: setiap modul wajib mengekspor
 `CONTRACT`, nama lane unik, minimal enam kasus dengan satu kasus error, cakupan
 path relatif repo, serta jumlah kasus yang sama dengan
-`docs/dev/lanes/<lane>.md`. Checker mencetak pelanggaran yang menyebut berkas
-dan cara memperbaikinya.
+`docs/dev/lanes/<lane>.md`. Setiap `ConfigKey` wajib menunjuk path schema yang
+benar dan `negative_case` yang ada di `cases`; `literals` hanya boleh berisi
+literal beralasan. Checker mencetak pelanggaran yang menyebut berkas dan cara
+memperbaikinya.
+
+Langkah `schema-symmetry` bersifat blocking. Checker membaca field
+`DocumentConfig` dan pembacaan kunci di `src/autooffice/docx_next`, lalu
+melaporkan `dead-key` dan `undeclared-key`. `titles` dikecualikan dengan alasan
+tertulis karena hanya divalidasi untuk fail-fast dan nilainya dibaca filter
+dari metadata Pandoc.
+
+Langkah `display-literals` bersifat blocking dan memindai literal string pada
+`filter/**`, `engine/**`, dan `package/**`. Docstring serta literal yang menjadi
+argumen `re.compile`, `re.match`, atau `re.fullmatch` dilewati. Teks tampilan
+wajib berasal dari front matter atau metadata, sehingga checker harus tetap
+nol temuan.
 
 Langkah `complexity` bersifat blocking dan mengukur setiap fungsi serta method
 pada target default `src/autooffice/docx_next/**/*.py`: statements maksimal 50
