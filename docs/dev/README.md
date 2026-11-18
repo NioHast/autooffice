@@ -98,6 +98,7 @@ Kontrak internal lama sudah dihapus. Acuan aktif berada di
 | [roadmap-simplification.md](roadmap-simplification.md) | Rencana bertahap penyederhanaan DOCX: bake style, reference, front matter, dan filter JSON. |
 | [clean-room-plan.md](clean-room-plan.md) | Rencana clean room DOCX: keputusan mengikat, wave 0–4, kebijakan test, parity harness, reference builder, manifest, dan gate. |
 | [spikes/package.md](spikes/package.md) | Spike Wave 0.5: bukti `lxml` cukup untuk package pass DOCX tanpa `python-docx` runtime. |
+| [spikes/section-roles.md](spikes/section-roles.md) | Spike desain peran section, marker peran, finalisasi heading, dan kontrak role `apply_sections`. |
 | [test-migration.md](test-migration.md) | Triase test DOCX per berkas: klasifikasi keep/rewrite/drop/museum, anti-test, museum wajib, dan ringkasan angka. |
 | [test-quality.md](test-quality.md) | Prinsip memilih kasus test dan alat pemeriksa deterministik. |
 | [test-audit.md](test-audit.md) | Inventaris test yatim, basi, duplikat, lemah, dan runtime Fase 1b. |
