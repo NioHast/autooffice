@@ -23,6 +23,8 @@ titles:
 bibliography: references.bib
 ---
 
+<!-- section: cover -->
+
 ::: {custom-style="CoverTitle"}
 ANALISIS PIPELINE MARKDOWN UNTUK LAPORAN TUGAS
 :::
@@ -66,6 +68,8 @@ UNIVERSITAS DIPONEGORO
 :::
 
 <!-- section-break -->
+
+<!-- section: body -->
 
 # Pendahuluan
 
@@ -140,3 +144,5 @@ Pemisahan format, struktur, dan konten membuat laporan lebih mudah diperiksa dan
 ## Saran
 
 Langkah berikutnya adalah menambah format institusi lain dan memperluas pemeriksaan paritas keluaran DOCX. Contoh juga dapat diperluas dengan studi kasus yang memakai tabel dan gambar dalam jumlah lebih banyak.
+
+<!-- section: back -->

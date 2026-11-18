@@ -23,6 +23,8 @@ titles:
 bibliography: references.bib
 ---
 
+<!-- section: cover -->
+
 ::: {custom-style="CoverTitle"}
 RANCANGAN PIPELINE VALIDASI\
 DOKUMEN AKADEMIK BERBASIS MARKDOWN
@@ -64,6 +66,8 @@ UNIVERSITAS DIPONEGORO
 
 <!-- section-break -->
 
+<!-- section: front -->
+
 # HALAMAN PERSETUJUAN {-}
 
 <!-- TODO: isi teks resmi kampus: kalimat persetujuan dan blok tanda tangan. -->
@@ -79,6 +83,8 @@ November 2026
 ```{=openxml}
 <w:p><w:r><w:br w:type="page"/></w:r></w:p>
 ```
+
+<!-- section: body -->
 
 # Pendahuluan
 
@@ -174,3 +180,5 @@ pelaksanaan selama enam bulan.
 | 3 | Validasi konfigurasi dan aset |  |  | X | X |  |  |
 | 4 | Build DOCX dan pemeriksaan caption |  |  |  | X | X |  |
 | 5 | Evaluasi dan penyusunan laporan |  |  |  |  | X | X |
+
+<!-- section: back -->
