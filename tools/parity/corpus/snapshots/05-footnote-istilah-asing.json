@@ -5,9 +5,9 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "cd33cee625d885139d101f7a92451deac5cdcaef43ddf8de12dce4600de2cd12",
+  "docx_sha256": "6873f5f7a7bde85e3b02bbdea552550b059f8812a90edf517fae0f864896918e",
   "docx_file": "05-footnote-istilah-asing.docx",
-  "paragraph_count": 11,
+  "paragraph_count": 8,
   "table_count": 0,
   "caption_count": 0,
   "captions": [],
@@ -15,7 +15,7 @@
     {
       "index": 1,
       "style": "Heading1",
-      "text": "PENDAHULUAN",
+      "text": "\nPENDAHULUAN",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -24,53 +24,38 @@
     },
     {
       "index": 2,
-      "style": null,
-      "text": "",
+      "style": "FirstParagraph",
+      "text": "Istilah asing pada catatan kaki perlu diperlakukan sama seperti prosa body. Paragraf ini memakai machine learning dan model transfer learning sebagai contoh.",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 3,
-      "style": "FirstParagraph",
-      "text": "Istilah asing pada catatan kaki perlu diperlakukan sama seperti prosa body. Paragraf ini memakai machine learning dan model transfer learning sebagai contoh.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 4,
-      "style": null,
-      "text": "",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "style": "Heading1",
+      "text": "\nPEMBAHASAN",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 5,
-      "style": "Heading1",
-      "text": "PEMBAHASAN",
+      "style": "FirstParagraph",
+      "text": "Paragraf ini memenuhi urutan bab. Catatan kaki hanya muncul pada bab pertama.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -82,50 +67,15 @@
       "style": null,
       "text": "",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 7,
-      "style": "FirstParagraph",
-      "text": "Paragraf ini memenuhi urutan bab. Catatan kaki hanya muncul pada bab pertama.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 8,
-      "style": null,
-      "text": "",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 9,
       "style": "Heading1",
-      "text": "PENUTUP",
+      "text": "\nPENUTUP",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -133,31 +83,11 @@
       "in_table": false
     },
     {
-      "index": 10,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 11,
+      "index": 8,
       "style": "FirstParagraph",
       "text": "Catatan kaki tetap harus terbaca setelah build DOCX.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
@@ -168,8 +98,7 @@
       "index": 1,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -188,13 +117,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId11",
-          "target": "word/footer2.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     },
@@ -202,8 +131,7 @@
       "index": 2,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -221,13 +149,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId14",
-          "target": "word/footer3.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     },
@@ -235,8 +163,7 @@
       "index": 3,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -254,25 +181,25 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId17",
-          "target": "word/footer4.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     }
   ],
   "footnotes": [
     {
-      "id": 10,
+      "id": 21,
       "style": "FootnoteText",
       "text": "Machine learning adalah istilah asing yang dipakai pada prosa dan catatan kaki. Penulisan istilah harus konsisten di kedua tempat."
     },
     {
-      "id": 11,
+      "id": 22,
       "style": "FootnoteText",
       "text": "Transfer learning memanfaatkan model yang sudah dilatih pada sumber data lain."
     }

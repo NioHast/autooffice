@@ -345,6 +345,9 @@ class _FakePackage:
     def apply_sections(self, roles: tuple[str, ...]) -> None:
         """Abaikan peran section."""
 
+    def apply_heading_numbering(self, num_id: int) -> None:
+        """Abaikan numbering heading."""
+
     def verify(self) -> None:
         """Abaikan verifikasi."""
 

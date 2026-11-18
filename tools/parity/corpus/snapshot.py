@@ -87,7 +87,7 @@ CAPTION_STYLES = frozenset({"tablecaption", "imagecaption"})
 EXPECTED_FAILURES = {
     "docs/04-tanpa-heading-1.md": "CFG-BODY-ORDER",
     "errors/caption-prefix.md": "CAPTION-TEXT-PREFIX",
-    "errors/table-prefix-english.md": "CAPTION-PREFIX-UNKNOWN",
+    "errors/table-prefix-english.md": "CAPTION-TEXT-PREFIX",
 }
 
 ERROR_CODE_PATTERN = re.compile(r"\b([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+)\b")

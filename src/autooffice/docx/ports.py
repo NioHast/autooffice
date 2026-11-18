@@ -25,5 +25,8 @@ class PackagePort(Protocol):
     def apply_sections(self, roles: Sequence[str]) -> None:
         """Terapkan ``sectPr`` dan footer untuk setiap peran section."""
 
+    def apply_heading_numbering(self, num_id: int) -> None:
+        """Pasang definisi numbering heading ``num_id`` pada style Heading1-3."""
+
     def verify(self) -> None:
         """Verifikasi section, footer, field, dan footnote sebelum simpan."""

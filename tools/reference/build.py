@@ -51,6 +51,39 @@ HEADING_ABSTRACT_ID = 1
 HEADING_NUM_ID = 1
 HEADING_ABSTRACT_NSID = "0A0015A0"
 HEADING_ABSTRACT_TMPL = "0A0015A0"
+ARABIC_ABSTRACT_ID = 2
+ARABIC_NUM_ID = 2
+ARABIC_ABSTRACT_NSID = "0A0015A1"
+ARABIC_ABSTRACT_TMPL = "0A0015A1"
+
+
+@dataclass(frozen=True)
+class HeadingNumbering:
+    """Satu definisi numbering heading yang dipaketkan di reference."""
+
+    abstract_id: int
+    num_id: int
+    nsid: str
+    tmpl: str
+    body: str
+
+
+HEADING_NUMBERINGS: tuple[HeadingNumbering, ...] = (
+    HeadingNumbering(
+        HEADING_ABSTRACT_ID,
+        HEADING_NUM_ID,
+        HEADING_ABSTRACT_NSID,
+        HEADING_ABSTRACT_TMPL,
+        "BAB_ROMAN",
+    ),
+    HeadingNumbering(
+        ARABIC_ABSTRACT_ID,
+        ARABIC_NUM_ID,
+        ARABIC_ABSTRACT_NSID,
+        ARABIC_ABSTRACT_TMPL,
+        "ARABIC_DOTTED",
+    ),
+)
 
 # Urutan child ``w:sectPr`` menurut ECMA-376. Urutan ini dijaga agar Word
 # tidak menolak part saat dibuka.
@@ -1384,10 +1417,13 @@ def _patch_styles(parts: dict[str, bytes], spec: ReferenceSpec) -> None:
     parts[STYLES_PART] = _serialize(root)
 
 
-def _level_text(level: int) -> tuple[str, str, str]:
+def _level_text(level: int, body: str) -> tuple[str, str, str]:
     """Kembalikan ``(numFmt, lvlText, suff)`` untuk level heading 1-based."""
 
     if level == 1:
+        if body == "ARABIC_DOTTED":
+            # Bab 1. untuk struktur berpenomoran Arab bertitik.
+            return ("decimal", "%1.", "space")
         # BAB I memakai angka Romawi kapital; panduan.md hal. 6 (HDG-01).
         return ("upperRoman", "BAB %1", "nothing")
     if level == 2:
@@ -1407,10 +1443,10 @@ def _add_level_child(parent: etree._Element, local_name: str, value: str) -> etr
     return child
 
 
-def _level_element(level: int) -> etree._Element:
+def _level_element(level: int, body: str) -> etree._Element:
     """Buat satu level numbering heading."""
 
-    num_fmt, level_text, suffix = _level_text(level)
+    num_fmt, level_text, suffix = _level_text(level, body)
     element = etree.Element(_w("lvl"))
     element.set(_w("ilvl"), str(level - 1))
     _add_level_child(element, "start", "1")
@@ -1442,47 +1478,49 @@ def _level_element(level: int) -> etree._Element:
     return element
 
 
-def _abstract_numbering() -> etree._Element:
+def _abstract_numbering(definition: HeadingNumbering) -> etree._Element:
     """Buat ``w:abstractNum`` untuk Heading1 sampai Heading3."""
 
     abstract = etree.Element(_w("abstractNum"))
-    abstract.set(_w("abstractNumId"), str(HEADING_ABSTRACT_ID))
+    abstract.set(_w("abstractNumId"), str(definition.abstract_id))
     nsid = etree.SubElement(abstract, _w("nsid"))
-    nsid.set(_w("val"), HEADING_ABSTRACT_NSID)
+    nsid.set(_w("val"), definition.nsid)
     multi = etree.SubElement(abstract, _w("multiLevelType"))
     multi.set(_w("val"), "multilevel")
     template = etree.SubElement(abstract, _w("tmpl"))
-    template.set(_w("val"), HEADING_ABSTRACT_TMPL)
+    template.set(_w("val"), definition.tmpl)
     for level in (1, 2, 3):
-        abstract.append(_level_element(level))
+        abstract.append(_level_element(level, definition.body))
     return abstract
 
 
 def _patch_numbering(parts: dict[str, bytes]) -> None:
-    """Tambahkan definisi numbering heading ke ``word/numbering.xml``."""
+    """Tambahkan definisi numbering heading Roman dan Arab bertitik."""
 
     root = etree.fromstring(parts[NUMBERING_PART])
     abstract_ids = {element.get(_w("abstractNumId")) for element in root.findall(_w("abstractNum"))}
     num_ids = {element.get(_w("numId")) for element in root.findall(_w("num"))}
-    if str(HEADING_ABSTRACT_ID) in abstract_ids or str(HEADING_NUM_ID) in num_ids:
-        raise ReferenceBuildError("REF-BUILD: id numbering heading bertabrakan dengan base")
+    for definition in HEADING_NUMBERINGS:
+        if str(definition.abstract_id) in abstract_ids or str(definition.num_id) in num_ids:
+            raise ReferenceBuildError("REF-BUILD: id numbering heading bertabrakan dengan base")
 
-    abstract = _abstract_numbering()
-    first_num = root.find(_w("num"))
-    if first_num is not None:
-        first_num.addprevious(abstract)
-    else:
-        root.append(abstract)
+    for definition in HEADING_NUMBERINGS:
+        abstract = _abstract_numbering(definition)
+        first_num = root.find(_w("num"))
+        if first_num is not None:
+            first_num.addprevious(abstract)
+        else:
+            root.append(abstract)
 
-    num = etree.Element(_w("num"))
-    num.set(_w("numId"), str(HEADING_NUM_ID))
-    abstract_ref = etree.SubElement(num, _w("abstractNumId"))
-    abstract_ref.set(_w("val"), str(HEADING_ABSTRACT_ID))
-    cleanup = root.find(_w("numIdMacAtCleanup"))
-    if cleanup is not None:
-        cleanup.addprevious(num)
-    else:
-        root.append(num)
+        num = etree.Element(_w("num"))
+        num.set(_w("numId"), str(definition.num_id))
+        abstract_ref = etree.SubElement(num, _w("abstractNumId"))
+        abstract_ref.set(_w("val"), str(definition.abstract_id))
+        cleanup = root.find(_w("numIdMacAtCleanup"))
+        if cleanup is not None:
+            cleanup.addprevious(num)
+        else:
+            root.append(num)
     parts[NUMBERING_PART] = _serialize(root)
 
 

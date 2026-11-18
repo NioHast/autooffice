@@ -5,10 +5,10 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "1c3b5d96b13691b905f72c7adee1efcd9b68eb6afe120dfe6b871cd3fdef8ab4",
+  "docx_sha256": "37b9dd70dadfd8554a8363bcaac9143f1a1e1aed8c2eab7fce0048456931b31c",
   "docx_file": "08-campuran.docx",
-  "paragraph_count": 31,
-  "table_count": 2,
+  "paragraph_count": 23,
+  "table_count": 1,
   "caption_count": 2,
   "captions": [
     "Tabel 2.1 Hasil pengujian",
@@ -17,8 +17,8 @@
   "paragraphs": [
     {
       "index": 1,
-      "style": "Heading1",
-      "text": "PENDAHULUAN",
+      "style": "TOCHeading",
+      "text": "DAFTAR ISI",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -30,50 +30,37 @@
       "style": null,
       "text": "",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "TOC \\o \"1-3\" \\h \\z \\u"
+      ],
       "in_table": false
     },
     {
       "index": 3,
-      "style": "FirstParagraph",
-      "text": "Paragraf pengantar untuk memenuhi urutan bab.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "style": "Heading1",
+      "text": "\nPENDAHULUAN",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 4,
-      "style": null,
-      "text": "",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "style": "FirstParagraph",
+      "text": "Paragraf pengantar untuk memenuhi urutan bab.",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 5,
-      "style": "Heading1",
-      "text": "PEMBAHASAN",
+      "style": null,
+      "text": "",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -82,15 +69,10 @@
     },
     {
       "index": 6,
-      "style": null,
-      "text": "",
+      "style": "Heading1",
+      "text": "\nPEMBAHASAN",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
@@ -107,36 +89,16 @@
     },
     {
       "index": 8,
-      "style": null,
-      "text": "",
+      "style": "TableCaption",
+      "text": "Tabel 2.1 Hasil pengujian",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 9,
-      "style": "TableCaption",
-      "text": "Tabel 2.1 Hasil pengujian",
-      "jc": "left",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "240",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 10,
       "style": "Compact",
       "text": "Kasus",
       "jc": null,
@@ -146,7 +108,7 @@
       "in_table": true
     },
     {
-      "index": 11,
+      "index": 10,
       "style": "Compact",
       "text": "Status",
       "jc": null,
@@ -156,7 +118,7 @@
       "in_table": true
     },
     {
-      "index": 12,
+      "index": 11,
       "style": "Compact",
       "text": "Satu",
       "jc": null,
@@ -166,7 +128,7 @@
       "in_table": true
     },
     {
-      "index": 13,
+      "index": 12,
       "style": "Compact",
       "text": "Lulus",
       "jc": null,
@@ -176,7 +138,7 @@
       "in_table": true
     },
     {
-      "index": 14,
+      "index": 13,
       "style": "Compact",
       "text": "Dua",
       "jc": null,
@@ -186,7 +148,7 @@
       "in_table": true
     },
     {
-      "index": 15,
+      "index": 14,
       "style": "Compact",
       "text": "Lulus",
       "jc": null,
@@ -196,22 +158,7 @@
       "in_table": true
     },
     {
-      "index": 16,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 17,
+      "index": 15,
       "style": "Heading2",
       "text": "Gambar pengujian",
       "jc": null,
@@ -221,67 +168,27 @@
       "in_table": false
     },
     {
-      "index": 18,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 19,
+      "index": 16,
       "style": "CaptionedFigure",
       "text": "",
-      "jc": "center",
-      "spacing": {
-        "before": "0",
-        "after": "0"
-      },
-      "ind": {
-        "firstLine": "0"
-      },
+      "jc": null,
+      "spacing": null,
+      "ind": null,
       "fields": [],
       "in_table": false
     },
     {
-      "index": 20,
+      "index": 17,
       "style": "ImageCaption",
       "text": "Gambar 2.1 Diagram kotak",
-      "jc": "center",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "240",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 21,
-      "style": null,
-      "text": "",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
-      "index": 22,
+      "index": 18,
       "style": "Heading2",
       "text": "Blok kode",
       "jc": null,
@@ -291,107 +198,9 @@
       "in_table": false
     },
     {
-      "index": 23,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 24,
+      "index": 19,
       "style": "SourceCode",
-      "text": "def nilai(angka: int) -> int:",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "240",
-        "lineRule": "auto"
-      },
-      "ind": {
-        "left": "0",
-        "right": "0",
-        "firstLine": "0"
-      },
-      "fields": [],
-      "in_table": true
-    },
-    {
-      "index": 25,
-      "style": "SourceCode",
-      "text": "    return angka * 2",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "240",
-        "lineRule": "auto"
-      },
-      "ind": {
-        "left": "0",
-        "right": "0",
-        "firstLine": "0"
-      },
-      "fields": [],
-      "in_table": true
-    },
-    {
-      "index": 26,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 27,
-      "style": "FirstParagraph",
-      "text": "Tabel, gambar, dan blok kode berada dalam satu dokumen. Blok kode menjadi tabel satu sel pada DOCX, sehingga jumlah tabel pada snapshot bertambah.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 28,
-      "style": null,
-      "text": "",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 29,
-      "style": "Heading1",
-      "text": "PENUTUP",
+      "text": "def nilai(angka: int) -> int:\n    return angka * 2",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -399,31 +208,41 @@
       "in_table": false
     },
     {
-      "index": 30,
-      "style": null,
-      "text": "",
+      "index": 20,
+      "style": "FirstParagraph",
+      "text": "Tabel, gambar, dan blok kode berada dalam satu dokumen. Blok kode menjadi tabel satu sel pada DOCX, sehingga jumlah tabel pada snapshot bertambah.",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
-      "index": 31,
+      "index": 21,
+      "style": null,
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 22,
+      "style": "Heading1",
+      "text": "\nPENUTUP",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 23,
       "style": "FirstParagraph",
       "text": "Paragraf penutup untuk memenuhi urutan bab.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
@@ -434,8 +253,7 @@
       "index": 1,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -454,13 +272,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId16",
-          "target": "word/footer2.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     },
@@ -468,8 +286,7 @@
       "index": 2,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -487,13 +304,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId19",
-          "target": "word/footer3.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     },
@@ -501,8 +318,7 @@
       "index": 3,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -520,13 +336,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId22",
-          "target": "word/footer4.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     }

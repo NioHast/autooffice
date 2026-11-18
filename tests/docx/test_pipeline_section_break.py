@@ -34,6 +34,9 @@ class _FakePackage:
         """Catat rencana peran yang diterima package."""
         self.roles = tuple(roles)
 
+    def apply_heading_numbering(self, num_id: int) -> None:
+        """Abaikan numbering heading."""
+
     def verify(self) -> None:
         """Abaikan verifikasi package pada test alur."""
 

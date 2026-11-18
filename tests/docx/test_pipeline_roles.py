@@ -27,6 +27,7 @@ class _FakePackage:
 
     def __init__(self) -> None:
         self.roles: tuple[str, ...] = ()
+        self.heading_num_id: int | None = None
         self.saved: Path | None = None
 
     def open(self, path: str | Path) -> None:
@@ -35,6 +36,10 @@ class _FakePackage:
     def apply_sections(self, roles: tuple[str, ...]) -> None:
         """Catat rencana peran yang diterima package."""
         self.roles = tuple(roles)
+
+    def apply_heading_numbering(self, num_id: int) -> None:
+        """Catat ``numId`` numbering heading yang diminta."""
+        self.heading_num_id = num_id
 
     def verify(self) -> None:
         """Abaikan verifikasi package pada test alur."""
@@ -70,11 +75,15 @@ class _MismatchPackage(_FakePackage):
         raise SectionError("jumlah peran 2 tidak sama dengan jumlah section 3")
 
 
-def _source(tmp_path: Path, body: str) -> Path:
+def _source(tmp_path: Path, body: str, *, heading_numbering: str | None = None) -> Path:
     """Tulis ``document.md`` minimal yang lolos validasi front matter."""
+    extra = "" if heading_numbering is None else f"heading_numbering: {heading_numbering}\n"
     path = tmp_path / "document.md"
     path.write_text(
-        "---\ntoc: false\ncaptions:\n  enabled: false\nstructure: thesis\n---\n\n" + body,
+        "---\ntoc: false\ncaptions:\n  enabled: false\nstructure: thesis\n"
+        + extra
+        + "---\n\n"
+        + body,
         encoding="utf-8",
     )
     return path
@@ -198,8 +207,35 @@ def test_pipeline_sends_role_metadata_and_applies_plan(
 
     assert "--metadata=autooffice-roles=front,body" in result.command
     assert "--metadata=autooffice-numbering-body=BAB_ROMAN" in result.command
+    assert package.heading_num_id == 1
     assert package.roles == ("front", "body")
     assert result.intermediate.name == "Hasil.pandoc.docx"
+
+
+def test_pipeline_maps_arabic_dotted_to_metadata_and_num_id(
+    tmp_path: Path,
+) -> None:
+    package = _FakePackage()
+    runner = _FakeRunner()
+    source = _source(
+        tmp_path,
+        "# Pendahuluan\n",
+        heading_numbering="arabic_dotted",
+    )
+
+    pipeline.build_document(
+        source,
+        tmp_path / "Hasil.docx",
+        package,
+        pipeline.PipelineOptions(
+            reference=tmp_path / "reference.docx",
+            runner=runner,
+            pandoc_version="3.13",
+        ),
+    )
+
+    assert "--metadata=autooffice-numbering-body=ARABIC_DOTTED" in runner.command
+    assert package.heading_num_id == 2
 
 
 def test_section_count_mismatch_is_pipeline_roles(tmp_path: Path) -> None:

@@ -6,6 +6,7 @@ lang: "id-ID"
 report_name: "Tugas"
 structure: proposal
 format: undip-msi
+heading_numbering: arabic_dotted
 captions:
   enabled: true
   table:

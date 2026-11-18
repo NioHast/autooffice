@@ -30,21 +30,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, cast
 
-from ruamel.yaml import YAML
-from ruamel.yaml.error import YAMLError
-
 from ..config.resolve import DEFAULT_FORMAT, resolve_reference
 from ..config.schema import CITATION_KEYS, DocumentConfig, validate_front_matter
 from ..document import Document, read_document
 from ..errors import ConfigError, PipelineError
 from ..filter.frontmatter import (
-    ARABIC_DOTTED,
     NUMBERING_METADATA_KEY,
     ROLES_METADATA_KEY,
-    ROMAN_CHAPTER,
 )
 from ..filter.terms import parse_terms
 from ..filter.toc import TOC_METADATA_KEY
+from ..numbering import FILTER_NUMBERING, heading_num_id
 from ..package.errors import SectionError
 from ..plantuml import SOURCE_DATE_EPOCH, RenderOptions, RenderSettings, render_plantuml
 from ..plantuml.cache import default_cache_dir
@@ -84,10 +80,6 @@ PANDOC_EXECUTABLE = "pandoc"
 PANDOC_FILTER = "autooffice-pandoc-filter"
 DEFAULT_GLOSSARY = "terms.txt"
 DEFAULT_ROLES: tuple[str, ...] = ("body",)
-DEFAULT_NUMBERING_BODY = ROMAN_CHAPTER
-STRUCTURE_RELATIVE = Path("docx") / "data" / "structures"
-STRUCTURE_FILENAME = "structure.yaml"
-_STRUCTURE_ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _ROLE_MARKER = re.compile(
     r"^<!--[ \t]*section[ \t]*:[ \t]*(?P<role>cover|front|body|back)[ \t]*-->$",
     re.IGNORECASE,
@@ -95,7 +87,6 @@ _ROLE_MARKER = re.compile(
 _SECTION_BREAK = re.compile(r"^<!--[ \t]*section-break[ \t]*-->$", re.IGNORECASE)
 _LEVEL_ONE = re.compile(r"^ {0,3}#[ \t]+\S")
 _CITATION = re.compile(r"(?<![\w@])@[\w:.#$%&+?<>~/-]+")
-_SUPPORTED_NUMBERING = frozenset({ROMAN_CHAPTER, ARABIC_DOTTED})
 _PANDOC_VERSION_LINE = re.compile(r"^pandoc(?:\.exe)?\s+(?P<version>\S+)", re.IGNORECASE)
 
 
@@ -298,38 +289,9 @@ def _generated_sections(document: Document, config: DocumentConfig, source: Path
     return 1 if _has_citation(document.body) else 0
 
 
-def _structure_numbering(structure_id: str) -> str:
-    """Baca ``numbering.body`` dari ``structure.yaml``; default bila tidak ada."""
-    path = (
-        Path(__file__).resolve().parents[2] / STRUCTURE_RELATIVE / structure_id / STRUCTURE_FILENAME
-    )
-    if not path.is_file():
-        return DEFAULT_NUMBERING_BODY
-    try:
-        data = YAML(typ="safe", pure=True).load(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, YAMLError) as error:
-        raise PipelineError(
-            "PIPELINE-HEADING",
-            f"structure.yaml tidak dapat dibaca: {path}: {error}",
-        ) from error
-    numbering = data.get("numbering") if isinstance(data, Mapping) else None
-    value = numbering.get("body") if isinstance(numbering, Mapping) else None
-    if value not in _SUPPORTED_NUMBERING:
-        raise PipelineError(
-            "PIPELINE-HEADING",
-            f"numbering.body tidak dikenal pada struktur '{structure_id}': {value!r}",
-        )
-    return str(value)
-
-
-def _numbering_body(document: Document) -> str:
-    """Tentukan format penomoran body dari front matter ``structure``."""
-    structure = document.front_matter.get("structure")
-    if structure is None:
-        return DEFAULT_NUMBERING_BODY
-    if not isinstance(structure, str) or _STRUCTURE_ID.fullmatch(structure.strip()) is None:
-        raise ConfigError("CONFIG-TYPE", "'structure' harus ID struktur yang valid")
-    return _structure_numbering(structure.strip())
+def _numbering_body(config: DocumentConfig) -> str:
+    """Peta mode ``heading_numbering`` ke metadata numbering untuk filter."""
+    return FILTER_NUMBERING[config.heading_numbering]
 
 
 def _format_id(document: Document) -> str:
@@ -540,7 +502,7 @@ def _pandoc_command(
         pandoc=settings.pandoc,
         metadata=inputs.metadata,
         roles=roles,
-        numbering_body=_numbering_body(inputs.document),
+        numbering_body=_numbering_body(inputs.config),
         resource_paths=resource_paths(
             inputs.materialized.parent,
             inputs.source_path.parent,
@@ -604,6 +566,7 @@ def build_document(
             discard_metadata_file(metadata)
         package_started = time.perf_counter()
         package.open(intermediate)
+        package.apply_heading_numbering(heading_num_id(config.heading_numbering))
         _apply_roles(package, roles)
         package.verify()
         package.save(destination)

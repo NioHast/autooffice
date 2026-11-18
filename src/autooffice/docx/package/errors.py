@@ -3,7 +3,8 @@
 Setiap exception membawa kode error stabil pada atribut ``code`` sehingga
 pemanggil tidak perlu mem-parsing teks pesan. Kode mengikuti kontrak package:
 ``PACKAGE-OPEN``, ``PACKAGE-SECTPR``, ``PACKAGE-FOOTER``, ``PACKAGE-FIELD``,
-``PACKAGE-FOOTNOTE``, ``PACKAGE-SAVE``, dan ``PACKAGE-VERIFY``.
+``PACKAGE-FOOTNOTE``, ``PACKAGE-NUMBERING``, ``PACKAGE-SAVE``, dan
+``PACKAGE-VERIFY``.
 
 Modul ini tidak membaca berkas, tidak menulis berkas, dan tidak memakai
 ``lxml``; seluruh isi hanya definisi exception.
@@ -53,6 +54,12 @@ class FootnoteError(PackageError):
     """Part footnote tidak ada atau referensi footnote menggantung."""
 
     default_code = "PACKAGE-FOOTNOTE"
+
+
+class NumberingError(PackageError):
+    """Definisi numbering heading tidak lengkap atau tidak dapat dipasang."""
+
+    default_code = "PACKAGE-NUMBERING"
 
 
 class PackageSaveError(PackageError):

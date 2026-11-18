@@ -47,6 +47,12 @@ class DocumentPackageAdapter:
 
         apply_sections(self._require(), roles)
 
+    def apply_heading_numbering(self, num_id: int) -> None:
+        """Pasang ``numId`` numbering heading pada style Heading1-3."""
+        from autooffice.docx.package import apply_heading_numbering
+
+        apply_heading_numbering(self._require(), num_id)
+
     def verify(self) -> None:
         """Verifikasi section, footer, field, dan footnote sebelum simpan."""
         from autooffice.docx.package import verify_or_raise

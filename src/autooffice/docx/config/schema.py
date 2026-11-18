@@ -17,6 +17,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..errors import ConfigError
+from ..numbering import (
+    DEFAULT_HEADING_NUMBERING,
+    HEADING_NUMBERING_VALUES,
+)
 
 __all__ = [
     "ALLOWED_FRONT_MATTER_KEYS",
@@ -35,6 +39,7 @@ CONFIG_KEYS = frozenset(
         "captions",
         "titles",
         "toc",
+        "heading_numbering",
     }
 )
 
@@ -105,6 +110,7 @@ class DocumentConfig:
     captions: CaptionConfig = field(default_factory=CaptionConfig)
     titles: TitleConfig = field(default_factory=TitleConfig)
     toc: bool = True
+    heading_numbering: str = DEFAULT_HEADING_NUMBERING
 
 
 def _type_error(key: str, expected: str) -> ConfigError:
@@ -243,6 +249,20 @@ def _glossary(value: object) -> str | None:
     return _text(value, "glossary")
 
 
+def _heading_numbering(value: object) -> str:
+    """Validasi mode penomoran heading dari daftar nilai yang didukung."""
+    if value is None:
+        return DEFAULT_HEADING_NUMBERING
+    mode = _text(value, "heading_numbering").casefold()
+    if mode not in HEADING_NUMBERING_VALUES:
+        choices = ", ".join(HEADING_NUMBERING_VALUES)
+        raise ConfigError(
+            "CONFIG-TYPE",
+            f"'heading_numbering' harus salah satu dari: {choices}; ditemukan {mode!r}",
+        )
+    return mode
+
+
 def validate_front_matter(front_matter: Mapping[str, object]) -> DocumentConfig:
     """Validasi front matter dan kembalikan konfigurasi yang dinormalisasi."""
     unknown = sorted(str(key) for key in front_matter if str(key) not in ALLOWED_FRONT_MATTER_KEYS)
@@ -256,6 +276,7 @@ def validate_front_matter(front_matter: Mapping[str, object]) -> DocumentConfig:
     captions = _captions(data.get("captions"))
     toc = _boolean(data.get("toc", True), "toc")
     glossary = _glossary(data.get("glossary"))
+    heading_numbering = _heading_numbering(data.get("heading_numbering"))
     _require_caption_labels(captions)
     if toc and titles.toc is None:
         raise ConfigError(
@@ -272,6 +293,7 @@ def validate_front_matter(front_matter: Mapping[str, object]) -> DocumentConfig:
         captions=captions,
         titles=titles,
         toc=toc,
+        heading_numbering=heading_numbering,
     )
 
 

@@ -643,6 +643,9 @@ class _FakePackage:
 
         self.events.append("apply_sections")
 
+    def apply_heading_numbering(self, num_id: int) -> None:
+        self.events.append("apply_heading_numbering")
+
     def verify(self) -> None:
         """Catat verifikasi package."""
 
@@ -720,7 +723,16 @@ def test_pipeline_materializes_plantuml_before_pandoc(
         ),
     )
 
-    assert events == ["read", "validate", "pandoc", "open", "apply_sections", "verify", "save"]
+    assert events == [
+        "read",
+        "validate",
+        "pandoc",
+        "open",
+        "apply_heading_numbering",
+        "apply_sections",
+        "verify",
+        "save",
+    ]
     assert result.materialized is not None
     materialized_text = result.materialized.read_text(encoding="utf-8")
     assert "```{.plantuml" not in materialized_text

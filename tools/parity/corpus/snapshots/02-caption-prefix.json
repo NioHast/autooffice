@@ -5,9 +5,9 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "c30eb4d55985bad6926c73409207fa1bf7d88a4bff91a25b7c720a732183ec33",
+  "docx_sha256": "0c04d8d6d7be12f269a775548a6b75b126efb51331cee41738ba870ed18124c6",
   "docx_file": "02-caption-prefix.docx",
-  "paragraph_count": 30,
+  "paragraph_count": 21,
   "table_count": 1,
   "caption_count": 2,
   "captions": [
@@ -18,7 +18,7 @@
     {
       "index": 1,
       "style": "Heading1",
-      "text": "PENDAHULUAN",
+      "text": "\nPENDAHULUAN",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -27,51 +27,16 @@
     },
     {
       "index": 2,
-      "style": null,
-      "text": "",
+      "style": "FirstParagraph",
+      "text": "Dokumen ini menguji caption yang ditulis sebagai judul saja. Filter menambahkan label dan nomor berdasarkan bab serta urutan objek.",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 3,
-      "style": "FirstParagraph",
-      "text": "Dokumen ini menguji caption yang ditulis sebagai judul saja. Filter menambahkan label dan nomor berdasarkan bab serta urutan objek.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 4,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 5,
       "style": "Heading2",
       "text": "Tabel judul saja",
       "jc": null,
@@ -81,37 +46,17 @@
       "in_table": false
     },
     {
-      "index": 6,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 7,
+      "index": 4,
       "style": "TableCaption",
       "text": "Tabel 1.1 Data responden",
-      "jc": "left",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "240",
-        "lineRule": "auto"
-      },
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
-      "index": 8,
+      "index": 5,
       "style": "Compact",
       "text": "Nama",
       "jc": null,
@@ -121,7 +66,7 @@
       "in_table": true
     },
     {
-      "index": 9,
+      "index": 6,
       "style": "Compact",
       "text": "Nilai",
       "jc": null,
@@ -131,7 +76,7 @@
       "in_table": true
     },
     {
-      "index": 10,
+      "index": 7,
       "style": "Compact",
       "text": "Ahmad",
       "jc": null,
@@ -141,7 +86,7 @@
       "in_table": true
     },
     {
-      "index": 11,
+      "index": 8,
       "style": "Compact",
       "text": "90",
       "jc": null,
@@ -151,7 +96,7 @@
       "in_table": true
     },
     {
-      "index": 12,
+      "index": 9,
       "style": "Compact",
       "text": "Budi",
       "jc": null,
@@ -161,7 +106,7 @@
       "in_table": true
     },
     {
-      "index": 13,
+      "index": 10,
       "style": "Compact",
       "text": "85",
       "jc": null,
@@ -171,52 +116,17 @@
       "in_table": true
     },
     {
-      "index": 14,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 15,
+      "index": 11,
       "style": "FirstParagraph",
       "text": "Caption tabel di atas tidak memuat label maupun nomor. Filter menulis prefix Tabel 1.1 di depannya.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 16,
-      "style": null,
-      "text": "",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
-      "index": 17,
+      "index": 12,
       "style": "Heading2",
       "text": "Gambar judul saja",
       "jc": null,
@@ -226,186 +136,91 @@
       "in_table": false
     },
     {
-      "index": 18,
+      "index": 13,
+      "style": "CaptionedFigure",
+      "text": "",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 14,
+      "style": "ImageCaption",
+      "text": "Gambar 1.1 Kotak",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 15,
+      "style": "FirstParagraph",
+      "text": "Alt text gambar juga hanya memuat judul. Filter menulis prefix Gambar 1.1 di depan judul.",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 16,
       "style": null,
       "text": "",
       "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 17,
+      "style": "Heading1",
+      "text": "\nPEMBAHASAN",
+      "jc": null,
+      "spacing": null,
+      "ind": null,
+      "fields": [],
+      "in_table": false
+    },
+    {
+      "index": 18,
+      "style": "FirstParagraph",
+      "text": "Paragraf ini memenuhi urutan bab.",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 19,
-      "style": "CaptionedFigure",
+      "style": null,
       "text": "",
-      "jc": "center",
-      "spacing": {
-        "before": "0",
-        "after": "0"
-      },
-      "ind": {
-        "firstLine": "0"
-      },
+      "jc": null,
+      "spacing": null,
+      "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 20,
-      "style": "ImageCaption",
-      "text": "Gambar 1.1 Kotak",
-      "jc": "center",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "240",
-        "lineRule": "auto"
-      },
+      "style": "Heading1",
+      "text": "\nPENUTUP",
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
     },
     {
       "index": 21,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 22,
-      "style": "FirstParagraph",
-      "text": "Alt text gambar juga hanya memuat judul. Filter menulis prefix Gambar 1.1 di depan judul.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 23,
-      "style": null,
-      "text": "",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 24,
-      "style": "Heading1",
-      "text": "PEMBAHASAN",
-      "jc": null,
-      "spacing": null,
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 25,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 26,
-      "style": "FirstParagraph",
-      "text": "Paragraf ini memenuhi urutan bab.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 27,
-      "style": null,
-      "text": "",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 28,
-      "style": "Heading1",
-      "text": "PENUTUP",
-      "jc": null,
-      "spacing": null,
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 29,
-      "style": null,
-      "text": "",
-      "jc": null,
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
-      "ind": null,
-      "fields": [],
-      "in_table": false
-    },
-    {
-      "index": 30,
       "style": "FirstParagraph",
       "text": "Paragraf penutup untuk memenuhi urutan bab.",
-      "jc": "both",
-      "spacing": {
-        "before": "0",
-        "after": "0",
-        "line": "360",
-        "lineRule": "auto"
-      },
+      "jc": null,
+      "spacing": null,
       "ind": null,
       "fields": [],
       "in_table": false
@@ -416,8 +231,7 @@
       "index": 1,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -436,13 +250,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId15",
-          "target": "word/footer2.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     },
@@ -450,8 +264,7 @@
       "index": 2,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -469,13 +282,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId18",
-          "target": "word/footer3.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     },
@@ -483,8 +296,7 @@
       "index": 3,
       "pgSz": {
         "w": "11906",
-        "h": "16838",
-        "orient": "portrait"
+        "h": "16838"
       },
       "pgMar": {
         "top": "2268",
@@ -502,13 +314,13 @@
       "footer_references": [
         {
           "type": "default",
-          "id": "rIdF1",
-          "target": "word/footer1.xml"
+          "id": "rId9",
+          "target": "word/footer-right.xml"
         },
         {
           "type": "first",
-          "id": "rId21",
-          "target": "word/footer4.xml"
+          "id": "rId10",
+          "target": "word/footer-center.xml"
         }
       ]
     }

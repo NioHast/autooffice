@@ -82,6 +82,9 @@ class _FakePackage:
         """Catat penerapan section."""
         self.events.append("apply_sections")
 
+    def apply_heading_numbering(self, num_id: int) -> None:
+        self.events.append("apply_heading_numbering")
+
     def verify(self) -> None:
         """Catat verifikasi package."""
         self.events.append("verify")
@@ -357,7 +360,7 @@ def test_pipeline_writes_manifest_after_package_save(
     )
 
     assert saved_before_manifest == [True]
-    assert package.events == ["open", "apply_sections", "verify", "save"]
+    assert package.events == ["open", "apply_heading_numbering", "apply_sections", "verify", "save"]
     assert result.manifest == output.parent / MANIFEST_NAME
     assert result.warnings == ("FILTER-TERM: istilah asing",)
     saved = json.loads(result.manifest.read_text(encoding="utf-8"))

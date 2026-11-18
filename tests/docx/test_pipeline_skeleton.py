@@ -15,6 +15,7 @@ from autooffice.docx.config.schema import (
 from autooffice.docx.document import Document, read_document
 from autooffice.docx.engine import pipeline
 from autooffice.docx.errors import ConfigError, PipelineError
+from autooffice.docx.numbering import ARABIC_DOTTED, ROMAN_CHAPTER
 
 
 class _FakePackage:
@@ -33,6 +34,9 @@ class _FakePackage:
         """Catat peran section yang diminta."""
         self.events.append("apply_sections")
         self.roles = roles
+
+    def apply_heading_numbering(self, num_id: int) -> None:
+        self.events.append("apply_heading_numbering")
 
     def verify(self) -> None:
         """Catat verifikasi package."""
@@ -83,7 +87,7 @@ def test_wrong_front_matter_type_is_rejected() -> None:
 
 
 def test_removed_keys_are_unknown() -> None:
-    for removed in ("heading_numbering", "pagination", "tables", "lists"):
+    for removed in ("pagination", "tables", "lists"):
         with pytest.raises(ConfigError, match="CONFIG-UNKNOWN-KEY"):
             validate_front_matter({removed: {}})
 
@@ -112,6 +116,36 @@ def test_toc_defaults_to_enabled() -> None:
 
     assert config.toc is True
     assert DocumentConfig().toc is True
+
+
+def test_heading_numbering_defaults_to_roman_chapter() -> None:
+    config = validate_front_matter({"captions": {"enabled": False}, "toc": False})
+
+    assert config.heading_numbering == ROMAN_CHAPTER
+    assert DocumentConfig().heading_numbering == ROMAN_CHAPTER
+
+
+def test_heading_numbering_accepts_supported_values_case_insensitively() -> None:
+    for raw, expected in (("arabic_dotted", ARABIC_DOTTED), ("BAB_ROMAN", ROMAN_CHAPTER)):
+        config = validate_front_matter(
+            {"captions": {"enabled": False}, "toc": False, "heading_numbering": raw}
+        )
+
+        assert config.heading_numbering == expected
+
+
+def test_unknown_heading_numbering_is_rejected_with_choices() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-TYPE") as error:
+        validate_front_matter({"heading_numbering": "upper_roman"})
+
+    assert "bab_roman" in error.value.message
+    assert "arabic_dotted" in error.value.message
+    assert "upper_roman" in error.value.message
+
+
+def test_non_text_heading_numbering_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-TYPE"):
+        validate_front_matter({"heading_numbering": 1})
 
 
 def test_caption_config_is_normalized_from_front_matter() -> None:
@@ -337,7 +371,16 @@ def test_pipeline_calls_stages_in_fixed_order(
         ),
     )
 
-    assert events == ["read", "validate", "pandoc", "open", "apply_sections", "verify", "save"]
+    assert events == [
+        "read",
+        "validate",
+        "pandoc",
+        "open",
+        "apply_heading_numbering",
+        "apply_sections",
+        "verify",
+        "save",
+    ]
     assert package.roles == ("body",)
     assert package.saved == tmp_path / "Tugas.docx"
     assert result.intermediate.name == "Tugas.pandoc.docx"

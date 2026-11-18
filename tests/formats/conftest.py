@@ -15,7 +15,12 @@ from pathlib import Path
 import pytest
 
 from autooffice.docx.engine.pipeline import PipelineOptions, PipelineResult, run_pipeline
-from autooffice.docx.package import DocumentPackage, apply_sections, verify_or_raise
+from autooffice.docx.package import (
+    DocumentPackage,
+    apply_heading_numbering,
+    apply_sections,
+    verify_or_raise,
+)
 
 __all__ = [
     "BuiltDocument",
@@ -110,6 +115,10 @@ class PackageAdapter:
     def apply_sections(self, roles: Sequence[str]) -> None:
         """Terapkan peran section pada paket."""
         apply_sections(self._require(), roles)
+
+    def apply_heading_numbering(self, num_id: int) -> None:
+        """Pasang numbering heading pilihan pada style Heading1-3."""
+        apply_heading_numbering(self._require(), num_id)
 
     def verify(self) -> None:
         """Verifikasi paket sebelum disimpan."""

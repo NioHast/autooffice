@@ -25,6 +25,7 @@ from .errors import (
     FieldError,
     FooterError,
     FootnoteError,
+    NumberingError,
     PackageError,
     PackageOpenError,
     PackageSaveError,
@@ -50,6 +51,12 @@ from .footnotes import (
     referenced_footnote_ids,
     verify_references,
 )
+from .numbering import (
+    NUMBERING_PART,
+    apply_heading_numbering,
+    style_heading_num_ids,
+    verify_heading_numbering,
+)
 from .sections import (
     ROLE_RULES,
     Section,
@@ -70,6 +77,7 @@ __all__ = [
     "FOOTNOTES_CONTENT_TYPE",
     "FOOTNOTES_PART",
     "FOOTNOTES_RELATIONSHIP",
+    "NUMBERING_PART",
     "ROLE_RULES",
     "STYLES_CONTENT_TYPE",
     "STYLES_PART",
@@ -79,6 +87,7 @@ __all__ = [
     "FooterError",
     "Footnote",
     "FootnoteError",
+    "NumberingError",
     "PackageError",
     "PackageOpenError",
     "PackageSaveError",
@@ -93,6 +102,7 @@ __all__ = [
     "add_footnote",
     "add_footnote_reference",
     "add_footnote_with_reference",
+    "apply_heading_numbering",
     "apply_sections",
     "field_balance_problems",
     "footer_part",
@@ -104,6 +114,8 @@ __all__ = [
     "read_instructions",
     "referenced_footnote_ids",
     "serialize_xml",
+    "style_heading_num_ids",
+    "verify_heading_numbering",
     "verify_or_raise",
     "verify_package",
     "verify_references",
