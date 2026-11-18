@@ -1,5 +1,5 @@
 ---
-title: "Caption dengan prefix"
+title: "Caption judul saja"
 author: "Nama Mahasiswa"
 nim: "30000000000000"
 lang: "id-ID"
@@ -11,35 +11,32 @@ bibliography: references.bib
 
 # Pendahuluan
 
-Dokumen ini menguji caption yang sudah memuat prefix nomor dari naskah. Pipeline
-harus membaca prefix lama, membuangnya, lalu menulis nomor baru berdasarkan bab
-dan urutan objek.
+Dokumen ini menguji caption yang ditulis sebagai judul saja. Filter menambahkan
+label dan nomor berdasarkan bab serta urutan objek.
 
-## Tabel dengan prefix
+## Tabel judul saja
 
-: Tabel 1.1:Data responden
+: Data responden
 
 | Nama | Nilai |
 | --- | --- |
 | Ahmad | 90 |
 | Budi | 85 |
 
-Caption tabel di atas ditulis dengan titik dua tanpa spasi setelah angka.
-Pipeline menormalkannya menjadi satu spasi sebelum judul.
+Caption tabel di atas tidak memuat label maupun nomor. Filter menulis prefix
+`Tabel 1.1` di depannya.
 
-## Gambar dengan prefix
+## Gambar judul saja
 
-![Gambar 3D](gambar/kotak.png)
+![Kotak](gambar/kotak.png)
 
-Alt text gambar memakai bentuk `Gambar 3D`. Huruf `D` setelah angka membuat
-`3D` bukan nomor caption, sehingga pipeline harus mempertahankan kata `3D`
-sebagai bagian judul.
+Alt text gambar juga hanya memuat judul. Filter menulis prefix `Gambar 1.1` di
+depan judul.
 
 # Pembahasan
 
-Paragraf ini memenuhi urutan bab. Prefix caption pada bab pertama sudah diuji.
+Paragraf ini memenuhi urutan bab.
 
 # Penutup
 
-Dokumen ini tidak memakai caption dengan label Inggris. Bentuk itu diuji pada
-fixture error terpisah.
+Paragraf penutup untuk memenuhi urutan bab.
