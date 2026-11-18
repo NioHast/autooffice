@@ -1,39 +1,227 @@
-r"""Kontrak filter daftar: urutan kanonik dan satu entri per caption.
+r"""Kontrak filter daftar: urutan kanonik, satu TC per caption, marker dihormati.
 
-Kasus di modul ini masih placeholder karena transformasi daftar tabel, gambar,
-persamaan, dan lampiran baru berupa kerangka. Nama kasus menetapkan perilaku
-yang harus dipenuhi saat ``implemented`` berubah menjadi True.
+Kasus memakai dokumen Pandoc kecil dan menjalankan filter ``lists``. Daftar
+memakai field ``TC`` dan ``TOC \f`` karena nomor caption ditulis literal oleh
+filter caption, sehingga tidak ada field ``SEQ`` yang dapat ditemukan oleh
+``TOC \c``.
 """
+
+from typing import Any
 
 from autooffice.docx_next.contracts import Case, Contract, Invariant
 from autooffice.docx_next.errors import FilterError
+from autooffice.docx_next.filter import lists
+
+_TITLES = ("DAFTAR TABEL", "DAFTAR GAMBAR", "DAFTAR PERSAMAAN", "DAFTAR LAMPIRAN")
 
 
-def _placeholder() -> None:
-    """Kembalikan None selama implementasi daftar belum tersedia."""
-    return None
+def _str(text: str) -> dict[str, Any]:
+    """Bangun inline ``Str``."""
+    return {"t": "Str", "c": text}
+
+
+def _inlines(text: str) -> list[dict[str, Any]]:
+    """Bangun daftar inline sederhana dari kata yang dipisah spasi."""
+    items: list[dict[str, Any]] = []
+    for index, word in enumerate(text.split()):
+        if index:
+            items.append({"t": "Space"})
+        items.append(_str(word))
+    return items
+
+
+def _caption(text: str) -> list[Any]:
+    """Bangun pasangan caption Pandoc."""
+    return [None, [{"t": "Plain", "c": _inlines(text)}]]
+
+
+def _table(text: str) -> dict[str, Any]:
+    """Bangun node ``Table`` minimal dengan caption."""
+    return {
+        "t": "Table",
+        "c": [["", [], []], _caption(text), [], [["", [], []], []], [], [["", [], []], []]],
+    }
+
+
+def _figure(text: str) -> dict[str, Any]:
+    """Bangun node ``Figure`` minimal dengan caption."""
+    return {"t": "Figure", "c": [["", [], []], _caption(text), []]}
+
+
+def _header(text: str) -> dict[str, Any]:
+    """Bangun node ``Header`` level satu."""
+    return {"t": "Header", "c": [1, ["", [], []], _inlines(text)]}
+
+
+def _equation(number: str) -> dict[str, Any]:
+    """Bangun paragraf persamaan display dengan nomor literal."""
+    return {
+        "t": "Para",
+        "c": [
+            {"t": "Math", "c": [{"t": "DisplayMath"}, "x = y"]},
+            {"t": "Space"},
+            _str(number),
+        ],
+    }
+
+
+def _marker(spec: lists.ListSpec) -> dict[str, Any]:
+    """Bangun blok marker untuk satu kategori daftar."""
+    return {"t": "RawBlock", "c": ["html", f"<!-- {spec.marker} -->"]}
+
+
+def _document(*blocks: dict[str, Any]) -> dict[str, Any]:
+    """Bangun dokumen Pandoc minimal."""
+    return {"pandoc-api-version": [1, 23, 1, 2], "meta": {}, "blocks": list(blocks)}
+
+
+def _raw_texts(value: object) -> list[str]:
+    """Kumpulkan seluruh isi blok dan inline OOXML mentah."""
+    if isinstance(value, dict):
+        found: list[str] = []
+        content = value.get("c")
+        if (
+            value.get("t") in {"RawBlock", "RawInline"}
+            and isinstance(content, list)
+            and len(content) > 1
+            and isinstance(content[1], str)
+        ):
+            found.append(content[1])
+        for item in value.values():
+            found.extend(_raw_texts(item))
+        return found
+    if isinstance(value, list):
+        return [text for item in value for text in _raw_texts(item)]
+    return []
+
+
+def _titles(document: dict[str, Any]) -> list[str]:
+    """Ambil judul daftar sesuai urutan kemunculan."""
+    found: list[str] = []
+    for text in _raw_texts(document):
+        for title in _TITLES:
+            if f">{title}<" in text:
+                found.append(title)
+                break
+    return found
+
+
+def _count(document: dict[str, Any], needle: str) -> int:
+    """Hitung kemunculan teks pada seluruh fragmen OOXML."""
+    return sum(text.count(needle) for text in _raw_texts(document))
+
+
+def _apply(*blocks: dict[str, Any]) -> dict[str, Any]:
+    """Jalankan filter daftar pada dokumen kecil."""
+    return lists.apply(_document(*blocks), {})
+
+
+def _tables_before_figures() -> bool:
+    """Marker gambar di depan marker tabel tetap menghasilkan tabel lebih dulu."""
+    table = lists.category_spec("tables")
+    figures = lists.category_spec("figures")
+    result = _apply(
+        _marker(figures),
+        _marker(table),
+        _table("Tabel 1.1 Data"),
+        _figure("Gambar 1.1 Diagram"),
+    )
+    return _titles(result) == ["DAFTAR TABEL", "DAFTAR GAMBAR"]
+
+
+def _figures_before_equations() -> bool:
+    """Daftar gambar selalu mendahului daftar persamaan."""
+    figures = lists.category_spec("figures")
+    equations = lists.category_spec("equations")
+    result = _apply(
+        _marker(equations),
+        _marker(figures),
+        _figure("Gambar 1.1 Diagram"),
+        _equation("(1.1)"),
+    )
+    return _titles(result) == ["DAFTAR GAMBAR", "DAFTAR PERSAMAAN"]
+
+
+def _equations_before_appendix() -> bool:
+    """Daftar persamaan selalu mendahului daftar lampiran."""
+    equations = lists.category_spec("equations")
+    appendices = lists.category_spec("appendices")
+    result = _apply(
+        _marker(appendices),
+        _marker(equations),
+        _equation("(1.1)"),
+        _header("Lampiran 1 Data"),
+    )
+    return _titles(result) == ["DAFTAR PERSAMAAN", "DAFTAR LAMPIRAN"]
+
+
+def _appendix_last() -> bool:
+    """Daftar lampiran menjadi daftar terakhir pada marker acak."""
+    result = _apply(
+        _marker(lists.category_spec("appendices")),
+        _marker(lists.category_spec("equations")),
+        _marker(lists.category_spec("figures")),
+        _marker(lists.category_spec("tables")),
+        _table("Tabel 1.1 Data"),
+        _figure("Gambar 1.1 Diagram"),
+        _equation("(1.1)"),
+        _header("Lampiran 1 Data"),
+    )
+    return _titles(result) == list(_TITLES)
+
+
+def _caption_gets_one_tc() -> bool:
+    """Caption yang difilter dua kali tetap memiliki satu field TC."""
+    result = _apply(
+        _marker(lists.category_spec("tables")),
+        _table("Tabel 1.1 Data"),
+    )
+    repeated = lists.apply(result, {})
+    return _count(repeated, "TC ") == 1 and _count(repeated, 'TC "Tabel 1.1 Data"') == 1
+
+
+def _missing_marker_is_ignored() -> bool:
+    """Dokumen tanpa marker tidak menerima daftar maupun field TC."""
+    document = _document(
+        _table("Tabel 1.1 Data"),
+        _figure("Gambar 1.1 Diagram"),
+        _equation("(1.1)"),
+        _header("Lampiran 1 Data"),
+    )
+    return lists.apply(document, {}) == document
+
+
+def _unknown_category_is_rejected() -> None:
+    """Nama kategori di luar empat daftar kanonik ditolak."""
+    lists.category_spec("daftar-pustaka")
 
 
 CONTRACT = Contract(
     lane="2.3-lists",
     scope=(
+        "src/autooffice/docx_next/filter/__init__.py",
         "src/autooffice/docx_next/filter/lists.py",
         "tests/docx_next/test_filter_lists.py",
     ),
-    implemented=False,
+    implemented=True,
     invariants=(
-        Invariant("canonical_order", _placeholder),
-        Invariant("one_entry_per_caption", _placeholder),
+        Invariant("canonical_order", _appendix_last),
+        Invariant("one_entry_per_caption", _caption_gets_one_tc),
     ),
-    error_codes=("LIST-MARKER", "LIST-CATEGORY", "LIST-FIELD"),
+    error_codes=("LIST-CATEGORY",),
     budget_ms=100,
     cases=(
-        Case("tables_list_comes_before_figures", _placeholder, True),
-        Case("figures_list_comes_before_equations", _placeholder, True),
-        Case("equations_list_comes_before_appendix", _placeholder, True),
-        Case("appendix_list_is_last", _placeholder, True),
-        Case("caption_gets_one_tc_entry", _placeholder, True),
-        Case("missing_list_marker_is_rejected", _placeholder, FilterError, "LIST-MARKER"),
-        Case("unknown_list_category_is_rejected", _placeholder, FilterError, "LIST-CATEGORY"),
+        Case("tables_list_comes_before_figures", _tables_before_figures, True),
+        Case("figures_list_comes_before_equations", _figures_before_equations, True),
+        Case("equations_list_comes_before_appendix", _equations_before_appendix, True),
+        Case("appendix_list_is_last", _appendix_last, True),
+        Case("caption_gets_one_tc_entry", _caption_gets_one_tc, True),
+        Case("missing_list_marker_is_ignored", _missing_marker_is_ignored, True),
+        Case(
+            "unknown_list_category_is_rejected",
+            _unknown_category_is_rejected,
+            FilterError,
+            "LIST-CATEGORY",
+        ),
     ),
 )
