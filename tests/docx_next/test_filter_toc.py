@@ -1,0 +1,235 @@
+"""Tes filter daftar isi: marker, judul, field, dan idempotensi."""
+
+from typing import Any
+from xml.etree import ElementTree
+
+import pytest
+
+from autooffice.docx_next.errors import FilterError
+from autooffice.docx_next.filter import toc
+
+W_NAMESPACE = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+W = f"{{{W_NAMESPACE}}}"
+XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
+
+
+def _meta_text(text: str) -> dict[str, Any]:
+    """Bangun nilai metadata ``MetaString``."""
+    return {"t": "MetaString", "c": text}
+
+
+def _meta_bool(value: bool) -> dict[str, Any]:
+    """Bangun nilai metadata ``MetaBool``."""
+    return {"t": "MetaBool", "c": value}
+
+
+def _marker() -> dict[str, Any]:
+    """Bangun ``RawBlock`` HTML berisi marker daftar isi."""
+    return {"t": "RawBlock", "c": ["html", "<!-- daftar-isi -->"]}
+
+
+def _paragraph(text: str) -> dict[str, Any]:
+    """Bangun paragraf sederhana."""
+    return {"t": "Para", "c": [{"t": "Str", "c": text}]}
+
+
+def _header(text: str) -> dict[str, Any]:
+    """Bangun ``Header`` level satu."""
+    return {"t": "Header", "c": [1, ["", [], []], [{"t": "Str", "c": text}]]}
+
+
+def _code_block(text: str) -> dict[str, Any]:
+    """Bangun ``CodeBlock`` tanpa atribut."""
+    return {"t": "CodeBlock", "c": [["", [], []], text]}
+
+
+def _apply(
+    blocks: list[dict[str, Any]],
+    metadata: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Jalankan filter pada blok dan kembalikan blok hasil."""
+    document = {"blocks": blocks}
+    context = {"metadata": {} if metadata is None else metadata}
+    result = toc.apply(document, context)
+    output = result["blocks"]
+    assert isinstance(output, list)
+    return output
+
+
+def _toc_fields(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Kumpulkan ``RawBlock`` OpenXML yang memuat instruksi TOC utama."""
+    return [
+        block
+        for block in blocks
+        if block.get("t") == "RawBlock"
+        and isinstance(block.get("c"), list)
+        and block["c"][0] == "openxml"
+        and toc.FIELD_INSTRUCTION in block["c"][1]
+    ]
+
+
+def _is_marker(block: dict[str, Any]) -> bool:
+    """True bila blok berupa marker daftar isi."""
+    content = block.get("c")
+    return (
+        block.get("t") == "RawBlock"
+        and isinstance(content, list)
+        and content == ["html", "<!-- daftar-isi -->"]
+    )
+
+
+def _inline_text(inlines: object) -> str:
+    """Gabungkan inline ``Str`` dan ``Space`` menjadi teks."""
+    if not isinstance(inlines, list):
+        return ""
+    parts: list[str] = []
+    for inline in inlines:
+        if not isinstance(inline, dict):
+            continue
+        if inline.get("t") == "Space":
+            parts.append(" ")
+        elif inline.get("t") == "Str":
+            parts.append(str(inline.get("c", "")))
+    return "".join(parts)
+
+
+def _title_text(block: dict[str, Any]) -> str:
+    """Ambil teks dari paragraf judul bergaya span."""
+    content = block.get("c")
+    assert isinstance(content, list)
+    assert len(content) == 1
+    span = content[0]
+    assert isinstance(span, dict)
+    span_content = span.get("c")
+    assert isinstance(span_content, list)
+    assert len(span_content) == 2
+    return _inline_text(span_content[1])
+
+
+def _field_root(block: dict[str, Any]) -> ElementTree.Element:
+    """Parse ``RawBlock`` OpenXML sebagai pohon XML."""
+    content = block.get("c")
+    assert isinstance(content, list)
+    assert len(content) == 2
+    return ElementTree.fromstring(f'<root xmlns:w="{W_NAMESPACE}">{content[1]}</root>')
+
+
+def _field_types(root: ElementTree.Element) -> list[str | None]:
+    """Ambil urutan tipe ``w:fldChar``."""
+    return [element.get(W + "fldCharType") for element in root.iter(W + "fldChar")]
+
+
+def _instruction(root: ElementTree.Element) -> str:
+    """Gabungkan seluruh teks ``w:instrText``."""
+    return "".join(element.text or "" for element in root.iter(W + "instrText"))
+
+
+def test_marker_is_replaced_by_title_and_single_field() -> None:
+    blocks = _apply([_paragraph("Awal"), _marker(), _paragraph("Akhir")])
+
+    assert [block["t"] for block in blocks] == ["Para", "Para", "RawBlock", "Para"]
+    assert _title_text(blocks[1]) == "DAFTAR ISI"
+    assert blocks[1]["c"][0]["c"][0] == ["", [], [["custom-style", "TOCHeading"]]]
+    assert len(_toc_fields(blocks)) == 1
+    assert not any(_is_marker(block) for block in blocks)
+    assert blocks[0] == _paragraph("Awal")
+    assert blocks[-1] == _paragraph("Akhir")
+
+
+def test_document_without_marker_inserts_before_first_header() -> None:
+    blocks = _apply([_paragraph("Awal"), _header("BAB I"), _paragraph("Isi")])
+
+    assert blocks[0] == _paragraph("Awal")
+    assert _title_text(blocks[1]) == "DAFTAR ISI"
+    assert len(_toc_fields(blocks)) == 1
+    assert blocks[3]["t"] == "Header"
+
+
+def test_document_without_marker_or_header_is_unchanged() -> None:
+    document = {"blocks": [_paragraph("Awal")]}
+
+    assert toc.apply(document, {}) == document
+
+
+def test_disabled_toc_removes_marker_without_field() -> None:
+    blocks = _apply(
+        [_paragraph("Awal"), _marker(), _paragraph("Akhir")],
+        {"toc": _meta_bool(False)},
+    )
+
+    assert blocks == [_paragraph("Awal"), _paragraph("Akhir")]
+    assert _toc_fields(blocks) == []
+
+
+def test_custom_title_comes_from_metadata() -> None:
+    blocks = _apply([_marker()], {"toc-title": _meta_text("DAFTAR SINGKAT")})
+
+    assert _title_text(blocks[0]) == "DAFTAR SINGKAT"
+    assert len(_toc_fields(blocks)) == 1
+
+
+def test_two_markers_keep_single_field() -> None:
+    blocks = _apply(
+        [_paragraph("Awal"), _marker(), _paragraph("Tengah"), _marker(), _paragraph("Akhir")]
+    )
+
+    assert len(_toc_fields(blocks)) == 1
+    assert not any(_is_marker(block) for block in blocks)
+    assert [block["t"] for block in blocks] == ["Para", "Para", "RawBlock", "Para", "Para"]
+    assert _title_text(blocks[1]) == "DAFTAR ISI"
+
+
+def test_transform_is_idempotent() -> None:
+    original = {
+        "meta": {},
+        "blocks": [_paragraph("Awal"), _marker(), _header("BAB I")],
+    }
+
+    first = toc.apply(original, {})
+    second = toc.apply(first, {})
+
+    assert second == first
+    assert len(_toc_fields(second["blocks"])) == 1
+
+
+def test_field_instruction_is_complete_and_uncached() -> None:
+    blocks = _apply([_marker()])
+    fields = _toc_fields(blocks)
+    assert len(fields) == 1
+
+    root = _field_root(fields[0])
+
+    assert _instruction(root) == r'TOC \o "1-3" \h \z \u'
+    assert _field_types(root) == ["begin", "separate", "end"]
+    assert list(root.iter(W + "t")) == []
+    instruction = next(root.iter(W + "instrText"))
+    assert instruction.get(XML_SPACE) == "preserve"
+
+
+def test_marker_inside_code_block_is_ignored() -> None:
+    code = _code_block("<!-- daftar-isi -->")
+    blocks = _apply([code, _header("BAB I")])
+
+    assert blocks[0] == code
+    assert _title_text(blocks[1]) == "DAFTAR ISI"
+    assert len(_toc_fields(blocks)) == 1
+    assert blocks[3]["t"] == "Header"
+
+
+def test_malformed_existing_toc_field_is_rejected() -> None:
+    malformed = {
+        "t": "RawBlock",
+        "c": [
+            "openxml",
+            '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+            '<w:r><w:instrText>TOC \\o "1-3"</w:instrText></w:r></w:p>',
+        ],
+    }
+
+    with pytest.raises(FilterError, match="TOC-FIELD"):
+        _apply([malformed])
+
+
+def test_non_text_title_is_rejected() -> None:
+    with pytest.raises(FilterError, match="TOC-TITLE"):
+        _apply([_marker()], {"toc-title": _meta_bool(True)})
