@@ -6,10 +6,11 @@ yang memblokir. Semua perintah bersifat lokal: Ruff, mypy, pytest dengan
 coverage, coverage policy berbasis risiko, import contracts, lock check, docs
 checker, test-quality checker, pemeriksa path/package, pemeriksa fitur PDF/COM
 yang dihapus, checker style Python, checker identifier, checker komentar,
-checker kontrak kode (`contracts`), checker kompleksitas (`complexity`),
-checker kontrak filter (`filter-contract`), dan checker kontrak kerja
-(`lane-contracts`). Tidak ada langkah yang memanggil Google API atau layanan
-eksternal.
+checker kontrak kode (`contracts`), checker simetri schema (`schema-symmetry`),
+checker literal tampilan (`display-literals`), checker kompleksitas
+(`complexity`), checker kontrak filter (`filter-contract`), dan checker kontrak
+kerja (`lane-contracts`). Tidak ada langkah yang memanggil Google API atau
+layanan eksternal.
 
 Pemakaian:
     python tools/quality/gate.py
@@ -116,6 +117,18 @@ def build_steps() -> tuple[Step, ...]:
             "contracts",
             "Checker konsistensi kontrak kode, kasus minimum, cakupan, dan dokumen",
             ("uv", "run", "python", "tools/quality/check_contracts.py"),
+            blocking=True,
+        ),
+        Step(
+            "schema-symmetry",
+            "Checker simetri field DocumentConfig dan pembacaan kunci engine",
+            ("uv", "run", "python", "tools/quality/check_schema_symmetry.py"),
+            blocking=True,
+        ),
+        Step(
+            "display-literals",
+            "Checker teks tampilan hardcode pada filter, engine, dan package",
+            ("uv", "run", "python", "tools/quality/check_no_display_literals.py"),
             blocking=True,
         ),
         Step(

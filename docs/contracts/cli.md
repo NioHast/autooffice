@@ -77,7 +77,7 @@ eksplisit mencakup arsip, ADR, fixture golden, dan guard negatif.
 | `--theme NAME` | `.yaml` | `indigo` atau `hitam`; menimpa `theme.name`; error untuk `.md`. |
 | `--terms` | `.md` | Glosarium `glossary: terms.txt` dan style `ForeignTerm`; tanpa marker dan tanpa `istilah-baru.txt`; error untuk `.yaml`. |
 | `--dry-run` | semua | Validasi penuh dan cetak rencana; tidak menulis output, state, atau remote. |
-| `--keep` | `.md` | Mempertahankan intermediate engine baru di lokasi yang didokumentasikan; dipakai bersama `--engine next`. |
+| `--keep` | `.md` | Mempertahankan intermediate engine baru (`<stem>.pandoc.docx`) di direktori output; dipakai bersama `--engine next`. |
 | `--keep-intermediate` | semua | **Transisi:** nama intermediate engine lama; dipertahankan sampai cutover, lalu dihapus. |
 | `--sync MODE` | `.yaml` + `slides` | `push` (default), `pull`, `diff`, `apply`. |
 
@@ -92,11 +92,13 @@ Input `.md` dengan engine next:
 - Manifest `out/build.json` di direktori output; `--out DIR` menggantinya
   menjadi `<DIR>/build.json`.
 - Intermediate dipertahankan dengan `--keep`; tanpa flag workspace dibersihkan.
+- Intermediate engine baru (`<stem>.pandoc.docx`) selalu berada di direktori
+  output; `--keep` hanya menentukan apakah berkas itu dihapus setelah build.
 - Tidak ada `.laporan/manifest.json`, `.laporan/istilah-baru.txt`, atau
   bookmark `pNNNN`.
 - `examples/<name>/document.md` default ke `examples/<name>/out/`.
-- `--out DIR` hanya menimpa direktori output final, termasuk lokasi manifest.
-  Workspace source dan intermediate tetap berada di samping dokumen sumber.
+- `--out DIR` hanya menimpa direktori output final, termasuk lokasi manifest
+  dan intermediate.
 
 Input `.md` dengan engine lama selama transisi tetap menulis
 `.laporan/manifest.json`, `.laporan/istilah-baru.txt`, dan `.laporan-build/` di

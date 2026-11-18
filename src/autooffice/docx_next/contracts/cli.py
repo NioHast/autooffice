@@ -2,6 +2,10 @@
 
 Kasus di modul ini memanggil parser dan validator CLI nyata. Kasus yang
 menyentuh berkas memakai direktori sementara agar tidak menulis ke repo.
+
+Intermediate engine baru, termasuk yang dipertahankan ``--keep``, ditulis di
+direktori output sebagai ``<stem>.pandoc.docx``; lokasinya tidak mengikuti
+direktori ``document.md``.
 """
 
 import contextlib
@@ -112,9 +116,10 @@ CONTRACT = Contract(
         "CLI-FLAG",
         "CLI-OUT-NOT-DIR",
         "CLI-OUTPUT",
-        "CLI-USAGE",
     ),
     budget_ms=None,
+    config=(),
+    literals=(),
     cases=(
         Case("engine_default_is_accepted", _engine_default, "legacy"),
         Case("engine_next_is_accepted", _engine_next, "next"),

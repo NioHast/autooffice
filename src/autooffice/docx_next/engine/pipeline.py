@@ -44,6 +44,8 @@ PANDOC_EXECUTABLE = "pandoc"
 PANDOC_FILTER = "autooffice-pandoc-filter"
 DEFAULT_GLOSSARY = "terms.txt"
 DEFAULT_ROLES: tuple[str, ...] = ("body",)
+CITATION_KEYS: tuple[str, ...] = ("bibliography", "csl")
+DEFAULT_BIBLIOGRAPHY = "references.bib"
 _PANDOC_VERSION_LINE = re.compile(r"^pandoc(?:\.exe)?\s+(?P<version>\S+)", re.IGNORECASE)
 
 
@@ -107,11 +109,14 @@ def build_pandoc_command(
     reference: str | Path,
     **options: object,
 ) -> tuple[str, ...]:
-    """Susun argv Pandoc dari opsi ``pandoc`` dan ``metadata``.
+    """Susun argv Pandoc dari opsi ``pandoc``, ``metadata``, dan ``citeproc``.
 
     Front matter ``document.md`` sudah menjadi metadata Pandoc. Pipeline tidak
     menulis ulang ``captions`` atau ``titles`` lewat ``--metadata`` agar blok
-    dari naskah tidak tertimpa nilai boolean.
+    dari naskah tidak tertimpa nilai boolean. ``--resource-path`` selalu
+    menunjuk direktori ``document.md`` supaya gambar relatif seperti
+    ``gambar/…`` ditemukan. ``--citeproc`` ditambahkan hanya bila naskah
+    meminta sitasi.
     """
     pandoc = str(options.get("pandoc", PANDOC_EXECUTABLE))
     metadata = options.get("metadata")
@@ -120,11 +125,26 @@ def build_pandoc_command(
         str(source),
         "--to=docx",
         f"--reference-doc={reference}",
+        f"--resource-path={Path(source).parent}",
     ]
     if metadata is not None:
         arguments.append(f"--metadata-file={metadata}")
+    if options.get("citeproc"):
+        arguments.append("--citeproc")
     arguments.extend(("--filter", PANDOC_FILTER, "-o", str(output)))
     return tuple(arguments)
+
+
+def _citeproc_requested(front_matter: Mapping[str, object], source: Path) -> bool:
+    """True bila naskah memakai sitasi dan butuh ``--citeproc``.
+
+    Front matter ``bibliography`` atau ``csl`` menjadi penanda eksplisit.
+    Tanpa penanda itu, ``references.bib`` di samping ``document.md`` juga
+    dianggap permintaan sitasi supaya naskah contoh langsung bekerja.
+    """
+    if any(front_matter.get(key) is not None for key in CITATION_KEYS):
+        return True
+    return (source.parent / DEFAULT_BIBLIOGRAPHY).is_file()
 
 
 def _format_id(document: Document) -> str:
@@ -288,6 +308,7 @@ def build_document(
             reference,
             pandoc=settings.pandoc,
             metadata=metadata,
+            citeproc=_citeproc_requested(document.front_matter, Path(source)),
         )
         warnings = list(settings.warnings)
         pandoc_started = time.perf_counter()

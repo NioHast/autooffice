@@ -14,7 +14,9 @@ Analisis sengaja konservatif: hanya nama yang jelas merujuk ke
 ``DocumentConfig`` atau mapping front matter yang dihitung, sehingga kunci
 struktural Pandoc seperti ``t`` dan ``c`` tidak pernah dilaporkan. Kunci yang
 sah tetapi tidak terdeteksi otomatis dapat dikecualikan lewat allowlist
-eksplisit yang menyebut kunci, arah temuan, dan alasan.
+eksplisit yang menyebut kunci, arah temuan, dan alasan. ``titles`` dikecualikan
+karena hanya divalidasi untuk fail-fast; nilainya dibaca filter dari metadata
+Pandoc, bukan dari ``DocumentConfig``.
 
 Pemakaian:
     python tools/quality/check_schema_symmetry.py [akar-repo]
@@ -102,7 +104,13 @@ class Result:
         return not self.findings
 
 
-DEFAULT_ALLOWLIST: tuple[AllowEntry, ...] = ()
+DEFAULT_ALLOWLIST: tuple[AllowEntry, ...] = (
+    AllowEntry(
+        "titles",
+        DEAD_KEY,
+        "divalidasi untuk fail-fast; nilai lewat metadata Pandoc",
+    ),
+)
 
 
 def _parse(path: Path, display: str) -> ast.Module:

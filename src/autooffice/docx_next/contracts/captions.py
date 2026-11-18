@@ -9,7 +9,7 @@ nomor, serta isi ``Code`` dan ``CodeBlock`` yang tidak boleh berubah.
 
 from typing import Any
 
-from autooffice.docx_next.contracts import Case, Contract, Invariant
+from autooffice.docx_next.contracts import Case, ConfigKey, Contract, Invariant
 from autooffice.docx_next.errors import FilterError
 from autooffice.docx_next.filter import captions, meta
 
@@ -284,6 +284,24 @@ def _no_code_touch() -> bool:
     return bool(result["blocks"][1] == code_block and result["blocks"][2] == paragraph)
 
 
+def _captions_default_to_enabled() -> bool:
+    """Tanpa kunci ``enabled``, caption tetap aktif."""
+    document = _document(
+        [_header(1, "Bab"), _table(_caption("Data"))],
+        _default_config_map(),
+    )
+    return _caption_texts(captions.apply(document, {})) == ["Tabel 1.1 Data"]
+
+
+def _missing_separator_uses_space() -> bool:
+    """Tanpa kunci ``separator``, label dan nomor dipisah satu spasi."""
+    document = _document(
+        [_header(1, "Bab"), _table(_caption("Data"))],
+        _default_config_map(),
+    )
+    return _caption_texts(captions.apply(document, {})) == ["Tabel 1.1 Data"]
+
+
 CONTRACT = Contract(
     lane="2.1-captions",
     scope=(
@@ -305,8 +323,37 @@ CONTRACT = Contract(
         "CONFIG-UNKNOWN-KEY",
     ),
     budget_ms=50,
+    config=(
+        ConfigKey(
+            "captions.enabled",
+            "document.md",
+            "opsional; default true",
+            "captions_default_to_enabled",
+        ),
+        ConfigKey(
+            "captions.table.label",
+            "document.md",
+            "captions.enabled tidak false",
+            "missing_caption_labels_are_rejected",
+        ),
+        ConfigKey(
+            "captions.figure.label",
+            "document.md",
+            "captions.enabled tidak false",
+            "missing_caption_labels_are_rejected",
+        ),
+        ConfigKey(
+            "captions.separator",
+            "document.md",
+            "opsional; default satu spasi",
+            "missing_separator_uses_space",
+        ),
+    ),
+    literals=(),
     cases=(
         Case("caption_label_comes_from_config", _label_from_config, True),
+        Case("captions_default_to_enabled", _captions_default_to_enabled, True),
+        Case("missing_separator_uses_space", _missing_separator_uses_space, True),
         Case("caption_number_uses_chapter_ordinal", _chapter_ordinal, True),
         Case("caption_written_once_on_repeat", _written_once, True),
         Case("caption_number_unique_per_kind", _unique_per_kind, True),

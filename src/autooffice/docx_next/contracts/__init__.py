@@ -1,9 +1,9 @@
 """Tipe dan runner kontrak kode mesin DOCX clean room."""
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 
-__all__ = ["Case", "Contract", "Invariant", "run_cases"]
+__all__ = ["Case", "ConfigKey", "Contract", "Invariant", "run_cases"]
 
 
 @dataclass(frozen=True)
@@ -25,8 +25,29 @@ class Case:
 
 
 @dataclass(frozen=True)
+class ConfigKey:
+    """Satu kunci konfigurasi yang dimiliki jalur kerja beserta kasus negatifnya.
+
+    ``path`` memakai bentuk bertitik seperti ``captions.table.label``,
+    ``owner`` menyebut berkas tempat nilai ditulis, ``required_when``
+    menjelaskan kapan kunci wajib ada, dan ``negative_case`` menamai ``Case``
+    yang menguji kunci hilang atau tidak valid.
+    """
+
+    path: str
+    owner: str
+    required_when: str
+    negative_case: str
+
+
+@dataclass(frozen=True)
 class Contract:
-    """Kontrak satu jalur kerja beserta cakupan, invarian, dan kasusnya."""
+    """Kontrak satu jalur kerja beserta cakupan, invarian, dan kasusnya.
+
+    ``config`` mencatat kunci konfigurasi yang dimiliki jalur kerja.
+    ``literals`` mencatat teks tampilan yang sah berada di kode; setiap
+    literal wajib punya alasan di ``literal_reasons``.
+    """
 
     lane: str
     scope: tuple[str, ...]
@@ -35,6 +56,9 @@ class Contract:
     error_codes: tuple[str, ...]
     budget_ms: int | None
     cases: tuple[Case, ...]
+    config: tuple[ConfigKey, ...] = ()
+    literals: tuple[str, ...] = ()
+    literal_reasons: Mapping[str, str] = field(default_factory=dict)
 
 
 def _expected_exception(expect: object) -> type[Exception] | None:

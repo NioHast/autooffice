@@ -167,6 +167,8 @@ CONTRACT = Contract(
         "MANIFEST-INPUT",
     ),
     budget_ms=None,
+    config=(),
+    literals=(),
     cases=(
         Case("required_keys_stable", _schema_stable, True),
         Case("output_sha256_matches", _hash_matches, True),

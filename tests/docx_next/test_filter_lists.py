@@ -158,8 +158,8 @@ def test_two_tables_and_two_figures_get_one_tc_each() -> None:
     assert _count(result, 'TC "Tabel 2.2 Hasil"') == 1
     assert _count(result, 'TC "Gambar 2.1 Diagram"') == 1
     assert _count(result, 'TC "Gambar 2.2 Alur"') == 1
-    assert _count(result, '\\f "Tabel" \\l 1') == 2
-    assert _count(result, '\\f "Gambar" \\l 1') == 2
+    assert _count(result, '\\f "Table" \\l 1') == 2
+    assert _count(result, '\\f "Figure" \\l 1') == 2
     assert _count(result, "TC ") == 4
     assert _count(result, "<w:vanish/>") == 4
     assert _count(result, 'w:val="TableofFigures"') == 4
@@ -275,7 +275,7 @@ def test_equation_uses_literal_number_for_tc() -> None:
 
     result = lists.apply(document, _context())
 
-    assert _count(result, 'TC "(2.1)" \\f "Persamaan" \\l 1') == 1
+    assert _count(result, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
     assert _titles(result) == ["DAFTAR PERSAMAAN"]
 
 
@@ -287,9 +287,9 @@ def test_appendix_heading_gets_tc_and_list() -> None:
 
     result = lists.apply(document, _context())
 
-    assert _count(result, 'TC "Lampiran 1 Data" \\f "Lampiran" \\l 1') == 1
+    assert _count(result, 'TC "Lampiran 1 Data" \\f "Appendix" \\l 1') == 1
     assert _titles(result) == ["DAFTAR LAMPIRAN"]
-    assert _count(result, 'TOC \\f "Lampiran" \\h') == 1
+    assert _count(result, 'TOC \\f "Appendix" \\h') == 1
 
 
 def test_toc_fields_use_f_switch_not_c_switch() -> None:

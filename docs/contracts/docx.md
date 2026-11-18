@@ -31,9 +31,10 @@ termasuk numbering heading native Word pada ADR 0015.
    dokumen. `format.yaml` dan `structure.yaml` tidak dibawa ke engine baru dan
    dihapus saat cutover; [ADR 0020](../decisions/0020-per-document-settings.md)
    diperluas oleh ADR 0024.
-3. Pandoc dan `--citeproc` tetap dipakai. Engine baru menjalankan satu filter
-   JSON Python (`autooffice-pandoc-filter`) sebelum package pass; urutan stage
-   lama tidak dipertahankan.
+3. Pandoc dipakai dengan `--citeproc` saat front matter memuat `bibliography`
+   atau `csl`, atau saat `references.bib` ada di samping `document.md`. Engine
+   baru menjalankan satu filter JSON Python (`autooffice-pandoc-filter`)
+   sebelum package pass; urutan stage lama tidak dipertahankan.
 4. Hanya ada satu `DocumentPackage.load()` dan satu `DocumentPackage.save()`
    untuk dokumen target. Part non-target harus byte-identik setelah
    normalisasi timestamp dan metadata.

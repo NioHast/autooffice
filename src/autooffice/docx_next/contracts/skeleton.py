@@ -136,6 +136,8 @@ CONTRACT = Contract(
     ),
     error_codes=("FILTER-INPUT", "FILTER-NODE", "FILTER-OUTPUT"),
     budget_ms=100,
+    config=(),
+    literals=(),
     cases=(
         Case("valid_input_roundtrip", _valid_input_roundtrip, True),
         Case("empty_document_roundtrip", _empty_document_roundtrip, True),

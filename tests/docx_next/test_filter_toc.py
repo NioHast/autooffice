@@ -174,6 +174,13 @@ def test_disabled_toc_removes_marker_without_field() -> None:
     assert _toc_fields(blocks) == []
 
 
+def test_missing_toc_key_enables_toc_by_default() -> None:
+    blocks = _apply([_marker()])
+
+    assert _title_text(blocks[0]) == "DAFTAR ISI"
+    assert len(_toc_fields(blocks)) == 1
+
+
 def test_custom_title_comes_from_metadata() -> None:
     blocks = _apply([_marker()], _titles("DAFTAR SINGKAT"))
 
