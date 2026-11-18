@@ -1,0 +1,4 @@
+# Istilah asing yang dipakai fixture konformasi.
+artefak
+oracle
+pipeline
