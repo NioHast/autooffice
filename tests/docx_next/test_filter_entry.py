@@ -100,8 +100,8 @@ def test_default_transforms_keep_canonical_order() -> None:
     assert [transform.name for transform in TRANSFORMS] == [
         "captions",
         "toc",
-        "lists",
         "equations",
+        "lists",
         "terms",
         "frontmatter",
     ]
