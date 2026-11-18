@@ -6,9 +6,11 @@ import pytest
 
 from autooffice.docx_next.document import read_document
 from autooffice.docx_next.validate import (
+    BodyOrderIssue,
     CaptionIssue,
     ValidationError,
     body_start_line,
+    check_body_order,
     check_markdown,
     check_text,
     ensure_valid,
@@ -16,6 +18,7 @@ from autooffice.docx_next.validate import (
 )
 
 CORPUS = Path(__file__).resolve().parents[2] / "tools" / "parity" / "corpus" / "docs"
+BODY_ORDER_FIXTURE = "04-tanpa-heading-1.md"
 
 
 def write_markdown(tmp_path: Path, name: str, text: str) -> Path:
@@ -427,7 +430,10 @@ def test_ensure_valid_raises_with_path_and_line() -> None:
     assert "tabel" in error.value.message
 
 
-@pytest.mark.parametrize("name", [path.name for path in sorted(CORPUS.glob("*.md"))])
+@pytest.mark.parametrize(
+    "name",
+    [path.name for path in sorted(CORPUS.glob("*.md")) if path.name != BODY_ORDER_FIXTURE],
+)
 def test_real_corpus_is_accepted(name: str) -> None:
     path = CORPUS / name
     document = read_document(path)
@@ -440,3 +446,78 @@ def test_corpus_table_without_caption_is_rejected(tmp_path: Path) -> None:
     text = source.read_text(encoding="utf-8").replace(": Data header-only\n", "")
 
     assert any(issue.kind == "tabel" for issue in validate_markdown(text))
+
+
+def test_corpus_without_heading_1_is_rejected() -> None:
+    path = CORPUS / BODY_ORDER_FIXTURE
+    document = read_document(path)
+
+    issues = validate_markdown(document.body, path=path)
+
+    assert len(issues) == 1
+    assert isinstance(issues[0], BodyOrderIssue)
+    assert issues[0].code == "CFG-BODY-ORDER"
+
+
+def test_document_with_heading_order_is_accepted() -> None:
+    text = "# Pendahuluan\n\n## Latar Belakang\n\n### Ruang Lingkup\n\n# Pembahasan\n\n## Hasil\n"
+
+    assert validate_markdown(text) == []
+
+
+def test_heading_two_inside_code_fence_is_ignored() -> None:
+    text = "```markdown\n## Bukan heading\n```\n\n# Pendahuluan\n\n## Latar Belakang\n"
+
+    assert validate_markdown(text) == []
+
+
+def test_heading_two_before_body_is_ignored() -> None:
+    text = "## Identitas front matter\n\n# Pendahuluan\n"
+
+    assert validate_markdown(text) == []
+
+
+def test_heading_two_before_body_marker_is_ignored() -> None:
+    text = "## Identitas front matter\n\n<!-- section: body -->\n\n# Pendahuluan\n"
+
+    assert validate_markdown(text) == []
+
+
+def test_heading_two_after_body_marker_without_heading_one_rejected() -> None:
+    text = "<!-- section: body -->\n\n## Latar Belakang\n\n# Pendahuluan\n"
+
+    issues = validate_markdown(text)
+
+    assert len(issues) == 1
+    assert isinstance(issues[0], BodyOrderIssue)
+    assert issues[0].line == 3
+    assert issues[0].code == "CFG-BODY-ORDER"
+
+
+def test_heading_three_before_heading_one_rejected() -> None:
+    text = "<!-- section: body -->\n\n### Ruang Lingkup\n\n# Pendahuluan\n"
+
+    issues = check_body_order(text)
+
+    assert len(issues) == 1
+    assert issues[0].line == 3
+    assert issues[0].code == "CFG-BODY-ORDER"
+
+
+def test_paragraph_only_document_without_heading_1_rejected() -> None:
+    issues = validate_markdown("Hanya paragraf body.\n")
+
+    assert [issue.code for issue in issues] == ["CFG-BODY-ORDER"]
+
+
+def test_empty_body_is_accepted() -> None:
+    assert validate_markdown("") == []
+    assert validate_markdown("\n\n") == []
+
+
+def test_ensure_valid_raises_body_order_code() -> None:
+    with pytest.raises(ValidationError, match="CFG-BODY-ORDER") as error:
+        ensure_valid("Hanya paragraf body.\n", path="document.md")
+
+    assert error.value.code == "CFG-BODY-ORDER"
+    assert "document.md" in error.value.message

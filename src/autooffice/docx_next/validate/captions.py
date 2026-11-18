@@ -19,8 +19,10 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
-from .errors import ValidationError
+from .body_order import BodyOrderIssue, check_body_order
+from .errors import CAPTION_CODE, ValidationError
 from .fences import masked_lines
 from .markers import TABLE_SKIP_MARKER_NAMES, marker_name
 
@@ -39,6 +41,7 @@ class CaptionIssue:
     kind: str
     message: str
     path: Path | None = None
+    code: ClassVar[str] = CAPTION_CODE
 
     def render(self) -> str:
         """Format temuan sebagai ``path:line: kind message``."""
@@ -307,20 +310,22 @@ def validate_markdown(
     *,
     path: Path | str | None = None,
     line_offset: int = 0,
-) -> list[CaptionIssue]:
-    """Validasi caption pada Markdown dan kembalikan semua temuan.
+) -> list[CaptionIssue | BodyOrderIssue]:
+    """Validasi caption dan urutan heading body pada Markdown.
 
-    Pemeriksaan dimulai dari Heading 1 pertama sehingga gambar dekoratif dan
-    tabel tata letak pada sampul atau halaman pengesahan tidak diwajibkan
-    caption. Bila teks tidak memuat Heading 1, seluruh teks diperiksa.
+    Pemeriksaan caption dimulai dari Heading 1 pertama sehingga gambar
+    dekoratif dan tabel tata letak pada sampul atau halaman pengesahan tidak
+    diwajibkan caption. Bila teks tidak memuat Heading 1, seluruh teks
+    diperiksa. Urutan heading memakai batas marker body bila ada, atau Heading
+    1 pertama bila tidak ada marker.
     """
 
     body, start = _body_slice(text)
-    return check_text(
-        body,
-        path=path,
-        line_offset=line_offset + start,
-    )
+    issues: list[CaptionIssue | BodyOrderIssue] = [
+        *check_body_order(text, path=path, line_offset=line_offset),
+        *check_text(body, path=path, line_offset=line_offset + start),
+    ]
+    return issues
 
 
 def ensure_valid(
