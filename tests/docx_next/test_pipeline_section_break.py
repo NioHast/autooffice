@@ -158,7 +158,7 @@ def test_materialized_section_break_produces_two_sections(tmp_path: Path) -> Non
     output = tmp_path / "out.docx"
 
     completed = subprocess.run(
-        pipeline.build_pandoc_command(source, output, REFERENCE),
+        pipeline.build_pandoc_command(source, output, REFERENCE, toc=False),
         capture_output=True,
         text=True,
         encoding="utf-8",

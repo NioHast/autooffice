@@ -412,14 +412,14 @@ def _build(source: Path, tmp_path: Path, runner: _RecordingRunner) -> pipeline.P
     )
 
 
-def test_pipeline_passes_glossary_as_temporary_metadata(tmp_path: Path) -> None:
+def test_pipeline_passes_glossary_as_curated_metadata(tmp_path: Path) -> None:
     source = _source(tmp_path, "glossary: istilah.txt")
     (tmp_path / "istilah.txt").write_text("# komentar\nmachine learning\n", encoding="utf-8")
     runner = _RecordingRunner()
 
     result = _build(source, tmp_path, runner)
 
-    assert runner.metadata == {terms.TERMS_METADATA_KEY: ["machine learning"]}
+    assert runner.metadata[terms.TERMS_METADATA_KEY] == ["machine learning"]
     assert runner.metadata_path is not None
     assert not runner.metadata_path.exists()
     assert any(item.startswith("--metadata-file=") for item in result.command)
@@ -432,17 +432,18 @@ def test_pipeline_reads_default_terms_txt_next_to_document(tmp_path: Path) -> No
 
     _build(source, tmp_path, runner)
 
-    assert runner.metadata == {terms.TERMS_METADATA_KEY: ["machine learning"]}
+    assert runner.metadata[terms.TERMS_METADATA_KEY] == ["machine learning"]
 
 
-def test_pipeline_without_glossary_has_no_metadata_file(tmp_path: Path) -> None:
+def test_pipeline_without_glossary_omits_terms_metadata(tmp_path: Path) -> None:
     source = _source(tmp_path, "title: Contoh")
     runner = _RecordingRunner()
 
     result = _build(source, tmp_path, runner)
 
-    assert runner.metadata is None
-    assert not any(item.startswith("--metadata-file=") for item in result.command)
+    assert runner.metadata is not None
+    assert terms.TERMS_METADATA_KEY not in runner.metadata
+    assert any(item.startswith("--metadata-file=") for item in result.command)
 
 
 def test_pipeline_rejects_missing_explicit_glossary(tmp_path: Path) -> None:

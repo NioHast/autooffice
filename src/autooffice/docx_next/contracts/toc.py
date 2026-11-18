@@ -164,16 +164,16 @@ def _code_block_case() -> object:
 
 
 def _disabled_case() -> object:
-    """``toc: false`` menghapus marker tanpa menulis field."""
+    """``autooffice-toc: false`` menghapus marker tanpa menulis field."""
     result = _apply(
         [_paragraph("Awal"), _marker(), _paragraph("Akhir")],
-        {"toc": _meta_bool(False)},
+        {toc.TOC_METADATA_KEY: _meta_bool(False)},
     )
     return (result, len(_toc_fields(result)), _marker_count(result))
 
 
 def _default_case() -> object:
-    """Tanpa metadata ``toc``, daftar isi tetap aktif."""
+    """Tanpa metadata ``autooffice-toc``, daftar isi tetap aktif."""
     result = _apply([_marker()])
     return (len(_toc_fields(result)), _marker_count(result))
 

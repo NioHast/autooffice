@@ -167,11 +167,17 @@ def test_document_without_marker_or_header_is_unchanged() -> None:
 def test_disabled_toc_removes_marker_without_field() -> None:
     blocks = _apply(
         [_paragraph("Awal"), _marker(), _paragraph("Akhir")],
-        {"toc": _meta_bool(False)},
+        {toc.TOC_METADATA_KEY: _meta_bool(False)},
     )
 
     assert blocks == [_paragraph("Awal"), _paragraph("Akhir")]
     assert _toc_fields(blocks) == []
+
+
+def test_legacy_toc_key_does_not_control_filter() -> None:
+    blocks = _apply([_marker()], {"toc": _meta_bool(False)})
+
+    assert len(_toc_fields(blocks)) == 1
 
 
 def test_missing_toc_key_enables_toc_by_default() -> None:

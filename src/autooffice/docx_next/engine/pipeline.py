@@ -1,10 +1,11 @@
 """Pipeline build DOCX generasi baru.
 
 Urutan build bersifat tetap: baca ``document.md``, validasi front matter dan
-caption, render blok PlantUML ke Markdown materialized, ganti marker
-``section-break`` dengan raw OpenXML, jalankan Pandoc pada berkas materialized,
-serahkan DOCX mentah ke package port, lalu tulis manifest ``build.json`` di
-direktori output. Pipeline hanya bergantung pada
+caption, render blok PlantUML ke Markdown materialized, buang front matter dari
+salinan materialized, ganti marker ``section-break`` dengan raw OpenXML, tulis
+satu metadata file terkurasi untuk filter dan Pandoc, jalankan Pandoc pada
+berkas materialized, serahkan DOCX mentah ke package port, lalu tulis manifest
+``build.json`` di direktori output. Pipeline hanya bergantung pada
 :class:`~autooffice.docx_next.ports.PackagePort` sehingga package pass dapat
 diganti pengganti saat implementasi belum ada.
 
@@ -19,12 +20,10 @@ dilempar sebagai ``MANIFEST-WRITE`` dan menggagalkan build; DOCX yang sudah
 tersimpan tidak dihapus agar hasilnya dapat diperiksa.
 """
 
-import json
 import os
 import re
 import shutil
 import subprocess
-import tempfile
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -44,14 +43,28 @@ from ..filter.frontmatter import (
     ROLES_METADATA_KEY,
     ROMAN_CHAPTER,
 )
-from ..filter.terms import TERMS_METADATA_KEY, parse_terms
+from ..filter.terms import parse_terms
+from ..filter.toc import TOC_METADATA_KEY
 from ..package.errors import SectionError
 from ..plantuml import SOURCE_DATE_EPOCH, RenderOptions, RenderSettings, render_plantuml
 from ..plantuml.cache import default_cache_dir
 from ..ports import PackagePort
 from ..validate import ValidationError, validate_markdown
 from ..validate.fences import masked_lines
+from .assets import (
+    DEFAULT_BIBLIOGRAPHY,
+    format_asset_dir,
+    resolve_citation_assets,
+    resource_paths,
+)
 from .manifest import build_manifest, write_manifest
+from .metadata import (
+    build_pandoc_metadata,
+    discard_metadata_file,
+    strip_front_matter_file,
+    toc_enabled,
+    write_metadata_file,
+)
 from .section_break import materialize_section_break_file
 
 __all__ = [
@@ -72,7 +85,6 @@ PANDOC_FILTER = "autooffice-pandoc-filter"
 DEFAULT_GLOSSARY = "terms.txt"
 DEFAULT_ROLES: tuple[str, ...] = ("body",)
 DEFAULT_NUMBERING_BODY = ROMAN_CHAPTER
-DEFAULT_BIBLIOGRAPHY = "references.bib"
 STRUCTURE_RELATIVE = Path("docx") / "data" / "structures"
 STRUCTURE_FILENAME = "structure.yaml"
 _STRUCTURE_ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -178,24 +190,25 @@ def build_pandoc_command(
     ``--top-level-division=chapter`` membuat Pandoc menulis satu ``w:sectPr``
     per H1 sehingga peran section dapat diterapkan per bab. Rencana peran
     dikirim sebagai metadata ``autooffice-roles`` agar filter dapat memetakan
-    setiap H1 ke section yang tepat. Front matter ``document.md`` sudah menjadi
-    metadata Pandoc. Pipeline tidak menulis ulang ``captions`` atau ``titles``
-    lewat ``--metadata`` agar blok dari naskah tidak tertimpa nilai boolean,
-    kecuali ``titles.bibliography`` yang dikirim sebagai
-    ``reference-section-title`` milik citeproc. ``--resource-path`` selalu
-    menunjuk direktori sumber Markdown; pipeline dapat menambahkan direktori
-    dokumen asli lewat ``resource_paths`` agar gambar dan bibliografi relatif
-    tetap ditemukan. ``--citeproc`` ditambahkan hanya bila naskah meminta
-    sitasi.
+    setiap H1 ke section yang tepat. Metadata dokumen dikirim lewat satu
+    ``--metadata-file`` hasil kurasi pipeline; Markdown materialized tidak lagi
+    membawa front matter. ``--resource-path`` selalu menunjuk direktori sumber
+    Markdown dan direktori ``reference.docx`` agar gambar serta aset format
+    relatif tetap ditemukan. ``--csl`` dan ``--bibliography`` dikirim eksplisit
+    agar citeproc tidak bergantung pada direktori kerja. Status daftar isi
+    dikirim sebagai metadata ``autooffice-toc``, bukan ``toc``, agar Pandoc
+    tidak menulis daftar isi bawaannya sendiri. ``--citeproc`` ditambahkan
+    hanya bila naskah meminta sitasi.
     """
     pandoc = str(options.get("pandoc", PANDOC_EXECUTABLE))
     metadata = options.get("metadata")
-    resource_paths = options.get("resource_paths")
-    if resource_paths is None:
-        paths: tuple[Path, ...] = (Path(source).parent,)
+    extra_paths = options.get("resource_paths")
+    if extra_paths is None:
+        directories: tuple[Path, ...] = (Path(source).parent,)
     else:
-        entries = cast("Sequence[str | Path]", resource_paths)
-        paths = tuple(Path(path) for path in entries)
+        entries = cast("Sequence[str | Path]", extra_paths)
+        directories = tuple(Path(path) for path in entries)
+    paths = resource_paths(*directories, Path(source).parent, format_asset_dir(reference))
     arguments = [
         pandoc,
         str(source),
@@ -216,6 +229,16 @@ def build_pandoc_command(
     reference_section_title = options.get("reference_section_title")
     if reference_section_title is not None:
         arguments.append(f"--metadata=reference-section-title={reference_section_title}")
+    toc = options.get("toc")
+    if toc is not None:
+        value = "true" if cast("bool", toc) else "false"
+        arguments.append(f"--metadata={TOC_METADATA_KEY}={value}")
+    csl = options.get("csl")
+    if csl is not None:
+        arguments.append(f"--csl={csl}")
+    bibliography = options.get("bibliography")
+    if bibliography is not None:
+        arguments.append(f"--bibliography={bibliography}")
     if options.get("citeproc"):
         arguments.append("--citeproc")
     arguments.extend(("--filter", PANDOC_FILTER, "-o", str(output)))
@@ -412,37 +435,6 @@ def _read_glossary(path: Path | None) -> tuple[str, ...] | None:
     return parse_terms(text)
 
 
-def _write_terms_metadata(terms: tuple[str, ...] | None) -> Path | None:
-    """Tulis metadata istilah sementara untuk Pandoc, atau ``None`` tanpa glosarium."""
-    if terms is None:
-        return None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            suffix=".json",
-            delete=False,
-        ) as handle:
-            json.dump({TERMS_METADATA_KEY: list(terms)}, handle, ensure_ascii=False)
-            path = Path(handle.name)
-    except OSError as error:
-        raise PipelineError(
-            "PIPELINE-METADATA",
-            f"metadata istilah gagal ditulis: {error}",
-        ) from error
-    return path
-
-
-def _discard_metadata(path: Path | None) -> None:
-    """Hapus berkas metadata sementara tanpa menggagalkan build."""
-    if path is None:
-        return
-    try:
-        path.unlink(missing_ok=True)
-    except OSError:
-        return
-
-
 def _elapsed_ms(started: float) -> int:
     """Ubah waktu mulai ``perf_counter`` menjadi milidetik non-negatif."""
     return max(0, round((time.perf_counter() - started) * 1000))
@@ -517,6 +509,51 @@ def _apply_roles(package: PackagePort, roles: Sequence[str]) -> None:
         ) from error
 
 
+@dataclass(frozen=True)
+class _CommandInputs:
+    """Nilai yang dibutuhkan untuk menyusun argv Pandoc satu build."""
+
+    document: Document
+    config: DocumentConfig
+    source_path: Path
+    reference: Path
+    materialized: Path
+    intermediate: Path
+    metadata: Path
+
+
+def _pandoc_command(
+    inputs: _CommandInputs,
+    settings: PipelineOptions,
+    roles: Sequence[str],
+) -> tuple[str, ...]:
+    """Susun argv Pandoc dengan aset format dan metadata terkurasi."""
+    citation = resolve_citation_assets(
+        inputs.document.front_matter,
+        inputs.source_path,
+        inputs.reference,
+    )
+    return build_pandoc_command(
+        inputs.materialized,
+        inputs.intermediate,
+        inputs.reference,
+        pandoc=settings.pandoc,
+        metadata=inputs.metadata,
+        roles=roles,
+        numbering_body=_numbering_body(inputs.document),
+        resource_paths=resource_paths(
+            inputs.materialized.parent,
+            inputs.source_path.parent,
+            format_asset_dir(inputs.reference),
+        ),
+        citeproc=_citeproc_requested(inputs.document.front_matter, inputs.source_path),
+        reference_section_title=inputs.config.titles.bibliography,
+        toc=toc_enabled(inputs.config),
+        csl=citation.csl,
+        bibliography=citation.bibliography,
+    )
+
+
 def build_document(
     source: str | Path,
     output: str | Path,
@@ -541,29 +578,30 @@ def build_document(
             settings,
             workspace,
         )
+        strip_front_matter_file(materialized)
         materialize_section_break_file(materialized, reference)
         glossary = _read_glossary(_resolve_glossary(source_path, config.glossary))
-        metadata = _write_terms_metadata(glossary)
+        metadata = write_metadata_file(
+            build_pandoc_metadata(config, glossary, document.front_matter)
+        )
         roles = _section_roles(document, config, source_path, settings)
+        inputs = _CommandInputs(
+            document,
+            config,
+            source_path,
+            reference,
+            materialized,
+            intermediate,
+            metadata,
+        )
         try:
-            command = build_pandoc_command(
-                materialized,
-                intermediate,
-                reference,
-                pandoc=settings.pandoc,
-                metadata=metadata,
-                roles=roles,
-                numbering_body=_numbering_body(document),
-                resource_paths=(materialized.parent, source_path.parent),
-                citeproc=_citeproc_requested(document.front_matter, source_path),
-                reference_section_title=config.titles.bibliography,
-            )
+            command = _pandoc_command(inputs, settings, roles)
             warnings = list(settings.warnings)
             pandoc_started = time.perf_counter()
             _run_pandoc(command, settings)
             pandoc_ms = _elapsed_ms(pandoc_started)
         finally:
-            _discard_metadata(metadata)
+            discard_metadata_file(metadata)
         package_started = time.perf_counter()
         package.open(intermediate)
         _apply_roles(package, roles)
