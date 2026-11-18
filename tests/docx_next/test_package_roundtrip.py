@@ -107,6 +107,10 @@ def _clean_package() -> DocumentPackage:
         '<w:name w:val="Source Code"/><w:basedOn w:val="Normal"/></w:style>'
         '<w:style w:type="paragraph" w:styleId="FootnoteText">'
         '<w:name w:val="Footnote Text"/><w:basedOn w:val="Normal"/></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Bibliography">'
+        '<w:name w:val="Bibliography"/><w:basedOn w:val="Normal"/></w:style>'
+        '<w:style w:type="paragraph" w:styleId="ReferenceEntry">'
+        '<w:name w:val="Reference Entry"/><w:basedOn w:val="Bibliography"/></w:style>'
         '<w:style w:type="character" w:styleId="FootnoteReference">'
         '<w:name w:val="Footnote Reference"/></w:style>'
         "</w:styles>"
@@ -314,6 +318,63 @@ def test_verify_exempts_caption_table_and_code() -> None:
     package.touch(DOCUMENT_PART)
 
     assert verify_package(package) == ()
+
+
+def _indented_paragraph(style_id: str) -> etree._Element:
+    """Paragraf dengan indentasi dan perataan langsung."""
+
+    paragraph = etree.Element(W + "p")
+    properties = etree.SubElement(paragraph, W + "pPr")
+    etree.SubElement(properties, W + "pStyle").set(W + "val", style_id)
+    etree.SubElement(properties, W + "ind").set(W + "left", "709")
+    etree.SubElement(properties, W + "jc").set(W + "val", "both")
+    return paragraph
+
+
+def test_verify_exempts_bibliography_indent_and_alignment() -> None:
+    package = _clean_package()
+    body = _body(package)
+    for style_id in ("Bibliography", "ReferenceEntry"):
+        _insert_before_section(body, _indented_paragraph(style_id))
+    package.touch(DOCUMENT_PART)
+
+    assert verify_package(package) == ()
+
+
+def test_verify_flags_body_paragraph_indent_and_alignment() -> None:
+    package = _clean_package()
+    body = _body(package)
+    _insert_before_section(body, _indented_paragraph("BodyText"))
+    package.touch(DOCUMENT_PART)
+
+    violations = verify_package(package)
+
+    assert [violation.message for violation in violations] == [
+        "paragraf body 2: jc",
+        "paragraf body 2: ind",
+    ]
+
+
+def test_verify_flags_bibliography_run_fonts_and_size() -> None:
+    package = _clean_package()
+    body = _body(package)
+    paragraph = _indented_paragraph("Bibliography")
+    properties = paragraph.find(W + "pPr")
+    assert properties is not None
+    paragraph_properties = etree.SubElement(properties, W + "rPr")
+    etree.SubElement(paragraph_properties, W + "rFonts").set(W + "ascii", "Arial")
+    run = etree.SubElement(paragraph, W + "r")
+    run_properties = etree.SubElement(run, W + "rPr")
+    etree.SubElement(run_properties, W + "sz").set(W + "val", "20")
+    _insert_before_section(body, paragraph)
+    package.touch(DOCUMENT_PART)
+
+    violations = verify_package(package)
+
+    assert [violation.message for violation in violations] == [
+        "paragraf body 2 (rPr paragraf): rFonts",
+        "paragraf body 2 (rPr run): sz",
+    ]
 
 
 def test_verify_flags_missing_style_reference() -> None:

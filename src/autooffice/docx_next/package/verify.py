@@ -4,7 +4,10 @@ Pemeriksaan yang dijalankan:
 
 1. paragraf body tidak memakai direct formatting terlarang, yaitu ``rFonts``,
    ``w:sz``, ``w:jc``, atau ``w:ind``, kecuali paragraf caption, isi tabel,
-   dan blok kode;
+   dan blok kode; paragraf berstyle ``Bibliography`` dan turunannya hanya
+   dikecualikan dari ``w:jc``/``w:ind`` karena Pandoc dan citeproc menulis
+   indentasi serta perataan entri daftar pustaka secara langsung, sedangkan
+   ``rFonts`` dan ``w:sz`` tetap diperiksa;
 2. setiap ``pStyle``, ``rStyle``, dan ``tblStyle`` yang dirujuk dokumen,
    footer, header, atau footnote ada di ``word/styles.xml``;
 3. setiap section memiliki ``w:footerReference`` default yang menunjuk part
@@ -52,6 +55,7 @@ PARAGRAPH_FORMATTING_TAGS = ("jc", "ind")
 RUN_FORMATTING_TAGS = ("rFonts", "sz")
 STYLE_REFERENCE_TAGS = ("pStyle", "rStyle", "tblStyle")
 EXEMPT_STYLE_TOKENS = ("caption", "table", "code", "verbatim", "source")
+BIBLIOGRAPHY_STYLE_TOKEN = "bibliography"
 
 
 @dataclass(frozen=True)
@@ -72,6 +76,14 @@ def _style_exempt(style_id: str | None) -> bool:
     return any(token in normalized for token in EXEMPT_STYLE_TOKENS)
 
 
+def _is_bibliography_style(style_id: str | None) -> bool:
+    """True untuk style id daftar pustaka seperti ``Bibliography``."""
+
+    if not style_id:
+        return False
+    return BIBLIOGRAPHY_STYLE_TOKEN in style_id.casefold()
+
+
 def _paragraph_style(paragraph: etree._Element) -> str | None:
     """``w:pStyle/@w:val`` sebuah paragraf."""
 
@@ -80,6 +92,46 @@ def _paragraph_style(paragraph: etree._Element) -> str | None:
         return None
     style = properties.find(W + "pStyle")
     return style.get(W + "val") if style is not None else None
+
+
+def _style_parents(styles: etree._Element) -> dict[str, str]:
+    """Peta ``w:styleId`` ke ``w:basedOn/@w:val`` dari ``w:styles``."""
+
+    parents: dict[str, str] = {}
+    for style in styles.findall(W + "style"):
+        style_id = style.get(W + "styleId")
+        based_on = style.find(W + "basedOn")
+        if style_id and based_on is not None and based_on.get(W + "val"):
+            parents[style_id] = based_on.get(W + "val") or ""
+    return parents
+
+
+def _inherits_bibliography(style_id: str, parents: dict[str, str]) -> bool:
+    """True bila ``style_id`` adalah style daftar pustaka atau turunannya."""
+
+    current: str | None = style_id
+    while current:
+        if _is_bibliography_style(current):
+            return True
+        current = parents.get(current)
+    return False
+
+
+def _bibliography_style_ids(package: DocumentPackage) -> set[str]:
+    """Style daftar pustaka dan turunannya menurut rantai ``w:basedOn``.
+
+    Pandoc dan citeproc menulis indentasi serta perataan entri daftar pustaka
+    sebagai format langsung. Format itu sah, jadi paragraf dengan style ini
+    dikecualikan dari pemeriksaan ``w:jc``/``w:ind``; pemeriksaan ``rFonts``
+    dan ``w:sz`` tetap berlaku.
+    """
+
+    if not package.has_part(STYLES_PART):
+        return set()
+    parents = _style_parents(package.xml(STYLES_PART))
+    return {
+        style_id for style_id in _style_ids(package) if _inherits_bibliography(style_id, parents)
+    }
 
 
 def _inside_table(paragraph: etree._Element) -> bool:
@@ -125,14 +177,28 @@ def _formatting_violations(
     ]
 
 
-def _paragraph_violations(paragraph: etree._Element, position: int) -> list[Violation]:
-    """Pelanggaran format langsung pada satu paragraf dan run-runnya."""
+def _paragraph_violations(
+    paragraph: etree._Element,
+    position: int,
+    bibliography_styles: set[str],
+) -> list[Violation]:
+    """Pelanggaran format langsung pada satu paragraf dan run-runnya.
+
+    Paragraf berstyle daftar pustaka tidak diperiksa ``w:jc``/``w:ind`` karena
+    keduanya bagian keluaran citeproc, tetapi ``rFonts``/``w:sz`` tetap
+    diperiksa pada paragraf dan run-runnya.
+    """
 
     if _paragraph_exempt(paragraph):
         return []
     label = f"paragraf body {position}"
     properties = paragraph.find(W + "pPr")
-    violations = _formatting_violations(properties, PARAGRAPH_FORMATTING_TAGS, label)
+    style_id = _paragraph_style(paragraph)
+    violations = (
+        []
+        if style_id in bibliography_styles
+        else _formatting_violations(properties, PARAGRAPH_FORMATTING_TAGS, label)
+    )
     if properties is not None:
         violations.extend(
             _formatting_violations(
@@ -161,9 +227,10 @@ def _body_violations(package: DocumentPackage) -> list[Violation]:
     body = root.find(W + "body")
     if body is None:
         return [Violation(FORMAT_CODE, DOCUMENT_PART, "word/document.xml tanpa w:body")]
+    bibliography_styles = _bibliography_style_ids(package)
     violations: list[Violation] = []
     for position, paragraph in enumerate(body.iter(W + "p"), start=1):
-        violations.extend(_paragraph_violations(paragraph, position))
+        violations.extend(_paragraph_violations(paragraph, position, bibliography_styles))
     return violations
 
 
