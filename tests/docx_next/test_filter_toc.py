@@ -1,5 +1,10 @@
 """Tes filter daftar isi: marker, judul, field, dan idempotensi."""
 
+import json
+import shutil
+import subprocess
+import zipfile
+from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
@@ -8,6 +13,9 @@ import pytest
 from autooffice.docx_next.errors import FilterError
 from autooffice.docx_next.filter import toc
 
+ROOT = Path(__file__).resolve().parents[2]
+REFERENCE = ROOT / "tools" / "reference" / "reference.docx"
+PANDOC = shutil.which("pandoc")
 W_NAMESPACE = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W = f"{{{W_NAMESPACE}}}"
 XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
@@ -91,32 +99,18 @@ def _is_marker(block: dict[str, Any]) -> bool:
     )
 
 
-def _inline_text(inlines: object) -> str:
-    """Gabungkan inline ``Str`` dan ``Space`` menjadi teks."""
-    if not isinstance(inlines, list):
-        return ""
-    parts: list[str] = []
-    for inline in inlines:
-        if not isinstance(inline, dict):
-            continue
-        if inline.get("t") == "Space":
-            parts.append(" ")
-        elif inline.get("t") == "Str":
-            parts.append(str(inline.get("c", "")))
-    return "".join(parts)
+def _title_root(block: dict[str, Any]) -> ElementTree.Element:
+    """Parse ``RawBlock`` OpenXML judul daftar isi sebagai pohon XML."""
+    content = block.get("c")
+    assert isinstance(content, list)
+    assert len(content) == 2
+    assert content[0] == "openxml"
+    return ElementTree.fromstring(f'<root xmlns:w="{W_NAMESPACE}">{content[1]}</root>')
 
 
 def _title_text(block: dict[str, Any]) -> str:
-    """Ambil teks dari paragraf judul bergaya span."""
-    content = block.get("c")
-    assert isinstance(content, list)
-    assert len(content) == 1
-    span = content[0]
-    assert isinstance(span, dict)
-    span_content = span.get("c")
-    assert isinstance(span_content, list)
-    assert len(span_content) == 2
-    return _inline_text(span_content[1])
+    """Ambil teks dari paragraf judul bergaya ``TOCHeading``."""
+    return "".join(_title_root(block).itertext())
 
 
 def _field_root(block: dict[str, Any]) -> ElementTree.Element:
@@ -125,6 +119,36 @@ def _field_root(block: dict[str, Any]) -> ElementTree.Element:
     assert isinstance(content, list)
     assert len(content) == 2
     return ElementTree.fromstring(f'<root xmlns:w="{W_NAMESPACE}">{content[1]}</root>')
+
+
+def _title_style(block: dict[str, Any]) -> str | None:
+    """Ambil ``w:pStyle`` paragraf judul daftar isi."""
+    paragraph = _title_root(block).find(W + "p")
+    assert paragraph is not None
+    style = paragraph.find(f"{W}pPr/{W}pStyle")
+    assert style is not None
+    return style.get(W + "val")
+
+
+def _section_break() -> dict[str, Any]:
+    """Bangun ``RawBlock`` HTML untuk marker section-break."""
+    return {"t": "RawBlock", "c": ["html", "<!-- section-break -->"]}
+
+
+def _materialized_section_break() -> dict[str, Any]:
+    """Bangun ``RawBlock`` OpenXML hasil materialisasi marker section-break."""
+    return {
+        "t": "RawBlock",
+        "c": [
+            "openxml",
+            '<w:p><w:pPr><w:sectPr><w:type w:val="nextPage"/></w:sectPr></w:pPr></w:p>',
+        ],
+    }
+
+
+def _role_metadata(*plan: str) -> dict[str, Any]:
+    """Bangun metadata ``autooffice-roles`` berisi rencana peran section."""
+    return {"autooffice-roles": _meta_text(",".join(plan))}
 
 
 def _field_types(root: ElementTree.Element) -> list[str | None]:
@@ -140,13 +164,22 @@ def _instruction(root: ElementTree.Element) -> str:
 def test_marker_is_replaced_by_title_and_single_field() -> None:
     blocks = _apply([_paragraph("Awal"), _marker(), _paragraph("Akhir")])
 
-    assert [block["t"] for block in blocks] == ["Para", "Para", "RawBlock", "Para"]
+    assert [block["t"] for block in blocks] == ["Para", "RawBlock", "RawBlock", "Para"]
     assert _title_text(blocks[1]) == "DAFTAR ISI"
-    assert blocks[1]["c"][0]["c"][0] == ["", [], [["custom-style", "TOCHeading"]]]
+    assert _title_style(blocks[1]) == "TOCHeading"
     assert len(_toc_fields(blocks)) == 1
     assert not any(_is_marker(block) for block in blocks)
     assert blocks[0] == _paragraph("Awal")
     assert blocks[-1] == _paragraph("Akhir")
+
+
+def test_title_is_toc_heading_paragraph_with_openxml_style() -> None:
+    blocks = _apply([_marker()])
+
+    assert blocks[0]["c"] == [
+        "openxml",
+        '<w:p><w:pPr><w:pStyle w:val="TOCHeading"/></w:pPr><w:r><w:t>DAFTAR ISI</w:t></w:r></w:p>',
+    ]
 
 
 def test_document_without_marker_inserts_before_first_header() -> None:
@@ -156,6 +189,64 @@ def test_document_without_marker_inserts_before_first_header() -> None:
     assert _title_text(blocks[1]) == "DAFTAR ISI"
     assert len(_toc_fields(blocks)) == 1
     assert blocks[3]["t"] == "Header"
+
+
+def test_without_marker_inserts_before_first_body_header() -> None:
+    blocks = _apply(
+        [
+            _header("LEMBAR PENGESAHAN"),
+            _header("KATA PENGANTAR"),
+            _header("PENDAHULUAN"),
+        ],
+        _role_metadata("front", "front", "body"),
+    )
+
+    assert blocks[0] == _header("LEMBAR PENGESAHAN")
+    assert blocks[1] == _header("KATA PENGANTAR")
+    assert _title_text(blocks[2]) == "DAFTAR ISI"
+    assert len(_toc_fields(blocks)) == 1
+    assert blocks[4] == _header("PENDAHULUAN")
+
+
+def test_section_break_offsets_role_plan_before_body_header() -> None:
+    blocks = _apply(
+        [_section_break(), _header("LEMBAR PENGESAHAN"), _header("PENDAHULUAN")],
+        _role_metadata("cover", "front", "body"),
+    )
+
+    assert blocks[0] == _section_break()
+    assert blocks[1] == _header("LEMBAR PENGESAHAN")
+    assert _title_text(blocks[2]) == "DAFTAR ISI"
+    assert len(_toc_fields(blocks)) == 1
+    assert blocks[4] == _header("PENDAHULUAN")
+
+
+def test_materialized_section_break_offsets_role_plan_before_body_header() -> None:
+    blocks = _apply(
+        [
+            _materialized_section_break(),
+            _header("LEMBAR PENGESAHAN"),
+            _header("PENDAHULUAN"),
+        ],
+        _role_metadata("cover", "front", "body"),
+    )
+
+    assert blocks[0] == _materialized_section_break()
+    assert blocks[1] == _header("LEMBAR PENGESAHAN")
+    assert _title_text(blocks[2]) == "DAFTAR ISI"
+    assert len(_toc_fields(blocks)) == 1
+    assert blocks[4] == _header("PENDAHULUAN")
+
+
+def test_document_without_body_header_is_unchanged_without_marker() -> None:
+    document = {"blocks": [_header("LEMBAR PENGESAHAN")]}
+
+    result = toc.apply(
+        document,
+        {"metadata": {**_titles(), **_role_metadata("front")}},
+    )
+
+    assert result == document
 
 
 def test_document_without_marker_or_header_is_unchanged() -> None:
@@ -202,7 +293,13 @@ def test_two_markers_keep_single_field() -> None:
 
     assert len(_toc_fields(blocks)) == 1
     assert not any(_is_marker(block) for block in blocks)
-    assert [block["t"] for block in blocks] == ["Para", "Para", "RawBlock", "Para", "Para"]
+    assert [block["t"] for block in blocks] == [
+        "Para",
+        "RawBlock",
+        "RawBlock",
+        "Para",
+        "Para",
+    ]
     assert _title_text(blocks[1]) == "DAFTAR ISI"
 
 
@@ -260,3 +357,60 @@ def test_malformed_existing_toc_field_is_rejected() -> None:
 def test_non_text_title_is_rejected() -> None:
     with pytest.raises(FilterError, match="TOC-TITLE"):
         _apply([_marker()], {"titles": _meta_map({"toc": _meta_bool(True)})})
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
+def test_pandoc_writes_toc_heading_paragraph_style(tmp_path: Path) -> None:
+    markdown = tmp_path / "daftar-isi.md"
+    markdown.write_text("# LEMBAR PENGESAHAN\n\n# PENDAHULUAN\n", encoding="utf-8")
+    ast = subprocess.run(
+        [PANDOC or "pandoc", "-f", "markdown", "-t", "json", str(markdown)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    filtered = toc.apply(
+        json.loads(ast.stdout),
+        {
+            "metadata": {
+                **_titles(),
+                **_role_metadata("front", "body"),
+            }
+        },
+    )
+    output = tmp_path / "daftar-isi.docx"
+    subprocess.run(
+        [
+            PANDOC or "pandoc",
+            "-f",
+            "json",
+            "-t",
+            "docx",
+            "--top-level-division=chapter",
+            "--reference-doc",
+            str(REFERENCE),
+            "-o",
+            str(output),
+        ],
+        input=json.dumps(filtered),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+
+    with zipfile.ZipFile(output) as archive:
+        document = ElementTree.fromstring(archive.read("word/document.xml"))
+
+    paragraphs = list(document.iter(W + "p"))
+    texts = ["".join(paragraph.itertext()).strip() for paragraph in paragraphs]
+    toc_index = texts.index("DAFTAR ISI")
+    assert texts.index("LEMBAR PENGESAHAN") < toc_index < texts.index("PENDAHULUAN")
+    style = paragraphs[toc_index].find(f"{W}pPr/{W}pStyle")
+    assert style is not None
+    assert style.get(W + "val") == "TOCHeading"
+    run = paragraphs[toc_index].find(W + "r")
+    assert run is not None
+    assert run.find(f"{W}rPr/{W}rStyle") is None
