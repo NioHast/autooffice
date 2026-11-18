@@ -13,12 +13,12 @@ __all__ = ["DEFAULT_FORMAT", "REFERENCE_FILENAME", "format_path", "resolve_refer
 
 DEFAULT_FORMAT = "undip-msi"
 REFERENCE_FILENAME = "reference.docx"
-FORMATS_RELATIVE = Path("docx") / "data" / "formats"
+FORMATS_RELATIVE = Path("data") / "formats"
 
 
 def _package_formats_root() -> Path:
-    """Direktori format bawaan paket AutoOffice."""
-    return Path(__file__).resolve().parents[2] / FORMATS_RELATIVE
+    """Direktori format bawaan engine baru di ``docx_next/data/formats``."""
+    return Path(__file__).resolve().parents[1] / FORMATS_RELATIVE
 
 
 def _formats_root(root: Path | None) -> Path:
