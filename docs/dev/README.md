@@ -20,7 +20,6 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | --- | --- |
 | [docx-engine.md](docx-engine.md) | Dokumentasi utama engine: pipeline, filter, package pass, dan manifest. |
 | [docx/terms.md](docx/terms.md) | Glosarium istilah asing dan style `ForeignTerm`. |
-| [pipeline/stages.md](pipeline/stages.md) | Ringkasan urutan build untuk pembaca yang mencari halaman lama. |
 
 ## Kontrak
 

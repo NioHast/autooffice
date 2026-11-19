@@ -218,7 +218,7 @@ atau opsi render menghasilkan cache key baru. File cache yang rusak atau bukan
 PNG lengkap dihapus dan dirender ulang.
 
 Pipeline DOCX memakai dua lapis cache. Lapis pertama adalah PNG workspace di
-`<output>.build/gambar/plantuml-<hash>.png`. Hash 12 karakter dihitung dari isi
+`<stem>.build/gambar/plantuml-<hash>.png`. Hash 12 karakter dihitung dari isi
 diagram yang dinormalisasi dan `RenderOptions` (`dpi`, `background`). PNG
 workspace yang valid dipakai ulang tanpa memanggil PlantUML; hash ini tidak
 memuat versi engine.
@@ -282,8 +282,8 @@ PNG dan sidecar ditulis melalui berkas sementara, `flush`, `fsync`, lalu
 
 - Render berjalan sebelum Pandoc, setelah validasi Markdown.
 - Pipeline membaca body `document.md`, mengekstrak fence `{.plantuml ...}`,
-  merender PNG ke `<output>.build/gambar/`, lalu menulis Markdown materialized
-  `<output>.build/<stem>.materialized.md`.
+  merender PNG ke `<stem>.build/gambar/`, lalu menulis Markdown materialized
+  `<stem>.build/<stem>.materialized.md`.
 - Fence diganti dengan `![caption](gambar/plantuml-<hash>.png)`.
 - Caption wajib dan menjadi alt text, bukan nomor manual.
 - Nomor `Gambar bab.n` diberikan filter caption, bukan renderer PlantUML.

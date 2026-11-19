@@ -1,10 +1,10 @@
 # Register Audit DOCX
 
 - Status: register kerja, bukan gate rilis. Basis kode `c314557`; basis rencana audit `eb944ec`.
-- Lingkup: enam lane audit ([audit-plan.md](audit-plan.md) §4) dan [test-audit.md](test-audit.md) fase 1b.
+- Lingkup: enam lane audit (`audit-plan.md` §4) dan `test-audit.md` fase 1b.
 - Sumber temuan: `lane-A.md` sampai `lane-F.md` di `C:/Users/nioha/AppData/Local/Temp/audit-docx/` (di luar repo) dan `docs/dev/test-audit.md`.
 - Dokumen ini tidak mengubah `src/`, `tests/`, atau laporan lane. Tidak ada commit, push, atau merge.
-- Rujukan keputusan: [ADR 0019](../decisions/0019-reference-docx-as-single-visual-source.md), [roadmap-simplification.md](roadmap-simplification.md), dan aturan §8 [audit-plan.md](audit-plan.md).
+- Rujukan keputusan: `ADR 0019`, `roadmap-simplification.md`, dan aturan §8 `audit-plan.md`.
 
 Cara hitung:
 

@@ -31,3 +31,8 @@ terdaftar pada indeks dan tidak dianggap "tidak terdaftar di indeks kontrak".
 | 2.3 filter lists | [`2.3-lists.md`](2.3-lists.md) main @ `6eb2c0b` | selesai |
 | 2.4 filter equations | [`2.4-equations.md`](2.4-equations.md) main @ `e2daee6` | selesai |
 | 2.5 filter terms | [`2.5-terms.md`](2.5-terms.md) main @ `639cc20` | selesai |
+
+Kontrak lane yang tidak lagi aktif diarsipkan di
+`archive/autooffice-history/`: `lane-e05-tabel-header-only.md` (selesai di
+`main @ a1a1ecb`), `lane-b11-mutation-gaps.md`, dan `lane-gate-wiring.md`
+(keduanya tidak punya bukti merge khusus). Arsip itu bukan acuan aktif.

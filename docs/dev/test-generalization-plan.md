@@ -30,6 +30,7 @@ sepuluh oracle. Test lama tidak dihapus sebelum harness terbukti bisa gagal.
 - [10. Metrik](#10-metrik)
 - [11. Batas](#11-batas)
 - [12. Rujukan](#12-rujukan)
+- [13. Hasil](#13-hasil)
 
 ## 1. Prinsip
 

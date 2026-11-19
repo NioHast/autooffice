@@ -46,8 +46,10 @@ kontrak dan ADR diperbarui.
    `<report_name>.docx`; contoh di `examples/<name>/document.md` memakai
    `examples/<name>/out/`.
 9. Glosarium dibaca dari `glossary` di front matter dan `terms.txt` di samping
-   dokumen. Filter memproses prosa body, sel tabel, dan footnote; satu style
-   `ForeignTerm`; tidak ada marker, review file, atau warning kandidat.
+   dokumen. Filter hanya memproses section berperan `body`; di dalam body,
+   prosa, sel tabel, dan footnote diproses. Cover, front matter, TOC, dan back
+   matter tidak disentuh. Satu style `ForeignTerm`; tidak ada marker, review
+   file, atau warning kandidat.
 10. DOCX tidak memakai design system deck, font theme deck, copy checker, atau
     humanizer. DOCX juga tidak memakai COM, Word, `pywin32`, atau dependensi
     Windows-only.
@@ -156,9 +158,10 @@ tidak ada timestamp atau jumlah halaman. Kegagalan tulis melempar
 
 Berkas glosarium: satu istilah per baris, UTF-8, komentar `#`, baris kosong
 diabaikan, spasi tepi dipangkas, dan duplikat casefold ditolak dengan
-`TERMS-DUPLICATE`. Filter membungkus istilah pada prosa body, sel tabel, dan
-footnote dengan style `ForeignTerm`; code, math, link, heading, caption, dan
-span yang sudah ada dilewati.
+`TERMS-DUPLICATE`. Filter hanya membungkus istilah di section berperan `body`;
+di dalam body, prosa, sel tabel, dan footnote diproses. Cover, front matter,
+TOC, dan back matter dilewati. Code, math, link, heading, caption, dan span
+yang sudah ada juga dilewati.
 
 ## Batas import
 

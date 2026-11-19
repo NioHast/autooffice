@@ -22,4 +22,4 @@ dokumentasi developer. Untuk perilaku istilah asing dalam naskah, lihat
 | `reference.docx` | Template Word yang dibangun `tools/reference/build.py` dan dipakai Pandoc. | [docx-engine.md](docx-engine.md#reference-dan-numbering) |
 | Relationship | Relasi OPC antarpart, misalnya `document.xml` ke footer. | [contracts/docx.md](../contracts/docx.md) |
 | `report_name` | Kunci front matter wajib yang menentukan stem nama DOCX. | [contracts/cli.md](../contracts/cli.md) |
-| Workspace | Direktori `<output>.build` untuk Markdown materialized dan PNG selama build; dibersihkan kecuali `--keep`. | [docx-engine.md](docx-engine.md#alur-build) |
+| Workspace | Direktori `<stem>.build` untuk Markdown materialized dan PNG selama build; pipeline menghapusnya kecuali `--keep`. | [docx-engine.md](docx-engine.md#alur-build) |

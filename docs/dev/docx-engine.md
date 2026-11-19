@@ -16,6 +16,7 @@ section, numbering, verifikasi, dan penyimpanan.
 - [Front matter](#front-matter)
 - [Reference dan numbering](#reference-dan-numbering)
 - [Manifest](#manifest)
+- [Determinisme](#determinisme)
 - [Batas dan error](#batas-dan-error)
 
 ## Alur build
@@ -90,14 +91,15 @@ Registry menjalankan transformasi dengan urutan tetap:
    satu field `TOC`.
 3. `equations` memberi nomor `(bab.n)` pada persamaan display.
 4. `lists` mengganti marker daftar dan menulis field `TC` serta `TOC \f`.
-5. `terms` membungkus istilah glosarium pada prosa body, sel tabel, dan
-   footnote dengan style `ForeignTerm`.
+5. `terms` membungkus istilah glosarium dengan style `ForeignTerm` hanya pada
+   section berperan `body`; di dalam body, prosa, sel tabel, dan footnote
+   diproses. Cover, front matter, TOC, dan back matter dilewati.
 6. `frontmatter` meng-uppercase Heading 1 body dan menambah `w:br` pada mode
    `bab_roman`.
 
 Filter tidak menghitung bab dari front matter atau back matter. Nomor bab hanya
-naik pada Heading 1 berperan `body`. Caption, persamaan, TOC, dan daftar
-memakai rencana peran yang sama.
+naik pada Heading 1 berperan `body`. Caption dan persamaan memakai rencana peran
+yang sama. TOC dan daftar diposisikan oleh marker masing-masing.
 
 ## Metadata terkurasi
 
@@ -166,6 +168,20 @@ Skemanya stabil:
 Hash dihitung dari byte nyata. Manifest tidak memuat timestamp atau jumlah
 halaman. Penulisan atomik; kegagalan tulis melempar `MANIFEST-WRITE` dan
 menggagalkan build, sedangkan DOCX yang sudah tersimpan tidak dihapus.
+
+## Determinisme
+
+Pipeline memanggil Pandoc dengan environment yang memuat
+`SOURCE_DATE_EPOCH=1577836800` (2020-01-01T00:00:00Z). Nilai ini dipasang
+terakhir sehingga override pemanggil tidak dapat mengembalikan ketergantungan
+pada jam dinding. Pandoc memakai nilai itu untuk `dcterms:created`,
+`dcterms:modified`, dan timestamp entri ZIP. Render PlantUML memakai nilai yang
+sama, dan cache key-nya ikut memuat nilai itu.
+
+Dengan input, reference, opsi, dan versi alat yang sama, byte DOCX dan hash
+`build.json` dapat dibandingkan antar mesin dan antar waktu. Perubahan versi
+Pandoc atau PlantUML tetap dapat mengubah output dan tercatat di `tools` atau
+warnings manifest.
 
 ## Batas dan error
 

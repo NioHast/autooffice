@@ -3,10 +3,12 @@
 Daftar istilah dibaca dari metadata ``foreign_terms`` yang disiapkan pipeline;
 modul ini tidak membuka berkas dan tidak membaca front matter. Pencocokan
 bersifat case-insensitive, hanya pada kata utuh, mendukung istilah multi-kata,
-dan memilih istilah terpanjang lebih dulu. Hanya paragraf ``Para``/``Plain``
-prosa body dan isi ``Note`` yang diproses. ``Header``, caption tabel/gambar,
-``Code``, ``CodeBlock``, ``Math``, ``Link``, dan span ``ForeignTerm`` yang sudah
-ada dilewati sehingga transformasi bersifat idempoten.
+dan memilih istilah terpanjang lebih dulu. Hanya section berperan ``body`` yang
+diproses; cover, front matter, TOC, dan back matter dilewati. Di dalam body,
+paragraf ``Para``/``Plain``, sel tabel, dan isi ``Note`` diproses. ``Header``,
+caption tabel/gambar, ``Code``, ``CodeBlock``, ``Math``, ``Link``, dan span
+``ForeignTerm`` yang sudah ada dilewati sehingga transformasi bersifat
+idempoten.
 """
 
 import re
@@ -14,7 +16,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ..errors import FilterError
-from . import meta
+from . import meta, roles
 
 __all__ = ["FOREIGN_TERM_STYLE", "TERMS_METADATA_KEY", "apply", "parse_terms"]
 
@@ -40,15 +42,37 @@ _BLOCK_CONTAINERS = frozenset({"BlockQuote", "Div", "Note"})
 
 
 def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, Any]:
-    """Bungkus istilah glosarium pada prosa body dan footnote dengan ``ForeignTerm``."""
+    """Bungkus istilah glosarium pada prosa body dengan ``ForeignTerm``."""
     terms = _terms_from_metadata(context.get("metadata"))
     if not terms:
         return document
     pattern = _build_pattern(terms)
     blocks = document.get("blocks")
     if isinstance(blocks, list):
-        _visit_blocks(blocks, pattern)
+        _visit_body_blocks(blocks, pattern, roles.role_plan(context))
     return document
+
+
+def _visit_body_blocks(
+    blocks: list[Any],
+    pattern: re.Pattern[str],
+    plan: tuple[str, ...],
+) -> None:
+    """Telusuri blok top-level dan hanya proses section berperan ``body``."""
+    if not plan:
+        _visit_blocks(blocks, pattern)
+        return
+    section = 0
+    for block in blocks:
+        if roles.is_section_break(block):
+            section += 1
+            continue
+        if roles.is_level_one(block):
+            section += 1
+            continue
+        role = plan[section] if section < len(plan) else roles.BODY_ROLE
+        if role == roles.BODY_ROLE:
+            _visit_blocks(block, pattern)
 
 
 def parse_terms(text: str) -> tuple[str, ...]:

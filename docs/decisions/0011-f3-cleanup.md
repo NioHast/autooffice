@@ -1,5 +1,7 @@
 # ADR 0011: Pembersihan F3 dan Penghapusan Legacy
 
+> **Catatan historis:** path di dokumen ini merujuk struktur sebelum ADR 0024.
+
 > **Superseded sebagian oleh [ADR 0013](0013-remove-pdf-arial.md).** Bagian
 > yang menyebut `autooffice.pdf`, `tests/pdf`, stage `pdf`, embedding font,
 > atau target `all` tidak lagi berlaku. Riwayat pembersihan legacy lainnya

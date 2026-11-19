@@ -1,10 +1,12 @@
 """Kontrak filter istilah asing: span ``ForeignTerm`` dari metadata glosarium.
 
-Filter hanya menata paragraf prosa body dan isi footnote. Heading, caption
+Filter hanya menata section berperan body: paragraf prosa, sel tabel, dan isi
+footnote. Cover, front matter, TOC, dan back matter dilewati. Heading, caption
 tabel/gambar, inline code, blok kode, math, link, dan span ``ForeignTerm`` yang
-sudah ada dilewati. Daftar istilah dibaca dari metadata ``foreign_terms`` yang
-disiapkan pipeline; filter tidak membuka berkas. Pencocokan case-insensitive,
-whole word, dan istilah terpanjang menang atas istilah yang lebih pendek.
+sudah ada juga dilewati. Daftar istilah dibaca dari metadata ``foreign_terms``
+yang disiapkan pipeline; filter tidak membuka berkas. Pencocokan
+case-insensitive, whole word, dan istilah terpanjang menang atas istilah yang
+lebih pendek.
 """
 
 import copy
