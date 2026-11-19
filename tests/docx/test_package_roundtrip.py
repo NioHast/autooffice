@@ -216,7 +216,12 @@ def test_mutating_one_part_keeps_other_parts_identical() -> None:
     package = _load_reference()
     untouched = {
         name: package.part_bytes(name)
-        for name in ("word/styles.xml", "word/footnotes.xml", "word/footer-right.xml")
+        for name in (
+            "word/styles.xml",
+            "word/footnotes.xml",
+            "word/footer-right.xml",
+            "docProps/custom.xml",
+        )
     }
     before_document = package.part_bytes(DOCUMENT_PART)
     document = package.xml(DOCUMENT_PART)

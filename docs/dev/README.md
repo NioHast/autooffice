@@ -10,7 +10,7 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | Dokumen | Isi |
 | --- | --- |
 | [architecture.md](architecture.md) | Lapisan konten, pipeline DOCX/deck, dan invariant utama. |
-| [docx-engine.md](docx-engine.md) | Alur build DOCX, filter, peran section, metadata, reference, numbering, dan manifest. |
+| [docx-engine.md](docx-engine.md) | Alur build DOCX, filter, peran section, urutan commit output, staging aset sitasi, verifikasi path, reference, numbering, dan manifest. |
 | [repo-map.md](repo-map.md) | Peta direktori dan tanggung jawab berkas. |
 | [glossary.md](glossary.md) | Istilah codebase: build, filter, package, manifest, dan sejenisnya. |
 
@@ -18,7 +18,7 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 
 | Dokumen | Isi |
 | --- | --- |
-| [docx-engine.md](docx-engine.md) | Dokumentasi utama engine: pipeline, filter, package pass, dan manifest. |
+| [docx-engine.md](docx-engine.md) | Dokumentasi utama engine: pipeline, filter, package pass, urutan commit output, staging aset sitasi, verifikasi path, dan manifest. |
 | [docx/terms.md](docx/terms.md) | Glosarium istilah asing dan style `ForeignTerm`. |
 
 ## Kontrak

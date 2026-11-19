@@ -15,6 +15,9 @@ section, numbering, verifikasi, dan penyimpanan.
 - [Metadata terkurasi](#metadata-terkurasi)
 - [Front matter](#front-matter)
 - [Reference dan numbering](#reference-dan-numbering)
+- [Package dan idempotensi](#package-dan-idempotensi)
+- [Urutan commit output](#urutan-commit-output)
+- [Aset sitasi](#aset-sitasi)
 - [Manifest](#manifest)
 - [Determinisme](#determinisme)
 - [Batas dan error](#batas-dan-error)
@@ -27,6 +30,7 @@ document.md
   -> validate_markdown (caption, alt text, urutan heading body)
   -> render PlantUML ke workspace (Markdown materialized + PNG)
   -> buang front matter dan materialisasi <!-- section-break -->
+  -> stage citation.csl dan references.bib ke workspace
   -> tulis metadata Pandoc terkurasi
   -> pandoc --to=docx --top-level-division=chapter
             --reference-doc=reference.docx
@@ -36,16 +40,18 @@ document.md
   -> apply_heading_numbering
   -> apply_sections(roles)
   -> verify_or_raise
-  -> save(<report_name>.docx)
-  -> build.json
+  -> save DOCX ke berkas sementara di direktori output
+  -> bangun build.json dari DOCX sementara dengan path final
+  -> os.replace manifest, lalu os.replace DOCX
+  -> rollback manifest bila commit DOCX gagal
 ```
 
 Pipeline ada di `src/autooffice/docx/engine/pipeline.py`. Workspace
-`<stem>.build` menyimpan Markdown materialized dan PNG PlantUML. Pipeline
-menghapus workspace di blok `finally` kecuali `keep=True`. Intermediate
-`<stem>.pandoc.docx` selalu ditulis pipeline di direktori output; CLI yang
-menghapusnya setelah build kecuali `--keep`. `<stem>` adalah stem nama DOCX
-output, yaitu `report_name` untuk build CLI.
+`<stem>.build` menyimpan Markdown materialized, PNG PlantUML, dan aset sitasi
+bertanda nama tetap. Pipeline menghapus workspace di blok `finally` kecuali
+`keep=True`. Intermediate `<stem>.pandoc.docx` selalu ditulis pipeline di
+direktori output; CLI yang menghapusnya setelah build kecuali `--keep`. `<stem>`
+adalah stem nama DOCX output, yaitu `report_name` untuk build CLI.
 
 ## Tanggung jawab modul
 
@@ -58,6 +64,7 @@ output, yaitu `report_name` untuk build CLI.
 | `plantuml/` | Ekstraksi fence PlantUML, render PNG, cache, dan materialisasi Markdown. |
 | `engine/metadata.py` | Kurasi metadata Pandoc dan pemisahan front matter dari body. |
 | `engine/section_break.py` | Ganti `<!-- section-break -->` dengan raw OpenXML `w:sectPr`. |
+| `engine/assets.py` | Resolusi dan staging `citation.csl` serta `references.bib`. |
 | `engine/manifest.py` | Manifest `build.json`, hash sha256, validasi, dan tulis atomik. |
 | `filter/` | Transformasi AST murni lewat entry point `autooffice-pandoc-filter`. |
 | `package/` | Satu package pass: `DocumentPackage`, section, footer, field, footnote, verifikasi, simpan atomik. |
@@ -151,10 +158,68 @@ reference:
 Package pass hanya menulis `w:numPr` pada style `Heading1` sampai `Heading3`.
 Teks nomor tidak ditulis ke naskah; Word menghitungnya dari `numbering.xml`.
 
+## Package dan idempotensi
+
+`DocumentPackage` menyimpan byte asli setiap part, pohon XML yang sudah
+di-parse untuk part yang dimutasi, dan relationship per part. Operasi publiknya
+`load`, `save`, `xml`, `set_xml`, `has_part`, dan `relationships`. Hanya part
+yang disentuh yang diserialisasi ulang; part lain dipertahankan byte-identik.
+
+Pipeline memanggil `load` sekali setelah Pandoc dan `save` sekali ke berkas
+sementara di direktori output. Semua mutasi section, footer, field, footnote,
+dan numbering terjadi di memori sebelum save. `verify_package` memeriksa
+`docProps/custom.xml` dan `docProps/core.xml`, style dan section yang dirujuk,
+keseimbangan field, serta konsistensi footnote. Verifikasi ini read-only;
+pelanggaran menggagalkan build dan tidak memperbaiki nilai.
+
+Deteksi perubahan pada pohon XML yang sama memakai `tree_digest` (SHA-256
+serialisasi langsung). Idempotensi dua run atau dua pohon terpisah memakai
+C14N dan `sha256_c14n`. Save memakai berkas sementara di direktori tujuan lalu
+`os.replace`.
+
+## Urutan commit output
+
+DOCX dan `build.json` diperlakukan sebagai satu pasangan output:
+
+1. Package menyimpan DOCX ke berkas sementara di direktori output.
+2. Manifest dibangun dari byte DOCX sementara, tetapi mencatat path final.
+3. Manifest ditulis ke berkas sementara, dibaca ulang, lalu divalidasi
+   terhadap hash DOCX sementara.
+4. Manifest di-commit dengan `os.replace` lebih dulu, baru DOCX.
+5. Kegagalan manifest menghapus DOCX sementara dan tidak menyentuh output
+   lama.
+6. Kegagalan commit DOCX memulihkan manifest lama byte-identik atau menghapus
+   manifest baru. DOCX lama tidak disentuh.
+
+Ini adalah **commit berurutan dengan rollback, bukan satu transaksi atomik**.
+Tidak ada marker transaksi; proses yang berhenti tepat di antara dua
+`os.replace` dapat meninggalkan manifest baru dengan DOCX lama sampai build
+berikutnya menimpanya. Kegagalan rollback dilaporkan sebagai state output
+tidak konsisten.
+
+Satu direktori output hanya boleh dipakai satu build pada satu waktu. Workspace
+`<stem>.build`, intermediate `<stem>.pandoc.docx`, dan pasangan final
+DOCX/manifest dipakai bersama tanpa lock; build paralel ke direktori yang sama
+dapat saling menimpa.
+
+## Aset sitasi
+
+Pipeline meresolusi `csl` dan `bibliography` untuk memeriksa keberadaan, lalu
+menyalin aset lokal ke workspace dengan nama tetap `citation.csl` dan
+`references.bib`. Workspace berada di urutan paling depan `--resource-path`,
+diikuti direktori dokumen dan direktori format reference; direktori asal aset
+sitasi tidak ditambahkan sebagai entri terpisah. URL `http`/`https` tidak
+disalin dan dikirim apa adanya.
+
+Dengan nama yang dikendalikan pipeline, `docProps/custom.xml` tidak memuat
+lokasi checkout dan package pass tidak menulis ulang part itu. `verify_package`
+tetap memeriksa `docProps/custom.xml` dan `docProps/core.xml`; nilai yang tampak
+seperti path absolut menggagalkan build dengan `PACKAGE-ABSOLUTE-PATH` beserta
+nama properti dan nilainya, bukan diperbaiki diam-diam.
+
 ## Manifest
 
-Manifest ditulis ke `<direktori output>/build.json` setelah DOCX tersimpan.
-Skemanya stabil:
+Manifest ditulis ke `<direktori output>/build.json`. Skemanya stabil:
 
 ```json
 {
@@ -167,9 +232,10 @@ Skemanya stabil:
 }
 ```
 
-Hash dihitung dari byte nyata. Manifest tidak memuat timestamp atau jumlah
-halaman. Penulisan atomik; kegagalan tulis melempar `MANIFEST-WRITE` dan
-menggagalkan build, sedangkan DOCX yang sudah tersimpan tidak dihapus.
+Hash dihitung dari byte nyata; `output.path` menunjuk lokasi final sedangkan
+hash boleh dihitung dari DOCX sementara. Manifest tidak memuat timestamp atau
+jumlah halaman. Manifest di-commit lebih dulu, lalu DOCX; kegagalan commit DOCX
+memicu rollback manifest sesuai urutan di atas.
 
 ## Determinisme
 
@@ -187,6 +253,13 @@ warnings manifest.
 
 ## Batas dan error
 
+`PipelineError` adalah turunan `DocxNextError`, bukan `AutoOfficeError`.
+Pemanggil API engine harus menangkap `DocxNextError`, termasuk `PipelineError`,
+`ConfigError`, dan `FilterError`. Kegagalan `PackageError` dibungkus menjadi
+`PipelineError` dengan kode aslinya di batas pipeline, misalnya `PACKAGE-OPEN`,
+`PACKAGE-NUMBERING`, `PACKAGE-VERIFY`, dan `PACKAGE-SAVE`. Kegagalan staging
+aset sitasi memakai `PIPELINE-ASSET`.
+
 - Tidak ada Word, COM, `pywin32`, atau target PDF. Field native diisi pengguna
   dengan Ctrl+A lalu F9.
 - Filter tidak membuka berkas dan tidak menulis stdout selain JSON.
@@ -194,7 +267,8 @@ warnings manifest.
 - Kode error yang sering muncul: `CONFIG-UNKNOWN-KEY`, `CONFIG-TYPE`,
   `CAPTION-CONFIG`, `CAPTION-TEXT-PREFIX`, `TOC-MARKER-MISSING`,
   `TOC-MARKER-UNEXPECTED`, `TERMS-DUPLICATE`, `PIPELINE-PANDOC`,
-  `PIPELINE-ROLES`, `PACKAGE-VERIFY`, dan `MANIFEST-WRITE`.
+  `PIPELINE-ROLES`, `PIPELINE-ASSET`, `PACKAGE-ABSOLUTE-PATH`,
+  `PACKAGE-VERIFY`, `PIPELINE-COMMIT`, dan `MANIFEST-WRITE`.
 
 Kontrak perilaku ada di [contracts/docx.md](../contracts/docx.md). Cara
 menjalankan tes ada di [testing.md](testing.md).
