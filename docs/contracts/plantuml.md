@@ -288,9 +288,10 @@ PNG dan sidecar ditulis melalui berkas sementara, `flush`, `fsync`, lalu
 - Fence diganti dengan `![caption](gambar/plantuml-<hash>.png)`.
 - Caption wajib dan menjadi alt text, bukan nomor manual.
 - Nomor `Gambar bab.n` diberikan filter caption, bukan renderer PlantUML.
-- Pipeline menghitung front matter, PlantUML, dan marker section di memori lalu
-  menulis `<stem>.build/<stem>.materialized.md` satu kali, termasuk untuk
-  dokumen tanpa blok, sehingga Pandoc selalu menerima satu sumber body.
+- Pipeline membuang front matter, merender PlantUML, dan mematerialisasi
+  marker section di memori lalu menulis
+  `<stem>.build/<stem>.materialized.md` satu kali, termasuk untuk dokumen tanpa
+  blok, sehingga Pandoc selalu menerima satu sumber body.
 - Diagram identik dalam satu build hanya dirender sekali.
 - `check` tidak merender PlantUML dan tidak memvalidasi isi fence. Validasi
   caption dan isi terjadi saat build.
@@ -330,6 +331,7 @@ PNG dan sidecar ditulis melalui berkas sementara, `flush`, `fsync`, lalu
 | Engine hilang, versi lama, atau gagal berarti error keras. | `tests/deck/media/test_plantuml.py` |
 | `doctor` melaporkan pemeriksaan `plantuml`. | `tests/cli/test_doctor.py` |
 | Fence DOCX wajib caption, dirender, dan diganti gambar. | `tests/docx/test_plantuml_stage.py` |
+| Materialized DOCX hanya ditulis sekali setelah seluruh transformasi berhasil. | `tests/docx/test_pipeline_single_write.py` |
 | Cache persisten DOCX dipakai ulang tanpa engine dan bertahan setelah workspace dibersihkan. | `tests/docx/test_plantuml_stage.py` |
 | Cache persisten DOCX ditolak bila direktori atau entrinya symlink. | `tests/docx/test_plantuml_stage.py` |
 | Syntax error DOCX memakai `PLANTUML-SYNTAX` dan tidak menulis PNG. | `tests/docx/test_plantuml_stage.py` |

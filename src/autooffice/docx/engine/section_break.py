@@ -23,7 +23,7 @@ from ..errors import PipelineError
 from ..package.docx import DOCUMENT_PART, W
 from ..validate.fences import masked_lines
 
-__all__ = ["SECTION_BREAK_MARKER", "materialize_section_break_file", "materialize_section_breaks"]
+__all__ = ["SECTION_BREAK_MARKER", "materialize_section_breaks"]
 
 SECTION_BREAK_MARKER = "<!-- section-break -->"
 _SECTION_BREAK = re.compile(r"^<!--[ \t]*section-break[ \t]*-->$", re.IGNORECASE)
@@ -120,19 +120,3 @@ def materialize_section_breaks(markdown: str, reference: str | Path) -> str:
         pieces.append(_raw_block(properties, line[len(content) :]))
         changed = True
     return "".join(pieces) if changed else markdown
-
-
-def materialize_section_break_file(path: str | Path, reference: str | Path) -> None:
-    """Materialisasikan marker pada berkas Markdown lalu tulis ulang in-place."""
-    target = Path(path)
-    try:
-        text = target.read_text(encoding="utf-8")
-        rewritten = materialize_section_breaks(text, reference)
-        if rewritten == text:
-            return
-        target.write_text(rewritten, encoding="utf-8", newline="\n")
-    except OSError as error:
-        raise PipelineError(
-            "PIPELINE-SECTION",
-            f"Markdown materialized tidak dapat diperbarui: {target}: {error}",
-        ) from error

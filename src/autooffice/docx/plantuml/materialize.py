@@ -1,13 +1,12 @@
 """Materialisasi blok PlantUML menjadi Markdown dan PNG.
 
-API publik :func:`render_plantuml` menerima Markdown, mengganti setiap code
-fence PlantUML dengan gambar Markdown ``![caption](gambar/plantuml-<hash>.png)``,
-menulis PNG ke ``<workspace>/gambar``, lalu menulis Markdown hasil ke
-``<workspace>/document.md`` dan mengembalikan path berkas itu.
-:func:`render_plantuml_text` menjalankan render yang sama tanpa menulis
-Markdown, sehingga pemanggil dapat menggabungkan seluruh transformasi teks dan
-menulis hasil akhir satu kali. Nomor ``Gambar bab.n`` tidak dibuat di sini;
-filter caption DOCX yang memberi nomor per bab.
+API publik :func:`render_plantuml_text` menerima Markdown, mengganti setiap
+code fence PlantUML dengan gambar Markdown
+``![caption](gambar/plantuml-<hash>.png)``, menulis PNG ke
+``<workspace>/gambar``, dan mengembalikan teks hasil tanpa menulis Markdown.
+Pemanggil dapat menggabungkan seluruh transformasi teks lalu menulis hasil
+akhir satu kali dengan :func:`write_markdown`. Nomor ``Gambar bab.n`` tidak
+dibuat di sini; filter caption DOCX yang memberi nomor per bab.
 
 PNG yang sudah ada dipakai ulang tanpa memanggil PlantUML selama strukturnya
 valid. Cache persisten opsional memakai kunci content-addressed yang memuat
@@ -35,7 +34,7 @@ from .png import discard_invalid_png, png_file_problem
 from .render import render_png
 from .tools import find_plantuml, missing_message
 
-__all__ = ["render_plantuml", "render_plantuml_text", "write_markdown"]
+__all__ = ["render_plantuml_text", "write_markdown"]
 
 _DEFAULT_ENDING = "\n"
 
@@ -265,7 +264,7 @@ def _render_plantuml_text(
     workspace: str | Path,
     settings: RenderSettings,
 ) -> str:
-    """Render PNG PlantUML dan kembalikan Markdown hasil tanpa menulis berkas."""
+    """Render PNG PlantUML dan kembalikan Markdown hasil tanpa menulis Markdown."""
 
     base_path = Path(workspace)
     if base_path.exists() and not base_path.is_dir():
@@ -283,12 +282,12 @@ def render_plantuml_text(
     settings: RenderSettings | None = None,
     **overrides: object,
 ) -> str:
-    """Render blok PlantUML dan kembalikan Markdown hasil tanpa menulisnya.
+    """Render blok PlantUML dan kembalikan Markdown hasil tanpa menulis Markdown.
 
     ``workspace`` menjadi akar PNG (``workspace/gambar``). Seluruh transformasi
     teks terjadi di memori sehingga pemanggil dapat menulis materialized sekali
-    setelah front matter dan marker section juga diproses. Dokumen tanpa blok
-    PlantUML dikembalikan apa adanya tanpa mencari PlantUML.
+    setelah front matter dan marker section juga diproses. PNG tetap ditulis.
+    Dokumen tanpa blok PlantUML dikembalikan apa adanya tanpa mencari PlantUML.
 
     ``settings`` boleh dilengkapi override kata kunci seperti ``plantuml``,
     ``options``, ``cache_dir``, ``timeout``, ``path``, ``filename``, atau
@@ -299,30 +298,3 @@ def render_plantuml_text(
 
     resolved = resolve_settings(settings, dict(overrides))
     return _render_plantuml_text(markdown, workspace, resolved)
-
-
-def render_plantuml(
-    markdown: str,
-    workspace: str | Path,
-    settings: RenderSettings | None = None,
-    **overrides: object,
-) -> Path:
-    """Render blok PlantUML dan tulis Markdown materialized.
-
-    ``workspace`` menjadi akar PNG (``workspace/gambar``) dan berkas Markdown
-    hasil (``workspace/document.md`` secara bawaan). Nilai yang dikembalikan
-    adalah path Markdown materialized. Dokumen tanpa blok PlantUML tetap
-    ditulis apa adanya tanpa mencari PlantUML.
-
-    ``settings`` boleh dilengkapi override kata kunci seperti ``plantuml``,
-    ``options``, ``cache_dir``, ``timeout``, ``path``, ``filename``, atau
-    ``source_date_epoch``. ``PlantUmlError`` dengan kode ``PLANTUML-MISSING``
-    dilempar bila blok perlu dirender tetapi PlantUML tidak ditemukan dan cache
-    tidak menyediakan PNG yang cocok.
-    """
-
-    resolved = resolve_settings(settings, dict(overrides))
-    text = _render_plantuml_text(markdown, workspace, resolved)
-    output = Path(workspace) / resolved.filename
-    write_markdown(output, text)
-    return output

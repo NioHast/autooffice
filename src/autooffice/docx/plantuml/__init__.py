@@ -1,11 +1,10 @@
 """Render blok PlantUML untuk engine DOCX generasi baru.
 
-:func:`render_plantuml` mengganti code fence PlantUML dengan gambar Markdown,
-menulis PNG ke ``workspace/gambar``, dan menulis Markdown materialized ke
-``workspace/document.md``. :func:`render_plantuml_text` melakukan render yang
-sama tanpa menulis Markdown sehingga pipeline dapat menulis materialized satu
-kali setelah seluruh transformasi teks selesai. Modul ini tidak mengimpor
-engine DOCX lama dan tidak mengubah urutan build.
+:func:`render_plantuml_text` mengganti code fence PlantUML dengan gambar
+Markdown, menulis PNG ke ``workspace/gambar``, dan mengembalikan teks hasil.
+:func:`write_markdown` menulis teks materialized yang sudah melalui seluruh
+transformasi. Modul ini tidak mengimpor engine DOCX lama dan tidak mengubah
+urutan build.
 """
 
 from .constants import (
@@ -20,7 +19,7 @@ from .constants import (
 from .errors import PlantUmlError
 from .extract import PlantUmlBlock, extract_blocks
 from .hashing import render_hash
-from .materialize import render_plantuml, render_plantuml_text, write_markdown
+from .materialize import render_plantuml_text, write_markdown
 from .options import RenderOptions, RenderSettings
 from .tools import find_plantuml
 
@@ -39,7 +38,6 @@ __all__ = [
     "extract_blocks",
     "find_plantuml",
     "render_hash",
-    "render_plantuml",
     "render_plantuml_text",
     "write_markdown",
 ]

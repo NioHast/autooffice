@@ -28,7 +28,6 @@ __all__ = [
     "build_pandoc_metadata",
     "discard_metadata_file",
     "strip_front_matter",
-    "strip_front_matter_file",
     "toc_enabled",
     "write_metadata_file",
 ]
@@ -138,19 +137,3 @@ def strip_front_matter(markdown: str) -> str:
     if document.body_start == 0:
         return markdown
     return document.body
-
-
-def strip_front_matter_file(path: str | Path) -> None:
-    """Hapus front matter dari Markdown materialized lalu tulis ulang."""
-    target = Path(path)
-    try:
-        text = target.read_text(encoding="utf-8")
-        stripped = strip_front_matter(text)
-        if stripped == text:
-            return
-        target.write_text(stripped, encoding="utf-8", newline="\n")
-    except OSError as error:
-        raise PipelineError(
-            "PIPELINE-METADATA",
-            f"Markdown materialized tidak dapat diperbarui: {target}: {error}",
-        ) from error

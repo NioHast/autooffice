@@ -22,8 +22,10 @@ from autooffice.docx.plantuml import (
     extract_blocks,
     find_plantuml,
     render_hash,
-    render_plantuml,
+    render_plantuml_text,
+    write_markdown,
 )
+from autooffice.docx.plantuml.options import resolve_settings
 
 PNG_1X1 = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
@@ -150,6 +152,20 @@ def assert_option(arguments: list[str], flag: str, value: str) -> None:
 
     assert flag in arguments
     assert arguments[arguments.index(flag) + 1] == value
+
+
+def render_markdown_file(
+    markdown: str,
+    workspace: str | Path,
+    settings: RenderSettings | None = None,
+    **overrides: object,
+) -> Path:
+    """Komposisi ``render_plantuml_text`` dan ``write_markdown`` untuk test."""
+    resolved = resolve_settings(settings, dict(overrides))
+    text = render_plantuml_text(markdown, workspace, resolved)
+    target = Path(workspace) / resolved.filename
+    write_markdown(target, text)
+    return target
 
 
 def test_extract_block_positions_and_caption() -> None:
@@ -295,7 +311,7 @@ def test_render_options_reject_invalid_background() -> None:
         RenderOptions(background="")
 
 
-def test_render_plantuml_writes_png_and_rewrites_markdown(
+def test_render_markdown_file_writes_png_and_rewrites_markdown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     base = tmp_path / "tugas"
@@ -308,7 +324,7 @@ def test_render_plantuml_writes_png_and_rewrites_markdown(
         + "\nSelesai.\n"
     )
 
-    output = render_plantuml(source, base, plantuml=fake_plantuml)
+    output = render_markdown_file(source, base, plantuml=fake_plantuml)
     result = output.read_text(encoding="utf-8")
 
     images = sorted((base / "gambar").glob("plantuml-*.png"))
@@ -338,7 +354,7 @@ def test_render_plantuml_writes_png_and_rewrites_markdown(
     assert "--version" not in arguments
 
 
-def test_render_plantuml_sends_source_through_stdin(
+def test_render_markdown_file_sends_source_through_stdin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     base = tmp_path / "tugas"
@@ -347,23 +363,23 @@ def test_render_plantuml_sends_source_through_stdin(
     monkeypatch.setenv("FAKE_PLANTUML_SOURCE_LOG", str(source_log))
     source = plantuml_fence("Diagram pipeline", CODE_SEQUENCE)
 
-    render_plantuml(source, base, plantuml=fake_plantuml)
+    render_markdown_file(source, base, plantuml=fake_plantuml)
 
     assert source_log.read_bytes() == (CODE_SEQUENCE + "\n").encode("utf-8")
 
 
-def test_render_plantuml_reuses_workspace_png_without_engine(
+def test_render_markdown_file_reuses_workspace_png_without_engine(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     base = tmp_path / "tugas"
     fake_plantuml, log = make_fake_plantuml(tmp_path, monkeypatch)
     source = plantuml_fence("Diagram pipeline", CODE_SEQUENCE)
 
-    first = render_plantuml(source, base, plantuml=fake_plantuml).read_text(encoding="utf-8")
+    first = render_markdown_file(source, base, plantuml=fake_plantuml).read_text(encoding="utf-8")
     calls = read_calls(log)
     assert len(calls) == 1
 
-    second = render_plantuml(
+    second = render_markdown_file(
         source,
         base,
         plantuml=tmp_path / "tidak-ada-plantuml",
@@ -383,7 +399,7 @@ def test_persistent_cache_is_used_without_engine(
     fake_plantuml, log = make_fake_plantuml(tmp_path, monkeypatch)
     source = plantuml_fence("Diagram pipeline", CODE_SEQUENCE)
 
-    first = render_plantuml(
+    first = render_markdown_file(
         source,
         first_base,
         RenderSettings(plantuml=fake_plantuml, cache_dir=cache_dir),
@@ -408,7 +424,7 @@ def test_persistent_cache_is_used_without_engine(
     calls = read_calls(log)
     assert len(calls) == 1
 
-    second = render_plantuml(
+    second = render_markdown_file(
         source,
         second_base,
         RenderSettings(plantuml=tmp_path / "tidak-ada-plantuml", cache_dir=cache_dir),
@@ -427,17 +443,17 @@ def test_persistent_cache_invalidated_by_source_options_fingerprint_and_epoch(
     cache_dir = tmp_path / "cache"
     fake_plantuml, log = make_fake_plantuml(tmp_path, monkeypatch)
 
-    render_plantuml(
+    render_markdown_file(
         plantuml_fence("Diagram satu", CODE_SEQUENCE),
         tmp_path / "build-1",
         RenderSettings(plantuml=fake_plantuml, cache_dir=cache_dir),
     )
-    render_plantuml(
+    render_markdown_file(
         plantuml_fence("Diagram dua", CODE_OTHER),
         tmp_path / "build-2",
         RenderSettings(plantuml=fake_plantuml, cache_dir=cache_dir),
     )
-    render_plantuml(
+    render_markdown_file(
         plantuml_fence("Diagram satu", CODE_SEQUENCE),
         tmp_path / "build-3",
         RenderSettings(
@@ -446,7 +462,7 @@ def test_persistent_cache_invalidated_by_source_options_fingerprint_and_epoch(
             cache_dir=cache_dir,
         ),
     )
-    render_plantuml(
+    render_markdown_file(
         plantuml_fence("Diagram satu", CODE_SEQUENCE),
         tmp_path / "build-4",
         RenderSettings(
@@ -463,7 +479,7 @@ def test_persistent_cache_invalidated_by_source_options_fingerprint_and_epoch(
         fake_plantuml,
         ns=(executable_stat.st_atime_ns, executable_stat.st_mtime_ns + 1_000_000_000),
     )
-    render_plantuml(
+    render_markdown_file(
         plantuml_fence("Diagram satu", CODE_SEQUENCE),
         tmp_path / "build-5",
         RenderSettings(plantuml=fake_plantuml, cache_dir=cache_dir),
@@ -491,7 +507,7 @@ def test_persistent_cache_corrupt_png_is_rerendered(
     fake_plantuml, log = make_fake_plantuml(tmp_path, monkeypatch)
     source = plantuml_fence("Diagram pipeline", CODE_SEQUENCE)
 
-    render_plantuml(
+    render_markdown_file(
         source,
         first_base,
         RenderSettings(plantuml=fake_plantuml, cache_dir=cache_dir),
@@ -499,7 +515,7 @@ def test_persistent_cache_corrupt_png_is_rerendered(
     cached_png = next(cache_dir.glob("plantuml-*.png"))
     cached_png.write_bytes(payload)
 
-    render_plantuml(
+    render_markdown_file(
         source,
         second_base,
         RenderSettings(plantuml=fake_plantuml, cache_dir=cache_dir),
@@ -510,24 +526,24 @@ def test_persistent_cache_corrupt_png_is_rerendered(
     assert len(list(cache_dir.glob("plantuml-*.json"))) == 1
 
 
-def test_render_plantuml_without_blocks_writes_markdown_without_engine(
+def test_render_markdown_file_without_blocks_writes_markdown_without_engine(
     tmp_path: Path,
 ) -> None:
     source = "# Bab\n\nTidak ada diagram.\n"
     workspace = tmp_path / "workspace"
 
-    output = render_plantuml(source, workspace, plantuml=tmp_path / "tidak-ada-plantuml")
+    output = render_markdown_file(source, workspace, plantuml=tmp_path / "tidak-ada-plantuml")
 
     assert output == workspace / "document.md"
     assert output.read_text(encoding="utf-8") == source
     assert not (workspace / "gambar").exists()
 
 
-def test_render_plantuml_missing_engine_raises_clear_error(tmp_path: Path) -> None:
+def test_render_markdown_file_missing_engine_raises_clear_error(tmp_path: Path) -> None:
     source = plantuml_fence("Diagram pipeline", CODE_SEQUENCE)
 
     with pytest.raises(PlantUmlError, match="PLANTUML-MISSING") as error:
-        render_plantuml(
+        render_markdown_file(
             source,
             tmp_path / "workspace",
             plantuml=tmp_path / "tidak-ada-plantuml",
@@ -545,7 +561,7 @@ def test_render_failure_reports_specific_error_code(
     monkeypatch.setenv("FAKE_PLANTUML_STDERR", "syntax error")
 
     with pytest.raises(PlantUmlError, match="PLANTUML-SYNTAX") as error:
-        render_plantuml(
+        render_markdown_file(
             plantuml_fence("Diagram pipeline", CODE_SEQUENCE),
             tmp_path / "workspace",
             plantuml=fake_plantuml,
@@ -563,7 +579,7 @@ def test_render_invalid_png_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyP
     )
 
     with pytest.raises(PlantUmlError, match="PLANTUML-OUTPUT"):
-        render_plantuml(
+        render_markdown_file(
             plantuml_fence("Diagram pipeline", CODE_SEQUENCE),
             tmp_path / "workspace",
             plantuml=fake_plantuml,
@@ -579,7 +595,7 @@ def test_existing_invalid_png_is_rerendered(
     image.parent.mkdir(parents=True)
     image.write_bytes(b"bukan png")
 
-    output = render_plantuml(source, tmp_path / "workspace", plantuml=fake_plantuml)
+    output = render_markdown_file(source, tmp_path / "workspace", plantuml=fake_plantuml)
 
     assert image.read_bytes() == PNG_1X1
     assert "plantuml-" in output.read_text(encoding="utf-8")
@@ -607,7 +623,7 @@ def test_fence_indentation_and_container_prefix_preserved(
         '# Bab\n\n> ```{.plantuml caption="Diagram"}\n> @startuml\n> A -> B\n> @enduml\n> ```\n'
     )
 
-    output = render_plantuml(source, tmp_path / "workspace", plantuml=fake_plantuml)
+    output = render_markdown_file(source, tmp_path / "workspace", plantuml=fake_plantuml)
     text = output.read_text(encoding="utf-8")
 
     assert "> ![Diagram](gambar/plantuml-" in text
@@ -620,7 +636,7 @@ def test_caption_with_square_brackets_and_backslash_escaped(
     fake_plantuml, _ = make_fake_plantuml(tmp_path, monkeypatch)
     source = plantuml_fence(r"Diagram [utama] dan \jalur", CODE_SEQUENCE)
 
-    output = render_plantuml(source, tmp_path / "workspace", plantuml=fake_plantuml)
+    output = render_markdown_file(source, tmp_path / "workspace", plantuml=fake_plantuml)
 
     text = output.read_text(encoding="utf-8")
     assert r"![Diagram [utama\] dan \\jalur](gambar/plantuml-" in text
