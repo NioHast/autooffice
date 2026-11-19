@@ -82,8 +82,8 @@ pengguna saat ekspor.
 - Embedding font theme lama dan installer font yang sudah tidak ada.
 - Golden PDF dan fixture PDF.
 
-Sumber implementasi lama diarsipkan di tag Git `pre-pdf-removal` dan branch
-`archive/pdf-com`. Keduanya bukan sumber aktif dan tidak ada di working tree.
+Sumber implementasi lama diarsipkan di tag Git `pre-pdf-removal`. Tag itu
+bukan sumber aktif dan tidak ada di working tree.
 
 ## Dokumen terkait
 

@@ -32,8 +32,9 @@ laporan/
     `-- plantuml-<hash>.png
 ```
 
-Semua path di `document.md` relatif terhadap direktori berkas itu. Jangan
-memakai path absolut atau `..`.
+Path relatif di `document.md` dicari dari direktori berkas itu. Gambar tidak
+divalidasi; `bibliography`, `csl`, dan `glossary` juga menerima path absolut.
+Hindari `..` agar naskah portabel.
 
 ## Front matter
 
@@ -117,14 +118,15 @@ daftar bab tetap.
 
 | Aset | Aturan |
 | --- | --- |
-| Gambar | Letakkan di `gambar/`, rujuk dengan path relatif, dan beri alt text non-kosong. |
-| Bibliografi | Berkas `.bib` di direktori dokumen atau subdirektori, dirujuk lewat `bibliography`. |
+| Gambar | Letakkan di `gambar/` bila memungkinkan, rujuk dengan path relatif, dan beri alt text non-kosong; path tidak divalidasi. |
+| Bibliografi | Berkas `.bib` di direktori dokumen, subdirektori, atau path absolut, dirujuk lewat `bibliography`. |
 | Glosarium | `terms.txt` di samping `document.md`, satu istilah per baris dan `#` untuk komentar. |
 | PlantUML | Tulis blok `{.plantuml caption="..."}`; PNG dibuat saat build dengan Java 21 dan PlantUML 1.2026.10. |
 
-Path gambar dan bibliografi harus relatif dan berada di dalam direktori
-dokumen. `check` memvalidasi bentuk front matter, caption, dan urutan heading;
-keberadaan berkas dipakai saat build.
+Path gambar tidak divalidasi engine; gunakan path relatif yang benar dan
+pastikan berkasnya ada. Bibliografi dan CSL boleh relatif atau absolut; aset
+lokal di-stage ke workspace. `check` memvalidasi bentuk front matter, caption,
+dan urutan heading; keberadaan gambar dan bibliografi tidak diperiksa `check`.
 
 ## Perintah
 

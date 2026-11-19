@@ -82,9 +82,9 @@ autooffice --help
 
 | Flag | Berlaku | Arti |
 | --- | --- | --- |
-| `--out DIR` | semua | Direktori output final; harus direktori, bukan berkas. |
+| `--out DIR` | `build` | Direktori output final; harus direktori, bukan berkas. |
 | `--theme NAME` | `.yaml` | `indigo` atau `hitam`; menimpa `theme.name`. |
-| `--dry-run` | semua | Validasi dan cetak rencana tanpa menulis file final, state, atau remote. |
+| `--dry-run` | `build` | Validasi dan cetak rencana tanpa menulis file final, state, atau remote. |
 | `--keep` | `.md` | Mempertahankan intermediate `<report_name>.pandoc.docx` dan workspace `<report_name>.build/`. |
 | `--sync MODE` | `.yaml` + `slides` | `push` (default), `pull`, `diff`, atau `apply`. |
 
@@ -93,12 +93,14 @@ autooffice --help
 
 ## Dry-run
 
-`--dry-run` memvalidasi input, front matter, caption, heading body, aset deck,
-copy checker, transkrip, compiler, layout, dan coverage plan. Dry-run mencetak
-target yang dijalankan serta file yang akan ditulis, tetapi tidak menulis file
-atau state dan tidak menulis ke Drive, Sheets, atau Slides. Overflow, key
-hilang, atau dependency wajib yang tidak tersedia menghasilkan kode keluar
-nonzero.
+`--dry-run` hanya tersedia pada `build`. Untuk `.md`, dry-run membaca dokumen,
+memvalidasi skema front matter, lalu memeriksa `report_name`; caption, heading,
+dan aset tidak diperiksa pada tahap ini. Untuk `.yaml`, dry-run memvalidasi
+schema deck, aset deck, copy checker, transkrip, compiler, layout, dan coverage
+plan. Dry-run mencetak target yang dijalankan serta file yang akan ditulis,
+tetapi tidak menulis file atau state dan tidak menulis ke Drive, Sheets, atau
+Slides. Overflow, key hilang, atau dependency wajib yang tidak tersedia
+menghasilkan kode keluar nonzero.
 
 ## Check dan doctor
 
@@ -148,7 +150,8 @@ dari Word atau PowerPoint. AutoOffice tidak menyediakan installer font.
 | --- | --- |
 | 0 | Sukses atau `check` tanpa temuan. |
 | 1 | Validasi, build, coverage, dependency, Google, atau temuan check. |
-| 2 | Argumen CLI salah, target tidak valid, atau kombinasi flag salah. |
+| 2 | Argumen CLI salah (termasuk argparse), target tidak valid, kombinasi flag salah, atau `report_name` kosong (`CLI-REPORT-NAME`). |
+| 130 | Dibatalkan oleh pengguna (Ctrl+C). |
 
 ## Contoh
 
