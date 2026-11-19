@@ -119,6 +119,20 @@ lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
 | 1 | Validasi, build, coverage, dependency, Google, atau temuan check. |
 | 2 | Argumen CLI salah, target tidak valid, atau kombinasi flag salah. |
 
+### Semantik exit code
+
+- `0` — sukses. Perintah selesai tanpa error dan `main` mengembalikan 0.
+- `1` — perintah gagal dijalankan: error domain (`DocxNextError`,
+  `AutoOfficeError`) atau IO (`OSError`). `CliError` juga memakai `exit_code=1`
+  untuk kegagalan validasi dan build.
+- `2` — cara pakai salah. argparse menolak argumen dengan `SystemExit(2)`, dan
+  `CliError` memakai `exit_code=2` untuk target atau kombinasi flag yang salah.
+
+`src/autooffice/cli/main.py` memetakan `DocxNextError`, `AutoOfficeError`, dan
+`OSError` ke 1, lalu meneruskan `exit_code` milik `CliError`. `--help` dan
+`--version` diselesaikan argparse dengan status 0; argumen yang tidak valid
+keluar dengan status 2 sebelum perintah dijalankan.
+
 Error validasi menyebut input, slide, block, key, dan field. Error aset
 menyebut path relatif dan path absolut hasil resolusi. Error Google menyebut
 operasi, file, dan langkah. Tidak ada traceback panjang kecuali environment

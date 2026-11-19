@@ -267,6 +267,27 @@ def test_table_source_prefix_is_rejected() -> None:
     assert "tulis judul saja" in error.value.message
 
 
+def test_caption_with_chapter_only_prefix_is_rejected() -> None:
+    document = _document([_header(1, "Bab"), _table(_caption("Tabel 1. Hasil"))], _labels())
+
+    with pytest.raises(FilterError, match="CAPTION-TEXT-PREFIX") as error:
+        captions.apply(document, {})
+
+    assert error.value.code == "CAPTION-TEXT-PREFIX"
+    assert "Tabel 1" in error.value.message
+
+
+def test_second_apply_is_rejected_with_prefix_error() -> None:
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], _labels())
+
+    written = captions.apply(document, {})
+
+    with pytest.raises(FilterError, match="CAPTION-TEXT-PREFIX") as error:
+        captions.apply(written, {})
+
+    assert error.value.code == "CAPTION-TEXT-PREFIX"
+
+
 def test_english_source_prefix_is_rejected() -> None:
     document = _document([_header(1, "Bab"), _table(_caption("Table 1.1 Data"))], _labels())
 

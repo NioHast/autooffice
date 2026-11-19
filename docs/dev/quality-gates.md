@@ -131,6 +131,21 @@ ID register pada kolom tabel, dan duplikasi kepemilikan antar kontrak aktif.
 Penanda `(baru)`/`(dihapus)` tidak diperiksa keberadaannya. Checker menegakkan
 struktur, bukan DoD atau kebenaran isi; mutu kontrak dinilai reviewer.
 
+### Janji dan langkah yang menjalankannya
+
+| Janji | Langkah gate |
+| --- | --- |
+| Drift `reference.docx` terdeteksi | `contracts` — kasus `drift_is_detected` di `src/autooffice/docx/contracts/reference.py` |
+| Batas modul filter terjaga | `filter-contract` |
+| Field `DocumentConfig` dan pembacaan kunci simetris | `schema-symmetry` |
+| Struktur dan kepemilikan kontrak lane valid | `lane-contracts` |
+| Teks tampilan tidak ditulis tetap di filter, engine, atau package | `display-literals` |
+| Tautan relatif dan TOC dokumentasi valid | `docs` |
+
+Langkah `contracts` memuat kontrak `src/autooffice/docx/contracts/reference.py`
+beserta kasus `drift_is_detected`; isi kasus dijalankan test kontrak pada
+langkah `tests`.
+
 ## Checker dokumentasi
 
 `check_docs.py` memeriksa:

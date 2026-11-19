@@ -75,6 +75,48 @@ def test_malformed_json_exits_two_and_reports_code() -> None:
     assert "FILTER-INPUT" in error
 
 
+def test_failure_paths_exit_two_and_leave_stdout_empty() -> None:
+    cases = (("{bukan json", "FILTER-INPUT"), ("[]", "FILTER-NODE"))
+
+    for payload, code in cases:
+        status, output, error = _process(payload)
+
+        assert status == 2
+        assert output == ""
+        assert code in error
+
+
+class _UnreadableInput:
+    """Stdin yang gagal dibaca."""
+
+    def read(self) -> str:
+        raise OSError("pipe putus")
+
+
+def test_unreadable_stdin_exits_two() -> None:
+    output = StringIO()
+    error = StringIO()
+
+    status = filter_main.main([], stdin=_UnreadableInput(), stdout=output, stderr=error)
+
+    assert status == 2
+    assert output.getvalue() == ""
+    assert "FILTER-INPUT" in error.getvalue()
+
+
+def test_transform_error_exits_two(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(document: dict[str, Any], context: object) -> dict[str, Any]:
+        raise FilterError("CAPTION-CONFIG", "label caption wajib diisi")
+
+    monkeypatch.setattr(filter_main, "run_transforms", fail)
+
+    status, output, error = _process("{}")
+
+    assert status == 2
+    assert output == ""
+    assert "CAPTION-CONFIG" in error
+
+
 def test_non_object_root_is_rejected_as_node_error() -> None:
     status, output, error = _process("[]")
 
