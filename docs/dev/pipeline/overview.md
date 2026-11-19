@@ -85,11 +85,12 @@ dapat saling menimpa.
 ## Aset sitasi
 
 Pipeline meresolusi `csl` dan `bibliography` untuk memeriksa keberadaan, lalu
-mengirim nama berkasnya ke Pandoc. Direktori induk kedua aset ditambahkan di
-urutan depan `--resource-path` agar nama itu selalu resolve. CSL berupa URL
-`http`/`https` dikirim apa adanya. Package pass tidak menulis ulang
-`docProps/custom.xml`; `verify_package` menolak nilai path absolut di
-`docProps/custom.xml` dan `docProps/core.xml` dengan `PACKAGE-ABSOLUTE-PATH`.
+menyalin aset lokal ke workspace dengan nama tetap `citation.csl` dan
+`references.bib`. Workspace berada di urutan depan `--resource-path`; direktori
+asal aset tidak ikut ditambahkan. URL `http`/`https` dikirim apa adanya tanpa
+disalin. Package pass tidak menulis ulang `docProps/custom.xml`;
+`verify_package` menolak nilai path absolut di `docProps/custom.xml` dan
+`docProps/core.xml` dengan `PACKAGE-ABSOLUTE-PATH`.
 
 ## Idempotensi
 

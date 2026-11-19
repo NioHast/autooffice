@@ -16,6 +16,7 @@ from autooffice.docx.document import Document, read_document
 from autooffice.docx.engine import pipeline
 from autooffice.docx.errors import ConfigError, PipelineError
 from autooffice.docx.numbering import ARABIC_DOTTED, ROMAN_CHAPTER
+from autooffice.docx.package import PackageVerifyError
 
 
 class _FakePackage:
@@ -394,6 +395,42 @@ def test_pipeline_calls_stages_in_fixed_order(
     assert result.manifest.is_file()
 
 
+def test_pipeline_wraps_package_verify_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+    package = _FakePackage(events)
+    runner = _FakeRunner(events)
+    source = tmp_path / "document.md"
+    source.write_text("---\n---\n", encoding="utf-8")
+
+    def fail_verify() -> None:
+        raise PackageVerifyError(
+            "1 pelanggaran: PACKAGE-ABSOLUTE-PATH docProps/custom.xml: csl",
+            code="PACKAGE-ABSOLUTE-PATH",
+        )
+
+    monkeypatch.setattr(pipeline, "read_document", lambda path: _document())
+    monkeypatch.setattr(pipeline, "validate_front_matter", lambda front_matter: DocumentConfig())
+    monkeypatch.setattr(package, "verify", fail_verify)
+
+    with pytest.raises(PipelineError) as error:
+        pipeline.build_document(
+            source,
+            tmp_path / "Tugas.docx",
+            package,
+            pipeline.PipelineOptions(
+                reference=tmp_path / "reference.docx",
+                runner=runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert error.value.code == "PACKAGE-ABSOLUTE-PATH"
+    assert "PACKAGE-ABSOLUTE-PATH" in str(error.value)
+
+
 def test_pipeline_stops_before_package_on_pandoc_failure(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -533,6 +570,12 @@ def _command_with_front_matter(
     monkeypatch.setattr(pipeline, "read_document", fake_read)
     source = tmp_path / "document.md"
     source.write_text("---\n---\n", encoding="utf-8")
+    for key in ("csl", "bibliography"):
+        value = front_matter.get(key)
+        if isinstance(value, str):
+            asset = tmp_path / value
+            asset.parent.mkdir(parents=True, exist_ok=True)
+            asset.write_text("<style/>" if key == "csl" else "@book{contoh}\n", encoding="utf-8")
     result = pipeline.build_document(
         source,
         tmp_path / "Tugas.docx",

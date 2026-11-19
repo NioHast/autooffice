@@ -7,12 +7,13 @@ path CSL serta bibliografi dikirim sebagai flag eksplisit agar tidak bergantung
 pada direktori kerja proses Pandoc.
 """
 
+import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..errors import ConfigError
+from ..errors import ConfigError, PipelineError
 
 __all__ = [
     "DEFAULT_BIBLIOGRAPHY",
@@ -21,6 +22,7 @@ __all__ = [
     "format_asset_dir",
     "resolve_citation_assets",
     "resource_paths",
+    "stage_citation_assets",
 ]
 
 DEFAULT_BIBLIOGRAPHY = "references.bib"
@@ -36,7 +38,7 @@ class CitationAssets:
     """
 
     csl: Path | str | None = None
-    bibliography: Path | None = None
+    bibliography: Path | str | None = None
 
 
 def _is_url(value: str) -> bool:
@@ -100,9 +102,44 @@ def resolve_citation_assets(
         csl = (
             _resolve(csl_value, search) if csl_value is not None else _existing(search, DEFAULT_CSL)
         )
-    bibliography = (
-        _resolve(bibliography_value, search)
-        if bibliography_value is not None
-        else _existing(search, DEFAULT_BIBLIOGRAPHY)
-    )
+    if bibliography_value is not None and _is_url(bibliography_value):
+        bibliography: Path | str | None = bibliography_value
+    else:
+        bibliography = (
+            _resolve(bibliography_value, search)
+            if bibliography_value is not None
+            else _existing(search, DEFAULT_BIBLIOGRAPHY)
+        )
+    return CitationAssets(csl=csl, bibliography=bibliography)
+
+
+def _copy_to_workspace(source: Path, target: Path) -> Path:
+    """Salin satu aset sitasi ke workspace tanpa mengubah byte."""
+    try:
+        if source.resolve() != target.resolve():
+            shutil.copyfile(source, target)
+    except OSError as error:
+        raise PipelineError(
+            "PIPELINE-ASSET",
+            f"aset sitasi tidak dapat disalin: {source}: {error}",
+        ) from error
+    return target
+
+
+def stage_citation_assets(assets: CitationAssets, workspace: str | Path) -> CitationAssets:
+    """Salin aset sitasi lokal ke workspace dengan nama tetap.
+
+    Nama ``citation.csl`` dan ``references.bib`` dipilih karena deterministik
+    dan sama dengan nama bawaan format. Dengan satu nama tetap, Pandoc tidak
+    dapat memilih berkas lain bernama sama dari resource path pengguna.
+    Aset berupa URL tidak disalin.
+    """
+    directory = Path(workspace)
+    directory.mkdir(parents=True, exist_ok=True)
+    csl = assets.csl
+    if isinstance(csl, Path):
+        csl = _copy_to_workspace(csl, directory / DEFAULT_CSL)
+    bibliography = assets.bibliography
+    if isinstance(bibliography, Path):
+        bibliography = _copy_to_workspace(bibliography, directory / DEFAULT_BIBLIOGRAPHY)
     return CitationAssets(csl=csl, bibliography=bibliography)

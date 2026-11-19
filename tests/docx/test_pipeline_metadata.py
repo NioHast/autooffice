@@ -184,21 +184,21 @@ def test_metadata_file_contains_only_forwarded_keys(tmp_path: Path) -> None:
 
 
 def test_pandoc_command_includes_csl_and_bibliography(tmp_path: Path) -> None:
-    csl = tmp_path / "gaya" / "citation.csl"
-    bibliography = tmp_path / "pustaka" / "references.bib"
+    workspace = tmp_path / "Tugas.build"
     command = pipeline.build_pandoc_command(
         tmp_path / "document.md",
         tmp_path / "out.docx",
         tmp_path / "reference.docx",
-        csl=csl,
-        bibliography=bibliography,
+        csl="citation.csl",
+        bibliography="references.bib",
+        resource_paths=(workspace,),
     )
 
     assert "--csl=citation.csl" in command
     assert "--bibliography=references.bib" in command
     resource_argument = next(item for item in command if item.startswith("--resource-path="))
     entries = resource_argument.split("=", 1)[1].split(os.pathsep)
-    assert entries[:2] == [str(csl.parent), str(bibliography.parent)]
+    assert entries[0] == str(workspace)
 
 
 def test_pandoc_command_forwards_toc_as_autooffice_metadata(tmp_path: Path) -> None:

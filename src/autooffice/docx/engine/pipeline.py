@@ -55,7 +55,7 @@ from ..filter.frontmatter import (
 from ..filter.terms import parse_terms
 from ..filter.toc import TOC_METADATA_KEY
 from ..numbering import FILTER_NUMBERING, heading_num_id
-from ..package.errors import SectionError
+from ..package.errors import PackageError, SectionError
 from ..plantuml import SOURCE_DATE_EPOCH, RenderOptions, RenderSettings, render_plantuml
 from ..plantuml.cache import default_cache_dir
 from ..ports import PackagePort
@@ -66,6 +66,7 @@ from .assets import (
     format_asset_dir,
     resolve_citation_assets,
     resource_paths,
+    stage_citation_assets,
 )
 from .manifest import (
     MANIFEST_NAME,
@@ -193,17 +194,6 @@ def build_pandoc_environment(overrides: Mapping[str, str] | None = None) -> dict
     return environment
 
 
-def _citation_argument(value: object) -> tuple[str | None, Path | None]:
-    """Ubah path aset sitasi menjadi nama berkas dan direktori induknya."""
-    if value is None:
-        return None, None
-    text = str(value)
-    if text.lower().startswith(("http://", "https://")):
-        return text, None
-    path = Path(text)
-    return path.name, path.parent
-
-
 def build_pandoc_command(
     source: str | Path,
     output: str | Path,
@@ -220,12 +210,11 @@ def build_pandoc_command(
     membawa front matter. ``--resource-path`` selalu menunjuk direktori sumber
     Markdown dan direktori ``reference.docx`` agar gambar serta aset format
     relatif tetap ditemukan. ``--csl`` dan ``--bibliography`` dikirim sebagai
-    nama berkas, dengan direktori induknya di urutan depan ``--resource-path``,
-    agar Pandoc tidak menulis path absolut ke custom properties. Nilai CSL
-    berupa URL ``http``/``https`` dikirim apa adanya. Status daftar isi dikirim
-    sebagai metadata ``autooffice-toc``, bukan ``toc``, agar Pandoc tidak
-    menulis daftar isi bawaannya sendiri. ``--citeproc`` ditambahkan hanya bila
-    naskah meminta sitasi.
+    nama berkas yang sudah di-stage di workspace (atau URL apa adanya), agar
+    Pandoc tidak menulis path absolut ke custom properties. Status daftar isi
+    dikirim sebagai metadata ``autooffice-toc``, bukan ``toc``, agar Pandoc
+    tidak menulis daftar isi bawaannya sendiri. ``--citeproc`` ditambahkan
+    hanya bila naskah meminta sitasi.
     """
     pandoc = str(options.get("pandoc", PANDOC_EXECUTABLE))
     metadata = options.get("metadata")
@@ -235,15 +224,7 @@ def build_pandoc_command(
     else:
         entries = cast("Sequence[str | Path]", extra_paths)
         directories = tuple(Path(path) for path in entries)
-    csl, csl_dir = _citation_argument(options.get("csl"))
-    bibliography, bibliography_dir = _citation_argument(options.get("bibliography"))
-    asset_dirs = tuple(path for path in (csl_dir, bibliography_dir) if path is not None)
-    paths = resource_paths(
-        *asset_dirs,
-        *directories,
-        Path(source).parent,
-        format_asset_dir(reference),
-    )
+    paths = resource_paths(*directories, Path(source).parent, format_asset_dir(reference))
     arguments = [
         pandoc,
         str(source),
@@ -268,8 +249,10 @@ def build_pandoc_command(
     if toc is not None:
         value = "true" if cast("bool", toc) else "false"
         arguments.append(f"--metadata={TOC_METADATA_KEY}={value}")
+    csl = options.get("csl")
     if csl is not None:
         arguments.append(f"--csl={csl}")
+    bibliography = options.get("bibliography")
     if bibliography is not None:
         arguments.append(f"--bibliography={bibliography}")
     if options.get("citeproc"):
@@ -649,6 +632,19 @@ def _apply_roles(package: PackagePort, roles: Sequence[str]) -> None:
         ) from error
 
 
+def _verify_package(package: PackagePort) -> None:
+    """Verifikasi package dan ubah kegagalan domain menjadi ``PipelineError``."""
+    try:
+        package.verify()
+    except PackageError as error:
+        message = str(error)
+        prefix = f"{error.code}: "
+        raise PipelineError(
+            error.code,
+            message[len(prefix) :] if message.startswith(prefix) else message,
+        ) from error
+
+
 @dataclass(frozen=True)
 class _CommandInputs:
     """Nilai yang dibutuhkan untuk menyusun argv Pandoc satu build."""
@@ -668,10 +664,19 @@ def _pandoc_command(
     roles: Sequence[str],
 ) -> tuple[str, ...]:
     """Susun argv Pandoc dengan aset format dan metadata terkurasi."""
-    citation = resolve_citation_assets(
-        inputs.document.front_matter,
-        inputs.source_path,
-        inputs.reference,
+    citation = stage_citation_assets(
+        resolve_citation_assets(
+            inputs.document.front_matter,
+            inputs.source_path,
+            inputs.reference,
+        ),
+        inputs.materialized.parent,
+    )
+    csl = citation.csl.name if isinstance(citation.csl, Path) else citation.csl
+    bibliography = (
+        citation.bibliography.name
+        if isinstance(citation.bibliography, Path)
+        else citation.bibliography
     )
     return build_pandoc_command(
         inputs.materialized,
@@ -689,8 +694,8 @@ def _pandoc_command(
         citeproc=_citeproc_requested(inputs.document.front_matter, inputs.source_path),
         reference_section_title=inputs.config.titles.bibliography,
         toc=toc_enabled(inputs.config),
-        csl=citation.csl,
-        bibliography=citation.bibliography,
+        csl=csl,
+        bibliography=bibliography,
     )
 
 
@@ -746,7 +751,7 @@ def build_document(
         package.open(intermediate)
         package.apply_heading_numbering(heading_num_id(config.heading_numbering))
         _apply_roles(package, roles)
-        package.verify()
+        _verify_package(package)
         version, version_warnings = _pandoc_identity(settings)
         warnings.extend(version_warnings)
 

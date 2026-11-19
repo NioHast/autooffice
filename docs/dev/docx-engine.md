@@ -24,13 +24,15 @@ Jaminan lengkap dan jendela crash ada di
 
 ## Path aset sitasi dan custom properties
 
-Pandoc menulis nilai metadata seperti `csl` dan `bibliography` ke
-`docProps/custom.xml`. Pipeline tetap meresolusi aset untuk memeriksa
-keberadaannya, tetapi yang dikirim ke Pandoc adalah nama berkas
-(`citation.csl`, `references.bib`); direktori induk keduanya ditambahkan di
-urutan depan `--resource-path`. CSL berupa URL `http`/`https` dikirim apa
-adanya. Dengan path relatif sejak awal, `custom.xml` tidak memuat lokasi
-checkout dan package pass tidak menulis ulang part itu.
+Pandoc menulis nilai metadata `csl` ke `docProps/custom.xml`; properti
+`bibliography` di sana tercatat kosong, hanya `csl` yang membawa nama. Pipeline
+tetap meresolusi `csl` dan `bibliography` untuk memeriksa keberadaannya, lalu
+menyalin aset lokal ke workspace dengan nama tetap `citation.csl` dan
+`references.bib`. Workspace berada di urutan depan `--resource-path`; direktori
+asal aset tidak ditambahkan ke resource path. URL `http`/`https` tidak
+disalin dan dikirim apa adanya. Dengan nama yang dikendalikan pipeline,
+`custom.xml` tidak memuat lokasi checkout dan package pass tidak menulis ulang
+part itu.
 
 Sebagai jaring pengaman, `verify_package` memeriksa `docProps/custom.xml` dan
 `docProps/core.xml`. Nilai yang tampak seperti path absolut (`C:\...`,

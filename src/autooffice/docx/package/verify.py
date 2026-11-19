@@ -53,7 +53,10 @@ FOOTER_CODE = FooterError.default_code
 FIELD_CODE = FieldError.default_code
 FOOTNOTE_CODE = FootnoteError.default_code
 ABSOLUTE_PATH_CODE = "PACKAGE-ABSOLUTE-PATH"
-ABSOLUTE_PATH_PATTERN = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\|/[^/])")
+ABSOLUTE_PATH_PATTERN = re.compile(
+    r"^(?:[A-Za-z]:[\\/]|\\\\|\\[^\\]|/[^/]|file:///[A-Za-z]:[\\/])",
+    re.IGNORECASE,
+)
 CUSTOM_PROPERTIES_PART = "docProps/custom.xml"
 CORE_PROPERTIES_PART = "docProps/core.xml"
 
@@ -380,7 +383,11 @@ def _footnote_violations(package: DocumentPackage) -> list[Violation]:
 
 
 def _metadata_values(part_name: str, root: etree._Element) -> Iterator[tuple[str, str]]:
-    """Hasilkan nama properti dan nilai teks dari part metadata."""
+    """Hasilkan nama properti dan nilai teks dari part metadata.
+
+    Nilai di dalam ``vt:vector`` ikut diperiksa karena tetap dapat membawa
+    path absolut.
+    """
     if part_name == CUSTOM_PROPERTIES_PART:
         for property_element in root:
             name = property_element.get("name") or etree.QName(property_element).localname
@@ -437,4 +444,9 @@ def verify_or_raise(package: DocumentPackage) -> None:
     if not problems:
         return
     details = "; ".join(f"{problem.code} {problem.part}: {problem.message}" for problem in problems)
-    raise PackageVerifyError(f"{len(problems)} pelanggaran: {details}")
+    code = (
+        ABSOLUTE_PATH_CODE
+        if any(problem.code == ABSOLUTE_PATH_CODE for problem in problems)
+        else PackageVerifyError.default_code
+    )
+    raise PackageVerifyError(f"{len(problems)} pelanggaran: {details}", code=code)
