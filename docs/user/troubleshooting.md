@@ -218,15 +218,16 @@ Build tidak membutuhkan Office desktop dan tidak memiliki jalur PDF tersembunyi.
 
 - Gunakan pemisah `/`, termasuk di Windows.
 - `csl` dan `bibliography` boleh berupa path absolut; aset lokal disalin ke
-  workspace dengan nama tetap `citation.csl` dan `references.bib`, dan DOCX
-  mencatat nama berkasnya.
+  workspace dengan nama tetap `citation.csl` dan `references.bib`. Di DOCX,
+  `custom.xml` membawa nama `csl`; properti `bibliography` di sana tercatat
+  kosong.
 - Path aset gambar tidak divalidasi oleh engine. Penulis bertanggung jawab
   memakai path relatif yang benar dan memastikan berkasnya ada, biasanya di
   `gambar/`.
 - Sumber diagram deck harus berupa `.puml` dan berada di dalam direktori
   `deck.yaml`.
-- Bibliografi harus berekstensi `.bib` dan berada di direktori dokumen atau
-  subdirektori.
+- Bibliografi mengikuti path di front matter; nilai relatif dicari di direktori
+  dokumen lalu direktori format, sedangkan nilai absolut dipakai langsung.
 - Bungkus path berspasi dengan tanda kutip di shell.
 - Jalankan `check` setelah memindahkan berkas.
 

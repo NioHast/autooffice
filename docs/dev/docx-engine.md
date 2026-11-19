@@ -30,8 +30,8 @@ document.md
   -> validate_markdown (caption, alt text, urutan heading body)
   -> render PlantUML ke workspace (Markdown materialized + PNG)
   -> buang front matter dan materialisasi <!-- section-break -->
-  -> stage citation.csl dan references.bib ke workspace
   -> tulis metadata Pandoc terkurasi
+  -> stage citation.csl dan references.bib ke workspace
   -> pandoc --to=docx --top-level-division=chapter
             --reference-doc=reference.docx
             --filter autooffice-pandoc-filter
@@ -162,8 +162,17 @@ Teks nomor tidak ditulis ke naskah; Word menghitungnya dari `numbering.xml`.
 
 `DocumentPackage` menyimpan byte asli setiap part, pohon XML yang sudah
 di-parse untuk part yang dimutasi, dan relationship per part. Operasi publiknya
-`load`, `save`, `xml`, `set_xml`, `has_part`, dan `relationships`. Hanya part
-yang disentuh yang diserialisasi ulang; part lain dipertahankan byte-identik.
+`load`, `save`, `xml`, `set_xml`, `touch`, `part_bytes`, `has_part`, dan
+`relationships`.
+
+- `xml(name)` mem-parse part dan menyimpan pohonnya.
+- `touch(name)` menandai part berubah dengan flag `dirty`.
+- `set_xml(name, root)` mengganti isi part dan langsung menandainya dirty.
+- `part_bytes(name)` mengembalikan byte hasil serialisasi untuk part dirty,
+  atau byte asli untuk part yang tidak dirty.
+- `save` menulis ZIP secara deterministik: `[Content_Types].xml` lebih dulu,
+  entri lain diurutkan, timestamp tetap 1980-01-01, lalu berkas tujuan diganti
+  dengan `os.replace`.
 
 Pipeline memanggil `load` sekali setelah Pandoc dan `save` sekali ke berkas
 sementara di direktori output. Semua mutasi section, footer, field, footnote,
@@ -172,10 +181,17 @@ dan numbering terjadi di memori sebelum save. `verify_package` memeriksa
 keseimbangan field, serta konsistensi footnote. Verifikasi ini read-only;
 pelanggaran menggagalkan build dan tidak memperbaiki nilai.
 
-Deteksi perubahan pada pohon XML yang sama memakai `tree_digest` (SHA-256
-serialisasi langsung). Idempotensi dua run atau dua pohon terpisah memakai
-C14N dan `sha256_c14n`. Save memakai berkas sementara di direktori tujuan lalu
-`os.replace`.
+### Part yang lazim berubah
+
+| Part | Yang mengubah |
+| --- | --- |
+| `word/document.xml` | Pandoc dan filter (isi, caption, TOC, field `TC`), lalu `apply_sections` untuk `w:sectPr` dan referensi footer. |
+| `word/styles.xml` | `apply_heading_numbering` menulis `w:numPr` pada `Heading1`-`Heading3`. |
+| `word/numbering.xml` | Dibaca dari `reference.docx`; definisi numbering tidak ditulis ulang. |
+| `word/footnotes.xml` | Pandoc dan filter `terms`; package memverifikasi referensi footnote. |
+| `word/footer*.xml` | `apply_sections` membuat atau menulis footer sesuai peran section. |
+| `word/_rels/document.xml.rels` | `apply_sections` saat menambahkan relationship footer. |
+| `[Content_Types].xml` | `apply_sections` saat menambahkan content type footer. |
 
 ## Urutan commit output
 
@@ -211,11 +227,13 @@ diikuti direktori dokumen dan direktori format reference; direktori asal aset
 sitasi tidak ditambahkan sebagai entri terpisah. URL `http`/`https` tidak
 disalin dan dikirim apa adanya.
 
-Dengan nama yang dikendalikan pipeline, `docProps/custom.xml` tidak memuat
-lokasi checkout dan package pass tidak menulis ulang part itu. `verify_package`
-tetap memeriksa `docProps/custom.xml` dan `docProps/core.xml`; nilai yang tampak
-seperti path absolut menggagalkan build dengan `PACKAGE-ABSOLUTE-PATH` beserta
-nama properti dan nilainya, bukan diperbaiki diam-diam.
+Pandoc menulis nama berkas `csl` ke `docProps/custom.xml`. Properti
+`bibliography` di part itu tercatat kosong, bukan path aset. Dengan nama yang
+dikendalikan pipeline, `custom.xml` tidak memuat lokasi checkout dan package
+pass tidak menulis ulang part itu. `verify_package` tetap memeriksa
+`docProps/custom.xml` dan `docProps/core.xml`; nilai yang tampak seperti path
+absolut menggagalkan build dengan `PACKAGE-ABSOLUTE-PATH` beserta nama properti
+dan nilainya, bukan diperbaiki diam-diam.
 
 ## Manifest
 
@@ -247,9 +265,10 @@ pada jam dinding. Pandoc memakai nilai itu untuk `dcterms:created`,
 sama, dan cache key-nya ikut memuat nilai itu.
 
 Dengan input, reference, opsi, dan versi alat yang sama, byte DOCX dan hash
-`build.json` dapat dibandingkan antar mesin dan antar waktu. Perubahan versi
-Pandoc atau PlantUML tetap dapat mengubah output dan tercatat di `tools` atau
-warnings manifest.
+`build.json` dapat dibandingkan antar mesin dan antar waktu. Manifest mencatat
+versi Pandoc di `tools.pandoc`; versi PlantUML tidak dicatat di manifest.
+Perubahan versi PlantUML dapat mengubah PNG dan DOCX, tetapi tidak muncul di
+`tools` atau warnings manifest.
 
 ## Batas dan error
 

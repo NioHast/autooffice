@@ -34,4 +34,5 @@ Arsip itu catatan historis dan bukan acuan perilaku aktif.
 
 | ID | Status | Ringkasan |
 | --- | --- | --- |
+| F01 | selesai | DOCX dan manifest memakai commit berurutan dengan rollback: DOCX ke temp, manifest dari byte temp dengan path final, `os.replace` manifest, `os.replace` DOCX, rollback manifest bila commit DOCX gagal. Tidak ada DOCX final tanpa manifest yang cocok kecuali crash di antara dua replace. |
 | F16 | selesai | `docProps/custom.xml` tidak ditulis ulang. `csl` dan `bibliography` lokal di-stage ke workspace dengan nama tetap `citation.csl` dan `references.bib`; path absolut di `custom.xml` atau `core.xml` menggagalkan build dengan `PACKAGE-ABSOLUTE-PATH`. |

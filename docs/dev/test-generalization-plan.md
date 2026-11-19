@@ -255,6 +255,10 @@ Test berikut tidak dihapus meskipun berdekatan dengan kategori duplikat:
 
 ### 13.3 Audit museum
 
+> Catatan: tabel ini snapshot sebelum F01. Baris F01 yang menyebut perilaku
+> "masih terbuka" tidak lagi berlaku; statusnya dicatat di
+> [audit-register.md](audit-register.md).
+
 | ID | Test museum yang dipertahankan | Conformance menangkap kelas bug? | Keputusan | Alasan |
 | --- | --- | --- | --- | --- |
 | B-01 | `test_filter_captions.py::test_table_source_prefix_is_rejected`, `::test_english_source_prefix_is_rejected`, `::test_figure_source_prefix_with_colon_is_rejected`, `::test_label_without_number_is_allowed`, `::test_figure_3d_title_is_allowed`, `::test_filter_writes_prefix_once` | Tidak. Fixture hanya memuat caption tanpa prefix. | Dipertahankan | Butuh input prefix asing dan pembeda `3D`/label tanpa nomor; oracle 4 hanya memeriksa caption normal. |

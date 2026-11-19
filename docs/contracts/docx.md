@@ -79,8 +79,11 @@ read_document
 -> apply_heading_numbering
 -> apply_sections
 -> verify_or_raise
--> save
--> build.json
+-> save DOCX ke berkas sementara
+-> bangun build.json dari DOCX sementara dengan path final
+-> os.replace manifest
+-> os.replace DOCX
+-> rollback manifest bila commit DOCX gagal
 ```
 
 Workspace default `<stem>.build`; intermediate `<stem>.pandoc.docx`. Pipeline
