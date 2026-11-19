@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Pembanding dua DOCX untuk parity harness.
 
-Alat membaca ``word/document.xml`` dan footer yang dirujuk dari paket DOCX,
-lalu membandingkan paragraf, section, tabel, serta jumlah paragraf, tabel, dan
-caption. Nilai yang tidak bermakna untuk parity dinormalkan sebelum
-dibandingkan: ``rId``, ``rsid``, timestamp, cache field, dan urutan atribut.
+Alat membaca ``word/document.xml``, footer yang dirujuk dari paket DOCX, serta
+part metadata ``docProps/custom.xml``, ``docProps/core.xml``, dan
+``docProps/app.xml``. Paragraf, section, tabel, jumlah paragraf/tabel/caption,
+dan nilai properti metadata kemudian dibandingkan. Nilai yang tidak bermakna
+untuk parity dinormalkan sebelum dibandingkan: ``rId``, ``rsid``, timestamp,
+cache field, dan urutan atribut.
 
 Pemakaian:
     python tools/parity/compare_docx.py OLD NEW [--json PATH]
@@ -37,6 +39,37 @@ R = f"{{{R_NS}}}"
 DOCUMENT_PART = "word/document.xml"
 DOCUMENT_RELS_PART = "word/_rels/document.xml.rels"
 
+CUSTOM_PROPERTIES_PART = "docProps/custom.xml"
+CORE_PROPERTIES_PART = "docProps/core.xml"
+APP_PROPERTIES_PART = "docProps/app.xml"
+METADATA_PARTS = (CUSTOM_PROPERTIES_PART, CORE_PROPERTIES_PART, APP_PROPERTIES_PART)
+
+CORE_PROPERTIES_NS = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+DC_NS = "http://purl.org/dc/elements/1.1/"
+DCTERMS_NS = "http://purl.org/dc/terms/"
+CORE_NAMESPACE_PREFIXES = {
+    CORE_PROPERTIES_NS: "cp",
+    DC_NS: "dc",
+    DCTERMS_NS: "dcterms",
+}
+
+# Statistik turunan isi dokumen tidak dibandingkan sebagai metadata: nilainya
+# sudah tercermin pada bagian document dan dapat berubah karena cara aplikasi
+# menghitung, bukan karena isi dokumen berbeda.
+APP_DERIVED_PROPERTIES = frozenset(
+    {
+        "Characters",
+        "CharactersWithSpaces",
+        "HeadingPairs",
+        "Lines",
+        "Pages",
+        "Paragraphs",
+        "TitlesOfParts",
+        "TotalTime",
+        "Words",
+    }
+)
+
 W_BODY = W + "body"
 W_PPR = W + "pPr"
 W_PSTYLE = W + "pStyle"
@@ -61,7 +94,7 @@ W_INSTR = W + "instr"
 W_FLDCHARTYPE = W + "fldCharType"
 R_ID = R + "id"
 
-CATEGORIES = ("paragraphs", "sections", "tables", "counts")
+CATEGORIES = ("paragraphs", "sections", "tables", "counts", "metadata")
 PARAGRAPH_FIELDS = ("style", "text", "jc", "spacing", "ind", "fields")
 SECTION_FIELDS = ("pgSz", "pgMar", "pgNumType", "titlePg", "footerReference")
 TABLE_FIELDS = ("borders", "cellMargins", "cellMarginsByCell")
@@ -86,9 +119,17 @@ class _Relationship:
 
 
 @dataclass(frozen=True)
+class _MetadataPart:
+    values: dict[str, str]
+    order: tuple[str, ...]
+    pids: dict[str, str]
+
+
+@dataclass(frozen=True)
 class _Docx:
     document: etree._Element
     footer_digests: dict[str, str]
+    metadata: dict[str, _MetadataPart]
 
 
 @dataclass
@@ -333,10 +374,117 @@ def _resolve_part(target: str) -> str:
     return part
 
 
+def _text_value(element: etree._Element) -> str:
+    """Gabungkan potongan teks elemen menjadi satu nilai tanpa spasi tepi."""
+
+    return "\n".join(part.strip() for part in element.itertext() if part.strip())
+
+
+def _core_property_name(element: etree._Element) -> str:
+    """Nama properti core dengan prefiks namespace yang stabil."""
+
+    name = etree.QName(element)
+    prefix = CORE_NAMESPACE_PREFIXES.get(name.namespace or "")
+    if prefix is None:
+        return name.localname
+    return f"{prefix}:{name.localname}"
+
+
+def _metadata_part(part_name: str, root: etree._Element) -> _MetadataPart:
+    """Nilai properti satu part metadata, kunci per nama."""
+
+    values: dict[str, str] = {}
+    order: list[str] = []
+    pids: dict[str, str] = {}
+    for element in root:
+        if not isinstance(element.tag, str):
+            continue
+        if part_name == CUSTOM_PROPERTIES_PART:
+            name = element.get("name") or _local_name(element.tag)
+            pid = element.get("pid")
+        elif part_name == CORE_PROPERTIES_PART:
+            name = _core_property_name(element)
+            pid = None
+        else:
+            name = _local_name(element.tag)
+            pid = None
+            if name in APP_DERIVED_PROPERTIES:
+                continue
+        value = _text_value(element)
+        if not value:
+            continue
+        if name not in values:
+            order.append(name)
+        values[name] = value
+        if pid:
+            pids[name] = pid
+    return _MetadataPart(values=values, order=tuple(order), pids=pids)
+
+
+def _metadata_snapshot(archive: zipfile.ZipFile, path: Path) -> dict[str, _MetadataPart]:
+    """Baca part metadata yang ada tanpa mewajibkan ketiganya hadir."""
+
+    names = set(archive.namelist())
+    return {
+        part: _metadata_part(part, _read_xml(archive, path, part))
+        for part in METADATA_PARTS
+        if part in names
+    }
+
+
+def _metadata_position(part: _MetadataPart | None, name: str) -> int | None:
+    """Posisi properti dalam part, atau ``None`` bila tidak hadir."""
+
+    if part is None or name not in part.order:
+        return None
+    return part.order.index(name)
+
+
+def _metadata_pid(part: _MetadataPart | None, name: str) -> str | None:
+    """``pid`` properti custom, atau ``None`` bila tidak hadir."""
+
+    if part is None:
+        return None
+    return part.pids.get(name)
+
+
+def _compare_metadata(
+    old: dict[str, _MetadataPart],
+    new: dict[str, _MetadataPart],
+) -> list[dict[str, Any]]:
+    """Bandingkan nilai properti per nama, bukan byte XML mentah."""
+
+    differences: list[dict[str, Any]] = []
+    for part_name in METADATA_PARTS:
+        old_part = old.get(part_name)
+        new_part = new.get(part_name)
+        old_values = old_part.values if old_part is not None else {}
+        new_values = new_part.values if new_part is not None else {}
+        for name in sorted(old_values.keys() | new_values.keys()):
+            old_value = old_values.get(name)
+            new_value = new_values.get(name)
+            if old_value == new_value:
+                continue
+            difference: dict[str, Any] = {
+                "part": part_name,
+                "property": name,
+                "old": old_value,
+                "new": new_value,
+            }
+            if part_name == CUSTOM_PROPERTIES_PART:
+                difference["old_pid"] = _metadata_pid(old_part, name)
+                difference["new_pid"] = _metadata_pid(new_part, name)
+                difference["old_position"] = _metadata_position(old_part, name)
+                difference["new_position"] = _metadata_position(new_part, name)
+            differences.append(difference)
+    return differences
+
+
 def _load_docx(path: Path) -> _Docx:
     try:
         with zipfile.ZipFile(path) as archive:
             document = _read_xml(archive, path, DOCUMENT_PART)
+            metadata = _metadata_snapshot(archive, path)
             relationships = _read_relationships(archive, path)
             footer_digests: dict[str, str] = {}
             for rel_id in sorted(_footer_reference_ids(document, path)):
@@ -354,7 +502,7 @@ def _load_docx(path: Path) -> _Docx:
         raise
     except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError, zlib.error) as exc:
         raise CompareError(f"{path}: tidak dapat membaca DOCX: {exc}") from exc
-    return _Docx(document=document, footer_digests=footer_digests)
+    return _Docx(document=document, footer_digests=footer_digests, metadata=metadata)
 
 
 def _walk(
@@ -504,13 +652,16 @@ def _compare_sequence(
 def compare(old_path: Path, new_path: Path) -> dict[str, Any]:
     """Bandingkan dua DOCX dan kembalikan laporan terstruktur."""
 
-    old = _document_snapshot(_load_docx(old_path))
-    new = _document_snapshot(_load_docx(new_path))
+    old_docx = _load_docx(old_path)
+    new_docx = _load_docx(new_path)
+    old = _document_snapshot(old_docx)
+    new = _document_snapshot(new_docx)
     differences = {
         "paragraphs": _compare_sequence(old["paragraphs"], new["paragraphs"], PARAGRAPH_FIELDS),
         "sections": _compare_sequence(old["sections"], new["sections"], SECTION_FIELDS),
         "tables": _compare_sequence(old["tables"], new["tables"], TABLE_FIELDS),
         "counts": [],
+        "metadata": _compare_metadata(old_docx.metadata, new_docx.metadata),
     }
     for field_name in COUNT_FIELDS:
         if old["counts"][field_name] == new["counts"][field_name]:
@@ -549,6 +700,11 @@ def _print_report(report: dict[str, Any]) -> None:
         for item in report["differences"][category]:
             if category == "counts":
                 print(f"{item['category']}: {item['old']} -> {item['new']}")
+            elif category == "metadata":
+                print(
+                    f"metadata {item['part']} {item['property']}: "
+                    f"{item['old']!r} -> {item['new']!r}"
+                )
             else:
                 print(
                     f"{category}[{item['index']}] {item['field']}: "
