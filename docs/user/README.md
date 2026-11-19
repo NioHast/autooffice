@@ -1,7 +1,7 @@
 # Panduan Pengguna dan Penulis
 
 Folder ini berisi panduan untuk pengguna dan penulis `document.md` serta
-`deck.yaml`: memilih struktur atau layout, menulis naskah, memeriksa, dan
+`deck.yaml`: memilih format atau layout, menulis naskah, memeriksa, dan
 membangun DOCX atau PPTX/Slides. PDF diekspor manual dari Word atau PowerPoint.
 Dokumentasi ini ditujukan untuk manusia.
 
@@ -9,10 +9,10 @@ Dokumentasi ini ditujukan untuk manusia.
 
 | Dokumen | Isi |
 | --- | --- |
-| [quickstart.md](quickstart.md) | Langkah awal DOCX dan deck: struktur atau layout, check, build, dan output. |
+| [quickstart.md](quickstart.md) | Langkah awal DOCX dan deck: front matter, check, build, dan output. |
 | [cli.md](cli.md) | Perintah `autooffice`, target, output, flag, dan kode keluar. |
 | [deck-authoring.md](deck-authoring.md) | Authoring `deck.yaml`: meta, layout, block, aset, transkrip, copy, dan build. |
-| [document-format.md](document-format.md) | Front matter, heading, caption, gambar, tabel, kode, persamaan, dan sitasi. |
+| [document-format.md](document-format.md) | Front matter, marker, heading, caption, daftar, glosarium, dan sitasi. |
 | [pdf-export.md](pdf-export.md) | Ekspor PDF manual dari Word/PowerPoint, field DOCX, dan catatan font. |
 | [google-oauth.md](google-oauth.md) | Tutorial OAuth Google untuk target Slides. |
 | [single-file.md](single-file.md) | Alur satu berkas `document.md` dan asetnya. |

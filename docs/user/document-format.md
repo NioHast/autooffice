@@ -1,20 +1,20 @@
 # Format Dokumen
 
-Sumber naskah adalah satu `document.md` berisi blok YAML metadata dan body
+Sumber naskah adalah satu `document.md` berisi blok YAML front matter dan body
 Markdown. Sampul, lembar pengesahan, pernyataan, kata pengantar, abstrak, dan
-kata kunci ditulis langsung sebagai Markdown; tidak ada template Python yang
-dirender saat build. Aturan visual tetap dibaca dari
-`src/autooffice/docx/data/`.
+kata kunci ditulis langsung sebagai Markdown; tidak ada template yang dirender
+saat build. Aturan visual berasal dari `reference.docx` format `undip-msi`.
 
 ## Daftar isi
 
 - [Front matter](#front-matter)
 - [Front matter Markdown](#front-matter-markdown)
 - [Peran section](#peran-section)
-- [Konfigurasi caption](#konfigurasi-caption)
-- [Konfigurasi judul daftar](#konfigurasi-judul-daftar)
 - [Heading](#heading)
 - [Penomoran heading](#penomoran-heading)
+- [Konfigurasi caption](#konfigurasi-caption)
+- [Konfigurasi judul daftar](#konfigurasi-judul-daftar)
+- [Daftar isi dokumen](#daftar-isi-dokumen)
 - [Caption tabel](#caption-tabel)
 - [Tabel transparan dan tabel tanpa caption](#tabel-transparan-dan-tabel-tanpa-caption)
 - [Caption gambar](#caption-gambar)
@@ -30,34 +30,25 @@ dirender saat build. Aturan visual tetap dibaca dari
 
 Front matter wajib berada di baris pertama, dibuka dan ditutup `---`. Isinya
 harus pemetaan YAML. Duplikat kunci, alias, anchor, dan tag kustom ditolak.
+Kunci yang tidak dikenal juga ditolak dengan `CONFIG-UNKNOWN-KEY`.
 
 ```yaml
 ---
 title: "Analisis Pipeline Markdown untuk Laporan Tugas"
-subtitle: "Laporan Dokumentasi Pipeline"
-author:
-  - name: "Nama Mahasiswa 1"
-    nim: "30000000000001"
-  - name: "Nama Mahasiswa 2"
-    nim: "30000000000002"
-lecturer: "Dr. Nama Dosen Pengampu, M.Kom."
-lecturer_label: "Dosen Pengampu:"
-course: "Penulisan Laporan Akademik"
-institution: "Universitas Diponegoro"
-faculty: "Program Studi Magister Sistem Informasi"
-year: "2026"
-date: "Agustus 2026"
+author: "Nama Mahasiswa"
+nim: "30000000000000"
 lang: "id-ID"
-structure: assignment
-format: undip-msi
-heading_numbering: bab_roman
-bibliography: references.bib
 report_name: "Tugas"
+format: undip-msi
+heading_numbering: arabic_dotted
+toc: true
 captions:
+  enabled: true
   table:
     label: "Tabel"
   figure:
     label: "Gambar"
+  separator: " "
 titles:
   toc: "DAFTAR ISI"
   tables: "DAFTAR TABEL"
@@ -65,85 +56,53 @@ titles:
   equations: "DAFTAR PERSAMAAN"
   appendices: "DAFTAR LAMPIRAN"
   bibliography: "DAFTAR PUSTAKA"
+glossary: terms.txt
+bibliography: references.bib
 ---
 ```
 
-### Kunci wajib
+### Kunci wajib dan opsional
 
-| Kunci | Tipe | Keterangan |
-| --- | --- | --- |
-| `title` | teks | Tidak kosong. |
-| `author` | teks, mapping, atau daftar | Minimal satu; setiap entri punya `name`. |
-| `report_name` | teks | Tidak kosong; nama berkas output tanpa ekstensi. |
-| `structure` | ID | `assignment`, `proposal`, `proposal-bab`, atau `thesis`. |
-| `format` | ID | Saat ini hanya `undip-msi`. |
-
-### Kunci opsional
-
-| Kunci | Tipe | Default | Keterangan |
+| Kunci | Wajib | Default | Keterangan |
 | --- | --- | --- | --- |
-| `nim` | teks | - | Hanya untuk satu author dan tidak boleh bertentangan dengan `author[].nim`. |
-| `subtitle` | teks | - | Metadata opsional; tulis subjudul sampul di Markdown. |
-| `lecturer` | teks | - | Metadata opsional; tulis dosen di Markdown. |
-| `lecturer_label` | teks | `Dosen Pengampu:` | Metadata opsional. |
-| `course` | teks | - | Metadata opsional; tulis mata kuliah di Markdown. |
-| `institution` | teks | - | Metadata opsional; tulis institusi di Markdown. |
-| `faculty` | teks | - | Metadata opsional; tulis program studi di Markdown. |
-| `year` | teks | - | Metadata opsional; tulis tahun di Markdown. |
-| `date` | teks | - | Metadata opsional; tulis bulan/tanggal di Markdown. |
-| `lang` | BCP-47 | `id-ID` | Locale sitasi. |
-| `bibliography` | path relatif | `references.bib` | Harus berekstensi `.bib` dan ada. |
-| `captions` | boolean atau mapping | - | Label caption wajib diisi; lihat [Konfigurasi caption](#konfigurasi-caption). |
-| `toc` | boolean | `true` | `true` mewajibkan marker `<!-- daftar-isi -->`; `false` melarang marker itu. |
-| `heading_numbering` | enum | `bab_roman` | `bab_roman` atau `arabic_dotted`; lihat [Penomoran heading](#penomoran-heading). |
-| `titles` | mapping | - | Judul daftar wajib diisi; lihat [Konfigurasi judul daftar](#konfigurasi-judul-daftar). |
-| `preface` | Markdown | - | Metadata opsional; tidak lagi dirender. Tulis kata pengantar di Markdown. |
-| `abstract_id` | Markdown | - | Metadata opsional; tidak lagi dirender. |
-| `abstract_en` | Markdown | - | Metadata opsional; tidak lagi dirender. |
-| `keywords` | daftar atau teks | - | Hanya boleh jika `abstract_id` ada. |
-| `keywords_en` | daftar atau teks | - | Hanya boleh jika `abstract_en` ada. |
+| `report_name` | ya untuk build | - | Nama berkas output tanpa ekstensi. Tidak ada flag CLI pengganti. |
+| `format` | tidak | `undip-msi` | ID format yang menyediakan `reference.docx`, aset, dan CSL. |
+| `captions` | tidak | aktif | Label caption wajib diisi selama caption aktif. |
+| `titles` | tidak | - | Wajib untuk daftar yang aktif dan untuk daftar pustaka. |
+| `toc` | tidak | `true` | `true` mewajibkan marker `<!-- daftar-isi -->`. |
+| `heading_numbering` | tidak | `bab_roman` | `bab_roman` atau `arabic_dotted`. |
+| `glossary` | tidak | `terms.txt` | Path glosarium relatif terhadap `document.md`. |
+| `bibliography` | tidak | `references.bib` bila ada | Path berkas `.bib`; memicu `--citeproc`. |
+| `csl` | tidak | `citation.csl` format | Path berkas CSL pengganti. |
+| `title`, `author`, `nim`, `lang`, `subtitle`, `lecturer`, `course`, `institution`, `faculty`, `year`, `date`, `preface`, `abstract_id`, `abstract_en`, `keywords`, `keywords_en` | tidak | - | Metadata opsional; tidak dirender sebagai sampul. |
 
 `report_name` wajib dan tidak memiliki nilai default. Nilai kosong atau hanya
-whitespace ditolak dengan `CFG-REQUIRED`. DOCX memakai stem ini sebagai nama
-berkas; PDF manual memakai nama yang dipilih pengguna saat ekspor. Tidak ada
-flag CLI `--report-name`, jadi ubah nilainya di front matter.
+whitespace ditolak dengan `CLI-REPORT-NAME`. DOCX memakai stem ini sebagai nama
+berkas; PDF manual memakai nama yang dipilih pengguna saat ekspor.
 
-`author` menerima tiga bentuk:
+Metadata seperti `title`, `author`, `nim`, `course`, dan `institution` tidak
+mengisi sampul. Seluruh teks sampul ditulis di Markdown. Samakan isinya dengan
+metadata secara manual.
 
-```yaml
-author: "Nama Tunggal"
-```
-
-```yaml
-author:
-  name: "Nama Tunggal"
-  nim: "30000000000001"
-```
-
-```yaml
-author:
-  - name: "Nama 1"
-    nim: "30000000000001"
-  - name: "Nama 2"
-    nim: "30000000000002"
-```
+Kunci `structure` dari naskah lama masih diterima agar naskah tidak langsung
+gagal, tetapi tidak lagi menentukan urutan atau penomoran bab. Urutan bab
+mengikuti Heading 1 di naskah.
 
 Jangan menambahkan `daftar_gambar`, `daftar_tabel`, `preset`, `margin_preset`,
-`approval`, `statement`, `references`, `csl`, `reference-doc`, `template`, atau
-`cover` ke front matter. Kunci itu sudah dihapus dan menghasilkan error
-migrasi. Kunci `toc` di front matter dibaca oleh pipeline DOCX dengan default
-`true`; nilai itu harus konsisten dengan marker `<!-- daftar-isi -->` di body.
+`approval`, `statement`, `references`, `reference-doc`, `template`, atau `cover`
+ke front matter. Kunci itu sudah dihapus dan menghasilkan error migrasi.
 
 ## Front matter Markdown
 
 Tulis seluruh tampilan front matter setelah blok YAML dan sebelum Heading 1
 bab pertama. Heading front matter wajib memakai `{-}` agar tidak mendapat
-nomor bab. Stage `front_matter` hanya mengganti marker dan menyiapkan heading
-body; tidak ada render sampul dari metadata. Karena sampul kini berupa teks
-Markdown, judul dan identitas di sampul harus diselaraskan manual dengan blok
-YAML.
+nomor bab. Pipeline hanya mengganti marker dan menyiapkan heading body; tidak
+ada render sampul dari metadata. Karena sampul berupa teks Markdown, judul dan
+identitas di sampul harus diselaraskan manual dengan blok YAML.
 
 ````markdown
+<!-- section: cover -->
+
 ::: {custom-style="CoverTitle"}
 JUDUL LAPORAN\
 SUBJUDUL LAPORAN
@@ -189,6 +148,8 @@ UNIVERSITAS DIPONEGORO
 
 <!-- section-break -->
 
+<!-- section: front -->
+
 # LEMBAR PENGESAHAN {-}
 
 **Judul:** Judul Laporan
@@ -220,13 +181,15 @@ Isi abstrak Indonesia.
 ::: {custom-style="AbstractKeywords"}
 **Kata Kunci:** [Markdown, Pandoc]{custom-style="AbstractKeywordText"}
 :::
+
+<!-- daftar-isi -->
 ````
 
 Aturan penting:
 
 - Baris `\` memberi jarak vertikal sampul; jangan memakai paragraf kosong.
 - `<!-- section-break -->` menutup sampul dan membuat section baru dengan
-  geometri dari `format.yaml`. Letakkan pada baris sendiri.
+  geometri dari `reference.docx` format. Letakkan pada baris sendiri.
 - Blok raw OpenXML berisi `<w:br w:type="page"/>` memulai halaman baru.
 - Logo sampul ditulis `![](logo.jpg){width=...cm}`. Path dicari di direktori
   dokumen lalu di direktori format; alt text boleh kosong.
@@ -254,12 +217,11 @@ Markdown.
   abstrak, daftar). Letakkan sebelum Heading 1 front matter pertama.
 - `body` membuka bab isi. Letakkan sebelum Heading 1 bab pertama.
 - `back` membuka lampiran dan daftar pustaka. Letakkan sebelum `# Lampiran`,
-  atau di akhir body bila daftar pustaka dibentuk `--citeproc`.
+  atau di akhir body bila daftar pustaka dibentuk citeproc.
 
 Marker berlaku sampai marker peran berikutnya, sehingga satu marker cukup
-untuk beberapa Heading 1. Urutan yang sah adalah `cover`, `front`, `body`,
-`back`; setiap peran muncul paling banyak sekali sebagai marker. Dokumen yang
-seluruhnya berperan `body` tidak perlu marker.
+untuk beberapa Heading 1. Urutan yang lazim adalah `cover`, `front`, `body`,
+`back`. Dokumen yang seluruhnya berperan `body` tidak perlu marker.
 
 Contoh penempatan:
 
@@ -289,13 +251,14 @@ JUDUL LAPORAN
 
 - `#` adalah Heading 1 dan menandai satu bab.
 - `##` adalah Heading 2 dan `###` adalah Heading 3.
-- Heading 1 harus sama dengan urutan `body` pada struktur, tanpa nomor.
+- Setiap Heading 1 di body menjadi satu bab dengan nomor otomatis. Urutan bab
+  mengikuti urutan Heading 1 di naskah.
 - Jangan menulis `# BAB I` atau `# 1. Pendahuluan`; pipeline menambahkan nomor.
-- Heading 2 dan Heading 3 tidak boleh melompati level.
+- Jangan melompati level heading. Heading 2 dan Heading 3 boleh berbeda antar
+  dokumen selama tetap bersarang.
 - Atribut `{.unnumbered}` atau `{-}` wajib dipakai pada heading front matter
   (`# LEMBAR PENGESAHAN {-}`) dan `# Lampiran`/`# Lampiran N ...`. Pada body
-  bernomor, atribut itu tidak boleh dipakai karena heading harus mengikuti
-  `structure.body`.
+  bernomor, atribut itu tidak boleh dipakai agar bab tetap mendapat nomor.
 
 ```markdown
 # Pendahuluan
@@ -308,7 +271,7 @@ JUDUL LAPORAN
 ## Penomoran heading
 
 Format nomor Heading 1 sampai Heading 3 dipilih eksplisit di front matter.
-Kunci ini tidak lagi diturunkan dari `structure`.
+Kunci ini tidak diturunkan dari kunci lain.
 
 ```yaml
 heading_numbering: bab_roman
@@ -321,7 +284,8 @@ heading_numbering: bab_roman
 
 - Nilai tidak membedakan huruf besar-kecil, sehingga `BAB_ROMAN` juga diterima.
 - Nilai lain ditolak dengan `CONFIG-TYPE` beserta daftar nilai yang didukung.
-- Tesis memakai `bab_roman`; proposal dan tugas memakai `arabic_dotted`.
+- Contoh tesis memakai `bab_roman`; contoh tugas dan proposal memakai
+  `arabic_dotted`.
 - Label `BAB` pada `bab_roman` berada di baris pertama dan judul bab di baris
   kedua. Pada `arabic_dotted`, nomor dan judul berada pada baris yang sama.
 
@@ -369,8 +333,7 @@ titles:
 - `titles.tables`, `titles.figures`, `titles.equations`, dan
   `titles.appendices` wajib bila marker daftar terkait ada di body.
 - `titles.bibliography` wajib bila front matter memuat `bibliography` atau
-  `csl`. Nilainya dikirim ke Pandoc sebagai `reference-section-title`, jadi
-  judul daftar pustaka selalu berasal dari `document.md`.
+  `csl`. Nilainya menjadi judul daftar pustaka yang dibentuk citeproc.
 - Nilai kosong atau bukan teks ditolak; kunci asing ditolak dengan
   `CONFIG-UNKNOWN-KEY`.
 - Tidak ada judul cadangan di kode.
@@ -393,8 +356,9 @@ daftar isi di posisi lain.
 - `titles.toc` wajib saat `toc` aktif; judul tidak punya nilai cadangan.
 - Dokumen yang sudah memuat field `TOC` tidak menerima field kedua; perilaku
   ini menjaga transformasi tetap idempoten.
-- Word memperbarui field `TOC` saat dokumen dibuka atau dicetak; engine tidak
-  menulis cache hasil.
+- Word memperbarui field `TOC` saat dokumen dibuka atau dicetak; AutoOffice
+  tidak menulis cache hasil. Setelah build, buka DOCX di Word, tekan Ctrl+A
+  lalu F9.
 
 ## Caption tabel
 
@@ -406,7 +370,7 @@ dipisahkan baris kosong dari tabel. Pengecualian: tabel transparan dan tabel
 tanpa caption memakai marker pada bagian berikut.
 
 ```markdown
-: Peran berkas dalam struktur assignment
+: Peran berkas dalam satu dokumen
 
 | Urutan | Berkas | Peran |
 | --- | --- | --- |
@@ -415,16 +379,17 @@ tanpa caption memakai marker pada bagian berikut.
 ```
 
 Jangan menulis nomor tabel manual. Nomor `Tabel bab.n` dibuat dari Heading 1
-dan urutan tabel. Border tabel data mengikuti `tables.style` format; format
-`undip-msi` memakai kotak penuh (`grid`).
+dan urutan tabel. Caption sumber hanya boleh berisi judul; label dan nomor yang
+sudah tertulis di `document.md` ditolak dengan `CAPTION-TEXT-PREFIX`. Border
+tabel mengikuti style tabel pada `reference.docx` format.
 
 ## Tabel transparan dan tabel tanpa caption
 
 Tabel transparan dipakai untuk tata letak, bukan data, sehingga tidak perlu
-caption dan selalu tanpa border. Tabel tanpa caption tetap memakai border gaya
-data (`grid` pada format `undip-msi`) dan dipakai untuk DAFTAR SINGKATAN.
-Tulis marker pada baris sendiri tepat di atas tabel; baris kosong di antaranya
-boleh.
+caption dan tidak diberi nomor. Tabel tanpa caption tetap dipakai untuk daftar
+singkatan. Kedua marker hanya mengecualikan tabel dari validasi caption; border
+tetap mengikuti style tabel format. Tulis marker pada baris sendiri tepat di
+atas tabel; baris kosong di antaranya boleh.
 
 ```markdown
 <!-- tabel-transparan -->
@@ -451,19 +416,18 @@ Hanya marker Indonesia berikut yang dikenali:
 | `<!-- daftar-gambar -->` | Posisi daftar gambar. |
 | `<!-- daftar-persamaan -->` | Posisi daftar persamaan. |
 | `<!-- daftar-lampiran -->` | Posisi daftar lampiran. |
-| `<!-- tabel-transparan -->` | Tabel tata letak tanpa caption dan tanpa border. |
-| `<!-- tabel-tanpa-caption -->` | Tabel tanpa caption dengan border gaya data. |
+| `<!-- tabel-transparan -->` | Tabel tata letak tanpa caption dan tanpa nomor. |
+| `<!-- tabel-tanpa-caption -->` | Tabel tanpa caption dan tanpa nomor. |
 
 Nama marker case-insensitive dan spasi di tepi diabaikan. Marker di luar daftar
 resmi diabaikan seperti komentar HTML biasa; marker di dalam blok kode tidak
 diproses.
 
 Daftar singkatan ditulis sebagai tabel dua kolom bertanda
-`tabel-tanpa-caption`; border tetap mengikuti gaya data. Daftar lampiran
-memakai field Word native. Cukup beri marker posisi dan heading
-`# Lampiran N ...`; pipeline menambahkan field `TC` tersembunyi pada setiap
-heading dan field `TOC \f "Lampiran"` untuk daftar. Jangan menulis `PAGEREF`
-atau daftar paragraf manual.
+`tabel-tanpa-caption`. Daftar lampiran memakai field Word native. Cukup beri
+marker posisi dan heading `# Lampiran N ...`; pipeline menambahkan field `TC`
+tersembunyi pada setiap heading dan field `TOC \f "Lampiran"` untuk daftar.
+Jangan menulis `PAGEREF` atau daftar paragraf manual.
 
 ```markdown
 <!-- daftar-lampiran -->
@@ -485,14 +449,14 @@ Aturan gambar:
 - letakkan gambar di `gambar/` relatif terhadap `document.md`;
 - gunakan pemisah `/`, bukan `\`;
 - path absolut, `..`, URL, dan data URI ditolak;
-- berkas harus ada saat `check`;
-- lebar gambar dibatasi 14 cm secara otomatis;
+- pastikan berkas gambar ada sebelum build;
+- atur lebar dengan atribut seperti `{width=12cm}` bila gambar terlalu lebar;
 - jangan menulis nomor gambar manual.
 
 ## PlantUML
 
-Diagram PlantUML ditulis sebagai code fence dengan `caption` wajib. Stage
-`plantuml` menggantinya menjadi PNG sebelum Pandoc berjalan.
+Diagram PlantUML ditulis sebagai code fence dengan `caption` wajib. Pipeline
+menggantinya menjadi PNG sebelum Pandoc berjalan.
 
 ````markdown
 ```{.plantuml caption="Diagram pipeline"}
@@ -505,14 +469,13 @@ stop
 ```
 ````
 
-Gambar hasil render ditulis ke `gambar/plantuml-<hash>.png`. Rincian ada di
-[plantuml.md](plantuml.md).
+Gambar hasil render ditulis ke `gambar/plantuml-<hash>.png` di workspace build
+`<nama>.build/`. Rincian ada di [plantuml.md](plantuml.md).
 
 ## Blok kode
 
-Blok kode berpagar menjadi tabel 1x1 dengan border penuh dan selalu tampil
-monokrom; tag bahasa tidak mengaktifkan warna. Gunakan bahasa pemrograman pada
-pembuka fence bila perlu.
+Blok kode berpagar memakai style `SourceCode` dari `reference.docx`. Tag bahasa
+pada pembuka fence mengaktifkan penyorotan sintaks dari Pandoc.
 
 ````markdown
 ```python
@@ -520,14 +483,14 @@ print("contoh")
 ```
 ````
 
-Jangan memakai tabel Markdown untuk kode. Stage `code` mengenali blok kode dari
-style Pandoc.
+Jangan memakai tabel Markdown untuk kode dan jangan menyalin hasil sorotan
+sebagai teks biasa.
 
 ## Daftar
 
-Daftar berurut dan tidak berurut memakai sintaks Markdown biasa. Pipeline
-menyeragamkan indentasi dan tab stop, tetapi tidak mengubah format angka yang
-dipilih Pandoc. Jangan menulis nomor daftar manual di dalam teks paragraf.
+Daftar berurut dan tidak berurut memakai sintaks Markdown biasa. Pandoc
+menentukan format angka; jangan menulis nomor daftar manual di dalam teks
+paragraf.
 
 ```markdown
 1. Langkah pertama.
@@ -540,7 +503,7 @@ dipilih Pandoc. Jangan menulis nomor daftar manual di dalam teks paragraf.
 ## Persamaan
 
 Persamaan display ditulis dengan LaTeX. Pandoc mengubahnya menjadi OMML, lalu
-stage `equations` memberi nomor `(bab.n)`.
+filter `equations` memberi nomor `(bab.n)`.
 
 ```markdown
 $$
@@ -558,22 +521,28 @@ Sitasi memakai kunci BibTeX dari `references.bib`:
 Satu sumber [@pandoc2024]. Beberapa sumber [@pandoc2024; @knuth1984].
 ```
 
-- Daftar pustaka dibentuk otomatis oleh `--citeproc`.
+- Daftar pustaka dibentuk otomatis oleh citeproc.
+- `bibliography` menunjuk berkas `.bib`. Bila `references.bib` ada di samping
+  `document.md`, berkas itu dipakai otomatis.
+- `csl` menunjuk gaya sitasi pengganti. Tanpa kunci itu, format `undip-msi`
+  memakai `citation.csl`.
+- `titles.bibliography` wajib diisi bila `bibliography` atau `csl` ditulis di
+  front matter.
 - Jangan menulis daftar pustaka manual.
 - Jangan mengarang penulis, tahun, jurnal, atau DOI.
 - Bila sumber belum tersedia, tulis `TODO-SITASI: <klaim>` lalu lengkapi
   `references.bib`.
-- Gaya sitasi mengikuti `citation.csl` pada format `undip-msi`.
 
 ## Lampiran
 
-Struktur `thesis` memiliki lampiran. Tulis `# Lampiran` atau beberapa Heading 1
-`# Lampiran N ...` setelah bab terakhir. Setiap heading bernomor menjadi entri
+Tulis `# Lampiran` atau beberapa Heading 1 `# Lampiran N ...` setelah bab
+terakhir, di rentang peran `back`. Setiap heading bernomor menjadi entri
 DAFTAR LAMPIRAN melalui field `TC`; pipeline menulis field
-`TOC \f "Lampiran"`. Struktur `assignment` dan `proposal` tidak memiliki
-lampiran; Heading 1 `# Lampiran` ditolak.
+`TOC \f "Lampiran"`.
 
 ```markdown
+<!-- section: back -->
+
 # Lampiran 1 Data Dictionary
 
 Isi lampiran pertama.
@@ -586,7 +555,8 @@ Isi lampiran kedua.
 ## Aturan singkat
 
 - Tabel data tanpa caption dan gambar tanpa alt text menggagalkan `check`;
-  tabel transparan dan tabel tanpa caption yang ber-marker dikecualikan.
+  tabel bertanda `tabel-transparan` atau `tabel-tanpa-caption` dikecualikan.
+- `check` juga memastikan body dimulai dengan Heading 1 sebelum Heading 2/3.
 - Jangan menulis nomor bab, tabel, gambar, atau persamaan.
 - Jangan menyisipkan field Word manual.
 - Jangan memakai em dash.

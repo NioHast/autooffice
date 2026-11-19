@@ -15,6 +15,8 @@ Word, PowerPoint, COM, atau `pywin32`.
 ## Daftar isi
 
 - [Caption tabel atau gambar](#caption-tabel-atau-gambar)
+- [Front matter dan kunci konfigurasi](#front-matter-dan-kunci-konfigurasi)
+- [Daftar isi dan daftar turunan](#daftar-isi-dan-daftar-turunan)
 - [PlantUML tidak ditemukan atau gagal render](#plantuml-tidak-ditemukan-atau-gagal-render)
 - [Pandoc tidak ditemukan](#pandoc-tidak-ditemukan)
 - [Python terlalu lama](#python-terlalu-lama)
@@ -23,7 +25,7 @@ Word, PowerPoint, COM, atau `pywin32`.
 - [Linux dan macOS](#linux-dan-macos)
 - [Path dan aset](#path-dan-aset)
 - [Output terkunci atau gagal ditulis](#output-terkunci-atau-gagal-ditulis)
-- [Istilah dan review file](#istilah-dan-review-file)
+- [Istilah dan glosarium](#istilah-dan-glosarium)
 - [Bantuan lanjutan](#bantuan-lanjutan)
 
 ## Caption tabel atau gambar
@@ -31,9 +33,8 @@ Word, PowerPoint, COM, atau `pywin32`.
 Gejala:
 
 ```text
-caption Markdown tidak valid:
-- document.md:14: tabel tanpa caption; tambahkan baris ': Judul tabel'
-- document.md:22: gambar tanpa alt text; tulis ![deskripsi gambar](path)
+[ERROR] document.md:15: error: tabel tanpa caption; tambahkan baris ': Judul tabel' sebelum atau sesudah tabel, atau marker '<!-- tabel-transparan -->' / '<!-- tabel-tanpa-caption -->' bila tabel memang tanpa caption. [VAL-CAPTION]
+[ERROR] document.md:19: error: gambar tanpa alt text; tulis ![deskripsi gambar](path) agar caption gambar terisi. [VAL-CAPTION]
 ```
 
 Tindakan:
@@ -44,7 +45,58 @@ Tindakan:
 4. Build ulang.
 
 Jangan menambahkan caption kosong atau nomor manual. Nomor caption dibuat dari
-Heading 1 dan urutan tabel/gambar.
+Heading 1 dan urutan tabel/gambar. Caption sumber hanya boleh berisi judul;
+label dan nomor yang sudah tertulis ditolak dengan `CAPTION-TEXT-PREFIX`.
+
+## Front matter dan kunci konfigurasi
+
+Gejala:
+
+```text
+[ERROR] ...: label caption wajib diisi: table.label, figure.label [CAPTION-CONFIG]
+[ERROR] ...: judul daftar isi wajib diisi di 'titles.toc' [TOC-TITLE]
+[ERROR] ...: judul daftar pustaka wajib diisi di 'titles.bibliography' [BIBLIOGRAPHY-TITLE]
+[ERROR] ...: kunci front matter tidak dikenal: daftar_gambar [CONFIG-UNKNOWN-KEY]
+[ERROR] ...: report_name kosong; isi front matter sebelum build (CLI-REPORT-NAME)
+```
+
+Tindakan:
+
+1. Isi `captions.table.label` dan `captions.figure.label`, atau set
+   `captions.enabled: false` bila dokumen tidak memakai caption otomatis.
+2. Isi `titles.toc` bila `toc` aktif. Tambahkan marker
+   `<!-- daftar-isi -->` pada posisi daftar isi.
+3. Isi `titles.bibliography` bila front matter memuat `bibliography` atau
+   `csl`.
+4. Isi `report_name`; kunci ini tidak punya default.
+5. Hapus kunci yang tidak dikenal. Daftar kunci yang diterima ada di
+   [document-format.md](document-format.md#front-matter).
+
+`check` memvalidasi skema front matter, tetapi `report_name` kosong baru
+ditolak saat `build`.
+
+## Daftar isi dan daftar turunan
+
+Gejala:
+
+- daftar isi kosong setelah DOCX dibuka;
+- daftar tabel, gambar, persamaan, atau lampiran kosong;
+- build gagal dengan `TOC-MARKER-MISSING` atau `TOC-MARKER-UNEXPECTED`;
+- build gagal dengan `LIST-TITLE`.
+
+Tindakan:
+
+1. Bila `toc` aktif, tulis `<!-- daftar-isi -->` pada posisi daftar isi.
+2. Bila `toc: false`, hapus marker `<!-- daftar-isi -->`.
+3. Untuk daftar turunan, tulis marker `<!-- daftar-tabel -->`,
+   `<!-- daftar-gambar -->`, `<!-- daftar-persamaan -->`, atau
+   `<!-- daftar-lampiran -->` pada posisi yang diinginkan.
+4. Isi `titles.tables`, `titles.figures`, `titles.equations`, atau
+   `titles.appendices` sesuai marker yang dipakai.
+5. Build ulang, buka DOCX di Word, lalu tekan Ctrl+A dan F9.
+
+`check` tidak memeriksa keberadaan marker daftar. Marker baru diproses saat
+build.
 
 ## PlantUML tidak ditemukan atau gagal render
 
@@ -87,9 +139,8 @@ Tindakan:
 2. Pastikan `pandoc --version` berhasil dari shell yang sama.
 3. Jalankan `doctor` lagi.
 
-Pipeline mencari `pandoc` di `PATH`, lalu di lokasi instalasi Windows yang
-umum. Variabel `DOCGEN_PANDOC` atau `PANDOC` dapat menunjuk executable
-eksplisit.
+Pipeline mencari `pandoc` di `PATH`. Tidak ada variabel lingkungan pengganti
+untuk executable Pandoc.
 
 ## Python terlalu lama
 
@@ -114,7 +165,8 @@ environment proyek dan tidak memakai Python global secara diam-diam.
 Gejala:
 
 - `ModuleNotFoundError: No module named 'ruamel'`
-- `front matter tidak valid`
+- `front matter YAML tidak valid`
+- `front matter belum ditutup`
 - `kunci YAML duplikat`
 
 Tindakan:
@@ -196,30 +248,41 @@ Tindakan:
 1. Tutup Word, LibreOffice, atau PDF viewer yang membuka berkas output. DOCX
    mengikuti `report_name`, misalnya `Tugas.docx`. PDF manual dapat terkunci
    bila sedang dibuka saat pengguna mengekspor ulang.
-2. Pastikan direktori dokumen dapat ditulis.
+2. Pastikan direktori output dapat ditulis.
 3. Build ulang.
 
 Pipeline menulis output DOCX secara atomic. Kegagalan tidak boleh meninggalkan
 DOCX setengah jadi di direktori tujuan. PDF adalah hasil ekspor manual dan
 tidak ditulis oleh pipeline.
 
-## Istilah dan review file
+## Istilah dan glosarium
 
-Dengan `--terms`, hasil review ditulis ke `.laporan/istilah-baru.txt`. Bila
-masih ada `{{?istilah?}}`, putuskan istilahnya:
+Gejala:
 
-1. Ganti penanda dengan istilah yang benar, atau
-2. tambahkan entri ke `istilah.tsv` di samping `document.md`, lalu build ulang.
+```text
+istilah duplikat 'Machine Learning' pada baris 7; sudah ada pada baris 3 (TERMS-DUPLICATE)
+glosarium tidak ditemukan: ... (TERMS-GLOSSARY)
+glosarium harus UTF-8: ... (TERMS-GLOSSARY)
+```
 
-Kegagalan verifikasi istilah berarti ada pelanggaran style, misalnya istilah
-`italic: yes` ditulis tegak atau run `IstilahAsing` tidak memakai `en-US`.
-Italic yang berasal dari style paragraf atau style caption bukan pelanggaran.
-Perbaiki naskah atau glosarium, bukan DOCX.
+Tindakan:
+
+1. Pastikan `terms.txt` berada di samping `document.md`, atau path pada kunci
+   `glossary` benar.
+2. Tulis satu istilah per baris. Baris kosong dan baris berawalan `#`
+   diabaikan.
+3. Hapus istilah duplikat; pencocokan duplikat tidak membedakan huruf
+   besar-kecil.
+4. Simpan berkas sebagai UTF-8, lalu build ulang.
+
+Istilah dari `terms.txt` diterapkan otomatis saat build. Tidak ada file review
+istilah dan tidak ada flag build tambahan. Istilah yang tidak ada di glosarium
+tidak diubah.
 
 ## Bantuan lanjutan
 
 - Periksa pesan `[ERROR]` lengkap; pesan menyebut path dan kode.
-- Gunakan `--keep-intermediate` untuk mempertahankan `.laporan-build/` dan
-  intermediate DOCX.
+- Gunakan `--keep` untuk mempertahankan `<nama>.pandoc.docx` dan workspace
+  `<nama>.build/`.
 - Baca [document-format.md](document-format.md) untuk aturan sumber.
-- Baca [docs/dev/pipeline/stages.md](../dev/pipeline/stages.md) untuk urutan stage.
+- Baca [cli.md](cli.md) untuk flag dan penamaan output.

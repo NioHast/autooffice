@@ -197,19 +197,19 @@ Aturan fence DOCX:
 - fence biasa seperti `python`, `bash`, atau `json` tidak disentuh;
 - caption menjadi alt text gambar, bukan nomor manual.
 
-Stage `plantuml` mengganti fence dengan:
+Pipeline mengganti fence dengan:
 
 ```markdown
 ![Alur build DOCX](gambar/plantuml-<hash>.png)
 ```
 
-PNG ditulis ke `.laporan-build/gambar/plantuml-<hash>.png` di samping
-`document.md`. Nomor `Gambar bab.n` diberikan stage caption DOCX. Jangan menulis
-nomor gambar di Markdown.
+PNG ditulis ke `gambar/plantuml-<hash>.png` di workspace build `<nama>.build/`
+di samping DOCX. Nomor `Gambar bab.n` diberikan filter caption DOCX. Jangan
+menulis nomor gambar di Markdown.
 
 `check` tidak merender PlantUML. Caption dan isi fence baru diperiksa saat
-build oleh stage `plantuml`; build baru memerlukan PlantUML bila ada blok yang
-belum memiliki PNG.
+build oleh pipeline; build memerlukan PlantUML bila ada blok yang belum
+memiliki PNG.
 
 ## Block diagram di deck
 
@@ -298,11 +298,11 @@ valid dapat dipakai tanpa memanggil PlantUML bila engine tidak tersedia.
 
 Untuk DOCX, nama PNG dihitung dari isi diagram yang dinormalisasi dan opsi
 render, lalu dipotong menjadi 12 karakter. Diagram identik dalam satu build
-hanya dirender sekali. PNG yang sudah ada di `.laporan-build/gambar/` dipakai
-ulang tanpa memanggil PlantUML. Workspace dihapus setelah build kecuali memakai
-`--keep-intermediate`.
+hanya dirender sekali. PNG yang sudah ada di cache
+`.laporan/cache/plantuml/` dipakai ulang tanpa memanggil PlantUML. Workspace
+`<nama>.build/` dihapus setelah build kecuali memakai `--keep`.
 
-Dengan `--keep-intermediate`, isi `.laporan-build/` atau
+Dengan `--keep`, isi `<nama>.build/` (termasuk `gambar/`) atau
 `.autooffice-build/<stem>/` dapat diperiksa. Jangan menyalin PNG hasil render
 menjadi sumber; sumber tetap berkas `.puml` atau blok PlantUML di `document.md`.
 
@@ -320,7 +320,7 @@ Diagram diperlakukan sebagai input tidak tepercaya.
 - Sumber `.puml` deck dibatasi 1.000.000 byte.
 - Render dibatasi 180 detik dan probe versi 30 detik.
 - Renderer deck membatasi output PNG 64 MiB dan keluaran teks proses 64 KiB.
-- Stage DOCX membatasi output PNG 32 MiB.
+- Pipeline DOCX membatasi output PNG 32 MiB.
 - Render memakai `--threads 1`, `--stop-on-error`, dan `--no-error-image`.
 - Kegagalan tidak menghasilkan fallback teks, shape, SVG, screenshot, atau PNG
   setengah jadi.

@@ -21,7 +21,8 @@ editorial; paket AutoOffice tidak menyertakan pemeriksa prosa terpisah.
    berubah saat menyunting prosa.
 2. Jangan mengarang rujukan. Tulis `TODO-SITASI: <klaim>` bila sumber belum
    tersedia.
-3. Jangan menebak istilah asing. Tulis `{{?istilah?}}` sampai diputuskan.
+3. Jangan menebak istilah asing. Tetapkan satu bentuk, lalu daftarkan istilah
+   asing di `terms.txt` bila istilah itu perlu dimiringkan.
 4. Jangan menyunting DOCX (Word) atau PPTX hasil build. Perbaiki `document.md`
    atau `deck.yaml`.
 5. Jangan memindahkan, menghapus, atau mengganti sitasi saat menyunting prosa.
@@ -66,56 +67,58 @@ editorial; paket AutoOffice tidak menyertakan pemeriksa prosa terpisah.
 
 ## Istilah asing
 
-- Tulis istilah asing yang belum diserap dengan miring: `*machine learning*`.
-- Tulis istilah yang sudah diserap KBBI (Kamus Besar Bahasa Indonesia) dengan tegak: mikrokontroler, sensor,
-  daring, unduh.
-- Jangan menebak status serapan atau padanan. Bila ragu, tulis
-  `{{?istilah?}}`.
+- Tulis istilah asing yang belum diserap apa adanya di Markdown. Build memberi
+  style `ForeignTerm` (miring dan `en-US`) pada istilah yang terdaftar di
+  glosarium.
+- Tulis istilah yang sudah diserap KBBI (Kamus Besar Bahasa Indonesia) dengan
+  tegak: mikrokontroler, sensor, daring, unduh.
+- Jangan menebak status serapan atau padanan. Bila ragu, pilih satu bentuk yang
+  dipakai konsisten dan minta review editorial.
 - Tetapkan satu bentuk untuk satu konsep dan pakai di seluruh naskah.
 - Pada kemunculan pertama, tulis kepanjangan lalu singkatan:
-  `*Internet of Things*` (`IoT`).
+  `Internet of Things` (`IoT`).
 - Nama diri, nama algoritma, nama produk, standar, lambang satuan, dan nama
   takson tidak diterjemahkan.
+- Jangan memakai penanda istilah khusus; pipeline hanya membaca glosarium
+  `terms.txt` dan tidak memproses penanda lain.
 
 ## Glosarium
 
-Glosarium paket berada di
-`src/autooffice/docx/data/glossary/istilah.tsv`. Tambahkan
-`istilah.tsv` di samping `document.md` untuk menimpa atau menambah entri.
-Format TSV (tab-separated values) memakai header `term` dan `italic`:
+Glosarium naskah berada di `terms.txt` di samping `document.md`. Formatnya satu
+istilah per baris; baris kosong dan baris berawalan `#` diabaikan. Tidak ada
+header dan tidak ada kolom tambahan.
 
-```tsv
-term	italic
-machine learning	yes
-data	no
+```text
+# Istilah asing pada laporan ini
+machine learning
+data
+Internet of Things
 ```
 
-Aktifkan gate istilah saat build:
+Kunci `glossary` di front matter menunjuk berkas lain bila nama atau lokasinya
+berbeda:
 
-```bash
-uv run --project <repo> autooffice build document.md --target docx --terms
+```yaml
+glossary: istilah/terms.txt
 ```
 
-Dengan `--terms`, stage `terms` memproses penanda `{{?istilah?}}`, menerapkan
-style `IstilahAsing`, dan menulis daftar tinjauan ke
-`.laporan/istilah-baru.txt`. Penanda yang belum diputuskan menjadi item
-tinjauan, bukan kegagalan build. Keputusan tetap di penulis: ganti dengan
-istilah yang benar atau tambahkan entri glosarium, lalu build ulang.
+Pipeline membaca `terms.txt` secara otomatis saat build. Istilah yang cocok
+pada prosa body dan catatan kaki menjadi span `ForeignTerm`, sedangkan heading,
+caption, sel tabel, kode, math, dan link tidak diubah. Pencocokan tidak
+membedakan huruf besar-kecil, hanya pada kata utuh, dan memilih istilah
+terpanjang lebih dulu.
 
-Tanpa `--terms`, istilah dari `terms.yaml` format tetap diterapkan, tetapi
-tidak ada review file dan tidak ada verifikasi glosarium. Rincian ada di
-[docs/dev/docx/terms.md](../dev/docx/terms.md).
+Bila kunci `glossary` diisi tetapi berkasnya tidak ada, build gagal dengan
+`TERMS-GLOSSARY`. Istilah duplikat dengan ejaan casefold yang sama ditolak
+dengan `TERMS-DUPLICATE`. Tidak ada flag build tambahan untuk mengaktifkan
+glosarium.
 
 ## Pemeriksaan otomatis
 
 AutoOffice tidak menyertakan pemeriksa prosa terpisah. `autooffice check`
-memvalidasi struktur, front matter, aset, urutan heading, dan caption, bukan
-gaya prosa. Aturan di halaman ini dipakai saat review editorial.
-
-Untuk gate istilah penuh, aktifkan `--terms` saat build. Stage `terms`
-menerapkan style, memverifikasi invariant, dan menulis
-`.laporan/istilah-baru.txt`; tanpa flag itu hanya istilah `terms.yaml` yang
-diterapkan. Rincian ada di [docs/dev/docx/terms.md](../dev/docx/terms.md).
+memvalidasi skema front matter, caption tabel dan alt text gambar, serta urutan
+heading body, bukan gaya prosa. Glosarium divalidasi saat build, bukan saat
+`check`. Aturan di halaman ini dipakai saat review editorial.
 
 ## Presedensi
 
