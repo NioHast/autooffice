@@ -1163,3 +1163,39 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - `tests/docx/test_pipeline_single_write.py`,
     `tests/docx/test_pipeline_determinism.py`,
     `tests/docx/test_plantuml_stage.py`
+
+## 2026-11-19 - Perbaikan pipeline lanjutan
+
+- Fase/lane: verifikasi `main` `f5de8aa` setelah empat lane merge; docs di branch `docs/konfirmasi-baseline-pipeline`.
+- Masalah:
+  - Keputusan citeproc dihitung dari dua sumber: `_citeproc_requested` hanya memeriksa direktori sumber, sedangkan `resolve_citation_assets` juga mencari di direktori format/reference. Aset sitasi bisa di-stage dan `--csl`/`--bibliography` dikirim tanpa `--citeproc`.
+  - Materialized Markdown diserialisasi hingga tiga kali (`render_plantuml`, `strip_front_matter_file`, `materialize_section_break_file`); kegagalan di tengah meninggalkan berkas setengah jadi.
+  - `tools/parity/compare_docx.py` hanya membandingkan `word/document.xml` dan footer, sehingga DOCX dengan body sama tetapi `docProps` rusak tetap dinyatakan parity.
+  - Path intermediate `<stem>.pandoc.docx` dihitung terpisah di `engine/pipeline.py` dan `cli/docx_build.py`; perubahan satu sisi bisa membuat intermediate tertinggal atau salah dihapus.
+- Resolusi:
+  - `CitationAssets.requested` menjadi satu sumber keputusan untuk `--citeproc`, flag aset, dan H1 bibliografi; `_citeproc_requested` dihapus dan resolusi aset dipanggil sekali di `build_document`.
+  - Pipeline menghitung `render_plantuml_text` -> `strip_front_matter` -> `materialize_section_breaks` di memori lalu memanggil `write_markdown` satu kali; shim tulis-ulang lama dihapus.
+  - Comparator membaca `docProps/custom.xml`, `docProps/core.xml`, dan `docProps/app.xml` lalu membandingkan nilai properti per nama; `pid` dan urutan hanya dicatat, statistik turunan `app.xml` diabaikan.
+  - `docx/paths.py` menyediakan `intermediate_path` sebagai satu sumber nama intermediate untuk engine dan CLI.
+- Efek samping:
+  - Tidak ada perubahan byte atau halaman pada tiga contoh; perilaku pipeline dan alat parity tetap, hanya jalur ganda dan jalur tulis-ulang yang dihapus.
+- Bukti:
+  - Build tiga contoh 2x ke dua direktori temp berbeda, byte-identik dan sama dengan baseline `docs/dev/baseline.md`:
+    - thesis-single `4d88e5027c1190c48e17530f8faed6d0a18485d4a6ee0965a332d31864347bfb`, 21 halaman.
+    - proposal-single `5bec063792831118eb3800b69e8f4bff9ab6febb5105428659dcbcda0e126ead`, 9 halaman.
+    - assignment-single `fb39ae0934fc289854e526a995db88d47dc5aa5457e1939bcb334d65d3eff1e1`, 8 halaman.
+  - `build.json` `output.sha256` cocok dengan hash berkas pada kedua run untuk ketiga contoh.
+  - Halaman dibaca Word COM read-only tanpa F9.
+  - `uv run python tools/parity/corpus/snapshot.py --check`: exit 0, 13 berkas mutakhir.
+  - `uv run python tools/quality/gate.py`: exit 0; 3411 passed, 1 skipped, 8 deselected; coverage 92,28%.
+- Commit merge:
+  - `1f51b2c` `merge: satu sumber keputusan citeproc`.
+  - `8e89b06` `merge: comparator memeriksa docProps`.
+  - `fcebaff` `merge: materialized ditulis sekali`.
+  - `f5de8aa` `merge: satu helper path intermediate`.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/dev/baseline.md`.
+  - Citeproc: `src/autooffice/docx/engine/assets.py`, `src/autooffice/docx/engine/pipeline.py`, `docs/contracts/docx.md`, `docs/user/document-format.md`, `docs/dev/prevention.md`, `tests/docx/test_pipeline_determinism.py`, `tests/docx/test_pipeline_metadata.py`, `tests/docx/test_pipeline_skeleton.py`, `tests/formats/test_conformance.py`.
+  - Comparator: `tools/parity/compare_docx.py`, `tests/tools/test_compare_docx.py`, `docs/dev/prevention.md`.
+  - Tulis-sekali: `src/autooffice/docx/engine/pipeline.py`, `src/autooffice/docx/engine/metadata.py`, `src/autooffice/docx/engine/section_break.py`, `src/autooffice/docx/plantuml/materialize.py`, `src/autooffice/docx/plantuml/__init__.py`, `src/autooffice/docx/plantuml/options.py`, `docs/contracts/docx.md`, `docs/contracts/plantuml.md`, `docs/dev/docx-engine.md`, `docs/dev/prevention.md`, `tests/docx/test_pipeline_single_write.py`, `tests/docx/test_pipeline_determinism.py`, `tests/docx/test_plantuml_stage.py`.
+  - Helper intermediate: `src/autooffice/docx/paths.py`, `src/autooffice/cli/docx_build.py`, `src/autooffice/docx/engine/pipeline.py`, `docs/dev/docx-engine.md`, `docs/dev/prevention.md`, `docs/dev/repo-map.md`, `tests/docx/test_intermediate_path.py`, `tests/cli/test_build_docx.py`.

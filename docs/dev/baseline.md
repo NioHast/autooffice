@@ -25,6 +25,8 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 | proposal-single | `5bec063792831118eb3800b69e8f4bff9ab6febb5105428659dcbcda0e126ead` | 9 |
 | assignment-single | `fb39ae0934fc289854e526a995db88d47dc5aa5457e1939bcb334d65d3eff1e1` | 8 |
 
+Baseline ini dikonfirmasi ulang pada `main` `f5de8aa` setelah empat perbaikan pipeline (citeproc, tulis-sekali, comparator, helper intermediate): hash dan halaman identik.
+
 ## Kondisi pengukuran
 
 - Commit `ff40043` (`main`).
