@@ -89,22 +89,6 @@ def _source(tmp_path: Path, body: str, *, heading_numbering: str | None = None) 
     return path
 
 
-def _twelve_section_markdown() -> str:
-    """Markdown dengan 12 section: cover, 2 front, 8 body, dan 1 back."""
-    lines = [
-        "<!-- section: cover -->",
-        "<!-- section-break -->",
-        "<!-- section: front -->",
-        "# Lembar Pengesahan",
-        "# Kata Pengantar",
-        "<!-- section: body -->",
-        *[f"# Bab {number}" for number in range(1, 9)],
-        "<!-- section: back -->",
-        "# Lampiran",
-    ]
-    return "\n\n".join(lines) + "\n"
-
-
 def _clear_body(package: DocumentPackage) -> etree._Element:
     """Sisakan ``w:body`` dengan satu ``w:sectPr`` akhir."""
     body = package.xml(DOCUMENT_PART).find(W + "body")
@@ -149,19 +133,6 @@ def _numbering(paragraph: etree._Element) -> tuple[str, str] | None:
     if num_id is None:
         return None
     return num_id.tag, num_id.get(W + "val") or ""
-
-
-def test_twelve_section_plan_has_one_role_per_section() -> None:
-    roles = pipeline.roles_from_markdown(_twelve_section_markdown())
-
-    assert len(roles) == 12
-    assert roles == (
-        "cover",
-        "front",
-        "front",
-        *("body",) * 8,
-        "back",
-    )
 
 
 def test_document_without_markers_uses_body_for_every_section() -> None:

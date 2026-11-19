@@ -4,6 +4,19 @@
 shim, atau entry point kedua. Kontrak normatifnya ada di
 [kontrak CLI](../contracts/cli.md).
 
+## Daftar isi
+
+- [Perintah](#perintah)
+- [Target](#target)
+- [Penamaan output](#penamaan-output)
+- [Flag](#flag)
+- [Dry-run](#dry-run)
+- [Check dan doctor](#check-dan-doctor)
+- [Glosarium](#glosarium)
+- [Font PPTX](#font-pptx)
+- [Kode keluar](#kode-keluar)
+- [Contoh](#contoh)
+
 ## Perintah
 
 ```text
@@ -40,13 +53,18 @@ autooffice --help
 
 ### Input `.md`
 
-- `<report_name>.docx` dari front matter.
-- Manifest `.laporan/manifest.json` dan istilah `.laporan/istilah-baru.txt`
-  tetap berada di samping dokumen sumber.
-- Intermediate `.laporan-build/`.
+- `<report_name>.docx` dari front matter. `report_name` wajib diisi.
+- Manifest `build.json` di direktori output. Contoh di `examples/<nama>/`
+  memakai `examples/<nama>/out/build.json`; `--out DIR` menghasilkan
+  `<DIR>/build.json`.
+- Intermediate `<report_name>.pandoc.docx` dan workspace
+  `<report_name>.build/` hanya dipertahankan dengan `--keep`.
 - `examples/<nama>/document.md` menulis final ke `examples/<nama>/out/`;
   dokumen pengguna menulis di direktori dokumen.
-- `--out DIR` hanya memindahkan artefak final.
+- `--out DIR` hanya memindahkan artefak final, termasuk manifest dan
+  intermediate.
+- Tidak ada manifest `.laporan/manifest.json`, review istilah, atau bookmark
+  `pNNNN`.
 
 ### Input `.yaml`
 
@@ -58,7 +76,7 @@ autooffice --help
   dan review tetap di samping YAML agar pembersihan workspace aman.
 - Mode `--sync diff|pull|apply` tidak merender dan tidak membuat workspace;
   mode tersebut juga tidak menghapus `.autooffice-build/<stem>/` yang sudah
-  ada, termasuk intermediate yang dipertahankan `--keep-intermediate`.
+  ada.
 
 ## Flag
 
@@ -66,27 +84,28 @@ autooffice --help
 | --- | --- | --- |
 | `--out DIR` | semua | Direktori output final; harus direktori, bukan berkas. |
 | `--theme NAME` | `.yaml` | `indigo` atau `hitam`; menimpa `theme.name`. |
-| `--terms` | `.md` | Menjalankan gate istilah seperti pipeline DOCX lama. |
 | `--dry-run` | semua | Validasi dan cetak rencana tanpa menulis file final, state, atau remote. |
-| `--keep-intermediate` | semua | Menyimpan intermediate di lokasi yang terdokumentasi; tanpa flag ini workspace dibersihkan setelah build selesai. |
+| `--keep` | `.md` | Mempertahankan intermediate `<report_name>.pandoc.docx` dan workspace `<report_name>.build/`. |
 | `--sync MODE` | `.yaml` + `slides` | `push` (default), `pull`, `diff`, atau `apply`. |
 
-`--theme` untuk `.md`, `--terms` untuk `.yaml`, dan `--sync` tanpa target
+`--theme` untuk `.md`, `--keep` untuk `.yaml`, dan `--sync` tanpa target
 `slides` ditolak dengan kode keluar 2.
 
 ## Dry-run
 
-`--dry-run` memvalidasi input, aset, copy checker, transkrip, compiler,
-layout, dan coverage plan. Dry-run mencetak target yang dijalankan serta file
-yang akan ditulis, tetapi tidak menulis file atau state dan tidak menulis ke
-Drive, Sheets, atau Slides. Overflow, key hilang, atau dependency wajib yang
-tidak tersedia menghasilkan kode keluar nonzero.
+`--dry-run` memvalidasi input, front matter, caption, heading body, aset deck,
+copy checker, transkrip, compiler, layout, dan coverage plan. Dry-run mencetak
+target yang dijalankan serta file yang akan ditulis, tetapi tidak menulis file
+atau state dan tidak menulis ke Drive, Sheets, atau Slides. Overflow, key
+hilang, atau dependency wajib yang tidak tersedia menghasilkan kode keluar
+nonzero.
 
 ## Check dan doctor
 
 `autooffice check <input>` tidak memanggil Pandoc atau Google.
 
-- `.md`: front matter, format, struktur, aset, urutan heading, dan caption.
+- `.md`: skema front matter, caption tabel dan alt text gambar, serta urutan
+  heading body. `check` tidak memeriksa keberadaan gambar atau bibliografi.
 - `.yaml`: schema, compiler, coverage plan, layout/overflow, copy checker, dan
   transcript validation bila modul dan berkasnya tersedia.
 
@@ -101,6 +120,14 @@ PowerPoint, COM, atau `pywin32`.
 Pemeriksaan `plantuml` melaporkan path dan versi engine. Diagram memerlukan
 Java 21 dan PlantUML 1.2026.10 atau lebih baru; rinciannya ada di
 [plantuml.md](plantuml.md).
+
+## Glosarium
+
+Istilah asing dibaca dari `terms.txt` di samping `document.md`, satu istilah
+per baris. Baris kosong dan baris berawalan `#` diabaikan. Kunci `glossary` di
+front matter menunjuk berkas lain; bila kunci itu diisi tetapi berkasnya tidak
+ada, build gagal dengan `TERMS-GLOSSARY`. Istilah duplikat ditolak dengan
+`TERMS-DUPLICATE`. Tidak ada flag glosarium tambahan.
 
 ## Font PPTX
 
@@ -127,7 +154,8 @@ dari Word atau PowerPoint. AutoOffice tidak menyediakan installer font.
 
 ```bash
 autooffice build document.md --target docx
-autooffice build document.md --target docx --terms
+autooffice build document.md --target docx --keep
+autooffice build document.md --target docx --out out
 autooffice build deck.yaml --target pptx
 autooffice build deck.yaml --target pptx --dry-run
 autooffice build deck.yaml --target slides --sync diff

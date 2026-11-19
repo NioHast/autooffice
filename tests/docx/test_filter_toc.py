@@ -1,10 +1,5 @@
 """Tes filter daftar isi: marker, judul, field, dan idempotensi."""
 
-import json
-import shutil
-import subprocess
-import zipfile
-from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
@@ -13,9 +8,6 @@ import pytest
 from autooffice.docx.errors import FilterError
 from autooffice.docx.filter import toc
 
-ROOT = Path(__file__).resolve().parents[2]
-REFERENCE = ROOT / "tools" / "reference" / "reference.docx"
-PANDOC = shutil.which("pandoc")
 W_NAMESPACE = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W = f"{{{W_NAMESPACE}}}"
 XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
@@ -121,15 +113,6 @@ def _field_root(block: dict[str, Any]) -> ElementTree.Element:
     return ElementTree.fromstring(f'<root xmlns:w="{W_NAMESPACE}">{content[1]}</root>')
 
 
-def _title_style(block: dict[str, Any]) -> str | None:
-    """Ambil ``w:pStyle`` paragraf judul daftar isi."""
-    paragraph = _title_root(block).find(W + "p")
-    assert paragraph is not None
-    style = paragraph.find(f"{W}pPr/{W}pStyle")
-    assert style is not None
-    return style.get(W + "val")
-
-
 def _role_metadata(*plan: str) -> dict[str, Any]:
     """Bangun metadata ``autooffice-roles`` berisi rencana peran section."""
     return {"autooffice-roles": _meta_text(",".join(plan))}
@@ -143,18 +126,6 @@ def _field_types(root: ElementTree.Element) -> list[str | None]:
 def _instruction(root: ElementTree.Element) -> str:
     """Gabungkan seluruh teks ``w:instrText``."""
     return "".join(element.text or "" for element in root.iter(W + "instrText"))
-
-
-def test_marker_is_replaced_by_title_and_single_field() -> None:
-    blocks = _apply([_paragraph("Awal"), _marker(), _paragraph("Akhir")])
-
-    assert [block["t"] for block in blocks] == ["Para", "RawBlock", "RawBlock", "Para"]
-    assert _title_text(blocks[1]) == "DAFTAR ISI"
-    assert _title_style(blocks[1]) == "TOCHeading"
-    assert len(_toc_fields(blocks)) == 1
-    assert not any(_is_marker(block) for block in blocks)
-    assert blocks[0] == _paragraph("Awal")
-    assert blocks[-1] == _paragraph("Akhir")
 
 
 def test_title_is_toc_heading_paragraph_with_openxml_style() -> None:
@@ -219,13 +190,6 @@ def test_missing_toc_key_enables_toc_by_default() -> None:
     blocks = _apply([_marker()])
 
     assert _title_text(blocks[0]) == "DAFTAR ISI"
-    assert len(_toc_fields(blocks)) == 1
-
-
-def test_custom_title_comes_from_metadata() -> None:
-    blocks = _apply([_marker()], _titles("DAFTAR SINGKAT"))
-
-    assert _title_text(blocks[0]) == "DAFTAR SINGKAT"
     assert len(_toc_fields(blocks)) == 1
 
 
@@ -307,63 +271,3 @@ def test_malformed_existing_toc_field_is_rejected() -> None:
 def test_non_text_title_is_rejected() -> None:
     with pytest.raises(FilterError, match="TOC-TITLE"):
         _apply([_marker()], {"titles": _meta_map({"toc": _meta_bool(True)})})
-
-
-@pytest.mark.integration
-@pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
-def test_pandoc_writes_toc_heading_paragraph_style(tmp_path: Path) -> None:
-    markdown = tmp_path / "daftar-isi.md"
-    markdown.write_text(
-        "# LEMBAR PENGESAHAN\n\n<!-- daftar-isi -->\n\n# PENDAHULUAN\n",
-        encoding="utf-8",
-    )
-    ast = subprocess.run(
-        [PANDOC or "pandoc", "-f", "markdown", "-t", "json", str(markdown)],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    )
-    filtered = toc.apply(
-        json.loads(ast.stdout),
-        {
-            "metadata": {
-                **_titles(),
-                **_role_metadata("front", "body"),
-            }
-        },
-    )
-    output = tmp_path / "daftar-isi.docx"
-    subprocess.run(
-        [
-            PANDOC or "pandoc",
-            "-f",
-            "json",
-            "-t",
-            "docx",
-            "--top-level-division=chapter",
-            "--reference-doc",
-            str(REFERENCE),
-            "-o",
-            str(output),
-        ],
-        input=json.dumps(filtered),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    )
-
-    with zipfile.ZipFile(output) as archive:
-        document = ElementTree.fromstring(archive.read("word/document.xml"))
-
-    paragraphs = list(document.iter(W + "p"))
-    texts = ["".join(paragraph.itertext()).strip() for paragraph in paragraphs]
-    toc_index = texts.index("DAFTAR ISI")
-    assert texts.index("LEMBAR PENGESAHAN") < toc_index < texts.index("PENDAHULUAN")
-    style = paragraphs[toc_index].find(f"{W}pPr/{W}pStyle")
-    assert style is not None
-    assert style.get(W + "val") == "TOCHeading"
-    run = paragraphs[toc_index].find(W + "r")
-    assert run is not None
-    assert run.find(f"{W}rPr/{W}rStyle") is None

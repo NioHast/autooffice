@@ -1,13 +1,24 @@
 # Alur Satu Berkas
 
 `autooffice` memakai satu berkas Markdown sebagai sumber: `document.md`.
-Berkas itu memuat YAML metadata, front matter Markdown (sampul dan halaman
+Berkas itu memuat front matter YAML, front matter Markdown (sampul dan halaman
 pendahulu), dan seluruh body. Tidak ada direktori `chapters/`, tidak ada
-`manifest.yaml`, dan tidak ada perintah `build-file` terpisah.
-Perintah `check` dan `build` menerima path `document.md` secara langsung.
+`manifest.yaml`, dan tidak ada perintah `build-file` terpisah. Perintah `check`
+dan `build` menerima path `document.md` secara langsung.
 
 Alur ini cocok untuk tugas, proposal, dan tesis yang ditulis sebagai satu
-naskah. Urutan bab tetap ditentukan struktur, bukan urutan berkas.
+naskah. Setiap Heading 1 adalah satu bab; urutan bab mengikuti urutan heading
+di naskah.
+
+## Daftar isi
+
+- [Bentuk direktori](#bentuk-direktori)
+- [Front matter](#front-matter)
+- [Body dan bab](#body-dan-bab)
+- [Aset](#aset)
+- [Perintah](#perintah)
+- [Output](#output)
+- [Batasan](#batasan)
 
 ## Bentuk direktori
 
@@ -15,7 +26,7 @@ naskah. Urutan bab tetap ditentukan struktur, bukan urutan berkas.
 laporan/
 |-- document.md
 |-- references.bib
-|-- istilah.tsv          # opsional
+|-- terms.txt          # opsional, glosarium istilah asing
 `-- gambar/
     |-- diagram.png
     `-- plantuml-<hash>.png
@@ -33,12 +44,28 @@ Blok YAML metadata wajib di awal berkas, diikuti front matter Markdown:
 title: "Analisis Pipeline Markdown untuk Laporan Tugas"
 author: "Nama Mahasiswa"
 nim: "30000000000000"
-structure: assignment
-format: undip-msi
-toc: false
-bibliography: references.bib
 report_name: "Tugas"
+format: undip-msi
+heading_numbering: arabic_dotted
+toc: false
+captions:
+  enabled: true
+  table:
+    label: "Tabel"
+  figure:
+    label: "Gambar"
+titles:
+  toc: "DAFTAR ISI"
+  tables: "DAFTAR TABEL"
+  figures: "DAFTAR GAMBAR"
+  equations: "DAFTAR PERSAMAAN"
+  appendices: "DAFTAR LAMPIRAN"
+  bibliography: "DAFTAR PUSTAKA"
+glossary: terms.txt
+bibliography: references.bib
 ---
+
+<!-- section: cover -->
 
 ::: {custom-style="CoverTitle"}
 ANALISIS PIPELINE MARKDOWN UNTUK LAPORAN TUGAS
@@ -50,14 +77,22 @@ ANALISIS PIPELINE MARKDOWN UNTUK LAPORAN TUGAS
 
 <!-- section-break -->
 
+<!-- section: body -->
+
 # Pendahuluan
 
 Naskah dimulai di sini.
 ```
 
-Kunci `title`, `author`, `report_name`, `structure`, dan `format` wajib.
-`bibliography` wajib ada karena ketiga struktur memiliki daftar pustaka. Nilai
-default-nya `references.bib`, tetapi berkasnya tetap harus tersedia.
+`report_name` wajib diisi dan dipakai sebagai nama berkas DOCX. `format`
+default `undip-msi`; `heading_numbering` default `bab_roman`. Label caption dan
+judul daftar wajib ditulis di `document.md` karena tidak ada nilai cadangan di
+kode. `bibliography` memicu citeproc, dan `titles.bibliography` wajib diisi bila
+kunci itu ada.
+
+Bila `toc: true` atau `toc` tidak diisi, tambahkan marker
+`<!-- daftar-isi -->` pada posisi daftar isi. Tanpa marker, build gagal dengan
+`TOC-MARKER-MISSING`.
 
 Sampul, lembar pengesahan, pernyataan, kata pengantar, abstrak, dan kata kunci
 adalah Markdown biasa. Baris `\` memberi jarak vertikal sampul,
@@ -67,18 +102,16 @@ adalah Markdown biasa. Baris `\` memberi jarak vertikal sampul,
 
 ## Body dan bab
 
-Setiap Heading 1 adalah satu bab. Jumlah dan urutannya harus sama dengan
-`body` pada `structure.yaml`:
+Setiap Heading 1 adalah satu bab. Jangan menulis nomor bab manual; nomor
+ditambahkan sesuai `heading_numbering`:
 
-- `assignment`: Pendahuluan, Pembahasan, Penutup.
-- `proposal`: Pendahuluan, Tinjauan Pustaka, Metode Penelitian, Jadwal
-  Penelitian.
-- `thesis`: Pendahuluan, Tinjauan Pustaka, Metodologi, Hasil dan Pembahasan,
-  Penutup.
+- `bab_roman`: `BAB I`, `1.1.`, `1.1.1.`
+- `arabic_dotted`: `1.`, `1.1.`, `1.1.1.`
 
-Jangan menulis nomor bab manual. Pipeline menambahkan nomor sesuai
-`numbering.body`. Heading 2 dan Heading 3 boleh berbeda antar dokumen selama
-tidak melompati level.
+Heading 2 dan Heading 3 boleh berbeda antar dokumen selama tetap bersarang dan
+tidak melompati level. Body harus dimulai dengan Heading 1 sebelum Heading 2
+atau 3. `check` menegakkan urutan ini dan urutan heading tidak ditentukan oleh
+daftar bab tetap.
 
 ## Aset
 
@@ -86,11 +119,12 @@ tidak melompati level.
 | --- | --- |
 | Gambar | Letakkan di `gambar/`, rujuk dengan path relatif, dan beri alt text non-kosong. |
 | Bibliografi | Berkas `.bib` di direktori dokumen atau subdirektori, dirujuk lewat `bibliography`. |
-| Glosarium | `istilah.tsv` di samping `document.md` menimpa dan menambah glosarium paket. |
+| Glosarium | `terms.txt` di samping `document.md`, satu istilah per baris dan `#` untuk komentar. |
 | PlantUML | Tulis blok `{.plantuml caption="..."}`; PNG dibuat saat build dengan Java 21 dan PlantUML 1.2026.10. |
 
-`check` memastikan gambar dan bibliografi yang dirujuk ada. Berkas gambar di
-luar direktori dokumen ditolak.
+Path gambar dan bibliografi harus relatif dan berada di dalam direktori
+dokumen. `check` memvalidasi bentuk front matter, caption, dan urutan heading;
+keberadaan berkas dipakai saat build.
 
 ## Perintah
 
@@ -105,18 +139,21 @@ lihat [pdf-export.md](pdf-export.md). Tidak ada target `pdf` atau `all`.
 
 ## Output
 
+Untuk dokumen pengguna, output ditulis di samping `document.md`:
+
 ```text
 laporan/
 |-- Tugas.docx
-|-- .laporan/
-|   |-- manifest.json
-|   `-- istilah-baru.txt # hanya dengan --terms
-`-- .laporan-build/      # hanya dengan --keep-intermediate
+|-- build.json
+|-- Tugas.pandoc.docx   # hanya dengan --keep
+`-- Tugas.build/        # hanya dengan --keep
 ```
 
-Nama berkas mengikuti `report_name` yang wajib diisi. Tidak ada nama default.
-Output ditulis di samping `document.md`; tidak ada direktori `build/` atau
-`review/`.
+`build.json` adalah manifest build berisi hash input dan output, versi Pandoc,
+durasi, dan warning. Contoh di `examples/<nama>/` menulis ke
+`examples/<nama>/out/`, termasuk `out/build.json`. Nama DOCX mengikuti
+`report_name` yang wajib diisi. Tidak ada nama default, tidak ada
+`.laporan/manifest.json`, dan tidak ada bookmark `pNNNN`.
 
 ## Batasan
 

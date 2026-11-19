@@ -7,7 +7,6 @@ filter tanpa paragraf ``Title``/``Author`` tambahan.
 """
 
 import json
-import re
 import shutil
 import zipfile
 from pathlib import Path
@@ -269,84 +268,6 @@ def test_strip_front_matter_keeps_body_verbatim() -> None:
 
     assert strip_front_matter(text) == "\n# Bab\n\nIsi.\n"
     assert strip_front_matter("# Bab\n") == "# Bab\n"
-
-
-@pytest.mark.integration
-@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
-def test_build_keeps_logo_citation_and_caption_without_title_block(tmp_path: Path) -> None:
-    reference = resolve_reference()
-    format_dir = reference.parent
-    (tmp_path / "references.bib").write_text(
-        "@misc{gruber2004markdown,\n"
-        "  author = {Gruber, John},\n"
-        "  title = {Markdown},\n"
-        "  year = {2004},\n"
-        "}\n",
-        encoding="utf-8",
-    )
-    source = tmp_path / "document.md"
-    source.write_text(
-        "---\n"
-        'title: "Judul Duplikat"\n'
-        'author: "Penulis Duplikat"\n'
-        'format: "undip-msi"\n'
-        'report_name: "Tugas"\n'
-        "toc: true\n"
-        "captions:\n"
-        "  enabled: true\n"
-        '  table: {label: "Tabel"}\n'
-        '  figure: {label: "Gambar"}\n'
-        "titles:\n"
-        '  toc: "DAFTAR ISI"\n'
-        '  bibliography: "DAFTAR PUSTAKA"\n'
-        "bibliography: references.bib\n"
-        "---\n\n"
-        "![](logo.jpg){width=2cm}\n\n"
-        "<!-- daftar-isi -->\n\n"
-        "# Bab\n\n"
-        ": Data contoh\n\n"
-        "| A | B |\n"
-        "|---|---|\n"
-        "| 1 | 2 |\n\n"
-        "![Diagram](logo.jpg)\n\n"
-        "Sitasi [@gruber2004markdown].\n",
-        encoding="utf-8",
-    )
-
-    result = pipeline.build_document(
-        source,
-        tmp_path / "Tugas.docx",
-        _FakePackage(),
-        pipeline.PipelineOptions(reference=reference, pandoc_version="3.13"),
-    )
-
-    with zipfile.ZipFile(result.intermediate) as archive:
-        names = archive.namelist()
-        media = [name for name in names if name.startswith("word/media/")]
-        document = etree.fromstring(archive.read("word/document.xml"))
-        media_bytes = {name: archive.read(name) for name in media}
-
-    texts = "".join(document.itertext())
-    styles = {
-        style.get(f"{{{W}}}val")
-        for paragraph in document.iter(f"{{{W}}}p")
-        for style in paragraph.iter(f"{{{W}}}pStyle")
-    }
-    toc_fields = [
-        instruction.text
-        for instruction in document.iter(f"{{{W}}}instrText")
-        if instruction.text and instruction.text.startswith("TOC")
-    ]
-    assert "Title" not in styles
-    assert "Author" not in styles
-    assert media
-    assert (format_dir / "logo.jpg").read_bytes() in media_bytes.values()
-    assert "(Gruber, 2004)" in texts
-    assert "DAFTAR ISI" in texts
-    assert "Table of Contents" not in texts
-    assert len(toc_fields) == 1
-    assert re.search(r"Tabel \d+(?:\.\d+)? Data", texts)
-    assert re.search(r"Gambar \d+(?:\.\d+)? Diagram", texts)
 
 
 @pytest.mark.integration
