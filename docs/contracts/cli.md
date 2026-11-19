@@ -81,10 +81,10 @@ Input `.md`:
 - `<report_name>.docx` dari front matter.
 - Manifest `build.json` di direktori output; `--out DIR` menggantinya menjadi
   `<DIR>/build.json`.
-- Intermediate `<report_name>.pandoc.docx` berada di direktori output selama
-  build dan hanya dipertahankan dengan `--keep`.
-- Workspace `<report_name>.build` di direktori output; dibersihkan setelah
-  build kecuali `--keep`.
+- Intermediate `<report_name>.pandoc.docx` ditulis pipeline di direktori output;
+  CLI menghapusnya setelah build kecuali `--keep`.
+- Workspace `<report_name>.build` di direktori output; pipeline menghapusnya di
+  blok `finally` kecuali `--keep`.
 - `examples/<name>/document.md` default ke `examples/<name>/out/`.
 - `--out DIR` hanya menimpa direktori output final, termasuk lokasi manifest,
   intermediate, dan workspace.

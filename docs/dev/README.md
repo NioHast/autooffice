@@ -44,7 +44,7 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | [performance.md](performance.md) | Tes performa deck dan cache PlantUML DOCX. |
 | [mutation-testing.md](mutation-testing.md) | Mutation testing manual modul kritis. |
 | [visual-testing.md](visual-testing.md) | Verifikasi visual PPTX manual dan batas harness. |
-| [lanes/README.md](lanes/README.md) | Indeks kontrak kerja aktif. |
+| [lanes/README.md](lanes/README.md) | Indeks kontrak kerja beserta status. |
 | [lanes/_template.md](lanes/_template.md) | Templat kontrak kerja. |
 | [audit-register.md](audit-register.md) | Register ID yang dirujuk kontrak kerja. |
 
@@ -57,7 +57,13 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | [security.md](security.md) | Batas keamanan resource input tidak tepercaya. |
 | [references.md](references.md) | Registry resmi label dan URL dokumentasi eksternal. |
 
-## Kontrak kerja aktif
+## Riwayat
+
+| Dokumen | Isi |
+| --- | --- |
+| [test-generalization-plan.md](test-generalization-plan.md) | Catatan historis generalisasi test; bukan acuan perilaku aktif. |
+
+## Kontrak kerja
 
 - [1.1 filter skeleton](lanes/1.1-filter-skeleton.md)
 - [1.2 package layer](lanes/1.2-package-layer.md)

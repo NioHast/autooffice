@@ -103,8 +103,8 @@ glossary: istilah/terms.txt
 ```
 
 Pipeline membaca `terms.txt` secara otomatis saat build. Istilah yang cocok
-pada prosa body dan catatan kaki menjadi span `ForeignTerm`, sedangkan heading,
-caption, sel tabel, kode, math, dan link tidak diubah. Pencocokan tidak
+pada prosa body, sel tabel, dan catatan kaki menjadi span `ForeignTerm`,
+sedangkan heading, caption, kode, math, dan link tidak diubah. Pencocokan tidak
 membedakan huruf besar-kecil, hanya pada kata utuh, dan memilih istilah
 terpanjang lebih dulu.
 

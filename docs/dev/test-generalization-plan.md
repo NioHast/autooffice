@@ -1,10 +1,15 @@
 # Rencana Generalisasi Test Format
 
-- Status: rencana; belum ada kode atau test yang diubah.
+> **Catatan historis.** Dokumen ini adalah rencana generalisasi test pra-cutover.
+> Isi dan hasil pruning dipertahankan; path tes dinormalkan ke lokasi saat ini.
+> Acuan perilaku aktif ada di [docx-engine.md](docx-engine.md) dan
+> [testing.md](testing.md).
+
+- Status: historis; rencana sudah dieksekusi dan dipangkas.
 - Tanggal: 2026-11-18.
 - Basis: `main` `c7234cb`; branch `test-generalization/plan`.
 - Pemilik keputusan: DOCX owner dan test owner.
-- Rujukan: [test-quality.md](test-quality.md), [test-migration.md](test-migration.md), dan [kontrak DOCX](../contracts/docx.md).
+- Rujukan: [test-quality.md](test-quality.md), [testing.md](testing.md), dan [kontrak DOCX](../contracts/docx.md).
 
 Rencana ini mengganti test yang mengunci mekanisme internal DOCX dengan satu
 harness conformance berbasis fixture format. Harness membaca input, menghitung
@@ -136,10 +141,10 @@ Target bukan janji, melainkan arah pemangkasan setelah oracle setara ada.
 
 | Berkas | Baris kini | Target | Yang disisakan |
 | --- | ---: | ---: | --- |
-| `tests/docx_next/test_filter_captions.py` | 400 | 250 | Unit label dan separator, caption di sel, dan error config. |
-| `tests/docx_next/test_filter_lists.py` | 300 | 180 | Marker absen, `TC` idempoten, dan judul wajib. |
-| `tests/docx_next/test_filter_toc.py` | 250 | 160 | Config, idempotensi, dan marker ganda. |
-| `tests/docx_next/test_pipeline_sections.py` | 200 | 120 | Perintah Pandoc dan `section-break` di dalam fence. |
+| `tests/docx/test_filter_captions.py` | 400 | 250 | Unit label dan separator, caption di sel, dan error config. |
+| `tests/docx/test_filter_lists.py` | 300 | 180 | Marker absen, `TC` idempoten, dan judul wajib. |
+| `tests/docx/test_filter_toc.py` | 250 | 160 | Config, idempotensi, dan marker ganda. |
+| `tests/docx/test_pipeline_sections.py` | 200 | 120 | Perintah Pandoc dan `section-break` di dalam fence. |
 | Total | 5.377 | ±4.000 | Selisih sekitar 25% dari baseline G0. |
 
 ## 8. Fase G0-G4
@@ -174,7 +179,7 @@ bersama.
 | Metrik | Target | Cara ukur |
 | --- | --- | --- |
 | Format baru | Dua file fixture wajib: `document.md` dan `reference.docx`; `terms.txt` serta `logo.jpg` hanya bila fitur dipakai. Tanpa perubahan kode. | Tambah direktori fixture, lalu jalankan harness tanpa mengubah `src/` atau test. |
-| LOC test | Turun 25% dari baseline G0. | Hitung baris `tests/docx_next` dan `tests/formats` sebelum dan sesudah G3. |
+| LOC test | Turun 25% dari baseline G0. | Hitung baris `tests/docx` dan `tests/formats` sebelum dan sesudah G3. |
 | Coverage | Tidak turun lebih dari satu poin persentase. | Bandingkan laporan `pytest --cov --cov-branch` dengan baseline gate. |
 | Bug lama | Tetap tertangkap. | Revert setiap fix museum satu per satu; harness atau museum wajib gagal. |
 
@@ -193,11 +198,9 @@ bersama.
 
 - [test-quality.md](test-quality.md): prinsip test, oracle independen, dan
   batas test yang tidak layak.
-- [test-migration.md](test-migration.md): klasifikasi keep, rewrite, drop, dan
-  museum.
-- [clean-room-plan.md](clean-room-plan.md): konteks engine baru dan fixture
-  reference.
-- [formats.md](formats.md): format sebagai data dan struktur paket.
+- [testing.md](testing.md): suite tes aktif dan harness konformasi.
+- [docx-engine.md](docx-engine.md): konteks engine baru, fixture reference,
+  pipeline, dan format sebagai data.
 - [quality-gates.md](quality-gates.md): langkah gate dan checker dokumentasi.
 - [Kontrak DOCX](../contracts/docx.md): janji perilaku yang dilindungi oracle.
 

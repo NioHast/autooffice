@@ -46,8 +46,8 @@ kontrak dan ADR diperbarui.
    `<report_name>.docx`; contoh di `examples/<name>/document.md` memakai
    `examples/<name>/out/`.
 9. Glosarium dibaca dari `glossary` di front matter dan `terms.txt` di samping
-   dokumen. Satu style `ForeignTerm`; tidak ada marker, review file, atau
-   warning kandidat.
+   dokumen. Filter memproses prosa body, sel tabel, dan footnote; satu style
+   `ForeignTerm`; tidak ada marker, review file, atau warning kandidat.
 10. DOCX tidak memakai design system deck, font theme deck, copy checker, atau
     humanizer. DOCX juga tidak memakai COM, Word, `pywin32`, atau dependensi
     Windows-only.
@@ -73,8 +73,10 @@ read_document
 -> build.json
 ```
 
-Workspace default `<output>.build`; intermediate
-`<output>.pandoc.docx`. Keduanya dibersihkan setelah build kecuali `--keep`.
+Workspace default `<stem>.build`; intermediate `<stem>.pandoc.docx`. Pipeline
+menghapus workspace di blok `finally` kecuali `keep=True`; CLI menghapus
+intermediate setelah build kecuali `--keep`. `<stem>` adalah stem nama DOCX
+output, yaitu `report_name` untuk build CLI.
 Kegagalan jumlah section peran dilempar sebagai `PIPELINE-ROLES`.
 
 ## API publik
@@ -90,13 +92,13 @@ autooffice-pandoc-filter = "autooffice.docx.filter.__main__:main"
 Pipeline dan package:
 
 ```python
+from autooffice.cli.docx_build import DocumentPackageAdapter
 from autooffice.docx.engine.pipeline import PipelineOptions, run_pipeline
-from autooffice.docx.package import DocumentPackage
 
 result = run_pipeline(
     "examples/thesis-single/document.md",
     "examples/thesis-single/out/Tugas.docx",
-    DocumentPackage(),
+    DocumentPackageAdapter(),
     PipelineOptions(keep=False),
 )
 print(result.output)
@@ -105,8 +107,10 @@ print(result.manifest)
 
 `PipelineResult` memuat `document`, `config`, `reference`, `intermediate`,
 `output`, `command`, `manifest`, `warnings`, `materialized`, dan `workspace`.
-Package pass memakai protokol `PackagePort`: `open`, `apply_sections`,
-`apply_heading_numbering`, `verify`, dan `save`.
+`PackagePort` adalah protokol yang diimplementasikan `DocumentPackageAdapter`:
+`open`, `apply_sections`, `apply_heading_numbering`, `verify`, dan `save`.
+Pemanggil yang memakai pipeline langsung menyediakan adapter yang sama atau
+implementasi protokol sendiri.
 
 Kontrak granular untuk filter, package, reference, manifest, dan CLI ada di
 `src/autooffice/docx/contracts/` dan diperiksa
@@ -152,9 +156,9 @@ tidak ada timestamp atau jumlah halaman. Kegagalan tulis melempar
 
 Berkas glosarium: satu istilah per baris, UTF-8, komentar `#`, baris kosong
 diabaikan, spasi tepi dipangkas, dan duplikat casefold ditolak dengan
-`TERMS-DUPLICATE`. Filter membungkus istilah pada prosa body dan footnote
-dengan style `ForeignTerm`; code, math, link, heading, caption, dan span yang
-sudah ada dilewati.
+`TERMS-DUPLICATE`. Filter membungkus istilah pada prosa body, sel tabel, dan
+footnote dengan style `ForeignTerm`; code, math, link, heading, caption, dan
+span yang sudah ada dilewati.
 
 ## Batas import
 

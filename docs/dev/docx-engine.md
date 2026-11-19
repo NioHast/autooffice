@@ -31,7 +31,7 @@ document.md
             --reference-doc=reference.docx
             --filter autooffice-pandoc-filter
             --metadata-file=<sementara>
-  -> DocumentPackage.load(<output>.pandoc.docx)
+  -> DocumentPackage.load(<stem>.pandoc.docx)
   -> apply_heading_numbering
   -> apply_sections(roles)
   -> verify_or_raise
@@ -40,9 +40,11 @@ document.md
 ```
 
 Pipeline ada di `src/autooffice/docx/engine/pipeline.py`. Workspace
-`<output>.build` menyimpan Markdown materialized dan PNG PlantUML, lalu dihapus
-di blok `finally` kecuali `--keep`. Intermediate `<output>.pandoc.docx` selalu
-ditulis di direktori output dan hanya dipertahankan dengan `--keep`.
+`<stem>.build` menyimpan Markdown materialized dan PNG PlantUML. Pipeline
+menghapus workspace di blok `finally` kecuali `keep=True`. Intermediate
+`<stem>.pandoc.docx` selalu ditulis pipeline di direktori output; CLI yang
+menghapusnya setelah build kecuali `--keep`. `<stem>` adalah stem nama DOCX
+output, yaitu `report_name` untuk build CLI.
 
 ## Tanggung jawab modul
 
@@ -88,7 +90,8 @@ Registry menjalankan transformasi dengan urutan tetap:
    satu field `TOC`.
 3. `equations` memberi nomor `(bab.n)` pada persamaan display.
 4. `lists` mengganti marker daftar dan menulis field `TC` serta `TOC \f`.
-5. `terms` membungkus istilah glosarium dengan style `ForeignTerm`.
+5. `terms` membungkus istilah glosarium pada prosa body, sel tabel, dan
+   footnote dengan style `ForeignTerm`.
 6. `frontmatter` meng-uppercase Heading 1 body dan menambah `w:br` pada mode
    `bab_roman`.
 
@@ -118,9 +121,10 @@ Kunci yang dikenal skema:
 | Perilaku | `glossary`, `captions`, `titles`, `toc`, `heading_numbering` |
 
 `report_name` wajib untuk CLI dan menjadi nama berkas output. `title` dan
-`author` disimpan sebagai metadata dokumen; keduanya tidak memengaruhi tata
-letak. `structure` diterima sebagai metadata, tetapi engine tidak membacanya.
-Kunci asing ditolak dengan `CONFIG-UNKNOWN-KEY`.
+`author` hanya divalidasi sebagai metadata yang dikenal; keduanya tidak
+memengaruhi tata letak dan tidak ditulis ke `docProps/core.xml`. `structure`
+diterima sebagai metadata, tetapi engine tidak membacanya. Kunci asing ditolak
+dengan `CONFIG-UNKNOWN-KEY`.
 
 ## Reference dan numbering
 

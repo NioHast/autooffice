@@ -36,9 +36,9 @@ document.md
   +-- build.json
 ```
 
-Tidak ada Word, COM, atau aplikasi Office pada build. Field `TOC`, `TC`,
-`PAGE`, dan `SEQ` ditulis sebagai field native beserta instruksinya, tetapi
-hasilnya diisi Word saat pengguna menekan Ctrl+A lalu F9. PDF diekspor manual.
+Tidak ada Word, COM, atau aplikasi Office pada build. Field `TOC`, `TC`, dan
+`PAGE` ditulis sebagai field native beserta instruksinya, tetapi hasilnya diisi
+Word saat pengguna menekan Ctrl+A lalu F9. PDF diekspor manual.
 Rincian pipeline ada di [docx-engine.md](docx-engine.md).
 
 ## Alur deck
@@ -88,7 +88,7 @@ memerlukan state yang valid. Kontrak renderer dan Google ada di
 
 - `docx.py`: model `DocumentPackage`, load, part, relationship, simpan atomik.
 - `sections.py`: peran section, `w:sectPr`, footer, nomor halaman.
-- `fields.py`: penulis dan pembaca field `TOC`, `TC`, `PAGE`, `SEQ`.
+- `fields.py`: penulis dan pembaca field `TOC`, `TC`, `PAGE`.
 - `numbering.py`: pemilihan `numId` heading dari reference.
 - `footnotes.py`: part footnote dan referensinya.
 - `verify.py`: verifikasi part, style, footer, field, dan footnote.

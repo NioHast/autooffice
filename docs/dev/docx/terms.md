@@ -8,9 +8,9 @@ casefold ditolak dengan `TERMS-DUPLICATE`.
 
 Pipeline membaca glosarium, memvalidasinya, lalu meneruskannya ke filter
 sebagai metadata `foreign_terms`. Filter `terms` membungkus istilah dengan style
-`ForeignTerm` pada paragraf prosa body dan catatan kaki. Code span, blok kode,
-math, link, heading, caption, dan span `ForeignTerm` yang sudah ada dilewati,
-sehingga transformasi idempoten. Tidak ada marker istilah, review file, atau
+`ForeignTerm` pada paragraf prosa body, sel tabel, dan catatan kaki. Code span,
+blok kode, math, link, heading, caption, dan span `ForeignTerm` yang sudah ada
+dilewati, sehingga transformasi idempoten. Tidak ada marker istilah, review file, atau
 flag CLI khusus.
 
 Referensi lengkap: [Engine DOCX](../docx-engine.md). Kontrak:
