@@ -691,6 +691,8 @@ def _command_with_front_matter(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     front_matter: dict[str, object],
+    *,
+    reference: Path | None = None,
 ) -> tuple[str, ...]:
     """Jalankan pipeline palsu dengan front matter tertentu dan ambil argv."""
     events: list[str] = []
@@ -713,7 +715,7 @@ def _command_with_front_matter(
         tmp_path / "Tugas.docx",
         _FakePackage(events),
         pipeline.PipelineOptions(
-            reference=tmp_path / "reference.docx",
+            reference=tmp_path / "reference.docx" if reference is None else reference,
             runner=runner,
             pandoc_version="3.13",
         ),
@@ -803,3 +805,21 @@ def test_pipeline_omits_citeproc_without_citation_source(
     )
 
     assert "--citeproc" not in command
+
+
+def test_pipeline_omits_citeproc_for_default_csl_without_citation_source(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reference_dir = tmp_path / "reference"
+    reference_dir.mkdir()
+    (reference_dir / "citation.csl").write_text("<style/>", encoding="utf-8")
+    command = _command_with_front_matter(
+        tmp_path,
+        monkeypatch,
+        {"format": "undip-msi", "toc": False, "captions": {"enabled": False}},
+        reference=reference_dir / "reference.docx",
+    )
+
+    assert "--citeproc" not in command
+    assert not any(item.startswith("--bibliography=") for item in command)

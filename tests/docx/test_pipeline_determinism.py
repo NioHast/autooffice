@@ -360,6 +360,105 @@ def test_staged_csl_drives_citeproc_without_plantuml(tmp_path: Path) -> None:
     assert "dkk." in _document_text(result.output)
 
 
+def _prepare_format_only_bibliography(root: Path) -> tuple[Path, Path]:
+    """Buat dokumen yang hanya menemukan bibliografi di direktori format."""
+    format_dir = root / "format"
+    source_dir = root / "naskah"
+    format_dir.mkdir(parents=True)
+    source_dir.mkdir()
+    reference = resolve_reference()
+    shutil.copy2(reference, format_dir / "reference.docx")
+    shutil.copy2(reference.parent / "citation.csl", format_dir / "citation.csl")
+    (format_dir / "references.bib").write_text(
+        "@book{format, author={Penulis, Format}, title={Buku Dari Format}, year={2020}}\n",
+        encoding="utf-8",
+    )
+    source = source_dir / "document.md"
+    source.write_text(
+        "---\n"
+        'report_name: "Tugas"\n'
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  enabled: false\n"
+        "titles:\n"
+        '  bibliography: "DAFTAR PUSTAKA"\n'
+        "---\n\n"
+        "# Bab\n\n"
+        "Kutipan [@format] dan isi bab.\n",
+        encoding="utf-8",
+    )
+    return source, format_dir / "reference.docx"
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
+def test_format_only_bibliography_renders_citations(tmp_path: Path) -> None:
+    source, reference = _prepare_format_only_bibliography(tmp_path)
+
+    result = pipeline.build_document(
+        source,
+        tmp_path / "out" / "Tugas.docx",
+        _PackageAdapter(),
+        pipeline.PipelineOptions(reference=reference, pandoc_version="3.13"),
+    )
+
+    assert "--citeproc" in result.command
+    assert "--bibliography=references.bib" in result.command
+    assert _bibliography_count(result.output) == 1
+    text = _document_text(result.output)
+    assert "Buku Dari Format" in text
+    assert "[@format]" not in text
+
+
+def _prepare_sibling_bibliography(root: Path) -> Path:
+    """Buat dokumen dengan bibliografi di samping ``document.md``."""
+    source_dir = root / "naskah"
+    source_dir.mkdir(parents=True)
+    shutil.copy2(resolve_reference().parent / "citation.csl", source_dir / "citation.csl")
+    (source_dir / "references.bib").write_text(
+        "@book{saudara, author={Penulis, Sibling}, title={Buku Sibling}, year={2021}}\n",
+        encoding="utf-8",
+    )
+    source = source_dir / "document.md"
+    source.write_text(
+        "---\n"
+        'report_name: "Tugas"\n'
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  enabled: false\n"
+        "titles:\n"
+        '  bibliography: "DAFTAR PUSTAKA"\n'
+        "---\n\n"
+        "# Bab\n\n"
+        "Kutipan [@saudara] dan isi bab.\n",
+        encoding="utf-8",
+    )
+    return source
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
+def test_sibling_bibliography_renders_citations_without_front_matter_key(
+    tmp_path: Path,
+) -> None:
+    source = _prepare_sibling_bibliography(tmp_path)
+
+    result = pipeline.build_document(
+        source,
+        tmp_path / "out" / "Tugas.docx",
+        _PackageAdapter(),
+        pipeline.PipelineOptions(reference=resolve_reference(), pandoc_version="3.13"),
+    )
+
+    assert "--citeproc" in result.command
+    assert _bibliography_count(result.output) == 1
+    text = _document_text(result.output)
+    assert "Buku Sibling" in text
+    assert "[@saudara]" not in text
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_staging_uses_referenced_csl_not_name_decoy(tmp_path: Path) -> None:

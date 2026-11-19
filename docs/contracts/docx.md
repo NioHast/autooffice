@@ -31,8 +31,11 @@ kontrak dan ADR diperbarui.
    tampilan terpisah.
 3. Pandoc dipakai dengan `--to=docx`, `--top-level-division=chapter`, satu
    `--reference-doc`, dan satu filter Python `autooffice-pandoc-filter`.
-   `--citeproc` ditambahkan saat front matter memuat `bibliography` atau `csl`
-   atau saat `references.bib` ada di samping `document.md`.
+   `--citeproc` ditambahkan saat aset sitasi yang sudah diresolusi meminta
+   pemrosesan sitasi: front matter memuat `bibliography` atau `csl`, atau
+   `references.bib` ditemukan di direktori dokumen maupun direktori
+   format/reference. Keputusan itu diturunkan dari satu objek `CitationAssets`,
+   bukan dihitung ulang dari front matter dan filesystem.
 4. Hanya ada satu `DocumentPackage.load()` dan satu `save()` untuk dokumen
    target. Part di luar cakupan pass dipertahankan byte-identik.
 5. Filter menghasilkan TOC, daftar, caption, persamaan, istilah, dan

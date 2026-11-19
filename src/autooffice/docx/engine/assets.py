@@ -34,11 +34,15 @@ class CitationAssets:
     """CSL dan bibliografi yang sudah diresolusi.
 
     ``csl`` berupa ``str`` bila nilainya URL ``http``/``https``; nilai lokal
-    tetap berupa ``Path`` agar keberadaannya dapat diperiksa.
+    tetap berupa ``Path`` agar keberadaannya dapat diperiksa. ``requested``
+    menandai bahwa dokumen meminta pemrosesan sitasi: front matter memuat
+    ``csl``/``bibliography``, atau bibliografi ditemukan di salah satu
+    direktori pencarian.
     """
 
     csl: Path | str | None = None
     bibliography: Path | str | None = None
+    requested: bool = False
 
 
 def _is_url(value: str) -> bool:
@@ -110,7 +114,11 @@ def resolve_citation_assets(
             if bibliography_value is not None
             else _existing(search, DEFAULT_BIBLIOGRAPHY)
         )
-    return CitationAssets(csl=csl, bibliography=bibliography)
+    return CitationAssets(
+        csl=csl,
+        bibliography=bibliography,
+        requested=bibliography is not None or csl_value is not None,
+    )
 
 
 def _copy_to_workspace(source: Path, target: Path, key: str) -> Path:
@@ -152,4 +160,4 @@ def stage_citation_assets(assets: CitationAssets, workspace: str | Path) -> Cita
             directory / DEFAULT_BIBLIOGRAPHY,
             "bibliography",
         )
-    return CitationAssets(csl=csl, bibliography=bibliography)
+    return CitationAssets(csl=csl, bibliography=bibliography, requested=assets.requested)
