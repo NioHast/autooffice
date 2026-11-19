@@ -45,7 +45,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Protocol, cast
 
 from ..config.resolve import DEFAULT_FORMAT, resolve_reference
-from ..config.schema import CITATION_KEYS, DocumentConfig, validate_front_matter
+from ..config.schema import DocumentConfig, validate_front_matter
 from ..document import Document, read_document
 from ..errors import ConfigError, PipelineError
 from ..filter.frontmatter import (
@@ -62,7 +62,7 @@ from ..ports import PackagePort
 from ..validate import ValidationError, validate_markdown
 from ..validate.fences import masked_lines
 from .assets import (
-    DEFAULT_BIBLIOGRAPHY,
+    CitationAssets,
     format_asset_dir,
     resolve_citation_assets,
     resource_paths,
@@ -280,18 +280,6 @@ def build_pandoc_command(
     return tuple(arguments)
 
 
-def _citeproc_requested(front_matter: Mapping[str, object], source: Path) -> bool:
-    """True bila naskah memakai sitasi dan butuh ``--citeproc``.
-
-    Front matter ``bibliography`` atau ``csl`` menjadi penanda eksplisit.
-    Tanpa penanda itu, ``references.bib`` di samping ``document.md`` juga
-    dianggap permintaan sitasi supaya naskah contoh langsung bekerja.
-    """
-    if any(front_matter.get(key) is not None for key in CITATION_KEYS):
-        return True
-    return (source.parent / DEFAULT_BIBLIOGRAPHY).is_file()
-
-
 def roles_from_markdown(markdown: str, *, generated_sections: int = 0) -> tuple[str, ...]:
     """Susun peran section dari marker ``<!-- section: ... -->``.
 
@@ -324,11 +312,11 @@ def _has_citation(markdown: str) -> bool:
     return any(_CITATION.search(line) for line in masked_lines(markdown))
 
 
-def _generated_sections(document: Document, config: DocumentConfig, source: Path) -> int:
+def _generated_sections(document: Document, config: DocumentConfig, citeproc: bool) -> int:
     """Perkirakan jumlah H1 bibliografi yang akan dibuat citeproc."""
     if config.titles.bibliography is None:
         return 0
-    if not _citeproc_requested(document.front_matter, source):
+    if not citeproc:
         return 0
     return 1 if _has_citation(document.body) else 0
 
@@ -630,13 +618,13 @@ def _commit_outputs(
 def _section_roles(
     document: Document,
     config: DocumentConfig,
-    source: Path,
     settings: PipelineOptions,
+    citeproc: bool,
 ) -> tuple[str, ...]:
     """Pilih rencana peran eksplisit atau susun dari marker Markdown."""
     if settings.roles is not None:
         return settings.roles
-    generated = _generated_sections(document, config, source)
+    generated = _generated_sections(document, config, citeproc)
     return roles_from_markdown(document.body, generated_sections=generated)
 
 
@@ -706,6 +694,7 @@ class _CommandInputs:
     materialized: Path
     intermediate: Path
     metadata: Path
+    citation: CitationAssets
 
 
 def _pandoc_command(
@@ -714,14 +703,7 @@ def _pandoc_command(
     roles: Sequence[str],
 ) -> tuple[str, ...]:
     """Susun argv Pandoc dengan aset format dan metadata terkurasi."""
-    citation = stage_citation_assets(
-        resolve_citation_assets(
-            inputs.document.front_matter,
-            inputs.source_path,
-            inputs.reference,
-        ),
-        inputs.materialized.parent,
-    )
+    citation = stage_citation_assets(inputs.citation, inputs.materialized.parent)
     csl = citation.csl.name if isinstance(citation.csl, Path) else citation.csl
     bibliography = (
         citation.bibliography.name
@@ -741,7 +723,7 @@ def _pandoc_command(
             inputs.source_path.parent,
             format_asset_dir(inputs.reference),
         ),
-        citeproc=_citeproc_requested(inputs.document.front_matter, inputs.source_path),
+        citeproc=citation.requested,
         reference_section_title=inputs.config.titles.bibliography,
         toc=toc_enabled(inputs.config),
         csl=csl,
@@ -779,7 +761,6 @@ def build_document(
         metadata = write_metadata_file(
             build_pandoc_metadata(config, glossary, document.front_matter)
         )
-        roles = _section_roles(document, config, source_path, settings)
         inputs = _CommandInputs(
             document,
             config,
@@ -788,7 +769,9 @@ def build_document(
             materialized,
             intermediate,
             metadata,
+            resolve_citation_assets(document.front_matter, source_path, reference),
         )
+        roles = _section_roles(document, config, settings, inputs.citation.requested)
         try:
             command = _pandoc_command(inputs, settings, roles)
             warnings = list(settings.warnings)
