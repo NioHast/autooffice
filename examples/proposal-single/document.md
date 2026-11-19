@@ -112,7 +112,7 @@ berkas dibuka.
 Penelitian ini bertujuan merancang pipeline yang dapat:
 
 1. memisahkan naskah proposal dari aturan format dan struktur;
-2. memvalidasi front matter, aset, dan urutan bab sebelum proses konversi;
+2. memvalidasi front matter, caption, dan urutan heading sebelum proses konversi;
 3. menghasilkan DOCX dengan caption, penomoran, dan sitasi yang konsisten.
 
 ## Manfaat Penelitian
@@ -162,13 +162,13 @@ Tahapan penelitian disusun sebagai berikut.
 
 1. Menyusun front matter dan struktur bab proposal.
 2. Menulis naskah Markdown beserta tabel, sitasi, dan aset gambar.
-3. Menjalankan `autooffice check` untuk memvalidasi konfigurasi dan aset.
+3. Menjalankan `autooffice check` untuk memvalidasi front matter, caption tabel,
+   alt text gambar, dan urutan heading body.
 4. Membangun DOCX dan memeriksa caption, penomoran, serta daftar isi.
 5. Mengevaluasi hasil dan mencatat keterbatasan pipeline.
 
-Kriteria keberhasilan pada tahap ini adalah `autooffice check` lulus dan seluruh
-aset yang dirujuk dapat ditemukan. Pemeriksaan tampilan akhir dilakukan
-secara terpisah pada DOCX hasil build.
+Kriteria keberhasilan pada tahap ini adalah `autooffice check` lulus.
+Pemeriksaan tampilan akhir dilakukan secara terpisah pada DOCX hasil build.
 
 # Jadwal Penelitian
 
@@ -181,7 +181,7 @@ pelaksanaan selama enam bulan.
 |:---|:---|:---:|:---:|:---:|:---:|:---:|:---:|
 | 1 | Studi literatur dan penyusunan kerangka teori | X | X |  |  |  |  |
 | 2 | Penyusunan naskah dan struktur proposal |  | X | X |  |  |  |
-| 3 | Validasi konfigurasi dan aset |  |  | X | X |  |  |
+| 3 | Validasi konfigurasi dan caption |  |  | X | X |  |  |
 | 4 | Build DOCX dan pemeriksaan caption |  |  |  | X | X |  |
 | 5 | Evaluasi dan penyusunan laporan |  |  |  |  | X | X |
 

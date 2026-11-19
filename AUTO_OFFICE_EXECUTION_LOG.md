@@ -1018,3 +1018,45 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `docs/decisions/README.md`, `docs/dev/audit-register.md`,
     `docs/dev/docx/captions.md`, `docs/dev/python-315-style.md`
   - `src/autooffice/docx/package/captions.py`, `tests/docx/test_stages_captions.py`
+
+## 2026-11-19 - Akurasi prosa contoh pasca cutover
+
+- Fase/lane: `docs/examples-current`, branch `docs/examples-current`; basis `bd65157`.
+- Masalah:
+  - Tiga contoh masih menjelaskan stage engine lama; model dua lapis filter AST
+    dan package pass belum tercermin.
+  - `autooffice check` digambarkan memvalidasi aset dan path gambar, padahal
+    implementasinya hanya front matter, caption, alt text, dan urutan heading.
+  - `examples/README.md` memuat pohon artefak lama (`manifest` di `.laporan` dan
+    `--keep-intermediate`) serta angka matriks yang tidak sesuai isi contoh.
+  - Prosa menganggap kunci `structure` menentukan urutan dan penomoran.
+- Resolusi:
+  - Prosa pipeline diganti menjadi dua lapis: filter JSON (`captions`, `toc`,
+    `equations`, `lists`, `terms`, `frontmatter`) pada AST sebelum DOCX, lalu
+    package pass (`section`, numbering, field, verifikasi) pada OOXML.
+  - Klaim `check` diselaraskan dengan `validate/`: front matter, caption tabel,
+    alt text gambar, dan urutan Heading 1 body; klaim validasi path dihapus.
+  - Pohon artefak menjadi `out/Tugas.docx`, `out/build.json`, dan
+    `out/Tugas.pandoc.docx` hanya dengan `--keep`; matriks dihitung ulang.
+  - Fixture `04-tanpa-heading-1.md` menjelaskan `CFG-BODY-ORDER` dari
+    `validate/body_order.py`; snapshot tidak diregenerasi karena F01 belum merge.
+- Efek samping:
+  - `tools/parity/corpus/snapshots/` tidak disentuh; `snapshot.py --check`
+    belum hijau sampai F01 merge dan rebaseline snapshot.
+  - Front matter dan struktur dokumen contoh tidak berubah.
+- Catatan/verifikasi:
+  - `uv run python -m autooffice check` tiga contoh bersih.
+  - `uv run pytest tests/formats -q`: 37 passed, 1 skipped.
+  - Build dua kali identik byte:
+    - thesis `65a5b1c68d038707b69f4f4ba3a7d51d1a4d376e2603d4be37132aa48e6cc5a0`, 21 halaman.
+    - proposal `3144e328351ae1f99438fe519d37f498ef21534da3112b10c55804e6a7e47404`, 9 halaman.
+    - assignment `a1dc504045a53fa01e4826821f1847b5dfe26637aba37b7f11b1f5332017abc9`, 8 halaman.
+  - Halaman dibaca Word COM read-only di skrip luar repo.
+  - `git grep -n "keep-intermediate\|format\.yaml\|structure\.yaml\|\.laporan" -- examples` kosong.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `examples/README.md`,
+    `examples/assignment-single/.gitignore`,
+    `examples/assignment-single/document.md`,
+    `examples/proposal-single/document.md`,
+    `examples/thesis-single/document.md`,
+    `tools/parity/corpus/docs/04-tanpa-heading-1.md`

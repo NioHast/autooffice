@@ -124,10 +124,10 @@ Penulisan laporan akademik menuntut struktur, penomoran, dan sitasi yang
 konsisten. Perubahan kecil pada naskah sering menggeser tata letak ketika
 dokumen disunting langsung di pengolah kata. Contoh ini membahas pipeline
 AutoOffice yang memisahkan naskah Markdown dari aturan format dan struktur.
-Pipeline memvalidasi front matter, merender diagram PlantUML, memanggil
-Pandoc, lalu merapikan caption, persamaan, penomoran, dan daftar isi pada
-berkas DOCX. Pembahasan difokuskan pada rancangan lapisan, mekanisme
-validasi, dan keterlacakan aset. Hasil yang ditunjukkan adalah keluaran
+Pipeline memvalidasi front matter dan caption, merender diagram PlantUML,
+memanggil Pandoc dengan filter JSON, lalu menerapkan package pass pada DOCX.
+Pembahasan difokuskan pada rancangan lapisan, mekanisme validasi, dan struktur
+keluaran. Hasil yang ditunjukkan adalah keluaran
 contoh untuk struktur tesis, bukan pengukuran kinerja produksi.
 :::
 
@@ -146,10 +146,10 @@ Academic reports require consistent structure, numbering, and citations.
 Small edits often shift the layout when a document is edited directly in a
 word processor. This example discusses the AutoOffice pipeline, which
 separates Markdown manuscripts from formatting and structure rules. The
-pipeline validates front matter, renders PlantUML diagrams, invokes Pandoc,
-and then normalizes captions, equations, numbering, and the table of
-contents in the DOCX file. The discussion focuses on the layer design,
-validation mechanism, and asset traceability. The results show sample output
+pipeline validates front matter and captions, renders PlantUML diagrams,
+invokes Pandoc with a JSON filter, and then applies a package pass to the DOCX
+file. The discussion focuses on the layer design, validation mechanism, and
+output structure. The results show sample output
 for the thesis structure rather than production performance measurements.
 :::
 
@@ -188,23 +188,25 @@ dan isi laporan di `document.md`.
 
 1. Bagaimana merancang pipeline yang memisahkan naskah, aturan format, dan
    urutan struktur dokumen akademik?
-2. Bagaimana memastikan front matter, aset, dan urutan bab tervalidasi sebelum
-   proses build dijalankan?
+2. Bagaimana memastikan front matter, caption, dan urutan heading tervalidasi
+   sebelum proses build dijalankan?
 3. Bagaimana menjaga konsistensi caption, persamaan, penomoran, dan daftar
    isi pada keluaran DOCX?
 
 ## Tujuan
 
 Tujuan pembahasan ini adalah menjelaskan rancangan pipeline `autooffice`,
-menunjukkan mekanisme validasi konfigurasi dan aset, serta mendemonstrasikan
-fitur Markdown yang didukung melalui contoh tesis satu berkas.
+menunjukkan mekanisme validasi konfigurasi, caption, dan urutan heading, serta
+mendemonstrasikan fitur Markdown yang didukung melalui contoh tesis satu berkas.
 
 ## Batasan Masalah
 
-Pembahasan dibatasi pada struktur `thesis` dan format `undip-msi`. Keluaran
-utama adalah DOCX. PDF tidak dibangun oleh AutoOffice; PDF diekspor manual
-dari DOCX melalui Microsoft Word setelah field diperbarui. Contoh tidak
-mengukur waktu kompilasi atau kualitas tipografi secara kuantitatif.
+Pembahasan dibatasi pada format `undip-msi` dan contoh tesis lima bab. Kunci
+`structure: thesis` hanya metadata kompatibilitas dan tidak menentukan urutan
+bab. Keluaran utama adalah DOCX. PDF tidak dibangun oleh AutoOffice; PDF
+diekspor manual dari DOCX melalui Microsoft Word setelah field diperbarui.
+Contoh tidak mengukur waktu kompilasi atau kualitas tipografi secara
+kuantitatif.
 
 # Tinjauan Pustaka
 
@@ -221,9 +223,10 @@ pipeline ini [@pandoc2024].
 
 Pandoc membaca Markdown menjadi abstract syntax tree, lalu menuliskannya ke
 format tujuan. Filter Lua dapat mengubah AST sebelum writer dijalankan
-[@krewinkel2020pandoc]. Pada `autooffice`, sebagian besar pascaproses dilakukan
-pada DOCX agar aturan Word yang tidak dapat diwakili AST tetap dapat
-diterapkan secara eksplisit.
+[@krewinkel2020pandoc]. Pada `autooffice`, transformasi isi seperti caption,
+daftar isi, persamaan, daftar, istilah, dan heading dilakukan pada AST sebelum
+DOCX ditulis. Package pass pada DOCX menangani hal yang tidak dapat diwakili
+AST, seperti section, numbering, field, dan verifikasi.
 
 ## Office Open XML
 
@@ -246,10 +249,11 @@ dan penomoran halaman.
 
 ## Arsitektur Pipeline
 
-Pipeline dijalankan sebagai rangkaian stage yang memiliki urutan tetap.
-Validasi dilakukan sebelum Pandoc, sedangkan perapian caption, persamaan, dan
-penomoran dilakukan setelah DOCX terbentuk. Hubungan antarbagian tersebut
-ditunjukkan pada diagram berikut.
+Pipeline berjalan dalam dua lapis. Lapis pertama adalah filter JSON Python pada
+AST Pandoc sebelum DOCX ada; transformasinya berurutan: `captions`, `toc`,
+`equations`, `lists`, `terms`, lalu `frontmatter`. Lapis kedua adalah package
+pass pada OOXML setelah DOCX terbentuk untuk section, numbering, field, dan
+verifikasi. Hubungan antarbagian tersebut ditunjukkan pada diagram berikut.
 
 ```{.plantuml caption="Alur validasi dan build dokumen"}
 @startuml
@@ -258,7 +262,7 @@ start
 :autooffice check;
 if (Valid?) then (Ya)
   :Pandoc;
-  :Stage DOCX;
+  :Filter JSON + package pass;
   :out/Tugas.docx;
 else (Tidak)
   :Perbaiki front matter;
@@ -267,11 +271,11 @@ stop
 @enduml
 ```
 
-Stage `validate` memeriksa caption tabel dan alt text gambar. Stage `plantuml`
-mengganti blok diagram menjadi PNG sebelum Pandoc membaca Markdown. Setelah
-Pandoc menulis DOCX, stage `code`, `captions`, `normalize`,
-`equations`, `numbering`, `blank_lines`, `terms`, `toc`, `page_numbers`, dan
-`lists` bekerja pada `word/document.xml` serta bagian paket terkait.
+Validasi awal memeriksa caption tabel, alt text gambar, dan urutan heading
+sebelum Pandoc dijalankan. Blok PlantUML dirender menjadi PNG sebelum Pandoc
+membaca Markdown. Filter JSON kemudian mengubah AST; setelah Pandoc menulis
+DOCX, package pass menerapkan section, numbering heading, field, dan verifikasi
+paket.
 
 ## Validasi dan Pemeriksaan Awal
 
@@ -287,7 +291,7 @@ uv run autooffice build examples/thesis-single/document.md --target docx
 ## Penomoran Persamaan
 
 Persamaan display ditulis dengan LaTeX dan dikonversi Pandoc menjadi OMML.
-Stage `equations` memberi nomor `(bab.n)` secara otomatis, sehingga penulis
+Filter `equations` memberi nomor `(bab.n)` secara otomatis, sehingga penulis
 tidak boleh menulis nomor persamaan secara manual. Rasio paritas keluaran
 dapat dinyatakan sebagai berikut.
 
@@ -297,10 +301,10 @@ $$
 
 ## Pengelolaan Aset
 
-Gambar harus berada di direktori `gambar/` relatif terhadap `document.md`.
-Path absolut dan path yang keluar dari direktori dokumen ditolak. Sitasi
-memakai kunci BibTeX dari berkas `references.bib`; daftar pustaka dibentuk
-oleh `--citeproc`, bukan ditulis manual.
+Gambar diletakkan di direktori `gambar/` relatif terhadap `document.md`;
+penulis bertanggung jawab memastikan path tidak absolut dan tidak keluar dari
+direktori dokumen. Sitasi memakai kunci BibTeX dari berkas `references.bib`;
+daftar pustaka dibentuk oleh `--citeproc`, bukan ditulis manual.
 
 # Hasil dan Pembahasan
 
@@ -320,7 +324,7 @@ package "Aset dokumen" {
   [gambar/] as IMG
   [references.bib] as BIB
 }
-[autooffice\nvalidasi dan orkestrasi stage] as DG
+[autooffice\nvalidasi dan orkestrasi] as DG
 [Pandoc\nAST, sitasi, reference.docx] as PD
 [out/Tugas.docx] as OUT
 
@@ -339,14 +343,12 @@ Contoh tesis ini memuat lima bab, dua tabel, dua diagram PlantUML, satu
 persamaan display, satu blok kode, dan beberapa sitasi. Hasil
 pemeriksaan konfigurasi dirangkum pada tabel berikut.
 
-: Aspek yang diverifikasi pada contoh tesis
+: Aspek yang diperiksa `autooffice check` pada contoh tesis
 
 | Aspek | Mekanisme | Hasil |
 | --- | --- | --- |
 | Front matter | Kunci dikenal dan field wajib terisi | Lulus |
 | Urutan bab | Body dimulai dengan Heading 1 sebelum Heading 2/3 | Lulus |
-| Aset gambar | Path relatif dan berkas harus ada | Lulus |
-| Bibliografi | Berkas `.bib` harus ada dan berekstensi benar | Lulus |
 | Caption | Tabel memiliki caption dan gambar memiliki alt text | Lulus |
 
 ## Pembahasan
@@ -356,28 +358,29 @@ Urutan bab mengikuti Heading 1 di body, sedangkan aturan visual berada di
 `reference.docx`. Dengan demikian, dokumen contoh dapat memakai format lain
 tanpa menulis ulang isi bab.
 
-Validasi awal juga memberi umpan balik lebih cepat. Kesalahan seperti
-Heading 1 yang tidak sesuai urutan, gambar yang hilang, atau kunci front
-matter yang sudah dihapus dilaporkan sebelum Pandoc dijalankan. Pendekatan
-ini lebih murah daripada memperbaiki DOCX yang sudah terbentuk.
+Validasi awal juga memberi umpan balik lebih cepat. Kunci front matter yang
+tidak dikenal, caption tabel yang hilang, alt text kosong, atau Heading 2/3
+sebelum Heading 1 dilaporkan sebelum Pandoc dijalankan. Pendekatan ini lebih
+murah daripada memperbaiki DOCX yang sudah terbentuk.
 
 ## Keterbatasan
 
 Contoh ini tidak membuktikan paritas visual penuh dengan pedoman kampus.
-Pemeriksaan `autooffice check` hanya memvalidasi konfigurasi dan aset, bukan
-tampilan akhir. PDF juga bergantung pada ekspor manual dari Word, sehingga
-lingkungan tanpa Word hanya dapat menghasilkan DOCX.
+Pemeriksaan `autooffice check` hanya memvalidasi front matter, caption tabel,
+alt text gambar, dan urutan heading body, bukan tampilan akhir. PDF juga
+bergantung pada ekspor manual dari Word, sehingga lingkungan tanpa Word hanya
+dapat menghasilkan DOCX.
 
 # Penutup
 
 ## Kesimpulan
 
 Pipeline `autooffice` memisahkan naskah Markdown, aturan visual `reference.docx`,
-dan pemrosesan DOCX ke dalam tiga lapisan yang berbeda. Validasi awal menangkap
-kesalahan konfigurasi sebelum proses konversi, sedangkan pemrosesan DOCX
-menangani caption, persamaan, penomoran, dan daftar isi. Contoh
-tesis satu berkas menunjukkan bahwa fitur-fitur tersebut dapat ditulis tanpa
-menyisipkan field Word manual.
+dan pemrosesan DOCX. Validasi awal menangkap kesalahan konfigurasi sebelum
+proses konversi; filter JSON menangani caption, persamaan, daftar isi, dan
+istilah pada AST, sedangkan package pass menangani section, numbering, field,
+dan verifikasi DOCX. Contoh tesis satu berkas menunjukkan bahwa fitur-fitur
+tersebut dapat ditulis tanpa menyisipkan field Word manual.
 
 ## Saran
 
@@ -396,5 +399,4 @@ juga perlu menjelaskan secara eksplisit kapan suatu fitur divalidasi oleh
 - `references.bib` memuat entri BibTeX yang dikutip.
 - Diagram arsitektur ditulis inline di `document.md`; PNG hasil render berada di
   workspace build dan tidak dilacak oleh Git.
-- Direktori `out/` dan `.laporan/` digunakan untuk artefak build dan tidak
-  dilacak oleh Git.
+- Direktori `out/` digunakan untuk artefak build dan tidak dilacak oleh Git.

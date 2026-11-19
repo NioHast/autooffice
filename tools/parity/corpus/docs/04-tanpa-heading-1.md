@@ -27,8 +27,9 @@ bibliography: references.bib
 <!-- Fixture negatif: dokumen ini sengaja tidak memiliki Heading 1. -->
 
 Dokumen ini hanya berisi paragraf body. Tidak ada Heading 1 yang menandai bab,
-sehingga urutan bab pada `structure.yaml` tidak dapat dipenuhi.
+sehingga `check_body_order` di `validate/body_order.py` melaporkan body tanpa
+Heading 1.
 
-Paragraf kedua memastikan body tetap dapat diparse sebelum validasi struktur
-dijalankan. Build diharapkan berhenti dengan kode `CFG-BODY-ORDER` dan tidak
-menghasilkan DOCX.
+Paragraf kedua memastikan body tetap dapat diparse sebelum validasi urutan
+heading dijalankan. Build diharapkan berhenti dengan kode `CFG-BODY-ORDER` dan
+tidak menghasilkan DOCX.

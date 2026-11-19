@@ -89,13 +89,13 @@ Pendekatan ini juga memudahkan peninjauan melalui Git. Perubahan teks tampil seb
 
 ## Tujuan
 
-Tujuan tugas ini adalah menghasilkan contoh laporan yang dibangun dari struktur `assignment`, format `undip-msi`, dan pipeline Python `autooffice`.
+Tujuan tugas ini adalah menghasilkan contoh laporan dengan format `undip-msi` dan pipeline Python `autooffice`. Kunci `structure: assignment` hanya metadata kompatibilitas dan tidak menentukan urutan bab.
 
 # Pembahasan
 
 ## Lapisan Format
 
-Tampilan dokumen tidak bergantung pada isi: margin, tipografi, gaya caption, dan footer berasal dari `reference.docx` format `undip-msi` yang dibangun oleh `tools/reference/build.py`. Format yang sama juga menyediakan CSL `citation.csl`, sedangkan path bibliografi ditulis di front matter `document.md`. Bila nilai tampilan berbeda, urutan prioritasnya adalah panduan kampus, `reference.docx`, lalu front matter.
+Tampilan dokumen tidak bergantung pada isi: margin, tipografi, gaya caption, dan footer berasal dari `reference.docx` format `undip-msi` yang dibangun oleh `tools/reference/build.py`. `reference.docx` menyimpan style, definisi numbering, geometri halaman, serta footer; front matter `document.md` mengatur perilaku seperti `captions`, `titles`, `toc`, dan `heading_numbering`. Nilai visual itu merujuk panduan kampus, sedangkan format yang sama juga menyediakan CSL `citation.csl`.
 
 ## Lapisan Struktur
 
@@ -114,7 +114,7 @@ Berkas `document.md` menyimpan naskah sekaligus penanda strukturnya. Dengan begi
 
 ## Lapisan Konten dan Pipeline
 
-Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah `autooffice check` memvalidasi front matter, caption tabel, alt text gambar, dan urutan heading body. Perintah `autooffice build` menjalankan pipeline Python: render PlantUML, materialisasi front matter, konversi Pandoc, lalu pemrosesan DOCX untuk caption, persamaan, penomoran, daftar isi, dan nomor halaman.
+Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah `autooffice check` memvalidasi front matter, caption tabel, alt text gambar, dan urutan heading body. Perintah `autooffice build` merender PlantUML, membuang front matter dan mengirim metadata JSON terkurasi, menjalankan Pandoc dengan filter JSON, lalu menjalankan package pass DOCX untuk section, numbering, field, dan verifikasi.
 
 ```bash
 uv run --project . autooffice check examples/assignment-single/document.md
@@ -128,20 +128,20 @@ start
 :autooffice check;
 :autooffice build;
 :Pandoc;
-:Stage Python DOCX;
+:Filter JSON + package pass;
 :DOCX;
 :PDF manual;
 stop
 @enduml
 ```
 
-Pandoc menangani konversi dokumen [@pandoc2024], sedangkan stage Python bekerja pada paket Office Open XML [@iso2021openxml] untuk merapikan caption, persamaan, dan penomoran. Sumber Markdown yang sama dipakai untuk DOCX. PDF diekspor manual dari DOCX melalui Microsoft Word setelah pengguna memperbarui field dengan Ctrl+A lalu F9.
+Pandoc menangani konversi dokumen [@pandoc2024]. Sebelum DOCX ada, filter JSON Python mengubah AST untuk caption, daftar isi, persamaan, daftar, istilah, dan heading; setelah DOCX terbentuk, package pass mengatur section, numbering, field, dan verifikasi paket Office Open XML [@iso2021openxml]. Sumber Markdown yang sama dipakai untuk DOCX. PDF diekspor manual dari DOCX melalui Microsoft Word setelah pengguna memperbarui field dengan Ctrl+A lalu F9.
 
 # Penutup
 
 ## Kesimpulan
 
-Pemisahan tampilan dan konten membuat laporan lebih mudah diperiksa dan dibangun ulang. Naskah tetap berupa Markdown, sedangkan aturan visual berada di `reference.docx` dan urutan bab ditandai di body. Pipeline Python `autooffice` menjalankan validasi dan seluruh pemrosesan DOCX tanpa memerlukan skrip build terpisah.
+Pemisahan tampilan dan konten membuat laporan lebih mudah diperiksa dan dibangun ulang. Naskah tetap berupa Markdown, sedangkan aturan visual berada di `reference.docx` dan urutan bab ditandai di body. Pipeline Python `autooffice` menjalankan validasi, filter AST, dan package pass DOCX tanpa memerlukan skrip build terpisah.
 
 ## Saran
 
