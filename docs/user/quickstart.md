@@ -10,59 +10,45 @@ uv run autooffice <perintah> ...
 
 ## Daftar isi
 
-- [1. Pilih struktur](#1-pilih-struktur)
-- [2. Siapkan berkas](#2-siapkan-berkas)
-- [3. Tulis front matter](#3-tulis-front-matter)
+- [1. Siapkan berkas](#1-siapkan-berkas)
+- [2. Tulis front matter](#2-tulis-front-matter)
+- [3. Tulis body](#3-tulis-body)
 - [4. Check](#4-check)
 - [5. Build](#5-build)
 - [6. Periksa output](#6-periksa-output)
 - [7. Quickstart deck](#7-quickstart-deck)
 - [Contoh](#contoh)
 
-## 1. Pilih struktur
-
-Struktur menentukan urutan bab, penomoran, flag TOC, dan daftar. Format
-`undip-msi` menentukan margin, font, caption, sitasi, dan aset visual. Isi
-front matter (sampul dan halaman pendahulu) ditulis di `document.md`.
-
-| Struktur | Cocok untuk | Bab body | Penomoran |
-| --- | --- | ---: | --- |
-| `assignment` | Tugas kuliah | 3 | `1.`, `1.1`, `1.1.1` |
-| `proposal` | Proposal tesis | 4 | `1.`, `1.1`, `1.1.1` |
-| `proposal-bab` | Proposal tesis dengan heading bab | 4 | `BAB I`, `1.1`, `1.1.1` |
-| `thesis` | Tesis atau skripsi | 5 | `BAB I`, `1.1`, `1.1.1` |
-
-Contoh `thesis` memuat halaman pengesahan, pernyataan, kata pengantar, abstrak
-Indonesia dan Inggris, daftar isi, daftar tabel, daftar gambar, dan lampiran.
-Contoh `proposal` memuat halaman persetujuan dan daftar isi. Contoh
-`assignment` hanya memuat sampul. Bagian-bagian itu adalah Markdown biasa di
-`document.md`, bukan hasil render template.
-
-## 2. Siapkan berkas
+## 1. Siapkan berkas
 
 Buat direktori kerja dengan isi minimal:
 
 ```text
 tugas/
 |-- document.md
+|-- terms.txt
 |-- references.bib
 `-- gambar/          # opsional, dipakai bila ada gambar
 ```
+
+`terms.txt` berisi glosarium istilah asing, satu istilah per baris. Baris
+komentar diawali `#`. `references.bib` berisi entri BibTeX untuk sitasi.
 
 Cara tercepat adalah menyalin salah satu contoh dari akar repo, lalu
 menyesuaikan isinya:
 
 ```bash
 cp -r examples/assignment-single tugas
-rm -rf tugas/out tugas/.laporan tugas/Tugas.pdf
+rm -rf tugas/out tugas/Tugas.docx tugas/build.json tugas/Tugas.build
 ```
 
-Jangan menyalin `out/` atau `.laporan/` dari contoh. Keduanya artefak build.
+Jangan menyalin `out/`, `build.json`, atau `*.build/` dari contoh. Semuanya
+artefak build.
 
-## 3. Tulis front matter
+## 2. Tulis front matter
 
-Blok YAML wajib berada di awal `document.md` dan dibatasi `---`. Kunci wajib
-adalah `title`, `author`, `report_name`, `structure`, dan `format`. Setelah
+Blok YAML wajib berada di awal `document.md` dan dibatasi `---`.
+`report_name` wajib diisi; kunci lain memiliki default atau opsional. Setelah
 blok YAML, tulis sampul sebagai Markdown lalu akhiri dengan marker
 `<!-- section-break -->`.
 
@@ -72,11 +58,27 @@ title: "Analisis Pipeline Markdown untuk Laporan Tugas"
 author: "Nama Mahasiswa"
 nim: "30000000000000"
 report_name: "Tugas"
-structure: assignment
 format: undip-msi
+heading_numbering: arabic_dotted
 toc: false
+captions:
+  enabled: true
+  table:
+    label: "Tabel"
+  figure:
+    label: "Gambar"
+titles:
+  toc: "DAFTAR ISI"
+  tables: "DAFTAR TABEL"
+  figures: "DAFTAR GAMBAR"
+  equations: "DAFTAR PERSAMAAN"
+  appendices: "DAFTAR LAMPIRAN"
+  bibliography: "DAFTAR PUSTAKA"
+glossary: terms.txt
 bibliography: references.bib
 ---
+
+<!-- section: cover -->
 
 ::: {custom-style="CoverTitle"}
 ANALISIS PIPELINE MARKDOWN UNTUK LAPORAN TUGAS
@@ -122,6 +124,8 @@ UNIVERSITAS DIPONEGORO
 
 <!-- section-break -->
 
+<!-- section: body -->
+
 # Pendahuluan
 
 Latar belakang dengan sitasi [@pandoc2024].
@@ -135,9 +139,18 @@ Isi pembahasan.
 Kesimpulan.
 ````
 
-Heading 1 harus sama dengan urutan `body` struktur. Jangan menulis nomor bab.
-Rincian kunci dan bentuk front matter ada di
+`captions` dan `titles` diisi seperti contoh. Judul daftar hanya wajib untuk
+daftar yang dipakai. Bila `toc: true` atau `toc` tidak diisi, tambahkan marker
+`<!-- daftar-isi -->`, biasanya di akhir front matter sebelum
+`<!-- section: body -->`. Rincian kunci dan bentuk front matter ada di
 [document-format.md](document-format.md).
+
+## 3. Tulis body
+
+Setiap Heading 1 adalah satu bab. Jangan menulis nomor bab; nomor ditambahkan
+sesuai `heading_numbering`. Tabel data perlu baris `: Judul tabel`, gambar perlu
+alt text yang menjadi caption, dan istilah yang cocok di `terms.txt` dimiringkan
+sebagai istilah asing saat build.
 
 ## 4. Check
 
@@ -147,9 +160,9 @@ Jalankan pemeriksaan sumber sebelum build:
 uv run autooffice check document.md
 ```
 
-`check` memvalidasi blok YAML metadata, keberadaan format dan struktur,
-bibliografi, gambar body, urutan Heading 1, dan caption Markdown body. Perintah
-ini tidak memanggil Pandoc atau Word dan tidak menulis berkas.
+`check` memvalidasi skema front matter, caption tabel dan alt text gambar,
+serta urutan heading body. Perintah ini tidak memanggil Pandoc atau PlantUML
+dan tidak menulis berkas. `report_name` yang kosong baru ditolak saat build.
 
 Aturan prosa ada di [writing-rules.md](writing-rules.md). Paket AutoOffice tidak
 menyertakan pemeriksa prosa terpisah; jalankan `autooffice doctor` untuk
@@ -174,27 +187,35 @@ DOCX memakai field native Word. AutoOffice tidak mengisi hasil field. Sebelum
 review atau ekspor PDF, buka DOCX di Word, tekan Ctrl+A lalu F9. Untuk daftar
 isi, pengguna juga dapat memakai References > Update Table.
 
-Tambahkan `--keep-intermediate` bila workspace `.laporan-build/` perlu
-diperiksa setelah build. Tambahkan `--terms` bila ingin mengaktifkan gate
-glosarium. Diagram ditulis sebagai fence `{.plantuml caption="..."}` dan
-dirender menjadi PNG saat build.
+Tambahkan `--keep` bila intermediate `<nama>.pandoc.docx` dan workspace
+`<nama>.build/` perlu diperiksa setelah build. Tanpa flag itu keduanya
+dibersihkan. Diagram ditulis sebagai fence `{.plantuml caption="..."}` dan
+dirender menjadi PNG saat build. Istilah dari `terms.txt` diterapkan otomatis
+tanpa flag tambahan.
 
 ## 6. Periksa output
 
-Output ditulis di direktori yang sama dengan `document.md`:
+Output ditulis di direktori output. Untuk dokumen pengguna, direktori output
+adalah direktori `document.md`:
 
 ```text
 tugas/
 |-- document.md
 |-- references.bib
+|-- terms.txt
 |-- Tugas.docx
-|-- .laporan/
-|   `-- manifest.json
-`-- .laporan-build/      # hanya dengan --keep-intermediate
+|-- build.json
+|-- Tugas.pandoc.docx   # hanya dengan --keep
+`-- Tugas.build/        # hanya dengan --keep
 ```
 
 Nama berkas mengikuti `report_name` yang wajib di front matter. Tidak ada nama
-default. Manifest berisi bookmark `pNNNN` untuk penelusuran edit Word.
+default. `build.json` adalah manifest build berisi hash input dan output, versi
+Pandoc, durasi, dan warning. Tidak ada `.laporan/manifest.json` dan tidak ada
+bookmark `pNNNN`.
+
+Contoh di `examples/<nama>/` menulis ke `examples/<nama>/out/`, sehingga
+manifest berada di `out/build.json` dan DOCX di `out/Tugas.docx`.
 
 PDF tidak ditulis oleh build. Setelah DOCX direview dan field diperbarui,
 ekspor PDF manual dari Word; lihat [pdf-export.md](pdf-export.md).
@@ -248,11 +269,11 @@ flag di [CLI AutoOffice](cli.md), dan konsep pipeline di
 ## Contoh
 
 - [assignment-single](../../examples/assignment-single/document.md): tiga bab,
-  satu tabel, satu diagram PlantUML.
+  satu tabel, satu diagram PlantUML, dan `terms.txt`.
 - [proposal-single](../../examples/proposal-single/document.md): empat bab,
-  satu tabel, daftar isi.
+  satu tabel, daftar isi, dan `terms.txt`.
 - [thesis-single](../../examples/thesis-single/document.md): lima bab, front
-  matter lengkap, gambar, PlantUML, persamaan, kode, dan lampiran.
+  matter lengkap, gambar, PlantUML, persamaan, kode, lampiran, dan `terms.txt`.
 
 Lanjutkan ke [writing-rules.md](writing-rules.md) sebelum menulis naskah
 panjang. Bila ada kegagalan, lihat [troubleshooting.md](troubleshooting.md).
