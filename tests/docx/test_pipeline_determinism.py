@@ -19,6 +19,7 @@ from autooffice.docx.engine.assets import (
     stage_citation_assets,
 )
 from autooffice.docx.engine.manifest import sha256_file
+from autooffice.docx.errors import PipelineError
 from autooffice.docx.package import (
     DocumentPackage,
     apply_heading_numbering,
@@ -178,6 +179,40 @@ def test_stage_citation_assets_leaves_urls(tmp_path: Path) -> None:
     assert list((tmp_path / "Tugas.build").iterdir()) == []
 
 
+def test_stage_citation_assets_wraps_workspace_error(tmp_path: Path) -> None:
+    csl = tmp_path / "citation.csl"
+    bibliography = tmp_path / "references.bib"
+    csl.write_text("<style/>", encoding="utf-8")
+    bibliography.write_text("@book{contoh}\n", encoding="utf-8")
+    blocked = tmp_path / "blocked"
+    blocked.write_text("bukan direktori", encoding="utf-8")
+
+    with pytest.raises(PipelineError) as error:
+        stage_citation_assets(
+            CitationAssets(csl=csl, bibliography=bibliography),
+            blocked,
+        )
+
+    assert error.value.code == "PIPELINE-ASSET"
+    assert "workspace" in str(error.value)
+
+
+@pytest.mark.parametrize("option", ["csl", "bibliography"])
+@pytest.mark.parametrize("value", [r"C:\x\y.csl", "/x/y.csl", "file:///C:/x/y.csl"])
+def test_build_pandoc_command_rejects_absolute_citation_paths(
+    tmp_path: Path,
+    option: str,
+    value: str,
+) -> None:
+    with pytest.raises(ValueError, match="path absolut"):
+        pipeline.build_pandoc_command(
+            tmp_path / "document.md",
+            tmp_path / "out.docx",
+            tmp_path / "reference.docx",
+            **{option: value},
+        )
+
+
 def test_build_pandoc_command_uses_staged_citation_names(tmp_path: Path) -> None:
     workspace = tmp_path / "Tugas.build"
     command = pipeline.build_pandoc_command(
@@ -262,10 +297,11 @@ def test_build_is_identical_from_two_different_roots(tmp_path: Path) -> None:
     assert manifest["output"]["sha256"] == sha256_file(second.output)
 
 
-def _prepare_citeproc_source(root: Path) -> Path:
-    """Buat dokumen dengan dua entri bibliografi tanpa PlantUML."""
-    shutil.copy2(resolve_reference().parent / "citation.csl", root / "citation.csl")
-    (root / "references.bib").write_text(
+def _prepare_citeproc_source(root: Path, assets_dir: Path) -> Path:
+    """Buat dokumen dengan dua entri bibliografi dan aset di luar dokumen."""
+    assets_dir.mkdir(parents=True)
+    shutil.copy2(resolve_reference().parent / "citation.csl", assets_dir / "citation.csl")
+    (assets_dir / "references.bib").write_text(
         "@book{satu, author={Penulis, Satu and Penulis, Dua and Penulis, Tiga}, "
         "title={Buku Satu}, year={2020}}\n"
         "@book{dua, author={Penulis, Empat}, title={Buku Dua}, year={2021}}\n",
@@ -281,8 +317,8 @@ def _prepare_citeproc_source(root: Path) -> Path:
         "  enabled: false\n"
         "titles:\n"
         '  bibliography: "DAFTAR PUSTAKA"\n'
-        "bibliography: references.bib\n"
-        "csl: citation.csl\n"
+        f'bibliography: "{(assets_dir / "references.bib").as_posix()}"\n'
+        f'csl: "{(assets_dir / "citation.csl").as_posix()}"\n'
         "---\n\n"
         "# Bab\n\n"
         "Kutipan pertama [@satu] dan kedua [@dua].\n",
@@ -294,7 +330,8 @@ def _prepare_citeproc_source(root: Path) -> Path:
 @pytest.mark.integration
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_staged_csl_drives_citeproc_without_plantuml(tmp_path: Path) -> None:
-    source = _prepare_citeproc_source(tmp_path)
+    assets_dir = tmp_path.parent / f"{tmp_path.name}-aset-luar"
+    source = _prepare_citeproc_source(tmp_path, assets_dir)
     result = pipeline.build_document(
         source,
         tmp_path / "out" / "Tugas.docx",
@@ -321,6 +358,33 @@ def test_staged_csl_drives_citeproc_without_plantuml(tmp_path: Path) -> None:
             assert ":\\" not in value
     assert _bibliography_count(result.output) == 2
     assert "dkk." in _document_text(result.output)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
+def test_staging_uses_referenced_csl_not_name_decoy(tmp_path: Path) -> None:
+    assets_dir = tmp_path.parent / f"{tmp_path.name}-aset-luar"
+    source = _prepare_citeproc_source(tmp_path, assets_dir)
+    csl = (resolve_reference().parent / "citation.csl").read_text(encoding="utf-8")
+    (tmp_path / "citation.csl").write_text(
+        csl.replace('<term name="et-al">dkk.</term>', '<term name="et-al">DECOY-ETAL.</term>'),
+        encoding="utf-8",
+    )
+
+    result = pipeline.build_document(
+        source,
+        tmp_path / "out" / "Tugas.docx",
+        _PackageAdapter(),
+        pipeline.PipelineOptions(
+            reference=resolve_reference(),
+            pandoc_version="3.13",
+        ),
+    )
+
+    text = _document_text(result.output)
+    assert "dkk." in text
+    assert "DECOY-ETAL." not in text
+    assert _bibliography_count(result.output) == 2
 
 
 def _prepare_collision_source(root: Path) -> Path:

@@ -40,6 +40,15 @@ Sebagai jaring pengaman, `verify_package` memeriksa `docProps/custom.xml` dan
 `PACKAGE-ABSOLUTE-PATH` beserta nama properti dan nilainya. Verifikasi ini
 tidak memperbaiki nilai secara diam-diam.
 
+## Error engine
+
+`PipelineError` adalah turunan `DocxNextError`, bukan `AutoOfficeError`.
+Pemanggil API engine harus menangkap `DocxNextError`, termasuk `PipelineError`,
+`ConfigError`, dan `FilterError`; menangkap `AutoOfficeError` saja tidak cukup.
+Kegagalan `PackageError` seperti `PackageVerifyError` dan `PackageSaveError`
+dibungkus menjadi `PipelineError` dengan kode aslinya di batas pipeline, dan
+kegagalan aset sitasi memakai `PIPELINE-ASSET`.
+
 ## Halaman terkait
 
 - [pipeline/overview.md](pipeline/overview.md) untuk urutan commit dan

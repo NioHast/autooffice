@@ -54,7 +54,7 @@ FIELD_CODE = FieldError.default_code
 FOOTNOTE_CODE = FootnoteError.default_code
 ABSOLUTE_PATH_CODE = "PACKAGE-ABSOLUTE-PATH"
 ABSOLUTE_PATH_PATTERN = re.compile(
-    r"^(?:[A-Za-z]:[\\/]|\\\\|\\[^\\]|/[^/]|file:///[A-Za-z]:[\\/])",
+    r"^(?:[A-Za-z]:[\\/]|\\\\|\\[^\\]|/[^/]|//|file:///[^/])",
     re.IGNORECASE,
 )
 CUSTOM_PROPERTIES_PART = "docProps/custom.xml"
@@ -383,10 +383,12 @@ def _footnote_violations(package: DocumentPackage) -> list[Violation]:
 
 
 def _metadata_values(part_name: str, root: etree._Element) -> Iterator[tuple[str, str]]:
-    """Hasilkan nama properti dan nilai teks dari part metadata.
+    r"""Hasilkan nama properti dan nilai teks dari part metadata.
 
     Nilai di dalam ``vt:vector`` ikut diperiksa karena tetap dapat membawa
-    path absolut.
+    path absolut. Nilai yang dimulai backslash seperti ``\alpha`` juga
+    ditandai: metadata engine tidak wajar dimulai dengan backslash, dan
+    membedakannya dari rooted Windows tidak mungkin tanpa menebak.
     """
     if part_name == CUSTOM_PROPERTIES_PART:
         for property_element in root:

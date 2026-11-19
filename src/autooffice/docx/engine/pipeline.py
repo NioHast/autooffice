@@ -41,7 +41,7 @@ import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Protocol, cast
 
 from ..config.resolve import DEFAULT_FORMAT, resolve_reference
@@ -194,6 +194,25 @@ def build_pandoc_environment(overrides: Mapping[str, str] | None = None) -> dict
     return environment
 
 
+def _citation_option(value: object, label: str) -> str | None:
+    """Validasi opsi aset sitasi: nama staged atau URL, bukan path absolut."""
+    if value is None:
+        return None
+    text = str(value)
+    if text.casefold().startswith(("http://", "https://")):
+        return text
+    path = Path(text)
+    if (
+        text.casefold().startswith("file://")
+        or path.is_absolute()
+        or PureWindowsPath(text).is_absolute()
+        or PurePosixPath(text).is_absolute()
+        or text.startswith("\\")
+    ):
+        raise ValueError(f"{label} harus nama staged atau URL, bukan path absolut: {text}")
+    return text
+
+
 def build_pandoc_command(
     source: str | Path,
     output: str | Path,
@@ -249,10 +268,10 @@ def build_pandoc_command(
     if toc is not None:
         value = "true" if cast("bool", toc) else "false"
         arguments.append(f"--metadata={TOC_METADATA_KEY}={value}")
-    csl = options.get("csl")
+    csl = _citation_option(options.get("csl"), "csl")
     if csl is not None:
         arguments.append(f"--csl={csl}")
-    bibliography = options.get("bibliography")
+    bibliography = _citation_option(options.get("bibliography"), "bibliography")
     if bibliography is not None:
         arguments.append(f"--bibliography={bibliography}")
     if options.get("citeproc"):
@@ -580,7 +599,7 @@ def _commit_outputs(
     docx_temp = _temporary_sibling(destination)
     manifest_temp = _temporary_sibling(manifest_path)
     try:
-        package.save(docx_temp)
+        _save_package(package, docx_temp)
         package_ms = _elapsed_ms(started)
         if not docx_temp.is_file():
             raise PipelineError(
@@ -632,17 +651,30 @@ def _apply_roles(package: PackagePort, roles: Sequence[str]) -> None:
         ) from error
 
 
+def _pipeline_error(error: PackageError) -> PipelineError:
+    """Ubah error package menjadi ``PipelineError`` dengan kode yang sama."""
+    message = str(error)
+    prefix = f"{error.code}: "
+    return PipelineError(
+        error.code,
+        message[len(prefix) :] if message.startswith(prefix) else message,
+    )
+
+
 def _verify_package(package: PackagePort) -> None:
     """Verifikasi package dan ubah kegagalan domain menjadi ``PipelineError``."""
     try:
         package.verify()
     except PackageError as error:
-        message = str(error)
-        prefix = f"{error.code}: "
-        raise PipelineError(
-            error.code,
-            message[len(prefix) :] if message.startswith(prefix) else message,
-        ) from error
+        raise _pipeline_error(error) from error
+
+
+def _save_package(package: PackagePort, path: Path) -> None:
+    """Simpan package dan ubah kegagalan domain menjadi ``PipelineError``."""
+    try:
+        package.save(path)
+    except PackageError as error:
+        raise _pipeline_error(error) from error
 
 
 @dataclass(frozen=True)

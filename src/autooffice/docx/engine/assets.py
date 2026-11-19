@@ -113,7 +113,7 @@ def resolve_citation_assets(
     return CitationAssets(csl=csl, bibliography=bibliography)
 
 
-def _copy_to_workspace(source: Path, target: Path) -> Path:
+def _copy_to_workspace(source: Path, target: Path, key: str) -> Path:
     """Salin satu aset sitasi ke workspace tanpa mengubah byte."""
     try:
         if source.resolve() != target.resolve():
@@ -121,7 +121,7 @@ def _copy_to_workspace(source: Path, target: Path) -> Path:
     except OSError as error:
         raise PipelineError(
             "PIPELINE-ASSET",
-            f"aset sitasi tidak dapat disalin: {source}: {error}",
+            f"aset sitasi '{key}' tidak dapat disalin: {source}: {error}",
         ) from error
     return target
 
@@ -135,11 +135,21 @@ def stage_citation_assets(assets: CitationAssets, workspace: str | Path) -> Cita
     Aset berupa URL tidak disalin.
     """
     directory = Path(workspace)
-    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise PipelineError(
+            "PIPELINE-ASSET",
+            f"workspace aset sitasi tidak dapat dibuat: {directory}: {error}",
+        ) from error
     csl = assets.csl
     if isinstance(csl, Path):
-        csl = _copy_to_workspace(csl, directory / DEFAULT_CSL)
+        csl = _copy_to_workspace(csl, directory / DEFAULT_CSL, "csl")
     bibliography = assets.bibliography
     if isinstance(bibliography, Path):
-        bibliography = _copy_to_workspace(bibliography, directory / DEFAULT_BIBLIOGRAPHY)
+        bibliography = _copy_to_workspace(
+            bibliography,
+            directory / DEFAULT_BIBLIOGRAPHY,
+            "bibliography",
+        )
     return CitationAssets(csl=csl, bibliography=bibliography)

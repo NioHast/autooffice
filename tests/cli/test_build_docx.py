@@ -252,24 +252,23 @@ def test_pipeline_error_notes_are_printed(
     assert stderr.count("catatan:") == 1
 
 
-def test_package_verify_error_is_clean_cli_error(
+@pytest.mark.parametrize("code", ["PACKAGE-ABSOLUTE-PATH", "PACKAGE-SAVE"])
+def test_package_error_is_clean_cli_error(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    code: str,
 ) -> None:
     source = _markdown(tmp_path)
     _install_pipeline(
         monkeypatch,
-        error=PipelineError(
-            "PACKAGE-ABSOLUTE-PATH",
-            "csl memuat path absolut: C:\\x\\citation.csl",
-        ),
+        error=PipelineError(code, f"kegagalan package: {code}"),
     )
 
     assert main(["build", str(source), "--target", "docx"]) == 1
     stderr = capsys.readouterr().err
     assert "[ERROR]" in stderr
-    assert "PACKAGE-ABSOLUTE-PATH" in stderr
+    assert code in stderr
     assert "Traceback" not in stderr
 
 

@@ -106,8 +106,11 @@ def _insert_paragraph(package: DocumentPackage) -> None:
         r"C:\x\y.csl",
         r"\\server\share\y.csl",
         r"\Users\name\y.csl",
+        r"\alpha",
         "/home/user/y.csl",
+        "//host/share/references.bib",
         "file:///C:/x/y.csl",
+        "file:///home/user/y.csl",
     ],
 )
 def test_verify_rejects_absolute_custom_property(value: str) -> None:
@@ -122,15 +125,16 @@ def test_verify_rejects_absolute_custom_property(value: str) -> None:
     assert value in violations[0].message
 
 
-def test_verify_rejects_absolute_value_inside_vector() -> None:
+def test_verify_rejects_absolute_value_inside_nested_vector() -> None:
     package = DocumentPackage.load(resolve_reference())
     root = etree.fromstring(
         (
             f'<Properties xmlns="{CP_NS}" xmlns:vt="{VT_NS}">'
             f'<property fmtid="{FMTID}" pid="2" name="vector-path">'
-            f'<vt:vector size="1" baseType="lpwstr">'
+            f'<vt:vector size="1" baseType="variant">'
+            "<vt:variant>"
             r"<vt:lpwstr>C:\x\y.csl</vt:lpwstr>"
-            "</vt:vector></property></Properties>"
+            "</vt:variant></vt:vector></property></Properties>"
         ).encode()
     )
     package.set_xml(CUSTOM_PROPERTIES_PART, root)
@@ -187,7 +191,6 @@ def test_verify_rejects_absolute_core_property() -> None:
         "Undip MSI",
         "dan/atau",
         "2020/2021",
-        "//host/share/references.bib",
     ],
 )
 def test_verify_allows_non_absolute_metadata(value: str) -> None:
