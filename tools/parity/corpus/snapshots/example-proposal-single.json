@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "document": "examples/proposal-single/document.md",
-  "source_sha256": "0cafbf272738d8ca64edad0bc0444c2514380eecc6045fa6f4c1cc45bba6bf46",
+  "source_sha256": "98bb9e35009650079779aa8ee4335e9c95428c579487a2c2a15f3e255afcb665",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "1b6d51e78a2429de9ae6fbfa2e9f206c1424661a44893e56a17d925947e66f52",
+  "docx_sha256": "9c865a5c925d9eb76110b54db17281878482b6708dfcc8cacd325a586e7632f8",
   "docx_file": "Tugas.docx",
   "paragraph_count": 109,
   "table_count": 1,
@@ -249,7 +249,7 @@
     {
       "index": 24,
       "style": "BodyText",
-      "text": "Pipeline autooffice menempatkan aturan visual di format.yaml, urutan bab di structure.yaml, dan isi proposal di document.md. Sebelum build dijalankan, front matter, urutan Heading 1, gambar, dan berkas bibliografi divalidasi. Dengan cara ini, kesalahan konfigurasi ditemukan lebih awal dan tidak baru terlihat setelah DOCX terbentuk.",
+      "text": "Pipeline autooffice menempatkan aturan visual di reference.docx, urutan bab di Heading 1 body, penomoran di heading_numbering front matter, dan isi proposal di document.md. Front matter, caption tabel, alt text gambar, dan urutan heading body divalidasi sebelum DOCX terbentuk. Dengan cara ini, kesalahan konfigurasi ditemukan lebih awal dan tidak baru terlihat setelah berkas dibuka.",
       "jc": null,
       "spacing": null,
       "ind": null,

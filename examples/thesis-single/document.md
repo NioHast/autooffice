@@ -181,8 +181,8 @@ dibandingkan [@gruber2004markdown; @pandoc2024].
 Pendekatan berbasis Markdown juga memudahkan peninjauan melalui sistem
 kontrol versi. Perubahan naskah tampil sebagai diff baris, bukan sebagai
 berkas biner yang tidak terbaca. Pipeline `autooffice` memanfaatkan sifat ini
-dengan menempatkan aturan visual di berkas format, urutan bab di berkas
-struktur, dan isi laporan di `document.md`.
+dengan menempatkan aturan visual di `reference.docx`, peran section di body,
+dan isi laporan di `document.md`.
 
 ## Rumusan Masalah
 
@@ -237,10 +237,10 @@ dan penomoran halaman.
 
 | Lapisan | Berkas | Tanggung jawab |
 | --- | --- | --- |
-| Format | `format.yaml` | Margin, font, caption, CSL, dan aset visual |
-| Struktur | `structure.yaml` | Urutan bab, front matter, TOC, dan penomoran |
+| Format | `reference.docx` | Margin, font, gaya caption, dan footer |
+| Struktur | `document.md` | Marker section, TOC, dan `heading_numbering` |
 | Konten | `document.md` | Judul, abstrak, bab, tabel, gambar, dan sitasi |
-| Pipeline | `src/autooffice/docx` | Validasi, orkestrasi stage, dan penulisan DOCX |
+| Pipeline | `src/autooffice/docx` | Validasi, orkestrasi, dan penulisan DOCX |
 
 # Metodologi
 
@@ -275,10 +275,9 @@ Pandoc menulis DOCX, stage `code`, `captions`, `normalize`,
 
 ## Validasi dan Pemeriksaan Awal
 
-Perintah `autooffice check` memuat front matter, mencari berkas format dan
-struktur, memvalidasi urutan Heading 1, lalu memeriksa keberadaan gambar dan
-bibliografi. Perintah ini tidak memanggil Word sehingga aman dijalankan di
-lingkungan integrasi.
+Perintah `autooffice check` memuat front matter, memvalidasi caption tabel dan
+alt text gambar, lalu memeriksa urutan heading body. Perintah ini tidak
+memanggil Word atau Pandoc sehingga aman dijalankan di lingkungan integrasi.
 
 ```bash
 uv run autooffice check examples/thesis-single/document.md
@@ -315,7 +314,7 @@ paket ditunjukkan pada gambar berikut.
 @startuml
 package "Naskah dan aturan" {
   [document.md\nfront matter, bab, dan aset] as MD
-  [format.yaml + structure.yaml\naturan visual dan urutan bab] as CFG
+  [reference.docx + front matter\naturan visual dan penomoran] as CFG
 }
 package "Aset dokumen" {
   [gambar/] as IMG
@@ -345,17 +344,17 @@ pemeriksaan konfigurasi dirangkum pada tabel berikut.
 | Aspek | Mekanisme | Hasil |
 | --- | --- | --- |
 | Front matter | Kunci dikenal dan field wajib terisi | Lulus |
-| Urutan bab | Heading 1 dibandingkan dengan `structure.body` | Lulus |
+| Urutan bab | Body dimulai dengan Heading 1 sebelum Heading 2/3 | Lulus |
 | Aset gambar | Path relatif dan berkas harus ada | Lulus |
 | Bibliografi | Berkas `.bib` harus ada dan berekstensi benar | Lulus |
 | Caption | Tabel memiliki caption dan gambar memiliki alt text | Lulus |
 
 ## Pembahasan
 
-Pemisahan lapisan membuat perubahan format tidak menyentuh naskah. Urutan
-bab hanya didefinisikan sekali di `structure.yaml`, sedangkan aturan visual
-berada di `format.yaml`. Dengan demikian, dokumen contoh dapat dipindahkan ke
-struktur lain tanpa menulis ulang isi bab.
+Pemisahan tampilan dan naskah membuat perubahan format tidak menyentuh isi.
+Urutan bab mengikuti Heading 1 di body, sedangkan aturan visual berada di
+`reference.docx`. Dengan demikian, dokumen contoh dapat memakai format lain
+tanpa menulis ulang isi bab.
 
 Validasi awal juga memberi umpan balik lebih cepat. Kesalahan seperti
 Heading 1 yang tidak sesuai urutan, gambar yang hilang, atau kunci front
@@ -373,10 +372,10 @@ lingkungan tanpa Word hanya dapat menghasilkan DOCX.
 
 ## Kesimpulan
 
-Pipeline `autooffice` memisahkan naskah Markdown, aturan format, dan urutan
-struktur ke dalam tiga lapisan yang berbeda. Validasi awal menangkap
-kesalahan konfigurasi sebelum proses konversi, sedangkan stage pascaproses
-menangani caption, persamaan, penomoran, dan daftar isi pada DOCX. Contoh
+Pipeline `autooffice` memisahkan naskah Markdown, aturan visual `reference.docx`,
+dan pemrosesan DOCX ke dalam tiga lapisan yang berbeda. Validasi awal menangkap
+kesalahan konfigurasi sebelum proses konversi, sedangkan pemrosesan DOCX
+menangani caption, persamaan, penomoran, dan daftar isi. Contoh
 tesis satu berkas menunjukkan bahwa fitur-fitur tersebut dapat ditulis tanpa
 menyisipkan field Word manual.
 

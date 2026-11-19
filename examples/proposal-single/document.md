@@ -100,11 +100,12 @@ berubah ketika naskah disunting. Pendekatan berbasis Markdown memisahkan isi
 dari presentasi sehingga naskah dapat diperiksa sebagai teks biasa
 [@gruber2004markdown; @pandoc2024].
 
-Pipeline `autooffice` menempatkan aturan visual di `format.yaml`, urutan bab di
-`structure.yaml`, dan isi proposal di `document.md`. Sebelum build dijalankan,
-front matter, urutan Heading 1, gambar, dan berkas bibliografi divalidasi.
-Dengan cara ini, kesalahan konfigurasi ditemukan lebih awal dan tidak baru
-terlihat setelah DOCX terbentuk.
+Pipeline `autooffice` menempatkan aturan visual di `reference.docx`, urutan bab
+di Heading 1 body, penomoran di `heading_numbering` front matter, dan isi
+proposal di `document.md`. Front matter, caption tabel, alt text
+gambar, dan urutan heading body divalidasi sebelum DOCX terbentuk. Dengan cara
+ini, kesalahan konfigurasi ditemukan lebih awal dan tidak baru terlihat setelah
+berkas dibuka.
 
 ## Tujuan Penelitian
 

@@ -22,11 +22,10 @@ gambar, `references.bib`, dan `terms.txt` berada dalam satu direktori.
 | Daftar gambar/tabel | tidak | ya | tidak |
 | Lampiran | - | 1 | - |
 
-Daftar isi pada engine `next` diaktifkan oleh kunci `toc` di front matter
-`document.md`; `assignment-single` menulis `toc: false`, sedangkan contoh lain
-memakai nilai bawaan aktif. Pada engine `legacy`, kunci `toc` diabaikan dan
-daftar isi mengikuti `structure.yaml`. Jangan menulis `daftar_gambar` atau
-`daftar_tabel` di contoh.
+Daftar isi diaktifkan oleh kunci `toc` di front matter `document.md` dan
+diposisikan oleh marker `<!-- daftar-isi -->`; `assignment-single` menulis
+`toc: false`, sedangkan contoh lain memakai nilai bawaan aktif. Jangan menulis
+`daftar_gambar` atau `daftar_tabel` di contoh.
 
 ## Check
 
@@ -38,8 +37,8 @@ uv run --project <repo> autooffice check examples/thesis-single/document.md
 uv run --project <repo> autooffice check examples/proposal-single/document.md
 ```
 
-`check` memvalidasi front matter, format, struktur, aset, urutan Heading 1, dan
-caption Markdown. Perintah ini tidak memanggil Pandoc atau Word.
+`check` memvalidasi front matter, caption tabel, alt text gambar, dan urutan
+Heading 1 di body. Perintah ini tidak memanggil Pandoc atau Word.
 
 ## Build
 

@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "document": "examples/thesis-single/document.md",
-  "source_sha256": "74afc0928367e4f07ac1cec18ab4936153cf89f7e3cf72d18bde422708ed5043",
+  "source_sha256": "3ba59747ec1cf39538570caf2abdc8eb77b25f4fe42f74bf2b89897fe474f637",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "9004afee3bd58ee26ed5a87ac7698d9ceb10213ee929914bf22195c3c82bb63d",
+  "docx_sha256": "fb04244a32b03ef128c317c00ff5f5c8a2a7f67d5fc5d74a3414f4d4f35700b4",
   "docx_file": "Tugas.docx",
   "paragraph_count": 148,
   "table_count": 2,
@@ -506,7 +506,7 @@
     {
       "index": 49,
       "style": "BodyText",
-      "text": "Pendekatan berbasis Markdown juga memudahkan peninjauan melalui sistem kontrol versi. Perubahan naskah tampil sebagai diff baris, bukan sebagai berkas biner yang tidak terbaca. Pipeline autooffice memanfaatkan sifat ini dengan menempatkan aturan visual di berkas format, urutan bab di berkas struktur, dan isi laporan di document.md.",
+      "text": "Pendekatan berbasis Markdown juga memudahkan peninjauan melalui sistem kontrol versi. Perubahan naskah tampil sebagai diff baris, bukan sebagai berkas biner yang tidak terbaca. Pipeline autooffice memanfaatkan sifat ini dengan menempatkan aturan visual di reference.docx, peran section di body, dan isi laporan di document.md.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -728,7 +728,7 @@
     {
       "index": 71,
       "style": "Compact",
-      "text": "format.yaml",
+      "text": "reference.docx",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -738,7 +738,7 @@
     {
       "index": 72,
       "style": "Compact",
-      "text": "Margin, font, caption, CSL, dan aset visual",
+      "text": "Margin, font, gaya caption, dan footer",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -758,7 +758,7 @@
     {
       "index": 74,
       "style": "Compact",
-      "text": "structure.yaml",
+      "text": "document.md",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -768,7 +768,7 @@
     {
       "index": 75,
       "style": "Compact",
-      "text": "Urutan bab, front matter, TOC, dan penomoran",
+      "text": "Marker section, TOC, dan heading_numbering",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -828,7 +828,7 @@
     {
       "index": 81,
       "style": "Compact",
-      "text": "Validasi, orkestrasi stage, dan penulisan DOCX",
+      "text": "Validasi, orkestrasi, dan penulisan DOCX",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -920,7 +920,7 @@
     {
       "index": 90,
       "style": "FirstParagraph",
-      "text": "Perintah autooffice check memuat front matter, mencari berkas format dan struktur, memvalidasi urutan Heading 1, lalu memeriksa keberadaan gambar dan bibliografi. Perintah ini tidak memanggil Word sehingga aman dijalankan di lingkungan integrasi.",
+      "text": "Perintah autooffice check memuat front matter, memvalidasi caption tabel dan alt text gambar, lalu memeriksa urutan heading body. Perintah ini tidak memanggil Word atau Pandoc sehingga aman dijalankan di lingkungan integrasi.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -1154,7 +1154,7 @@
     {
       "index": 113,
       "style": "Compact",
-      "text": "Heading 1 dibandingkan dengan structure.body",
+      "text": "Body dimulai dengan Heading 1 sebelum Heading 2/3",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -1274,7 +1274,7 @@
     {
       "index": 125,
       "style": "FirstParagraph",
-      "text": "Pemisahan lapisan membuat perubahan format tidak menyentuh naskah. Urutan bab hanya didefinisikan sekali di structure.yaml, sedangkan aturan visual berada di format.yaml. Dengan demikian, dokumen contoh dapat dipindahkan ke struktur lain tanpa menulis ulang isi bab.",
+      "text": "Pemisahan tampilan dan naskah membuat perubahan format tidak menyentuh isi. Urutan bab mengikuti Heading 1 di body, sedangkan aturan visual berada di reference.docx. Dengan demikian, dokumen contoh dapat memakai format lain tanpa menulis ulang isi bab.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -1344,7 +1344,7 @@
     {
       "index": 132,
       "style": "FirstParagraph",
-      "text": "Pipeline autooffice memisahkan naskah Markdown, aturan format, dan urutan struktur ke dalam tiga lapisan yang berbeda. Validasi awal menangkap kesalahan konfigurasi sebelum proses konversi, sedangkan stage pascaproses menangani caption, persamaan, penomoran, dan daftar isi pada DOCX. Contoh tesis satu berkas menunjukkan bahwa fitur-fitur tersebut dapat ditulis tanpa menyisipkan field Word manual.",
+      "text": "Pipeline autooffice memisahkan naskah Markdown, aturan visual reference.docx, dan pemrosesan DOCX ke dalam tiga lapisan yang berbeda. Validasi awal menangkap kesalahan konfigurasi sebelum proses konversi, sedangkan pemrosesan DOCX menangani caption, persamaan, penomoran, dan daftar isi. Contoh tesis satu berkas menunjukkan bahwa fitur-fitur tersebut dapat ditulis tanpa menyisipkan field Word manual.",
       "jc": null,
       "spacing": null,
       "ind": null,

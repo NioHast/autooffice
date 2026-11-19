@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "document": "examples/assignment-single/document.md",
-  "source_sha256": "60000aa34f6dd13f316463f92bb901c07b52d3276f82010de31f4198517985cf",
+  "source_sha256": "574bd95d6caaca7b64fd9a9e0e70a331e19fced3da2b3d9911277e849481bc32",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "a2f342b7252f48c4d0b5f8ea4c6d4c3e106c9001922d00167a790e69ccffd6c3",
+  "docx_sha256": "71729252942e1477cda59c4a233b4ef9bfaa803b5907d05f766e960eca34835e",
   "docx_file": "Tugas.docx",
   "paragraph_count": 62,
   "table_count": 1,
@@ -278,7 +278,7 @@
     {
       "index": 27,
       "style": "FirstParagraph",
-      "text": "Format menyimpan aturan visual yang tidak bergantung pada isi, misalnya margin, tipografi, dan gaya caption. Pada contoh ini format undip-msi dibaca dari src/autooffice/docx/data/formats/undip-msi/format.yaml; berkas itu juga menunjuk CSL citation.csl. Path bibliografi ditulis di front matter document.md, sedangkan nilai visual tetap berada di format.yaml.",
+      "text": "Tampilan dokumen tidak bergantung pada isi: margin, tipografi, gaya caption, dan footer berasal dari reference.docx format undip-msi yang dibangun oleh tools/reference/build.py. Format yang sama juga menyediakan CSL citation.csl, sedangkan path bibliografi ditulis di front matter document.md. Bila nilai tampilan berbeda, urutan prioritasnya adalah panduan kampus, reference.docx, lalu front matter.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -298,7 +298,7 @@
     {
       "index": 29,
       "style": "FirstParagraph",
-      "text": "Struktur menentukan urutan bagian dan aturan penomoran. Struktur assignment dibaca dari src/autooffice/docx/data/structures/assignment/structure.yaml dan memakai penomoran Arab bertitik dengan tiga bab:",
+      "text": "Urutan bagian mengikuti Heading 1 di body dengan marker peran section, misalnya <!-- section: body -->; penomoran diatur heading_numbering: arabic_dotted di front matter. Contoh ini memakai penomoran Arab bertitik dengan tiga bab:",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -358,7 +358,7 @@
     {
       "index": 35,
       "style": "Compact",
-      "text": "src/autooffice/docx/data/formats/undip-msi/format.yaml",
+      "text": "reference.docx",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -368,7 +368,7 @@
     {
       "index": 36,
       "style": "Compact",
-      "text": "Margin, tipografi, caption, dan citation.csl",
+      "text": "Margin, tipografi, gaya caption, dan footer",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -388,7 +388,7 @@
     {
       "index": 38,
       "style": "Compact",
-      "text": "src/autooffice/docx/data/structures/assignment/structure.yaml",
+      "text": "document.md",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -398,7 +398,7 @@
     {
       "index": 39,
       "style": "Compact",
-      "text": "Urutan bab, TOC, dan penomoran",
+      "text": "Marker section, TOC, dan heading_numbering",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -468,7 +468,7 @@
     {
       "index": 46,
       "style": "FirstParagraph",
-      "text": "Struktur tidak menyimpan teks naskah. Dengan begitu, struktur yang sama dapat dipakai banyak proyek konten.",
+      "text": "Berkas document.md menyimpan naskah sekaligus penanda strukturnya. Dengan begitu, dokumen contoh dapat memakai format lain tanpa menulis ulang isi bab.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -488,7 +488,7 @@
     {
       "index": 48,
       "style": "FirstParagraph",
-      "text": "Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah autooffice check memvalidasi front matter, format, struktur, template, aset, dan urutan bab. Perintah autooffice build menjalankan pipeline Python: render PlantUML, materialisasi front matter, konversi Pandoc, lalu stage DOCX untuk caption, persamaan, penomoran, daftar isi, dan nomor halaman.",
+      "text": "Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah autooffice check memvalidasi front matter, caption tabel, alt text gambar, dan urutan heading body. Perintah autooffice build menjalankan pipeline Python: render PlantUML, materialisasi front matter, konversi Pandoc, lalu pemrosesan DOCX untuk caption, persamaan, penomoran, daftar isi, dan nomor halaman.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -568,7 +568,7 @@
     {
       "index": 56,
       "style": "FirstParagraph",
-      "text": "Pemisahan format, struktur, dan konten membuat laporan lebih mudah diperiksa dan dibangun ulang. Naskah tetap berupa Markdown, sedangkan aturan visual serta urutan bab disimpan di berkas YAML yang dapat dipakai ulang. Pipeline Python autooffice menjalankan validasi dan seluruh stage DOCX tanpa memerlukan skrip build terpisah.",
+      "text": "Pemisahan tampilan dan konten membuat laporan lebih mudah diperiksa dan dibangun ulang. Naskah tetap berupa Markdown, sedangkan aturan visual berada di reference.docx dan urutan bab ditandai di body. Pipeline Python autooffice menjalankan validasi dan seluruh pemrosesan DOCX tanpa memerlukan skrip build terpisah.",
       "jc": null,
       "spacing": null,
       "ind": null,
