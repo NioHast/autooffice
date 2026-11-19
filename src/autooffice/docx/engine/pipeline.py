@@ -1,11 +1,12 @@
 """Pipeline build DOCX generasi baru.
 
 Urutan build bersifat tetap: baca ``document.md``, validasi front matter dan
-caption, render blok PlantUML ke Markdown materialized, buang front matter dari
-salinan materialized, ganti marker ``section-break`` dengan raw OpenXML, tulis
-satu metadata file terkurasi untuk filter dan Pandoc, jalankan Pandoc pada
-berkas materialized, serahkan DOCX mentah ke package port, lalu tulis manifest
-``build.json`` di direktori output. Pipeline hanya bergantung pada
+caption, render blok PlantUML menjadi teks, buang front matter, ganti marker
+``section-break`` dengan raw OpenXML, lalu tulis Markdown materialized satu
+kali. Setelah itu pipeline menulis satu metadata file terkurasi untuk filter
+dan Pandoc, menjalankan Pandoc pada berkas materialized, menyerahkan DOCX
+mentah ke package port, lalu menulis manifest ``build.json`` di direktori
+output. Pipeline hanya bergantung pada
 :class:`~autooffice.docx.ports.PackagePort` sehingga package pass dapat
 diganti pengganti saat implementasi belum ada.
 
@@ -56,7 +57,13 @@ from ..filter.terms import parse_terms
 from ..filter.toc import TOC_METADATA_KEY
 from ..numbering import FILTER_NUMBERING, heading_num_id
 from ..package.errors import PackageError, SectionError
-from ..plantuml import SOURCE_DATE_EPOCH, RenderOptions, RenderSettings, render_plantuml
+from ..plantuml import (
+    SOURCE_DATE_EPOCH,
+    RenderOptions,
+    RenderSettings,
+    render_plantuml_text,
+    write_markdown,
+)
 from ..plantuml.cache import default_cache_dir
 from ..ports import PackagePort
 from ..validate import ValidationError, validate_markdown
@@ -81,11 +88,11 @@ from .manifest import (
 from .metadata import (
     build_pandoc_metadata,
     discard_metadata_file,
-    strip_front_matter_file,
+    strip_front_matter,
     toc_enabled,
     write_metadata_file,
 )
-from .section_break import materialize_section_break_file
+from .section_break import materialize_section_breaks
 
 __all__ = [
     "DEFAULT_GLOSSARY",
@@ -460,10 +467,19 @@ def _materialize_markdown(
     document: Document,
     destination: Path,
     source: Path,
+    reference: Path,
     settings: PipelineOptions,
     workspace: Path,
 ) -> Path:
-    """Render blok PlantUML dan tulis Markdown materialized untuk Pandoc."""
+    """Hitung semua transformasi teks lalu tulis Markdown materialized sekali.
+
+    Sumber lengkap, termasuk front matter, diserahkan ke PlantUML agar nomor
+    baris pada pesan kesalahan tetap menunjuk ``document.md`` asli. Front
+    matter dibuang dari hasil teks, bukan dari input render. Marker section
+    dimaterialisasi setelahnya; berkas baru ditulis setelah ketiga tahap
+    berhasil sehingga kegagalan di tengah tidak meninggalkan Markdown setengah
+    jadi.
+    """
     render_settings = RenderSettings(
         plantuml=settings.plantuml,
         options=settings.plantuml_options,
@@ -471,7 +487,12 @@ def _materialize_markdown(
         cache_dir=_plantuml_cache_dir(source, settings),
         filename=f"{destination.stem}.materialized.md",
     )
-    return render_plantuml(document.source, workspace, render_settings)
+    text = render_plantuml_text(document.source, workspace, render_settings)
+    text = strip_front_matter(text)
+    text = materialize_section_breaks(text, reference)
+    materialized = workspace / render_settings.filename
+    write_markdown(materialized, text)
+    return materialized
 
 
 def _discard_workspace(workspace: Path) -> None:
@@ -752,11 +773,10 @@ def build_document(
             document,
             destination,
             source_path,
+            reference,
             settings,
             workspace,
         )
-        strip_front_matter_file(materialized)
-        materialize_section_break_file(materialized, reference)
         glossary = _read_glossary(_resolve_glossary(source_path, config.glossary))
         metadata = write_metadata_file(
             build_pandoc_metadata(config, glossary, document.front_matter)

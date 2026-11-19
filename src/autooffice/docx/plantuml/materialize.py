@@ -3,9 +3,11 @@
 API publik :func:`render_plantuml` menerima Markdown, mengganti setiap code
 fence PlantUML dengan gambar Markdown ``![caption](gambar/plantuml-<hash>.png)``,
 menulis PNG ke ``<workspace>/gambar``, lalu menulis Markdown hasil ke
-``<workspace>/document.md`` dan mengembalikan path berkas itu. Nomor
-``Gambar bab.n`` tidak dibuat di sini; filter caption DOCX yang memberi nomor
-per bab.
+``<workspace>/document.md`` dan mengembalikan path berkas itu.
+:func:`render_plantuml_text` menjalankan render yang sama tanpa menulis
+Markdown, sehingga pemanggil dapat menggabungkan seluruh transformasi teks dan
+menulis hasil akhir satu kali. Nomor ``Gambar bab.n`` tidak dibuat di sini;
+filter caption DOCX yang memberi nomor per bab.
 
 PNG yang sudah ada dipakai ulang tanpa memanggil PlantUML selama strukturnya
 valid. Cache persisten opsional memakai kunci content-addressed yang memuat
@@ -33,7 +35,7 @@ from .png import discard_invalid_png, png_file_problem
 from .render import render_png
 from .tools import find_plantuml, missing_message
 
-__all__ = ["render_plantuml"]
+__all__ = ["render_plantuml", "render_plantuml_text", "write_markdown"]
 
 _DEFAULT_ENDING = "\n"
 
@@ -244,17 +246,59 @@ def _render_plans(plans: list[_BlockPlan], settings: RenderSettings) -> None:
             _store_cache(plan, cache_root, options, settings, fingerprint)
 
 
-def _write_markdown(target: Path, text: str) -> None:
+def write_markdown(target: str | Path, text: str) -> None:
     """Tulis Markdown materialized dengan line ending LF."""
 
+    path = Path(target)
     try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8", newline="\n")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
     except OSError as exc:
         raise PlantUmlError(
-            f"Gagal menulis Markdown materialized {target}: {exc}",
+            f"Gagal menulis Markdown materialized {path}: {exc}",
             code="PLANTUML-OUTPUT",
         ) from exc
+
+
+def _render_plantuml_text(
+    markdown: str,
+    workspace: str | Path,
+    settings: RenderSettings,
+) -> str:
+    """Render PNG PlantUML dan kembalikan Markdown hasil tanpa menulis berkas."""
+
+    base_path = Path(workspace)
+    if base_path.exists() and not base_path.is_dir():
+        raise PlantUmlError(f"workspace bukan direktori: {base_path}", code="PLANTUML-OUTPUT")
+    options = RenderOptions() if settings.options is None else settings.options
+    blocks = extract_blocks(markdown, path=settings.path)
+    plans = _plan_blocks(blocks, base_path, options)
+    _render_plans(plans, settings)
+    return _rewrite_markdown(markdown, plans)
+
+
+def render_plantuml_text(
+    markdown: str,
+    workspace: str | Path,
+    settings: RenderSettings | None = None,
+    **overrides: object,
+) -> str:
+    """Render blok PlantUML dan kembalikan Markdown hasil tanpa menulisnya.
+
+    ``workspace`` menjadi akar PNG (``workspace/gambar``). Seluruh transformasi
+    teks terjadi di memori sehingga pemanggil dapat menulis materialized sekali
+    setelah front matter dan marker section juga diproses. Dokumen tanpa blok
+    PlantUML dikembalikan apa adanya tanpa mencari PlantUML.
+
+    ``settings`` boleh dilengkapi override kata kunci seperti ``plantuml``,
+    ``options``, ``cache_dir``, ``timeout``, ``path``, ``filename``, atau
+    ``source_date_epoch``. ``PlantUmlError`` dengan kode ``PLANTUML-MISSING``
+    dilempar bila blok perlu dirender tetapi PlantUML tidak ditemukan dan cache
+    tidak menyediakan PNG yang cocok.
+    """
+
+    resolved = resolve_settings(settings, dict(overrides))
+    return _render_plantuml_text(markdown, workspace, resolved)
 
 
 def render_plantuml(
@@ -278,13 +322,7 @@ def render_plantuml(
     """
 
     resolved = resolve_settings(settings, dict(overrides))
-    base_path = Path(workspace)
-    if base_path.exists() and not base_path.is_dir():
-        raise PlantUmlError(f"workspace bukan direktori: {base_path}", code="PLANTUML-OUTPUT")
-    options = RenderOptions() if resolved.options is None else resolved.options
-    blocks = extract_blocks(markdown, path=resolved.path)
-    plans = _plan_blocks(blocks, base_path, options)
-    _render_plans(plans, resolved)
-    output = base_path / resolved.filename
-    _write_markdown(output, _rewrite_markdown(markdown, plans))
+    text = _render_plantuml_text(markdown, workspace, resolved)
+    output = Path(workspace) / resolved.filename
+    write_markdown(output, text)
     return output

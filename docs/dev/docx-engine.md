@@ -28,8 +28,9 @@ section, numbering, verifikasi, dan penyimpanan.
 document.md
   -> read_document + validate_front_matter
   -> validate_markdown (caption, alt text, urutan heading body)
-  -> render PlantUML ke workspace (Markdown materialized + PNG)
+  -> render PlantUML ke workspace (PNG) dan hitung teks materialized
   -> buang front matter dan materialisasi <!-- section-break -->
+  -> tulis Markdown materialized sekali
   -> tulis metadata Pandoc terkurasi
   -> stage citation.csl dan references.bib ke workspace
   -> pandoc --to=docx --top-level-division=chapter

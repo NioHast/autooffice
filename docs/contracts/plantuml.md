@@ -281,14 +281,16 @@ PNG dan sidecar ditulis melalui berkas sementara, `flush`, `fsync`, lalu
 ## Integrasi DOCX
 
 - Render berjalan sebelum Pandoc, setelah validasi Markdown.
-- Pipeline membaca body `document.md`, mengekstrak fence `{.plantuml ...}`,
-  merender PNG ke `<stem>.build/gambar/`, lalu menulis Markdown materialized
-  `<stem>.build/<stem>.materialized.md`.
+- Pipeline menyerahkan sumber lengkap `document.md` ke `render_plantuml_text`,
+  mengekstrak fence `{.plantuml ...}`, dan merender PNG ke
+  `<stem>.build/gambar/`. Front matter dibuang dari hasil teks setelah render
+  agar nomor baris error PlantUML tetap menunjuk sumber asli.
 - Fence diganti dengan `![caption](gambar/plantuml-<hash>.png)`.
 - Caption wajib dan menjadi alt text, bukan nomor manual.
 - Nomor `Gambar bab.n` diberikan filter caption, bukan renderer PlantUML.
-- Markdown materialized selalu ditulis, termasuk untuk dokumen tanpa blok,
-  sehingga pipeline selalu menyerahkan satu sumber body ke Pandoc.
+- Pipeline menghitung front matter, PlantUML, dan marker section di memori lalu
+  menulis `<stem>.build/<stem>.materialized.md` satu kali, termasuk untuk
+  dokumen tanpa blok, sehingga Pandoc selalu menerima satu sumber body.
 - Diagram identik dalam satu build hanya dirender sekali.
 - `check` tidak merender PlantUML dan tidak memvalidasi isi fence. Validasi
   caption dan isi terjadi saat build.

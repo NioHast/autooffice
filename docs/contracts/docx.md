@@ -75,8 +75,8 @@ Urutan tetap:
 read_document
 -> validate_front_matter
 -> validate_markdown
--> render PlantUML
--> strip front matter + materialize section-break
+-> render PlantUML + strip front matter + materialize section-break
+-> tulis Markdown materialized sekali
 -> tulis metadata Pandoc terkurasi
 -> pandoc + autooffice-pandoc-filter
 -> apply_heading_numbering
