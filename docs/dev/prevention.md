@@ -21,25 +21,28 @@ kegagalan harus terlihat. Tiga konsekuensi praktisnya:
 
 ### Path absolut di custom properties
 
-`resolve_citation_assets` meresolusi path aset; `stage_citation_assets`
-menyalin aset lokal ke workspace dengan nama tetap `citation.csl` dan
-`references.bib`. `_pandoc_command` mengirim nama itu atau URL apa adanya, dan
-`_citation_option` menolak path absolut. Pandoc menulis nama berkas ke
-`docProps/custom.xml`, bukan lokasi checkout.
+`resolve_citation_assets` meresolusi path aset; mekanisme staging dan nama tetap
+dijelaskan di [aset sitasi](docx-engine.md#aset-sitasi). `_pandoc_command`
+mengirim nama itu atau URL apa adanya, dan `_citation_option` menolak path
+absolut. Pandoc menulis nama berkas ke `docProps/custom.xml`, bukan lokasi
+checkout.
 
-Percobaan pertama menambahkan sanitizer di `DocumentPackage.save` untuk menulis
-ulang nilai path. Setiap perbaikan sanitizer mengubah byte output sehingga hash
-DOCX berubah tiga kali; setiap kasus yang ditutup memunculkan byte baru.
-Sanitizer itu dihapus, bukan diperbaiki.
+Percobaan pertama menambahkan sanitizer yang menulis ulang nilai path di
+`custom.xml`; catatan repo menempatkannya di `stages/pandoc.py` (F16 di arsip
+audit), bukan di `DocumentPackage.save`. Sanitizer itu membuat byte bergantung
+pada path sehingga hash tidak stabil antar-lokasi checkout; pendekatan itu
+dihapus.
 
 Penggantinya: staging aset, nama tetap, dan `verify_package` yang menolak path
 absolut di `docProps/custom.xml` serta `docProps/core.xml` dengan
 `PACKAGE-ABSOLUTE-PATH`. `DocumentPackage.save` memanggil `verify_or_raise`
 sebelum menulis; pelanggaran menggagalkan build, bukan memperbaiki nilai.
 
-Status di `main`: sudah diperbaiki. `test_pipeline_determinism` membuktikan dua
-root checkout menghasilkan byte dan `custom.xml` yang sama;
-`test_package_absolute_paths` membuktikan path absolut ditolak.
+Status di `main`: sudah diperbaiki. `test_save_preserves_relative_custom_part_byte_identically`
+(unit) membuktikan part custom relatif dipertahankan byte-identik;
+`test_verify_rejects_absolute_custom_property` menolak path absolut.
+`test_build_is_identical_from_two_different_roots` (integration, bisa skip)
+menguji hash dan `custom.xml` dari dua root checkout.
 
 ### Istilah yang menandai terlalu banyak tempat
 
@@ -67,19 +70,22 @@ batasnya.
 3. `test_filter_terms.py::test_table_caption_and_cell_are_untouched` sudah
    diperbaiki: caption dan sel tabel sama-sama tidak tersentuh.
 
-Sisa yang masih mengunci perilaku keliru: `test_manifest.py::test_manifest_path_falls_back_to_absolute`
-meng-assert path absolut di `build.json` saat `os.path.relpath` gagal; test
-helper di atas juga belum menguji output dokumen. Dua sisa itu masih ada di `main`.
+Sisa di `main`: `test_helpers_return_defaults_for_missing_values` masih lemah
+karena menguji default helper, bukan output dokumen.
+`test_manifest_path_falls_back_to_absolute` masih mengunci fallback path absolut;
+test itu memanggil `build_manifest` (objek), bukan menulis atau membaca
+`build.json`.
 
 ## Register pola
 
 | Pola | Contoh di repo | Status | Pencegahan |
 | --- | --- | --- | --- |
-| Sanitasi setelah serialisasi | `package/docx.py` (`DocumentPackage.save`) dan `package/verify.py`; `docProps/custom.xml` | Sudah diperbaiki di `main`: staging + verifier; sanitizer dihapus | Nama berkas tetap di workspace, `_citation_option` menolak path absolut, dan `verify_package` menggagalkan build. |
-| Tulis berkas lalu tulis ulang untuk membuang front matter atau marker section | `engine/pipeline.py` (`_materialize_markdown`), `engine/metadata.py` (`strip_front_matter_file`), `engine/section_break.py` (`materialize_section_break_file`) | Belum | Belum diputuskan. Dampak: satu berkas materialized ditulis lalu dibaca dan ditulis ulang dua kali; kegagalan di tengah meninggalkan berkas setengah jadi dan biaya I/O bertambah. |
-| Keputusan dihitung ulang dari hasil, bukan dari sumber | `engine/pipeline.py` (`_citeproc_requested`) vs `engine/assets.py` (`resolve_citation_assets`) | Belum | Belum diputuskan. Dampak: `--citeproc` dan aset dapat tidak sinkron; bibliografi hilang atau aset dikirim tanpa citeproc, sementara build tetap sukses. |
+| Sanitasi setelah serialisasi | `package/verify.py` dan `engine/assets.py`; `docProps/custom.xml` | Sudah diperbaiki di `main`: staging + verifier; sanitizer dihapus | Nama berkas tetap di workspace, `_citation_option` menolak path absolut, dan `verify_package` menggagalkan build. |
+| Tulis berkas lalu tulis ulang untuk membuang front matter atau marker section | `engine/pipeline.py` (`_materialize_markdown`), `engine/metadata.py` (`strip_front_matter_file`), `engine/section_break.py` (`materialize_section_break_file`) | Belum | Belum diputuskan. Dampak: satu berkas materialized ditulis lalu dibaca dan ditulis ulang hingga dua kali, satu kali per transformasi yang aktif; kegagalan di tengah meninggalkan berkas setengah jadi dan biaya I/O bertambah. |
+| Satu keputusan, dua sumber bukti | `engine/pipeline.py` (`_citeproc_requested`) vs `engine/assets.py` (`resolve_citation_assets`) | Belum | Belum diputuskan. Dampak: `_citeproc_requested` hanya memeriksa direktori sumber, sedangkan `resolve_citation_assets` mencari di direktori sumber dan format; aset bisa di-stage dan `--csl`/`--bibliography` dikirim tanpa `--citeproc`. |
 | Kebijakan path dihitung ulang di dua tempat (`intermediate`) | `engine/pipeline.py` (`build_document`) dan `cli/docx_build.py` (`_intermediate_path`) | Belum | Belum diputuskan. Dampak: CLI dan pipeline menghitung path yang sama secara terpisah; perubahan di satu sisi membuat intermediate tertinggal atau salah dihapus. |
-| Test yang mengunci perilaku keliru | `tests/docx/test_filter_meta.py`, `tests/docx/test_manifest.py`; `tests/docx/test_pipeline_metadata.py` dan `tests/docx/test_filter_terms.py` sudah diperbaiki | Sebagian sudah diperbaiki di `main` | Dampak: default helper dan fallback path absolut di `build.json` tetap tidak terhubung ke output nyata; test bisa hijau saat perilaku dokumen berubah. |
+| Test lemah | `tests/docx/test_filter_meta.py::test_helpers_return_defaults_for_missing_values` | Belum | Dampak: test menguji default helper (`meta.as_text(None) == ""`), bukan output dokumen; perubahan perilaku dokumen tidak membuatnya gagal. |
+| Test yang mengunci perilaku keliru | `tests/docx/test_manifest.py::test_manifest_path_falls_back_to_absolute` | Belum | Dampak: test memanggil `build_manifest` (objek) dan meng-assert path absolut; ia tidak menulis atau membaca `build.json`, sehingga fallback absolut tetap dianggap benar. |
 | Alat verifikasi buta terhadap bagian yang rusak | `tools/parity/compare_docx.py` hanya membaca `word/document.xml` dan footer, bukan `docProps` | Belum | Belum diputuskan. Dampak: DOCX dengan body identik tetapi `docProps` rusak dinyatakan parity; kelas bug `custom.xml` tidak tertangkap. |
 
 ## Cara memakai daftar ini saat review
@@ -110,10 +116,8 @@ berada di sumber yang benar:
 - **Atomic write lewat `mkstemp` + `os.replace`.** `DocumentPackage.save`,
   `write_manifest`, dan cache PlantUML memakai berkas sementara di direktori
   tujuan; temp adalah mekanisme, bukan kotoran.
-- **Rollback manifest.** Menulis DOCX dan manifest sebagai satu pasangan lalu
-  memulihkan manifest lama bila commit DOCX gagal adalah normalisasi untuk
-  crash safety. Di `main`, `write_manifest` atomik dan `_commit_outputs`
-  memulihkan manifest lama bila `os.replace` DOCX gagal.
+- **Rollback manifest.** Pemulihan saat commit DOCX gagal adalah mekanisme yang
+  sah; urutan dan batasnya dijelaskan di [urutan commit output](docx-engine.md#urutan-commit-output).
 
 Batasnya jelas: normalisasi input, waktu, dan mekanisme tulis boleh; menulis
 ulang isi output agar lolos verifikasi tidak boleh. Kalau verifikasi tidak bisa
