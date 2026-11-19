@@ -382,7 +382,10 @@ def test_pipeline_calls_stages_in_fixed_order(
         "save",
     ]
     assert package.roles == ("body",)
-    assert package.saved == tmp_path / "Tugas.docx"
+    assert package.saved is not None
+    assert package.saved.parent == tmp_path
+    assert package.saved.name.startswith(".Tugas.docx.")
+    assert package.saved.name.endswith(".tmp")
     assert result.intermediate.name == "Tugas.pandoc.docx"
     assert result.command[0] == "pandoc"
     assert result.command[result.command.index("--filter") + 1] == "autooffice-pandoc-filter"
