@@ -155,8 +155,8 @@ def _chapter_ordinal() -> bool:
     return _caption_texts(captions.apply(document, {})) == ["Tabel 1.1 Pertama", "Tabel 2.1 Kedua"]
 
 
-def _written_once() -> bool:
-    """Satu caption hanya mendapat satu prefix label dan nomor."""
+def _gets_single_prefix() -> bool:
+    """Caption baru mendapat satu prefix label dan nomor."""
     document = _document(
         [_header(1, "Bab"), _table(_caption("Data"))],
         _default_config_map(),
@@ -235,6 +235,16 @@ def _source_prefix_rejected() -> object:
         _default_config_map(),
     )
     return captions.apply(document, {})
+
+
+def _second_apply_rejected() -> object:
+    """Penerapan kedua harus ditolak, bukan menulis prefix untuk kedua kalinya."""
+    document = _document(
+        [_header(1, "Bab"), _table(_caption("Data"))],
+        _default_config_map(),
+    )
+    written = captions.apply(document, {})
+    return captions.apply(written, {})
 
 
 def _disabled_unchanged() -> bool:
@@ -355,7 +365,7 @@ CONTRACT = Contract(
         Case("captions_default_to_enabled", _captions_default_to_enabled, True),
         Case("missing_separator_uses_space", _missing_separator_uses_space, True),
         Case("caption_number_uses_chapter_ordinal", _chapter_ordinal, True),
-        Case("caption_written_once_on_repeat", _written_once, True),
+        Case("caption_gets_single_prefix", _gets_single_prefix, True),
         Case("caption_number_unique_per_kind", _unique_per_kind, True),
         Case("code_block_caption_is_untouched", _code_untouched, True),
         Case("captions_disabled_leaves_document_unchanged", _disabled_unchanged, True),
@@ -383,6 +393,12 @@ CONTRACT = Contract(
         Case(
             "caption_source_prefix_is_rejected",
             _source_prefix_rejected,
+            FilterError,
+            "CAPTION-TEXT-PREFIX",
+        ),
+        Case(
+            "caption_second_apply_is_rejected",
+            _second_apply_rejected,
             FilterError,
             "CAPTION-TEXT-PREFIX",
         ),

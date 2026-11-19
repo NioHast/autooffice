@@ -45,7 +45,9 @@ kepemilikan berkas ada di [indeks lane](../dev/lanes/README.md).
    `tools/reference/build.py` dari `tools/reference/base.docx` yang di-vendor.
    Perubahan visual dilakukan dengan mengubah `build.py`, menjalankan build,
    lalu meng-commit `build.py` dan `reference.docx`. Edit langsung di Word
-   tidak lagi menjadi sumber dan menggagalkan gate `reference-check`.
+   tidak lagi menjadi sumber dan menggagalkan langkah gate `contracts`, yang
+   memuat kasus drift `reference.docx` di
+   `src/autooffice/docx/contracts/reference.py`.
 3. **ADR 0023 dicabut.** Caption di `document.md` wajib judul saja. Prefix
    asing, termasuk `Tabel 1.1`, `Table 1.1`, `Gambar 1.1`, dan
    `Figure 1.1`, menjadi error. Parser prefix, penulisan ulang nomor, dan
