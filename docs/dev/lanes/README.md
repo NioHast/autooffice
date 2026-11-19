@@ -1,6 +1,19 @@
 # Indeks Kontrak Kerja
 Tidak ada lane aktif; lane baru memakai [`_template.md`](_template.md) dan kontrak selesai diarsipkan di [archive/lanes/](../archive/lanes/).
 
+## Cara menambah lane
+
+Tambahkan satu baris ke tabel indeks. Lane `aktif` wajib mencantumkan nama
+berkas kontrak di kolom kedua; lane `selesai` wajib mencantumkan SHA commit
+merge. Contoh:
+
+```markdown
+| Lane | Commit | Status |
+| --- | --- | --- |
+| 3.1 contoh | `3.1-contoh.md` | aktif |
+| 3.0 contoh selesai | main @ `abc1234` | selesai |
+```
+
 | Lane | Commit | Status |
 | --- | --- | --- |
 | 1.1 filter skeleton | main @ `e52a8f4` | selesai |

@@ -1,7 +1,7 @@
 # Register ID Kontrak Kerja
 
 Register ini memetakan ID yang dipakai kontrak kerja di
-[`lanes/`](lanes/README.md). ID tidak menyatakan status implementasi; status
+[`lanes/`](../lanes/README.md). ID tidak menyatakan status implementasi; status
 aktual ada di setiap kontrak dan indeks lane.
 
 Register audit lengkap 351 baris (temuan terbuka, riwayat penutupan, dan

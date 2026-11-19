@@ -317,8 +317,10 @@ def _contract_repo(
     write_contract: bool = True,
     extra_paths: tuple[str, ...] = (),
     index_reference: str | None = None,
+    register_path: str | None = "docs/dev/audit-register.md",
 ) -> Path:
-    _write(root, "docs/dev/audit-register.md", REGISTER_CONTRACT)
+    if register_path is not None:
+        _write(root, register_path, REGISTER_CONTRACT)
     reference = index_reference if index_reference is not None else "`e05.md`"
     _write(
         root,
@@ -347,6 +349,37 @@ def test_contracts_clean_tree_exits_zero(
     assert result.case_count == 6
     assert code == 0
     assert "Pelanggaran: 0" in capsys.readouterr().out
+
+
+def test_contracts_accept_active_lane_with_archived_register(tmp_path: Path) -> None:
+    repo = _contract_repo(
+        tmp_path,
+        _contract_text(),
+        register_path="docs/dev/archive/audit-register.md",
+    )
+
+    result = check_lane_contracts.check(repo)
+
+    assert result.problems == ()
+    assert result.file_count == 1
+
+
+def test_contracts_reject_missing_register_and_report_searched_paths(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo = _contract_repo(tmp_path, _contract_text(), register_path=None)
+
+    result = check_lane_contracts.check(repo)
+    code = check_lane_contracts.main([str(repo)])
+    output = capsys.readouterr().out
+
+    assert code == 1
+    assert len(result.problems) == 1
+    assert "register audit tidak ditemukan" in result.problems[0].message
+    assert "docs/dev/audit-register.md" in result.problems[0].message
+    assert "docs/dev/archive/audit-register.md" in result.problems[0].message
+    assert "register audit tidak ditemukan" in output
 
 
 def test_contracts_reject_missing_heading(tmp_path: Path) -> None:

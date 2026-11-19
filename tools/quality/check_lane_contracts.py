@@ -22,6 +22,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS_DIR = Path("docs/dev/lanes")
 REGISTER_FILE = Path("docs/dev/audit-register.md")
+ARCHIVED_REGISTER_FILE = Path("docs/dev/archive/audit-register.md")
+REGISTER_CANDIDATES = (REGISTER_FILE, ARCHIVED_REGISTER_FILE)
 INDEX_NAME = "README.md"
 TEMPLATE_NAME = "_template.md"
 MIN_CASES = 6
@@ -167,6 +169,23 @@ def _split_sections(text: str) -> list[Section]:
         stop = headings[position + 1][1] if position + 1 < len(headings) else len(rows)
         sections.append(Section(title, index + 1, tuple(rows[index + 1 : stop])))
     return sections
+
+
+def _register_path(root: Path) -> Path | None:
+    """Pilih register aktif bila ada, lalu register arsip, atau ``None``."""
+
+    for relative in REGISTER_CANDIDATES:
+        candidate = root / relative
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _register_missing_message() -> str:
+    """Pesan error yang menyebut setiap path register yang dicari."""
+
+    searched = ", ".join(path.as_posix() for path in REGISTER_CANDIDATES)
+    return f"register audit tidak ditemukan; dicari: {searched}"
 
 
 def _register_ids(text: str) -> set[str]:
@@ -510,10 +529,16 @@ def check(root: Path = REPO_ROOT) -> Result:
     entries, problems = _read_index(index_path, root)
     register: set[str] = set()
     if any(entry.status != "selesai" for entry in entries):
-        register_path = root / REGISTER_FILE
-        if not register_path.is_file():
+        register_path = _register_path(root)
+        if register_path is None:
             return Result(
-                problems=(Problem(REGISTER_FILE.as_posix(), 0, "register audit tidak ditemukan"),)
+                problems=(
+                    Problem(
+                        REGISTER_FILE.as_posix(),
+                        0,
+                        _register_missing_message(),
+                    ),
+                )
             )
         register = _register_ids(register_path.read_text(encoding="utf-8"))
     file_count = 0

@@ -184,7 +184,9 @@ Periksa juga:
 - berkas harus UTF-8;
 - front matter dimulai `---` di baris pertama dan ditutup `---`;
 - gunakan spasi, bukan tab;
-- jangan memakai anchor, alias, atau merge key;
+- hindari anchor, alias, dan merge key agar front matter mudah dipindah
+  antar-tool; engine menerimanya, sedangkan tag kustom ditolak dengan
+  `CONFIG-YAML`;
 - jangan menulis kunci duplikat.
 
 ## Word atau PDF
