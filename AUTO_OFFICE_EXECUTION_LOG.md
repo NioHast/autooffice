@@ -1093,3 +1093,26 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - `uv run pytest tests/formats -q`: 37 passed, 1 skipped.
 - File yang berubah:
   - 11 berkas di `tools/parity/corpus/snapshots/`, `AUTO_OFFICE_EXECUTION_LOG.md`.
+
+## 2026-11-19 - Baseline keluaran ditetapkan
+
+- Fase/lane: `docs/baseline`, branch `docs/baseline`; basis `main` `ff40043`.
+- Masalah:
+  - SHA-256 dan jumlah halaman tiga contoh hanya ada di percakapan dan entri
+    log tersebar; tidak ada halaman rujukan yang mencatat baseline secara utuh.
+  - Tanpa halaman rujukan, perubahan hash atau halaman tidak bisa dibedakan
+    dari regresi saat engine, filter, `reference.docx`, atau contoh berubah.
+- Resolusi:
+  - Menambahkan `docs/dev/baseline.md` berisi tabel baseline, kondisi
+    pengukuran, cara verifikasi, aturan perubahan, dan batas cakupan.
+  - Menautkan halaman itu dari `docs/dev/README.md` di dekat `prevention.md`.
+- Catatan/verifikasi:
+  - Baseline commit `ff40043`:
+    - thesis-single `4d88e5027c1190c48e17530f8faed6d0a18485d4a6ee0965a332d31864347bfb`, 21 halaman.
+    - proposal-single `5bec063792831118eb3800b69e8f4bff9ab6febb5105428659dcbcda0e126ead`, 9 halaman.
+    - assignment-single `fb39ae0934fc289854e526a995db88d47dc5aa5457e1939bcb334d65d3eff1e1`, 8 halaman.
+  - `uv run python tools/quality/check_docs.py`: Broken 0.
+  - `uv run python tools/quality/gate.py`: exit 0.
+  - `git status --porcelain` bersih setelah commit.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/dev/README.md`, `docs/dev/baseline.md`.
