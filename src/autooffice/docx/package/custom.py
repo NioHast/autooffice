@@ -66,7 +66,10 @@ def _is_absolute_path(value: str) -> bool:
 
 def _path_basename(value: str) -> str:
     """Kembalikan nama berkas dari path absolut tanpa mengubah isi lain."""
-    return PurePosixPath(_normalized_path(value)).name
+    normalized = _normalized_path(value)
+    if _DRIVE_ABSOLUTE.match(normalized) is not None or PureWindowsPath(normalized).is_absolute():
+        return PureWindowsPath(normalized).name
+    return PurePosixPath(normalized).name
 
 
 def _sanitize_value(value: str) -> str | None:

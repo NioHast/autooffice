@@ -64,7 +64,8 @@ atomik penuh. Urutan commit-nya sama:
 
 Urutan ini menjamin:
 
-1. Tidak ada DOCX final tanpa manifest yang cocok.
+1. Tidak ada DOCX final tanpa manifest yang cocok, kecuali proses berhenti di
+   antara dua `os.replace`.
 2. Kegagalan manifest tidak memunculkan DOCX final baru.
 3. Kegagalan commit DOCX tidak meninggalkan manifest baru tanpa DOCX baru.
 4. Build sukses meninggalkan DOCX dan manifest final dengan hash yang cocok.

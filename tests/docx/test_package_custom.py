@@ -72,9 +72,17 @@ class _PackageAdapter:
         self._package.save(path)
 
 
+def _package_with_custom_root(root: etree._Element) -> DocumentPackage:
+    """Buat package reference dengan part custom properties dari root XML."""
+    package = DocumentPackage.load(resolve_reference())
+    package.set_xml(CUSTOM_PROPERTIES_PART, root)
+    package.ensure_content_type(CUSTOM_PROPERTIES_PART, CUSTOM_PROPERTIES_CONTENT_TYPE)
+    package.add_relationship("", CUSTOM_PROPERTIES_RELATIONSHIP, CUSTOM_PROPERTIES_PART)
+    return package
+
+
 def _package_with_custom(values: Mapping[str, str]) -> DocumentPackage:
     """Buat package reference dengan part custom properties terkontrol."""
-    package = DocumentPackage.load(resolve_reference())
     root = etree.Element(f"{{{CP_NS}}}Properties", nsmap={None: CP_NS, "vt": VT_NS})
     for position, (name, value) in enumerate(values.items(), start=2):
         property_element = etree.SubElement(
@@ -85,10 +93,7 @@ def _package_with_custom(values: Mapping[str, str]) -> DocumentPackage:
             name=name,
         )
         etree.SubElement(property_element, LPWSTR).text = value
-    package.set_xml(CUSTOM_PROPERTIES_PART, root)
-    package.ensure_content_type(CUSTOM_PROPERTIES_PART, CUSTOM_PROPERTIES_CONTENT_TYPE)
-    package.add_relationship("", CUSTOM_PROPERTIES_RELATIONSHIP, CUSTOM_PROPERTIES_PART)
-    return package
+    return _package_with_custom_root(root)
 
 
 def _custom_values(package: DocumentPackage) -> dict[str, str]:
@@ -146,16 +151,37 @@ def test_save_sanitizes_absolute_custom_property_paths(tmp_path: Path) -> None:
     ]
     assert {item.get("fmtid") for item in properties} == {FMTID}
     custom = saved.part_bytes(CUSTOM_PROPERTIES_PART).decode("utf-8")
-    assert "C:\\data" not in custom
-    assert "D:/pustaka" not in custom
-    assert "\\data\\lampiran.txt" not in custom
-    assert "/opt/data" not in custom
+    assert ":\\" not in custom
+    assert "D:/" not in custom
+    assert "/opt/" not in custom
+
+
+@pytest.mark.parametrize("value", ["C:\\", "C:/"])
+def test_drive_root_properties_are_removed(tmp_path: Path, value: str) -> None:
+    package = _package_with_custom({"csl": value, "keep": "Undip MSI"})
+    destination = tmp_path / "Tugas.docx"
+
+    package.save(destination)
+
+    values = _custom_values(DocumentPackage.load(destination))
+    assert "csl" not in values
+    assert values["keep"] == "Undip MSI"
 
 
 def test_sanitize_skips_none_text_without_touching_part(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    package = _package_with_custom({"empty": ""})
+    root = etree.fromstring(
+        (
+            f'<Properties xmlns="{CP_NS}" xmlns:vt="{VT_NS}">'
+            f'<property fmtid="{FMTID}" pid="2" name="empty"><vt:lpwstr/></property>'
+            "</Properties>"
+        ).encode()
+    )
+    package = _package_with_custom_root(root)
+    child = package.xml(CUSTOM_PROPERTIES_PART).find(f".//{LPWSTR}")
+    assert child is not None
+    assert child.text is None
     touches: list[str] = []
     before = package.part_bytes(CUSTOM_PROPERTIES_PART)
     monkeypatch.setattr(package, "touch", lambda name: touches.append(name))

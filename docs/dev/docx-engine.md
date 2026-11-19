@@ -37,6 +37,10 @@ verifikasi dan serialisasi. Aturannya:
 - properti yang tidak menyisakan basename dihapus;
 - nama, urutan, `pid`, `fmtid`, tipe nilai, dan properti non-path tidak diubah.
 
+Pengecualian yang sengaja tidak diubah: UNC/protocol-relative
+(`//host/share`), URI (`file:///...`), dan path drive-relative (`C:foo`).
+Nilai di dalam `vt:vector` juga tidak disentuh.
+
 Dengan begitu dua checkout di path berbeda menghasilkan DOCX identik untuk
 input yang sama. Nilai properti itu hanya metadata; pipeline tidak membacanya
 kembali untuk menemukan aset.
