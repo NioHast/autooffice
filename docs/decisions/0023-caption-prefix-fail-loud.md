@@ -4,7 +4,7 @@
 > `document.md` wajib judul saja; prefix asing menjadi error, dan parser
 > prefix dihapus.
 
-- Status: superseded oleh ADR 0024
+- Status: superseded by ADR 0024
 - Tanggal: 2026-11-17
 - Pemilik: DOCX owner
 - Rujukan: [kontrak DOCX](../contracts/docx.md),

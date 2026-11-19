@@ -1,6 +1,10 @@
 # ADR 0020: Pengaturan per Dokumen di Front Matter
 
-- Status: diterima
+> **Status: superseded — digantikan oleh [ADR 0024](0024-clean-room-docx-engine.md)
+> untuk kunci dokumen.** Contoh kunci dan subcommand di dokumen ini adalah
+> catatan historis dan tidak berlaku pada schema saat ini.
+
+- Status: superseded — digantikan oleh ADR 0024 untuk kunci dokumen
 - Tanggal: 2026-11-16
 - Pemilik: DOCX owner
 - Rujukan: [ADR 0015](0015-native-heading-numbering.md),
@@ -11,6 +15,8 @@
 
 ## Daftar isi
 
+- [Keadaan sekarang](#keadaan-sekarang)
+- [Catatan historis](#catatan-historis)
 - [Konteks](#konteks)
 - [Keputusan](#keputusan)
 - [Nilai dan perilaku](#nilai-dan-perilaku)
@@ -19,7 +25,33 @@
 - [Bukti](#bukti)
 - [Status](#status)
 
-## Konteks
+## Keadaan sekarang
+
+Schema `src/autooffice/docx/config/schema.py` saat ini menerima kunci berikut:
+
+- `heading_numbering`: `bab_roman` (default) atau `arabic_dotted`;
+- `captions`: boolean atau map dengan kunci `enabled`, `separator`, `table`,
+  dan `figure`; `table` dan `figure` masing-masing berisi map `label`;
+- `titles`: map dengan kunci `toc`, `tables`, `figures`, `equations`,
+  `appendices`, dan `bibliography`;
+- `toc`: boolean;
+- `glossary`: nama berkas glosarium;
+- `bibliography` dan `csl`: metadata sitasi;
+- `format`: nama reference (default `undip-msi`);
+- `report_name`: nama laporan untuk output CLI;
+- `structure`: metadata kompatibilitas yang tidak dibaca engine.
+
+Kunci level atas `pagination` dan `tables` tidak dikenal; `tables` hanya ada
+sebagai subkey `titles`. Subcommand `scaffold` tidak ada di CLI, sehingga
+kunci perilaku ditulis manual di front matter.
+
+## Catatan historis
+
+Isi mulai bagian [Konteks](#konteks) sampai [Status](#status) adalah keputusan
+asli ADR 0020 dan dipertahankan sebagai catatan sejarah. Contoh kunci dan
+subcommand di dalamnya tidak berlaku; lihat [Keadaan sekarang](#keadaan-sekarang).
+
+### Konteks
 
 Setelah rencana penyederhanaan selesai, pipeline DOCX hanya memiliki dua
 sumber:
@@ -40,7 +72,7 @@ sebagai teks, dan mengubahnya membutuhkan parser serta penulis DOCX khusus.
 Front matter sudah dibaca pipeline, sudah menjadi bagian dari dokumen, dan
 perubahannya terlihat di diff Git.
 
-## Keputusan
+### Keputusan
 
 Empat key eksplisit di front matter `document.md` mengatur perilaku dokumen:
 
@@ -67,7 +99,7 @@ captions: on              # on | off
    halaman, dan part header/footer.** Dokumen memilih **apakah** part footer
    dipakai, bukan membuat part footer baru.
 
-## Nilai dan perilaku
+### Nilai dan perilaku
 
 | Key | Nilai | Perilaku |
 | --- | --- | --- |
@@ -91,7 +123,7 @@ hal berasal dari mekanisme yang berbeda: heading memakai definisi numbering pada
 Markdown. Karena itu `heading_numbering: none` tidak boleh mematikan list
 `1.`, `a.`, atau `i.` di body dokumen.
 
-## Alternatif yang ditolak
+### Alternatif yang ditolak
 
 | Alternatif | Alasan ditolak |
 | --- | --- |
@@ -100,7 +132,7 @@ Markdown. Karena itu `heading_numbering: none` tidak boleh mematikan list
 | Setting global di satu file `.yaml` | Menambah file konfigurasi yang justru sedang dihapus oleh rencana penyederhanaan. |
 | Semua key wajib (tanpa default) | Dokumen lama dan contoh yang belum memiliki key akan gagal build. |
 
-## Konsekuensi
+### Konsekuensi
 
 - **Empat baris per dokumen.** `autooffice scaffold` mengisi keempat key secara
   otomatis pada dokumen baru; dokumen lama tetap build dengan default tesis.
@@ -117,7 +149,7 @@ Markdown. Karena itu `heading_numbering: none` tidak boleh mematikan list
   hanya mengatur perilaku; perubahan visual berarti mengedit `reference.docx`
   sesuai [ADR 0019](0019-reference-docx-as-single-visual-source.md).
 
-## Bukti
+### Bukti
 
 - **List numbering berasal dari Markdown.** Uji dengan daftar Markdown berpenanda
   `a.` menghasilkan `w:numFmt w:val="numLowerLetter"` di `word/numbering.xml`.
@@ -127,10 +159,10 @@ Markdown. Karena itu `heading_numbering: none` tidak boleh mematikan list
   nomor halaman, tabel `TableGrid` 0,5 pt, tanpa caption, dan tanpa heading
   numbering.
 
-## Status
+### Status
 
-Diterima. Menambah key setting baru, menghidupkan key `profile`, memindahkan
-setting ke dalam `reference.docx`, atau membuat reference generatif kembali
-memerlukan ADR baru yang menandai ADR ini sebagai `superseded`.
+Superseded oleh [ADR 0024](0024-clean-room-docx-engine.md). Menambah key
+setting baru, menghidupkan key `profile`, memindahkan setting ke dalam
+`reference.docx`, atau membuat reference generatif kembali memerlukan ADR baru.
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

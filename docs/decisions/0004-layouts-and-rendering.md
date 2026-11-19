@@ -2,6 +2,8 @@
 
 > **Superseded sebagian oleh [ADR 0013](0013-remove-pdf-arial.md).** Font
 > Plus Jakarta Sans diganti Arial tanpa embedding, dan target PDF dihapus.
+>
+> **Catatan:** Mermaid/`mmdc` digantikan [ADR 0014](0014-plantuml.md).
 
 - Status: diterima; sebagian superseded oleh ADR 0013
 - Tanggal: 2026-11-14

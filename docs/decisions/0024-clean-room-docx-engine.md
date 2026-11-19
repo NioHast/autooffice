@@ -53,8 +53,14 @@ kepemilikan berkas ada di [indeks lane](../dev/lanes/README.md).
    `Figure 1.1`, menjadi error. Parser prefix, penulisan ulang nomor, dan
    matriks sebelas kasusnya dihapus.
 4. **ADR 0020 diperluas.** Semua setelan dokumen berada di front matter
-   `document.md`, termasuk keempat key ADR 0020 dan `glossary: terms.txt`.
-   `format.yaml` dan `structure.yaml` tidak dibawa ke engine baru.
+   `document.md`. Schema `src/autooffice/docx/config/schema.py` menerima
+   `captions` (boolean atau map `enabled`, `separator`, `table`, `figure`),
+   `titles` (map `toc`, `tables`, `figures`, `equations`, `appendices`, dan
+   `bibliography`), `toc` (boolean), `heading_numbering` (`bab_roman` atau
+   `arabic_dotted`), `glossary`, serta metadata `bibliography`, `csl`,
+   `format`, `report_name`, dan `structure`. ADR 0020 adalah catatan historis;
+   daftar "empat key" di dalamnya tidak lagi berlaku. `format.yaml` dan
+   `structure.yaml` tidak dibawa ke engine baru.
 5. **Roadmap penyederhanaan historis tidak mengikat.** Urutan fase dan batas
    "hanya terms" di dalamnya tidak menjadi acuan; arah kerja ditentukan
    kontrak dan ADR ini.
