@@ -17,6 +17,18 @@ PACKAGE_RELS_TYPE = "application/vnd.openxmlformats-package.relationships+xml"
 DOCX_MAIN_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
 DOCX_FOOTER_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"
 
+CUSTOM_PROPERTIES_PART = "docProps/custom.xml"
+CORE_PROPERTIES_PART = "docProps/core.xml"
+APP_PROPERTIES_PART = "docProps/app.xml"
+CUSTOM_PROPERTIES_NS = "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties"
+CORE_PROPERTIES_NS = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+APP_PROPERTIES_NS = "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"
+DC_NS = "http://purl.org/dc/elements/1.1/"
+DCTERMS_NS = "http://purl.org/dc/terms/"
+VT_NS = "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"
+XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
+FMTID = "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}"
+
 CONTENT_TYPES = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -139,6 +151,7 @@ def _write_docx(
     relationships: str = EMPTY_RELATIONSHIPS,
     footer: str | None = None,
     footer_part: str = "word/footer1.xml",
+    extra_parts: dict[str, str] | None = None,
 ) -> Path:
     parts = {
         "[Content_Types].xml": CONTENT_TYPES,
@@ -148,7 +161,86 @@ def _write_docx(
     }
     if footer is not None:
         parts[footer_part] = footer
+    if extra_parts is not None:
+        parts.update(extra_parts)
     return _write_parts(path, parts)
+
+
+def _custom_properties(*properties: tuple[str, str]) -> str:
+    """Part custom.xml dengan properti lpwstr berurutan sesuai argumen."""
+
+    entries = "".join(
+        f'<property fmtid="{FMTID}" pid="{position}" name="{name}">'
+        f"<vt:lpwstr>{value}</vt:lpwstr></property>"
+        for position, (name, value) in enumerate(properties, start=2)
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<Properties xmlns="{CUSTOM_PROPERTIES_NS}" xmlns:vt="{VT_NS}">'
+        f"{entries}</Properties>"
+    )
+
+
+def _core_properties(
+    *,
+    title: str = "Tugas Akhir",
+    creator: str = "Penulis",
+    language: str | None = "en-US",
+    created: str = "2024-01-01T00:00:00Z",
+    modified: str = "2024-01-02T00:00:00Z",
+) -> str:
+    """Part core.xml dengan properti teks yang dibandingkan."""
+
+    language_element = "" if language is None else f"<dc:language>{language}</dc:language>"
+    return (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<cp:coreProperties xmlns:cp="{CORE_PROPERTIES_NS}" xmlns:dc="{DC_NS}"'
+        f' xmlns:dcterms="{DCTERMS_NS}" xmlns:xsi="{XSI_NS}">'
+        f"<dc:title>{title}</dc:title>"
+        f"<dc:creator>{creator}</dc:creator>"
+        f"{language_element}"
+        f'<dcterms:created xsi:type="dcterms:W3CDTF">{created}</dcterms:created>'
+        f'<dcterms:modified xsi:type="dcterms:W3CDTF">{modified}</dcterms:modified>'
+        "</cp:coreProperties>"
+    )
+
+
+def _app_properties(
+    *,
+    application: str = "Pandoc",
+    version: str = "1.0",
+    total_time: str = "0",
+    words: str = "10",
+) -> str:
+    """Part app.xml dengan properti relevan dan statistik turunan."""
+
+    return (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<Properties xmlns="{APP_PROPERTIES_NS}">'
+        f"<Application>{application}</Application>"
+        f"<AppVersion>{version}</AppVersion>"
+        f"<TotalTime>{total_time}</TotalTime>"
+        f"<Words>{words}</Words>"
+        "</Properties>"
+    )
+
+
+def _metadata_parts(
+    *,
+    custom: str | None = None,
+    core: str | None = None,
+    app: str | None = None,
+) -> dict[str, str]:
+    """Kumpulan part metadata yang akan ditambahkan ke fixture DOCX."""
+
+    parts: dict[str, str] = {}
+    if custom is not None:
+        parts[CUSTOM_PROPERTIES_PART] = custom
+    if core is not None:
+        parts[CORE_PROPERTIES_PART] = core
+    if app is not None:
+        parts[APP_PROPERTIES_PART] = app
+    return parts
 
 
 def _read_report(path: Path) -> dict[str, Any]:
@@ -175,6 +267,222 @@ def test_identical_documents_exit_zero(tmp_path: Path) -> None:
     }
 
 
+def test_identical_metadata_values_have_no_differences(tmp_path: Path) -> None:
+    old_parts = _metadata_parts(
+        custom=_custom_properties(
+            ("bibliography", "references.bib"),
+            ("csl", "citation.csl"),
+        ),
+        core=_core_properties(),
+        app=_app_properties(),
+    )
+    new_parts = _metadata_parts(
+        custom=_custom_properties(
+            ("csl", "citation.csl"),
+            ("bibliography", "references.bib"),
+        ),
+        core=_core_properties(),
+        app=_app_properties(),
+    )
+    old = _write_docx(tmp_path / "old.docx", PARAGRAPH, extra_parts=old_parts)
+    new = _write_docx(tmp_path / "new.docx", PARAGRAPH, extra_parts=new_parts)
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 0
+    report = _read_report(report_path)
+    assert report["differences"]["metadata"] == []
+    assert report["summary"]["differences"]["metadata"] == 0
+    assert report["summary"]["total"] == 0
+
+
+def test_empty_custom_property_is_not_a_difference(tmp_path: Path) -> None:
+    old = _write_docx(
+        tmp_path / "old.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(
+            custom=_custom_properties(
+                ("bibliography", ""),
+                ("csl", "citation.csl"),
+            )
+        ),
+    )
+    new = _write_docx(
+        tmp_path / "new.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(custom=_custom_properties(("csl", "citation.csl"))),
+    )
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 0
+    assert _read_report(report_path)["differences"]["metadata"] == []
+
+
+def test_empty_core_property_is_not_a_difference(tmp_path: Path) -> None:
+    old = _write_docx(
+        tmp_path / "old.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(core=_core_properties(language="")),
+    )
+    new = _write_docx(
+        tmp_path / "new.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(core=_core_properties(language=None)),
+    )
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 0
+    assert _read_report(report_path)["differences"]["metadata"] == []
+
+
+def test_metadata_part_without_values_is_not_a_difference(tmp_path: Path) -> None:
+    empty_app = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<Properties xmlns="{APP_PROPERTIES_NS}"><Company/></Properties>'
+    )
+    old = _write_docx(
+        tmp_path / "old.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(app=empty_app),
+    )
+    new = _write_docx(tmp_path / "new.docx", PARAGRAPH)
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 0
+    assert _read_report(report_path)["differences"]["metadata"] == []
+
+
+def test_custom_csl_value_difference_is_detected(tmp_path: Path) -> None:
+    absolute_path = r"C:\Users\nioha\project\citation.csl"
+    old = _write_docx(
+        tmp_path / "old.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(custom=_custom_properties(("csl", "citation.csl"))),
+    )
+    new = _write_docx(
+        tmp_path / "new.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(custom=_custom_properties(("csl", absolute_path))),
+    )
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 1
+    report = _read_report(report_path)
+    assert report["summary"]["differences"] == {
+        "paragraphs": 0,
+        "sections": 0,
+        "tables": 0,
+        "counts": 0,
+        "metadata": 1,
+    }
+    assert report["summary"]["total"] == 1
+    difference = report["differences"]["metadata"][0]
+    assert difference["part"] == CUSTOM_PROPERTIES_PART
+    assert difference["property"] == "csl"
+    assert difference["old"] == "citation.csl"
+    assert difference["new"] == absolute_path
+
+
+def test_core_language_difference_is_detected(tmp_path: Path) -> None:
+    old = _write_docx(
+        tmp_path / "old.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(core=_core_properties(language="en-US")),
+    )
+    new = _write_docx(
+        tmp_path / "new.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(core=_core_properties(language="id-ID")),
+    )
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 1
+    report = _read_report(report_path)
+    difference = report["differences"]["metadata"][0]
+    assert difference["part"] == CORE_PROPERTIES_PART
+    assert difference["property"] == "dc:language"
+    assert difference["old"] == "en-US"
+    assert difference["new"] == "id-ID"
+
+
+def test_app_property_difference_is_detected(tmp_path: Path) -> None:
+    old = _write_docx(
+        tmp_path / "old.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(app=_app_properties(application="Pandoc")),
+    )
+    new = _write_docx(
+        tmp_path / "new.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(app=_app_properties(application="Microsoft Office Word")),
+    )
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 1
+    report = _read_report(report_path)
+    difference = report["differences"]["metadata"][0]
+    assert difference["part"] == APP_PROPERTIES_PART
+    assert difference["property"] == "Application"
+    assert difference["old"] == "Pandoc"
+    assert difference["new"] == "Microsoft Office Word"
+
+
+def test_app_derived_statistics_are_ignored(tmp_path: Path) -> None:
+    old = _write_docx(
+        tmp_path / "old.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(
+            app=_app_properties(total_time="1", words="10"),
+        ),
+    )
+    new = _write_docx(
+        tmp_path / "new.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(
+            app=_app_properties(total_time="7", words="99"),
+        ),
+    )
+
+    assert compare_docx.main([str(old), str(new)]) == 0
+
+
+def test_document_change_is_still_detected(tmp_path: Path) -> None:
+    parts = _metadata_parts(
+        custom=_custom_properties(("csl", "citation.csl")),
+        core=_core_properties(),
+        app=_app_properties(),
+    )
+    old = _write_docx(tmp_path / "old.docx", PARAGRAPH, extra_parts=parts)
+    new = _write_docx(
+        tmp_path / "new.docx", PARAGRAPH.replace("Halo", "Halo dunia"), extra_parts=parts
+    )
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 1
+    report = _read_report(report_path)
+    assert report["summary"]["differences"]["paragraphs"] == 1
+    assert report["summary"]["differences"]["metadata"] == 0
+    difference = report["differences"]["paragraphs"][0]
+    assert difference["field"] == "text"
+    assert difference["old"] == "Halo"
+    assert difference["new"] == "Halo dunia"
+
+
 def test_changed_spacing_is_detected(tmp_path: Path) -> None:
     old = _write_docx(
         tmp_path / "old.docx",
@@ -196,6 +504,7 @@ def test_changed_spacing_is_detected(tmp_path: Path) -> None:
         "sections": 0,
         "tables": 0,
         "counts": 0,
+        "metadata": 0,
     }
     difference = report["differences"]["paragraphs"][0]
     assert difference["field"] == "spacing"
