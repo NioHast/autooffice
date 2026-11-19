@@ -5,8 +5,7 @@ halaman ini disimpan sebagai jejak, bukan acuan aktif.
 Sudah ditutup di `main`: T1–T3, K1–K2, C6–C9, C11, D1, D3, D5, P1–P2.
 Ditutup setelah arsip: C3 (nama kasus dan penolakan penerapan kedua),
 C4 (exit code filter di lane 1.1), C10 (rujukan gate di ADR 0024). Perbaikan
-ada di commit perbaikan C3, C4, C10 pada branch ini; isi laporan di bawah
-tidak diubah.
+ada di commit `d566672`; isi laporan di bawah tidak diubah.
 
 # Laporan Kesuaian Spec Engine DOCX
 
