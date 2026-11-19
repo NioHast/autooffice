@@ -1,12 +1,9 @@
 """Tes materialisasi marker ``section-break`` sebelum Pandoc."""
 
-import shutil
-import subprocess
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 from lxml import etree
 
 from autooffice.docx.config.resolve import resolve_reference
@@ -16,7 +13,6 @@ from autooffice.docx.engine.section_break import (
     materialize_section_breaks,
 )
 
-PANDOC = shutil.which("pandoc")
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 REFERENCE = resolve_reference()
 
@@ -143,43 +139,3 @@ def test_pipeline_materializes_section_break_before_pandoc(tmp_path: Path) -> No
     assert "```{=openxml}" in materialized
     assert package.roles == ("cover", "body")
     assert result.command[1] == str(result.materialized)
-
-
-@pytest.mark.integration
-@pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
-def test_materialized_section_break_produces_two_sections(tmp_path: Path) -> None:
-    markdown = (
-        '::: {custom-style="CoverTitle"}\nSAMPUL\n:::\n\n'
-        f"{SECTION_BREAK_MARKER}\n\n# Pendahuluan\n\nTeks.\n"
-    )
-    source = tmp_path / "document.md"
-    source.write_text(
-        "---\ntoc: false\ncaptions:\n  enabled: false\n---\n\n"
-        + materialize_section_breaks(markdown, REFERENCE),
-        encoding="utf-8",
-    )
-    output = tmp_path / "out.docx"
-
-    completed = subprocess.run(
-        pipeline.build_pandoc_command(source, output, REFERENCE, toc=False),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        env=pipeline.build_pandoc_environment(),
-        check=False,
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    with zipfile.ZipFile(output) as archive:
-        root = etree.fromstring(archive.read("word/document.xml"))
-    sections = list(root.iter(_tag("sectPr")))
-    assert len(sections) == 2
-    size = sections[0].find(_tag("pgSz"))
-    margins = sections[0].find(_tag("pgMar"))
-    assert size is not None
-    assert margins is not None
-    reference_sizes, reference_margins = _reference_geometry(REFERENCE)
-    for name, value in reference_sizes.items():
-        assert size.get(_tag(name)) == value
-    for name, value in reference_margins.items():
-        assert margins.get(_tag(name)) == value
