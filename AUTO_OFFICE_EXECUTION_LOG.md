@@ -1116,3 +1116,50 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - `git status --porcelain` bersih setelah commit.
 - File yang berubah:
   - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/dev/README.md`, `docs/dev/baseline.md`.
+
+## 2026-11-19 - Materialized Markdown ditulis sekali
+
+- Fase/lane: `refactor/single-write`, branch `refactor/single-write`; basis `main` `1f51b2c`.
+- Masalah:
+  - Satu keluaran materialized diserialisasi hingga tiga kali: `render_plantuml`
+    menulis Markdown, `strip_front_matter_file` membacanya lalu menulis ulang,
+    dan `materialize_section_break_file` membacanya lalu menulis ulang lagi.
+  - Kegagalan di tengah meninggalkan berkas materialized setengah jadi; shim
+    tulis-ulang lama tetap hidup setelah pipeline memakai transformasi murni.
+  - `render_plantuml` DOCX hanya dipakai test dan ekspor, bukan produksi.
+- Resolusi:
+  - Tahap PlantUML memakai `render_plantuml_text`: PNG tetap dirender, Markdown
+    tidak ditulis.
+  - Pipeline menghitung `render_plantuml_text` -> `strip_front_matter` ->
+    `materialize_section_breaks` di memori, lalu memanggil `write_markdown`
+    satu kali.
+  - Sumber lengkap termasuk front matter tetap diserahkan ke tahap PlantUML
+    agar nomor baris error menunjuk `document.md` asli.
+  - `strip_front_matter_file`, `materialize_section_break_file`, dan
+    `render_plantuml` DOCX dihapus; test PlantUML memakai komposisi
+    `render_plantuml_text` + `write_markdown`.
+- Bukti:
+  - Spy `Path.write_text` pada materialized: 3 penulisan sebelum, 1 sesudah;
+    test baru gagal di kode lama (`assert 3 == 1`).
+  - Golden materialized lama vs baru identik untuk fixture front matter +
+    PlantUML + marker section.
+  - Error PlantUML menunjuk `document.md:10` untuk fence rusak di baris 10.
+  - Build tiga contoh dua kali identik byte: thesis `4d88e5027c1190c48e17530f8faed6d0a18485d4a6ee0965a332d31864347bfb` 21 halaman,
+    proposal `5bec063792831118eb3800b69e8f4bff9ab6febb5105428659dcbcda0e126ead` 9 halaman,
+    assignment `fb39ae0934fc289854e526a995db88d47dc5aa5457e1939bcb334d65d3eff1e1` 8 halaman.
+  - `uv run python tools/quality/gate.py`: exit 0.
+  - `uv run python tools/parity/corpus/snapshot.py --check`: exit 0, 13 berkas mutakhir.
+  - Halaman dibaca Word COM read-only tanpa F9.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/contracts/docx.md`,
+    `docs/contracts/plantuml.md`, `docs/dev/docx-engine.md`,
+    `docs/dev/prevention.md`
+  - `src/autooffice/docx/engine/pipeline.py`,
+    `src/autooffice/docx/engine/metadata.py`,
+    `src/autooffice/docx/engine/section_break.py`,
+    `src/autooffice/docx/plantuml/materialize.py`,
+    `src/autooffice/docx/plantuml/__init__.py`,
+    `src/autooffice/docx/plantuml/options.py`
+  - `tests/docx/test_pipeline_single_write.py`,
+    `tests/docx/test_pipeline_determinism.py`,
+    `tests/docx/test_plantuml_stage.py`

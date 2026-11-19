@@ -40,7 +40,7 @@ class RenderOptions:
 
 @dataclass(frozen=True, slots=True)
 class RenderSettings:
-    """Pengaturan satu pemanggilan :func:`render_plantuml`."""
+    """Pengaturan satu pemanggilan :func:`render_plantuml_text`."""
 
     plantuml: str | Path | None = None
     options: RenderOptions | None = None

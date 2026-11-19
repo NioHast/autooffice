@@ -614,3 +614,37 @@ def test_examples_have_expected_bibliography_entries(tmp_path: Path) -> None:
             ),
         )
         assert _bibliography_count(result.output) == count
+
+
+BASE_EXAMPLE_HASHES = {
+    "thesis-single": "4d88e5027c1190c48e17530f8faed6d0a18485d4a6ee0965a332d31864347bfb",
+    "proposal-single": "5bec063792831118eb3800b69e8f4bff9ab6febb5105428659dcbcda0e126ead",
+    "assignment-single": "fb39ae0934fc289854e526a995db88d47dc5aa5457e1939bcb334d65d3eff1e1",
+}
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    PANDOC is None or FILTER is None or not _plantuml_available(),
+    reason="Pandoc/filter/PlantUML tidak terpasang",
+)
+def test_examples_build_twice_with_baseline_hashes(tmp_path: Path) -> None:
+    """Tiga contoh dibangun dua kali identik dan cocok dengan baseline byte."""
+    for name, expected in BASE_EXAMPLE_HASHES.items():
+        source = REPO_ROOT / "examples" / name / "document.md"
+        blobs: list[bytes] = []
+        for run in (1, 2):
+            output = tmp_path / name / f"run-{run}" / "Tugas.docx"
+            result = pipeline.build_document(
+                source,
+                output,
+                _PackageAdapter(),
+                pipeline.PipelineOptions(
+                    reference=resolve_reference(),
+                    pandoc_version="3.13",
+                    plantuml_cache_dir=tmp_path / "plantuml-cache",
+                ),
+            )
+            blobs.append(result.output.read_bytes())
+            assert sha256_file(result.output) == expected
+        assert blobs[0] == blobs[1]

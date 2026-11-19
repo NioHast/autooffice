@@ -75,8 +75,8 @@ Urutan tetap:
 read_document
 -> validate_front_matter
 -> validate_markdown
--> render PlantUML
--> strip front matter + materialize section-break
+-> render PlantUML + strip front matter + materialize section-break
+-> tulis Markdown materialized sekali
 -> tulis metadata Pandoc terkurasi
 -> pandoc + autooffice-pandoc-filter
 -> apply_heading_numbering
@@ -92,7 +92,9 @@ read_document
 Workspace default `<stem>.build`; intermediate `<stem>.pandoc.docx`. Pipeline
 menghapus workspace di blok `finally` kecuali `keep=True`; CLI menghapus
 intermediate setelah build kecuali `--keep`. `<stem>` adalah stem nama DOCX
-output, yaitu `report_name` untuk build CLI.
+output, yaitu `report_name` untuk build CLI. Materialized Markdown hanya ditulis
+setelah seluruh transformasi berhasil, sehingga kegagalan tidak meninggalkan
+berkas setengah jadi, termasuk saat `--keep` aktif.
 Kegagalan jumlah section peran dilempar sebagai `PIPELINE-ROLES`.
 
 ## API publik
@@ -217,4 +219,5 @@ Field DOCX belum terisi; buka di Word dan tekan Ctrl+A lalu F9.
 | Path absolut dan aset sitasi | `tests/docx/test_package_absolute_paths.py`. |
 | Istilah | `tests/docx/test_filter_terms.py`. |
 | Validasi Markdown | `tests/docx/test_validate_stage.py`. |
+| Materialized Markdown ditulis sekali setelah seluruh transformasi | `tests/docx/test_pipeline_single_write.py`. |
 | Batas import | `uv run lint-imports`; kontrak `autooffice.docx` di `pyproject.toml`. |
