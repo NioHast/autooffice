@@ -178,6 +178,33 @@ def test_terms_only_process_body_role() -> None:
     assert result["blocks"][2] == _para("Machine learning di front matter.")
 
 
+def test_terms_process_back_role_but_not_cover_or_front() -> None:
+    document = _document(
+        _para("Machine learning di sampul."),
+        _section_break(),
+        _para("Machine learning di front matter."),
+        {"t": "Header", "c": [1, ["", [], []], _words("Pendahuluan")]},
+        _para("Machine learning di body."),
+        {"t": "Header", "c": [1, ["", [], []], _words("Lampiran")]},
+        _para("Machine learning di lampiran."),
+    )
+
+    result = terms.apply(
+        document,
+        _context("machine learning", plan=("cover", "front", "body", "back")),
+    )
+
+    spans = _foreign_spans(result)
+    assert [_span_text(span) for span in spans] == [
+        "Machine learning",
+        "Machine learning",
+    ]
+    assert result["blocks"][0] == _para("Machine learning di sampul.")
+    assert result["blocks"][2] == _para("Machine learning di front matter.")
+    assert result["blocks"][4] != _para("Machine learning di body.")
+    assert result["blocks"][6] != _para("Machine learning di lampiran.")
+
+
 def test_code_span_and_code_block_are_untouched() -> None:
     document = _document(
         {

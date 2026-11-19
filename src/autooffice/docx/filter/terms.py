@@ -3,11 +3,11 @@
 Daftar istilah dibaca dari metadata ``foreign_terms`` yang disiapkan pipeline;
 modul ini tidak membuka berkas dan tidak membaca front matter. Pencocokan
 bersifat case-insensitive, hanya pada kata utuh, mendukung istilah multi-kata,
-dan memilih istilah terpanjang lebih dulu. Hanya section berperan ``body`` yang
-diproses; cover, front matter, TOC, dan back matter dilewati. Di dalam body,
-paragraf ``Para``/``Plain``, sel tabel, dan isi ``Note`` diproses. ``Header``,
-caption tabel/gambar, ``Code``, ``CodeBlock``, ``Math``, ``Link``, dan span
-``ForeignTerm`` yang sudah ada dilewati sehingga transformasi bersifat
+dan memilih istilah terpanjang lebih dulu. Hanya section berperan ``body`` dan
+``back`` yang diproses; cover, front matter, dan TOC dilewati. Di dalam body dan
+back matter, paragraf ``Para``/``Plain``, sel tabel, dan isi ``Note`` diproses.
+``Header``, caption tabel/gambar, ``Code``, ``CodeBlock``, ``Math``, ``Link``,
+dan span ``ForeignTerm`` yang sudah ada dilewati sehingga transformasi bersifat
 idempoten.
 """
 
@@ -39,26 +39,27 @@ _SKIP_INLINES = frozenset({"Cite", "Code", "Image", "Link", "Math", "RawInline"}
 _SKIP_BLOCKS = frozenset({"CodeBlock", "Header", "RawBlock"})
 _TEXT_BLOCKS = frozenset({"Para", "Plain"})
 _BLOCK_CONTAINERS = frozenset({"BlockQuote", "Div", "Note"})
+_STYLED_ROLES = frozenset({roles.BODY_ROLE, roles.BACK_ROLE})
 
 
 def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, Any]:
-    """Bungkus istilah glosarium pada prosa body dengan ``ForeignTerm``."""
+    """Bungkus istilah glosarium pada prosa body dan back matter dengan ``ForeignTerm``."""
     terms = _terms_from_metadata(context.get("metadata"))
     if not terms:
         return document
     pattern = _build_pattern(terms)
     blocks = document.get("blocks")
     if isinstance(blocks, list):
-        _visit_body_blocks(blocks, pattern, roles.role_plan(context))
+        _visit_role_blocks(blocks, pattern, roles.role_plan(context))
     return document
 
 
-def _visit_body_blocks(
+def _visit_role_blocks(
     blocks: list[Any],
     pattern: re.Pattern[str],
     plan: tuple[str, ...],
 ) -> None:
-    """Telusuri blok top-level dan hanya proses section berperan ``body``."""
+    """Telusuri blok top-level dan proses section berperan ``body`` atau ``back``."""
     if not plan:
         _visit_blocks(blocks, pattern)
         return
@@ -71,7 +72,7 @@ def _visit_body_blocks(
             section += 1
             continue
         role = plan[section] if section < len(plan) else roles.BODY_ROLE
-        if role == roles.BODY_ROLE:
+        if role in _STYLED_ROLES:
             _visit_blocks(block, pattern)
 
 

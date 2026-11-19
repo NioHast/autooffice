@@ -8,8 +8,8 @@ casefold ditolak dengan `TERMS-DUPLICATE`.
 
 Pipeline membaca glosarium, memvalidasinya, lalu meneruskannya ke filter
 sebagai metadata `foreign_terms`. Filter `terms` membungkus istilah dengan style
-`ForeignTerm` hanya pada section berperan `body`; di dalam body, prosa, sel
-tabel, dan catatan kaki diproses. Cover, front matter, TOC, dan back matter
+`ForeignTerm` hanya pada section berperan `body` dan `back`; di dalamnya,
+prosa, sel tabel, dan catatan kaki diproses. Cover, front matter, dan TOC
 dilewati. Code span, blok kode, math, link, heading, caption, dan span
 `ForeignTerm` yang sudah ada juga dilewati, sehingga transformasi idempoten.
 Tidak ada marker istilah, review file, atau flag CLI khusus.

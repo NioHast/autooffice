@@ -14,6 +14,7 @@ from typing import Any
 from . import meta
 
 __all__ = [
+    "BACK_ROLE",
     "BODY_ROLE",
     "ROLES_METADATA_KEY",
     "is_level_one",
@@ -24,6 +25,7 @@ __all__ = [
 
 ROLES_METADATA_KEY = "autooffice-roles"
 BODY_ROLE = "body"
+BACK_ROLE = "back"
 
 _SECTION_BREAK = re.compile(r"^<!--[ \t]*section-break[ \t]*-->$", re.IGNORECASE)
 
