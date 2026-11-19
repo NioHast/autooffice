@@ -93,7 +93,8 @@ Registry menjalankan transformasi dengan urutan tetap:
 4. `lists` mengganti marker daftar dan menulis field `TC` serta `TOC \f`.
 5. `terms` membungkus istilah glosarium dengan style `ForeignTerm` hanya pada
    section berperan `body` dan `back`; di dalamnya, prosa, sel tabel, dan
-   footnote diproses. Cover, front matter, dan TOC dilewati.
+   footnote diproses. Div daftar pustaka citeproc (`id="refs"`, class
+   `csl-bib-body`) dilewati. Cover, front matter, dan TOC dilewati.
 6. `frontmatter` meng-uppercase Heading 1 body dan menambah `w:br` pada mode
    `bab_roman`.
 

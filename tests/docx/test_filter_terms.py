@@ -205,6 +205,29 @@ def test_terms_process_back_role_but_not_cover_or_front() -> None:
     assert result["blocks"][6] != _para("Machine learning di lampiran.")
 
 
+def test_terms_skip_citeproc_bibliography_div_but_keep_appendix_prose() -> None:
+    bibliography = {
+        "t": "Div",
+        "c": [
+            ["refs", ["references", "csl-bib-body"], []],
+            [_para("Machine learning di entri pustaka.")],
+        ],
+    }
+    document = _document(
+        {"t": "Header", "c": [1, ["", [], []], _words("Lampiran")]},
+        _para("Machine learning di prosa lampiran."),
+        bibliography,
+    )
+    original_bibliography = copy.deepcopy(bibliography)
+
+    result = terms.apply(document, _context("machine learning", plan=("back",)))
+
+    spans = _foreign_spans(result)
+    assert [_span_text(span) for span in spans] == ["Machine learning"]
+    assert result["blocks"][1] != _para("Machine learning di prosa lampiran.")
+    assert result["blocks"][2] == original_bibliography
+
+
 def test_code_span_and_code_block_are_untouched() -> None:
     document = _document(
         {

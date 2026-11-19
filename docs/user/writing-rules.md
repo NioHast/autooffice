@@ -105,8 +105,8 @@ glossary: istilah/terms.txt
 Pipeline membaca `terms.txt` secara otomatis saat build. Istilah yang cocok
 pada section body dan back (prosa, sel tabel, dan catatan kaki) menjadi span
 `ForeignTerm`, sedangkan heading, caption, kode, math, dan link tidak diubah.
-Sampul, front matter (termasuk daftar isi) tidak diproses; lampiran pada back
-matter tetap diproses.
+Entri daftar pustaka hasil citeproc tidak ditandai. Sampul, front matter
+(termasuk daftar isi) tidak diproses; lampiran pada back matter tetap diproses.
 Pencocokan tidak membedakan huruf besar-kecil, hanya pada kata utuh, dan
 memilih istilah terpanjang lebih dulu.
 

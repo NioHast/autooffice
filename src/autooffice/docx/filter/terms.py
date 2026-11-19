@@ -6,9 +6,10 @@ bersifat case-insensitive, hanya pada kata utuh, mendukung istilah multi-kata,
 dan memilih istilah terpanjang lebih dulu. Hanya section berperan ``body`` dan
 ``back`` yang diproses; cover, front matter, dan TOC dilewati. Di dalam body dan
 back matter, paragraf ``Para``/``Plain``, sel tabel, dan isi ``Note`` diproses.
-``Header``, caption tabel/gambar, ``Code``, ``CodeBlock``, ``Math``, ``Link``,
-dan span ``ForeignTerm`` yang sudah ada dilewati sehingga transformasi bersifat
-idempoten.
+Div daftar pustaka hasil citeproc (``id="refs"``, class ``csl-bib-body``)
+dilewati agar format sitasi tidak tertimpa. ``Header``, caption tabel/gambar,
+``Code``, ``CodeBlock``, ``Math``, ``Link``, dan span ``ForeignTerm`` yang sudah
+ada dilewati sehingga transformasi bersifat idempoten.
 """
 
 import re
@@ -152,10 +153,25 @@ def _visit_blocks(value: object, pattern: re.Pattern[str]) -> None:
     if tag == "Figure":
         _visit_figure(value, pattern)
         return
+    if tag == "Div" and _is_bibliography_div(value):
+        return
     if tag in _BLOCK_CONTAINERS:
         _visit_blocks(value.get("c"), pattern)
         return
     _visit_blocks(value.get("c"), pattern)
+
+
+def _is_bibliography_div(value: dict[str, Any]) -> bool:
+    """True untuk Div daftar pustaka hasil citeproc, bukan prosa back matter."""
+    content = value.get("c")
+    if not isinstance(content, list) or not content:
+        return False
+    attr = content[0]
+    if not isinstance(attr, list) or len(attr) < 2:
+        return False
+    identifier = attr[0]
+    classes = attr[1]
+    return identifier == "refs" and isinstance(classes, list) and "csl-bib-body" in classes
 
 
 def _visit_table(value: dict[str, Any], pattern: re.Pattern[str]) -> None:
