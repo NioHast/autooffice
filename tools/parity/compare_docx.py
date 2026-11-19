@@ -8,6 +8,11 @@ dan nilai properti metadata kemudian dibandingkan. Nilai yang tidak bermakna
 untuk parity dinormalkan sebelum dibandingkan: ``rId``, ``rsid``, timestamp,
 cache field, dan urutan atribut.
 
+``dcterms:created`` dan ``dcterms:modified`` dibandingkan apa adanya, tanpa
+normalisasi timestamp. Pipeline menetapkan ``SOURCE_DATE_EPOCH`` sehingga
+keduanya stabil, tetapi dua build di luar pipeline tersebut dapat menghasilkan
+nilai berbeda.
+
 Pemakaian:
     python tools/parity/compare_docx.py OLD NEW [--json PATH]
 
@@ -65,10 +70,14 @@ APP_DERIVED_PROPERTIES = frozenset(
         "Pages",
         "Paragraphs",
         "TitlesOfParts",
-        "TotalTime",
         "Words",
     }
 )
+
+# Waktu edit bukan statistik turunan isi; ia diabaikan agar durasi sesi
+# penyuntingan tidak menjadi noise parity.
+APP_EDIT_TIME_PROPERTIES = frozenset({"TotalTime"})
+APP_IGNORED_PROPERTIES = APP_DERIVED_PROPERTIES | APP_EDIT_TIME_PROPERTIES
 
 W_BODY = W + "body"
 W_PPR = W + "pPr"
@@ -403,12 +412,14 @@ def _metadata_part(part_name: str, root: etree._Element) -> _MetadataPart:
             name = element.get("name") or _local_name(element.tag)
             pid = element.get("pid")
         elif part_name == CORE_PROPERTIES_PART:
+            # Timestamp core dibandingkan mentah: stabil di dalam pipeline yang
+            # menetapkan SOURCE_DATE_EPOCH, tetapi tidak di luar pipeline itu.
             name = _core_property_name(element)
             pid = None
         else:
             name = _local_name(element.tag)
             pid = None
-            if name in APP_DERIVED_PROPERTIES:
+            if name in APP_IGNORED_PROPERTIES:
                 continue
         value = _text_value(element)
         if not value:

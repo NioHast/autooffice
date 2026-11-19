@@ -185,19 +185,20 @@ def _core_properties(
     *,
     title: str = "Tugas Akhir",
     creator: str = "Penulis",
-    language: str = "en-US",
+    language: str | None = "en-US",
     created: str = "2024-01-01T00:00:00Z",
     modified: str = "2024-01-02T00:00:00Z",
 ) -> str:
     """Part core.xml dengan properti teks yang dibandingkan."""
 
+    language_element = "" if language is None else f"<dc:language>{language}</dc:language>"
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         f'<cp:coreProperties xmlns:cp="{CORE_PROPERTIES_NS}" xmlns:dc="{DC_NS}"'
         f' xmlns:dcterms="{DCTERMS_NS}" xmlns:xsi="{XSI_NS}">'
         f"<dc:title>{title}</dc:title>"
         f"<dc:creator>{creator}</dc:creator>"
-        f"<dc:language>{language}</dc:language>"
+        f"{language_element}"
         f'<dcterms:created xsi:type="dcterms:W3CDTF">{created}</dcterms:created>'
         f'<dcterms:modified xsi:type="dcterms:W3CDTF">{modified}</dcterms:modified>'
         "</cp:coreProperties>"
@@ -294,6 +295,68 @@ def test_identical_metadata_values_have_no_differences(tmp_path: Path) -> None:
     assert report["differences"]["metadata"] == []
     assert report["summary"]["differences"]["metadata"] == 0
     assert report["summary"]["total"] == 0
+
+
+def test_empty_custom_property_is_not_a_difference(tmp_path: Path) -> None:
+    old = _write_docx(
+        tmp_path / "old.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(
+            custom=_custom_properties(
+                ("bibliography", ""),
+                ("csl", "citation.csl"),
+            )
+        ),
+    )
+    new = _write_docx(
+        tmp_path / "new.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(custom=_custom_properties(("csl", "citation.csl"))),
+    )
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 0
+    assert _read_report(report_path)["differences"]["metadata"] == []
+
+
+def test_empty_core_property_is_not_a_difference(tmp_path: Path) -> None:
+    old = _write_docx(
+        tmp_path / "old.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(core=_core_properties(language="")),
+    )
+    new = _write_docx(
+        tmp_path / "new.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(core=_core_properties(language=None)),
+    )
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 0
+    assert _read_report(report_path)["differences"]["metadata"] == []
+
+
+def test_metadata_part_without_values_is_not_a_difference(tmp_path: Path) -> None:
+    empty_app = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<Properties xmlns="{APP_PROPERTIES_NS}"><Company/></Properties>'
+    )
+    old = _write_docx(
+        tmp_path / "old.docx",
+        PARAGRAPH,
+        extra_parts=_metadata_parts(app=empty_app),
+    )
+    new = _write_docx(tmp_path / "new.docx", PARAGRAPH)
+    report_path = tmp_path / "report.json"
+
+    code = compare_docx.main([str(old), str(new), "--json", str(report_path)])
+
+    assert code == 0
+    assert _read_report(report_path)["differences"]["metadata"] == []
 
 
 def test_custom_csl_value_difference_is_detected(tmp_path: Path) -> None:
