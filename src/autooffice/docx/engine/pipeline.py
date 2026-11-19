@@ -469,7 +469,6 @@ def _materialize_markdown(
     source: Path,
     reference: Path,
     settings: PipelineOptions,
-    workspace: Path,
 ) -> Path:
     """Hitung semua transformasi teks lalu tulis Markdown materialized sekali.
 
@@ -478,8 +477,10 @@ def _materialize_markdown(
     matter dibuang dari hasil teks, bukan dari input render. Marker section
     dimaterialisasi setelahnya; berkas baru ditulis setelah ketiga tahap
     berhasil sehingga kegagalan di tengah tidak meninggalkan Markdown setengah
-    jadi.
+    jadi. Workspace diturunkan dari ``destination`` dan ``settings`` yang sama
+    dengan yang dipakai pemanggil.
     """
+    workspace = _workspace_path(destination, settings)
     render_settings = RenderSettings(
         plantuml=settings.plantuml,
         options=settings.plantuml_options,
@@ -775,7 +776,6 @@ def build_document(
             source_path,
             reference,
             settings,
-            workspace,
         )
         glossary = _read_glossary(_resolve_glossary(source_path, config.glossary))
         metadata = write_metadata_file(
