@@ -1,0 +1,85 @@
+"""Sanitasi custom properties DOCX agar tidak memuat path absolut.
+
+Pandoc menulis nilai metadata seperti ``csl`` dan ``bibliography`` ke
+``docProps/custom.xml`` apa adanya. Bila pipeline mengirim path absolut, nilai
+itu membuat byte DOCX bergantung pada lokasi checkout. Modul ini mengganti
+nilai properti yang seluruhnya berupa path absolut dengan basename sebelum
+paket disimpan; properti tanpa nama berkas dihapus.
+"""
+
+from pathlib import PurePosixPath, PureWindowsPath
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .docx import DocumentPackage
+
+__all__ = [
+    "CUSTOM_PROPERTIES_CONTENT_TYPE",
+    "CUSTOM_PROPERTIES_PART",
+    "CUSTOM_PROPERTIES_RELATIONSHIP",
+    "sanitize_custom_properties",
+]
+
+CUSTOM_PROPERTIES_PART = "docProps/custom.xml"
+CUSTOM_PROPERTIES_CONTENT_TYPE = (
+    "application/vnd.openxmlformats-officedocument.custom-properties+xml"
+)
+CUSTOM_PROPERTIES_RELATIONSHIP = (
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties"
+)
+CUSTOM_PROPERTIES_NS = "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties"
+VT_NS = "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"
+
+_PROPERTY = f"{{{CUSTOM_PROPERTIES_NS}}}property"
+_STRING_TAGS = frozenset({f"{{{VT_NS}}}lpstr", f"{{{VT_NS}}}lpwstr"})
+
+
+def _is_absolute_path(value: str) -> bool:
+    """True bila seluruh nilai berupa path absolut Windows atau POSIX."""
+    text = value.strip()
+    if not text:
+        return False
+    return PureWindowsPath(text).is_absolute() or PurePosixPath(text).is_absolute()
+
+
+def _path_basename(value: str) -> str:
+    """Kembalikan nama berkas dari path absolut tanpa mengubah isi lain."""
+    text = value.strip()
+    path = PureWindowsPath(text) if PureWindowsPath(text).is_absolute() else PurePosixPath(text)
+    return path.name
+
+
+def _sanitize_value(value: str) -> str | None:
+    """Ganti path absolut dengan basename; ``None`` bila properti harus dihapus."""
+    if not _is_absolute_path(value):
+        return value
+    return _path_basename(value) or None
+
+
+def sanitize_custom_properties(package: DocumentPackage) -> bool:
+    """Sanitasi nilai string di ``docProps/custom.xml`` pada paket.
+
+    Hanya nilai yang seluruhnya berupa path absolut yang diubah. Nama, urutan,
+    ``pid``, ``fmtid``, tipe nilai, dan properti lain tidak disentuh. Fungsi
+    mengembalikan ``True`` bila part berubah sehingga pemanggil dapat menandai
+    paket kotor.
+    """
+    if not package.has_part(CUSTOM_PROPERTIES_PART):
+        return False
+    root = package.xml(CUSTOM_PROPERTIES_PART)
+    changed = False
+    for property_element in list(root.findall(_PROPERTY)):
+        for child in property_element:
+            if child.tag not in _STRING_TAGS:
+                continue
+            sanitized = _sanitize_value(child.text or "")
+            if sanitized is None:
+                root.remove(property_element)
+                changed = True
+                break
+            if sanitized != child.text:
+                child.text = sanitized
+                changed = True
+    if changed:
+        package.touch(CUSTOM_PROPERTIES_PART)
+    return changed
