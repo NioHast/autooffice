@@ -5,11 +5,12 @@ modul ini tidak membuka berkas dan tidak membaca front matter. Pencocokan
 bersifat case-insensitive, hanya pada kata utuh, mendukung istilah multi-kata,
 dan memilih istilah terpanjang lebih dulu. Hanya section berperan ``body`` dan
 ``back`` yang diproses; cover, front matter, dan TOC dilewati. Di dalam body dan
-back matter, paragraf ``Para``/``Plain``, sel tabel, dan isi ``Note`` diproses.
-Div daftar pustaka hasil citeproc (``id="refs"``, class ``csl-bib-body``)
-dilewati agar format sitasi tidak tertimpa. ``Header``, caption tabel/gambar,
-``Code``, ``CodeBlock``, ``Math``, ``Link``, dan span ``ForeignTerm`` yang sudah
-ada dilewati sehingga transformasi bersifat idempoten.
+back matter, paragraf ``Para``/``Plain`` dan isi ``Note`` diproses. Sel tabel
+dilewati. Div daftar pustaka hasil citeproc (``id="refs"``, class
+``csl-bib-body``) dilewati agar format sitasi tidak tertimpa. ``Header``,
+caption tabel/gambar, ``Code``, ``CodeBlock``, ``Math``, ``Link``, dan span
+``ForeignTerm`` yang sudah ada dilewati sehingga transformasi bersifat
+idempoten.
 """
 
 import re
@@ -37,7 +38,7 @@ _WRAPPER_INLINES = frozenset(
     }
 )
 _SKIP_INLINES = frozenset({"Cite", "Code", "Image", "Link", "Math", "RawInline"})
-_SKIP_BLOCKS = frozenset({"CodeBlock", "Header", "RawBlock"})
+_SKIP_BLOCKS = frozenset({"CodeBlock", "Header", "RawBlock", "Table"})
 _TEXT_BLOCKS = frozenset({"Para", "Plain"})
 _BLOCK_CONTAINERS = frozenset({"BlockQuote", "Div", "Note"})
 _STYLED_ROLES = frozenset({roles.BODY_ROLE, roles.BACK_ROLE})
@@ -134,7 +135,7 @@ def _term_pattern(term: str) -> str:
 
 
 def _visit_blocks(value: object, pattern: re.Pattern[str]) -> None:
-    """Telusuri blok body tanpa memasuki heading, caption, atau blok literal."""
+    """Telusuri blok tanpa memasuki heading, caption, tabel, atau blok literal."""
     if isinstance(value, list):
         for item in value:
             _visit_blocks(item, pattern)
@@ -146,9 +147,6 @@ def _visit_blocks(value: object, pattern: re.Pattern[str]) -> None:
         return
     if tag in _TEXT_BLOCKS:
         _transform_block(value, pattern)
-        return
-    if tag == "Table":
-        _visit_table(value, pattern)
         return
     if tag == "Figure":
         _visit_figure(value, pattern)
@@ -172,15 +170,6 @@ def _is_bibliography_div(value: dict[str, Any]) -> bool:
     identifier = attr[0]
     classes = attr[1]
     return identifier == "refs" and isinstance(classes, list) and "csl-bib-body" in classes
-
-
-def _visit_table(value: dict[str, Any], pattern: re.Pattern[str]) -> None:
-    """Proses sel tabel saja; caption tabel pada elemen kedua dilewati."""
-    content = value.get("c")
-    if not isinstance(content, list) or len(content) < 6:
-        return
-    for index in (3, 4, 5):
-        _visit_blocks(content[index], pattern)
 
 
 def _visit_figure(value: dict[str, Any], pattern: re.Pattern[str]) -> None:

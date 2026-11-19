@@ -1,8 +1,8 @@
 """Kontrak filter istilah asing: span ``ForeignTerm`` dari metadata glosarium.
 
-Filter hanya menata section berperan body dan back: paragraf prosa, sel tabel,
-dan isi footnote. Div daftar pustaka citeproc (``id="refs"``, class
-``csl-bib-body``) dilewati. Cover, front matter, dan TOC dilewati. Heading, caption
+Filter hanya menata section berperan body dan back: paragraf prosa dan isi
+footnote. Sel tabel, div daftar pustaka citeproc (``id="refs"``, class
+``csl-bib-body``), cover, front matter, dan TOC dilewati. Heading, caption
 tabel/gambar, inline code, blok kode, math, link, dan span ``ForeignTerm`` yang
 sudah ada juga dilewati. Daftar istilah dibaca dari metadata ``foreign_terms``
 yang disiapkan pipeline; filter tidak membuka berkas. Pencocokan

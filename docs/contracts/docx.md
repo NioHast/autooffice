@@ -47,9 +47,9 @@ kontrak dan ADR diperbarui.
    `examples/<name>/out/`.
 9. Glosarium dibaca dari `glossary` di front matter dan `terms.txt` di samping
    dokumen. Filter hanya memproses section berperan `body` dan `back`; di dalamnya,
-   prosa, sel tabel, dan footnote diproses. Div daftar pustaka citeproc
-   (`id="refs"`, class `csl-bib-body`) dilewati. Cover, front matter, dan TOC
-   tidak disentuh. Satu style `ForeignTerm`; tidak ada marker, review
+   prosa dan footnote diproses, sedangkan sel tabel dilewati. Div daftar
+   pustaka citeproc (`id="refs"`, class `csl-bib-body`) dilewati. Cover, front
+   matter, dan TOC tidak disentuh. Satu style `ForeignTerm`; tidak ada marker, review
    file, atau warning kandidat.
 10. DOCX tidak memakai design system deck, font theme deck, copy checker, atau
     humanizer. DOCX juga tidak memakai COM, Word, `pywin32`, atau dependensi
@@ -160,9 +160,9 @@ tidak ada timestamp atau jumlah halaman. Kegagalan tulis melempar
 Berkas glosarium: satu istilah per baris, UTF-8, komentar `#`, baris kosong
 diabaikan, spasi tepi dipangkas, dan duplikat casefold ditolak dengan
 `TERMS-DUPLICATE`. Filter hanya membungkus istilah di section berperan `body` dan `back`; di
-dalamnya, prosa, sel tabel, dan footnote diproses. Div daftar pustaka citeproc
-(`id="refs"`, class `csl-bib-body`) dilewati. Cover, front matter, dan TOC
-dilewati. Code, math, link, heading, caption, dan span
+dalamnya, prosa dan footnote diproses, sedangkan sel tabel dilewati. Div
+daftar pustaka citeproc (`id="refs"`, class `csl-bib-body`) dilewati. Cover,
+front matter, dan TOC dilewati. Code, math, link, heading, caption, dan span
 yang sudah ada juga dilewati.
 
 ## Batas import

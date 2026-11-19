@@ -295,7 +295,7 @@ def test_link_and_math_are_untouched() -> None:
     assert result == original
 
 
-def test_table_caption_is_untouched_but_cell_is_styled() -> None:
+def test_table_caption_and_cell_are_untouched() -> None:
     document = _document(
         {
             "t": "Table",
@@ -338,14 +338,12 @@ def test_table_caption_is_untouched_but_cell_is_styled() -> None:
             ],
         }
     )
+    original = copy.deepcopy(document)
 
     result = terms.apply(document, _context("machine learning", plan=("body",)))
 
-    spans = _foreign_spans(result)
-    assert len(spans) == 1
-    assert _span_text(spans[0]) == "Machine learning"
-    caption = result["blocks"][0]["c"][1][1][0]
-    assert caption == _para("Caption machine learning")
+    assert result == original
+    assert _foreign_spans(result) == []
 
 
 def test_filter_is_idempotent() -> None:
