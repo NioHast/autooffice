@@ -1039,15 +1039,18 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - Pohon artefak menjadi `out/Tugas.docx`, `out/build.json`, dan
     `out/Tugas.pandoc.docx` hanya dengan `--keep`; matriks dihitung ulang.
   - Fixture `04-tanpa-heading-1.md` menjelaskan `CFG-BODY-ORDER` dari
-    `validate/body_order.py`; snapshot tidak diregenerasi karena F01 belum merge.
+    `validate/body_order.py`; snapshot tidak diregenerasi pada commit itu karena
+    F01 belum merge.
 - Efek samping:
-  - `tools/parity/corpus/snapshots/` tidak disentuh; `snapshot.py --check`
-    belum hijau sampai F01 merge dan rebaseline snapshot.
+  - `tools/parity/corpus/snapshots/` tidak disentuh pada commit itu; snapshot
+    diregenerasi setelah F01 dan docs-dev merge (lihat entri berikutnya).
   - Front matter dan struktur dokumen contoh tidak berubah.
 - Catatan/verifikasi:
+  - Diperbarui: snapshot diregenerasi di `db4c36a`; `snapshot.py --check` hijau
+    pada 13 berkas.
   - `uv run python -m autooffice check` tiga contoh bersih.
   - `uv run pytest tests/formats -q`: 37 passed, 1 skipped.
-  - Build dua kali identik byte:
+  - Build saat itu (pre-F01) dua kali identik byte:
     - thesis `65a5b1c68d038707b69f4f4ba3a7d51d1a4d376e2603d4be37132aa48e6cc5a0`, 21 halaman.
     - proposal `3144e328351ae1f99438fe519d37f498ef21534da3112b10c55804e6a7e47404`, 9 halaman.
     - assignment `a1dc504045a53fa01e4826821f1847b5dfe26637aba37b7f11b1f5332017abc9`, 8 halaman.
@@ -1060,3 +1063,33 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `examples/proposal-single/document.md`,
     `examples/thesis-single/document.md`,
     `tools/parity/corpus/docs/04-tanpa-heading-1.md`
+
+## 2026-11-19 - Regenerasi snapshot pasca-cutover
+
+- Fase/lane: `docs/examples-current`, branch `docs/examples-current`; setelah merge `main` `880bd14` (F01 dan docs-dev), commit snapshot `db4c36a`.
+- Masalah:
+  - Snapshot korpus dan contoh usang setelah cakupan `terms` berubah menjadi
+    body dan back saja (cover, front matter, TOC, sel tabel, dan daftar pustaka
+    dilewati).
+  - Staging aset sitasi menyalin `citation.csl` dan `references.bib` ke
+    workspace, sehingga hash DOCX berubah.
+- Resolusi:
+  - `uv run python tools/parity/corpus/snapshot.py` dijalankan ulang setelah
+    merge `main` `880bd14`.
+  - Seluruh snapshot ditulis ulang; `snapshot.py --check` exit 0 dengan 13
+    berkas mutakhir.
+- Efek samping:
+  - 11 snapshot berubah: 3 `example-*` berubah `source_sha256`, teks paragraf,
+    dan `docx_sha256`; thesis juga `paragraph_count` 148 -> 142. Tujuh korpus
+    sukses hanya `docx_sha256`; `04-tanpa-heading-1` hanya `source_sha256`
+    dengan `docx_sha256` tetap `null`; 2 fixture error tidak berubah.
+- Catatan/verifikasi:
+  - `snapshot.py --check`: exit 0, `Snapshot mutakhir: 13 berkas`; tiga
+    `[ERROR]` adalah fixture negatif yang memang diharapkan.
+  - Build tiga contoh dua kali identik byte: thesis `4d88e5027c1190c48e17530f8faed6d0a18485d4a6ee0965a332d31864347bfb` 21 halaman,
+    proposal `5bec063792831118eb3800b69e8f4bff9ab6febb5105428659dcbcda0e126ead` 9 halaman,
+    assignment `fb39ae0934fc289854e526a995db88d47dc5aa5457e1939bcb334d65d3eff1e1` 8 halaman.
+  - `uv run python tools/quality/check_docs.py`: Broken 0.
+  - `uv run pytest tests/formats -q`: 37 passed, 1 skipped.
+- File yang berubah:
+  - 11 berkas di `tools/parity/corpus/snapshots/`, `AUTO_OFFICE_EXECUTION_LOG.md`.
