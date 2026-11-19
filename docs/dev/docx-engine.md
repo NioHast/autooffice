@@ -67,6 +67,7 @@ adalah stem nama DOCX output, yaitu `report_name` untuk build CLI.
 | `engine/section_break.py` | Ganti `<!-- section-break -->` dengan raw OpenXML `w:sectPr`. |
 | `engine/assets.py` | Resolusi dan staging `citation.csl` serta `references.bib`. |
 | `engine/manifest.py` | Manifest `build.json`, hash sha256, validasi, dan tulis atomik. |
+| `paths.py` | Satu sumber nama intermediate `<stem>.pandoc.docx` untuk pipeline dan CLI. |
 | `filter/` | Transformasi AST murni lewat entry point `autooffice-pandoc-filter`. |
 | `package/` | Satu package pass: `DocumentPackage`, section, footer, field, footnote, verifikasi, simpan atomik. |
 | `numbering.py` | Satu sumber mode `heading_numbering`, metadata filter, dan `numId`. |

@@ -13,17 +13,18 @@ from autooffice.docx.config.schema import DocumentConfig
 from autooffice.docx.document import Document
 from autooffice.docx.engine import pipeline
 from autooffice.docx.errors import PipelineError
+from autooffice.docx.paths import intermediate_path
 
 REPORT_NAME = "Laporan Uji"
 
 
-def _markdown(tmp_path: Path) -> Path:
+def _markdown(tmp_path: Path, report_name: str = REPORT_NAME) -> Path:
     source = tmp_path / "document.md"
     source.write_text(
         "---\n"
         'title: "Uji Engine"\n'
         'author: "Penulis"\n'
-        f'report_name: "{REPORT_NAME}"\n'
+        f'report_name: "{report_name}"\n'
         "structure: assignment\n"
         "format: undip-msi\n"
         "captions:\n"
@@ -67,7 +68,7 @@ def _install_pipeline(
         )
         if error is not None:
             raise error
-        intermediate = destination.with_name(f"{destination.stem}.pandoc.docx")
+        intermediate = intermediate_path(destination)
         if write_intermediate:
             intermediate.write_bytes(b"PK pandoc")
         if write_output:
@@ -144,14 +145,16 @@ def test_build_forwards_out_directory(
     assert (out / f"{REPORT_NAME}.docx").is_file()
 
 
+@pytest.mark.parametrize("report_name", ["Laporan Uji", "Tugas.akhir", "Tugas akhir"])
 def test_build_keep_preserves_intermediate(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    report_name: str,
 ) -> None:
-    source = _markdown(tmp_path)
+    source = _markdown(tmp_path, report_name)
     calls = _install_pipeline(monkeypatch)
-    intermediate = tmp_path / f"{REPORT_NAME}.pandoc.docx"
+    intermediate = intermediate_path(tmp_path / f"{report_name}.docx")
 
     assert main(["build", str(source), "--target", "docx", "--keep"]) == 0
 
@@ -162,15 +165,18 @@ def test_build_keep_preserves_intermediate(
     assert f"intermediate dipertahankan: {intermediate}" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("report_name", ["Laporan Uji", "Tugas.akhir", "Tugas akhir"])
 def test_build_without_keep_removes_intermediate(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    report_name: str,
 ) -> None:
-    source = _markdown(tmp_path)
+    source = _markdown(tmp_path, report_name)
     _install_pipeline(monkeypatch)
+    intermediate = intermediate_path(tmp_path / f"{report_name}.docx")
 
     assert main(["build", str(source), "--target", "docx"]) == 0
-    assert not (tmp_path / f"{REPORT_NAME}.pandoc.docx").exists()
+    assert not intermediate.exists()
 
 
 def test_build_cleanup_failure_reports_warning(
@@ -208,17 +214,20 @@ def test_build_dry_run_writes_nothing(
     assert not (tmp_path / f"{REPORT_NAME}.docx").exists()
 
 
+@pytest.mark.parametrize("report_name", ["Laporan Uji", "Tugas.akhir", "Tugas akhir"])
 def test_build_dry_run_keep_lists_intermediate(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    report_name: str,
 ) -> None:
-    source = _markdown(tmp_path)
+    source = _markdown(tmp_path, report_name)
     _install_pipeline(monkeypatch)
+    intermediate = intermediate_path(tmp_path / f"{report_name}.docx")
 
     assert main(["build", str(source), "--target", "docx", "--keep", "--dry-run"]) == 0
 
-    assert f"{REPORT_NAME}.pandoc.docx" in capsys.readouterr().out
+    assert f"intermediate dipertahankan: {intermediate}" in capsys.readouterr().out
 
 
 def test_pipeline_error_becomes_cli_error(
@@ -299,6 +308,31 @@ def test_invalid_front_matter_becomes_cli_error(
 
     assert main(["build", str(source), "--target", "docx"]) == 1
     assert "CONFIG-UNKNOWN-KEY" in capsys.readouterr().err
+    assert not list(tmp_path.glob("*.pandoc.docx"))
+
+
+def test_build_pipeline_failure_removes_intermediate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _markdown(tmp_path, "Tugas.akhir")
+    intermediate = intermediate_path(tmp_path / "Tugas.akhir.docx")
+
+    def fail_after_pandoc(
+        _source: str | Path,
+        _output: str | Path,
+        _package: object,
+        _options: object | None = None,
+    ) -> pipeline.PipelineResult:
+        intermediate.write_bytes(b"PK pandoc")
+        raise PipelineError("PIPELINE-PANDOC", "pandoc gagal")
+
+    monkeypatch.setattr(pipeline, "run_pipeline", fail_after_pandoc)
+
+    assert main(["build", str(source), "--target", "docx"]) == 1
+    assert "PIPELINE-PANDOC" in capsys.readouterr().err
+    assert not intermediate.exists()
 
 
 def test_build_requires_report_name(
