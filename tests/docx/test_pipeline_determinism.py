@@ -5,7 +5,7 @@ import os
 import shutil
 import zipfile
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 from lxml import etree
@@ -260,6 +260,67 @@ def test_build_is_identical_from_two_different_roots(tmp_path: Path) -> None:
     assert _bibliography_count(first.output) > 0
     manifest = json.loads(second.manifest.read_text(encoding="utf-8"))
     assert manifest["output"]["sha256"] == sha256_file(second.output)
+
+
+def _prepare_citeproc_source(root: Path) -> Path:
+    """Buat dokumen dengan dua entri bibliografi tanpa PlantUML."""
+    shutil.copy2(resolve_reference().parent / "citation.csl", root / "citation.csl")
+    (root / "references.bib").write_text(
+        "@book{satu, author={Penulis, Satu and Penulis, Dua and Penulis, Tiga}, "
+        "title={Buku Satu}, year={2020}}\n"
+        "@book{dua, author={Penulis, Empat}, title={Buku Dua}, year={2021}}\n",
+        encoding="utf-8",
+    )
+    source = root / "document.md"
+    source.write_text(
+        "---\n"
+        'report_name: "Tugas"\n'
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  enabled: false\n"
+        "titles:\n"
+        '  bibliography: "DAFTAR PUSTAKA"\n'
+        "bibliography: references.bib\n"
+        "csl: citation.csl\n"
+        "---\n\n"
+        "# Bab\n\n"
+        "Kutipan pertama [@satu] dan kedua [@dua].\n",
+        encoding="utf-8",
+    )
+    return source
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
+def test_staged_csl_drives_citeproc_without_plantuml(tmp_path: Path) -> None:
+    source = _prepare_citeproc_source(tmp_path)
+    result = pipeline.build_document(
+        source,
+        tmp_path / "out" / "Tugas.docx",
+        _PackageAdapter(),
+        pipeline.PipelineOptions(
+            reference=resolve_reference(),
+            pandoc_version="3.13",
+            keep=True,
+        ),
+    )
+
+    with zipfile.ZipFile(result.intermediate) as intermediate_archive:
+        intermediate_custom = intermediate_archive.read(CUSTOM_PROPERTIES_PART)
+    with zipfile.ZipFile(result.output) as final_archive:
+        final_custom = final_archive.read(CUSTOM_PROPERTIES_PART)
+    custom = final_custom.decode("utf-8")
+
+    assert final_custom == intermediate_custom
+    assert "<vt:lpwstr>citation.csl</vt:lpwstr>" in custom
+    for value in etree.fromstring(final_custom).itertext():
+        if value.strip():
+            assert not PureWindowsPath(value).is_absolute()
+            assert not PurePosixPath(value).is_absolute()
+            assert ":\\" not in value
+    assert _bibliography_count(result.output) == 2
+    assert "dkk." in _document_text(result.output)
 
 
 def _prepare_collision_source(root: Path) -> Path:
