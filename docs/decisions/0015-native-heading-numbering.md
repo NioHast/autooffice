@@ -6,8 +6,7 @@
 - Rujukan: [ADR 0006](0006-quality-migration-and-humanizer.md),
   [ADR 0013](0013-remove-pdf-arial.md),
   [kontrak DOCX](../contracts/docx.md),
-  [numbering DOCX](../dev/docx/numbering.md), dan
-  [format.yaml](../dev/formats.md)
+  [engine DOCX](../dev/docx-engine.md)
 
 ## Daftar isi
 

@@ -3,7 +3,7 @@
 - Status: diterima
 - Tanggal: 2026-11-18
 - Pemilik: DOCX owner
-- Rujukan: [rencana clean room](../dev/clean-room-plan.md),
+- Rujukan: [engine DOCX](../dev/docx-engine.md),
   [kontrak DOCX](../contracts/docx.md),
   [kontrak CLI](../contracts/cli.md),
   [kontrak dokumentasi](../contracts/documentation.md),
@@ -30,7 +30,7 @@ terlihat.
 
 Clean room mengganti pipeline itu, bukan merapikannya. Kode lama tidak
 diperbaiki bertahap dan tidak diimpor oleh engine baru. Rencana kerja, wave,
-dan kepemilikan berkas ada di [rencana clean room](../dev/clean-room-plan.md).
+dan kepemilikan berkas ada di [engine DOCX](../dev/docx-engine.md).
 
 ## Keputusan
 

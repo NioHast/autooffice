@@ -26,7 +26,7 @@ Sumber: AUTO_OFFICE_PLAN.md bagian 13.2 (F0-CONTRACTS) dan 3.2 sampai 3.5.
 | [cli.md](cli.md) | Permukaan CLI, target matrix, output, exit code. | 10 |
 | [coverage.md](coverage.md) | Coverage, exclusion, dan report. | 12.3, 12.11 |
 | [design-token.md](design-token.md) | Token, theme, font, dan kontras. | 11 |
-| [docx.md](docx.md) | DOCX API dan parity baseline DOCX. | 8.2 |
+| [docx.md](docx.md) | Pipeline DOCX, filter, package, reference, numbering, dan manifest. | 8.2 |
 | [documentation.md](documentation.md) | Gate dokumentasi dan TOC. | 12.9 |
 | [ownership.md](ownership.md) | File ownership dan lane map. | 14, 15.6 |
 | [test-quality.md](test-quality.md) | Test quality, golden, dan visual. | 12.1, 12.2, 12.10 |

@@ -11,9 +11,7 @@
 - Rujukan: [ADR 0015](0015-native-heading-numbering.md),
   [ADR 0018](0018-retire-styles-and-disable-highlighting.md),
   [kontrak DOCX](../contracts/docx.md),
-  [style DOCX](../dev/docx/styles.md),
-  [format dan struktur](../dev/formats.md), dan
-  [roadmap penyederhanaan](../dev/roadmap-simplification.md)
+  [engine DOCX](../dev/docx-engine.md)
 
 ## Konteks
 

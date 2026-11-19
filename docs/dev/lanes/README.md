@@ -21,9 +21,6 @@ terdaftar pada indeks dan tidak dianggap "tidak terdaftar di indeks kontrak".
 
 | Lane | File kontrak | Status |
 | --- | --- | --- |
-| E-05 tabel header-only | `e05-tabel-header-only.md` | aktif |
-| B-11 mutation gaps | `b11-mutation-gaps.md` | aktif |
-| gate-wiring | `gate-wiring.md` | aktif |
 | 1.1 filter skeleton | `1.1-filter-skeleton.md` | aktif |
 | 1.2 package layer | `1.2-package-layer.md` | aktif |
 | 1.3 CLI engine | `1.3-cli-engine.md` | aktif |

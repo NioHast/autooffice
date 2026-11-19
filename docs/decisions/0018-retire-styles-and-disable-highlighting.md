@@ -5,8 +5,7 @@
 - Pemilik: DOCX owner
 - Rujukan: [ADR 0015](0015-native-heading-numbering.md),
   [kontrak DOCX](../contracts/docx.md),
-  [style DOCX](../dev/docx/styles.md),
-  [format dan struktur](../dev/formats.md), dan
+  [engine DOCX](../dev/docx-engine.md) dan
   [format dokumen pengguna](../user/document-format.md)
 
 ## Konteks

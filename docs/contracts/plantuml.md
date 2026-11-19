@@ -75,8 +75,8 @@ def plantuml_version(executable: Path) -> str: ...
   1.2026.10. Untuk jar, versi dibaca dari manifest tanpa memanggil JVM; probe
   `--version` menjadi fallback bila manifest tidak dapat dipakai.
 - Semua kegagalan render memakai `PlantUmlError` dengan atribut `code` berisi
-  kode `PLANTUML-*`. Stage DOCX juga dapat melempar `StageError` atau
-  `ToolMissingError` dengan kode `PLANTUML-*`.
+  kode `PLANTUML-*`. Pipeline DOCX membungkus kegagalan saat build dengan kode
+  yang sama.
 
 ## Aturan sumber dan path
 
@@ -178,17 +178,14 @@ Kegagalan menghentikan build dan tidak menulis PNG final.
 | `PLANTUML-FAILED` | DOCX | PlantUML keluar dengan kode error selain kode khusus. |
 | `PLANTUML-SYNTAX` | DOCX | PlantUML melaporkan syntax error (exit code 200). |
 | `PLANTUML-NO-DIAGRAM` | DOCX | Sumber tidak memuat diagram (exit code 50). |
+| `PLANTUML-MISSING` | DOCX | PlantUML dibutuhkan tetapi executable dan cache tidak tersedia. |
 | `PLANTUML-TIMEOUT` | bersama | Render atau probe versi melewati batas waktu. |
 | `PLANTUML-OUTPUT` | bersama | PNG tidak dihasilkan, tidak lengkap, atau tidak valid. |
 | `PLANTUML-CACHE` | bersama | Cache tidak dapat dibaca, ditulis, atau disalin, atau path/entri cache berupa symlink. |
-| `PLANTUML-WORKSPACE` | DOCX | Stage tidak mendapat workspace. |
-| `PLANTUML-NO-DOCUMENT` | DOCX | Stage tidak mendapat document pada konteks. |
-| `PLANTUML-STAGE` | DOCX | Kegagalan internal stage yang tidak terklasifikasi. |
 
-Stage DOCX dapat melempar `ToolMissingError` dengan kode `TOOL-MISSING` bila
+Pipeline DOCX melempar `PlantUmlError` dengan kode `PLANTUML-MISSING` bila
 masih ada diagram yang perlu dirender dan PlantUML tidak ditemukan setelah cache
-diperiksa. Kode itu tetap dianggap kegagalan PlantUML dan pesannya menyebut
-`AUTOOFFICE_PLANTUML`.
+diperiksa. Pesannya menyebut `AUTOOFFICE_PLANTUML`.
 
 ## Cache
 
@@ -221,7 +218,7 @@ atau opsi render menghasilkan cache key baru. File cache yang rusak atau bukan
 PNG lengkap dihapus dan dirender ulang.
 
 Pipeline DOCX memakai dua lapis cache. Lapis pertama adalah PNG workspace di
-`.laporan-build/gambar/plantuml-<hash>.png`. Hash 12 karakter dihitung dari isi
+`<output>.build/gambar/plantuml-<hash>.png`. Hash 12 karakter dihitung dari isi
 diagram yang dinormalisasi dan `RenderOptions` (`dpi`, `background`). PNG
 workspace yang valid dipakai ulang tanpa memanggil PlantUML; hash ini tidak
 memuat versi engine.
@@ -240,10 +237,10 @@ Kunci cache persisten dihitung dari payload kanonik berisi:
 
 Sidecar memuat `format`, `digest`, `render_hash`, `options`, dan `fingerprint`.
 Saat engine tersedia, lookup memakai digest penuh sehingga perubahan engine
-menghasilkan render baru. Bila engine tidak tersedia, stage mencari sidecar
+menghasilkan render baru. Bila engine tidak tersedia, pipeline mencari sidecar
 dengan `render_hash` dan opsi yang cocok, memvalidasi PNG, lalu menyalin PNG
 valid tanpa memanggil PlantUML. Bila tidak ada cache yang cocok dan engine tidak
-tersedia, stage melempar `ToolMissingError` seperti build tanpa cache. Entri
+tersedia, pipeline melempar `PLANTUML-MISSING` seperti build tanpa cache. Entri
 yang rusak atau tidak lengkap dihapus lalu dirender ulang; entri dengan kunci
 berbeda dibiarkan sebagai cache untuk sumber atau opsi lain.
 
@@ -265,37 +262,36 @@ PNG dan sidecar ditulis melalui berkas sementara, `flush`, `fsync`, lalu
 
 | Resource | Deck | DOCX |
 | --- | --- | --- |
-| Ukuran sumber | 1.000.000 byte | Tidak ada batas khusus di stage. |
+| Ukuran sumber | 1.000.000 byte | divalidasi dari isi fence |
 | Output PNG | 64 MiB | 32 MiB |
 | Output teks proses | 64 KiB per stream | stderr dipotong 2.000 karakter pada pesan error |
 | Render | 180 detik | 180 detik |
-| Probe versi | 30 detik | Tidak dipanggil stage. |
+| Probe versi | 30 detik | Tidak dipanggil pipeline. |
 
 - Renderer deck menjalankan proses dalam process group baru dan menghentikan
   seluruh pohon proses saat timeout. Windows memakai Job Object dengan fallback
   `%SystemRoot%\System32\taskkill.exe /T`; POSIX memakai `killpg`.
 - Penyalinan PNG cache dan output deck memakai `tempfile.mkstemp`, `flush`,
   `fsync`, lalu `os.replace`.
-- Stage DOCX menulis PNG hanya setelah output lolos batas ukuran dan validasi
-  PNG.
+- Pipeline DOCX menulis PNG hanya setelah output lolos batas ukuran dan
+  validasi PNG.
 - Timeout, exit code bukan nol, output kosong, output terlalu besar, atau PNG
   tidak valid menghasilkan error keras.
 
 ## Integrasi DOCX
 
-- Stage bernama `plantuml`, urutan 20, berjalan setelah `validate` dan sebelum
-  `style_reference`.
-- Stage membaca body `document.md`, mengekstrak fence `{.plantuml ...}`,
-  merender, lalu menulis Markdown hasil penggantian ke `plantuml.md` dan
-  artifact `plantuml.markdown`.
+- Render berjalan sebelum Pandoc, setelah validasi Markdown.
+- Pipeline membaca body `document.md`, mengekstrak fence `{.plantuml ...}`,
+  merender PNG ke `<output>.build/gambar/`, lalu menulis Markdown materialized
+  `<output>.build/<stem>.materialized.md`.
 - Fence diganti dengan `![caption](gambar/plantuml-<hash>.png)`.
 - Caption wajib dan menjadi alt text, bukan nomor manual.
-- Nomor `Gambar bab.n` diberikan stage caption DOCX, bukan stage PlantUML.
-- Stage selalu menulis `plantuml.md`, termasuk untuk dokumen tanpa blok, agar
-  `front_matter` memiliki sumber body eksplisit.
+- Nomor `Gambar bab.n` diberikan filter caption, bukan renderer PlantUML.
+- Markdown materialized selalu ditulis, termasuk untuk dokumen tanpa blok,
+  sehingga pipeline selalu menyerahkan satu sumber body ke Pandoc.
 - Diagram identik dalam satu build hanya dirender sekali.
 - `check` tidak merender PlantUML dan tidak memvalidasi isi fence. Validasi
-  caption dan isi terjadi saat build pada stage `plantuml`.
+  caption dan isi terjadi saat build.
 
 ## Integrasi deck
 
@@ -331,10 +327,10 @@ PNG dan sidecar ditulis melalui berkas sementara, `flush`, `fsync`, lalu
 | Perubahan sumber, theme, versi, dan opsi mengganti cache key. | `tests/deck/media/test_plantuml.py` |
 | Engine hilang, versi lama, atau gagal berarti error keras. | `tests/deck/media/test_plantuml.py` |
 | `doctor` melaporkan pemeriksaan `plantuml`. | `tests/cli/test_doctor.py` |
-| Fence DOCX wajib caption, dirender, dan diganti gambar. | `tests/docx/test_plantuml_docx.py` |
-| Cache persisten DOCX dipakai ulang tanpa engine dan bertahan setelah workspace dibersihkan. | `tests/docx/test_plantuml_docx.py` |
-| Cache persisten DOCX ditolak bila direktori atau entrinya symlink. | `tests/docx/test_plantuml_docx.py` |
-| Syntax error DOCX memakai `PLANTUML-SYNTAX` dan tidak menulis PNG. | `tests/docx/test_plantuml_docx.py` |
+| Fence DOCX wajib caption, dirender, dan diganti gambar. | `tests/docx/test_plantuml_stage.py` |
+| Cache persisten DOCX dipakai ulang tanpa engine dan bertahan setelah workspace dibersihkan. | `tests/docx/test_plantuml_stage.py` |
+| Cache persisten DOCX ditolak bila direktori atau entrinya symlink. | `tests/docx/test_plantuml_stage.py` |
+| Syntax error DOCX memakai `PLANTUML-SYNTAX` dan tidak menulis PNG. | `tests/docx/test_plantuml_stage.py` |
 | Diagram masuk PPTX sebagai picture dengan alt. | `tests/deck/render/pptx/test_diagram.py` |
 | Tidak ada fallback teks atau shape. | `tests/deck/render/pptx/test_diagram.py` |
 
