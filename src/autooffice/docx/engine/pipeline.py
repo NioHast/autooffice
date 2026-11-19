@@ -644,11 +644,29 @@ def _apply_roles(package: PackagePort, roles: Sequence[str]) -> None:
     """Terapkan peran section dan bungkus kegagalan jumlah sebagai pipeline error."""
     try:
         package.apply_sections(roles)
-    except SectionError as error:
-        raise PipelineError(
-            "PIPELINE-ROLES",
-            f"rencana {len(roles)} peran tidak sesuai dengan section DOCX: {error}",
-        ) from error
+    except PackageError as error:
+        if isinstance(error, SectionError):
+            raise PipelineError(
+                "PIPELINE-ROLES",
+                f"rencana {len(roles)} peran tidak sesuai dengan section DOCX: {error}",
+            ) from error
+        raise _pipeline_error(error) from error
+
+
+def _open_package(package: PackagePort, path: Path) -> None:
+    """Buka package dan ubah kegagalan domain menjadi ``PipelineError``."""
+    try:
+        package.open(path)
+    except PackageError as error:
+        raise _pipeline_error(error) from error
+
+
+def _apply_heading_numbering(package: PackagePort, num_id: int) -> None:
+    """Pasang numbering heading dengan error package yang sudah dibungkus."""
+    try:
+        package.apply_heading_numbering(num_id)
+    except PackageError as error:
+        raise _pipeline_error(error) from error
 
 
 def _pipeline_error(error: PackageError) -> PipelineError:
@@ -780,8 +798,8 @@ def build_document(
         finally:
             discard_metadata_file(metadata)
         package_started = time.perf_counter()
-        package.open(intermediate)
-        package.apply_heading_numbering(heading_num_id(config.heading_numbering))
+        _open_package(package, intermediate)
+        _apply_heading_numbering(package, heading_num_id(config.heading_numbering))
         _apply_roles(package, roles)
         _verify_package(package)
         version, version_warnings = _pandoc_identity(settings)

@@ -252,7 +252,10 @@ def test_pipeline_error_notes_are_printed(
     assert stderr.count("catatan:") == 1
 
 
-@pytest.mark.parametrize("code", ["PACKAGE-ABSOLUTE-PATH", "PACKAGE-SAVE"])
+@pytest.mark.parametrize(
+    "code",
+    ["PACKAGE-ABSOLUTE-PATH", "PACKAGE-SAVE", "PACKAGE-OPEN", "PACKAGE-NUMBERING"],
+)
 def test_package_error_is_clean_cli_error(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

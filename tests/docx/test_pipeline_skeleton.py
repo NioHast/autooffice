@@ -16,7 +16,12 @@ from autooffice.docx.document import Document, read_document
 from autooffice.docx.engine import pipeline
 from autooffice.docx.errors import ConfigError, PipelineError
 from autooffice.docx.numbering import ARABIC_DOTTED, ROMAN_CHAPTER
-from autooffice.docx.package import PackageSaveError, PackageVerifyError
+from autooffice.docx.package import (
+    NumberingError,
+    PackageOpenError,
+    PackageSaveError,
+    PackageVerifyError,
+)
 
 
 class _FakePackage:
@@ -456,6 +461,51 @@ def test_pipeline_wraps_package_save_error(
     monkeypatch.setattr(pipeline, "read_document", lambda path: _document())
     monkeypatch.setattr(pipeline, "validate_front_matter", lambda front_matter: DocumentConfig())
     monkeypatch.setattr(package, "save", fail_save)
+
+    with pytest.raises(PipelineError) as captured:
+        pipeline.build_document(
+            source,
+            tmp_path / "Tugas.docx",
+            package,
+            pipeline.PipelineOptions(
+                reference=tmp_path / "reference.docx",
+                runner=runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert captured.value.code == code
+
+
+@pytest.mark.parametrize(
+    ("method", "error", "code"),
+    [
+        ("open", PackageOpenError("bukan DOCX valid"), "PACKAGE-OPEN"),
+        ("apply_heading_numbering", NumberingError("numId tidak valid"), "PACKAGE-NUMBERING"),
+    ],
+)
+def test_pipeline_wraps_package_open_and_numbering_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    error: Exception,
+    code: str,
+) -> None:
+    events: list[str] = []
+    package = _FakePackage(events)
+    runner = _FakeRunner(events)
+    source = tmp_path / "document.md"
+    source.write_text("---\n---\n", encoding="utf-8")
+
+    def fail_open(path: str | Path) -> None:
+        raise error
+
+    def fail_numbering(num_id: int) -> None:
+        raise error
+
+    monkeypatch.setattr(pipeline, "read_document", lambda path: _document())
+    monkeypatch.setattr(pipeline, "validate_front_matter", lambda front_matter: DocumentConfig())
+    monkeypatch.setattr(package, method, fail_open if method == "open" else fail_numbering)
 
     with pytest.raises(PipelineError) as captured:
         pipeline.build_document(
