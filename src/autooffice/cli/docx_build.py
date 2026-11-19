@@ -82,6 +82,7 @@ def build_document(
     from autooffice.docx.document import read_document
     from autooffice.docx.engine import pipeline
     from autooffice.docx.errors import DocxNextError
+    from autooffice.docx.paths import intermediate_path
 
     try:
         document = read_document(source)
@@ -98,7 +99,7 @@ def build_document(
         _require_pipeline(pipeline)
         plan_notes = [f"direktori output: {output.parent}"]
         if keep:
-            plan_notes.append(f"intermediate dipertahankan: {_intermediate_path(output)}")
+            plan_notes.append(f"intermediate dipertahankan: {intermediate_path(output)}")
         return BuildOutcome(
             source=source,
             kind=InputKind.MARKDOWN,
@@ -108,7 +109,7 @@ def build_document(
             dry_run=True,
         )
 
-    intermediate = _intermediate_path(output)
+    intermediate = intermediate_path(output)
     warnings: list[str] = []
     ensure_directory(output.parent)
     try:
@@ -157,11 +158,6 @@ def _report_name(front_matter: Mapping[str, object], source: Path) -> str:
             path=str(source),
         )
     return value.strip()
-
-
-def _intermediate_path(output: Path) -> Path:
-    """Path DOCX mentah Pandoc yang dipakai pipeline untuk ``output``."""
-    return output.with_name(f"{output.stem}.pandoc.docx")
 
 
 def _discard_intermediate(path: Path) -> str | None:

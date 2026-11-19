@@ -53,6 +53,7 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 | `src/autooffice/cli/docx_build.py` | Jembatan CLI ke pipeline DOCX dan `DocumentPackageAdapter`. |
 | `src/autooffice/cli/targets.py` | Matriks target, parsing target, deteksi input. |
 | `src/autooffice/cli/outputs.py` | Path output, intermediate, state, cache, dan tulis atomik. |
+| `src/autooffice/docx/paths.py` | Nama path intermediate Pandoc yang dipakai engine dan CLI. |
 | `src/autooffice/docx/engine/pipeline.py` | Urutan build DOCX, peran section, Pandoc, manifest. |
 | `src/autooffice/docx/engine/metadata.py` | Kurasi metadata Pandoc. |
 | `src/autooffice/docx/engine/manifest.py` | Skema `build.json`, hash, dan tulis atomik. |

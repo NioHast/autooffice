@@ -57,6 +57,7 @@ from ..filter.terms import parse_terms
 from ..filter.toc import TOC_METADATA_KEY
 from ..numbering import FILTER_NUMBERING, heading_num_id
 from ..package.errors import PackageError, SectionError
+from ..paths import intermediate_path
 from ..plantuml import (
     SOURCE_DATE_EPOCH,
     RenderOptions,
@@ -768,7 +769,7 @@ def build_document(
     reference = _reference_path(document, settings)
     destination = Path(output)
     workspace = _workspace_path(destination, settings)
-    intermediate = destination.with_name(f"{destination.stem}.pandoc.docx")
+    intermediate = intermediate_path(destination)
     try:
         materialized = _materialize_markdown(
             document,
