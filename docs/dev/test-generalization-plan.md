@@ -200,3 +200,68 @@ bersama.
 - [formats.md](formats.md): format sebagai data dan struktur paket.
 - [quality-gates.md](quality-gates.md): langkah gate dan checker dokumentasi.
 - [Kontrak DOCX](../contracts/docx.md): janji perilaku yang dilindungi oracle.
+
+## 13. Hasil
+
+- Tanggal: 2026-11-19.
+- Basis: `main` `52e26b6`.
+- Lingkup: `tests/docx/**` dibandingkan oracle `tests/formats/test_conformance.py`
+  (19 oracle, 38 test atas dua fixture). Tidak ada berkas test yang dihapus;
+  tujuh fungsi duplikat dihapus dari lima berkas.
+
+### 13.1 Angka sebelum dan sesudah
+
+| Metrik | Sebelum | Sesudah | Selisih |
+| --- | ---: | ---: | ---: |
+| Test terkoleksi `tests/docx` | 439 | 432 | -7 |
+| Test terkoleksi `tests/formats` | 38 | 38 | 0 |
+| Test terkoleksi gabungan | 477 | 470 | -7 |
+| Baris `tests/docx/**` | 7.608 | 7.327 | -281 |
+| Baris `tests/formats/**` | 1.068 | 1.068 | 0 |
+| Coverage global (`--cov-branch`, seluruh suite) | 92,1945% | 92,1991% | +0,0046 poin |
+
+Target baris bagian 7 tidak dipakai sebagai target G3 final karena angka itu
+disusun sebelum cutover dan sebelum audit museum. Pemangkasan berhenti pada test
+yang benar-benar duplikat oracle; test unit logika, error, edge case, dan museum
+tetap dipertahankan sesuai bagian 6.
+
+### 13.2 Test yang dihapus
+
+| Berkas | Fungsi | Oracle pengganti | Alasan |
+| --- | --- | --- | --- |
+| `test_pipeline_sections.py` | `test_two_headings_produce_two_sections` | Oracle 1 (jumlah section) | Menjalankan Pandoc nyata, lalu hanya menghitung `w:sectPr`. Harness membangun fixture dua format dan membandingkan section dengan rencana peran. |
+| `test_pipeline_section_break.py` | `test_materialized_section_break_produces_two_sections` | Oracle 1 dan 3 (`pgSz`/`pgMar`) | Hanya memeriksa dua section dan geometri reference. Kedua fixture memuat `section-break` dan oracle sudah memeriksa jumlah section serta seluruh atribut geometri. |
+| `test_pipeline_roles.py` | `test_twelve_section_plan_has_one_role_per_section` | Oracle 1 (jumlah section dan role) | Hanya mengulang tuple role untuk 12 section. Fixture `undip-msi` mencakup cover, front, dua body, dan back sehingga oracle 1 menguji kelas yang sama. |
+| `test_pipeline_metadata.py` | `test_build_keeps_logo_citation_and_caption_without_title_block` | Oracle 4, 5, media/logo, dan larangan `Title`/`Author` | Seluruh assertion-nya sudah jadi oracle conformance: caption, judul TOC, field TOC tunggal, sitasi `(Nama, Tahun)`, logo tertanam, dan tidak ada paragraf `Title`/`Author`. |
+| `test_filter_toc.py` | `test_marker_is_replaced_by_title_and_single_field` | Oracle 5 dan posisi TOC | Hanya memeriksa judul, `TOCHeading`, satu field, dan urutan paragraf. Marker ganda dan idempotensi tetap diuji oleh test lain. |
+| `test_filter_toc.py` | `test_custom_title_comes_from_metadata` | Oracle 5 (judul dari `titles.toc`) | Kedua fixture memakai judul TOC kustom; oracle membandingkan judul output dengan nilai fixture. |
+| `test_filter_toc.py` | `test_pandoc_writes_toc_heading_paragraph_style` | Oracle 5, posisi TOC, dan oracle 8 | Hanya memeriksa posisi, `TOCHeading`, dan tidak adanya direct formatting. Semua sudah diperiksa oracle pada DOCX hasil build penuh. |
+
+Test berikut tidak dihapus meskipun berdekatan dengan kategori duplikat:
+
+| Test | Alasan dipertahankan |
+| --- | --- |
+| `test_filter_toc.py::test_field_instruction_is_complete_and_uncached` | Oracle 5 saat ini memeriksa keberadaan field dan judul, bukan isi instruksi `TOC \o "1-3" \h \z \u`, urutan `fldChar`, dan ketiadaan cache. |
+| `test_filter_toc.py` config, error, marker ganda, idempotensi | `toc: false` tidak punya fixture, sedangkan error `TOC-MARKER-*`, `TOC-TITLE`, `TOC-FIELD`, marker ganda, dan idempotensi adalah error/edge path. |
+| `test_filter_captions.py` unit label, nomor, counter, prefix, dan sel tabel | Logika ordinal, parser label, error `CAPTION-*`, dan edge gambar/tabel dalam sel tidak diproduksi fixture; sebagian adalah museum B-01/B-03. |
+| `test_filter_lists.py` urutan kanonik, teks TC, persamaan, lampiran, dan idempotensi | Oracle hanya menghitung TC per kategori; urutan daftar, posisi, teks TC, TC persamaan/lampiran, dan idempotensi tidak diperiksa conformance. Ini museum C-01/C-17. |
+| `test_package_sections.py`, `test_package_numbering.py`, `test_package_roundtrip.py` | Unit package, error path, idempotensi, dan roundtrip; conformance hanya memeriksa boundary DOCX akhir. |
+| `test_manifest.py` kegagalan tulis manifest | F01 membutuhkan failure injection; oracle manifest hanya memeriksa schema dan hash output sukses. |
+| `test_pipeline_metadata.py::test_build_with_toc_disabled_writes_no_toc_field` | Tidak ada fixture `toc: false`; oracle belum bisa menggantikan test ini. |
+
+### 13.3 Audit museum
+
+| ID | Test museum yang dipertahankan | Conformance menangkap kelas bug? | Keputusan | Alasan |
+| --- | --- | --- | --- | --- |
+| B-01 | `test_filter_captions.py::test_table_source_prefix_is_rejected`, `::test_english_source_prefix_is_rejected`, `::test_figure_source_prefix_with_colon_is_rejected`, `::test_label_without_number_is_allowed`, `::test_figure_3d_title_is_allowed`, `::test_filter_writes_prefix_once` | Tidak. Fixture hanya memuat caption tanpa prefix. | Dipertahankan | Butuh input prefix asing dan pembeda `3D`/label tanpa nomor; oracle 4 hanya memeriksa caption normal. |
+| B-02 | `test_validate_stage.py::test_front_matter_layout_table_without_caption_is_ignored`, `::test_body_start_line_skips_unnumbered_front_matter`, `::test_body_start_line_skips_code_fence_heading`, `::test_table_without_caption_rejected` | Tidak. Fixture tidak punya tabel front matter. | Dipertahankan | Butuh letak tabel di front matter dan batas `body_start_line`. |
+| B-03 | `test_filter_captions.py::test_figure_inside_table_cell_is_untouched`, `::test_nested_table_inside_cell_is_untouched`, `test_validate_stage.py::test_image_in_table_cell_without_alt_accepted` | Tidak. Fixture tidak punya gambar di dalam sel. | Dipertahankan | Butuh edge gambar dalam sel dan alt text sel. |
+| C-01 | `test_filter_lists.py::test_canonical_order_ignores_marker_order` | Tidak. Oracle hanya menghitung TC, bukan urutan daftar. | Dipertahankan | Urutan kanonik TABEL, GAMBAR, PERSAMAAN, LAMPIRAN adalah kelas C-01. |
+| C-17 | `test_filter_lists.py::test_canonical_order_ignores_marker_order`, `::test_every_list_title_starts_on_new_page`, `::test_duplicate_markers_render_one_list_with_one_page_break` | Tidak. Oracle tidak memeriksa posisi daftar. | Dipertahankan | Posisi dan jumlah page break per daftar adalah kelas C-17. |
+| D-01 | Tidak ada test di suite saat ini. | Tidak. Fixture tidak mengeset `font.body.color`/`first_line_indent` kustom. | Tidak ada yang dihapus | Gap lama; perlu test build baru di luar G3. |
+| E-01 | `test_filter_terms.py::test_table_caption_is_untouched_but_cell_is_styled` | Tidak. Fixture tidak memuat istilah di caption/sel tabel. | Dipertahankan | Butuh edge istilah di caption dan sel tabel. |
+| E-02 | `test_filter_terms.py::test_term_in_footnote_is_wrapped` | Ya untuk output footnote, tetapi test unit memeriksa node `Note` dan bukan duplikat murni. | Dipertahankan | Oracle 7 menjaga output; test filter menjaga jalur AST dan tetap murah. |
+| E-03 | `test_filter_terms.py::test_code_span_and_code_block_are_untouched`, `test_validate_stage.py::test_multiline_code_span_does_not_hide_table` | Tidak. Fixture tidak punya inline code multi-baris. | Dipertahankan | Butuh input code span/fence dan interaksi dengan scanner tabel. |
+| E-05 | Test `test_validate_stage.py` untuk header-only table, caption pipa, dan dua tabel | Tidak. Fixture tidak punya tabel header-only. | Dipertahankan | Seluruh edge E-05 hanya muncul pada input khusus. |
+| F01 | `test_manifest.py::test_pipeline_writes_manifest_after_package_save`, `::test_pipeline_manifest_failure_fails_build_and_keeps_docx` | Tidak. Oracle manifest hanya memeriksa build sukses. | Dipertahankan | Butuh failure injection; test saat ini mereproduksi perilaku F01 yang masih terbuka, bukan regression fix-sensitive. |
+| F02 | `test_pipeline_skeleton.py::test_pipeline_calls_stages_in_fixed_order` | Tidak. Oracle tidak memeriksa urutan stage. | Dipertahankan | Urutan tetap adalah kontrak pipeline yang tidak terlihat dari DOCX sukses. |

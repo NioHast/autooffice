@@ -39,39 +39,6 @@ def test_pandoc_command_requests_chapter_sections(tmp_path: Path) -> None:
 
 @pytest.mark.integration
 @pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
-def test_two_headings_produce_two_sections(tmp_path: Path) -> None:
-    source = tmp_path / "document.md"
-    source.write_text(
-        "---\ntoc: false\ncaptions:\n  enabled: false\n---\n\n"
-        "# Pendahuluan\n\nTeks pendahuluan.\n\n# Metode\n\nTeks metode.\n",
-        encoding="utf-8",
-    )
-    output = tmp_path / "out.docx"
-    command = pipeline.build_pandoc_command(
-        source,
-        output,
-        resolve_reference(),
-        toc=False,
-    )
-
-    completed = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        env=pipeline.build_pandoc_environment(),
-        check=False,
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    with zipfile.ZipFile(output) as archive:
-        root = etree.fromstring(archive.read("word/document.xml"))
-
-    assert len(list(root.iter(_tag("sectPr")))) == 2
-
-
-@pytest.mark.integration
-@pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_cover_custom_style_uses_reference_definition(tmp_path: Path) -> None:
     source = tmp_path / "document.md"
     source.write_text(
