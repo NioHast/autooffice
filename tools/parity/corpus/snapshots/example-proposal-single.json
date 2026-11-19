@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "document": "examples/proposal-single/document.md",
-  "source_sha256": "98bb9e35009650079779aa8ee4335e9c95428c579487a2c2a15f3e255afcb665",
+  "source_sha256": "f4ed9e439f8d058a3a01cfab0c6d0a05eebc6b1ea732b1dfb826b531c589eaee",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "9c865a5c925d9eb76110b54db17281878482b6708dfcc8cacd325a586e7632f8",
+  "docx_sha256": "5bec063792831118eb3800b69e8f4bff9ab6febb5105428659dcbcda0e126ead",
   "docx_file": "Tugas.docx",
   "paragraph_count": 109,
   "table_count": 1,
@@ -289,7 +289,7 @@
     {
       "index": 28,
       "style": "Compact",
-      "text": "memvalidasi front matter, aset, dan urutan bab sebelum proses konversi;",
+      "text": "memvalidasi front matter, caption, dan urutan heading sebelum proses konversi;",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -479,7 +479,7 @@
     {
       "index": 47,
       "style": "Compact",
-      "text": "Menjalankan autooffice check untuk memvalidasi konfigurasi dan aset.",
+      "text": "Menjalankan autooffice check untuk memvalidasi front matter, caption tabel, alt text gambar, dan urutan heading body.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -509,7 +509,7 @@
     {
       "index": 50,
       "style": "FirstParagraph",
-      "text": "Kriteria keberhasilan pada tahap ini adalah autooffice check lulus dan seluruh aset yang dirujuk dapat ditemukan. Pemeriksaan tampilan akhir dilakukan secara terpisah pada DOCX hasil build.",
+      "text": "Kriteria keberhasilan pada tahap ini adalah autooffice check lulus. Pemeriksaan tampilan akhir dilakukan secara terpisah pada DOCX hasil build.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -809,7 +809,7 @@
     {
       "index": 80,
       "style": "Compact",
-      "text": "Validasi konfigurasi dan aset",
+      "text": "Validasi konfigurasi dan caption",
       "jc": "left",
       "spacing": null,
       "ind": null,
