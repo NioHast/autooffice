@@ -16,7 +16,7 @@ boleh muncul di daftar isi atau navigation pane.
 
 Sebelumnya iterator heading membaca seluruh paragraf di `document.xml`.
 Akibatnya heading di dalam tabel ikut menjadi chapter candidate, lalu
-`stages/sections.py` memanggil `children.index(heading)` terhadap daftar child
+`package/sections.py` memanggil `children.index(heading)` terhadap daftar child
 langsung `w:body` dan gagal dengan `ValueError`.
 
 Kasus serupa muncul untuk wrapper lain. `w:ins`, `w:moveTo`, `w:sdt`, dan
@@ -40,7 +40,7 @@ chapter tidak hilang diam-diam.
 4. **Section memakai host.** `iter_sections` memakai `body_host` untuk
    menentukan `body_start`/`back_start`. Jenis section dan deteksi cover
    memakai `_section_paragraphs`, yang menembus wrapper transparan dengan
-   `w:tbl` sebagai batas. `stages/sections.py` mengindeks dan menyisipkan
+   `w:tbl` sebagai batas. `package/sections.py` mengindeks dan menyisipkan
    break memakai `body_host(paragraph)`, yaitu nenek moyang yang merupakan
    child langsung `w:body`, bukan paragraf di dalam wrapper. Boundary
    `w:sectPr` di dalam wrapper juga dikenali lewat host yang sama.

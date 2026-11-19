@@ -63,13 +63,16 @@ autooffice-pandoc-filter
 
 ## Flag
 
-| Flag | Berlaku | Aturan |
+| Flag | Perintah | Aturan |
 | --- | --- | --- |
-| `--out DIR` | semua | Direktori output, dibuat bila belum ada; tidak boleh menunjuk berkas. |
-| `--theme NAME` | `.yaml` | `indigo` atau `hitam`; menimpa theme deck; error untuk `.md`. |
-| `--dry-run` | semua | Validasi penuh dan cetak rencana; tidak menulis output, state, atau remote. |
-| `--keep` | `.md` | Mempertahankan intermediate `<stem>.pandoc.docx` dan workspace `<stem>.build`; error untuk `.yaml`. |
-| `--sync MODE` | `.yaml` + `slides` | `push` (default), `pull`, `diff`, `apply`. |
+| `--out DIR` | `build` | Direktori output, dibuat bila belum ada; tidak boleh menunjuk berkas. |
+| `--theme NAME` | `build`, `check` | `indigo` atau `hitam`; hanya input `.yaml`; error untuk `.md`. |
+| `--dry-run` | `build` | Validasi dan cetak rencana; untuk `.md` hanya baca dokumen, front matter, dan `report_name`; untuk `.yaml` validasi deck penuh. Tidak menulis output, state, atau remote. |
+| `--keep` | `build` | Mempertahankan intermediate `<stem>.pandoc.docx` dan workspace `<stem>.build`; hanya input `.md`; error untuk `.yaml`. |
+| `--sync MODE` | `build` | Hanya input `.yaml` dengan target `slides`: `push` (default), `pull`, `diff`, `apply`. |
+
+`check` dan `doctor` tidak menerima `--out` atau `--dry-run`; `check` tidak
+pernah menulis output dan `doctor` hanya memeriksa environment.
 
 `--sync` hanya valid bila target berisi `slides`. `pull`, `diff`, dan `apply`
 memerlukan state dengan `presentation_id`.
@@ -102,11 +105,14 @@ Input `.yaml`:
 
 ## Dry-run dan penulisan
 
-`--dry-run` memvalidasi input dan aset, menjalankan copy checker dan transcript
-validation, menyusun compiler, layout measurement, coverage plan, serta
-mencetak file, target, aksi Google, dan rencana diff. Dry-run juga memvalidasi
-API lane yang diperlukan tanpa memanggil Office atau jaringan. Dry-run tidak
-menulis file atau state dan tidak menulis ke Drive, Sheets, atau Slides.
+`--dry-run` hanya tersedia pada `build`. Untuk input `.md`, dry-run membaca
+`document.md`, memvalidasi skema front matter, lalu memeriksa `report_name`;
+caption, heading body, dan aset tidak divalidasi pada tahap ini. Untuk input
+`.yaml`, dry-run memvalidasi schema deck dan aset, menjalankan copy checker dan
+transcript validation, menyusun compiler, layout measurement, dan coverage
+plan, serta memvalidasi API lane yang diperlukan tanpa memanggil Office atau
+jaringan. Dry-run mencetak file, target, aksi Google, dan rencana diff. Dry-run
+tidak menulis file atau state dan tidak menulis ke Drive, Sheets, atau Slides.
 
 File final ditulis atomik. Output yang sudah selesai tidak dihapus saat target
 lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
@@ -117,7 +123,8 @@ lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
 | --- | --- |
 | 0 | Sukses; `diff` dengan perbedaan tetap 0 karena operasi diff berhasil. |
 | 1 | Validasi, build, coverage, dependency, Google, atau temuan check. |
-| 2 | Argumen CLI salah, target tidak valid, atau kombinasi flag salah. |
+| 2 | Argumen CLI salah (termasuk argparse), target tidak valid, kombinasi flag salah, atau `report_name` kosong (`CLI-REPORT-NAME`). |
+| 130 | Dibatalkan oleh pengguna (Ctrl+C). |
 
 ### Semantik exit code
 
@@ -126,7 +133,9 @@ lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
   `AutoOfficeError`) atau IO (`OSError`). `CliError` juga memakai `exit_code=1`
   untuk kegagalan validasi dan build.
 - `2` — cara pakai salah. argparse menolak argumen dengan `SystemExit(2)`, dan
-  `CliError` memakai `exit_code=2` untuk target atau kombinasi flag yang salah.
+  `CliError` memakai `exit_code=2` untuk target atau kombinasi flag yang salah,
+  termasuk `CLI-REPORT-NAME` saat `report_name` kosong.
+- `130` — `KeyboardInterrupt` ditangkap `main` dan dikembalikan sebagai 130.
 
 `src/autooffice/cli/main.py` memetakan `DocxNextError`, `AutoOfficeError`, dan
 `OSError` ke 1, lalu meneruskan `exit_code` milik `CliError`. `--help` dan

@@ -15,14 +15,14 @@ setelah F0 wajib memiliki ADR.
 | [0001-assumption-closure.md](0001-assumption-closure.md) | Penutupan asumsi A1-A25 untuk kelulusan F0. | diterima; sebagian superseded oleh 0013 |
 | [0002-scope-and-package.md](0002-scope-and-package.md) | Satu proyek, satu package Python, satu CLI, dan penghapusan repo lama. | diterima; target superseded oleh 0013 |
 | [0003-deck-model-and-keys.md](0003-deck-model-and-keys.md) | Satu YAML per deck, ID stabil, flat key, dan 11 block type. | diterima |
-| [0004-layouts-and-rendering.md](0004-layouts-and-rendering.md) | Katalog layout, grid, design token, PPTX native, dan font. | diterima; font/PDF superseded oleh 0013 |
+| [0004-layouts-and-rendering.md](0004-layouts-and-rendering.md) | Katalog layout, grid, design token, PPTX native, dan font. | diterima; font/PDF superseded oleh 0013; Mermaid/`mmdc` digantikan 0014 |
 | [0005-google-sheets-and-pdf.md](0005-google-sheets-and-pdf.md) | Linked Sheets chart, state Google, preflight table, dan PDF COM. | diterima; PDF/COM superseded oleh 0013 |
-| [0006-quality-migration-and-humanizer.md](0006-quality-migration-and-humanizer.md) | Gate lokal, copy checker deterministik, transkrip, dan migrasi. | diterima; COM superseded oleh 0013 |
+| [0006-quality-migration-and-humanizer.md](0006-quality-migration-and-humanizer.md) | Gate lokal, copy checker deterministik, transkrip, dan migrasi. | diterima; COM superseded oleh 0013; coverage 100% diamendemen 0010 |
 | [0007-slot-span.md](0007-slot-span.md) | Span per slot preset untuk layout asimetris, terpisah dari span custom. | diterima |
 | [0008-min-one-of.md](0008-min-one-of.md) | Grup slot minimal satu untuk alternatif seperti toc group1-3 dan kpi kpi1-4. | diterima |
 | [0009-explicit-custom-rows.md](0009-explicit-custom-rows.md) | Rows custom eksplisit di `SlideIR`; compiler mengisi, planner memakai. | diterima |
 | [0010-risk-based-coverage.md](0010-risk-based-coverage.md) | Coverage global 90%, modul kritis 100%, adapter 85%; checker dan gate. | diterima; adapter PDF superseded oleh 0013 |
-| [0011-f3-cleanup.md](0011-f3-cleanup.md) | Daftar hapus/update F3, inventaris referensi legacy, urutan operasi, dan rollback. | diterima; referensi PDF/COM superseded oleh 0013 |
+| [0011-f3-cleanup.md](0011-f3-cleanup.md) | Keputusan F3: legacy dihapus setelah parity, satu package tanpa shim, dan rename terpisah; rencana rinci di [arsip](../dev/archive/0011-f3-cleanup-plan.md). | diterima; sebagian superseded oleh 0013 |
 | [0012-chart-kind-preset.md](0012-chart-kind-preset.md) | `SlotSpec.chart_kind` mengikat kind chart pada slot preset `bars`, `line`, dan `donut`. | diterima |
 | [0013-remove-pdf-arial.md](0013-remove-pdf-arial.md) | Hapus PDF/COM/`pywin32`, field DOCX manual, Arial tanpa embedding, layout Liberation Sans. | diterima |
 | [0014-plantuml.md](0014-plantuml.md) | PlantUML 1.2026.10, Java 21, Smetana, PNG, `-secure`, cache, dan sumber `.puml` menggantikan Mermaid. | diterima |
@@ -31,11 +31,11 @@ setelah F0 wajib memiliki ADR.
 | [0017-remove-caption-and-source.md](0017-remove-caption-and-source.md) | Hapus field block `caption` dan field slide `source` beserta jalur ukur, render, key, dan coverage-nya; `role: caption` pada block teks dipertahankan. | diterima |
 | [0018-retire-styles-and-disable-highlighting.md](0018-retire-styles-and-disable-highlighting.md) | Pensiunkan 12 style reference, hapus palet syntax highlighting, pertahankan `Footnote*`, dan perkuat gate parity style. | diterima |
 | [0019-reference-docx-as-single-visual-source.md](0019-reference-docx-as-single-visual-source.md) | `reference.docx` sebagai satu-satunya sumber kebenaran visual; edit reference langsung, backup biner pemilik, dan verifikasi minimal. | superseded oleh 0024 (reference dibangun `tools/reference/build.py`) |
-| [0020-per-document-settings.md](0020-per-document-settings.md) | Empat key pengaturan perilaku dokumen di front matter `document.md`; tanpa `profile`; nilai yang tidak ditulis jatuh ke perilaku tesis. | diterima; diperluas oleh 0024 (semua setelan dokumen di `document.md`) |
+| [0020-per-document-settings.md](0020-per-document-settings.md) | Pengaturan per dokumen di front matter `document.md`; kunci yang berlaku mengikuti schema `src/autooffice/docx/config/schema.py`. | superseded oleh 0024 (kunci dokumen digantikan schema clean room) |
 | [0021-table-heading-structure.md](0021-table-heading-structure.md) | Heading di dalam tabel bukan struktur dokumen (`numId=0` hanya bila belum ada `numPr`, selalu `outlineLvl=9`); wrapper `w:ins`/`w:sdt`/`w:moveTo`/`w:customXml` transparan dan section break serta `iter_sections` memakai host. | diterima |
 | [0022-lane-contracts.md](0022-lane-contracts.md) | Kontrak produk di `docs/contracts/` dan kontrak lane di `docs/dev/lanes/`; perubahan kontrak lane tidak butuh ADR, perubahan kontrak produk tetap butuh. | diterima |
 | [0023-caption-prefix-fail-loud.md](0023-caption-prefix-fail-loud.md) | Satu parser prefix caption; tanda baca setelah nomor adalah separator; label Inggris `Table`/`Figure` termasuk bersufiks gagal keras; front matter dan gambar sel tabel dikecualikan. | superseded oleh 0024 (caption judul saja; parser prefix dihapus) |
-| [0024-clean-room-docx-engine.md](0024-clean-room-docx-engine.md) | Engine clean room `docx_next/` dengan Pandoc, satu filter JSON Python, dan package pass `lxml`; mencabut ADR 0019 dan 0023; memperluas ADR 0020; menegaskan ADR 0013; manifest `out/build.json`; terms tanpa marker. | diterima |
+| [0024-clean-room-docx-engine.md](0024-clean-room-docx-engine.md) | Engine clean room `docx_next/` dengan Pandoc, satu filter JSON Python, dan package pass `lxml`; mencabut ADR 0019 dan 0023; menggantikan kunci dokumen ADR 0020; menegaskan ADR 0013; manifest `out/build.json`; terms tanpa marker. | diterima |
 
 ## Aturan ADR
 

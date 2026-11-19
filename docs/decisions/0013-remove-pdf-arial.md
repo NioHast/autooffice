@@ -61,9 +61,9 @@ metriknya dapat dipakai untuk pengukuran deterministik lewat Liberation Sans.
    PDF dari aplikasi tersebut. Alur lengkap ada di
    [panduan ekspor PDF](../user/pdf-export.md).
 8. **Sumber PDF/COM diarsipkan.** Implementasi lama disimpan di tag Git
-   `pre-pdf-removal` dan branch `archive/pdf-com`. Keduanya tidak ada di
-   working tree dan bukan sumber aktif. Pemulihan hanya dilakukan lewat ADR
-   baru.
+   `pre-pdf-removal`. Tag itu tidak ada di working tree dan bukan sumber
+   aktif. Branch `archive/pdf-com` yang disebut versi lama dokumen ini tidak
+   ada di repo. Pemulihan hanya dilakukan lewat ADR baru.
 
 ## Konsekuensi
 
@@ -114,6 +114,6 @@ metriknya dapat dipakai untuk pengukuran deterministik lewat Liberation Sans.
 
 Diterima. Perubahan target build, font theme, mekanisme finalisasi field
 DOCX, atau pengembalian COM/PDF memerlukan ADR baru. Sumber lama hanya boleh
-dirujuk sebagai arsip di tag `pre-pdf-removal` dan branch `archive/pdf-com`.
+dirujuk sebagai arsip di tag `pre-pdf-removal`.
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

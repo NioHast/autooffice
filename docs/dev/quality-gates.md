@@ -98,7 +98,8 @@ Langkah `contracts` bersifat blocking dan memeriksa kontrak kode di
 `src/autooffice/docx/contracts/`: setiap modul wajib mengekspor
 `CONTRACT`, nama lane unik, minimal enam kasus dengan satu kasus error, cakupan
 path relatif repo, serta jumlah kasus yang sama dengan
-`docs/dev/lanes/<lane>.md`. Setiap `ConfigKey` wajib menunjuk path schema yang
+`docs/dev/lanes/<lane>.md` atau arsipnya di
+`docs/dev/archive/lanes/<lane>.md`. Setiap `ConfigKey` wajib menunjuk path schema yang
 benar dan `negative_case` yang ada di `cases`; `literals` hanya boleh berisi
 literal beralasan. Checker mencetak pelanggaran yang menyebut berkas dan cara
 memperbaikinya.
@@ -128,6 +129,7 @@ Langkah `lane-contracts` membaca indeks `docs/dev/lanes/README.md` dan
 memeriksa kontrak aktif: sembilan heading wajib berurutan, minimal enam baris
 kasus dengan satu kata `gagal`/`error`/`ditolak`/`raise`, path kepemilikan,
 ID register pada kolom tabel, dan duplikasi kepemilikan antar kontrak aktif.
+Register audit hanya wajib bila ada kontrak aktif.
 Penanda `(baru)`/`(dihapus)` tidak diperiksa keberadaannya. Checker menegakkan
 struktur, bukan DoD atau kebenaran isi; mutu kontrak dinilai reviewer.
 

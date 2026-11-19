@@ -10,7 +10,6 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | Dokumen | Isi |
 | --- | --- |
 | [architecture.md](architecture.md) | Lapisan konten, pipeline DOCX/deck, dan invariant utama. |
-| [docx-engine.md](docx-engine.md) | Alur build DOCX, filter, peran section, urutan commit output, staging aset sitasi, verifikasi path, reference, numbering, dan manifest. |
 | [repo-map.md](repo-map.md) | Peta direktori dan tanggung jawab berkas. |
 | [glossary.md](glossary.md) | Istilah codebase: build, filter, package, manifest, dan sejenisnya. |
 
@@ -47,7 +46,7 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | [visual-testing.md](visual-testing.md) | Verifikasi visual PPTX manual dan batas harness. |
 | [lanes/README.md](lanes/README.md) | Indeks kontrak kerja beserta status. |
 | [lanes/_template.md](lanes/_template.md) | Templat kontrak kerja. |
-| [audit-register.md](audit-register.md) | Register ID yang dirujuk kontrak kerja. |
+| [archive/audit-register.md](archive/audit-register.md) | Arsip register ID yang dirujuk kontrak kerja lama. |
 
 ## Operasi
 
@@ -62,17 +61,10 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 
 | Dokumen | Isi |
 | --- | --- |
-| [test-generalization-plan.md](test-generalization-plan.md) | Catatan historis generalisasi test; bukan acuan perilaku aktif. |
+| [archive/test-generalization-plan.md](archive/test-generalization-plan.md) | Arsip catatan historis generalisasi test; bukan acuan perilaku aktif. |
 
 ## Kontrak kerja
 
-- [1.1 filter skeleton](lanes/1.1-filter-skeleton.md)
-- [1.2 package layer](lanes/1.2-package-layer.md)
-- [1.3 cli engine](lanes/1.3-cli-engine.md)
-- [1.4 reference final](lanes/1.4-reference-final.md)
-- [1.5 manifest](lanes/1.5-manifest.md)
-- [2.1 filter captions](lanes/2.1-captions.md)
-- [2.2 filter toc](lanes/2.2-toc.md)
-- [2.3 filter lists](lanes/2.3-lists.md)
-- [2.4 filter equations](lanes/2.4-equations.md)
-- [2.5 filter terms](lanes/2.5-terms.md)
+Tidak ada lane aktif. Lane baru memakai [templat](lanes/_template.md) dan
+mendaftar di [indeks kontrak](lanes/README.md). Sepuluh kontrak yang sudah
+selesai diarsipkan di [archive/lanes/](archive/lanes/).

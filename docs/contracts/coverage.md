@@ -33,7 +33,7 @@ assertion memeriksa perilaku yang benar.
 | Modul adapter | >= 85.0% | Boundary Google, CLI, dan DOCX sulit diuji penuh. |
 | Kode baru per commit | 95-99% | Mendorong test untuk perubahan tanpa menuntut angka sempurna. |
 
-Modul kritis:
+Modul kritis (sumber: `CRITICAL_MODULES` di `tools/quality/check_coverage.py`):
 
 - `autooffice.deck.model.keys`
 - `autooffice.deck.model.bindings`
@@ -43,6 +43,7 @@ Modul kritis:
 - `autooffice.deck.copy.rules.patterns`
 - `autooffice.deck.charts.spec`
 - `autooffice.deck.transcript.parser`
+- `autooffice.deck.media.plantuml`
 
 Modul adapter memakai pola:
 

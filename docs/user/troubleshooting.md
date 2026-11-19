@@ -18,7 +18,7 @@ Word, PowerPoint, COM, atau `pywin32`.
 - [Front matter dan kunci konfigurasi](#front-matter-dan-kunci-konfigurasi)
 - [Daftar isi dan daftar turunan](#daftar-isi-dan-daftar-turunan)
 - [PlantUML tidak ditemukan atau gagal render](#plantuml-tidak-ditemukan-atau-gagal-render)
-- [Pandoc tidak ditemukan](#pandoc-tidak-ditemukan)
+- [Pandoc tidak dapat dijalankan](#pandoc-tidak-dapat-dijalankan)
 - [Python terlalu lama](#python-terlalu-lama)
 - [`ruamel.yaml` atau YAML tidak valid](#ruamelyaml-atau-yaml-tidak-valid)
 - [Word atau PDF](#word-atau-pdf)
@@ -124,13 +124,17 @@ gambar error. Bila error berkode `PLANTUML-INPUT`, periksa `caption` dan fence
 DOCX. Bila error menyebut `!include`, salin isi yang dibutuhkan ke dalam
 diagram karena `-secure` menolak akses berkas.
 
-## Pandoc tidak ditemukan
+## Pandoc tidak dapat dijalankan
 
 Gejala:
 
 ```text
-Pandoc tidak ditemukan; build DOCX tidak dapat dilanjutkan.
+[ERROR] PIPELINE-PANDOC: pandoc tidak dapat dijalankan: <detail sistem>
+[ERROR] PIPELINE-PANDOC: pandoc gagal dengan status <kode>: <stderr Pandoc>
 ```
+
+`doctor` juga menampilkan baris `pandoc` dengan detail `tidak ditemukan; install
+Pandoc ...` bila executable tidak ada.
 
 Tindakan:
 
@@ -180,7 +184,9 @@ Periksa juga:
 - berkas harus UTF-8;
 - front matter dimulai `---` di baris pertama dan ditutup `---`;
 - gunakan spasi, bukan tab;
-- jangan memakai anchor, alias, atau merge key;
+- hindari anchor, alias, dan merge key agar front matter mudah dipindah
+  antar-tool; engine menerimanya, sedangkan tag kustom ditolak dengan
+  `CONFIG-YAML`;
 - jangan menulis kunci duplikat.
 
 ## Word atau PDF
@@ -229,15 +235,14 @@ Build tidak membutuhkan Office desktop dan tidak memiliki jalur PDF tersembunyi.
 - Bibliografi mengikuti path di front matter; nilai relatif dicari di direktori
   dokumen lalu direktori format, sedangkan nilai absolut dipakai langsung.
 - Bungkus path berspasi dengan tanda kutip di shell.
-- Jalankan `check` setelah memindahkan berkas.
+- Jalankan `check` untuk front matter dan caption; keberadaan berkas baru diuji
+  saat build.
 
-Gejala umum:
-
-```text
-berkas tidak ditemukan: gambar/diagram.png
-path 'gambar' keluar dari direktori dokumen
-bibliography harus berekstensi .bib
-```
+Untuk DOCX, pipeline tidak memeriksa path gambar. Bila berkas tidak ditemukan,
+Pandoc menulis peringatan `Could not fetch resource ...` dan mengganti gambar
+dengan alt text; build tetap berjalan. Deck memakai validator aset sendiri:
+path di luar direktori deck dilaporkan sebagai `path aset keluar dari direktori
+deck`, dan berkas yang hilang sebagai `aset tidak ditemukan`.
 
 ## Output terkunci atau gagal ditulis
 

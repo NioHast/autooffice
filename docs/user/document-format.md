@@ -29,8 +29,9 @@ saat build. Aturan visual berasal dari `reference.docx` format `undip-msi`.
 ## Front matter
 
 Front matter wajib berada di baris pertama, dibuka dan ditutup `---`. Isinya
-harus pemetaan YAML. Duplikat kunci, alias, anchor, dan tag kustom ditolak.
-Kunci yang tidak dikenal juga ditolak dengan `CONFIG-UNKNOWN-KEY`.
+harus pemetaan YAML. Duplikat kunci ditolak, begitu pula tag kustom yang tidak
+dikenal (`CONFIG-YAML`). Alias, anchor, dan merge key diterima. Kunci yang
+tidak dikenal juga ditolak dengan `CONFIG-UNKNOWN-KEY`.
 
 ```yaml
 ---
@@ -90,14 +91,18 @@ mengikuti Heading 1 di naskah.
 
 Jangan menambahkan `daftar_gambar`, `daftar_tabel`, `preset`, `margin_preset`,
 `approval`, `statement`, `references`, `reference-doc`, `template`, atau `cover`
-ke front matter. Kunci itu sudah dihapus dan menghasilkan error migrasi.
+ke front matter. Kunci itu sudah dihapus dan ditolak sebagai kunci tidak dikenal
+dengan `CONFIG-UNKNOWN-KEY`.
 
 ## Front matter Markdown
 
 Tulis seluruh tampilan front matter setelah blok YAML dan sebelum Heading 1
-bab pertama. Heading front matter wajib memakai `{-}` agar tidak mendapat
-nomor bab. Pipeline hanya mengganti marker dan menyiapkan heading body; tidak
-ada render sampul dari metadata. Karena sampul berupa teks Markdown, judul dan
+bab pertama. Heading front matter tidak memerlukan `{-}` untuk penomoran:
+penomoran H1-H3 ditentukan peran section `front`/`back` (lihat [Peran
+section](#peran-section)), bukan atribut Markdown. `{-}` tidak mengubah nomor
+DOCX; validator caption memakainya untuk melewati halaman front matter.
+Pipeline hanya mengganti marker dan menyiapkan heading body; tidak ada render
+sampul dari metadata. Karena sampul berupa teks Markdown, judul dan
 identitas di sampul harus diselaraskan manual dengan blok YAML.
 
 ````markdown
@@ -194,8 +199,9 @@ Aturan penting:
 - Logo sampul ditulis `![](logo.jpg){width=...cm}`. Path dicari di direktori
   dokumen lalu di direktori format; alt text boleh kosong.
 - Abstrak Inggris memakai `::: {custom-style="AbstractBodyEn" lang="en-US"}`.
-- Tabel tata letak pada lembar pengesahan tidak memerlukan caption karena
-  validasi caption hanya berlaku pada body.
+- Tabel tata letak pada lembar pengesahan tidak memerlukan caption bila heading
+  front matter bertanda `{-}`; validasi caption dimulai dari heading pertama
+  tanpa tanda itu.
 
 ## Peran section
 
@@ -211,8 +217,9 @@ Markdown.
 ```
 
 - `cover` membuka sampul. Letakkan setelah front matter dan sebelum blok
-  sampul pertama. Sampul tetap memerlukan `<!-- section-break -->` sebelum
-  Heading 1 pertama.
+  sampul pertama. Tidak ada validasi yang mewajibkan `<!-- section-break -->`
+  sebelum Heading 1 pertama; bila marker itu dihilangkan, sampul dan Heading 1
+  pertama bergabung dalam satu section.
 - `front` membuka front matter (lembar pengesahan, pernyataan, kata pengantar,
   abstrak, daftar). Letakkan sebelum Heading 1 front matter pertama.
 - `body` membuka bab isi. Letakkan sebelum Heading 1 bab pertama.
@@ -256,9 +263,11 @@ JUDUL LAPORAN
 - Jangan menulis `# BAB I` atau `# 1. Pendahuluan`; pipeline menambahkan nomor.
 - Jangan melompati level heading. Heading 2 dan Heading 3 boleh berbeda antar
   dokumen selama tetap bersarang.
-- Atribut `{.unnumbered}` atau `{-}` wajib dipakai pada heading front matter
-  (`# LEMBAR PENGESAHAN {-}`) dan `# Lampiran`/`# Lampiran N ...`. Pada body
-  bernomor, atribut itu tidak boleh dipakai agar bab tetap mendapat nomor.
+- Heading di section `front` dan `back`, termasuk `# Lampiran`/`# Lampiran N
+  ...`, tidak diberi nomor oleh pipeline tanpa memerlukan `{.unnumbered}` atau
+  `{-}`. Jangan memakai atribut itu pada heading body: atribut tidak menghapus
+  nomor DOCX, tetapi filter melewati kapitalisasi judul dan pemisah `BAB`
+  untuk heading bertanda itu.
 
 ```markdown
 # Pendahuluan
@@ -380,8 +389,8 @@ tanpa caption memakai marker pada bagian berikut.
 
 Jangan menulis nomor tabel manual. Nomor `Tabel bab.n` dibuat dari Heading 1
 dan urutan tabel. Caption sumber hanya boleh berisi judul; label dan nomor yang
-sudah tertulis di `document.md` ditolak dengan `CAPTION-TEXT-PREFIX`. Border
-tabel mengikuti style tabel pada `reference.docx` format.
+sudah tertulis di `document.md` ditolak dengan `CAPTION-TEXT-PREFIX` saat build.
+Border tabel mengikuti style tabel pada `reference.docx` format.
 
 ## Tabel transparan dan tabel tanpa caption
 
@@ -446,10 +455,13 @@ ditempatkan di bawah gambar.
 
 Aturan gambar:
 
-- letakkan gambar di `gambar/` relatif terhadap `document.md`;
-- gunakan pemisah `/`, bukan `\`;
-- path absolut, `..`, URL, dan data URI ditolak;
-- pastikan berkas gambar ada sebelum build;
+- path gambar tidak divalidasi engine; penulis bertanggung jawab memakai path
+  relatif yang benar dan memastikan berkasnya ada, biasanya di `gambar/`
+  (lihat [troubleshooting.md](troubleshooting.md#path-dan-aset));
+- gunakan pemisah `/` agar path portabel, termasuk di Windows;
+- tidak ada validator yang menolak path absolut, `..`, URL, atau data URI;
+  Pandoc menyelesaikan path relatif lewat `--resource-path` dan menangani
+  nilai lain sendiri;
 - atur lebar dengan atribut seperti `{width=12cm}` bila gambar terlalu lebar;
 - jangan menulis nomor gambar manual.
 
@@ -475,7 +487,8 @@ Gambar hasil render ditulis ke `gambar/plantuml-<hash>.png` di workspace build
 ## Blok kode
 
 Blok kode berpagar memakai style `SourceCode` dari `reference.docx`. Tag bahasa
-pada pembuka fence mengaktifkan penyorotan sintaks dari Pandoc.
+pada pembuka fence membuat Pandoc memakai penyorotan sintaks bawaannya;
+pipeline tidak menyediakan flag atau konfigurasi `--highlight-style`.
 
 ````markdown
 ```python
@@ -558,6 +571,9 @@ Isi lampiran kedua.
 - Tabel data tanpa caption dan gambar tanpa alt text menggagalkan `check`;
   tabel bertanda `tabel-transparan` atau `tabel-tanpa-caption` dikecualikan.
 - `check` juga memastikan body dimulai dengan Heading 1 sebelum Heading 2/3.
+- `check` memvalidasi front matter, caption, dan urutan heading dari Markdown.
+  `CAPTION-TEXT-PREFIX` dan `LIST-TITLE` hanya diperiksa saat build karena
+  berasal dari filter Pandoc; `check` tidak menjalankan filter.
 - Jangan menulis nomor bab, tabel, gambar, atau persamaan.
 - Jangan menyisipkan field Word manual.
 - Jangan memakai em dash.

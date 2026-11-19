@@ -2,6 +2,9 @@
 
 > **Superseded sebagian oleh [ADR 0013](0013-remove-pdf-arial.md).** Kewajiban
 > fake COM dan smoke Office tidak lagi berlaku karena COM dihapus.
+>
+> **Catatan:** Klausa coverage 100% diamendemen
+> [ADR 0010](0010-risk-based-coverage.md).
 
 - Status: diterima; sebagian superseded oleh ADR 0013
 - Tanggal: 2026-11-14

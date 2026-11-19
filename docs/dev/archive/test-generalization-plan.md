@@ -2,14 +2,14 @@
 
 > **Catatan historis.** Dokumen ini adalah rencana generalisasi test pra-cutover.
 > Isi dan hasil pruning dipertahankan; path tes dinormalkan ke lokasi saat ini.
-> Acuan perilaku aktif ada di [docx-engine.md](docx-engine.md) dan
-> [testing.md](testing.md).
+> Acuan perilaku aktif ada di [docx-engine.md](../docx-engine.md) dan
+> [testing.md](../testing.md).
 
 - Status: historis; rencana sudah dieksekusi dan dipangkas.
 - Tanggal: 2026-11-18.
 - Basis: `main` `c7234cb`; branch `test-generalization/plan`.
 - Pemilik keputusan: DOCX owner dan test owner.
-- Rujukan: [test-quality.md](test-quality.md), [testing.md](testing.md), dan [kontrak DOCX](../contracts/docx.md).
+- Rujukan: [test-quality.md](../test-quality.md), [testing.md](../testing.md), dan [kontrak DOCX](../../contracts/docx.md).
 
 Rencana ini mengganti test yang mengunci mekanisme internal DOCX dengan satu
 harness conformance berbasis fixture format. Harness membaca input, menghitung
@@ -197,13 +197,13 @@ bersama.
 
 ## 12. Rujukan
 
-- [test-quality.md](test-quality.md): prinsip test, oracle independen, dan
+- [test-quality.md](../test-quality.md): prinsip test, oracle independen, dan
   batas test yang tidak layak.
-- [testing.md](testing.md): suite tes aktif dan harness konformasi.
-- [docx-engine.md](docx-engine.md): konteks engine baru, fixture reference,
+- [testing.md](../testing.md): suite tes aktif dan harness konformasi.
+- [docx-engine.md](../docx-engine.md): konteks engine baru, fixture reference,
   pipeline, dan format sebagai data.
-- [quality-gates.md](quality-gates.md): langkah gate dan checker dokumentasi.
-- [Kontrak DOCX](../contracts/docx.md): janji perilaku yang dilindungi oracle.
+- [quality-gates.md](../quality-gates.md): langkah gate dan checker dokumentasi.
+- [Kontrak DOCX](../../contracts/docx.md): janji perilaku yang dilindungi oracle.
 
 ## 13. Hasil
 

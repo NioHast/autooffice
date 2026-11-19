@@ -1,12 +1,12 @@
 # Register ID Kontrak Kerja
 
 Register ini memetakan ID yang dipakai kontrak kerja di
-[`lanes/`](lanes/README.md). ID tidak menyatakan status implementasi; status
+[`lanes/`](../lanes/README.md). ID tidak menyatakan status implementasi; status
 aktual ada di setiap kontrak dan indeks lane.
 
 Register audit lengkap 351 baris (temuan terbuka, riwayat penutupan, dan
 inventaris test) diarsipkan di
-[docx-audit-register.md](../../archive/autooffice-history/docx-audit-register.md).
+[docx-audit-register.md](../../../archive/autooffice-history/docx-audit-register.md).
 Arsip itu catatan historis dan bukan acuan perilaku aktif.
 
 | ID register | Topik |

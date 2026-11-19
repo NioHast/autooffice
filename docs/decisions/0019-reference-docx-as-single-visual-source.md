@@ -5,7 +5,7 @@
 > `tools/reference/build.py`, dan edit langsung di Word menggagalkan gate
 > `reference-check` (nama historis; saat ini dijalankan langkah `contracts`).
 
-- Status: superseded oleh ADR 0024
+- Status: superseded by ADR 0024
 - Tanggal: 2026-11-16
 - Pemilik: DOCX owner
 - Rujukan: [ADR 0015](0015-native-heading-numbering.md),

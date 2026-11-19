@@ -30,7 +30,7 @@ Nama distribusi dan entry point resmi adalah `autooffice`.
 
 | Jenis | Paket | Alasan |
 | --- | --- | --- |
-| Runtime | `lxml`, `python-pptx`, `ruamel.yaml` | Parser DOCX/XML, renderer PPTX, dan parser YAML. |
+| Runtime | `lxml`, `markdown-it-py`, `pillow`, `python-pptx`, `ruamel.yaml` | Parser DOCX/XML, tokenizer Markdown untuk validasi fence dan ekstraksi PlantUML, pengukuran font layout deck, renderer PPTX, dan parser YAML. |
 | Dev | `pytest`, `python-docx`, `mypy`, `ruff`, `pytest-cov`, `hypothesis`, `import-linter`, `cosmic-ray` | Tes dan tooling pengembangan. |
 | Google | `google-api-python-client`, `google-auth-oauthlib` | Target `slides` dan sinkronisasi Google. |
 
