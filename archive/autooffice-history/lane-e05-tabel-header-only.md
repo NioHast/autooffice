@@ -1,3 +1,5 @@
+> **Arsip lane.** Kontrak E-05 sudah selesai dan merge ke `main` pada `a1a1ecb` (`merge: validasi caption tabel header-only`). Isi di bawah adalah kontrak historis, bukan acuan aktif.
+
 # Kontrak E-05 — Tabel header-only dengan caption bawah
 
 ## Tujuan
@@ -6,7 +8,7 @@
 | --- | --- |
 | E-05 | Validator menolak tabel header-only yang caption-nya berada di bawah tabel. |
 
-Bug E-05 di [audit-register.md](../audit-register.md) baris 141: Pandoc
+Bug E-05 di `audit-register.md` baris 141: Pandoc
 memproduksi `Table` + `Caption`, tetapi `check_text` menganggap tabel tanpa
 baris data tidak berakhir sehingga caption bawah tidak terdeteksi. Lane ini
 membuat validator menerima bentuk itu tanpa melonggarkan aturan caption tabel

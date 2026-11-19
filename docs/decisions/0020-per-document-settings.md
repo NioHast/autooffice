@@ -6,8 +6,7 @@
 - Rujukan: [ADR 0015](0015-native-heading-numbering.md),
   [ADR 0019](0019-reference-docx-as-single-visual-source.md),
   [kontrak DOCX](../contracts/docx.md),
-  [numbering DOCX](../dev/docx/numbering.md),
-  [roadmap penyederhanaan](../dev/roadmap-simplification.md), dan
+  [engine DOCX](../dev/docx-engine.md) dan
   [format dokumen pengguna](../user/document-format.md)
 
 ## Daftar isi

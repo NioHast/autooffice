@@ -1,114 +1,110 @@
 # Testing
 
-Untuk kriteria memilih kasus test, batas mocking, dan review test, lihat
-[test-quality.md](test-quality.md). Dokumen ini fokus pada cara menjalankan tes
-dan invariant golden baseline.
-
-Baseline diambil dari output pipeline DOCX legacy commit `06bda0b` tanpa build
-ulang. Tujuannya membekukan perilaku output sebelum refactor, bukan
-menggantikan tes domain yang sudah ada.
+Dokumen ini menjelaskan cara menjalankan tes dan suite mana yang menjaga
+perilaku engine DOCX. Untuk prinsip memilih kasus test, lihat
+[test-quality.md](test-quality.md).
 
 ## Daftar Isi
 
-- [Gerbang check lokal](#gerbang-check-lokal)
-- [Golden invariant baseline](#golden-invariant-baseline)
-- [Menjalankan tes golden](#menjalankan-tes-golden)
+- [Gerbang lokal](#gerbang-lokal)
+- [Peta suite](#peta-suite)
+- [Tes engine DOCX](#tes-engine-docx)
+- [Harness konformasi](#harness-konformasi)
 - [Fixture dan fake](#fixture-dan-fake)
-- [Verifikasi](#verifikasi)
+- [Marker](#marker)
+- [Batas offline](#batas-offline)
 
-## Gerbang check lokal
+## Gerbang lokal
 
-Jalankan gate dari root repo sebelum commit:
+Jalankan gate dari akar repo sebelum commit:
 
 ```bash
 uv run python tools/quality/gate.py
 ```
 
-`gate.py` menjalankan ruff format, ruff check, mypy, lint-imports, pytest,
-lock check (`uv lock --check`), docs checker, test-quality checker,
-no-legacy checker, removed-features checker, Python style checker, identifier
-checker, source-style checker, dan lane-contracts checker. Gate berhenti pada
-kegagalan pertama, menulis `[gate] GAGAL: <nama>`, dan keluar dengan kode
-perintah tersebut. Gate tidak memakai Microsoft Word dan tidak mengubah berkas.
+Gate menjalankan Ruff format, Ruff check, mypy, lint-imports, pytest dengan
+coverage, coverage policy, lock check, docs checker, test-quality checker,
+no-legacy, removed-features, Python style, identifiers, source-style, kontrak
+kode, simetri schema, display literals, complexity, filter contract, dan lane
+contracts. Gate berhenti pada kegagalan pertama dan tidak memanggil Word,
+PowerPoint, Google live, atau jaringan.
 
-Langkah `lint-imports` memeriksa kontrak import di `[tool.importlinter]` pada
-`pyproject.toml`. Untuk membaca temuan test-quality secara manual, jalankan
-`uv run python tools/quality/check_tests.py`.
-
-## Golden invariant baseline
-
-### Fixture
-
-| Artefak | Path | Status |
-|---|---|---|
-| DOCX baseline | `tests/fixtures/golden/laporan-baseline.docx` | disimpan di repo |
-| Golden part DOCX minimal | `tests/fixtures/golden/docx/minimal/baseline.json` | disimpan di repo |
-
-`laporan-baseline.docx` adalah salinan `Laporan.docx` baseline. Metadata
-pribadi di `docProps/core.xml` sudah diganti placeholder:
-
-- `dc:title` = `Laporan Baseline`
-- `dc:creator` = `docgen-golden` (nilai metadata fixture historis, tidak diubah)
-- `cp:lastModifiedBy` = `docgen-golden` (nilai metadata fixture historis, tidak diubah)
-
-`Laporan.docx` asli sudah tidak ada di root repo. Fixture DOCX berukuran
-88.020 byte dengan SHA-256
-`f0d96979ea43a6a7d5c9f7ea8e69a18e667209c1e3cc7d1cfb19db9b9e5049f0`.
-
-Baseline DOCX berasal dari output yang sudah difinalkan Word pada pipeline
-lama. Pipeline AutoOffice sekarang tidak memakai Word, sehingga DOCX hasil
-build baru dapat memiliki field yang belum terisi. Invariant di bawah menguji
-struktur field dan part, bukan hasil field yang sudah dihitung.
-
-### Invariant DOCX
-
-- Tepat **1 field TOC** dengan instruksi `TOC \o "1-3" \h \z \u`.
-- Tepat **3 `w:sdt`** dengan gallery `Table of Contents`: satu TOC utama dan
-  dua daftar tabel/gambar.
-- TOC berisi 44 entri; style `TOC1`, `TOC2`, dan `TOC3` tersedia sebagai
-  paragraph style.
-- Entri `2.6.1` memiliki tab leader titik, field `PAGEREF`, dan nomor halaman
-  **9**. Entri `3.2.3` memiliki tab leader titik, field `PAGEREF`, dan nomor
-  halaman **13**.
-- Caption tabel baseline:
-  - `Tabel 2.1 Pemetaan Sintaks Markdown dalam Pipeline Laporan Akademik`
-  - `Tabel 3.1 Skema Parameter Preset Kampus Deklaratif`
-  - `Tabel 4.1 Perbandingan Kinerja Pipeline Laporan Generator, LaTeX, dan Microsoft Word`
-- Caption gambar baseline: **0** (tidak ada caption `Gambar x.y` pada dokumen
-  ini; satu-satunya drawing adalah logo sampul).
-- Ada 5 tabel kode. Semuanya **1 baris x 1 kolom**, memakai style `SourceCode`,
-  dan memiliki border penuh di sisi atas, kiri, bawah, dan kanan (bukan
-  `nil`/`none`).
-- Tidak ada placeholder `{{` atau `}}` di part XML/RELS mana pun.
-
-## Menjalankan tes golden
-
-Dari root repo:
+Untuk membaca temuan test quality tanpa menjalankan gate:
 
 ```bash
-uv run --extra dev pytest tests/docx/test_command.py -v
-uv run --extra dev pytest tests/docx/test_toc.py tests/docx/test_sections.py tests/docx/test_page_numbers.py -v
+uv run python tools/quality/check_tests.py
 ```
 
-Perilaku tes:
+## Peta suite
 
-- `test_command.py` membandingkan part DOCX ternormalisasi dengan
-  `tests/fixtures/golden/docx/minimal/baseline.json`. Fixture ini wajib ada.
-- `test_toc.py`, `test_sections.py`, dan `test_page_numbers.py` membaca
-  `tests/fixtures/golden/laporan-baseline.docx` dan memeriksa invariant field,
-  section, serta penomoran halaman.
-- `pytest.ini` mendaftarkan marker `unit`, `integration`, `packaging`, dan
-  `slow` dengan `--strict-markers`. Tidak ada marker Word atau Windows.
+| Path | Isi |
+| --- | --- |
+| `tests/docx/test_filter_*.py` | Transformasi AST: caption, TOC, daftar, persamaan, istilah, heading, metadata. |
+| `tests/docx/test_pipeline_*.py` | Urutan build, peran section, metadata Pandoc, section break. |
+| `tests/docx/test_package_*.py` | `DocumentPackage`, section, field, numbering, roundtrip. |
+| `tests/docx/test_manifest.py` | Skema `build.json`, hash, tulis atomik. |
+| `tests/docx/test_validate_stage.py` | Caption tabel, alt text, marker, urutan heading. |
+| `tests/docx/test_plantuml_stage.py` | Ekstraksi, render, cache, dan materialisasi PlantUML. |
+| `tests/docx/test_numbering_modes.py` | Mode `bab_roman` dan `arabic_dotted`. |
+| `tests/formats/` | Harness konformasi keluaran per fixture format. |
+| `tests/cli/` | Parser, target, output, build Markdown/deck, doctor, filter entry point. |
+| `tests/deck/`, `tests/design/` | Model, layout, chart, copy, transkrip, renderer PPTX, token. |
+| `tests/google/` | Auth, Drive, Sheets, Slides, state, dan fake contract. |
+| `tests/performance/` | Deck besar dengan marker `slow`. |
+| `tests/property/` | Property test schema, key, layout, dan chart. |
+| `tests/tools/` | Checker quality dan builder reference. |
+
+Perintah yang sering dipakai:
+
+```bash
+uv run pytest tests/docx -q
+uv run pytest tests/cli -q
+uv run pytest tests/docx/test_filter_toc.py -q
+uv run pytest tests/formats -q
+uv run pytest -m "not slow" -q
+```
+
+## Tes engine DOCX
+
+- `tests/docx/test_pipeline_skeleton.py` menjaga urutan
+  `read -> validate -> plantuml -> pandoc -> package -> manifest`, perintah
+  Pandoc, metadata, dan pembersihan workspace.
+- `tests/docx/test_pipeline_roles.py` menjaga rencana peran section, jumlah
+  section, dan error `PIPELINE-ROLES`.
+- `tests/docx/test_pipeline_section_break.py` menjaga materialisasi
+  `<!-- section-break -->` menjadi raw `w:sectPr`.
+- `tests/docx/test_pipeline_metadata.py` menjaga metadata yang diteruskan ke
+  Pandoc dan yang sengaja tidak diteruskan.
+- `tests/docx/test_package_roundtrip.py` menjaga satu load/save, part yang tidak
+  disentuh, dan simpan atomik.
+- `tests/docx/test_manifest.py` menjaga schema version, hash nyata, dan
+  kegagalan tulis yang tidak merusak manifest lama.
+- `tests/docx/test_filter_entry.py` menjaga entry point
+  `autooffice-pandoc-filter`: satu JSON masuk, satu JSON keluar, diagnostik di
+  stderr.
+
+Tes yang membutuhkan Pandoc memakai executable nyata dari `PATH` atau runner
+palsu pada level unit. Tes tidak memanggil Word atau mengisi field secara
+otomatis.
+
+## Harness konformasi
+
+`tests/formats/test_conformance.py` membangun fixture `document.md` lewat
+`run_pipeline`, lalu membandingkan hasil dengan oracle yang dihitung langsung
+dari Markdown dan `terms.txt`. Oracle tidak memanggil helper filter, sehingga
+tidak mewarisi bug implementasi. Cakupan pemeriksaan meliputi style, caption,
+TOC, daftar, persamaan, istilah, footnote, sitasi, section, geometri halaman,
+dan manifest.
 
 ## Fixture dan fake
-
-Fixture dibagi menurut suite dan tetap deterministik serta offline:
 
 | Lokasi | Kegunaan |
 | --- | --- |
 | `tests/conftest.py` | Konfigurasi pytest bersama. |
 | `tests/cli/conftest.py` | Deck contoh, fake Google, dan aset CLI. |
 | `tests/_helpers/paths.py` | Path repo yang tidak bergantung cwd. |
+| `tests/fixtures/golden/` | Fixture DOCX untuk pemeriksaan struktur. |
+| `tests/formats/fixtures/` | `document.md`, `reference.docx`, `terms.txt`, CSL, dan bibliografi per format. |
 | `autooffice.google.fake` | Fake Google Services tanpa transport HTTP. |
 
 Aturan yang ditegakkan checker dan review:
@@ -116,22 +112,24 @@ Aturan yang ditegakkan checker dan review:
 - tidak ada network atau panggilan Google live di unit test;
 - setiap test punya assertion perilaku, bukan `assert True`;
 - penulisan berkas hanya di `tmp_path` atau fixture turunannya;
-- golden membandingkan part yang sudah dinormalisasi, bukan binary mentah.
+- golden membandingkan invariant, bukan seluruh byte XML tanpa alasan.
 
-Test renderer PlantUML di `tests/deck/media/test_plantuml.py` memakai
-executable `plantuml` palsu untuk menguji kontrak `-pipe`, validasi PNG, dan
-cache. Test integrasi memakai engine nyata bila PlantUML tersedia lewat
-`AUTOOFFICE_PLANTUML` atau `PATH`; tidak ada kebutuhan Node.js, Chromium, atau
-Graphviz.
+Test renderer PlantUML PPTX di `tests/deck/media/test_plantuml.py` memakai
+executable `plantuml` palsu untuk menguji `-pipe`, validasi PNG, dan cache.
+Test integrasi memakai engine nyata bila PlantUML tersedia lewat
+`AUTOOFFICE_PLANTUML` atau `PATH`.
 
-## Verifikasi
+## Marker
 
-Jalankan checker kualitas test dan gate lokal:
+`pytest.ini` mendaftarkan `unit`, `integration`, `packaging`, dan `slow` dengan
+`--strict-markers`. `addopts` default melewati marker `slow`. Tidak ada marker
+Word, Windows, atau COM.
 
-```bash
-uv run python tools/quality/check_tests.py
-uv run python tools/quality/gate.py --list
-uv run python tools/quality/gate.py --dry-run
-```
+## Batas offline
 
-Detail urutan gate ada di [quality-gates.md](quality-gates.md).
+- Tidak ada Word, PowerPoint, COM, `pywin32`, atau konversi PDF.
+- Field DOCX tidak dihitung otomatis; pengguna memperbaruinya di Word dengan
+  Ctrl+A lalu F9.
+- PlantUML membutuhkan Java 21 dan executable PlantUML 1.2026.10 atau lebih
+  baru. Tanpa itu, tes integrasi terkait di-skip dengan alasan, bukan dianggap
+  lulus.

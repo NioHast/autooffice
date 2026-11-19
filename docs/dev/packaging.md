@@ -39,11 +39,11 @@ fixture DOCX dan memeriksa hasil build, bukan oleh pipeline produksi. Tidak ada
 extra `windows`, `pywin32`, atau dependensi PDF.
 
 `src/autooffice/docx/data/` wajib ikut sebagai package data karena berisi
-format, struktur, template, glosarium, logo, CSL, dan `reference.docx`. Data
-dibaca lewat `src/autooffice/docx/paths.py`; tidak ada fallback ke direktori
-kerja. Data design berada di `src/autooffice/design/data/`. Aset font yang
-dibawa hanya Liberation Sans (Regular dan Bold) untuk pengukuran layout;
-font itu tidak ditanam ke PPTX dan bukan family tampilan.
+`reference.docx`, logo, dan CSL format. Data dibaca lewat
+`src/autooffice/docx/config/resolve.py`; tidak ada fallback ke direktori kerja.
+Data design berada di `src/autooffice/design/data/`. Aset font yang dibawa hanya
+Liberation Sans (Regular dan Bold) untuk pengukuran layout; font itu tidak
+ditanam ke PPTX dan bukan family tampilan.
 
 ## Environment pengembangan
 

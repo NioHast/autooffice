@@ -212,6 +212,7 @@ CONTRACT = Contract(
         "PACKAGE-FOOTNOTE",
         "PACKAGE-SAVE",
         "PACKAGE-VERIFY",
+        "PACKAGE-ABSOLUTE-PATH",
     ),
     budget_ms=200,
     config=(),

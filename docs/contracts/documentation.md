@@ -36,7 +36,9 @@ menebak urutan baca.
 7. Tidak ada tutorial per fitur untuk v1. Dokumentasi v1 berisi quickstart,
    model authoring, CLI, konsep, kontrak, dan troubleshooting.
 8. Halaman yang usang ditandai `superseded` atau dihapus. Arsip berada di
-   `docs/dev/archive/**` dan tidak boleh menjadi acuan aktif.
+   `docs/dev/archive/**` dan `archive/autooffice-history/**`; keduanya tidak
+   boleh menjadi acuan aktif. Tautan di dalam arsip yang menunjuk berkas yang
+   sudah tidak ada dinetralkan menjadi teks/backtick, bukan dihapus.
 9. Navigasi harus jelas dari `docs/README.md` menuju indeks direktori, lalu
    ke halaman konkret. Setiap halaman kontrak menautkan balik ke plan.
 10. Docs checker `python tools/quality/check_docs.py` wajib keluar 0 untuk

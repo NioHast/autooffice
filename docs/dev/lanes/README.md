@@ -21,16 +21,18 @@ terdaftar pada indeks dan tidak dianggap "tidak terdaftar di indeks kontrak".
 
 | Lane | File kontrak | Status |
 | --- | --- | --- |
-| E-05 tabel header-only | `e05-tabel-header-only.md` | aktif |
-| B-11 mutation gaps | `b11-mutation-gaps.md` | aktif |
-| gate-wiring | `gate-wiring.md` | aktif |
-| 1.1 filter skeleton | `1.1-filter-skeleton.md` | aktif |
-| 1.2 package layer | `1.2-package-layer.md` | aktif |
-| 1.3 CLI engine | `1.3-cli-engine.md` | aktif |
-| 1.4 reference final | `1.4-reference-final.md` | aktif |
-| 1.5 manifest | `1.5-manifest.md` | aktif |
-| 2.1 filter captions | [`2.1-captions.md`](2.1-captions.md) | aktif |
-| 2.2 filter toc | [`2.2-toc.md`](2.2-toc.md) | aktif |
-| 2.3 filter lists | [`2.3-lists.md`](2.3-lists.md) | aktif |
-| 2.4 filter equations | [`2.4-equations.md`](2.4-equations.md) | aktif |
-| 2.5 filter terms | [`2.5-terms.md`](2.5-terms.md) | aktif |
+| 1.1 filter skeleton | `1.1-filter-skeleton.md` main @ `e52a8f4` | selesai |
+| 1.2 package layer | `1.2-package-layer.md` main @ `569b28d` | selesai |
+| 1.3 CLI engine | `1.3-cli-engine.md` main @ `d30b80c` | selesai |
+| 1.4 reference final | `1.4-reference-final.md` main @ `1e06fda` | selesai |
+| 1.5 manifest | `1.5-manifest.md` main @ `fe7cbe0` | selesai |
+| 2.1 filter captions | [`2.1-captions.md`](2.1-captions.md) main @ `c46f738` | selesai |
+| 2.2 filter toc | [`2.2-toc.md`](2.2-toc.md) main @ `a8d40f2` | selesai |
+| 2.3 filter lists | [`2.3-lists.md`](2.3-lists.md) main @ `6eb2c0b` | selesai |
+| 2.4 filter equations | [`2.4-equations.md`](2.4-equations.md) main @ `e2daee6` | selesai |
+| 2.5 filter terms | [`2.5-terms.md`](2.5-terms.md) main @ `639cc20` | selesai |
+
+Kontrak lane yang tidak lagi aktif diarsipkan di
+`archive/autooffice-history/`: `lane-e05-tabel-header-only.md` (selesai di
+`main @ a1a1ecb`), `lane-b11-mutation-gaps.md`, dan `lane-gate-wiring.md`
+(keduanya tidak punya bukti merge khusus). Arsip itu bukan acuan aktif.

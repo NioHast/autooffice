@@ -5,10 +5,11 @@ tahap, dan daftar warning. Path disimpan relatif terhadap direktori output bila
 memungkinkan agar manifest tetap dapat dibaca ulang di mesin lain. Jumlah
 halaman tidak pernah disimpan karena build tidak memakai COM.
 
-Manifest ditulis setelah package menyimpan DOCX. Bila penulisan manifest gagal,
-:class:`ManifestError` dengan kode ``MANIFEST-WRITE`` dilempar dan build
-dianggap gagal. DOCX yang sudah tersimpan tidak dihapus agar hasilnya dapat
-diperiksa, tetapi build tidak pernah melaporkan sukses tanpa manifest.
+Manifest dibangun dari DOCX sementara di direktori output, ditulis ke berkas
+sementara, lalu dibaca ulang sebelum di-commit. Pipeline memindahkan manifest
+ke lokasi final lebih dulu, baru DOCX, sehingga kegagalan manifest tidak pernah
+meninggalkan DOCX final tanpa manifest yang cocok. Bila commit DOCX gagal,
+manifest lama dipulihkan byte-identik atau manifest baru dihapus.
 """
 
 import contextlib
@@ -18,6 +19,7 @@ import os
 import re
 import tempfile
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
 
@@ -29,7 +31,9 @@ __all__ = [
     "BuildManifest",
     "FileEntry",
     "ManifestError",
+    "ManifestPaths",
     "build_manifest",
+    "build_manifest_for",
     "sha256_file",
     "validate_manifest",
     "verify_manifest",
@@ -64,6 +68,15 @@ class BuildManifest(TypedDict):
 
 class ManifestError(DocxNextError):
     """Manifest tidak valid, hash tidak cocok, atau manifest gagal ditulis."""
+
+
+@dataclass(frozen=True)
+class ManifestPaths:
+    """Path sumber, output final, dan berkas yang di-hash untuk output."""
+
+    source: Path
+    destination: Path
+    content: Path
 
 
 def sha256_file(path: str | Path) -> str:
@@ -178,6 +191,37 @@ def validate_manifest(data: object) -> BuildManifest:
     }
 
 
+def build_manifest_for(
+    paths: ManifestPaths,
+    *,
+    pandoc_version: str,
+    duration_ms: Mapping[str, int],
+    warnings: Sequence[str] = (),
+) -> BuildManifest:
+    """Bangun manifest dari path final dan berkas isi yang di-hash.
+
+    ``paths.destination`` adalah lokasi final yang dicatat di manifest,
+    sedangkan ``paths.content`` boleh berupa DOCX sementara sebelum commit.
+    Hash tetap dihitung dari byte nyata kedua berkas.
+    """
+    base = paths.destination.parent
+    manifest: BuildManifest = {
+        "schema_version": SCHEMA_VERSION,
+        "input": {
+            "path": _display_path(paths.source, base),
+            "sha256": sha256_file(paths.source),
+        },
+        "output": {
+            "path": _display_path(paths.destination, base),
+            "sha256": sha256_file(paths.content),
+        },
+        "tools": {"pandoc": pandoc_version},
+        "duration_ms": dict(duration_ms),
+        "warnings": list(warnings),
+    }
+    return validate_manifest(manifest)
+
+
 def build_manifest(
     input_path: str | Path,
     output_path: str | Path,
@@ -188,28 +232,21 @@ def build_manifest(
 ) -> BuildManifest:
     """Bangun manifest dari byte input dan output yang benar-benar ada.
 
-    Hash dihitung dari berkas nyata. Bila salah satu path tidak ada atau tidak
-    dapat dibaca, :class:`ManifestError` dengan kode ``MANIFEST-INPUT`` dilempar
-    sehingga manifest tidak pernah dibuat untuk output yang belum tersimpan.
+    Hash dihitung dari berkas nyata. Gunakan :func:`build_manifest_for` dengan
+    :class:`ManifestPaths` bila output masih berupa berkas sementara dan path
+    final harus tetap tercatat di manifest. Bila salah satu path tidak ada atau
+    tidak dapat dibaca, :class:`ManifestError` dengan kode ``MANIFEST-INPUT``
+    dilempar sehingga manifest tidak pernah dibuat untuk output yang belum
+    tersimpan.
     """
     source = Path(input_path)
     destination = Path(output_path)
-    base = destination.parent
-    manifest: BuildManifest = {
-        "schema_version": SCHEMA_VERSION,
-        "input": {
-            "path": _display_path(source, base),
-            "sha256": sha256_file(source),
-        },
-        "output": {
-            "path": _display_path(destination, base),
-            "sha256": sha256_file(destination),
-        },
-        "tools": {"pandoc": pandoc_version},
-        "duration_ms": dict(duration_ms),
-        "warnings": list(warnings),
-    }
-    return validate_manifest(manifest)
+    return build_manifest_for(
+        ManifestPaths(source, destination, destination),
+        pandoc_version=pandoc_version,
+        duration_ms=duration_ms,
+        warnings=warnings,
+    )
 
 
 def verify_manifest(manifest: object, *, base_dir: str | Path) -> bool:

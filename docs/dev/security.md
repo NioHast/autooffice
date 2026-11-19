@@ -9,8 +9,21 @@ ada entry ZIP yang ditulis ke disk saat validasi.
 
 ## Package DOCX
 
-`autooffice.docx.package.io.read_zip` memakai helper bersama
-`autooffice.common.zip`:
+`DocumentPackage.load` membaca byte DOCX dari disk dan `from_bytes` membuka ZIP
+di memori. Sebelum part dipakai, paket menolak arsip yang bukan ZIP, entri
+dengan nama ganda, nama part yang tidak aman, serta paket tanpa
+`[Content_Types].xml` atau `word/document.xml`. Setelah itu seluruh entri dibaca
+sekali dan disimpan sebagai byte part; XML hanya di-parse saat pemanggil
+memintanya.
+
+Dalam build normal, package pass membuka DOCX mentah hasil Pandoc, bukan berkas
+pilihan pengguna. Pemeriksaan struktur tetap dilakukan agar kegagalan Pandoc
+atau input yang rusak tidak menghasilkan output setengah jadi.
+
+## Batas ZIP bersama
+
+Helper `autooffice.common.zip` menerapkan batas ukuran untuk paket PPTX dan
+workbook XLSX tertanam:
 
 | Batas | Nilai | Konstanta |
 | --- | --- | --- |
@@ -96,7 +109,8 @@ Graphviz.
 
 ## Verifikasi
 
-- `tests/docx/test_package_security.py`
+- `tests/docx/test_package_roundtrip.py`
+- `tests/docx/test_validate_stage.py`
 - `tests/deck/render/pptx/test_xml_security.py`
 - `tests/deck/model/test_loader_limits.py`
 

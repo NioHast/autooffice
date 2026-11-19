@@ -31,7 +31,6 @@ from .errors import (
     PackageError,
     PackageOpenError,
     PackageSaveError,
-    PackageVerifyError,
 )
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -382,14 +381,9 @@ class DocumentPackage:
         """
 
         if verify:
-            from .verify import verify_package
+            from .verify import verify_or_raise
 
-            problems = verify_package(self)
-            if problems:
-                details = "; ".join(
-                    f"{problem.code} {problem.part}: {problem.message}" for problem in problems
-                )
-                raise PackageVerifyError(f"{len(problems)} pelanggaran: {details}")
+            verify_or_raise(self)
         data = self.to_bytes()
         destination = Path(path)
         temporary: str | None = None

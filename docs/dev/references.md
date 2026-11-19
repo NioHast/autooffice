@@ -9,17 +9,16 @@ bila merujuk dokumentasi eksternal. Label harus unik; URL harus memakai skema
 
 | Label | URL | Dipakai untuk |
 | --- | --- | --- |
-| Python 3.15 language reference | https://docs.python.org/3.15/reference/ | Sintaks, model data, dan semantik bahasa; `docs/dev/code-style.md`, `src/autooffice/docx/pipeline.py`, dan docstring modul. |
+| Python 3.15 language reference | https://docs.python.org/3.15/reference/ | Sintaks, model data, dan semantik bahasa; `docs/dev/code-style.md`, `src/autooffice/docx/engine/pipeline.py`, dan docstring modul. |
 | Python 3.15 typing | https://docs.python.org/3.15/library/typing.html | Anotasi tipe, `Protocol`, dan tipe generik; `docs/dev/code-style.md`. |
-| Python 3.15 pathlib | https://docs.python.org/3.15/library/pathlib.html | Operasi path dan berkas; `docs/dev/code-style.md`, `src/autooffice/docx/paths.py`. |
+| Python 3.15 pathlib | https://docs.python.org/3.15/library/pathlib.html | Operasi path dan berkas; `docs/dev/code-style.md`, `src/autooffice/docx/engine/pipeline.py`. |
 | Python 3.15 dataclasses | https://docs.python.org/3.15/library/dataclasses.html | Model data bernama; `docs/dev/code-style.md`. |
 | PEP 649 | https://peps.python.org/pep-0649/ | Evaluasi anotasi secara defer; `docs/dev/code-style.md`. |
-| OOXML ECMA-376 | https://ecma-international.org/publications-and-standards/standards/ecma-376/ | Struktur package dan WordprocessingML; `src/autooffice/docx/package/package.py`, `src/autooffice/docx/package/xml.py`, `docs/dev/docx/README.md`, `docs/contracts/docx.md`. |
-| Open XML SDK | https://learn.microsoft.com/en-us/office/open-xml/open-xml-sdk | Pemetaan API OOXML ke elemen Word; `docs/dev/docx/overview.md`. |
-| WordprocessingML API reference | https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing?view=openxml-3.0.1 | Nama elemen dan properti `w:*`; `src/autooffice/docx/package/` (`fields.py`, `sections.py`, `numbering.py`, `page.py`, `paragraphs.py`, `terms/model.py`), `docs/dev/docx/`, `docs/contracts/docx.md`. |
-| Pandoc manual | https://pandoc.org/MANUAL.html | Konversi Markdown ke DOCX dan opsi CLI; `src/autooffice/docx/stages/pandoc.py`, `src/autooffice/docx/stages/front_matter.py`, `README.md`, `docs/dev/pipeline/overview.md`. |
+| OOXML ECMA-376 | https://ecma-international.org/publications-and-standards/standards/ecma-376/ | Struktur package dan WordprocessingML; `src/autooffice/docx/package/docx.py`, `src/autooffice/docx/package/sections.py`, `docs/dev/docx-engine.md`, `docs/contracts/docx.md`. |
+| Open XML SDK | https://learn.microsoft.com/en-us/office/open-xml/open-xml-sdk | Pemetaan API OOXML ke elemen Word; `docs/dev/docx-engine.md`. |
+| WordprocessingML API reference | https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing?view=openxml-3.0.1 | Nama elemen dan properti `w:*`; `src/autooffice/docx/package/` (`fields.py`, `sections.py`, `numbering.py`, `footnotes.py`, `verify.py`), `docs/dev/docx-engine.md`, `docs/contracts/docx.md`. |
+| Pandoc manual | https://pandoc.org/MANUAL.html | Konversi Markdown ke DOCX dan opsi CLI; `src/autooffice/docx/engine/pipeline.py`, `src/autooffice/docx/filter/`, `README.md`, `docs/dev/docx-engine.md`. |
 | Pandoc installation | https://pandoc.org/installing.html | Prasyarat pemasangan Pandoc; `README.md`, `docs/user/troubleshooting.md`. |
-| Pandoc Lua filters | https://pandoc.org/lua-filters.html | Referensi filter Lua; pipeline tidak memakai `--lua-filter`, tetapi kontrak historis menyebut paritasnya. |
 | Ruff configuration | https://docs.astral.sh/ruff/configuration/ | Konfigurasi `[tool.ruff]`; `pyproject.toml`, `docs/dev/code-style.md`. |
 | Ruff rules | https://docs.astral.sh/ruff/rules/ | Daftar kode aturan; `docs/dev/code-style.md`. |
 | Ruff flake8-pytest-style | https://docs.astral.sh/ruff/rules/#flake8-pytest-style-pt | Aturan pytest yang dipilih untuk assertion dan raises; `docs/dev/code-style.md`, `docs/dev/test-quality.md`. |
@@ -60,17 +59,12 @@ bila merujuk dokumentasi eksternal. Label harus unik; URL harus memakai skema
 | mutmut | https://github.com/boxed/mutmut | Mutation testing opsional untuk modul kritis; dicoba tetapi belum kompatibel dengan Python 3.15 Windows; `docs/dev/mutation-testing.md`. |
 | cosmic-ray | https://github.com/sixty-north/cosmic-ray | Mutation testing manual modul kritis; `docs/dev/mutation-testing.md`. |
 | uv documentation | https://docs.astral.sh/uv/ | Environment, `uv run`, dan `uv sync`; `README.md`, `docs/dev/contributing.md`. |
-| PlantUML command line | https://plantuml.com/command-line | Opsi render `-pipe`, `-secure`, `--disable-metadata`, `--threads`, `--stop-on-error`, dan `--no-error-image`; `src/autooffice/docx/stages/plantuml.py`, `src/autooffice/deck/media/plantuml.py`, `docs/user/plantuml.md`. |
+| PlantUML command line | https://plantuml.com/command-line | Opsi render `-pipe`, `-secure`, `--disable-metadata`, `--threads`, `--stop-on-error`, dan `--no-error-image`; `src/autooffice/docx/plantuml/render.py`, `src/autooffice/deck/media/plantuml.py`, `docs/user/plantuml.md`. |
 | PlantUML documentation | https://plantuml.com/ | Sintaks diagram PlantUML dan Smetana; `docs/user/plantuml.md`, `docs/contracts/plantuml.md`. |
 | PlantUML security | https://plantuml.com/security | Mode `-secure` dan pembatasan fitur berisiko; `docs/dev/security.md`. |
 | lxml documentation | https://lxml.de/ | API `lxml.etree`; `src/autooffice/docx/package/`, `docs/contracts/docx.md`. |
 | python-docx documentation | https://python-docx.readthedocs.io/ | Referensi pembanding untuk API DOCX; `docs/contracts/docx.md`. |
-| ruamel.yaml documentation | https://yaml.dev/doc/ruamel.yaml/ | Parser YAML dan penanganan duplicate key; `src/autooffice/docx/config/common.py`. |
-| Adeu GitHub | https://github.com/dealfluence/adeu | Source resmi SDK/CLI Adeu; `docs/dev/adeu-integration.md`. |
-| Adeu PyPI | https://pypi.org/project/adeu/ | Distribusi paket Python SDK/CLI Adeu; `docs/dev/adeu-integration.md`. |
-| Adeu MCP server npm | https://www.npmjs.com/package/@adeu/mcp-server | Server MCP eksternal untuk alur DOCX-LLM; bukan komponen repo ini; `docs/dev/adeu-integration.md`. |
-| Adeu MCP tools | https://github.com/dealfluence/adeu/blob/main/skills/adeu-redlining/references/mcp-tools.md | Referensi tool MCP redlining Adeu; `docs/dev/adeu-integration.md`. |
-| Adeu | https://adeu.ai | Situs perusahaan dan gambaran produk Adeu; `docs/dev/adeu-integration.md`. |
+| ruamel.yaml documentation | https://yaml.dev/doc/ruamel.yaml/ | Parser YAML dan penanganan duplicate key; `src/autooffice/docx/document.py`. |
 
 ## Aturan pemakaian
 

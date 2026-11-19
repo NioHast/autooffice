@@ -3,21 +3,21 @@
 Dokumentasi dipisahkan menurut pembaca. Mulai dari [README utama](../README.md)
 bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 
-- **Pengguna dan penulis**: menulis `document.md` atau `deck.yaml`, memilih
-  struktur atau layout, dan membangun DOCX atau PPTX/Slides.
-- **Developer**: memahami arsitektur, pipeline, lapisan DOCX, dan kontrak.
-- **Referensi**: kontrak, glosarium, registry resmi, ADR, dan arsip.
+- **Pengguna dan penulis**: menulis `document.md` atau `deck.yaml` dan
+  membangun DOCX atau PPTX/Slides.
+- **Developer**: memahami arsitektur, engine DOCX, tes, dan gate.
+- **Referensi**: kontrak, glosarium, registry resmi, dan ADR.
 
 ## Untuk pengguna dan penulis
 
 | Dokumen | Isi |
 | --- | --- |
 | [user/README.md](user/README.md) | Indeks panduan pengguna dan penulis. |
-| [user/quickstart.md](user/quickstart.md) | Langkah awal DOCX dan deck: struktur atau layout, check, build, dan output. |
+| [user/quickstart.md](user/quickstart.md) | Langkah awal DOCX dan deck: check, build, dan output. |
 | [user/cli.md](user/cli.md) | Perintah `autooffice`, target, output, flag, dan kode keluar. |
-| [user/deck-authoring.md](user/deck-authoring.md) | Authoring `deck.yaml`: meta, 19 layout preset, custom rows, block, aset, transkrip, copy, dan build. |
+| [user/deck-authoring.md](user/deck-authoring.md) | Authoring `deck.yaml`: meta, layout preset, block, aset, transkrip, dan copy. |
 | [user/document-format.md](user/document-format.md) | Front matter, heading, caption, gambar, tabel, kode, persamaan, dan sitasi. |
-| [user/pdf-export.md](user/pdf-export.md) | Ekspor PDF manual dari Word atau PowerPoint, field DOCX, dan catatan font. |
+| [user/pdf-export.md](user/pdf-export.md) | Ekspor PDF manual dari Word atau PowerPoint dan catatan font. |
 | [user/google-oauth.md](user/google-oauth.md) | Tutorial OAuth Google untuk target Slides. |
 | [user/single-file.md](user/single-file.md) | Alur satu berkas `document.md` dan asetnya. |
 | [user/plantuml.md](user/plantuml.md) | Diagram PlantUML, caption wajib, Java 21, dan engine lokal. |
@@ -29,90 +29,60 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | Dokumen | Isi |
 | --- | --- |
 | [dev/README.md](dev/README.md) | Indeks lengkap dokumentasi developer. |
-| [dev/architecture.md](dev/architecture.md) | Lapisan konten, struktur, format, pipeline DOCX/deck, dan invariant. |
-| [dev/pipeline/README.md](dev/pipeline/README.md) | Urutan stage, opsi build, output, artefak, dan error. |
-| [dev/docx/README.md](dev/docx/README.md) | Model package DOCX, modul internal, field, bookmark, dan istilah. |
-| [dev/formats.md](dev/formats.md) | Skema `format.yaml`, `structure.yaml`, dan struktur yang tersedia. |
-| [dev/docx/terms.md](dev/docx/terms.md) | Glosarium, penanda istilah, stage `terms`, dan verifikasi. |
-| [dev/adeu-integration.md](dev/adeu-integration.md) | Adeu (MCP DOCX↔LLM): bookmark `pNNNN`, manifest, source scan, dan modul rekonsiliasi internal. |
-| [dev/packaging.md](dev/packaging.md) | Entry point, package data, dan pemakaian repo-local. |
+| [dev/architecture.md](dev/architecture.md) | Lapisan konten, pipeline DOCX dan deck, serta invariant. |
+| [dev/docx-engine.md](dev/docx-engine.md) | Alur build DOCX, filter, peran section, reference, numbering, dan manifest. |
+| [dev/testing.md](dev/testing.md) | Suite tes, harness konformasi, dan perintah verifikasi. |
+| [dev/quality-gates.md](dev/quality-gates.md) | Gate lokal dan checker deterministik. |
 | [dev/repo-map.md](dev/repo-map.md) | Peta direktori dan tanggung jawab berkas. |
-| [dev/contributing.md](dev/contributing.md) | Alur kontribusi, tes, dan aturan perubahan. |
-| [dev/agent-rules.md](dev/agent-rules.md) | Checklist aturan agent dari kesalahan historis dan mekanisme penegakannya. |
-| [dev/release.md](dev/release.md) | Prosedur rilis: gate, versi, tag, aset arsip, dan restore. |
+| [dev/contributing.md](dev/contributing.md) | Alur kontribusi dan aturan perubahan. |
+| [dev/packaging.md](dev/packaging.md) | Entry point, package data, dan pemakaian repo-local. |
+| [dev/release.md](dev/release.md) | Prosedur rilis: gate, versi, tag, dan arsip. |
 | [dev/security.md](dev/security.md) | Batas keamanan resource input tidak tepercaya. |
-| [dev/f3-cleanup.md](dev/f3-cleanup.md) | Status pembersihan legacy F3, verifikasi, dan tautan ke ADR 0011. |
-| [dev/testing.md](dev/testing.md) | Golden invariant dan cara menjalankan tes. |
-| [dev/quality-gates.md](dev/quality-gates.md) | Gate lokal AutoOffice, checker, dan urutan verifikasi. |
-| [dev/audit-plan.md](dev/audit-plan.md) | Rencana audit DOCX: 9 rubrik, invarian, lane, checker, baseline, dan gerbang 3c. |
-| [dev/test-quality.md](dev/test-quality.md) | Prinsip memilih kasus test dan hasil audit suite. |
 | [dev/code-style.md](dev/code-style.md) | Konfigurasi Ruff, mypy, dan tabel rule. |
-| [dev/python-315-style.md](dev/python-315-style.md) | Anotasi lazy PEP 649/749, fitur Python 3.13 sampai 3.15, API deprecated, dan checker gaya. |
+| [dev/python-315-style.md](dev/python-315-style.md) | Anotasi lazy dan fitur Python 3.13 sampai 3.15. |
+| [dev/agent-rules.md](dev/agent-rules.md) | Checklist aturan agent dan mekanisme penegakannya. |
 
 ## Format panduan
 
-Bahan acuan tata tulis tesis Program Studi Magister Sistem Informasi UNDIP.
-Isinya bukan kontrak.
+Bahan acuan tata tulis Program Studi Magister Sistem Informasi UNDIP. Isinya
+bukan kontrak.
 
 | Dokumen | Isi |
 | --- | --- |
-| [format/README.md](format/README.md) | Indeks bahan format: teks panduan, ringkasan aturan, dan korpus uji. |
-| [format/panduan-teks.md](format/panduan-teks.md) | Ekstraksi mentah teks panduan tahun 2022 edisi 9, 33 halaman. |
+| [format/README.md](format/README.md) | Indeks bahan format: teks panduan, ringkasan aturan, korpus, dan katalog reference. |
+| [format/panduan-teks.md](format/panduan-teks.md) | Ekstraksi mentah teks panduan tahun 2022 edisi 9. |
 | [format/panduan.md](format/panduan.md) | Ringkasan aturan per topik dengan ID aturan dan rujukan halaman. |
-
-## Format korpus
-
-| Dokumen | Isi |
-| --- | --- |
-| [format/corpus.md](format/corpus.md) | Korpus dokumen uji, contoh nyata, snapshot DOCX, dan kegagalan yang diharapkan. |
+| [format/corpus.md](format/corpus.md) | Korpus dokumen uji, contoh, snapshot, dan kegagalan yang diharapkan. |
+| [format/reference-catalog.md](format/reference-catalog.md) | Katalog style, numbering, halaman, dan footer `reference.docx`. |
 
 ## Konsep deck
 
 | Dokumen | Isi |
 | --- | --- |
-| [learn/README.md](learn/README.md) | Indeks materi belajar AutoOffice. |
-| [learn/deck-pipeline.md](learn/deck-pipeline.md) | Alur YAML sampai PPTX/Slides, DeckIR, key, copy checker, dan invariant. |
-| [learn/layout-system.md](learn/layout-system.md) | Grid 12 kolom, preset vs custom, span slot, `min_one_of`, overflow, dan larangan absolute. |
+| [learn/README.md](learn/README.md) | Indeks materi belajar AutoOffice untuk deck. |
+| [learn/deck-pipeline.md](learn/deck-pipeline.md) | Alur YAML sampai PPTX/Slides, DeckIR, key, dan invariant. |
+| [learn/layout-system.md](learn/layout-system.md) | Grid 12 kolom, preset vs custom, span slot, dan overflow. |
 | [learn/design-system.md](learn/design-system.md) | Token, theme, font, dan kontras. |
 | [learn/humanizer.md](learn/humanizer.md) | Copy checker dan batas editorial. |
 
-## AutoOffice
+## Kontrak dan keputusan
 
 Kontrak normatif ada di [contracts/README.md](contracts/README.md) dan
-keputusan ada di [decisions/README.md](decisions/README.md). Materi konsep
-bertahap ada di [learn/README.md](learn/README.md). Keputusan menghapus PDF
-dan COM ada di
-[decisions/0013-remove-pdf-arial.md](decisions/0013-remove-pdf-arial.md).
-Keputusan PlantUML sebagai mesin diagram ada di
-[decisions/0014-plantuml.md](decisions/0014-plantuml.md).
-Riwayat pembersihan legacy ada di [dev/f3-cleanup.md](dev/f3-cleanup.md) dan
-[decisions/0011-f3-cleanup.md](decisions/0011-f3-cleanup.md). Dokumen
-[AUTO_OFFICE_PLAN.md](../AUTO_OFFICE_PLAN.md) adalah rencana migrasi dan
-bukan dokumentasi pengguna.
+keputusan ada di [decisions/README.md](decisions/README.md).
+
+| Dokumen | Isi |
+| --- | --- |
+| [contracts/docx.md](contracts/docx.md) | Kontrak engine DOCX: pipeline, API, reference, numbering, dan manifest. |
+| [contracts/cli.md](contracts/cli.md) | Permukaan CLI, target, output, flag, dan exit code. |
+| [contracts/plantuml.md](contracts/plantuml.md) | Render PlantUML, PNG, cache, dan error `PLANTUML-*`. |
+| [decisions/0024-clean-room-docx-engine.md](decisions/0024-clean-room-docx-engine.md) | Keputusan engine DOCX saat ini. |
 
 ## Referensi
 
 | Dokumen | Isi |
 | --- | --- |
-| [dev/glossary.md](dev/glossary.md) | Istilah codebase: artefak, package, part, manifest, dan sejenisnya. |
+| [dev/glossary.md](dev/glossary.md) | Istilah codebase: build, filter, package, manifest, dan sejenisnya. |
 | [dev/references.md](dev/references.md) | Registry resmi label dan URL dokumentasi eksternal. |
-| [contracts/docx.md](contracts/docx.md) | Kontrak DOCX: API `build_docx`, stage, invariant, dan output. |
-| [contracts/plantuml.md](contracts/plantuml.md) | Kontrak render PlantUML: `.puml`, PNG, cache, `-secure`, dan error `PLANTUML-*`. |
-| [contracts/cli.md](contracts/cli.md) | Permukaan CLI, target, output, flag, dan exit code. |
-| [user/pdf-export.md](user/pdf-export.md) | Alur ekspor PDF manual dari Word atau PowerPoint. |
-| [dev/archive/refactor-plan.md](dev/archive/refactor-plan.md) | Rencana refactor (arsip) dan keputusan kerja. |
-| [dev/archive/restructure-plan.md](dev/archive/restructure-plan.md) | Arsip rencana restrukturisasi (superseded). |
-| [dev/archive/duplication-map.md](dev/archive/duplication-map.md) | Arsip peta duplikasi DOCX (superseded). |
-
-## Architecture Decision Record
-
-| ADR | Keputusan |
-| --- | --- |
-| [0001](dev/decisions/0001-single-file.md) | Satu `document.md` sebagai sumber. |
-| [0002](dev/decisions/0002-pandoc.md) | Pandoc sebagai konverter Markdown ke DOCX. |
-| [0003](dev/decisions/0003-python-orchestrator.md) | Orkestrasi pipeline di Python. |
-| [0004](dev/decisions/0004-format-vs-structure.md) | Pemisahan format dan struktur. |
-| [0005](dev/decisions/0005-one-docx-pass.md) | Satu load dan satu save package DOCX. |
-| [0006](dev/decisions/0006-docx-lua-parity.md) | Paritas perilaku filter Lua lama. |
-| [0007](dev/decisions/0007-seq-hybrid.md) | Hybrid `SEQ` untuk daftar tabel dan gambar. |
-| [0008](dev/decisions/0008-refactor-boundaries.md) | Batas refactor dan keputusan yang mengikat. |
+| [dev/lanes/README.md](dev/lanes/README.md) | Indeks kontrak kerja aktif. |
+| [dev/audit-register.md](dev/audit-register.md) | Register ID yang dirujuk kontrak kerja. |
+| [archive/autooffice-history/README.md](../archive/autooffice-history/README.md) | Arsip sejarah rilis. |

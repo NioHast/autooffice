@@ -279,8 +279,8 @@ dan error utama; docstring bukan narasi riwayat perubahan.
   dengan kata "This" (`D404`).
 - Gunakan tanda kutip tiga ganda (`D300`). Tanda kutip penutup docstring
   multi-baris berada pada baris terpisah (`D209`).
-- Modul kunci wajib punya module docstring: `pipeline.py`,
-  `config/__init__.py`, `errors.py`, dan `document.py`. Ini adalah kontrak
+- Modul kunci wajib punya module docstring: `engine/pipeline.py`,
+  `config/schema.py`, `errors.py`, dan `document.py`. Ini adalah kontrak
   docstring modul, bukan pengecualian dari `D100`.
 - Fungsi lebih dari 40 baris wajib punya docstring yang menjelaskan input,
   output, invariant, dan error utama. Fungsi yang lebih dari 80 baris dan punya
@@ -304,7 +304,7 @@ def render_toc(package: DocxPackage, *, keep_existing: bool) -> TocReport:
 
     ``keep_existing`` mempertahankan TOC lama bila bernilai benar. Fungsi
     mengubah part dokumen dan mengembalikan jumlah entri yang diperbarui.
-    Jika part dokumen tidak dapat ditulis, fungsi melempar ``StageError``.
+    Jika part dokumen tidak dapat ditulis, fungsi melempar ``PackageError``.
     """
 ```
 
@@ -351,7 +351,7 @@ Perintah pemeriksaan:
 
 ```bash
 uv run --extra dev mypy
-uv run --extra dev mypy src/autooffice/docx/pipeline.py
+uv run --extra dev mypy src/autooffice/docx/engine/pipeline.py
 ```
 
 Tingkat pengetatan:
@@ -370,11 +370,10 @@ Ruff dengan aturan `I` mengurutkan dan mengelompokkan import. Kelompoknya:
 standard library, pihak ketiga, lalu paket internal `autooffice`. Setiap kelompok
 dipisahkan satu baris kosong.
 
-- Satu nama per baris untuk import langsung. Hindari `import *`. Pengecualian
-  hanya `from .names import *` di `src/autooffice/docx/package/__init__.py` untuk
-  re-export namespace, dengan `# noqa: F403` dan alasan blok.
+- Satu nama per baris untuk import langsung. Jangan memakai `import *`;
+  `src/autooffice/docx/package/__init__.py` mengekspor nama secara eksplisit.
 - Import internal di dalam paket memakai bentuk relatif yang sudah dipakai
-  modul sekitarnya, misalnya `from ..errors import DocgenError`.
+  modul sekitarnya, misalnya `from ..errors import DocxNextError`.
 - Import pihak ketiga tidak boleh bergantung pada urutan efek samping.
 - Import yang hanya dipakai untuk anotasi tetap import biasa bila tidak
   menimbulkan siklus. Bila ada siklus nyata, gunakan `TYPE_CHECKING` secara
@@ -396,27 +395,29 @@ from pathlib import Path
 
 from lxml import etree
 
-from .errors import DocgenError
+from .errors import DocxNextError
 ```
 
 ## Error
 
-- Semua error domain mewarisi `DocgenError`. Error yang lebih spesifik memakai
-  subclass yang sudah ada, misalnya `ConfigError`, `StageError`, atau
-  `ValidationError`.
-- Jangan menelan error menjadi warning kecuali kontrak stage menyatakan bahwa
-  kegagalan tersebut memang dapat dipulihkan.
+- Semua error domain mewarisi `DocxNextError`. Error yang lebih spesifik
+  memakai subclass yang sudah ada, misalnya `ConfigError`, `PackageError`,
+  `FilterError`, atau `ValidationError`.
+- Jangan menelan error menjadi warning kecuali kontrak filter atau package
+  menyatakan bahwa kegagalan tersebut memang dapat dipulihkan.
 - Jangan memakai `except Exception: pass` atau `except:` tanpa re-raise.
   Ruff `BLE` menandai blind except. Bila pemulihan luas memang diperlukan,
   tangkap tipe yang relevan, catat konteks, lalu re-raise atau ubah menjadi
   error domain.
 - `BLE001` hanya dikecualikan pada boundary opsional dengan alasan tertulis.
-  Contoh saat ini: `src/autooffice/docx/pipeline.py` untuk pengaman siklus impor dan
-  `src/autooffice/docx/terms/model.py` untuk package tanpa rels.
+  Contoh saat ini: `src/autooffice/docx/filter/__main__.py` untuk membungkus
+  kegagalan tak terduga menjadi `FILTER-OUTPUT` dan
+  `src/autooffice/docx/contracts/__init__.py` untuk menjalankan kasus kontrak.
 - Pertahankan rantai error dengan `raise NewError(...) from exc` agar penyebab
   asli tidak hilang.
 - Pesan error untuk pengguna ditulis dalam bahasa Indonesia, menyebut path,
-  key, atau stage yang bermasalah, dan memberi tindakan yang dapat dilakukan.
+  key, atau bagian pipeline yang bermasalah, dan memberi tindakan yang dapat
+  dilakukan.
 - Traceback hanya untuk pengembang. Jangan mencetak stack trace langsung ke
   output pengguna.
 
@@ -442,18 +443,18 @@ from .errors import DocgenError
 ## XML
 
 - Namespace dan nama elemen OOXML (Office Open XML) diambil dari konstanta di
-  `docx/names.py`. Jangan menulis prefix namespace sebagai string lepas di
-  stage atau modul domain.
-- Parsing dan serialisasi memakai helper di `docx/xml.py`, misalnya
-  `parse_xml` dan `sha256_c14n`.
+  `src/autooffice/docx/package/docx.py`. Jangan menulis prefix namespace sebagai
+  string lepas di filter atau modul domain.
+- Parsing dan serialisasi memakai helper di `package/docx.py`, misalnya
+  `parse_xml` dan `serialize_xml`.
 - Jangan memakai regex atau penggantian string pada XML yang sudah diserialkan
   bila operasi pohon XML dapat dilakukan. Regex pada XML rapuh terhadap
   namespace, atribut, dan urutan child.
 - Urutan child yang sudah ditetapkan, seperti `STYLE_ORDER`, wajib
   dipertahankan. Jangan mengandalkan urutan dict atau urutan atribut.
-- Jangan menambah komentar XML, pretty-print, atau deklarasi baru kecuali stage
-  memang mengubah part tersebut. Perubahan format XML dapat mengubah hash
-  golden.
+- Jangan menambah komentar XML, pretty-print, atau deklarasi baru kecuali
+  package memang mengubah part tersebut. Perubahan format XML dapat mengubah
+  hash golden.
 - Jangan mengaktifkan entity resolution, DTD (Document Type Definition), atau
   akses jaringan saat parsing. XML dari pengguna diperlakukan sebagai data
   tidak tepercaya.
@@ -493,12 +494,10 @@ Pengecualian per file dan inline:
 
 Contoh pengecualian inline yang dipakai saat ini:
 
-- `BLE001` di `src/autooffice/docx/pipeline.py` untuk pengaman siklus impor.
-- `BLE001` di `src/autooffice/docx/terms/model.py` untuk package tanpa rels.
-- `SIM118` di `src/autooffice/docx/stages/plantuml.py` karena `Artifacts` bukan
-  `Mapping`.
-- `SIM118` di `tests/docx/test_pandoc_stage.py` karena fake artifacts bukan
-  `Mapping`.
+- `BLE001` di `src/autooffice/docx/filter/__main__.py` untuk membungkus
+  kegagalan tak terduga menjadi `FILTER-OUTPUT`.
+- `BLE001` di `src/autooffice/docx/contracts/__init__.py` untuk menjalankan
+  kasus kontrak dan melaporkan error tak terduga.
 - `E402` dan `F403` pada blok import `src/autooffice/docx/package/__init__.py` karena
   import ditempatkan setelah kelas error untuk menghindari siklus inisialisasi.
   Alasan blok ditulis tepat di atas blok.

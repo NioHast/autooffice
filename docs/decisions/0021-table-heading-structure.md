@@ -4,7 +4,7 @@
 - Tanggal: 2026-11-16
 - Pemilik: DOCX owner
 - Rujukan: [ADR 0015](0015-native-heading-numbering.md),
-  [numbering DOCX](../dev/docx/numbering.md), dan
+  [engine DOCX](../dev/docx-engine.md), dan
   [kontrak DOCX](../contracts/docx.md)
 
 ## Konteks

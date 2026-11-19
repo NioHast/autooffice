@@ -4,8 +4,7 @@
 - Tanggal: 2026-11-17
 - Pemilik: DOCX owner
 - Rujukan: [agent-rules.md](../dev/agent-rules.md),
-  [audit-plan.md](../dev/audit-plan.md),
-  [indeks kontrak](../dev/lanes/README.md), dan
+  [indeks kontrak](../dev/lanes/README.md) dan
   [kontrak DOCX](../contracts/docx.md)
 
 ## Konteks
