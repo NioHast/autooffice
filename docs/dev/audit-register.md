@@ -27,5 +27,11 @@ Arsip itu catatan historis dan bukan acuan perilaku aktif.
 | C-17 | Posisi daftar dari marker, bukan urutan struktur. |
 | C-14 | Nomor persamaan tanpa direct formatting berlebih. |
 | C-19 | Tanggung jawab nomor persamaan dipisahkan dari field. |
-| E-01 | Istilah pada tabel dan footnote diproses. |
+| E-01 | Istilah pada prosa body/back dan footnote diproses; sel tabel dilewati. |
 | E-03 | Marker istilah tidak bocor dari code dan math. |
+
+## Temuan yang diselesaikan setelah arsip
+
+| ID | Status | Ringkasan |
+| --- | --- | --- |
+| F16 | selesai | `docProps/custom.xml` tidak ditulis ulang. `csl` dan `bibliography` lokal di-stage ke workspace dengan nama tetap `citation.csl` dan `references.bib`; path absolut di `custom.xml` atau `core.xml` menggagalkan build dengan `PACKAGE-ABSOLUTE-PATH`. |

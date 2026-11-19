@@ -217,8 +217,12 @@ Build tidak membutuhkan Office desktop dan tidak memiliki jalur PDF tersembunyi.
 ## Path dan aset
 
 - Gunakan pemisah `/`, termasuk di Windows.
-- Path absolut, `..`, backslash, URL, dan data URI ditolak.
-- Gambar harus berada di dalam direktori dokumen, biasanya `gambar/`.
+- `csl` dan `bibliography` boleh berupa path absolut; aset lokal disalin ke
+  workspace dengan nama tetap `citation.csl` dan `references.bib`, dan DOCX
+  mencatat nama berkasnya.
+- Path aset gambar tidak divalidasi oleh engine. Penulis bertanggung jawab
+  memakai path relatif yang benar dan memastikan berkasnya ada, biasanya di
+  `gambar/`.
 - Sumber diagram deck harus berupa `.puml` dan berada di dalam direktori
   `deck.yaml`.
 - Bibliografi harus berekstensi `.bib` dan berada di direktori dokumen atau

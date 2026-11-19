@@ -42,6 +42,9 @@ kontrak dan ADR diperbarui.
    otomatis. Pengguna membuka DOCX di Word, menekan Ctrl+A lalu F9.
 7. Tidak ada manifest paragraf, bookmark paragraf, source scan, atau
    rekonsiliasi. Manifest build ditulis ke `build.json` di direktori output.
+   DOCX dan manifest di-commit berurutan dengan rollback, bukan sebagai satu
+   transaksi atomik; crash di antara dua `os.replace` dapat meninggalkan
+   pasangan yang tidak cocok sampai build berikutnya.
 8. `report_name` wajib untuk CLI dan aman sebagai nama berkas. Output default
    `<report_name>.docx`; contoh di `examples/<name>/document.md` memakai
    `examples/<name>/out/`.
@@ -56,6 +59,10 @@ kontrak dan ADR diperbarui.
     Windows-only.
 11. Tidak ada target PDF. Jumlah halaman diverifikasi manual di luar repo dan
     tidak menjadi langkah gate.
+12. `csl` dan `bibliography` lokal di-stage ke workspace sebagai
+    `citation.csl` dan `references.bib`; URL tidak disalin. Nilai path absolut
+    di `docProps/custom.xml` atau `docProps/core.xml` menggagalkan build dengan
+    `PACKAGE-ABSOLUTE-PATH`, bukan diperbaiki diam-diam.
 
 ## Pipeline
 
@@ -151,9 +158,15 @@ Package pass hanya memindahkan `w:numPr` pada style `Heading1` sampai
 | `duration_ms` | Durasi `pandoc` dan `package` dalam milidetik. |
 | `warnings` | Daftar warning build. |
 
-Manifest ditulis atomik setelah DOCX tersimpan. Hash dihitung dari byte nyata;
-tidak ada timestamp atau jumlah halaman. Kegagalan tulis melempar
-`MANIFEST-WRITE` dan menggagalkan build.
+DOCX disimpan ke berkas sementara; manifest dibangun dari byte sementara itu
+dengan path final, ditulis ke berkas sementara, lalu dibaca ulang. Manifest
+di-commit dengan `os.replace` lebih dulu, baru DOCX. Kegagalan manifest tidak
+menyentuh output lama; kegagalan commit DOCX memulihkan manifest lama atau
+menghapus manifest baru. Ini commit berurutan dengan rollback, bukan satu
+transaksi atomik.
+
+Hash dihitung dari byte nyata; tidak ada timestamp atau jumlah halaman.
+Kegagalan tulis melempar `MANIFEST-WRITE` dan menggagalkan build.
 
 ## Istilah
 
@@ -194,7 +207,8 @@ Field DOCX belum terisi; buka di Word dan tekan Ctrl+A lalu F9.
 | Satu load/save dan part utuh | `tests/docx/test_package_roundtrip.py`; `tests/docx/test_package_sections.py`. |
 | Filter dan output konformasi | `tests/docx/test_filter_*.py`; `tests/formats/test_conformance.py`. |
 | Reference dan numbering | `tests/tools/test_reference_build.py`; `tests/docx/test_numbering_modes.py`. |
-| Manifest `build.json` | `tests/docx/test_manifest.py`. |
+| Manifest `build.json` | `tests/docx/test_manifest.py`; `tests/docx/test_pipeline_determinism.py`. |
+| Path absolut dan aset sitasi | `tests/docx/test_package_absolute_paths.py`. |
 | Istilah | `tests/docx/test_filter_terms.py`. |
 | Validasi Markdown | `tests/docx/test_validate_stage.py`. |
 | Batas import | `uv run lint-imports`; kontrak `autooffice.docx` di `pyproject.toml`. |
