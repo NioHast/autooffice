@@ -103,10 +103,12 @@ glossary: istilah/terms.txt
 ```
 
 Pipeline membaca `terms.txt` secara otomatis saat build. Istilah yang cocok
-pada prosa body dan catatan kaki menjadi span `ForeignTerm`, sedangkan heading,
-caption, sel tabel, kode, math, dan link tidak diubah. Pencocokan tidak
-membedakan huruf besar-kecil, hanya pada kata utuh, dan memilih istilah
-terpanjang lebih dulu.
+pada section body dan back (prosa dan catatan kaki) menjadi span
+`ForeignTerm`, sedangkan heading, caption, sel tabel, kode, math, dan link tidak
+diubah. Entri daftar pustaka hasil citeproc tidak ditandai. Sampul, front matter
+(termasuk daftar isi) tidak diproses; lampiran pada back matter tetap diproses.
+Pencocokan tidak membedakan huruf besar-kecil, hanya pada kata utuh, dan
+memilih istilah terpanjang lebih dulu.
 
 Bila kunci `glossary` diisi tetapi berkasnya tidak ada, build gagal dengan
 `TERMS-GLOSSARY`. Istilah duplikat dengan ejaan casefold yang sama ditolak

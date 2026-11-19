@@ -1,12 +1,13 @@
-# Indeks Kontrak AutoOffice F0
+# Indeks Kontrak AutoOffice
 
-Direktori ini memuat kontrak normatif yang dibekukan pada Fase 0. Setiap lane
-fitur membaca kontrak ini sebelum menulis kode, dan tidak boleh menambah field,
-tipe block, layout, atau perilaku renderer tanpa ADR. Kontrak di sini mengatur
-bentuk data dan invariant; detail implementasi tetap milik kode.
+Direktori ini memuat kontrak normatif. Setiap lane fitur membaca kontrak ini
+sebelum menulis kode, dan tidak boleh menambah field, tipe block, layout, atau
+perilaku renderer tanpa ADR. Kontrak di sini mengatur bentuk data dan invariant;
+detail implementasi tetap milik kode.
 
-Status: F0 contract, version 1
-Sumber: AUTO_OFFICE_PLAN.md bagian 13.2 (F0-CONTRACTS) dan 3.2 sampai 3.5.
+Status: aktif, version 1
+Sumber: perilaku saat ini di `src/autooffice/`; kontrak yang belum ditulis ulang
+mempertahankan status historisnya.
 
 ## Daftar kontrak
 
@@ -26,21 +27,22 @@ Sumber: AUTO_OFFICE_PLAN.md bagian 13.2 (F0-CONTRACTS) dan 3.2 sampai 3.5.
 | [cli.md](cli.md) | Permukaan CLI, target matrix, output, exit code. | 10 |
 | [coverage.md](coverage.md) | Coverage, exclusion, dan report. | 12.3, 12.11 |
 | [design-token.md](design-token.md) | Token, theme, font, dan kontras. | 11 |
-| [docx.md](docx.md) | DOCX API dan parity baseline DOCX. | 8.2 |
+| [docx.md](docx.md) | Pipeline DOCX, filter, package, reference, numbering, dan manifest. | 8.2 |
 | [documentation.md](documentation.md) | Gate dokumentasi dan TOC. | 12.9 |
 | [ownership.md](ownership.md) | File ownership dan lane map. | 14, 15.6 |
 | [test-quality.md](test-quality.md) | Test quality, golden, dan visual. | 12.1, 12.2, 12.10 |
 
 ## Invariant
 
-- Kontrak bersifat normatif untuk F0 dan menjadi rujukan lane fitur.
-- Perubahan schema setelah F0 wajib ADR di `docs/decisions/`.
+- Kontrak bersifat normatif; status historis pada kontrak lama tidak
+  membatalkan kontrak aktif.
+- Perubahan schema wajib ADR di `docs/decisions/`.
 - Prosa memakai bahasa Indonesia; identifier dan nama field memakai bahasa Inggris.
 - Satu berkas kontrak maksimal 150 baris, atau wajib punya `## Daftar Isi` yang valid.
-- Setiap kontrak memuat status, sumber plan, bentuk data/berkas/state, invariant, contoh, dan acceptance.
+- Setiap kontrak memuat status, sumber, bentuk data/berkas/state, invariant, contoh, dan acceptance.
 - Tautan relatif harus resolve dan diperiksa dengan `python tools/quality/check_docs.py`.
 - Tidak ada kode produksi di direktori ini.
-- Kontrak tidak menggantikan plan; plan tetap sumber keputusan dan asumsi.
+- Kontrak tidak menggantikan ADR; keputusan arsitektural tetap dicatat di ADR.
 
 ## Bentuk data
 
@@ -70,10 +72,10 @@ test-quality.md
 | Gate | Bukti |
 | --- | --- |
 | Docs | `python tools/quality/check_docs.py` keluar 0 untuk `docs/contracts/**`. |
-| Versi | Setiap kontrak memuat `Status: F0 contract, version 1`. |
-| Sumber | Setiap kontrak menyebut bagian `AUTO_OFFICE_PLAN.md`. |
+| Versi | Setiap kontrak memuat `version 1`; kontrak aktif memakai `Status: aktif, version 1`, kontrak lama mempertahankan status historisnya. |
+| Sumber | Setiap kontrak menyebut sumber perilaku; kontrak lama boleh merujuk plan historis. |
 | Contoh | Setiap kontrak punya minimal satu contoh yang sesuai bentuknya: YAML, JSON, dataclass, perintah, tree, report, atau state. |
 | Invariant | Setiap kontrak punya daftar invariant eksplisit. |
-| Tautan | Tautan balik ke plan dan tautan antar kontrak resolve. |
+| Tautan | Tautan antar kontrak dan tautan ke acuan aktif resolve. |
 
-[Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
+[Kontrak DOCX](docx.md)

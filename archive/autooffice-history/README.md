@@ -18,7 +18,15 @@ Arsip dipakai untuk tiga hal:
 | --- | --- |
 | `lessons.jsonl` | Satu objek JSON per entri log eksekusi, berisi masalah, resolusi, verifikasi, berkas, fase, dan commit fase. |
 | `eval-cases.md` | 16 kasus evaluasi regresi yang diturunkan dari kegagalan nyata. Setiap kasus punya prompt, perilaku salah, hasil benar, dan perintah pemeriksaan. |
+| `docx-audit-register.md` | Register audit DOCX 351 baris: temuan terbuka, riwayat penutupan, dan indeks bukti. |
+| `lane-e05-tabel-header-only.md` | Kontrak lane E-05 yang sudah selesai di `main @ a1a1ecb`. |
+| `lane-b11-mutation-gaps.md` | Kontrak lane B-11 yang diarsipkan tanpa bukti merge khusus. |
+| `lane-gate-wiring.md` | Kontrak lane gate-wiring yang diarsipkan tanpa bukti merge khusus. |
 | `README.md` | Halaman ini: cara arsip dibuat, dipulihkan, disanitasi, dan aturan imutabilitas. |
+
+Tautan markdown di dalam arsip yang menunjuk berkas yang sudah tidak ada
+dinetralkan menjadi teks/backtick. Isi historisnya tidak diubah dan bukan
+acuan aktif.
 
 ## `lessons.jsonl`
 

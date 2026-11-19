@@ -1,166 +1,217 @@
 # Kontrak DOCX
 
-Status: F0 contract, version 1; target clean room ditetapkan ADR 0024
-Sumber: `AUTO_OFFICE_PLAN.md` bagian 8.2, 16.1, 18.2, dan F1-DOCX.
-Pemilik kontrak: DOCX owner; pembekuan F0 oleh integration owner.
+Status: aktif, version 1
+Sumber: perilaku `src/autooffice/docx/` saat ini.
+Pemilik kontrak: DOCX owner.
+
+## Tujuan
+
+Kontrak ini membekukan perilaku publik pipeline DOCX: input, output, API,
+invariant, batas import, dan bukti acceptance. Perilaku visual yang terlihat
+dipertahankan oleh `reference.docx`; mekanisme internal boleh berubah selama
+kontrak dan ADR diperbarui.
 
 ## Daftar Isi
 
-- [Tujuan](#tujuan)
-- [Invarian parity baseline DOCX](#invarian-parity-baseline-docx)
-- [Style reference yang dipensiunkan](#style-reference-yang-dipensiunkan)
-- [API `build_docx`](#api-build_docx)
+- [Invarian](#invarian)
+- [Pipeline](#pipeline)
+- [API publik](#api-publik)
+- [Reference dan numbering](#reference-dan-numbering)
+- [Manifest](#manifest)
+- [Istilah](#istilah)
 - [Batas import](#batas-import)
 - [Contoh](#contoh)
 - [Pemetaan acceptance](#pemetaan-acceptance)
 
-## Tujuan
+## Invarian
 
-Kontrak ini membekukan perilaku publik pipeline DOCX. Baseline awal adalah
-`autooffice.docx`; [ADR 0024](../decisions/0024-clean-room-docx-engine.md)
-menetapkan penggantian clean room di `docx_next`, dengan rename saat cutover.
-Selama transisi engine lama masih memenuhi kontrak ini; setelah cutover engine
-baru menggantikannya tanpa mengubah janji publik di bawah. Perilaku dokumen
-yang terlihat dipertahankan; mekanisme internal dapat berubah bila dicatat ADR,
-termasuk numbering heading native Word pada ADR 0015.
-
-## Invarian parity baseline DOCX
-
-1. Satu `document.md` tetap menjadi satu-satunya sumber dokumen.
-2. `document.md` adalah satu-satunya sumber metadata, isi, dan setelan
-   dokumen. `format.yaml` dan `structure.yaml` tidak dibawa ke engine baru dan
-   dihapus saat cutover; [ADR 0020](../decisions/0020-per-document-settings.md)
-   diperluas oleh ADR 0024.
-3. Pandoc dipakai dengan `--citeproc` saat front matter memuat `bibliography`
-   atau `csl`, atau saat `references.bib` ada di samping `document.md`. Engine
-   baru menjalankan satu filter JSON Python (`autooffice-pandoc-filter`)
-   sebelum package pass; urutan stage lama tidak dipertahankan.
-4. Hanya ada satu `DocumentPackage.load()` dan satu `DocumentPackage.save()`
-   untuk dokumen target. Part non-target harus byte-identik setelah
-   normalisasi timestamp dan metadata.
-5. Filter dan package pass menghasilkan TOC, daftar, caption, tabel, code,
-   equation, numbering, dan page number seperti baseline DOCX. Nomor heading
-   memakai list label native Word (`w:numPr` + `word/numbering.xml`), bukan
-   teks; tampilan baseline dipertahankan. Field native ditulis beserta
-   instruksinya, tetapi hasil field tidak diisi otomatis. Keputusan ini
-   dicatat di [ADR 0015](../decisions/0015-native-heading-numbering.md).
-6. Tidak ada manifest Adeu, bookmark `pNNNN`, source scan, atau rekonsiliasi
-   paragraph ID. Manifest build baru ditulis ke `out/build.json` dan berisi
-   path serta sha256 input/output, versi Pandoc, durasi, dan warnings. Selama
-   transisi engine lama masih menulis `.laporan/manifest.json`; manifest lama
-   dan bookmark itu dihapus saat cutover.
-7. `report_name` wajib dan aman sebagai nama berkas. Output default:
+1. Satu `document.md` adalah satu-satunya sumber konten, metadata, dan setelan
+   perilaku dokumen.
+2. Semua setelan dokumen berada di front matter. Tidak ada berkas konfigurasi
+   tampilan terpisah.
+3. Pandoc dipakai dengan `--to=docx`, `--top-level-division=chapter`, satu
+   `--reference-doc`, dan satu filter Python `autooffice-pandoc-filter`.
+   `--citeproc` ditambahkan saat front matter memuat `bibliography` atau `csl`
+   atau saat `references.bib` ada di samping `document.md`.
+4. Hanya ada satu `DocumentPackage.load()` dan satu `save()` untuk dokumen
+   target. Part di luar cakupan pass dipertahankan byte-identik.
+5. Filter menghasilkan TOC, daftar, caption, persamaan, istilah, dan
+   finalisasi heading. Nomor heading memakai numbering native Word
+   (`w:numPr` + `word/numbering.xml`), bukan teks.
+6. Field native ditulis beserta instruksinya, tetapi hasilnya tidak diisi
+   otomatis. Pengguna membuka DOCX di Word, menekan Ctrl+A lalu F9.
+7. Tidak ada manifest paragraf, bookmark paragraf, source scan, atau
+   rekonsiliasi. Manifest build ditulis ke `build.json` di direktori output.
+   DOCX dan manifest di-commit berurutan dengan rollback, bukan sebagai satu
+   transaksi atomik; crash di antara dua `os.replace` dapat meninggalkan
+   pasangan yang tidak cocok sampai build berikutnya.
+8. `report_name` wajib untuk CLI dan aman sebagai nama berkas. Output default
    `<report_name>.docx`; contoh di `examples/<name>/document.md` memakai
    `examples/<name>/out/`.
-8. `--terms` memakai glosarium `glossary: terms.txt` dan satu style
-   `ForeignTerm`. Tidak ada marker istilah, `IstilahReview`, atau `TermReview`;
-   tidak ada warning kandidat dan tidak ada output `istilah-baru.txt`. Build
-   hanya memvalidasi glosarium (komentar, baris kosong, spasi, duplikat
-   casefold). `--terms` hanya berlaku untuk `.md`, bukan `.yaml`.
-9. DOCX tidak memakai design system deck, tidak memakai font theme deck, dan
-   tidak menjalankan copy checker atau humanizer. Pengecualian humanizer tetap
-   berlaku untuk engine baru.
-10. Flag lama DOCX tidak dipertahankan. Engine baru memakai `--keep`; opsi
-    `--keep-intermediate` adalah nama transisi engine lama dan dipertahankan
-    sampai cutover.
-11. DOCX tidak memakai COM, Word, `pywin32`, atau dependensi Windows-only.
-    Field dan TOC tidak diperbarui otomatis; pengguna membuka DOCX di Word,
-    menekan Ctrl+A lalu F9, sebelum review atau ekspor PDF. Jumlah halaman
-    diverifikasi manual di luar repo dan tidak menjadi langkah gate.
+9. Glosarium dibaca dari `glossary` di front matter dan `terms.txt` di samping
+   dokumen. Filter hanya memproses section berperan `body` dan `back`; di dalamnya,
+   prosa dan footnote diproses, sedangkan sel tabel dilewati. Div daftar
+   pustaka citeproc (`id="refs"`, class `csl-bib-body`) dilewati. Cover, front
+   matter, dan TOC tidak disentuh. Satu style `ForeignTerm`; tidak ada marker, review
+   file, atau warning kandidat.
+10. DOCX tidak memakai design system deck, font theme deck, copy checker, atau
+    humanizer. DOCX juga tidak memakai COM, Word, `pywin32`, atau dependensi
+    Windows-only.
+11. Tidak ada target PDF. Jumlah halaman diverifikasi manual di luar repo dan
+    tidak menjadi langkah gate.
+12. `csl` dan `bibliography` lokal di-stage ke workspace sebagai
+    `citation.csl` dan `references.bib`; URL tidak disalin. Nilai path absolut
+    di `docProps/custom.xml` atau `docProps/core.xml` menggagalkan build dengan
+    `PACKAGE-ABSOLUTE-PATH`, bukan diperbaiki diam-diam.
 
-## Style reference yang dipensiunkan
+## Pipeline
 
-`reference.docx` sumber bukan lagi salinan stok Pandoc: 12 style dihapus
-secara sengaja dari `word/styles.xml` (63 menjadi 51 style dasar), yaitu
-`Heading6`-`Heading9` beserta `Heading6Char`-`Heading9Char`,
-`DefinitionTerm`/`Definition`, dan `HTMLPreformatted`/`HTMLCode`.
-`FootnoteText`, `FootnoteBlockText`, dan `FootnoteReference` tetap
-dipertahankan.
+Urutan tetap:
 
-Sejak ADR 0024, `reference.docx` dibangun oleh `tools/reference/build.py`.
-Edit langsung di Word bukan sumber dan akan menggagalkan gate
-`reference-check`.
-
-Dokumen yang memakai heading level 6+, definition list, atau blok HTML mentah
-akan **gagal** di gate parity (`tests/docx/test_style_parity.py`) karena
-output memakai atau mengimpor style yang tidak ada di reference. Tambahkan
-style itu kembali ke `reference.docx` melalui `build.py` bila konstruksinya
-memang perlu didukung.
-
-## API `build_docx`
-
-API publik berada di `autooffice.docx.command` dan memiliki urutan argumen
-yang stabil:
-
-```python
-def build_docx(
-    input: Path,
-    out: Path | None,
-    terms: bool,
-    keep_intermediate: bool,
-) -> DocxResult: ...
+```text
+read_document
+-> validate_front_matter
+-> validate_markdown
+-> render PlantUML
+-> strip front matter + materialize section-break
+-> tulis metadata Pandoc terkurasi
+-> pandoc + autooffice-pandoc-filter
+-> apply_heading_numbering
+-> apply_sections
+-> verify_or_raise
+-> save DOCX ke berkas sementara
+-> bangun build.json dari DOCX sementara dengan path final
+-> os.replace manifest
+-> os.replace DOCX
+-> rollback manifest bila commit DOCX gagal
 ```
 
-- `input`: path `document.md`.
-- `out`: direktori output final; `None` memakai aturan output baseline DOCX.
-- `terms`: mengaktifkan validasi glosarium dan penerapan style `ForeignTerm`;
-  tidak menulis `istilah-baru.txt`.
-- `keep_intermediate`: mempertahankan `.laporan-build/` dan intermediate DOCX
-  engine lama; engine baru memakai `--keep`.
-- Return `DocxResult` memuat path DOCX, manifest build, warnings, dan workspace
-  yang dipertahankan; field final dibekukan di F1-DOCX.
+Workspace default `<stem>.build`; intermediate `<stem>.pandoc.docx`. Pipeline
+menghapus workspace di blok `finally` kecuali `keep=True`; CLI menghapus
+intermediate setelah build kecuali `--keep`. `<stem>` adalah stem nama DOCX
+output, yaitu `report_name` untuk build CLI.
+Kegagalan jumlah section peran dilempar sebagai `PIPELINE-ROLES`.
 
-Output yang berada di dalam `.laporan-build/` hanya diizinkan bila
-`keep_intermediate=True`. Tanpa keep, pipeline menolak dengan
-`OutputError("OUTPUT-WORKSPACE")` karena workspace dibersihkan di blok
-`finally`. Tidak ada jalur PDF-only atau intermediate DOCX untuk konversi PDF.
+## API publik
 
-Pemanggil CLI tidak boleh mengimpor modul internal DOCX. `cli` boleh
-memanggil `build_docx`; `docx` tidak boleh mengimpor `deck`, `google`, atau
-`cli`. Import-linter menegakkan aturan ini.
+Entry point filter:
+
+```python
+# pyproject.toml
+[project.scripts]
+autooffice-pandoc-filter = "autooffice.docx.filter.__main__:main"
+```
+
+Pipeline dan package:
+
+```python
+from autooffice.cli.docx_build import DocumentPackageAdapter
+from autooffice.docx.engine.pipeline import PipelineOptions, run_pipeline
+
+result = run_pipeline(
+    "examples/thesis-single/document.md",
+    "examples/thesis-single/out/Tugas.docx",
+    DocumentPackageAdapter(),
+    PipelineOptions(keep=False),
+)
+print(result.output)
+print(result.manifest)
+```
+
+`PipelineResult` memuat `document`, `config`, `reference`, `intermediate`,
+`output`, `command`, `manifest`, `warnings`, `materialized`, dan `workspace`.
+`PackagePort` adalah protokol yang diimplementasikan `DocumentPackageAdapter`:
+`open`, `apply_sections`, `apply_heading_numbering`, `verify`, dan `save`.
+Pemanggil yang memakai pipeline langsung menyediakan adapter yang sama atau
+implementasi protokol sendiri.
+
+Kontrak granular untuk filter, package, reference, manifest, dan CLI ada di
+`src/autooffice/docx/contracts/` dan diperiksa
+`tools/quality/check_contracts.py`.
+
+## Reference dan numbering
+
+`reference.docx` dibangun oleh `tools/reference/build.py` dari
+`tools/reference/base.docx`. Berkas yang dipakai build berada di
+`src/autooffice/docx/data/formats/undip-msi/reference.docx`.
+`tools/reference/check_ref.py` mendeteksi drift dan
+`tests/tools/test_reference_build.py` memastikan kedua salinan identik dengan
+hasil builder. Edit langsung di Word bukan sumber.
+
+`heading_numbering` memilih satu dari dua definisi yang dipaketkan:
+
+| Nilai | `numId` | Heading 1 | Heading 2 | Heading 3 |
+| --- | --- | --- | --- | --- |
+| `bab_roman` | 1 | `BAB I` | `1.1.` | `1.1.1.` |
+| `arabic_dotted` | 2 | `1.` | `1.1.` | `1.1.1.` |
+
+Package pass hanya memindahkan `w:numPr` pada style `Heading1` sampai
+`Heading3`; definisi numbering di `word/numbering.xml` tidak diubah.
+
+## Manifest
+
+`build.json` memiliki skema stabil:
+
+| Kunci | Isi |
+| --- | --- |
+| `schema_version` | `1`. |
+| `input` | `path` relatif dan `sha256` berkas `document.md`. |
+| `output` | `path` relatif dan `sha256` DOCX final. |
+| `tools` | Versi alat, wajib memuat `pandoc`. |
+| `duration_ms` | Durasi `pandoc` dan `package` dalam milidetik. |
+| `warnings` | Daftar warning build. |
+
+DOCX disimpan ke berkas sementara; manifest dibangun dari byte sementara itu
+dengan path final, ditulis ke berkas sementara, lalu dibaca ulang. Manifest
+di-commit dengan `os.replace` lebih dulu, baru DOCX. Kegagalan manifest tidak
+menyentuh output lama; kegagalan commit DOCX memulihkan manifest lama atau
+menghapus manifest baru. Ini commit berurutan dengan rollback, bukan satu
+transaksi atomik.
+
+Hash dihitung dari byte nyata; tidak ada timestamp atau jumlah halaman.
+Kegagalan tulis melempar `MANIFEST-WRITE` dan menggagalkan build.
+
+## Istilah
+
+Berkas glosarium: satu istilah per baris, UTF-8, komentar `#`, baris kosong
+diabaikan, spasi tepi dipangkas, dan duplikat casefold ditolak dengan
+`TERMS-DUPLICATE`. Filter hanya membungkus istilah di section berperan `body` dan `back`; di
+dalamnya, prosa dan footnote diproses, sedangkan sel tabel dilewati. Div
+daftar pustaka citeproc (`id="refs"`, class `csl-bib-body`) dilewati. Cover,
+front matter, dan TOC dilewati. Code, math, link, heading, caption, dan span
+yang sudah ada juga dilewati.
 
 ## Batas import
 
 | Modul | Boleh mengimpor | Tidak boleh mengimpor |
 | --- | --- | --- |
-| `autooffice.docx.**` | `common`, `errors`, library DOCX | `deck`, `google`, `cli` |
-| `autooffice.docx_next.**` | `common`, `lxml` | `autooffice.docx`, `deck`, `google`, `cli` |
-| `autooffice.docx.command` | pipeline DOCX, `errors` | `deck`, `google` |
-| `autooffice.cli` | semua modul publik, termasuk `build_docx` | tidak ada modul domain yang mengimpor `cli` |
+| `autooffice.docx.**` | `common`, `lxml`, `ruamel.yaml`, stdlib | `deck`, `google`, `cli` |
+| `autooffice.docx.filter.**` | `autooffice.docx.errors`, modul filter | proses, jaringan, filesystem, `cli` |
+| `autooffice.cli` | semua modul publik | tidak ada modul domain yang mengimpor `cli` |
+
+Import-linter menegakkan aturan ini; kontrak harness CLI di
+`src/autooffice/docx/contracts/cli.py` dikecualikan secara eksplisit.
 
 ## Contoh
 
-```python
-from pathlib import Path
-
-from autooffice.docx.command import build_docx
-
-result = build_docx(
-    input=Path("examples/thesis-single/document.md"),
-    out=None,
-    terms=True,
-    keep_intermediate=False,
-)
-print(result.docx)
-print(result.manifest)
+```bash
+uv run autooffice build examples/thesis-single/document.md --target docx --keep
 ```
 
-Hasil yang diharapkan setara dengan perilaku pipeline DOCX lama dengan
-`--terms` sebelum penghapusan: DOCX dan manifest berada di lokasi yang sama
-dengan perilaku lama. Setelah cutover manifest berada di `out/build.json` dan
-tidak ada `istilah-baru.txt`.
+Output: `examples/thesis-single/out/Tugas.docx`,
+`examples/thesis-single/out/build.json`, dan intermediate yang dipertahankan.
+Field DOCX belum terisi; buka di Word dan tekan Ctrl+A lalu F9.
 
 ## Pemetaan acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
-
 | Invarian | Bukti |
 | --- | --- |
-| Parity visual dan part | Golden DOCX dari baseline DOCX; `tests/docx/test_command.py`; fixture `tests/fixtures/golden/docx/minimal/`; bagian 18.2. |
-| Satu load/save package | `tests/docx/test_pipeline.py`; `tests/docx/test_pipeline_edges.py`; test engine baru menyusul Wave 1. |
-| Manifest build dan tanpa paragraph ID | `tests/docx/test_adeu_manifest.py`; `tests/docx/test_adeu_paragraph_ids.py`; `tests/docx/test_adeu_reconcile.py` dihapus saat cutover; test `out/build.json` menyusul Wave 1. |
-| `--terms` | `tests/docx/test_terms.py`; `tests/docx/test_stages_terms.py` legacy sampai cutover; tidak ada output `istilah-baru.txt`. |
-| Batas import | `lint-imports`; kontrak import bagian 12.5; aturan isolasi `docx_next` di ADR 0024. |
-| API `build_docx` | `tests/docx/test_command.py`; F1-DOCX acceptance. |
-
-[Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
+| Urutan pipeline dan peran section | `tests/docx/test_pipeline_skeleton.py`; `tests/docx/test_pipeline_roles.py`; `tests/docx/test_pipeline_sections.py`. |
+| Satu load/save dan part utuh | `tests/docx/test_package_roundtrip.py`; `tests/docx/test_package_sections.py`. |
+| Filter dan output konformasi | `tests/docx/test_filter_*.py`; `tests/formats/test_conformance.py`. |
+| Reference dan numbering | `tests/tools/test_reference_build.py`; `tests/docx/test_numbering_modes.py`. |
+| Manifest `build.json` | `tests/docx/test_manifest.py`; `tests/docx/test_pipeline_determinism.py`. |
+| Path absolut dan aset sitasi | `tests/docx/test_package_absolute_paths.py`. |
+| Istilah | `tests/docx/test_filter_terms.py`. |
+| Validasi Markdown | `tests/docx/test_validate_stage.py`. |
+| Batas import | `uv run lint-imports`; kontrak `autooffice.docx` di `pyproject.toml`. |

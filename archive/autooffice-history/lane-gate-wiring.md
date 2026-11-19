@@ -1,3 +1,5 @@
+> **Arsip lane.** Tidak ada merge commit khusus yang dapat dibuktikan untuk gate-wiring. Kontrak ini diarsipkan sebagai catatan historis dan bukan acuan aktif.
+
 # Kontrak F06 + F12 — Wiring gate dan metadata stage
 
 ## Tujuan

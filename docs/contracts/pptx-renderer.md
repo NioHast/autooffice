@@ -140,7 +140,7 @@ class DeckRenderer(Protocol):
 - Hanya pada target `slides`, chart diganti placeholder shape, bukan native
   chart.
 - Placeholder bernama dan beralt `autooffice:chart:<chart_id>`.
-- Staging bukan deliverable kecuali `--keep-intermediate`.
+- Staging bukan deliverable dan tidak dipertahankan setelah push.
 - Deliverable `pptx` tetap memakai chart native.
 
 ## Catatan implementasi F1
