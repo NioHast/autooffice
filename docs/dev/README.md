@@ -35,6 +35,7 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | --- | --- |
 | [contributing.md](contributing.md) | Alur kontribusi, tes, dan aturan perubahan. |
 | [agent-rules.md](agent-rules.md) | Checklist aturan agent dan mekanisme penegakannya. |
+| [prevention.md](prevention.md) | Prinsip mencegah, register pola, dan pertanyaan review. |
 | [code-style.md](code-style.md) | Konfigurasi Ruff, mypy, dan tabel rule. |
 | [python-315-style.md](python-315-style.md) | Anotasi lazy PEP 649/749 dan fitur Python 3.13 sampai 3.15. |
 | [testing.md](testing.md) | Suite tes, harness konformasi, dan perintah verifikasi. |
