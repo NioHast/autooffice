@@ -15,12 +15,20 @@ maupun gagal, kecuali ``PipelineOptions.keep`` bernilai benar. Pemanggil CLI
 meneruskan flag ``--keep`` ke opsi itu dan tetap mengatur intermediate
 ``.pandoc.docx``.
 
-DOCX dan manifest di-commit secara atomik. Package menyimpan DOCX ke berkas
-sementara di direktori output, manifest dihitung dari berkas sementara itu lalu
-ditulis ke berkas sementara di direktori yang sama. Manifest divalidasi dan
-dipindahkan dengan ``os.replace`` lebih dulu, baru DOCX, sehingga kegagalan
-manifest tidak pernah meninggalkan DOCX final. Bila commit DOCX gagal, manifest
-lama dipulihkan byte-identik atau manifest baru dihapus.
+DOCX dan manifest di-commit berurutan dengan rollback, bukan satu transaksi
+atomik penuh. Package menyimpan DOCX ke berkas sementara di direktori output,
+manifest dihitung dari berkas sementara itu lalu ditulis ke berkas sementara di
+direktori yang sama. Manifest divalidasi dan dipindahkan dengan ``os.replace``
+lebih dulu, baru DOCX, sehingga kegagalan manifest tidak pernah meninggalkan
+DOCX final. Bila commit DOCX gagal, manifest lama dipulihkan byte-identik atau
+manifest baru dihapus. Proses yang berhenti tepat di antara dua ``os.replace``
+dapat meninggalkan manifest baru dengan DOCX lama sampai build berikutnya
+menimpanya.
+
+Satu direktori output hanya boleh dipakai satu build pada satu waktu. Workspace
+``<stem>.build``, intermediate ``<stem>.pandoc.docx``, dan pasangan final
+DOCX/manifest dipakai bersama tanpa lock; dua build bersamaan dapat saling
+menimpa.
 """
 
 import contextlib
@@ -555,16 +563,18 @@ def _commit_outputs(
     manifest_factory: Callable[[Path, int], BuildManifest],
     started: float,
 ) -> Path:
-    """Simpan DOCX dan manifest sebagai pasangan output atomik.
+    """Simpan DOCX dan manifest dengan commit berurutan dan rollback.
 
     DOCX ditulis ke berkas sementara, manifest dibangun dari byte sementara
     dengan path final, lalu manifest di-commit lebih dulu. Kegagalan manifest
     menghapus DOCX sementara tanpa menyentuh output lama; kegagalan commit DOCX
     memulihkan manifest lama atau menghapus manifest baru.
+
+    Satu direktori output harus dipakai satu build pada satu waktu; pasangan
+    final dan intermediate tidak memakai lock.
     """
     destination.parent.mkdir(parents=True, exist_ok=True)
     manifest_path = destination.parent / MANIFEST_NAME
-    previous_manifest = _read_manifest_backup(manifest_path)
     docx_temp = _temporary_sibling(destination)
     manifest_temp = _temporary_sibling(manifest_path)
     try:
@@ -578,6 +588,7 @@ def _commit_outputs(
         manifest = manifest_factory(docx_temp, package_ms)
         write_manifest(manifest, manifest_temp.parent, name=manifest_temp.name)
         _verify_manifest_temp(manifest_temp, manifest, docx_temp)
+        previous_manifest = _read_manifest_backup(manifest_path)
         try:
             os.replace(manifest_temp, manifest_path)
         except OSError as error:

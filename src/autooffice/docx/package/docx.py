@@ -376,12 +376,13 @@ class DocumentPackage:
     def save(self, path: str | Path, *, verify: bool = True) -> None:
         """Simpan paket secara atomik ke ``path``.
 
-        Custom properties disanitasi lebih dulu agar nilai path absolut tidak
-        membuat byte DOCX bergantung pada lokasi checkout. Bila ``verify``
-        benar, ``verify.verify_package`` dijalankan sebelum berkas sementara
-        dibuat. Kegagalan verifikasi, penulisan, atau ``os.replace`` tidak
-        mengubah berkas tujuan yang sudah ada dan tidak meninggalkan berkas
-        sementara.
+        Semua nilai string custom properties (``vt:lpstr`` dan ``vt:lpwstr``),
+        termasuk properti milik pengguna, dinormalisasi lebih dulu: nilai yang
+        berupa path absolut diganti basename agar byte DOCX tidak bergantung
+        pada lokasi checkout. Bila ``verify`` benar,
+        ``verify.verify_package`` dijalankan sebelum berkas sementara dibuat.
+        Kegagalan verifikasi, penulisan, atau ``os.replace`` tidak mengubah
+        berkas tujuan yang sudah ada dan tidak meninggalkan berkas sementara.
         """
 
         sanitize_custom_properties(self)

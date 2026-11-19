@@ -235,6 +235,23 @@ def test_pipeline_error_becomes_cli_error(
     assert "Traceback" not in error
 
 
+def test_pipeline_error_notes_are_printed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _markdown(tmp_path)
+    error = PipelineError("PIPELINE-COMMIT", "commit DOCX gagal")
+    error.add_note("state output tidak konsisten: rollback manifest gagal")
+    _install_pipeline(monkeypatch, error=error)
+
+    assert main(["build", str(source), "--target", "docx"]) == 1
+    stderr = capsys.readouterr().err
+    assert "PIPELINE-COMMIT" in stderr
+    assert "state output tidak konsisten" in stderr
+    assert stderr.count("catatan:") == 1
+
+
 def test_missing_artifact_is_cli_error(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

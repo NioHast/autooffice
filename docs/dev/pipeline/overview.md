@@ -48,7 +48,8 @@ Rincian ada di [adeu-integration.md](../adeu-integration.md).
 Engine DOCX baru (`autooffice.docx.engine.pipeline`) menulis manifest
 `build.json` di direktori output. Pipeline lama menulis manifest di
 `.laporan/manifest.json`. Keduanya memperlakukan DOCX dan manifest sebagai satu
-pasangan output dengan urutan commit yang sama:
+pasangan output dengan **commit berurutan dan rollback**, bukan transaksi
+atomik penuh. Urutan commit-nya sama:
 
 1. DOCX disimpan ke berkas sementara di direktori output.
 2. Hash dihitung dari berkas sementara; manifest dibangun dengan path final.
@@ -71,9 +72,14 @@ Urutan ini menjamin:
 Manifest dipulihkan kecuali restore gagal; kegagalan restore dilaporkan
 sebagai state output tidak konsisten beserta path manifest final.
 
-Tidak ada marker transaksi untuk pasangan berkas ini. Bila proses berhenti
-tepat di antara dua `os.replace`, manifest final bisa lebih baru daripada DOCX
-final. Build berikutnya menimpa keduanya.
+Tidak ada marker transaksi untuk pasangan berkas ini. Bila proses mati tepat
+di antara dua `os.replace`, manifest final bisa lebih baru daripada DOCX final
+sehingga pasangan output tidak cocok sampai build berikutnya menimpa keduanya.
+
+Satu direktori output hanya boleh dipakai satu build pada satu waktu. Workspace
+`<stem>.build`, intermediate `<stem>.pandoc.docx`, dan pasangan final
+DOCX/manifest dipakai bersama tanpa lock; build paralel ke direktori yang sama
+dapat saling menimpa.
 
 ## Idempotensi
 

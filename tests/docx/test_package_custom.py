@@ -24,6 +24,7 @@ from autooffice.docx.package import (
     DocumentPackage,
     apply_heading_numbering,
     apply_sections,
+    sanitize_custom_properties,
     verify_or_raise,
 )
 
@@ -102,33 +103,115 @@ def _custom_values(package: DocumentPackage) -> dict[str, str]:
 
 
 def test_save_sanitizes_absolute_custom_property_paths(tmp_path: Path) -> None:
-    package = _package_with_custom(
-        {
-            "csl": r"C:\data\format\citation.csl",
-            "bibliography": "D:/pustaka/references.bib",
-            "custom-path": "/opt/data/lampiran.txt",
-            "autooffice-roles": "cover,body",
-            "relative": "assets/references.bib",
-            "root-path": "/",
-        }
-    )
+    values = {
+        "csl": r"C:\data\format\citation.csl",
+        "bibliography": "D:/pustaka/references.bib",
+        "root-relative": r"\data\lampiran.txt",
+        "custom-path": "/opt/data/lampiran.txt",
+        "autooffice-roles": "cover,body",
+        "relative": "assets/references.bib",
+        "url": "https://example.com/citation.csl",
+        "file-uri": "file:///C:/data/citation.csl",
+        "unc": "//host/share/references.bib",
+        "drive-relative": "C:foo",
+        "label": "Undip MSI",
+        "root-path": "/",
+    }
+    package = _package_with_custom(values)
     destination = tmp_path / "Tugas.docx"
 
     package.save(destination)
 
     saved = DocumentPackage.load(destination)
-    values = _custom_values(saved)
-    assert values["csl"] == "citation.csl"
-    assert values["bibliography"] == "references.bib"
-    assert values["custom-path"] == "lampiran.txt"
-    assert values["autooffice-roles"] == "cover,body"
-    assert values["relative"] == "assets/references.bib"
-    assert "root-path" not in values
-    assert list(values) == ["csl", "bibliography", "custom-path", "autooffice-roles", "relative"]
+    saved_values = _custom_values(saved)
+    assert saved_values["csl"] == "citation.csl"
+    assert saved_values["bibliography"] == "references.bib"
+    assert saved_values["root-relative"] == "lampiran.txt"
+    assert saved_values["custom-path"] == "lampiran.txt"
+    assert saved_values["autooffice-roles"] == "cover,body"
+    assert saved_values["relative"] == "assets/references.bib"
+    assert saved_values["url"] == values["url"]
+    assert saved_values["file-uri"] == values["file-uri"]
+    assert saved_values["unc"] == values["unc"]
+    assert saved_values["drive-relative"] == values["drive-relative"]
+    assert saved_values["label"] == values["label"]
+    assert "root-path" not in saved_values
+    expected_names = [name for name in values if name != "root-path"]
+    assert list(saved_values) == expected_names
+    root = saved.xml(CUSTOM_PROPERTIES_PART)
+    properties = root.findall(PROPERTY)
+    assert [item.get("name") for item in properties] == expected_names
+    assert [item.get("pid") for item in properties] == [
+        str(position) for position in range(2, len(expected_names) + 2)
+    ]
+    assert {item.get("fmtid") for item in properties} == {FMTID}
     custom = saved.part_bytes(CUSTOM_PROPERTIES_PART).decode("utf-8")
-    assert ":\\" not in custom
-    assert "D:/" not in custom
-    assert "/opt/" not in custom
+    assert "C:\\data" not in custom
+    assert "D:/pustaka" not in custom
+    assert "\\data\\lampiran.txt" not in custom
+    assert "/opt/data" not in custom
+
+
+def test_sanitize_skips_none_text_without_touching_part(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    package = _package_with_custom({"empty": ""})
+    touches: list[str] = []
+    before = package.part_bytes(CUSTOM_PROPERTIES_PART)
+    monkeypatch.setattr(package, "touch", lambda name: touches.append(name))
+
+    assert sanitize_custom_properties(package) is False
+    assert touches == []
+    assert package.part_bytes(CUSTOM_PROPERTIES_PART) == before
+
+
+def test_sanitize_is_idempotent(tmp_path: Path) -> None:
+    package = _package_with_custom({"csl": r"C:\data\citation.csl"})
+    destination = tmp_path / "Tugas.docx"
+    package.save(destination)
+
+    saved = DocumentPackage.load(destination)
+    before = saved.part_bytes(CUSTOM_PROPERTIES_PART)
+    assert sanitize_custom_properties(saved) is False
+    assert saved.part_bytes(CUSTOM_PROPERTIES_PART) == before
+
+
+def test_custom_part_is_identical_for_different_absolute_roots(tmp_path: Path) -> None:
+    first = _package_with_custom({"csl": r"C:\root-pertama\citation.csl"})
+    second = _package_with_custom({"csl": r"D:\root-kedua\citation.csl"})
+    first_path = tmp_path / "first.docx"
+    second_path = tmp_path / "second.docx"
+
+    first.save(first_path)
+    second.save(second_path)
+
+    assert first_path.read_bytes() == second_path.read_bytes()
+
+
+def test_sanitize_leaves_vector_values_untouched() -> None:
+    package = DocumentPackage.load(resolve_reference())
+    root = etree.Element(f"{{{CP_NS}}}Properties", nsmap={None: CP_NS, "vt": VT_NS})
+    property_element = etree.SubElement(
+        root,
+        PROPERTY,
+        fmtid=FMTID,
+        pid="2",
+        name="vector-path",
+    )
+    vector = etree.SubElement(
+        property_element,
+        f"{{{VT_NS}}}vector",
+        size="1",
+        baseType="lpwstr",
+    )
+    etree.SubElement(vector, LPWSTR).text = r"C:\data\citation.csl"
+    package.set_xml(CUSTOM_PROPERTIES_PART, root)
+    package.ensure_content_type(CUSTOM_PROPERTIES_PART, CUSTOM_PROPERTIES_CONTENT_TYPE)
+    package.add_relationship("", CUSTOM_PROPERTIES_RELATIONSHIP, CUSTOM_PROPERTIES_PART)
+    before = package.part_bytes(CUSTOM_PROPERTIES_PART)
+
+    assert sanitize_custom_properties(package) is False
+    assert package.part_bytes(CUSTOM_PROPERTIES_PART) == before
 
 
 def _prepare_source(root: Path) -> Path:
