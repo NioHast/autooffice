@@ -1,8 +1,8 @@
 # Kontribusi
 
 Panduan ini untuk perubahan kode, data format, tes, dan dokumentasi. Baca
-[architecture.md](architecture.md) dan [indeks kontrak AutoOffice](../contracts/)
-sebelum mengubah pipeline atau stage.
+[architecture.md](architecture.md), [docx-engine.md](docx-engine.md), dan
+[indeks kontrak AutoOffice](../contracts/) sebelum mengubah pipeline.
 
 ## Setup
 
@@ -34,25 +34,28 @@ tersebut.
 ## Aturan kode
 
 - Python 3.15 dan type hint modern.
-- Satu tanggung jawab per modul. Stage tidak memuat logika package.
-- Stage hanya memutasi part yang dideklarasikan.
-- Jangan memanggil `DocumentPackage.load` atau `save` dari stage.
-- Stage baru harus mengikuti kontrak `Stage.run(ctx)` dan urutan kanonik.
-- Error memakai subclass `DocgenError`; jangan menelan error menjadi warning
+- Satu tanggung jawab per modul. Filter tidak memuat logika package; package
+  tidak memuat transformasi AST.
+- Filter hanya menerima dan menulis dokumen JSON Pandoc; tidak membuka berkas
+  dan tidak menulis stdout selain JSON.
+- Package pass hanya memutasi part yang dideklarasikan dan menyimpan sekali.
+- Error memakai subclass `DocxNextError`; jangan menelan error menjadi warning
   kecuali kontrak mengizinkan.
 - Jangan menambah workaround, monkey patch, atau dead code.
 - Jangan menambah dependensi tanpa memperbarui `pyproject.toml` dan `uv.lock`.
 
-## Aturan stage dan data
+## Aturan engine dan data
 
-- Urutan stage didefinisikan di `autooffice/docx/pipeline.py`. Mengubah urutan
-  berarti memperbarui kontrak dan tes.
-- Key `format.yaml` dan `structure.yaml` memakai skema tertutup. Key baru harus
-  memiliki konsumen nyata dan tes positif/negatif.
+- Urutan build didefinisikan di `autooffice/docx/engine/pipeline.py`. Mengubah
+  urutan berarti memperbarui kontrak dan tes.
+- Skema front matter di `autooffice/docx/config/schema.py` bersifat tertutup.
+  Key baru harus memiliki konsumen nyata dan tes positif/negatif.
 - Jangan menambah key yang tidak dibaca kode.
-- Template struktur harus tetap valid dan tidak keluar dari direktori template.
-- Data paket dibaca lewat `src/autooffice/docx/paths.py`; jangan menambah fallback ke
-  akar repo atau direktori kerja.
+- Nilai visual ditulis di `tools/reference/build.py`, bukan di filter atau
+  package. Setelah mengubah builder, regenerasi `reference.docx` dan jalankan
+  `tests/tools/test_reference_build.py`.
+- Data paket dibaca lewat `src/autooffice/docx/config/resolve.py`; jangan
+  menambah fallback ke akar repo atau direktori kerja.
 
 ## Aturan dokumentasi
 
@@ -64,10 +67,10 @@ tersebut.
 - Jangan merujuk path atau alat yang sudah dihapus.
 - Jangan memakai em dash atau en dash.
 - Tautan internal harus relatif dan menunjuk berkas yang ada.
-- Jangan mengklaim fitur yang belum ada. TOC (table of contents) dan daftar
-  DOCX memakai field native yang tidak diisi otomatis; daftar tabel/gambar
-  memakai hybrid `SEQ`. AutoOffice tidak memakai COM dan tidak membangun PDF.
-  PDF diekspor manual dari Word atau PowerPoint.
+- Jangan mengklaim fitur yang belum ada. TOC dan daftar DOCX memakai field
+  native yang tidak diisi otomatis; daftar tabel/gambar memakai field `TC` dan
+  `TOC \f`. AutoOffice tidak memakai COM dan tidak membangun PDF. PDF diekspor
+  manual dari Word atau PowerPoint.
 - Dokumentasi pengguna ada di `docs/user/`; detail implementasi di
   `docs/dev/`. Jangan menduplikasi isi yang sama di dua tempat.
 

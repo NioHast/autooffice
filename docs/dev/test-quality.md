@@ -77,7 +77,7 @@ Gunakan daftar berikut sebagai saringan, bukan kewajiban. Satu perilaku cukup
 diuji di level paling murah yang masih meyakinkan.
 
 - **Kontrak publik dan perilaku yang dilihat pengguna.** Contohnya flag CLI,
-  kode error domain, struktur DOCX yang dipakai pengguna, schema `format.yaml`,
+  kode error domain, struktur DOCX yang dipakai pengguna, skema front matter,
   dan isi manifest. Test di sini melindungi janji, bukan cara mencapainya.
 - **Regresi yang pernah terjadi.** Bug yang sudah pernah lolos perlu test yang
   mereproduksi kondisi awalnya. Test regresi yang baik gagal pada kode lama dan
@@ -89,7 +89,7 @@ diuji di level paling murah yang masih meyakinkan.
   field daftar isi, target relationship, dan hash manifest adalah kontrak data.
   Tulis invariant yang dilindungi secara eksplisit agar kegagalan mudah dibaca.
 - **Idempotency.** Operasi yang dijalankan dua kali harus menghasilkan keadaan
-  yang sama. Package roundtrip, stage berulang, dan hash XML kanonis adalah
+  yang sama. Package roundtrip, filter berulang, dan hash XML kanonis adalah
   contoh yang layak diuji.
 - **Integrasi dengan boundary eksternal.** Pandoc, `plantuml`, dan filesystem
   berperilaku di luar kendali repo. Satu test kontrak pada boundary nyata lebih
@@ -150,9 +150,9 @@ dari jalur yang sama.
   yang salah. Pesan "gagal di parameter 3" tidak membantu tanpa melihat kode.
 - Jangan memaksa satu matriks besar untuk perilaku yang tidak berhubungan.
   Matriks besar sulit dibaca dan sering menutupi kasus yang benar-benar penting.
-- Contoh di repo: `tests/docx/test_docx_page.py` memakai parameter untuk ukuran
-  portrait, landscape, atribut yang hilang, dan atribut bukan bilangan bulat.
-  Setiap kelompok mewakili kegagalan yang berbeda.
+- Contoh di repo: `tests/docx/test_package_sections.py` memakai parameter untuk
+  peran section, jumlah `sectPr`, dan footer. Setiap kelompok mewakili kegagalan
+  yang berbeda.
 
 Lihat [pytest parametrize](references.md#registry) untuk sintaks dan opsi id.
 
@@ -181,7 +181,7 @@ Aturan praktisnya:
 - Jika satu test membutuhkan banyak mock untuk sekadar berjalan, level test atau
   desain seam perlu dipertanyakan. Pindahkan test ke level yang lebih tepat.
 - Fake lebih baik daripada mock bila perilaku yang ditiru cukup sederhana.
-  `tests/docx/test_plantuml_docx.py` memakai executable `plantuml` palsu untuk
+  `tests/docx/test_plantuml_stage.py` memakai executable `plantuml` palsu untuk
   menguji proses, path output, dan kegagalan render.
 
 Lihat [pytest fixtures](references.md#registry) untuk cara menyediakan fake dan
@@ -210,9 +210,9 @@ Cara mengurangi brittleness:
   golden agar test hijau tanpa memeriksa output.
 - Jangan menambahkan marker Word atau Windows; AutoOffice tidak memakai COM.
 
-`tests/docx/test_command.py` adalah contoh golden yang menguji invariant,
-bukan menyalin seluruh XML. `tests/fixtures/golden/docx/minimal/baseline.json`
-menyimpan part yang sudah dinormalisasi.
+`tests/docx/test_package_roundtrip.py` adalah contoh golden yang menguji
+invariant, bukan menyalin seluruh XML. Fixture DOCX di
+`tests/fixtures/golden/` menyimpan struktur yang sudah dinormalisasi.
 
 ## Coverage dan mutation testing
 
@@ -278,9 +278,9 @@ audit menyeluruh dan tidak boleh dibaca sebagai vonis untuk test lain.
 
 | Test | Kontrak yang dilindungi | Kenapa menjadi contoh baik |
 | --- | --- | --- |
-| `tests/docx/test_docx_body_errors.py` | Pemetaan package tanpa `word/document.xml` ke error domain: `BookmarkError`, `CaptionError` dengan kode `CAPTION-NO-BODY`, `FieldError`, dan `SectionError`. | Fixture package minimal, assertion pada tipe dan kode error domain. Fokusnya boundary error, bukan detail XML. |
-| `tests/docx/test_docx_page.py` | `content_width` dan `page_size` pada boundary ukuran halaman, margin, gutter, dan input tidak valid. | Parameterisasi memisahkan kasus batas dan error. Assertion memakai aritmetika independen dan kode `PAGE-WIDTH`. |
-| `tests/docx/test_api_removed.py` | API dan alias yang sudah dihapus tidak muncul lagi. | Menguji kontrak penghapusan, bukan perilaku kode mati. Test sengaja memeriksa ketiadaan nama. |
+| `tests/docx/test_package_roundtrip.py` | Satu load/save package, part yang tidak disentuh, dan simpan atomik. | Fixture package minimal, assertion pada byte part dan kegagalan yang tidak merusak berkas asli. |
+| `tests/docx/test_manifest.py` | Skema `build.json`, hash input/output, dan tulis atomik. | Assertion memakai hash berkas nyata dan `tmp_path`, bukan menyalin JSON internal. |
+| `tests/docx/test_filter_captions.py` | Label, separator, nomor bab, dan penolakan prefix caption. | Tabel kasus memisahkan label, nomor, dan error domain. |
 | `tests/tools/test_quality_tools.py` | Perilaku checker dokumentasi: tautan rusak, daftar isi, registry duplikat, dan exit code. | Memanggil API publik checker dengan direktori sementara. Assertion menyebut berkas, baris, atau pesan yang spesifik. |
 
 Beberapa pola perlu hati-hati, tetapi tetap bisa sah dalam konteks tertentu:
@@ -474,9 +474,8 @@ dokumen ini. Mutation testing tersedia manual
 
 ## Audit suite
 
-Audit terakhir yang tercatat di dokumen ini dilakukan pada suite legacy sebelum
-pembersihan F3. Lokasi berkas dan angka pada audit itu tidak lagi menjadi
-acuan. Untuk inventaris saat ini, jalankan:
+Audit suite dijalankan manual saat suite berubah besar. Untuk inventaris saat
+ini, jalankan:
 
 ```bash
 python tools/quality/check_tests.py tests

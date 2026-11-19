@@ -3,7 +3,7 @@
 - Status: diterima
 - Tanggal: 2026-11-18
 - Pemilik: DOCX owner
-- Rujukan: [rencana clean room](../dev/clean-room-plan.md),
+- Rujukan: [engine DOCX](../dev/docx-engine.md),
   [kontrak DOCX](../contracts/docx.md),
   [kontrak CLI](../contracts/cli.md),
   [kontrak dokumentasi](../contracts/documentation.md),
@@ -29,8 +29,8 @@ artefak manifest Adeu menambah biaya perawatan tanpa menjaga perilaku yang
 terlihat.
 
 Clean room mengganti pipeline itu, bukan merapikannya. Kode lama tidak
-diperbaiki bertahap dan tidak diimpor oleh engine baru. Rencana kerja, wave,
-dan kepemilikan berkas ada di [rencana clean room](../dev/clean-room-plan.md).
+diperbaiki bertahap dan tidak diimpor oleh engine baru. Kontrak kerja dan
+kepemilikan berkas ada di [indeks lane](../dev/lanes/README.md).
 
 ## Keputusan
 
@@ -53,9 +53,9 @@ dan kepemilikan berkas ada di [rencana clean room](../dev/clean-room-plan.md).
 4. **ADR 0020 diperluas.** Semua setelan dokumen berada di front matter
    `document.md`, termasuk keempat key ADR 0020 dan `glossary: terms.txt`.
    `format.yaml` dan `structure.yaml` tidak dibawa ke engine baru.
-5. **`docs/dev/roadmap-simplification.md` superseded.** Dokumen itu menjadi
-   catatan historis. Urutan fase dan batas "hanya terms" di dalamnya tidak
-   mengikat; arah kerja ditentukan rencana clean room dan ADR ini.
+5. **Roadmap penyederhanaan historis tidak mengikat.** Urutan fase dan batas
+   "hanya terms" di dalamnya tidak menjadi acuan; arah kerja ditentukan
+   kontrak dan ADR ini.
 6. **ADR 0013 ditegaskan.** Tidak ada COM, Word, `pywin32`, atau dependensi
    Windows-only di produk maupun gate. Jumlah halaman diverifikasi manual di
    luar repo, tidak ditulis ke manifest, dan tidak menjadi langkah gate.

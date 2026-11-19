@@ -264,17 +264,15 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   Ketentuan test regresi mengikuti aturan 12.
 - **Definition of done lane:** gate penuh lulus → commit ke branch lane → gate
   lagi dari tree bersih → `git commit --amend` bila merah → merge hanya setelah
-  run terakhir lulus. Hash sha256
-  `examples/thesis-single/out/Tugas.docx`,
+  run terakhir lulus. Hash sha256 `examples/thesis-single/out/Tugas.docx`,
   `examples/proposal-single/out/Tugas.docx`, dan
-  `examples/assignment-single/out/Tugas.docx` dicatat di laporan lane; jumlah
-  halaman diukur dengan Word COM read-only tanpa F9 dan dicatat per contoh;
-  dokumen perilaku `docs/dev/docx/*.md` dan `docs/dev/pipeline/stages.md`
-  disinkronkan; `tools/quality/check_lane_contracts.py` lulus;
-  `docs/dev/audit-register.md` diperbarui oleh orchestrator saat merge, bukan
-  oleh lane. Saat merge, orchestrator mengubah baris
-  `docs/dev/lanes/README.md` menjadi `selesai` + SHA. Lane tidak menulis entri
-  `AUTO_OFFICE_EXECUTION_LOG.md`; entri itu ditulis scribe atau orchestrator.
+  `examples/assignment-single/out/Tugas.docx` dicatat di laporan lane;
+  dokumentasi perilaku di [docx-engine.md](docx-engine.md) disinkronkan;
+  `tools/quality/check_lane_contracts.py` lulus; `docs/dev/audit-register.md`
+  diperbarui oleh orchestrator saat merge, bukan oleh lane. Saat merge,
+  orchestrator mengubah baris `docs/dev/lanes/README.md` menjadi `selesai` +
+  SHA. Lane tidak menulis entri `AUTO_OFFICE_EXECUTION_LOG.md`; entri itu
+  ditulis scribe atau orchestrator.
 - **Alasan:** Riwayat review lane perbaikan: caption 4 putaran, terms 4,
   atomic 4, layout 4, TOC 4, config 2, dan list-order 2, yaitu 24/7 ≈ 3,4
   putaran per lane. Angka ini berasal dari riwayat review lane tersebut, bukan

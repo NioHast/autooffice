@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,6 +23,7 @@ from autooffice.docx.engine.manifest import (
     verify_manifest,
     write_manifest,
 )
+from autooffice.docx.errors import PipelineError
 
 
 def _files(
@@ -325,7 +327,7 @@ def test_verify_manifest_detects_changed_output(tmp_path: Path) -> None:
         verify_manifest(manifest, base_dir=output.parent)
 
 
-def test_pipeline_writes_manifest_after_package_save(
+def test_pipeline_writes_manifest_before_final_docx(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -341,7 +343,7 @@ def test_pipeline_writes_manifest_after_package_save(
         *,
         name: str = MANIFEST_NAME,
     ) -> Path:
-        """Catat apakah DOCX sudah ada saat manifest ditulis."""
+        """Catat apakah DOCX final sudah ada saat manifest ditulis."""
         saved_before_manifest.append(output.exists())
         return manifest_module.write_manifest(manifest, directory, name=name)
 
@@ -359,23 +361,27 @@ def test_pipeline_writes_manifest_after_package_save(
         ),
     )
 
-    assert saved_before_manifest == [True]
+    assert saved_before_manifest == [False]
     assert package.events == ["open", "apply_heading_numbering", "apply_sections", "verify", "save"]
     assert result.manifest == output.parent / MANIFEST_NAME
     assert result.warnings == ("FILTER-TERM: istilah asing",)
+    assert output.read_bytes() == b"docx"
     saved = json.loads(result.manifest.read_text(encoding="utf-8"))
     assert saved["warnings"] == ["FILTER-TERM: istilah asing"]
     assert saved["tools"] == {"pandoc": "3.13"}
     assert saved["output"]["sha256"] == sha256_file(output)
+    assert verify_manifest(saved, base_dir=output.parent) is True
     assert set(saved["duration_ms"]) == {"pandoc", "package"}
     assert all(isinstance(value, int) and value >= 0 for value in saved["duration_ms"].values())
+    assert tuple(output.parent.glob(".*.tmp")) == ()
 
 
-def test_pipeline_manifest_failure_fails_build_and_keeps_docx(
+def test_pipeline_manifest_failure_leaves_no_final_docx(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source, output = _files(tmp_path)
+    output.unlink()
     package = _FakePackage()
     runner = _FakeRunner()
 
@@ -385,7 +391,7 @@ def test_pipeline_manifest_failure_fails_build_and_keeps_docx(
         *,
         name: str = MANIFEST_NAME,
     ) -> Path:
-        """Gagalkan penulisan manifest setelah DOCX tersimpan."""
+        """Gagalkan penulisan manifest sebelum DOCX di-commit."""
         raise ManifestError("MANIFEST-WRITE", "simulasi kegagalan")
 
     monkeypatch.setattr(pipeline, "write_manifest", fail_write)
@@ -402,8 +408,130 @@ def test_pipeline_manifest_failure_fails_build_and_keeps_docx(
             ),
         )
 
-    assert output.is_file()
+    assert not output.exists()
     assert not (output.parent / MANIFEST_NAME).exists()
+    assert tuple(output.parent.glob(".*.tmp")) == ()
+
+
+def test_pipeline_manifest_failure_preserves_previous_outputs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source, output = _files(tmp_path)
+    previous_docx = output.read_bytes()
+    manifest_path = output.parent / MANIFEST_NAME
+    previous_manifest = b'{"schema_version": 1}\n'
+    manifest_path.write_bytes(previous_manifest)
+    package = _FakePackage()
+    runner = _FakeRunner()
+
+    def fail_write(
+        manifest: object,
+        directory: str | Path,
+        *,
+        name: str = MANIFEST_NAME,
+    ) -> Path:
+        """Gagalkan penulisan manifest tanpa menyentuh output lama."""
+        raise ManifestError("MANIFEST-WRITE", "simulasi kegagalan")
+
+    monkeypatch.setattr(pipeline, "write_manifest", fail_write)
+
+    with pytest.raises(ManifestError, match="MANIFEST-WRITE"):
+        pipeline.build_document(
+            source,
+            output,
+            package,
+            pipeline.PipelineOptions(
+                reference=tmp_path / "reference.docx",
+                runner=runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert output.read_bytes() == previous_docx
+    assert manifest_path.read_bytes() == previous_manifest
+    assert tuple(output.parent.glob(".*.tmp")) == ()
+
+
+def test_pipeline_manifest_commit_failure_preserves_previous_outputs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source, output = _files(tmp_path)
+    previous_docx = output.read_bytes()
+    manifest_path = output.parent / MANIFEST_NAME
+    previous_manifest = b'{"schema_version": 1}\n'
+    manifest_path.write_bytes(previous_manifest)
+    package = _FakePackage()
+    runner = _FakeRunner()
+    real_replace = os.replace
+
+    def fail_manifest_replace(source_path: str | Path, destination: str | Path) -> None:
+        """Tolak commit manifest final tanpa mengganggu penulisan sementara."""
+        if Path(destination) == manifest_path:
+            raise OSError("commit manifest ditolak")
+        real_replace(source_path, destination)
+
+    monkeypatch.setattr(pipeline.os, "replace", fail_manifest_replace)
+
+    with pytest.raises(ManifestError, match="MANIFEST-WRITE"):
+        pipeline.build_document(
+            source,
+            output,
+            package,
+            pipeline.PipelineOptions(
+                reference=tmp_path / "reference.docx",
+                runner=runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert output.read_bytes() == previous_docx
+    assert manifest_path.read_bytes() == previous_manifest
+    assert tuple(output.parent.glob(".*.tmp")) == ()
+
+
+@pytest.mark.parametrize("previous_manifest", [None, b'{"schema_version": 1}\n'])
+def test_pipeline_docx_commit_failure_restores_manifest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    previous_manifest: bytes | None,
+) -> None:
+    source, output = _files(tmp_path)
+    previous_docx = output.read_bytes()
+    manifest_path = output.parent / MANIFEST_NAME
+    if previous_manifest is not None:
+        manifest_path.write_bytes(previous_manifest)
+    package = _FakePackage()
+    runner = _FakeRunner()
+    real_replace = os.replace
+
+    def fail_docx_replace(source_path: str | Path, destination: str | Path) -> None:
+        """Tolak commit DOCX final setelah manifest berhasil dipindahkan."""
+        if Path(destination) == output:
+            raise OSError("commit DOCX ditolak")
+        real_replace(source_path, destination)
+
+    monkeypatch.setattr(pipeline.os, "replace", fail_docx_replace)
+
+    with pytest.raises(PipelineError, match="PIPELINE-COMMIT"):
+        pipeline.build_document(
+            source,
+            output,
+            package,
+            pipeline.PipelineOptions(
+                reference=tmp_path / "reference.docx",
+                runner=runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert output.read_bytes() == previous_docx
+    if previous_manifest is None:
+        assert not manifest_path.exists()
+    else:
+        assert manifest_path.read_bytes() == previous_manifest
+    assert tuple(output.parent.glob(".*.tmp")) == ()
 
 
 def test_pipeline_reports_unknown_pandoc_version_for_custom_runner(tmp_path: Path) -> None:

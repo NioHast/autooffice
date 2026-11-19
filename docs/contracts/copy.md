@@ -37,8 +37,8 @@ yang tidak bisa diperiksa secara mekanis tetap menjadi checklist editorial di
    error. Transkrip tetap opsional. Allow entry ber-key transkrip tetap valid
    tetapi inert bila transkrip tidak ada atau `targets.transcript: false`;
    kondisi itu bukan stale key.
-5. DOCX tidak memakai humanizer, tidak membaca `copy.yaml`, dan tetap memakai
-   `--terms`.
+5. DOCX tidak memakai humanizer, tidak membaca `copy.yaml`, dan memakai
+   glosarium dari `glossary` di front matter `document.md`.
 6. `meta.language` dinormalisasi menjadi `id` atau `en`: lowercase dan ambil
    subtag utama (`id-ID` menjadi `id`, `en-US` menjadi `en`). Bahasa lain
    ditolak sebagai error schema tanpa fallback diam-diam.

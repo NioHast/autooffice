@@ -15,19 +15,33 @@ maupun gagal, kecuali ``PipelineOptions.keep`` bernilai benar. Pemanggil CLI
 meneruskan flag ``--keep`` ke opsi itu dan tetap mengatur intermediate
 ``.pandoc.docx``.
 
-Manifest ditulis setelah package menyimpan DOCX. Kegagalan menulis manifest
-dilempar sebagai ``MANIFEST-WRITE`` dan menggagalkan build; DOCX yang sudah
-tersimpan tidak dihapus agar hasilnya dapat diperiksa.
+DOCX dan manifest di-commit berurutan dengan rollback, bukan satu transaksi
+atomik penuh. Package menyimpan DOCX ke berkas sementara di direktori output,
+manifest dihitung dari berkas sementara itu lalu ditulis ke berkas sementara di
+direktori yang sama. Manifest divalidasi dan dipindahkan dengan ``os.replace``
+lebih dulu, baru DOCX, sehingga kegagalan manifest tidak pernah meninggalkan
+DOCX final. Bila commit DOCX gagal, manifest lama dipulihkan byte-identik atau
+manifest baru dihapus. Proses yang berhenti tepat di antara dua ``os.replace``
+dapat meninggalkan manifest baru dengan DOCX lama sampai build berikutnya
+menimpanya.
+
+Satu direktori output hanya boleh dipakai satu build pada satu waktu. Workspace
+``<stem>.build``, intermediate ``<stem>.pandoc.docx``, dan pasangan final
+DOCX/manifest dipakai bersama tanpa lock; dua build bersamaan dapat saling
+menimpa.
 """
 
+import contextlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import time
-from collections.abc import Mapping, Sequence
+import uuid
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Protocol, cast
 
 from ..config.resolve import DEFAULT_FORMAT, resolve_reference
@@ -41,7 +55,7 @@ from ..filter.frontmatter import (
 from ..filter.terms import parse_terms
 from ..filter.toc import TOC_METADATA_KEY
 from ..numbering import FILTER_NUMBERING, heading_num_id
-from ..package.errors import SectionError
+from ..package.errors import PackageError, SectionError
 from ..plantuml import SOURCE_DATE_EPOCH, RenderOptions, RenderSettings, render_plantuml
 from ..plantuml.cache import default_cache_dir
 from ..ports import PackagePort
@@ -52,8 +66,18 @@ from .assets import (
     format_asset_dir,
     resolve_citation_assets,
     resource_paths,
+    stage_citation_assets,
 )
-from .manifest import build_manifest, write_manifest
+from .manifest import (
+    MANIFEST_NAME,
+    BuildManifest,
+    ManifestError,
+    ManifestPaths,
+    build_manifest_for,
+    sha256_file,
+    validate_manifest,
+    write_manifest,
+)
 from .metadata import (
     build_pandoc_metadata,
     discard_metadata_file,
@@ -170,6 +194,25 @@ def build_pandoc_environment(overrides: Mapping[str, str] | None = None) -> dict
     return environment
 
 
+def _citation_option(value: object, label: str) -> str | None:
+    """Validasi opsi aset sitasi: nama staged atau URL, bukan path absolut."""
+    if value is None:
+        return None
+    text = str(value)
+    if text.casefold().startswith(("http://", "https://")):
+        return text
+    path = Path(text)
+    if (
+        text.casefold().startswith("file://")
+        or path.is_absolute()
+        or PureWindowsPath(text).is_absolute()
+        or PurePosixPath(text).is_absolute()
+        or text.startswith("\\")
+    ):
+        raise ValueError(f"{label} harus nama staged atau URL, bukan path absolut: {text}")
+    return text
+
+
 def build_pandoc_command(
     source: str | Path,
     output: str | Path,
@@ -185,8 +228,9 @@ def build_pandoc_command(
     ``--metadata-file`` hasil kurasi pipeline; Markdown materialized tidak lagi
     membawa front matter. ``--resource-path`` selalu menunjuk direktori sumber
     Markdown dan direktori ``reference.docx`` agar gambar serta aset format
-    relatif tetap ditemukan. ``--csl`` dan ``--bibliography`` dikirim eksplisit
-    agar citeproc tidak bergantung pada direktori kerja. Status daftar isi
+    relatif tetap ditemukan. ``--csl`` dan ``--bibliography`` dikirim sebagai
+    nama berkas yang sudah di-stage di workspace (atau URL apa adanya), agar
+    Pandoc tidak menulis path absolut ke custom properties. Status daftar isi
     dikirim sebagai metadata ``autooffice-toc``, bukan ``toc``, agar Pandoc
     tidak menulis daftar isi bawaannya sendiri. ``--citeproc`` ditambahkan
     hanya bila naskah meminta sitasi.
@@ -224,10 +268,10 @@ def build_pandoc_command(
     if toc is not None:
         value = "true" if cast("bool", toc) else "false"
         arguments.append(f"--metadata={TOC_METADATA_KEY}={value}")
-    csl = options.get("csl")
+    csl = _citation_option(options.get("csl"), "csl")
     if csl is not None:
         arguments.append(f"--csl={csl}")
-    bibliography = options.get("bibliography")
+    bibliography = _citation_option(options.get("bibliography"), "bibliography")
     if bibliography is not None:
         arguments.append(f"--bibliography={bibliography}")
     if options.get("citeproc"):
@@ -447,6 +491,142 @@ def _discard_workspace(workspace: Path) -> None:
     shutil.rmtree(workspace, ignore_errors=True)
 
 
+def _temporary_sibling(destination: Path) -> Path:
+    """Path sementara unik di direktori tujuan untuk commit atomik.
+
+    Berkas tidak dibuat oleh fungsi ini; penulis output yang membuatnya lalu
+    pemanggil memindahkannya ke ``destination`` bila seluruh output berhasil.
+    """
+    return destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.tmp")
+
+
+def _discard_temporary(path: Path | None) -> None:
+    """Hapus berkas sementara bila ada tanpa menutupi error utama."""
+    if path is None:
+        return
+    with contextlib.suppress(OSError):
+        path.unlink()
+
+
+def _read_manifest_backup(path: Path) -> bytes | None:
+    """Baca byte manifest lama untuk pemulihan byte-identik."""
+    if not path.is_file():
+        return None
+    try:
+        return path.read_bytes()
+    except OSError as error:
+        raise PipelineError(
+            "PIPELINE-COMMIT",
+            f"manifest lama tidak dapat dibaca: {path}: {error}",
+        ) from error
+
+
+def _restore_manifest(path: Path, payload: bytes | None) -> None:
+    """Pulihkan manifest lama secara atomik atau hapus manifest baru.
+
+    Melempar ``OSError`` bila penulisan, pemindahan, atau penghapusan berkas
+    gagal sehingga pemanggil dapat mencatat state output yang tidak konsisten.
+    """
+    if payload is None:
+        with contextlib.suppress(FileNotFoundError):
+            path.unlink()
+        return
+    temporary = _temporary_sibling(path)
+    try:
+        temporary.write_bytes(payload)
+        os.replace(temporary, path)
+    finally:
+        _discard_temporary(temporary)
+
+
+def _verify_manifest_temp(
+    path: Path,
+    manifest: BuildManifest,
+    docx_temp: Path,
+) -> None:
+    """Baca ulang manifest sementara dan cocokkan hash dengan DOCX sementara."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ManifestError(
+            "MANIFEST-WRITE",
+            f"manifest sementara tidak dapat dibaca: {path}: {error}",
+        ) from error
+    saved = validate_manifest(data)
+    digest = sha256_file(docx_temp)
+    if saved != manifest or saved["output"]["sha256"] != digest:
+        raise ManifestError(
+            "MANIFEST-HASH-MISMATCH",
+            f"manifest sementara tidak cocok dengan DOCX sementara: {path}",
+        )
+
+
+def _rollback_manifest(path: Path, payload: bytes | None, error: OSError) -> None:
+    """Pulihkan manifest lama setelah commit DOCX gagal."""
+    problem = PipelineError(
+        "PIPELINE-COMMIT",
+        f"DOCX tidak dapat dipindahkan ke lokasi final: {error}",
+    )
+    try:
+        _restore_manifest(path, payload)
+    except OSError as restore_error:
+        note = (
+            "state output tidak konsisten: commit DOCX gagal dan rollback "
+            f"manifest gagal di {path}: {restore_error}"
+        )
+        problem.add_note(note)
+    raise problem from error
+
+
+def _commit_outputs(
+    package: PackagePort,
+    destination: Path,
+    manifest_factory: Callable[[Path, int], BuildManifest],
+    started: float,
+) -> Path:
+    """Simpan DOCX dan manifest dengan commit berurutan dan rollback.
+
+    DOCX ditulis ke berkas sementara, manifest dibangun dari byte sementara
+    dengan path final, lalu manifest di-commit lebih dulu. Kegagalan manifest
+    menghapus DOCX sementara tanpa menyentuh output lama; kegagalan commit DOCX
+    memulihkan manifest lama atau menghapus manifest baru.
+
+    Satu direktori output harus dipakai satu build pada satu waktu; pasangan
+    final dan intermediate tidak memakai lock.
+    """
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path = destination.parent / MANIFEST_NAME
+    docx_temp = _temporary_sibling(destination)
+    manifest_temp = _temporary_sibling(manifest_path)
+    try:
+        _save_package(package, docx_temp)
+        package_ms = _elapsed_ms(started)
+        if not docx_temp.is_file():
+            raise PipelineError(
+                "PIPELINE-OUTPUT",
+                "DOCX tidak terbentuk di lokasi sementara.",
+            )
+        manifest = manifest_factory(docx_temp, package_ms)
+        write_manifest(manifest, manifest_temp.parent, name=manifest_temp.name)
+        _verify_manifest_temp(manifest_temp, manifest, docx_temp)
+        previous_manifest = _read_manifest_backup(manifest_path)
+        try:
+            os.replace(manifest_temp, manifest_path)
+        except OSError as error:
+            raise ManifestError(
+                "MANIFEST-WRITE",
+                f"manifest tidak dapat dipindahkan ke lokasi final: {error}",
+            ) from error
+        try:
+            os.replace(docx_temp, destination)
+        except OSError as error:
+            _rollback_manifest(manifest_path, previous_manifest, error)
+    finally:
+        _discard_temporary(docx_temp)
+        _discard_temporary(manifest_temp)
+    return manifest_path
+
+
 def _section_roles(
     document: Document,
     config: DocumentConfig,
@@ -464,11 +644,55 @@ def _apply_roles(package: PackagePort, roles: Sequence[str]) -> None:
     """Terapkan peran section dan bungkus kegagalan jumlah sebagai pipeline error."""
     try:
         package.apply_sections(roles)
-    except SectionError as error:
-        raise PipelineError(
-            "PIPELINE-ROLES",
-            f"rencana {len(roles)} peran tidak sesuai dengan section DOCX: {error}",
-        ) from error
+    except PackageError as error:
+        if isinstance(error, SectionError):
+            raise PipelineError(
+                "PIPELINE-ROLES",
+                f"rencana {len(roles)} peran tidak sesuai dengan section DOCX: {error}",
+            ) from error
+        raise _pipeline_error(error) from error
+
+
+def _open_package(package: PackagePort, path: Path) -> None:
+    """Buka package dan ubah kegagalan domain menjadi ``PipelineError``."""
+    try:
+        package.open(path)
+    except PackageError as error:
+        raise _pipeline_error(error) from error
+
+
+def _apply_heading_numbering(package: PackagePort, num_id: int) -> None:
+    """Pasang numbering heading dengan error package yang sudah dibungkus."""
+    try:
+        package.apply_heading_numbering(num_id)
+    except PackageError as error:
+        raise _pipeline_error(error) from error
+
+
+def _pipeline_error(error: PackageError) -> PipelineError:
+    """Ubah error package menjadi ``PipelineError`` dengan kode yang sama."""
+    message = str(error)
+    prefix = f"{error.code}: "
+    return PipelineError(
+        error.code,
+        message[len(prefix) :] if message.startswith(prefix) else message,
+    )
+
+
+def _verify_package(package: PackagePort) -> None:
+    """Verifikasi package dan ubah kegagalan domain menjadi ``PipelineError``."""
+    try:
+        package.verify()
+    except PackageError as error:
+        raise _pipeline_error(error) from error
+
+
+def _save_package(package: PackagePort, path: Path) -> None:
+    """Simpan package dan ubah kegagalan domain menjadi ``PipelineError``."""
+    try:
+        package.save(path)
+    except PackageError as error:
+        raise _pipeline_error(error) from error
 
 
 @dataclass(frozen=True)
@@ -490,10 +714,19 @@ def _pandoc_command(
     roles: Sequence[str],
 ) -> tuple[str, ...]:
     """Susun argv Pandoc dengan aset format dan metadata terkurasi."""
-    citation = resolve_citation_assets(
-        inputs.document.front_matter,
-        inputs.source_path,
-        inputs.reference,
+    citation = stage_citation_assets(
+        resolve_citation_assets(
+            inputs.document.front_matter,
+            inputs.source_path,
+            inputs.reference,
+        ),
+        inputs.materialized.parent,
+    )
+    csl = citation.csl.name if isinstance(citation.csl, Path) else citation.csl
+    bibliography = (
+        citation.bibliography.name
+        if isinstance(citation.bibliography, Path)
+        else citation.bibliography
     )
     return build_pandoc_command(
         inputs.materialized,
@@ -511,8 +744,8 @@ def _pandoc_command(
         citeproc=_citeproc_requested(inputs.document.front_matter, inputs.source_path),
         reference_section_title=inputs.config.titles.bibliography,
         toc=toc_enabled(inputs.config),
-        csl=citation.csl,
-        bibliography=citation.bibliography,
+        csl=csl,
+        bibliography=bibliography,
     )
 
 
@@ -565,22 +798,23 @@ def build_document(
         finally:
             discard_metadata_file(metadata)
         package_started = time.perf_counter()
-        package.open(intermediate)
-        package.apply_heading_numbering(heading_num_id(config.heading_numbering))
+        _open_package(package, intermediate)
+        _apply_heading_numbering(package, heading_num_id(config.heading_numbering))
         _apply_roles(package, roles)
-        package.verify()
-        package.save(destination)
-        package_ms = _elapsed_ms(package_started)
+        _verify_package(package)
         version, version_warnings = _pandoc_identity(settings)
         warnings.extend(version_warnings)
-        manifest = build_manifest(
-            source_path,
-            destination,
-            pandoc_version=version,
-            duration_ms={"pandoc": pandoc_ms, "package": package_ms},
-            warnings=warnings,
-        )
-        manifest_path = write_manifest(manifest, destination.parent)
+
+        def manifest_for(docx_temp: Path, package_ms: int) -> BuildManifest:
+            """Bangun manifest dari DOCX sementara dengan path final."""
+            return build_manifest_for(
+                ManifestPaths(source_path, destination, docx_temp),
+                pandoc_version=version,
+                duration_ms={"pandoc": pandoc_ms, "package": package_ms},
+                warnings=warnings,
+            )
+
+        manifest_path = _commit_outputs(package, destination, manifest_for, package_started)
     finally:
         if not settings.keep:
             _discard_workspace(workspace)

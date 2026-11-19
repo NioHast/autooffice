@@ -20,6 +20,8 @@ Word. Pelanggaran dikembalikan sebagai :class:`Violation`; :func:`verify_or_rais
 melempar :class:`PackageVerifyError` bila daftar tidak kosong.
 """
 
+import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from lxml import etree
@@ -50,6 +52,13 @@ SECTION_CODE = SectionError.default_code
 FOOTER_CODE = FooterError.default_code
 FIELD_CODE = FieldError.default_code
 FOOTNOTE_CODE = FootnoteError.default_code
+ABSOLUTE_PATH_CODE = "PACKAGE-ABSOLUTE-PATH"
+ABSOLUTE_PATH_PATTERN = re.compile(
+    r"^(?:[A-Za-z]:[\\/]|\\\\|\\[^\\]|/[^/]|//|file:///[^/])",
+    re.IGNORECASE,
+)
+CUSTOM_PROPERTIES_PART = "docProps/custom.xml"
+CORE_PROPERTIES_PART = "docProps/core.xml"
 
 PARAGRAPH_FORMATTING_TAGS = ("jc", "ind")
 RUN_FORMATTING_TAGS = ("rFonts", "sz")
@@ -373,11 +382,53 @@ def _footnote_violations(package: DocumentPackage) -> list[Violation]:
     return violations
 
 
+def _metadata_values(part_name: str, root: etree._Element) -> Iterator[tuple[str, str]]:
+    r"""Hasilkan nama properti dan nilai teks dari part metadata.
+
+    Nilai di dalam ``vt:vector`` ikut diperiksa karena tetap dapat membawa
+    path absolut. Nilai yang dimulai backslash seperti ``\alpha`` juga
+    ditandai: metadata engine tidak wajar dimulai dengan backslash, dan
+    membedakannya dari rooted Windows tidak mungkin tanpa menebak.
+    """
+    if part_name == CUSTOM_PROPERTIES_PART:
+        for property_element in root:
+            name = property_element.get("name") or etree.QName(property_element).localname
+            for element in property_element.iter():
+                value = (element.text or "").strip()
+                if value:
+                    yield name, value
+        return
+    for element in root.iter():
+        value = (element.text or "").strip()
+        if value:
+            yield etree.QName(element).localname, value
+
+
+def _absolute_path_violations(package: DocumentPackage) -> list[Violation]:
+    """Tolak path absolut yang bocor ke custom atau core properties."""
+    violations: list[Violation] = []
+    for part_name in (CUSTOM_PROPERTIES_PART, CORE_PROPERTIES_PART):
+        if not package.has_part(part_name):
+            continue
+        root = package.xml(part_name)
+        for name, value in _metadata_values(part_name, root):
+            if ABSOLUTE_PATH_PATTERN.match(value) is not None:
+                violations.append(
+                    Violation(
+                        ABSOLUTE_PATH_CODE,
+                        part_name,
+                        f"properti {name} memuat path absolut: {value}",
+                    )
+                )
+    return violations
+
+
 def verify_package(package: DocumentPackage) -> tuple[Violation, ...]:
     """Jalankan seluruh pemeriksaan read-only dan kembalikan pelanggaran."""
 
     try:
         violations: list[Violation] = []
+        violations.extend(_absolute_path_violations(package))
         violations.extend(_body_violations(package))
         violations.extend(_style_violations(package))
         violations.extend(_section_violations(package))
@@ -395,4 +446,9 @@ def verify_or_raise(package: DocumentPackage) -> None:
     if not problems:
         return
     details = "; ".join(f"{problem.code} {problem.part}: {problem.message}" for problem in problems)
-    raise PackageVerifyError(f"{len(problems)} pelanggaran: {details}")
+    code = (
+        ABSOLUTE_PATH_CODE
+        if any(problem.code == ABSOLUTE_PATH_CODE for problem in problems)
+        else PackageVerifyError.default_code
+    )
+    raise PackageVerifyError(f"{len(problems)} pelanggaran: {details}", code=code)

@@ -8,10 +8,8 @@
 - Tanggal: 2026-11-17
 - Pemilik: DOCX owner
 - Rujukan: [kontrak DOCX](../contracts/docx.md),
-  [caption dan tabel](../dev/docx/captions.md),
-  [stage pipeline](../dev/pipeline/stages.md),
-  [ADR 0015](0015-native-heading-numbering.md), dan
-  [ADR 0007](../dev/decisions/0007-seq-hybrid.md)
+  [engine DOCX](../dev/docx-engine.md) dan
+  [ADR 0015](0015-native-heading-numbering.md)
 
 ## Konteks
 

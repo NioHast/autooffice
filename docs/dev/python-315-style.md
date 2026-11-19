@@ -258,12 +258,10 @@ selalu berasal dari perintah checker, bukan dari tabel ini.
    tidak dapat ditulis sebagai nama field pada class syntax. Jangan mengonversi
    secara mekanis. Jika skema ini nanti memakai `closed` atau `extra_items` dari
    PEP 728, evaluasi class syntax bersama pemetaan key `from` lebih dulu.
-3. **35 panggilan `.match(` di `src/autooffice`.** Satu panggilan langsung
-   `re.match` berada di
-   `src/autooffice/docx/paths.py:183`. `re.match` soft-deprecated di 3.15;
-   `re.prefixmatch` adalah pengganti yang dianjurkan. 34 panggilan lain harus
-   diperiksa per konteks karena belum tentu semuanya `re.match`. Di `tests` ada
-   4 panggilan `.match(` tambahan.
+3. **Tidak ada panggilan `re.match` langsung.** Panggilan `.match(` yang
+   tersisa memakai objek pattern hasil kompilasi, bukan fungsi modul yang
+   soft-deprecated di 3.15. Periksa per konteks sebelum mengganti ke
+   `re.prefixmatch` atau `fullmatch`.
 4. **Tidak ada alias typing warisan.** Audit tidak menemukan `typing.List`,
    `typing.Dict`, `typing.Optional`, `typing.Union`, `typing.Type`,
    `typing.Callable`, `typing.AnyStr`, `typing.TypeAlias`, atau

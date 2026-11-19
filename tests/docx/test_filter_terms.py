@@ -10,7 +10,7 @@ import pytest
 from autooffice.docx.config.schema import validate_front_matter
 from autooffice.docx.engine import pipeline
 from autooffice.docx.errors import ConfigError, FilterError
-from autooffice.docx.filter import terms
+from autooffice.docx.filter import roles, terms
 
 
 def _string(text: str) -> dict[str, object]:
@@ -18,16 +18,22 @@ def _string(text: str) -> dict[str, object]:
     return {"t": "MetaString", "c": text}
 
 
-def _context(*entries: str) -> dict[str, object]:
-    """Bangun konteks filter dengan metadata daftar istilah."""
-    return {
-        "metadata": {
-            terms.TERMS_METADATA_KEY: {
-                "t": "MetaList",
-                "c": [_string(entry) for entry in entries],
-            }
+def _context(*entries: str, plan: tuple[str, ...] | None = None) -> dict[str, object]:
+    """Bangun konteks filter dengan metadata daftar istilah dan rencana peran."""
+    metadata: dict[str, object] = {
+        terms.TERMS_METADATA_KEY: {
+            "t": "MetaList",
+            "c": [_string(entry) for entry in entries],
         }
     }
+    if plan is not None:
+        metadata[roles.ROLES_METADATA_KEY] = _string(",".join(plan))
+    return {"metadata": metadata}
+
+
+def _section_break() -> dict[str, object]:
+    """Bangun raw block marker section break yang dikenali rencana peran."""
+    return {"t": "RawBlock", "c": ["html", "<!-- section-break -->"]}
 
 
 def _words(text: str) -> list[dict[str, object]]:
@@ -145,11 +151,81 @@ def test_term_in_footnote_is_wrapped() -> None:
         }
     )
 
-    result = terms.apply(document, _context("machine learning"))
+    result = terms.apply(document, _context("machine learning", plan=("body",)))
 
     spans = _foreign_spans(result)
     assert len(spans) == 1
     assert _span_text(spans[0]) == "Machine learning"
+
+
+def test_terms_only_process_body_role() -> None:
+    document = _document(
+        _para("Machine learning di sampul."),
+        _section_break(),
+        _para("Machine learning di front matter."),
+        {"t": "Header", "c": [1, ["", [], []], _words("Pendahuluan")]},
+        _para("Machine learning di body."),
+    )
+
+    result = terms.apply(
+        document,
+        _context("machine learning", plan=("cover", "front", "body")),
+    )
+
+    spans = _foreign_spans(result)
+    assert [_span_text(span) for span in spans] == ["Machine learning"]
+    assert result["blocks"][0] == _para("Machine learning di sampul.")
+    assert result["blocks"][2] == _para("Machine learning di front matter.")
+
+
+def test_terms_process_back_role_but_not_cover_or_front() -> None:
+    document = _document(
+        _para("Machine learning di sampul."),
+        _section_break(),
+        _para("Machine learning di front matter."),
+        {"t": "Header", "c": [1, ["", [], []], _words("Pendahuluan")]},
+        _para("Machine learning di body."),
+        {"t": "Header", "c": [1, ["", [], []], _words("Lampiran")]},
+        _para("Machine learning di lampiran."),
+    )
+
+    result = terms.apply(
+        document,
+        _context("machine learning", plan=("cover", "front", "body", "back")),
+    )
+
+    spans = _foreign_spans(result)
+    assert [_span_text(span) for span in spans] == [
+        "Machine learning",
+        "Machine learning",
+    ]
+    assert result["blocks"][0] == _para("Machine learning di sampul.")
+    assert result["blocks"][2] == _para("Machine learning di front matter.")
+    assert result["blocks"][4] != _para("Machine learning di body.")
+    assert result["blocks"][6] != _para("Machine learning di lampiran.")
+
+
+def test_terms_skip_citeproc_bibliography_div_but_keep_appendix_prose() -> None:
+    bibliography = {
+        "t": "Div",
+        "c": [
+            ["refs", ["references", "csl-bib-body"], []],
+            [_para("Machine learning di entri pustaka.")],
+        ],
+    }
+    document = _document(
+        {"t": "Header", "c": [1, ["", [], []], _words("Lampiran")]},
+        _para("Machine learning di prosa lampiran."),
+        bibliography,
+    )
+    original_bibliography = copy.deepcopy(bibliography)
+
+    result = terms.apply(document, _context("machine learning", plan=("back",)))
+
+    spans = _foreign_spans(result)
+    assert [_span_text(span) for span in spans] == ["Machine learning"]
+    assert result["blocks"][1] != _para("Machine learning di prosa lampiran.")
+    assert result["blocks"][2] == original_bibliography
 
 
 def test_code_span_and_code_block_are_untouched() -> None:
@@ -219,7 +295,7 @@ def test_link_and_math_are_untouched() -> None:
     assert result == original
 
 
-def test_table_caption_is_untouched_but_cell_is_styled() -> None:
+def test_table_caption_and_cell_are_untouched() -> None:
     document = _document(
         {
             "t": "Table",
@@ -262,14 +338,12 @@ def test_table_caption_is_untouched_but_cell_is_styled() -> None:
             ],
         }
     )
+    original = copy.deepcopy(document)
 
-    result = terms.apply(document, _context("machine learning"))
+    result = terms.apply(document, _context("machine learning", plan=("body",)))
 
-    spans = _foreign_spans(result)
-    assert len(spans) == 1
-    assert _span_text(spans[0]) == "Machine learning"
-    caption = result["blocks"][0]["c"][1][1][0]
-    assert caption == _para("Caption machine learning")
+    assert result == original
+    assert _foreign_spans(result) == []
 
 
 def test_filter_is_idempotent() -> None:

@@ -88,7 +88,7 @@ def build_document(
         if dry_run:
             validate_front_matter(document.front_matter)
     except DocxNextError as error:
-        raise _docx_failure(source, str(error)) from error
+        raise _docx_failure(source, error) from error
 
     output = docx_output_path(source, _report_name(document.front_matter, source), out)
     if dry_run:
@@ -119,7 +119,7 @@ def build_document(
             pipeline.PipelineOptions(keep=keep),
         )
     except DocxNextError as error:
-        raise _docx_failure(source, str(error)) from error
+        raise _docx_failure(source, error) from error
     finally:
         if not keep:
             discarded = _discard_intermediate(intermediate)
@@ -183,6 +183,9 @@ def _require_pipeline(pipeline: object) -> None:
         )
 
 
-def _docx_failure(source: Path, message: str) -> CliError:
-    """Bungkus pesan engine menjadi error CLI dengan exit code 1."""
+def _docx_failure(source: Path, error: Exception) -> CliError:
+    """Bungkus pesan engine beserta catatan rollback menjadi error CLI."""
+    message = str(error)
+    for note in getattr(error, "__notes__", ()):
+        message = f"{message}\ncatatan: {note}"
     return CliError(message, code=DOCX_ERROR, exit_code=1, path=str(source))

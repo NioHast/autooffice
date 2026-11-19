@@ -95,7 +95,7 @@ Inggris. Langkah `source-style` menolak komentar dan docstring yang memakai
 bahasa rencana, fase, atau riwayat. Keduanya blocking.
 
 Langkah `contracts` bersifat blocking dan memeriksa kontrak kode di
-`src/autooffice/docx_next/contracts/`: setiap modul wajib mengekspor
+`src/autooffice/docx/contracts/`: setiap modul wajib mengekspor
 `CONTRACT`, nama lane unik, minimal enam kasus dengan satu kasus error, cakupan
 path relatif repo, serta jumlah kasus yang sama dengan
 `docs/dev/lanes/<lane>.md`. Setiap `ConfigKey` wajib menunjuk path schema yang
@@ -104,7 +104,7 @@ literal beralasan. Checker mencetak pelanggaran yang menyebut berkas dan cara
 memperbaikinya.
 
 Langkah `schema-symmetry` bersifat blocking. Checker membaca field
-`DocumentConfig` dan pembacaan kunci di `src/autooffice/docx_next`, lalu
+`DocumentConfig` dan pembacaan kunci di `src/autooffice/docx`, lalu
 melaporkan `dead-key` dan `undeclared-key`. `titles` dikecualikan dengan alasan
 tertulis karena hanya divalidasi untuk fail-fast dan nilainya dibaca filter
 dari metadata Pandoc.
@@ -116,15 +116,13 @@ wajib berasal dari front matter atau metadata, sehingga checker harus tetap
 nol temuan.
 
 Langkah `complexity` bersifat blocking dan mengukur setiap fungsi serta method
-pada target default `src/autooffice/docx_next/**/*.py`: statements maksimal 50
+pada target default `src/autooffice/docx/**/*.py`: statements maksimal 50
 dengan plafon keras 80, effective lines 80, branches 10 dengan plafon keras 12,
 depth 4, dan params 5.
 
 Langkah `filter-contract` bersifat blocking dan memeriksa AST
-`src/autooffice/docx_next/filter`: penulisan ke stdout (kecuali `__main__.py`),
+`src/autooffice/docx/filter`: penulisan ke stdout (kecuali `__main__.py`),
 impor proses atau jaringan, penulisan berkas, dan impor paket DOCX lama.
-Selama direktori filter belum ada, checker lulus dengan pesan "belum ada modul
-filter".
 
 Langkah `lane-contracts` membaca indeks `docs/dev/lanes/README.md` dan
 memeriksa kontrak aktif: sembilan heading wajib berurutan, minimal enam baris

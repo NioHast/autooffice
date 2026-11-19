@@ -1,3 +1,5 @@
+> **Arsip lane.** Tidak ada merge commit khusus yang dapat dibuktikan untuk B-11. Kontrak ini diarsipkan sebagai catatan historis dan bukan acuan aktif.
+
 # Kontrak B-11 — Mutation gaps tabel dan caption
 
 ## Tujuan
@@ -6,7 +8,7 @@
 | --- | --- |
 | B-11 | Tiga mutasi tampilan tabel dan caption lolos dari 116 test yang ada. |
 
-Bug B-11 di [audit-register.md](../audit-register.md) baris 252: fallback
+Bug B-11 di `audit-register.md` baris 252: fallback
 header baris tabel `[]`, warna caption `FF0000`, dan margin kiri sel `0` tidak
 tertangkap test. Lane ini menambah regresi yang gagal pada setiap mutasi dan
 tidak lolos secara vakum.
