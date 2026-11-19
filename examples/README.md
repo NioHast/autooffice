@@ -1,32 +1,35 @@
 # Contoh AutoOffice
 
-Tiga contoh single-file di direktori ini memakai format `undip-msi` dan
-struktur yang berbeda. Setiap contoh berdiri sendiri: front matter, naskah,
-gambar, `references.bib`, dan `terms.txt` berada dalam satu direktori.
+Tiga contoh single-file di direktori ini memakai format `undip-msi`. Setiap
+contoh berdiri sendiri: front matter, naskah, `references.bib`, dan `terms.txt`
+berada dalam satu direktori; aset gambar, bila ada, berada di `gambar/`.
 
 ## Matriks fitur
 
 | Fitur | `assignment-single` | `thesis-single` | `proposal-single` |
 | --- | --- | --- | --- |
-| Struktur | `assignment` | `thesis` | `proposal` |
+| Struktur (warisan) | `assignment` | `thesis` | `proposal` |
 | Format | `undip-msi` | `undip-msi` | `undip-msi` |
 | Bab body | 3 | 5 | 4 |
-| Front matter dari dokumen | - | kata pengantar, abstrak ID/EN | - |
+| Front matter dari dokumen | - | lembar pengesahan, pernyataan, kata pengantar, abstrak ID/EN | halaman persetujuan |
 | Tabel | 1 | 2 | 1 |
-| Gambar biasa | - | 1 | - |
-| Diagram PlantUML | 1 | 1 | - |
+| Gambar biasa | - | - | - |
+| Diagram PlantUML | 1 | 2 | - |
 | Persamaan display | - | 1 | - |
-| Blok kode | - | 1 | - |
+| Blok kode | 1 | 1 | - |
 | Sitasi BibTeX | 2 kunci | 5 kunci | 5 kunci |
 | Daftar isi | tidak | ya | ya |
 | Daftar gambar/tabel | tidak | ya | tidak |
 | Lampiran | - | 1 | - |
 
-Daftar isi pada engine `next` diaktifkan oleh kunci `toc` di front matter
-`document.md`; `assignment-single` menulis `toc: false`, sedangkan contoh lain
-memakai nilai bawaan aktif. Pada engine `legacy`, kunci `toc` diabaikan dan
-daftar isi mengikuti `structure.yaml`. Jangan menulis `daftar_gambar` atau
-`daftar_tabel` di contoh.
+Baris `Struktur (warisan)` adalah kunci `structure` lama yang masih diterima
+sebagai metadata kompatibilitas; nilainya tidak menentukan urutan atau
+penomoran bab.
+
+Daftar isi diaktifkan oleh kunci `toc` di front matter `document.md` dan
+diposisikan oleh marker `<!-- daftar-isi -->`; `assignment-single` menulis
+`toc: false`, sedangkan contoh lain memakai nilai bawaan aktif. Jangan menulis
+`daftar_gambar` atau `daftar_tabel` di contoh.
 
 ## Check
 
@@ -38,8 +41,8 @@ uv run --project <repo> autooffice check examples/thesis-single/document.md
 uv run --project <repo> autooffice check examples/proposal-single/document.md
 ```
 
-`check` memvalidasi front matter, format, struktur, aset, urutan Heading 1, dan
-caption Markdown. Perintah ini tidak memanggil Pandoc atau Word.
+`check` memvalidasi front matter, caption tabel, alt text gambar, dan urutan
+Heading 1 di body. Perintah ini tidak memanggil Pandoc atau Word.
 
 ## Build
 
@@ -64,25 +67,23 @@ examples/thesis-single/
 |-- document.md
 |-- references.bib
 |-- terms.txt
-|-- gambar/
 |-- out/
-|   `-- Tugas.docx
-|-- .laporan/
-|   `-- manifest.json
-`-- .laporan-build/      # hanya dengan --keep-intermediate
+|   |-- Tugas.docx
+|   |-- build.json
+|   `-- Tugas.pandoc.docx   # hanya dengan --keep
 ```
 
-`out/`, `.laporan/`, dan `.laporan-build/` di-ignore Git. Nama berkas
-mengikuti `report_name` yang wajib ditulis eksplisit di front matter; tidak
-ada nama default. PDF tidak ditulis oleh build. Tidak ada output di `build/`
-atau `review/`.
+`out/` di-ignore Git. Nama berkas mengikuti `report_name` yang wajib ditulis
+eksplisit di front matter; tidak ada nama default. Intermediate
+`Tugas.pandoc.docx` dan workspace `Tugas.build/` hanya disimpan dengan `--keep`.
+PDF tidak ditulis oleh build. Tidak ada output di `build/` atau `review/`.
 
 ## Catatan
 
-- `assignment-single` adalah contoh ringkas tiga bab dengan satu tabel dan
-  satu diagram PlantUML.
+- `assignment-single` adalah contoh ringkas tiga bab dengan satu tabel, satu
+  diagram PlantUML, dan satu blok kode bash.
 - `thesis-single` adalah contoh terlengkap: front matter tesis, lima bab, dua
-  tabel, gambar biasa, PlantUML, persamaan, blok kode, sitasi, dan lampiran.
+  tabel, dua diagram PlantUML, persamaan, blok kode, sitasi, dan lampiran.
 - `proposal-single` adalah contoh empat bab dengan daftar isi dan satu tabel.
 
 Rincian format ada di

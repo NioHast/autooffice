@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "document": "examples/proposal-single/document.md",
-  "source_sha256": "0cafbf272738d8ca64edad0bc0444c2514380eecc6045fa6f4c1cc45bba6bf46",
+  "source_sha256": "f4ed9e439f8d058a3a01cfab0c6d0a05eebc6b1ea732b1dfb826b531c589eaee",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "1b6d51e78a2429de9ae6fbfa2e9f206c1424661a44893e56a17d925947e66f52",
+  "docx_sha256": "5bec063792831118eb3800b69e8f4bff9ab6febb5105428659dcbcda0e126ead",
   "docx_file": "Tugas.docx",
   "paragraph_count": 109,
   "table_count": 1,
@@ -249,7 +249,7 @@
     {
       "index": 24,
       "style": "BodyText",
-      "text": "Pipeline autooffice menempatkan aturan visual di format.yaml, urutan bab di structure.yaml, dan isi proposal di document.md. Sebelum build dijalankan, front matter, urutan Heading 1, gambar, dan berkas bibliografi divalidasi. Dengan cara ini, kesalahan konfigurasi ditemukan lebih awal dan tidak baru terlihat setelah DOCX terbentuk.",
+      "text": "Pipeline autooffice menempatkan aturan visual di reference.docx, urutan bab di Heading 1 body, penomoran di heading_numbering front matter, dan isi proposal di document.md. Front matter, caption tabel, alt text gambar, dan urutan heading body divalidasi sebelum DOCX terbentuk. Dengan cara ini, kesalahan konfigurasi ditemukan lebih awal dan tidak baru terlihat setelah berkas dibuka.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -289,7 +289,7 @@
     {
       "index": 28,
       "style": "Compact",
-      "text": "memvalidasi front matter, aset, dan urutan bab sebelum proses konversi;",
+      "text": "memvalidasi front matter, caption, dan urutan heading sebelum proses konversi;",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -479,7 +479,7 @@
     {
       "index": 47,
       "style": "Compact",
-      "text": "Menjalankan autooffice check untuk memvalidasi konfigurasi dan aset.",
+      "text": "Menjalankan autooffice check untuk memvalidasi front matter, caption tabel, alt text gambar, dan urutan heading body.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -509,7 +509,7 @@
     {
       "index": 50,
       "style": "FirstParagraph",
-      "text": "Kriteria keberhasilan pada tahap ini adalah autooffice check lulus dan seluruh aset yang dirujuk dapat ditemukan. Pemeriksaan tampilan akhir dilakukan secara terpisah pada DOCX hasil build.",
+      "text": "Kriteria keberhasilan pada tahap ini adalah autooffice check lulus. Pemeriksaan tampilan akhir dilakukan secara terpisah pada DOCX hasil build.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -809,7 +809,7 @@
     {
       "index": 80,
       "style": "Compact",
-      "text": "Validasi konfigurasi dan aset",
+      "text": "Validasi konfigurasi dan caption",
       "jc": "left",
       "spacing": null,
       "ind": null,

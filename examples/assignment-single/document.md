@@ -89,32 +89,32 @@ Pendekatan ini juga memudahkan peninjauan melalui Git. Perubahan teks tampil seb
 
 ## Tujuan
 
-Tujuan tugas ini adalah menghasilkan contoh laporan yang dibangun dari struktur `assignment`, format `undip-msi`, dan pipeline Python `autooffice`.
+Tujuan tugas ini adalah menghasilkan contoh laporan dengan format `undip-msi` dan pipeline Python `autooffice`. Kunci `structure: assignment` hanya metadata kompatibilitas dan tidak menentukan urutan bab.
 
 # Pembahasan
 
 ## Lapisan Format
 
-Format menyimpan aturan visual yang tidak bergantung pada isi, misalnya margin, tipografi, dan gaya caption. Pada contoh ini format `undip-msi` dibaca dari `src/autooffice/docx/data/formats/undip-msi/format.yaml`; berkas itu juga menunjuk CSL `citation.csl`. Path bibliografi ditulis di front matter `document.md`, sedangkan nilai visual tetap berada di `format.yaml`.
+Tampilan dokumen tidak bergantung pada isi: margin, tipografi, gaya caption, dan footer berasal dari `reference.docx` format `undip-msi` yang dibangun oleh `tools/reference/build.py`. `reference.docx` menyimpan style, definisi numbering, geometri halaman, serta footer; front matter `document.md` mengatur perilaku seperti `captions`, `titles`, `toc`, dan `heading_numbering`. Nilai visual itu merujuk panduan kampus, sedangkan format yang sama juga menyediakan CSL `citation.csl`.
 
 ## Lapisan Struktur
 
-Struktur menentukan urutan bagian dan aturan penomoran. Struktur `assignment` dibaca dari `src/autooffice/docx/data/structures/assignment/structure.yaml` dan memakai penomoran Arab bertitik dengan tiga bab:
+Urutan bagian mengikuti Heading 1 di body dengan marker peran section, misalnya `<!-- section: body -->`; penomoran diatur `heading_numbering: arabic_dotted` di front matter. Contoh ini memakai penomoran Arab bertitik dengan tiga bab:
 
 : Peran berkas dalam pipeline satu berkas
 
 | Lapisan | Berkas | Peran |
 | --- | --- | --- |
-| Format | `src/autooffice/docx/data/formats/undip-msi/format.yaml` | Margin, tipografi, caption, dan `citation.csl` |
-| Struktur | `src/autooffice/docx/data/structures/assignment/structure.yaml` | Urutan bab, TOC, dan penomoran |
+| Format | `reference.docx` | Margin, tipografi, gaya caption, dan footer |
+| Struktur | `document.md` | Marker section, TOC, dan `heading_numbering` |
 | Konten | `document.md` | Front matter, naskah, tabel, gambar, dan sitasi |
 | Aset | `references.bib`, `gambar/` | Entri BibTeX dan gambar lokal |
 
-Struktur tidak menyimpan teks naskah. Dengan begitu, struktur yang sama dapat dipakai banyak proyek konten.
+Berkas `document.md` menyimpan naskah sekaligus penanda strukturnya. Dengan begitu, dokumen contoh dapat memakai format lain tanpa menulis ulang isi bab.
 
 ## Lapisan Konten dan Pipeline
 
-Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah `autooffice check` memvalidasi front matter, format, struktur, template, aset, dan urutan bab. Perintah `autooffice build` menjalankan pipeline Python: render PlantUML, materialisasi front matter, konversi Pandoc, lalu stage DOCX untuk caption, persamaan, penomoran, daftar isi, dan nomor halaman.
+Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah `autooffice check` memvalidasi front matter, caption tabel, alt text gambar, dan urutan heading body. Perintah `autooffice build` merender PlantUML, membuang front matter dan mengirim metadata JSON terkurasi, menjalankan Pandoc dengan filter JSON, lalu menjalankan package pass DOCX untuk section, numbering, field, dan verifikasi.
 
 ```bash
 uv run --project . autooffice check examples/assignment-single/document.md
@@ -128,20 +128,20 @@ start
 :autooffice check;
 :autooffice build;
 :Pandoc;
-:Stage Python DOCX;
+:Filter JSON + package pass;
 :DOCX;
 :PDF manual;
 stop
 @enduml
 ```
 
-Pandoc menangani konversi dokumen [@pandoc2024], sedangkan stage Python bekerja pada paket Office Open XML [@iso2021openxml] untuk merapikan caption, persamaan, dan penomoran. Sumber Markdown yang sama dipakai untuk DOCX. PDF diekspor manual dari DOCX melalui Microsoft Word setelah pengguna memperbarui field dengan Ctrl+A lalu F9.
+Pandoc menangani konversi dokumen [@pandoc2024]. Sebelum DOCX ada, filter JSON Python mengubah AST untuk caption, daftar isi, persamaan, daftar, istilah, dan heading; setelah DOCX terbentuk, package pass mengatur section, numbering, field, dan verifikasi paket Office Open XML [@iso2021openxml]. Sumber Markdown yang sama dipakai untuk DOCX. PDF diekspor manual dari DOCX melalui Microsoft Word setelah pengguna memperbarui field dengan Ctrl+A lalu F9.
 
 # Penutup
 
 ## Kesimpulan
 
-Pemisahan format, struktur, dan konten membuat laporan lebih mudah diperiksa dan dibangun ulang. Naskah tetap berupa Markdown, sedangkan aturan visual serta urutan bab disimpan di berkas YAML yang dapat dipakai ulang. Pipeline Python `autooffice` menjalankan validasi dan seluruh stage DOCX tanpa memerlukan skrip build terpisah.
+Pemisahan tampilan dan konten membuat laporan lebih mudah diperiksa dan dibangun ulang. Naskah tetap berupa Markdown, sedangkan aturan visual berada di `reference.docx` dan urutan bab ditandai di body. Pipeline Python `autooffice` menjalankan validasi, filter AST, dan package pass DOCX tanpa memerlukan skrip build terpisah.
 
 ## Saran
 

@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "4f99b8693d340d2782888d3f095f3f5a68302c75468eaab6432a9baf4dcd8dd9",
+  "docx_sha256": "3954ecd90e613ece9e05f28111394ca02a10cbef80e27a65599462b3bd7445b7",
   "docx_file": "01-tabel-header-only.docx",
   "paragraph_count": 13,
   "table_count": 1,

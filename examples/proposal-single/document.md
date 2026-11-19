@@ -100,18 +100,19 @@ berubah ketika naskah disunting. Pendekatan berbasis Markdown memisahkan isi
 dari presentasi sehingga naskah dapat diperiksa sebagai teks biasa
 [@gruber2004markdown; @pandoc2024].
 
-Pipeline `autooffice` menempatkan aturan visual di `format.yaml`, urutan bab di
-`structure.yaml`, dan isi proposal di `document.md`. Sebelum build dijalankan,
-front matter, urutan Heading 1, gambar, dan berkas bibliografi divalidasi.
-Dengan cara ini, kesalahan konfigurasi ditemukan lebih awal dan tidak baru
-terlihat setelah DOCX terbentuk.
+Pipeline `autooffice` menempatkan aturan visual di `reference.docx`, urutan bab
+di Heading 1 body, penomoran di `heading_numbering` front matter, dan isi
+proposal di `document.md`. Front matter, caption tabel, alt text
+gambar, dan urutan heading body divalidasi sebelum DOCX terbentuk. Dengan cara
+ini, kesalahan konfigurasi ditemukan lebih awal dan tidak baru terlihat setelah
+berkas dibuka.
 
 ## Tujuan Penelitian
 
 Penelitian ini bertujuan merancang pipeline yang dapat:
 
 1. memisahkan naskah proposal dari aturan format dan struktur;
-2. memvalidasi front matter, aset, dan urutan bab sebelum proses konversi;
+2. memvalidasi front matter, caption, dan urutan heading sebelum proses konversi;
 3. menghasilkan DOCX dengan caption, penomoran, dan sitasi yang konsisten.
 
 ## Manfaat Penelitian
@@ -161,13 +162,13 @@ Tahapan penelitian disusun sebagai berikut.
 
 1. Menyusun front matter dan struktur bab proposal.
 2. Menulis naskah Markdown beserta tabel, sitasi, dan aset gambar.
-3. Menjalankan `autooffice check` untuk memvalidasi konfigurasi dan aset.
+3. Menjalankan `autooffice check` untuk memvalidasi front matter, caption tabel,
+   alt text gambar, dan urutan heading body.
 4. Membangun DOCX dan memeriksa caption, penomoran, serta daftar isi.
 5. Mengevaluasi hasil dan mencatat keterbatasan pipeline.
 
-Kriteria keberhasilan pada tahap ini adalah `autooffice check` lulus dan seluruh
-aset yang dirujuk dapat ditemukan. Pemeriksaan tampilan akhir dilakukan
-secara terpisah pada DOCX hasil build.
+Kriteria keberhasilan pada tahap ini adalah `autooffice check` lulus.
+Pemeriksaan tampilan akhir dilakukan secara terpisah pada DOCX hasil build.
 
 # Jadwal Penelitian
 
@@ -180,7 +181,7 @@ pelaksanaan selama enam bulan.
 |:---|:---|:---:|:---:|:---:|:---:|:---:|:---:|
 | 1 | Studi literatur dan penyusunan kerangka teori | X | X |  |  |  |  |
 | 2 | Penyusunan naskah dan struktur proposal |  | X | X |  |  |  |
-| 3 | Validasi konfigurasi dan aset |  |  | X | X |  |  |
+| 3 | Validasi konfigurasi dan caption |  |  | X | X |  |  |
 | 4 | Build DOCX dan pemeriksaan caption |  |  |  | X | X |  |
 | 5 | Evaluasi dan penyusunan laporan |  |  |  |  | X | X |
 
