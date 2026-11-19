@@ -21,6 +21,8 @@ global yang berlaku untuk semua modul DOCX. Kontrak lengkap ada di
    [../pipeline/overview.md](../pipeline/overview.md#satu-load-dan-satu-save).
 2. **Part non-target byte-identik.** Hanya part yang dideklarasikan stage yang
    boleh berubah. Part lain dipertahankan apa adanya, termasuk metadata ZIP.
+   `docProps/custom.xml` dan `docProps/core.xml` diperiksa read-only; nilai
+   path absolut menggagalkan build dengan `PACKAGE-ABSOLUTE-PATH`.
 3. **Deteksi perubahan pada pohon yang sama memakai `tree_digest`.** Stage yang
    memutasi pohon XML yang sama membandingkan SHA-256 serialisasi langsung
    sebelum dan sesudah, tanpa `deepcopy` atau C14N. Ini digest serialisasi,

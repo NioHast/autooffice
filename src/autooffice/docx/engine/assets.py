@@ -7,11 +7,13 @@ path CSL serta bibliografi dikirim sebagai flag eksplisit agar tidak bergantung
 pada direktori kerja proses Pandoc.
 """
 
+import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from ..errors import ConfigError
+from ..errors import ConfigError, PipelineError
 
 __all__ = [
     "DEFAULT_BIBLIOGRAPHY",
@@ -20,6 +22,7 @@ __all__ = [
     "format_asset_dir",
     "resolve_citation_assets",
     "resource_paths",
+    "stage_citation_assets",
 ]
 
 DEFAULT_BIBLIOGRAPHY = "references.bib"
@@ -28,10 +31,19 @@ DEFAULT_CSL = "citation.csl"
 
 @dataclass(frozen=True)
 class CitationAssets:
-    """Path CSL dan bibliografi yang sudah diresolusi, atau ``None``."""
+    """CSL dan bibliografi yang sudah diresolusi.
 
-    csl: Path | None = None
-    bibliography: Path | None = None
+    ``csl`` berupa ``str`` bila nilainya URL ``http``/``https``; nilai lokal
+    tetap berupa ``Path`` agar keberadaannya dapat diperiksa.
+    """
+
+    csl: Path | str | None = None
+    bibliography: Path | str | None = None
+
+
+def _is_url(value: str) -> bool:
+    """True bila nilai CSL memakai skema URL ``http`` atau ``https``."""
+    return urlsplit(value).scheme.lower() in {"http", "https"}
 
 
 def format_asset_dir(reference: str | Path) -> Path:
@@ -84,10 +96,60 @@ def resolve_citation_assets(
     search = (Path(source).parent, format_asset_dir(reference))
     csl_value = _asset_value(front_matter, "csl")
     bibliography_value = _asset_value(front_matter, "bibliography")
-    csl = _resolve(csl_value, search) if csl_value is not None else _existing(search, DEFAULT_CSL)
-    bibliography = (
-        _resolve(bibliography_value, search)
-        if bibliography_value is not None
-        else _existing(search, DEFAULT_BIBLIOGRAPHY)
-    )
+    if csl_value is not None and _is_url(csl_value):
+        csl: Path | str | None = csl_value
+    else:
+        csl = (
+            _resolve(csl_value, search) if csl_value is not None else _existing(search, DEFAULT_CSL)
+        )
+    if bibliography_value is not None and _is_url(bibliography_value):
+        bibliography: Path | str | None = bibliography_value
+    else:
+        bibliography = (
+            _resolve(bibliography_value, search)
+            if bibliography_value is not None
+            else _existing(search, DEFAULT_BIBLIOGRAPHY)
+        )
+    return CitationAssets(csl=csl, bibliography=bibliography)
+
+
+def _copy_to_workspace(source: Path, target: Path, key: str) -> Path:
+    """Salin satu aset sitasi ke workspace tanpa mengubah byte."""
+    try:
+        if source.resolve() != target.resolve():
+            shutil.copyfile(source, target)
+    except OSError as error:
+        raise PipelineError(
+            "PIPELINE-ASSET",
+            f"aset sitasi '{key}' tidak dapat disalin: {source}: {error}",
+        ) from error
+    return target
+
+
+def stage_citation_assets(assets: CitationAssets, workspace: str | Path) -> CitationAssets:
+    """Salin aset sitasi lokal ke workspace dengan nama tetap.
+
+    Nama ``citation.csl`` dan ``references.bib`` dipilih karena deterministik
+    dan sama dengan nama bawaan format. Dengan satu nama tetap, Pandoc tidak
+    dapat memilih berkas lain bernama sama dari resource path pengguna.
+    Aset berupa URL tidak disalin.
+    """
+    directory = Path(workspace)
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise PipelineError(
+            "PIPELINE-ASSET",
+            f"workspace aset sitasi tidak dapat dibuat: {directory}: {error}",
+        ) from error
+    csl = assets.csl
+    if isinstance(csl, Path):
+        csl = _copy_to_workspace(csl, directory / DEFAULT_CSL, "csl")
+    bibliography = assets.bibliography
+    if isinstance(bibliography, Path):
+        bibliography = _copy_to_workspace(
+            bibliography,
+            directory / DEFAULT_BIBLIOGRAPHY,
+            "bibliography",
+        )
     return CitationAssets(csl=csl, bibliography=bibliography)

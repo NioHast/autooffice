@@ -31,6 +31,7 @@ pilih jalur baca yang sesuai di indeks materi belajar.
 | [pipeline/outputs.md](pipeline/outputs.md) | `report_name` dan artefak pengguna. |
 | [pipeline/artifacts.md](pipeline/artifacts.md) | Workspace dan artefak antara. |
 | [pipeline/errors.md](pipeline/errors.md) | Error pipeline dan exit code. |
+| [docx-engine.md](docx-engine.md) | Urutan commit output dan sanitasi custom properties engine DOCX baru. |
 
 ## DOCX
 

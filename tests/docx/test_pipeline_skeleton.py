@@ -16,6 +16,12 @@ from autooffice.docx.document import Document, read_document
 from autooffice.docx.engine import pipeline
 from autooffice.docx.errors import ConfigError, PipelineError
 from autooffice.docx.numbering import ARABIC_DOTTED, ROMAN_CHAPTER
+from autooffice.docx.package import (
+    NumberingError,
+    PackageOpenError,
+    PackageSaveError,
+    PackageVerifyError,
+)
 
 
 class _FakePackage:
@@ -382,13 +388,179 @@ def test_pipeline_calls_stages_in_fixed_order(
         "save",
     ]
     assert package.roles == ("body",)
-    assert package.saved == tmp_path / "Tugas.docx"
+    assert package.saved is not None
+    assert package.saved.parent == tmp_path
+    assert package.saved.name.startswith(".Tugas.docx.")
+    assert package.saved.name.endswith(".tmp")
     assert result.intermediate.name == "Tugas.pandoc.docx"
     assert result.command[0] == "pandoc"
     assert result.command[result.command.index("--filter") + 1] == "autooffice-pandoc-filter"
     assert not any(item.startswith("--metadata=captions=") for item in result.command)
     assert result.manifest == tmp_path / "build.json"
     assert result.manifest.is_file()
+
+
+def test_pipeline_wraps_package_verify_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+    package = _FakePackage(events)
+    runner = _FakeRunner(events)
+    source = tmp_path / "document.md"
+    source.write_text("---\n---\n", encoding="utf-8")
+
+    def fail_verify() -> None:
+        raise PackageVerifyError(
+            "1 pelanggaran: PACKAGE-ABSOLUTE-PATH docProps/custom.xml: csl",
+            code="PACKAGE-ABSOLUTE-PATH",
+        )
+
+    monkeypatch.setattr(pipeline, "read_document", lambda path: _document())
+    monkeypatch.setattr(pipeline, "validate_front_matter", lambda front_matter: DocumentConfig())
+    monkeypatch.setattr(package, "verify", fail_verify)
+
+    with pytest.raises(PipelineError) as error:
+        pipeline.build_document(
+            source,
+            tmp_path / "Tugas.docx",
+            package,
+            pipeline.PipelineOptions(
+                reference=tmp_path / "reference.docx",
+                runner=runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert error.value.code == "PACKAGE-ABSOLUTE-PATH"
+    assert "PACKAGE-ABSOLUTE-PATH" in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (PackageVerifyError("pelanggaran", code="PACKAGE-VERIFY"), "PACKAGE-VERIFY"),
+        (PackageSaveError("disk penuh"), "PACKAGE-SAVE"),
+    ],
+)
+def test_pipeline_wraps_package_save_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+    code: str,
+) -> None:
+    events: list[str] = []
+    package = _FakePackage(events)
+    runner = _FakeRunner(events)
+    source = tmp_path / "document.md"
+    source.write_text("---\n---\n", encoding="utf-8")
+
+    def fail_save(path: str | Path) -> None:
+        raise error
+
+    monkeypatch.setattr(pipeline, "read_document", lambda path: _document())
+    monkeypatch.setattr(pipeline, "validate_front_matter", lambda front_matter: DocumentConfig())
+    monkeypatch.setattr(package, "save", fail_save)
+
+    with pytest.raises(PipelineError) as captured:
+        pipeline.build_document(
+            source,
+            tmp_path / "Tugas.docx",
+            package,
+            pipeline.PipelineOptions(
+                reference=tmp_path / "reference.docx",
+                runner=runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert captured.value.code == code
+
+
+@pytest.mark.parametrize(
+    ("method", "error", "code"),
+    [
+        ("open", PackageOpenError("bukan DOCX valid"), "PACKAGE-OPEN"),
+        ("apply_heading_numbering", NumberingError("numId tidak valid"), "PACKAGE-NUMBERING"),
+    ],
+)
+def test_pipeline_wraps_package_open_and_numbering_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    error: Exception,
+    code: str,
+) -> None:
+    events: list[str] = []
+    package = _FakePackage(events)
+    runner = _FakeRunner(events)
+    source = tmp_path / "document.md"
+    source.write_text("---\n---\n", encoding="utf-8")
+
+    def fail_open(path: str | Path) -> None:
+        raise error
+
+    def fail_numbering(num_id: int) -> None:
+        raise error
+
+    monkeypatch.setattr(pipeline, "read_document", lambda path: _document())
+    monkeypatch.setattr(pipeline, "validate_front_matter", lambda front_matter: DocumentConfig())
+    monkeypatch.setattr(package, method, fail_open if method == "open" else fail_numbering)
+
+    with pytest.raises(PipelineError) as captured:
+        pipeline.build_document(
+            source,
+            tmp_path / "Tugas.docx",
+            package,
+            pipeline.PipelineOptions(
+                reference=tmp_path / "reference.docx",
+                runner=runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert captured.value.code == code
+
+
+def test_pipeline_missing_citation_asset_uses_pipeline_asset_code(
+    tmp_path: Path,
+) -> None:
+    events: list[str] = []
+    package = _FakePackage(events)
+    runner = _FakeRunner(events)
+    source = tmp_path / "document.md"
+    source.write_text(
+        "---\n"
+        'report_name: "Tugas"\n'
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  enabled: false\n"
+        "titles:\n"
+        '  bibliography: "DAFTAR PUSTAKA"\n'
+        "csl: tidak-ada.csl\n"
+        "---\n\n"
+        "# Bab\n\n"
+        "Isi.\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(PipelineError) as error:
+        pipeline.build_document(
+            source,
+            tmp_path / "Tugas.docx",
+            package,
+            pipeline.PipelineOptions(
+                reference=tmp_path / "reference.docx",
+                runner=runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert error.value.code == "PIPELINE-ASSET"
+    assert "csl" in str(error.value)
+    assert "tidak-ada.csl" in str(error.value)
+    assert runner.events == []
 
 
 def test_pipeline_stops_before_package_on_pandoc_failure(
@@ -530,6 +702,12 @@ def _command_with_front_matter(
     monkeypatch.setattr(pipeline, "read_document", fake_read)
     source = tmp_path / "document.md"
     source.write_text("---\n---\n", encoding="utf-8")
+    for key in ("csl", "bibliography"):
+        value = front_matter.get(key)
+        if isinstance(value, str):
+            asset = tmp_path / value
+            asset.parent.mkdir(parents=True, exist_ok=True)
+            asset.write_text("<style/>" if key == "csl" else "@book{contoh}\n", encoding="utf-8")
     result = pipeline.build_document(
         source,
         tmp_path / "Tugas.docx",

@@ -43,22 +43,54 @@ Adeu bukan stage kanonik, tetapi hook di dalam pass package:
 
 Rincian ada di [adeu-integration.md](../adeu-integration.md).
 
-## Urutan commit dan jendela crash
+## Urutan commit dan jaminan output
 
-DOCX dan manifest adalah dua berkas final di dua direktori berbeda. Pipeline
-menulis keduanya ke berkas sementara, memvalidasi isi manifest sementara, lalu
-memindahkannya dengan `os.replace` dalam urutan tetap: manifest ke
-`.laporan/manifest.json`, kemudian DOCX ke direktori output.
+Engine DOCX baru (`autooffice.docx.engine.pipeline`) menulis manifest
+`build.json` di direktori output. Pipeline lama menulis manifest di
+`.laporan/manifest.json`. Keduanya memperlakukan DOCX dan manifest sebagai satu
+pasangan output dengan **commit berurutan dan rollback**, bukan transaksi
+atomik penuh. Urutan commit-nya sama:
 
-Urutan ini menjamin kegagalan manifest tidak meninggalkan DOCX final. Bila
-commit DOCX gagal, manifest lama dipulihkan byte-identik; bila manifest lama
-tidak ada, manifest baru dihapus. DOCX final lama tidak disentuh. Manifest
-dipulihkan kecuali restore gagal; kegagalan restore dilaporkan sebagai state
-output tidak konsisten beserta path manifest final.
+1. DOCX disimpan ke berkas sementara di direktori output.
+2. Hash dihitung dari berkas sementara; manifest dibangun dengan path final.
+3. Manifest ditulis ke berkas sementara, dibaca ulang, lalu divalidasi
+   terhadap hash DOCX sementara.
+4. Manifest di-commit lebih dulu dengan `os.replace`, baru DOCX.
+5. Bila manifest gagal ditulis atau di-commit, DOCX sementara dihapus dan
+   output lama tidak disentuh.
+6. Bila commit DOCX gagal setelah manifest sukses, manifest lama dipulihkan
+   byte-identik. Bila sebelumnya tidak ada manifest, manifest baru dihapus.
+   DOCX lama tidak disentuh.
 
-Tidak ada marker transaksi untuk pasangan berkas ini. Bila proses berhenti
-tepat di antara dua `os.replace`, manifest final bisa lebih baru daripada DOCX
-final. Build berikutnya menimpa keduanya.
+Urutan ini menjamin:
+
+1. Tidak ada DOCX final tanpa manifest yang cocok, kecuali proses berhenti di
+   antara dua `os.replace`.
+2. Kegagalan manifest tidak memunculkan DOCX final baru.
+3. Kegagalan commit DOCX tidak meninggalkan manifest baru tanpa DOCX baru.
+4. Build sukses meninggalkan DOCX dan manifest final dengan hash yang cocok.
+
+Manifest dipulihkan kecuali restore gagal; kegagalan restore dilaporkan
+sebagai state output tidak konsisten beserta path manifest final.
+
+Tidak ada marker transaksi untuk pasangan berkas ini. Bila proses mati tepat
+di antara dua `os.replace`, manifest final bisa lebih baru daripada DOCX final
+sehingga pasangan output tidak cocok sampai build berikutnya menimpa keduanya.
+
+Satu direktori output hanya boleh dipakai satu build pada satu waktu. Workspace
+`<stem>.build`, intermediate `<stem>.pandoc.docx`, dan pasangan final
+DOCX/manifest dipakai bersama tanpa lock; build paralel ke direktori yang sama
+dapat saling menimpa.
+
+## Aset sitasi
+
+Pipeline meresolusi `csl` dan `bibliography` untuk memeriksa keberadaan, lalu
+menyalin aset lokal ke workspace dengan nama tetap `citation.csl` dan
+`references.bib`. Workspace berada di urutan depan `--resource-path`; direktori
+asal aset tidak ikut ditambahkan. URL `http`/`https` dikirim apa adanya tanpa
+disalin. Package pass tidak menulis ulang `docProps/custom.xml`;
+`verify_package` menolak nilai path absolut di `docProps/custom.xml` dan
+`docProps/core.xml` dengan `PACKAGE-ABSOLUTE-PATH`.
 
 ## Idempotensi
 
