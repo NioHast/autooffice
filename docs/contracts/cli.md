@@ -63,13 +63,16 @@ autooffice-pandoc-filter
 
 ## Flag
 
-| Flag | Berlaku | Aturan |
+| Flag | Perintah | Aturan |
 | --- | --- | --- |
-| `--out DIR` | semua | Direktori output, dibuat bila belum ada; tidak boleh menunjuk berkas. |
-| `--theme NAME` | `.yaml` | `indigo` atau `hitam`; menimpa theme deck; error untuk `.md`. |
-| `--dry-run` | semua | Validasi penuh dan cetak rencana; tidak menulis output, state, atau remote. |
-| `--keep` | `.md` | Mempertahankan intermediate `<stem>.pandoc.docx` dan workspace `<stem>.build`; error untuk `.yaml`. |
-| `--sync MODE` | `.yaml` + `slides` | `push` (default), `pull`, `diff`, `apply`. |
+| `--out DIR` | `build` | Direktori output, dibuat bila belum ada; tidak boleh menunjuk berkas. |
+| `--theme NAME` | `build`, `check` | `indigo` atau `hitam`; hanya input `.yaml`; error untuk `.md`. |
+| `--dry-run` | `build` | Validasi penuh dan cetak rencana; tidak menulis output, state, atau remote. |
+| `--keep` | `build` | Mempertahankan intermediate `<stem>.pandoc.docx` dan workspace `<stem>.build`; hanya input `.md`; error untuk `.yaml`. |
+| `--sync MODE` | `build` | Hanya input `.yaml` dengan target `slides`: `push` (default), `pull`, `diff`, `apply`. |
+
+`check` dan `doctor` tidak menerima `--out` atau `--dry-run`; `check` tidak
+pernah menulis output dan `doctor` hanya memeriksa environment.
 
 `--sync` hanya valid bila target berisi `slides`. `pull`, `diff`, dan `apply`
 memerlukan state dengan `presentation_id`.

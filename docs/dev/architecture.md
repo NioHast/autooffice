@@ -75,8 +75,12 @@ memerlukan state yang valid. Kontrak renderer dan Google ada di
    berkas, dan hanya menulis satu dokumen JSON ke stdout.
 5. **Part non-target byte-identik.** Package pass hanya menulis part yang
    dimutasi; part lain dipertahankan apa adanya.
-6. **Output di samping input.** Output pengguna ditulis di samping
-   `document.md` atau `deck.yaml`; contoh repo memakai `out/`.
+6. **Output default di samping input; `--out` menimpa direktori final.**
+   Tanpa `--out`, output pengguna ditulis di samping `document.md` atau
+   `deck.yaml`; contoh repo memakai `out/`. `--out DIR` mengganti direktori
+   output final lewat `resolve_output_directory` di
+   `src/autooffice/cli/outputs.py`, sedangkan state, cache, dan workspace build
+   deck tetap di samping input.
 7. **Manifest deterministik.** `build.json` memuat path relatif, sha256 nyata,
    versi Pandoc, durasi, dan warnings, tanpa timestamp atau jumlah halaman.
 8. **Data paket mandiri.** `reference.docx` dan aset format dibaca dari

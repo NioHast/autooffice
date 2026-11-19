@@ -84,5 +84,5 @@ keputusan ada di [decisions/README.md](decisions/README.md).
 | [dev/glossary.md](dev/glossary.md) | Istilah codebase: build, filter, package, manifest, dan sejenisnya. |
 | [dev/references.md](dev/references.md) | Registry resmi label dan URL dokumentasi eksternal. |
 | [dev/lanes/README.md](dev/lanes/README.md) | Indeks kontrak kerja aktif. |
-| [dev/audit-register.md](dev/audit-register.md) | Register ID yang dirujuk kontrak kerja. |
+| [dev/archive/audit-register.md](dev/archive/audit-register.md) | Arsip register ID yang dirujuk kontrak kerja lama. |
 | [archive/autooffice-history/README.md](../archive/autooffice-history/README.md) | Arsip sejarah rilis. |

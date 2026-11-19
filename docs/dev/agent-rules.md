@@ -268,8 +268,8 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   `examples/proposal-single/out/Tugas.docx`, dan
   `examples/assignment-single/out/Tugas.docx` dicatat di laporan lane;
   dokumentasi perilaku di [docx-engine.md](docx-engine.md) disinkronkan;
-  `tools/quality/check_lane_contracts.py` lulus; `docs/dev/audit-register.md`
-  diperbarui oleh orchestrator saat merge, bukan oleh lane. Saat merge,
+  `tools/quality/check_lane_contracts.py` lulus; register ID kontrak dikelola
+  orchestrator saat merge, bukan oleh lane. Saat merge,
   orchestrator mengubah baris `docs/dev/lanes/README.md` menjadi `selesai` +
   SHA. Lane tidak menulis entri `AUTO_OFFICE_EXECUTION_LOG.md`; entri itu
   ditulis scribe atau orchestrator.

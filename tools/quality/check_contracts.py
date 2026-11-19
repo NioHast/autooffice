@@ -34,6 +34,7 @@ from autooffice.docx.contracts import Case, ConfigKey, Contract, Invariant
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS_DIR = Path("src/autooffice/docx/contracts")
 DOCS_DIR = Path("docs/dev/lanes")
+ARCHIVE_DOCS_DIR = Path("docs/dev/archive/lanes")
 MODULE_INIT = "__init__.py"
 MIN_CASES = 6
 CONFIG_PROBE = ("probe",)
@@ -426,6 +427,11 @@ def _validate_document(contract: Contract, display: str, root: Path) -> list[Pro
     if not isinstance(lane, str) or not _is_safe_lane_name(lane):
         return []
     path = root / DOCS_DIR / f"{lane}.md"
+    if not path.is_file():
+        # Kontrak selesai dipindahkan ke arsip; dokumen arsip tetap diverifikasi.
+        archived = root / ARCHIVE_DOCS_DIR / f"{lane}.md"
+        if archived.is_file():
+            path = archived
     relative = path.relative_to(root).as_posix()
     if not path.is_file():
         return [Problem(display, f"dokumen kontrak tidak ditemukan: {relative}")]

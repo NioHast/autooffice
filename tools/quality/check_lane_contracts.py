@@ -484,7 +484,11 @@ def _read_index(
 
 
 def check(root: Path = REPO_ROOT) -> Result:
-    """Periksa indeks dan seluruh kontrak kerja aktif di bawah akar repo."""
+    """Periksa indeks dan seluruh kontrak kerja aktif di bawah akar repo.
+
+    Register audit hanya wajib bila indeks memuat kontrak aktif; kontrak selesai
+    tidak merujuk ID register.
+    """
 
     root = root.resolve()
     contracts = root / CONTRACTS_DIR
@@ -503,13 +507,15 @@ def check(root: Path = REPO_ROOT) -> Result:
                 ),
             )
         )
-    register_path = root / REGISTER_FILE
-    if not register_path.is_file():
-        return Result(
-            problems=(Problem(REGISTER_FILE.as_posix(), 0, "register audit tidak ditemukan"),)
-        )
-    register = _register_ids(register_path.read_text(encoding="utf-8"))
     entries, problems = _read_index(index_path, root)
+    register: set[str] = set()
+    if any(entry.status != "selesai" for entry in entries):
+        register_path = root / REGISTER_FILE
+        if not register_path.is_file():
+            return Result(
+                problems=(Problem(REGISTER_FILE.as_posix(), 0, "register audit tidak ditemukan"),)
+            )
+        register = _register_ids(register_path.read_text(encoding="utf-8"))
     file_count = 0
     case_count = 0
     listed: set[str] = set()

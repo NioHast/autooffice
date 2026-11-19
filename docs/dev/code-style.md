@@ -145,7 +145,6 @@ URL resmi hanya disimpan di sana agar tidak terduplikasi.
 | `D401` | Diabaikan | Imperative mood Inggris tidak sesuai docstring bahasa Indonesia. | `"""Mengembalikan hasil."""` tidak perlu diubah menjadi `Return ...` | [Ruff D401](references.md#registry) |
 | `BLE001` | Dikecualikan | Blind except hanya boleh di boundary opsional dengan `# noqa: BLE001 - alasan`; selain itu perbaiki tipe atau re-raise. | `except Exception:  # noqa: BLE001 - boundary` bukan pola umum | [Ruff BLE001](references.md#registry) |
 | `SIM118` | Dikecualikan | `dict.keys()` hanya untuk objek yang bukan `Mapping`; Mapping memakai `in` langsung. | `if "docx" in artifacts:` bukan `if "docx" in artifacts.keys():` | [Ruff SIM118](references.md#registry) |
-| `E741` | Dikecualikan | Per-file ignore untuk `O` di `names.py`; `O` adalah prefix namespace OOXML resmi, bukan variabel lokal. | `O = f"{{{O_NS}}}"` hanya di `src/autooffice/docx/package/names.py` | [Ruff E741](references.md#registry) |
 | `D203` | Diabaikan | Bertentangan dengan D211. Ruff mengabaikan D203 secara otomatis; jangan menambahkannya ke `ignore`. | Baris kosong sebelum docstring class salah karena D211 dipilih | [Ruff D203](references.md#registry) |
 | `D211` | Dipakai | Tidak ada baris kosong antara `class` dan docstring. | `class A:` lalu `"""Ringkasan."""` tanpa baris kosong | [Ruff D211](references.md#registry) |
 | `D212` | Dipakai | Ringkasan docstring multi-baris dimulai pada baris pertama setelah `"""`. | `"""Ringkasan.` lalu detail pada baris berikutnya | [Ruff D212](references.md#registry) |
@@ -160,8 +159,8 @@ URL resmi hanya disimpan di sana agar tidak terduplikasi.
 | `PT028` | Dipakai | Parameter test dengan default selalu memakai default dan mengalahkan fixture bernama sama. | `def test_x(a):` bukan `def test_x(a=1):` | [Ruff flake8-pytest-style](references.md#registry) |
 
 `BLE001` dan `SIM118` adalah subaturan dari kelompok `BLE` dan `SIM` yang
-dipilih, bukan aturan tambahan di luar `pyproject.toml`. `E741` berasal dari
-`per-file-ignores`, sedangkan `D211` dan `D212` berasal dari kelompok `D`.
+dipilih, bukan aturan tambahan di luar `pyproject.toml`. `D211` dan `D212`
+berasal dari kelompok `D`.
 `PT010` sampai `PT028` adalah aturan `flake8-pytest-style` yang dipilih satu
 per satu; kelompok `PT` tidak diaktifkan seluruhnya. Aturan ini berlaku untuk
 setiap file Python yang diperiksa Ruff, terutama `tests`.
@@ -479,7 +478,7 @@ Aturan `# noqa`:
   pindahkan ekspresi ke variabel yang lebih jelas.
 - Bila satu blok import berurutan memerlukan kode yang sama, alasan blok boleh
   ditulis sekali pada komentar tepat di atas blok. Setiap baris tetap menyebut
-  kodenya. Pola ini dipakai di `src/autooffice/docx/package/__init__.py`.
+  kodenya. Pola blok ini tidak dipakai saat ini.
 - `# type: ignore` mengikuti aturan tersendiri: kode sempit dan alasan singkat,
   misalnya `# type: ignore[attr-defined]  # package adapter belum punya stub`.
   Jangan memakai `# type: ignore` tanpa kode.
@@ -488,9 +487,8 @@ Aturan `# noqa`:
 
 Pengecualian per file dan inline:
 
-| File | Rule | Alasan |
-| --- | --- | --- |
-| `src/autooffice/docx/package/names.py` | `E741` inline | `O` adalah prefix namespace OOXML resmi pada tabel Clark notation. Mengganti nama konstanta akan memutus tabel namespace publik. |
+`pyproject.toml` tidak memuat `per-file-ignores`; semua pengecualian saat ini
+ditulis inline pada baris kode.
 
 Contoh pengecualian inline yang dipakai saat ini:
 
@@ -498,9 +496,6 @@ Contoh pengecualian inline yang dipakai saat ini:
   kegagalan tak terduga menjadi `FILTER-OUTPUT`.
 - `BLE001` di `src/autooffice/docx/contracts/__init__.py` untuk menjalankan
   kasus kontrak dan melaporkan error tak terduga.
-- `E402` dan `F403` pada blok import `src/autooffice/docx/package/__init__.py` karena
-  import ditempatkan setelah kelas error untuk menghindari siklus inisialisasi.
-  Alasan blok ditulis tepat di atas blok.
 
 ## Verifikasi sebelum commit
 

@@ -1,6 +1,6 @@
 # Mutation Testing
 
-Mutation testing manual untuk modul pure-logic kritis AutoOffice. Dokumen ini
+Mutation testing manual untuk lima modul pure-logic AutoOffice. Dokumen ini
 mencatat tool, scope, perintah, runtime, dan cara membaca mutant yang bertahan.
 Mutation testing bukan bagian gate default.
 
@@ -22,14 +22,19 @@ Cosmic-ray 8.9.0 dan dependensinya terpasang dari wheel pada Python 3.15.2.
 
 ## Scope
 
-Target penuh ada di `tools/mutation/cosmic-ray.toml` dan sama dengan modul
-critical coverage (1.248 mutant saat dokumen ini ditulis):
+Target penuh ada di `tools/mutation/cosmic-ray.toml` dan mencakup lima modul
+pure-logic (1.248 mutant saat dokumen ini ditulis):
 
 - `autooffice.deck.model.keys`
 - `autooffice.deck.model.bindings`
 - `autooffice.deck.layout.spec`
 - `autooffice.deck.copy.rules.title_case`
 - `autooffice.deck.charts.spec`
+
+Scope ini lebih sempit daripada sembilan modul kritis yang diperiksa
+`tools/quality/check_coverage.py`. Empat modul kritis belum dimutasi:
+`autooffice.deck.layout.grid`, `autooffice.deck.copy.rules.patterns`,
+`autooffice.deck.transcript.parser`, dan `autooffice.deck.media.plantuml`.
 
 Untuk iterasi cepat ada scope kecil `tools/mutation/cosmic-ray-title-case.toml`
 (81 mutant) yang menjalankan test Title Case saja. Scope kecil dipakai untuk

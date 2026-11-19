@@ -37,7 +37,6 @@ bila merujuk dokumentasi eksternal. Label harus unik; URL harus memakai skema
 | Ruff D213 | https://docs.astral.sh/ruff/rules/multi-line-summary-second-line/ | Aturan yang diabaikan otomatis karena konflik dengan D212; `docs/dev/code-style.md`. |
 | Ruff BLE001 | https://docs.astral.sh/ruff/rules/blind-except/ | Pengecualian boundary `# noqa`; `docs/dev/code-style.md`. |
 | Ruff SIM118 | https://docs.astral.sh/ruff/rules/in-dict-keys/ | Pengecualian untuk objek non-Mapping; `docs/dev/code-style.md`. |
-| Ruff E741 | https://docs.astral.sh/ruff/rules/ambiguous-variable-name/ | Per-file ignore `O` di `names.py`; `docs/dev/code-style.md`. |
 | mypy configuration | https://mypy.readthedocs.io/en/stable/config_file.html | Konfigurasi `[tool.mypy]`; `pyproject.toml`, `docs/dev/code-style.md`. |
 | mypy error codes | https://mypy.readthedocs.io/en/stable/error_code_list.html | Kode error dan `# type: ignore[kode]`; `docs/dev/code-style.md`. |
 | pytest documentation | https://docs.pytest.org/en/stable/ | Penulisan dan menjalankan tes; `tests/`, `docs/dev/testing.md`. |
