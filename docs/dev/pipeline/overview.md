@@ -82,6 +82,15 @@ Satu direktori output hanya boleh dipakai satu build pada satu waktu. Workspace
 DOCX/manifest dipakai bersama tanpa lock; build paralel ke direktori yang sama
 dapat saling menimpa.
 
+## Aset sitasi
+
+Pipeline meresolusi `csl` dan `bibliography` untuk memeriksa keberadaan, lalu
+mengirim nama berkasnya ke Pandoc. Direktori induk kedua aset ditambahkan di
+urutan depan `--resource-path` agar nama itu selalu resolve. CSL berupa URL
+`http`/`https` dikirim apa adanya. Package pass tidak menulis ulang
+`docProps/custom.xml`; `verify_package` menolak nilai path absolut di
+`docProps/custom.xml` dan `docProps/core.xml` dengan `PACKAGE-ABSOLUTE-PATH`.
+
 ## Idempotensi
 
 Semua stage yang memutasi package dideklarasikan idempoten. Tidak ada stage

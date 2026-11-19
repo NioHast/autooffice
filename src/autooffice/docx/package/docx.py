@@ -27,7 +27,6 @@ from pathlib import Path
 
 from lxml import etree
 
-from .custom import sanitize_custom_properties
 from .errors import (
     PackageError,
     PackageOpenError,
@@ -376,17 +375,12 @@ class DocumentPackage:
     def save(self, path: str | Path, *, verify: bool = True) -> None:
         """Simpan paket secara atomik ke ``path``.
 
-        Nilai string langsung di custom properties (``vt:lpstr`` dan
-        ``vt:lpwstr``), termasuk properti milik pengguna, dinormalisasi lebih
-        dulu: nilai yang berupa path absolut diganti basename agar byte DOCX
-        tidak bergantung pada lokasi checkout. Nilai di dalam ``vt:vector``
-        tidak disentuh. Bila ``verify`` benar, ``verify.verify_package``
-        dijalankan sebelum berkas sementara dibuat. Kegagalan verifikasi,
-        penulisan, atau ``os.replace`` tidak mengubah berkas tujuan yang sudah
-        ada dan tidak meninggalkan berkas sementara.
+        Bila ``verify`` benar, ``verify.verify_package`` dijalankan sebelum
+        berkas sementara dibuat. Kegagalan verifikasi, penulisan, atau
+        ``os.replace`` tidak mengubah berkas tujuan yang sudah ada dan tidak
+        meninggalkan berkas sementara.
         """
 
-        sanitize_custom_properties(self)
         if verify:
             from .verify import verify_package
 

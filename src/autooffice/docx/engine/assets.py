@@ -10,6 +10,7 @@ pada direktori kerja proses Pandoc.
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from ..errors import ConfigError
 
@@ -28,10 +29,19 @@ DEFAULT_CSL = "citation.csl"
 
 @dataclass(frozen=True)
 class CitationAssets:
-    """Path CSL dan bibliografi yang sudah diresolusi, atau ``None``."""
+    """CSL dan bibliografi yang sudah diresolusi.
 
-    csl: Path | None = None
+    ``csl`` berupa ``str`` bila nilainya URL ``http``/``https``; nilai lokal
+    tetap berupa ``Path`` agar keberadaannya dapat diperiksa.
+    """
+
+    csl: Path | str | None = None
     bibliography: Path | None = None
+
+
+def _is_url(value: str) -> bool:
+    """True bila nilai CSL memakai skema URL ``http`` atau ``https``."""
+    return urlsplit(value).scheme.lower() in {"http", "https"}
 
 
 def format_asset_dir(reference: str | Path) -> Path:
@@ -84,7 +94,12 @@ def resolve_citation_assets(
     search = (Path(source).parent, format_asset_dir(reference))
     csl_value = _asset_value(front_matter, "csl")
     bibliography_value = _asset_value(front_matter, "bibliography")
-    csl = _resolve(csl_value, search) if csl_value is not None else _existing(search, DEFAULT_CSL)
+    if csl_value is not None and _is_url(csl_value):
+        csl: Path | str | None = csl_value
+    else:
+        csl = (
+            _resolve(csl_value, search) if csl_value is not None else _existing(search, DEFAULT_CSL)
+        )
     bibliography = (
         _resolve(bibliography_value, search)
         if bibliography_value is not None

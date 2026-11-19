@@ -193,6 +193,17 @@ def build_pandoc_environment(overrides: Mapping[str, str] | None = None) -> dict
     return environment
 
 
+def _citation_argument(value: object) -> tuple[str | None, Path | None]:
+    """Ubah path aset sitasi menjadi nama berkas dan direktori induknya."""
+    if value is None:
+        return None, None
+    text = str(value)
+    if text.lower().startswith(("http://", "https://")):
+        return text, None
+    path = Path(text)
+    return path.name, path.parent
+
+
 def build_pandoc_command(
     source: str | Path,
     output: str | Path,
@@ -208,11 +219,13 @@ def build_pandoc_command(
     ``--metadata-file`` hasil kurasi pipeline; Markdown materialized tidak lagi
     membawa front matter. ``--resource-path`` selalu menunjuk direktori sumber
     Markdown dan direktori ``reference.docx`` agar gambar serta aset format
-    relatif tetap ditemukan. ``--csl`` dan ``--bibliography`` dikirim eksplisit
-    agar citeproc tidak bergantung pada direktori kerja. Status daftar isi
-    dikirim sebagai metadata ``autooffice-toc``, bukan ``toc``, agar Pandoc
-    tidak menulis daftar isi bawaannya sendiri. ``--citeproc`` ditambahkan
-    hanya bila naskah meminta sitasi.
+    relatif tetap ditemukan. ``--csl`` dan ``--bibliography`` dikirim sebagai
+    nama berkas, dengan direktori induknya di urutan depan ``--resource-path``,
+    agar Pandoc tidak menulis path absolut ke custom properties. Nilai CSL
+    berupa URL ``http``/``https`` dikirim apa adanya. Status daftar isi dikirim
+    sebagai metadata ``autooffice-toc``, bukan ``toc``, agar Pandoc tidak
+    menulis daftar isi bawaannya sendiri. ``--citeproc`` ditambahkan hanya bila
+    naskah meminta sitasi.
     """
     pandoc = str(options.get("pandoc", PANDOC_EXECUTABLE))
     metadata = options.get("metadata")
@@ -222,7 +235,15 @@ def build_pandoc_command(
     else:
         entries = cast("Sequence[str | Path]", extra_paths)
         directories = tuple(Path(path) for path in entries)
-    paths = resource_paths(*directories, Path(source).parent, format_asset_dir(reference))
+    csl, csl_dir = _citation_argument(options.get("csl"))
+    bibliography, bibliography_dir = _citation_argument(options.get("bibliography"))
+    asset_dirs = tuple(path for path in (csl_dir, bibliography_dir) if path is not None)
+    paths = resource_paths(
+        *asset_dirs,
+        *directories,
+        Path(source).parent,
+        format_asset_dir(reference),
+    )
     arguments = [
         pandoc,
         str(source),
@@ -247,10 +268,8 @@ def build_pandoc_command(
     if toc is not None:
         value = "true" if cast("bool", toc) else "false"
         arguments.append(f"--metadata={TOC_METADATA_KEY}={value}")
-    csl = options.get("csl")
     if csl is not None:
         arguments.append(f"--csl={csl}")
-    bibliography = options.get("bibliography")
     if bibliography is not None:
         arguments.append(f"--bibliography={bibliography}")
     if options.get("citeproc"):

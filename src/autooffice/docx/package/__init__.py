@@ -6,12 +6,6 @@ sebagai byte asli sampai pohon XML-nya dimutasi, lalu paket ditulis ulang
 secara deterministik dan atomik.
 """
 
-from .custom import (
-    CUSTOM_PROPERTIES_CONTENT_TYPE,
-    CUSTOM_PROPERTIES_PART,
-    CUSTOM_PROPERTIES_RELATIONSHIP,
-    sanitize_custom_properties,
-)
 from .docx import (
     CONTENT_TYPES_PART,
     DOCUMENT_PART,
@@ -77,9 +71,6 @@ from .verify import Violation, verify_or_raise, verify_package
 
 __all__ = [
     "CONTENT_TYPES_PART",
-    "CUSTOM_PROPERTIES_CONTENT_TYPE",
-    "CUSTOM_PROPERTIES_PART",
-    "CUSTOM_PROPERTIES_RELATIONSHIP",
     "DOCUMENT_PART",
     "FOOTER_CONTENT_TYPE",
     "FOOTER_RELATIONSHIP",
@@ -122,7 +113,6 @@ __all__ = [
     "read_footnotes",
     "read_instructions",
     "referenced_footnote_ids",
-    "sanitize_custom_properties",
     "serialize_xml",
     "style_heading_num_ids",
     "verify_heading_numbering",

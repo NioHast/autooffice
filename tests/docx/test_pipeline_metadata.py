@@ -7,6 +7,7 @@ filter tanpa paragraf ``Title``/``Author`` tambahan.
 """
 
 import json
+import os
 import shutil
 import zipfile
 from pathlib import Path
@@ -183,8 +184,8 @@ def test_metadata_file_contains_only_forwarded_keys(tmp_path: Path) -> None:
 
 
 def test_pandoc_command_includes_csl_and_bibliography(tmp_path: Path) -> None:
-    csl = tmp_path / "citation.csl"
-    bibliography = tmp_path / "references.bib"
+    csl = tmp_path / "gaya" / "citation.csl"
+    bibliography = tmp_path / "pustaka" / "references.bib"
     command = pipeline.build_pandoc_command(
         tmp_path / "document.md",
         tmp_path / "out.docx",
@@ -193,8 +194,11 @@ def test_pandoc_command_includes_csl_and_bibliography(tmp_path: Path) -> None:
         bibliography=bibliography,
     )
 
-    assert f"--csl={csl}" in command
-    assert f"--bibliography={bibliography}" in command
+    assert "--csl=citation.csl" in command
+    assert "--bibliography=references.bib" in command
+    resource_argument = next(item for item in command if item.startswith("--resource-path="))
+    entries = resource_argument.split("=", 1)[1].split(os.pathsep)
+    assert entries[:2] == [str(csl.parent), str(bibliography.parent)]
 
 
 def test_pandoc_command_forwards_toc_as_autooffice_metadata(tmp_path: Path) -> None:
