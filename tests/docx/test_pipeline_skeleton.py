@@ -811,11 +811,14 @@ def test_pipeline_omits_citeproc_for_default_csl_without_citation_source(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    reference_dir = tmp_path / "reference"
+    reference_dir.mkdir()
+    (reference_dir / "citation.csl").write_text("<style/>", encoding="utf-8")
     command = _command_with_front_matter(
         tmp_path,
         monkeypatch,
         {"format": "undip-msi", "toc": False, "captions": {"enabled": False}},
-        reference=resolve_reference(),
+        reference=reference_dir / "reference.docx",
     )
 
     assert "--citeproc" not in command

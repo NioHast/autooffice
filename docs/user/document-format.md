@@ -522,8 +522,9 @@ Satu sumber [@pandoc2024]. Beberapa sumber [@pandoc2024; @knuth1984].
 ```
 
 - Daftar pustaka dibentuk otomatis oleh citeproc.
-- `bibliography` menunjuk berkas `.bib`. Bila `references.bib` ada di samping
-  `document.md`, berkas itu dipakai otomatis.
+- `bibliography` menunjuk berkas `.bib`. Bila `references.bib` tidak ditulis di
+  front matter, berkas itu dicari di samping `document.md` lalu di direktori
+  format/reference dan dipakai otomatis.
 - `csl` menunjuk gaya sitasi pengganti. Tanpa kunci itu, format `undip-msi`
   memakai `citation.csl`.
 - `titles.bibliography` wajib diisi bila `bibliography` atau `csl` ditulis di

@@ -761,18 +761,18 @@ def build_document(
         metadata = write_metadata_file(
             build_pandoc_metadata(config, glossary, document.front_matter)
         )
-        inputs = _CommandInputs(
-            document,
-            config,
-            source_path,
-            reference,
-            materialized,
-            intermediate,
-            metadata,
-            resolve_citation_assets(document.front_matter, source_path, reference),
-        )
-        roles = _section_roles(document, config, settings, inputs.citation.requested)
         try:
+            inputs = _CommandInputs(
+                document,
+                config,
+                source_path,
+                reference,
+                materialized,
+                intermediate,
+                metadata,
+                resolve_citation_assets(document.front_matter, source_path, reference),
+            )
+            roles = _section_roles(document, config, settings, inputs.citation.requested)
             command = _pandoc_command(inputs, settings, roles)
             warnings = list(settings.warnings)
             pandoc_started = time.perf_counter()

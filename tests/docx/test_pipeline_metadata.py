@@ -9,6 +9,7 @@ filter tanpa paragraf ``Title``/``Author`` tambahan.
 import json
 import os
 import shutil
+import tempfile
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,6 +27,7 @@ from autooffice.docx.engine.metadata import (
     strip_front_matter,
     toc_enabled,
 )
+from autooffice.docx.errors import ConfigError
 from autooffice.docx.filter.toc import TOC_METADATA_KEY
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -183,6 +185,40 @@ def test_metadata_file_contains_only_forwarded_keys(tmp_path: Path) -> None:
     assert f"--metadata={TOC_METADATA_KEY}=false" in runner.command
 
 
+def test_failed_citation_resolution_discards_metadata_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    metadata_dir = tmp_path / "metadata"
+    metadata_dir.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(metadata_dir))
+    source = tmp_path / "document.md"
+    source.write_text(
+        "---\n"
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  enabled: false\n"
+        "titles:\n"
+        '  bibliography: "DAFTAR PUSTAKA"\n'
+        "csl: 123\n"
+        "---\n\n"
+        "# Bab\n\n"
+        "Isi bab.\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigError, match="CONFIG-TYPE"):
+        pipeline.build_document(
+            source,
+            tmp_path / "Tugas.docx",
+            _FakePackage(),
+            pipeline.PipelineOptions(reference=tmp_path / "reference.docx"),
+        )
+
+    assert list(metadata_dir.glob("*.json")) == []
+
+
 def test_pandoc_command_includes_csl_and_bibliography(tmp_path: Path) -> None:
     workspace = tmp_path / "Tugas.build"
     command = pipeline.build_pandoc_command(
@@ -265,6 +301,45 @@ def test_resolve_citation_assets_uses_format_defaults(tmp_path: Path) -> None:
 
     assert assets.csl == format_dir / "citation.csl"
     assert assets.bibliography is None
+
+
+def test_resolve_citation_assets_requests_citeproc_for_format_bibliography(
+    tmp_path: Path,
+) -> None:
+    document_dir = tmp_path / "docs"
+    format_dir = tmp_path / "format"
+    document_dir.mkdir()
+    format_dir.mkdir()
+    (format_dir / "citation.csl").write_text("<style/>", encoding="utf-8")
+    (format_dir / "references.bib").write_text("@book{contoh}", encoding="utf-8")
+
+    assets = resolve_citation_assets(
+        {},
+        document_dir / "document.md",
+        format_dir / "reference.docx",
+    )
+
+    assert assets.bibliography == format_dir / "references.bib"
+    assert assets.requested is True
+
+
+def test_resolve_citation_assets_ignores_default_csl_without_bibliography(
+    tmp_path: Path,
+) -> None:
+    document_dir = tmp_path / "docs"
+    format_dir = tmp_path / "format"
+    document_dir.mkdir()
+    format_dir.mkdir()
+    (format_dir / "citation.csl").write_text("<style/>", encoding="utf-8")
+
+    assets = resolve_citation_assets(
+        {},
+        document_dir / "document.md",
+        format_dir / "reference.docx",
+    )
+
+    assert assets.bibliography is None
+    assert assets.requested is False
 
 
 def test_strip_front_matter_keeps_body_verbatim() -> None:

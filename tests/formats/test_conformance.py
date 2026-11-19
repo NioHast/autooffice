@@ -169,11 +169,19 @@ def _plan_sections(
     return tuple(roles), tuple(line_roles), tuple(line_chapters)
 
 
-def _citeproc_requested(front_matter: dict[str, Any], source_dir: Path) -> bool:
-    """True bila naskah meminta citeproc menurut front matter atau bibliografi lokal."""
+def _citeproc_requested(
+    front_matter: dict[str, Any],
+    source_dir: Path,
+    format_dir: Path,
+) -> bool:
+    """True bila naskah meminta citeproc menurut front matter atau bibliografi.
+
+    Oracle ini sengaja independen dari pipeline; aturannya harus sama dengan
+    ``CitationAssets.requested``, termasuk pencarian di direktori format.
+    """
     if front_matter.get("bibliography") is not None or front_matter.get("csl") is not None:
         return True
-    return (source_dir / "references.bib").is_file()
+    return (source_dir / "references.bib").is_file() or (format_dir / "references.bib").is_file()
 
 
 def _append_generated_sections(
@@ -181,12 +189,13 @@ def _append_generated_sections(
     front_matter: dict[str, Any],
     masked: list[str],
     source_dir: Path,
+    format_dir: Path,
 ) -> tuple[str, ...]:
     """Tambahkan H1 bibliografi yang dibuat citeproc sesudah Markdown dibaca."""
     titles = front_matter.get("titles")
     if not isinstance(titles, dict) or titles.get("bibliography") is None:
         return roles
-    if not _citeproc_requested(front_matter, source_dir):
+    if not _citeproc_requested(front_matter, source_dir, format_dir):
         return roles
     if not any(_CITATION.search(line) for line in masked):
         return roles
@@ -386,7 +395,13 @@ def _load_source(case: FormatFixture) -> SourceModel:
     roles, line_roles, line_chapters = _plan_sections(masked)
     return SourceModel(
         front_matter=front_matter,
-        roles=_append_generated_sections(roles, front_matter, masked, case.document.parent),
+        roles=_append_generated_sections(
+            roles,
+            front_matter,
+            masked,
+            case.document.parent,
+            case.reference.parent,
+        ),
         captions=_source_captions(masked, line_roles, line_chapters),
         footnote_text=_footnote_text(masked),
         prose_text=_prose_text(masked),
