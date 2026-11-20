@@ -105,8 +105,9 @@ daftar wajib untuk daftar yang dipakai. `bibliography` memicu citeproc dan
 mewajibkan `titles.bibliography`. Sampul, lembar pengesahan, pernyataan, kata
 pengantar, abstrak, dan kata kunci adalah Markdown biasa. Baris `\` memberi
 jarak vertikal sampul, `<!-- section-break -->` menutup sampul, dan raw OpenXML
-`<w:br w:type="page"/>` memulai halaman baru. Bentuk lengkap ada di
-[document-format.md](document-format.md#front-matter-markdown).
+`<w:br w:type="page"/>` memulai halaman baru. Aturan marker dan front matter
+ada di [document-format.md](document-format.md#front-matter-markdown); contoh
+sampul kerja ada di `examples/thesis-single/document.md`.
 
 Bila `toc: true` atau `toc` tidak diisi, tambahkan marker
 `<!-- daftar-isi -->`, biasanya sebelum `<!-- section: body -->`. Tanpa marker,
