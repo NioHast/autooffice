@@ -1,8 +1,10 @@
 # Testing
 
-Dokumen ini menjelaskan cara menjalankan tes dan suite mana yang menjaga
-perilaku engine DOCX. Untuk prinsip memilih kasus test, lihat
-[test-quality.md](test-quality.md).
+Halaman ini adalah acuan tunggal untuk menjalankan tes, memilih kasus test,
+menilai test baru, dan membaca korpus parity. Kontrak perilaku ada di
+[docs/contracts](../contracts/README.md); ambang coverage yang mengikat ada di
+[kontrak coverage](../contracts/coverage.md). Gaya penulisan kode diatur di
+[coding.md](coding.md).
 
 ## Daftar Isi
 
@@ -11,6 +13,14 @@ perilaku engine DOCX. Untuk prinsip memilih kasus test, lihat
 - [Tes engine DOCX](#tes-engine-docx)
 - [Harness konformasi](#harness-konformasi)
 - [Korpus parity DOCX](#korpus-parity-docx)
+- [Prinsip test](#prinsip-test)
+- [Layak dijadikan test](#layak-dijadikan-test)
+- [Anti-pola](#anti-pola)
+- [Parametrize](#parametrize)
+- [Mocking](#mocking)
+- [Golden dan snapshot](#golden-dan-snapshot)
+- [Coverage dan mutation](#coverage-dan-mutation)
+- [Memeriksa test baru](#memeriksa-test-baru)
 - [Fixture dan fake](#fixture-dan-fake)
 - [Marker](#marker)
 - [Batas offline](#batas-offline)
@@ -23,14 +33,10 @@ Jalankan gate dari akar repo sebelum commit:
 uv run python tools/quality/gate.py
 ```
 
-Gate menjalankan Ruff format, Ruff check, mypy, lint-imports, gen-docs,
-doc-refs, removed-features, pytest dengan coverage, coverage policy, lock check,
-docs checker, test-quality checker, no-legacy, Python style, identifiers,
-source-style, kontrak kode, simetri schema, display literals, complexity, filter
-contract, dan lane contracts. Gate berhenti pada kegagalan pertama dan tidak memanggil Word,
-PowerPoint, Google live, atau jaringan.
-
-Untuk membaca temuan test quality tanpa menjalankan gate:
+Gate menjalankan seluruh langkah di [quality-gates.md](quality-gates.md),
+termasuk `tests` dengan coverage, `coverage-policy`, dan `test-quality`. Gate
+berhenti pada kegagalan pertama dan tidak memanggil Word, PowerPoint, Google
+live, atau jaringan. Untuk membaca temuan test quality tanpa menjalankan gate:
 
 ```bash
 uv run python tools/quality/check_tests.py
@@ -84,9 +90,8 @@ uv run pytest -m "not slow" -q
   `autooffice-pandoc-filter`: satu JSON masuk, satu JSON keluar, diagnostik di
   stderr.
 
-Tes yang membutuhkan Pandoc memakai executable nyata dari `PATH` atau runner
-palsu pada level unit. Tes tidak memanggil Word atau mengisi field secara
-otomatis.
+Marker `unit` tidak menyentuh Pandoc atau PlantUML; test yang membutuhkannya
+memakai fake di level unit atau marker `integration` dengan executable nyata.
 
 ## Harness konformasi
 
@@ -123,7 +128,9 @@ uv run python tools/parity/corpus/snapshot.py --check
 Mode `--check` membangun ulang snapshot di direktori sementara, lalu
 membandingkannya dengan `snapshots/` tanpa menulis ke repo. Bila PlantUML
 dipakai, isi `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` dengan executable
-lokal; jangan menulis path mesin di snapshot atau dokumen.
+lokal; jangan menulis path mesin di snapshot atau dokumen. Contoh nyata
+`thesis-single`, `proposal-single`, dan `assignment-single` terdaftar di
+`tools/parity/corpus/real.json`; snapshot-nya memakai nama `example-<id>.json`.
 
 ### Dokumen uji
 
@@ -147,14 +154,6 @@ nomor di caption sumber ditolak dengan `CAPTION-TEXT-PREFIX` dan diuji terpisah
 di `errors/caption-prefix.md`. Label Inggris `Table` diuji di
 `errors/table-prefix-english.md`.
 
-### Contoh nyata
-
-[`real.json`](../../tools/parity/corpus/real.json) berisi `thesis-single`,
-`proposal-single`, dan `assignment-single` beserta path `document.md` relatif
-terhadap akar repo. Snapshot contoh memakai nama `example-<id>.json`. Build
-memakai salinan direktori di tempat sementara, sehingga artefak build tidak
-ditulis ke repo.
-
 ### Isi snapshot
 
 Setiap snapshot memakai `schema_version: 1` dan memuat:
@@ -174,29 +173,19 @@ Setiap snapshot memakai `schema_version: 1` dan memuat:
 | `sections` | Daftar `w:sectPr` sesuai urutan dokumen. |
 | `footnotes` | Daftar catatan kaki selain footnote pemisah. |
 
-Lokasi nyatanya `tools/parity/corpus/docs/01-tabel-header-only.md` untuk
-snapshot korpus dan `examples/thesis-single/document.md` untuk snapshot contoh;
-nilai `document` memakai basis direktori masing-masing.
-
 Paragraf memuat `index`, `style`, `text`, `jc`, `spacing`, `ind`, `fields`, dan
-`in_table`. Nilai `text` adalah gabungan `w:t` dan `m:t` sesuai urutan dokumen,
-sehingga teks persamaan OMML ikut terbaca. `w:br` dan `w:cr` menjadi newline,
-sedangkan tab pada run menjadi karakter tab. Instruksi field tidak masuk ke
-`text`. Nilai `spacing` dan `ind` adalah atribut OOXML apa adanya, atau `null`
-bila elemen tidak ada. Nilai `fields` adalah instruksi field dari `w:instrText`
-dan `w:fldSimple`, dengan spasi dirapatkan.
+`in_table`. `text` menggabungkan `w:t` dan `m:t` sesuai urutan dokumen sehingga
+persamaan OMML ikut terbaca; `w:br` dan `w:cr` menjadi newline, dan tab pada run
+menjadi karakter tab. Instruksi field tidak masuk ke `text`. `spacing` dan `ind`
+adalah atribut OOXML apa adanya atau `null`. `fields` adalah instruksi field
+dari `w:instrText` dan `w:fldSimple`, dengan spasi dirapatkan.
 
 Section memuat `index`, `pgSz`, `pgMar`, `pgNumType`, `titlePg`, dan
 `footer_references`; referensi footer memuat `type`, `id`, dan `target` part
 yang sudah diselesaikan dari relationship `document.xml`. Footnotes memuat
-`id`, `style`, dan `text`; footnote dengan id `0` dan `-1` dilewati karena
-merupakan footnote pemisah.
-
-Contoh: snapshot `01-tabel-header-only` memuat `paragraph_count: 13`,
-`table_count: 1`, dan `captions: ["Tabel 1.1 Data header-only"]`. Snapshot error
-memakai bentuk yang sama; kunci yang bergantung pada DOCX bernilai `null` atau
-daftar kosong, dan `build` memuat `status`, `exit_code`, `error_code`, serta
-pesan yang sudah dibersihkan dari path sementara.
+`id`, `style`, dan `text`; id `0` dan `-1` dilewati karena footnote pemisah.
+Snapshot error memakai bentuk yang sama; kunci yang bergantung pada DOCX
+bernilai `null` atau daftar kosong.
 
 ### Kegagalan yang diharapkan
 
@@ -224,12 +213,177 @@ gagal dengan kode lain membuat skrip berhenti dengan kode keluar 2.
 ### Menambah dokumen
 
 1. Tambahkan `document.md` kecil di `tools/parity/corpus/docs/` dengan
-   `report_name` yang unik.
-2. Tambahkan aset di direktori yang sama dan gunakan path relatif.
-3. Daftarkan kegagalan di `EXPECTED_FAILURES` bila dokumen menguji error.
-4. Jalankan `uv run python tools/parity/corpus/snapshot.py`.
-5. Periksa diff snapshot, lalu jalankan mode `--check`.
-6. Perbarui tabel dokumen di halaman ini bila jumlah atau aturannya berubah.
+   `report_name` unik dan aset berpath relatif di direktori yang sama.
+2. Daftarkan kegagalan di `EXPECTED_FAILURES` bila dokumen menguji error.
+3. Jalankan `uv run python tools/parity/corpus/snapshot.py`, periksa diff, lalu
+   jalankan mode `--check`.
+4. Perbarui tabel dokumen di halaman ini bila jumlah atau aturannya berubah.
+
+## Prinsip test
+
+Test yang baik memberi sinyal saat perilaku rusak dan tetap lulus saat kode
+dirapikan. Pilih level test terendah yang masih menangkap risiko; test yang
+lebih predictive lebih mahal karena memakai Pandoc, `plantuml`, atau pipeline.
+
+- **Perilaku, bukan implementasi.** Assert hasil yang terlihat pemanggil, bukan
+  nama helper atau urutan pemanggilan internal.
+- **API publik.** Uji permukaan yang dijanjikan; helper privat diuji lewat
+  efeknya kecuali itu satu-satunya seam menuju error path.
+- **State, bukan interaksi.** Interaksi hanya diperiksa bila interaksi itu
+  sendiri adalah kontrak, misalnya penulisan berkas atau subprocess.
+- **Structure-insensitive.** Refactor internal tidak boleh memecahkan test;
+  perubahan perilaku harus memecahkannya.
+- **Deterministik dan terisolasi.** Waktu, locale, urutan acak, jaringan, dan
+  state global tidak boleh menentukan hasil; test bisa berjalan sendiri.
+- **Spesifik dan terbaca.** Satu test punya satu alasan utama gagal; nama
+  menyatakan perilaku dan assertion menunjukkan nilai yang diharapkan.
+- **DAMP over DRY.** Duplikasi kecil yang membuat skenario jelas dapat diterima.
+
+## Layak dijadikan test
+
+Gunakan daftar berikut sebagai saringan, bukan kewajiban. Satu perilaku cukup
+diuji di level paling murah yang masih meyakinkan.
+
+- **Kontrak publik dan perilaku pengguna.** Flag CLI, kode error domain,
+  struktur DOCX, skema front matter, dan isi manifest.
+- **Regresi.** Test harus gagal pada kode lama dan lulus pada perbaikan, tanpa
+  bergantung pada detail perbaikan.
+- **Boundary dan error path.** Input kosong, XML hilang, nilai negatif, tipe
+  salah, dan batas ukuran; assert kode error domain, bukan sekadar exception.
+- **Invariant data dan format.** Urutan elemen OOXML, field daftar isi, target
+  relationship, dan hash manifest; tulis invariant yang dilindungi.
+- **Idempotency.** Operasi dua kali harus menghasilkan keadaan yang sama.
+- **Integrasi boundary eksternal.** Satu test pada Pandoc, `plantuml`, atau
+  filesystem nyata lebih bernilai daripada banyak unit yang memalsukan semua.
+- **Trust dan security boundary.** Kode pipeline hanya berasal dari package,
+  input pengguna tidak dieksekusi, dan path tidak keluar dari direktori izin.
+- **Golden output bila output adalah produk.** DOCX dan PPTX adalah produk
+  pengguna; bekukan invariant penting, bukan seluruh byte berkas.
+
+## Anti-pola
+
+Tidak semua pola di bawah ini salah. Beberapa tetap sah bila ada alasan
+eksplisit dan biaya perawatannya diterima. Periksa dulu apakah ada alternatif
+yang lebih tepat sebelum menambah test.
+
+| Pola | Alasan | Alternatif yang lebih baik |
+| --- | --- | --- |
+| Test yang mengunci bug | Test menuliskan perilaku lama sebagai expected, atau diubah agar mengikuti bug. Regresi seperti ini tidak akan menangkap bug yang sama di kemudian hari. | Tulis expected dari kontrak atau spesifikasi. Untuk test regresi, kembalikan perbaikan sementara dan pastikan test gagal, lalu pulihkan. |
+| Test yang tidak menguji apa pun | Tidak ada assertion, `assert True`, tautologi, expected dihitung dengan rumus yang sama dengan implementasi, atau test yang hanya memeriksa keberadaan nama. Test seperti ini tidak bisa gagal saat perilaku rusak. | Assert nilai expected independen, invariant, atau efek yang terlihat pemanggil. Buat test gagal secara sengaja pada implementasi rusak sebelum mengandalkannya. |
+| Over-mock | Mock yang terlalu banyak membuat unit yang diuji tidak benar-benar berjalan; test hanya memeriksa koreografi mock. | Mock hanya boundary eksternal; biarkan kolaborator internal berjalan nyata. Utamakan fake di atas mock. |
+| Detail privat dan Fragile Test | Nama helper, urutan pemanggilan internal, urutan atribut XML, atau snapshot seluruh output berubah saat refactor yang aman. | Assert efek yang terlihat publik atau invariant yang stabil; normalisasi bagian yang tidak relevan. |
+| Duplikasi test di level lain | Perilaku yang sama diuji unit dan integration menambah waktu serta perawatan ganda. | Pilih satu level paling murah yang masih meyakinkan; simpan test integration tipis bila perlu. |
+| Snapshot seluruh output tanpa invariant | Perubahan format yang tidak penting memecahkan test, dan diff besar jarang dibaca serius. | Assert field, elemen, atau hash kanonis tertentu yang punya alasan jelas. |
+| Test environment-specific | Locale mesin, versi Word, path absolut, atau urutan filesystem membuat hasil berubah tanpa perilaku rusak. | Normalisasi input, pakai `tmp_path`, tandai marker, dan uji invariant yang stabil. |
+
+Gejala yang perlu diperiksa, bukan vonis: Fragile Test, Assertion Roulette atau
+Eager Test, Obscure Test atau Mystery Guest, Erratic Test, Slow Tests, dan Test
+Code Duplication. Perbaiki gejala yang membuat sinyal test menyesatkan; jangan
+menghapus test hanya karena bentuknya terlihat tidak rapi.
+
+## Parametrize
+
+Parameterized test dipakai bila satu perilaku punya beberapa kelas input, bukan
+variasi kosmetik dari jalur yang sama. Bedakan batas dan error path: minimum,
+maksimum, kosong, hilang, tipe salah, dan nilai di luar rentang. Jangan
+menduplikasi path yang sudah diuji test lain; kasus dengan assertion atau setup
+berbeda menjadi test tersendiri. Beri id yang terbaca, dan jangan memaksa satu
+matriks besar untuk perilaku yang tidak berhubungan. Contoh:
+`tests/docx/test_package_sections.py` memakai parameter untuk peran section,
+jumlah `sectPr`, dan footer. Lihat
+[pytest parametrize](references.md#registry) untuk sintaks dan opsi id.
+
+## Mocking
+
+Mock memotong boundary yang mahal atau tidak deterministik, bukan mengganti
+kolaborator internal. Boundary yang biasa dimock atau difake: Pandoc dan
+`plantuml`, filesystem untuk kegagalan yang sulit dibuat nyata, serta waktu,
+jaringan, dan environment variable.
+
+- Mock di seam yang dimiliki repo, misalnya pemanggil proses. Assert kontrak
+  seam, bukan urutan pemanggilan helper internal.
+- Jangan memock value object, dataclass, atau struktur data sederhana.
+- Interaction assertion sah bila interaksi itu sendiri adalah kontrak, misalnya
+  memastikan pipeline tidak memanggil shell.
+- Jika satu test butuh banyak mock untuk berjalan, level test atau desain seam
+  perlu dipertanyakan. Fake lebih baik daripada mock bila perilaku yang ditiru
+  sederhana. `tests/docx/test_plantuml_stage.py` memakai executable `plantuml`
+  palsu untuk menguji proses, path output, dan kegagalan render.
+
+Lihat [pytest fixtures](references.md#registry) untuk fake dan resource test.
+
+## Golden dan snapshot
+
+Golden test cocok ketika output adalah produk dan detail kecilnya penting,
+misalnya DOCX atau PPTX. Golden tidak menggantikan invariant yang tidak
+dipahami; snapshot besar tanpa daftar invariant hanya memindahkan kebingungan
+ke diff.
+
+- Normalisasi timestamp, path absolut, metadata, urutan zip, dan prefix
+  namespace yang tidak bermakna.
+- Assert invariant tertentu: jumlah field daftar isi, instruksi field, style
+  paragraf, jumlah halaman, ukuran halaman, teks kunci, dan target relationship.
+- Gunakan fixture kecil dan jelaskan alasan setiap hash. Hash berguna untuk
+  idempotency atau canonical XML, tetapi hash tanpa penjelasan tidak memberi
+  tahu apa yang dilindungi.
+- Perbarui fixture hanya setelah memahami penyebab perubahan. Jangan regenerate
+  golden agar test hijau tanpa memeriksa output.
+- Jangan menambahkan marker Word atau Windows; AutoOffice tidak memakai COM.
+
+`tests/docx/test_package_roundtrip.py` menguji invariant, bukan menyalin XML;
+fixture di `tests/fixtures/golden/` sudah dinormalisasi.
+
+## Coverage dan mutation
+
+Coverage adalah diagnostik, bukan target. Ambang dan exclusion yang mengikat
+ada di [kontrak coverage](../contracts/coverage.md);
+`tools/quality/check_coverage.py` menerapkan kebijakan itu dan mencetak baris
+atau branch yang hilang. Halaman ini tidak mengulang angka kontrak.
+
+- Gunakan coverage untuk melihat error path dan cabang yang terlewat, terutama
+  di modul berisiko tinggi.
+- Jangan mengejar persentase dengan test tanpa assertion. File dengan coverage
+  100 persen tetap bisa punya test yang tidak mungkin gagal.
+- Pengecualian seperti `if TYPE_CHECKING`, platform-specific branch, dan kode
+  defensif perlu dikecualikan secara sadar dan terdaftar di kontrak.
+- Mutation testing opsional untuk modul kritis. Mutan yang bertahan menunjukkan
+  assertion lemah; jalankan pada subset modul dan interpretasikan bersama review
+  manusia. Lihat [mutation-testing.md](mutation-testing.md).
+
+Untuk context per test, jalankan pytest dengan `COVERAGE_CORE=ctrace` dan
+`--cov-context=test`; `sysmon` belum lengkap. `check_coverage.py` membaca fase
+`|run` dan mengabaikan `setup` serta `teardown`.
+
+## Memeriksa test baru
+
+Sebelum menambah test, pastikan kontrak dan risikonya jelas: kontrak apa yang
+dilindungi, bug pengguna apa yang dicegah, apakah test bisa lulus saat perilaku
+rusak, apakah refactor aman memecahkannya, dan apakah sudah ada test di level
+lebih tepat. Jika ada jawaban yang tidak memuaskan, pertimbangkan level test
+atau keputusan desainnya.
+
+Langkah pemeriksaan:
+
+1. Tulis test dari kontrak, bukan dari implementasi saat ini.
+2. Buktikan test bisa gagal: untuk regresi, kembalikan perbaikan sementara dan
+   pastikan test gagal; untuk test baru, rusak implementasi secara lokal bila
+   perlu, lalu pulihkan.
+3. Jalankan test target dan periksa nama, assertion, serta pesan gagal tanpa
+   membuka implementasi.
+4. Jalankan `uv run python tools/quality/check_tests.py tests --fail-on high`.
+   Temuan adalah bahan review; jangan menghapus test hanya karena verdict
+   `REMOVE` tanpa memeriksa kontrak dan riwayatnya.
+5. Jalankan `uv run python tools/quality/check_coverage.py` setelah suite.
+   `no_unique_coverage` adalah informasi overlap, bukan vonis duplikat;
+   `god_test` menandakan test yang perlu dipecah.
+6. Review: nama menyatakan perilaku; assertion memeriksa hasil yang terlihat
+   pemanggil; tidak bergantung pada urutan, waktu, jaringan, atau state global;
+   fixture minimal; boundary memakai kode error spesifik; mock hanya di boundary
+   eksternal; golden punya invariant dan alasan hash; tidak menduplikasi test.
+
+Gunakan default warning `check_tests.py` selama baseline belum bersih, lalu
+pasang `--fail-on high` setelah temuan high diselesaikan. Gate yang terlalu
+ketat di awal membuat tim menghapus test, bukan memperbaiki mutunya.
 
 ## Fixture dan fake
 
@@ -242,12 +396,10 @@ gagal dengan kode lain membuat skrip berhenti dengan kode keluar 2.
 | `tests/formats/fixtures/` | `document.md`, `reference.docx`, `terms.txt`, CSL, dan bibliografi per format. |
 | `autooffice.google.fake` | Fake Google Services tanpa transport HTTP. |
 
-Aturan yang ditegakkan checker dan review:
-
-- tidak ada network atau panggilan Google live di unit test;
-- setiap test punya assertion perilaku, bukan `assert True`;
-- penulisan berkas hanya di `tmp_path` atau fixture turunannya;
-- golden membandingkan invariant, bukan seluruh byte XML tanpa alasan.
+Aturan yang ditegakkan checker dan review: tidak ada network atau panggilan
+Google live di unit test; setiap test punya assertion perilaku, bukan
+`assert True`; penulisan berkas hanya di `tmp_path` atau fixture turunannya;
+golden membandingkan invariant, bukan seluruh byte ZIP/XML tanpa alasan.
 
 Test renderer PlantUML PPTX di `tests/deck/media/test_plantuml.py` memakai
 executable `plantuml` palsu untuk menguji `-pipe`, validasi PNG, dan cache.
@@ -257,14 +409,12 @@ Test integrasi memakai engine nyata bila PlantUML tersedia lewat
 ## Marker
 
 `pytest.ini` mendaftarkan `unit`, `integration`, `packaging`, dan `slow` dengan
-`--strict-markers`. `addopts` default melewati marker `slow`. Tidak ada marker
-Word, Windows, atau COM.
+`--strict-markers`. `addopts` default melewati marker `slow`.
 
 ## Batas offline
 
 - Tidak ada Word, PowerPoint, COM, `pywin32`, atau konversi PDF.
 - Field DOCX tidak dihitung otomatis; pengguna memperbaruinya di Word dengan
   Ctrl+A lalu F9.
-- PlantUML membutuhkan Java 21 dan executable PlantUML 1.2026.10 atau lebih
-  baru. Tanpa itu, tes integrasi terkait di-skip dengan alasan, bukan dianggap
-  lulus.
+- PlantUML membutuhkan Java 21 dan PlantUML 1.2026.10 atau lebih baru. Tanpa
+  itu, tes integrasi terkait di-skip dengan alasan, bukan dianggap lulus.

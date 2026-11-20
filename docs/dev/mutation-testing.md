@@ -106,7 +106,7 @@ klasifikasikan sebelum mengubah test:
 Survivor adalah pertanyaan: assertion apa yang hilang, atau apakah mutannya
 ekuivalen? Jangan mengubah production code atau test hanya untuk menaikkan
 skor; catat survivor dan serahkan keputusan ke owner modul. Lihat juga
-[test-quality.md](test-quality.md).
+[testing.md](testing.md).
 
 ## Kenapa bukan gate default
 

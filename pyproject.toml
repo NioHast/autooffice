@@ -74,7 +74,7 @@ select = [
   "SIM", # simplify: kontrol alur yang bisa disederhanakan.
   "RUF", # aturan khusus Ruff: konsistensi dan potensi bug.
   "BLE", # blind except: except terlalu luas tanpa alasan.
-  # flake8-pytest-style: assertion dan raises yang spesifik, sesuai docs/dev/test-quality.md.
+  # flake8-pytest-style: assertion dan raises yang spesifik, sesuai docs/dev/testing.md.
   "PT010", # raises tanpa exception type.
   "PT011", # raises terlalu luas tanpa match.
   "PT012", # blok raises berisi lebih dari satu statement.

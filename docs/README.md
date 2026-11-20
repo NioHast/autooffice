@@ -30,15 +30,14 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | [dev/README.md](dev/README.md) | Indeks lengkap dokumentasi developer. |
 | [dev/architecture.md](dev/architecture.md) | Lapisan konten, pipeline DOCX dan deck, serta invariant. |
 | [dev/docx-engine.md](dev/docx-engine.md) | Alur build DOCX, filter, peran section, reference, numbering, dan manifest. |
-| [dev/testing.md](dev/testing.md) | Suite tes, harness konformasi, korpus parity, dan perintah verifikasi. |
+| [dev/testing.md](dev/testing.md) | Suite tes, prinsip test, harness konformasi, korpus parity, dan perintah verifikasi. |
 | [dev/quality-gates.md](dev/quality-gates.md) | Gate lokal dan checker deterministik. |
 | [dev/repo-map.md](dev/repo-map.md) | Peta direktori dan tanggung jawab berkas. |
 | [dev/contributing.md](dev/contributing.md) | Alur kontribusi dan aturan perubahan. |
 | [dev/packaging.md](dev/packaging.md) | Entry point, package data, dan pemakaian repo-local. |
 | [dev/release.md](dev/release.md) | Prosedur rilis: gate, versi, tag, dan arsip. |
 | [dev/security.md](dev/security.md) | Batas keamanan resource input tidak tepercaya. |
-| [dev/code-style.md](dev/code-style.md) | Konfigurasi Ruff, mypy, dan tabel rule. |
-| [dev/python-315-style.md](dev/python-315-style.md) | Anotasi lazy dan fitur Python 3.13 sampai 3.15. |
+| [dev/coding.md](dev/coding.md) | Aturan menulis kode: tipe, docstring, error, kompleksitas, dan Python 3.15. |
 | [dev/agent-rules.md](dev/agent-rules.md) | Checklist aturan agent dan mekanisme penegakannya. |
 
 ## Format panduan
