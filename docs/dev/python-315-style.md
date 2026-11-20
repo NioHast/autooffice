@@ -247,7 +247,7 @@ selalu berasal dari perintah checker, bukan dari tabel ini.
    `src/autooffice/google` dan 9 di `tests/google`) menyusul. Keadaan akhir:
    0 temuan `future-annotations`. Tidak ada alasan modul yang terdokumentasi
    untuk mempertahankannya.
-2. **Satu `TypedDict` fungsional.** `src/autooffice/design/tokens.py:177`
+2. **Satu `TypedDict` fungsional.** `src/autooffice/design/tokens.py:195`
    mendefinisikan:
 
    ```python

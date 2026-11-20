@@ -25,17 +25,25 @@ def test_repository_documentation_has_no_dead_references() -> None:
 
 
 def test_valid_paths_pass(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _write(tmp_path, "README.md", "# Akar\n")
-    _write(tmp_path, "pyproject.toml", "[project]\n")
-    _write(tmp_path, "docs/README.md", "# Indeks\n")
-    _write(tmp_path, "src/autooffice/module.py", "")
+    for name, text in (
+        ("README.md", "# Akar\n"),
+        ("pyproject.toml", "[project]\n"),
+        ("pytest.ini", "[pytest]\n"),
+        ("LICENSE", "MIT\n"),
+        ("AUTO_OFFICE_PLAN.md", "# Rencana\n"),
+        ("AUTO_OFFICE_EXECUTION_LOG.md", "# Log\n"),
+        ("docs/README.md", "# Indeks\n"),
+        ("src/autooffice/module.py", ""),
+    ):
+        _write(tmp_path, name, text)
     _write(
         tmp_path,
         "docs/guide.md",
         "# Panduan\n"
         "\n"
         "Lihat `docs/README.md`, `src/autooffice/module.py`, `README.md`, "
-        "dan `pyproject.toml`.\n",
+        "`pyproject.toml`, `pytest.ini`, `LICENSE`, `AUTO_OFFICE_PLAN.md`, "
+        "dan `AUTO_OFFICE_EXECUTION_LOG.md`.\n",
     )
 
     code = check_doc_refs.main([str(tmp_path)])
@@ -67,6 +75,25 @@ def test_missing_path_fails_with_file_and_line(
     assert code == 1
     assert "docs/guide.md:3:" in output
     assert "docs/hilang.md" in output
+
+
+def test_anchor_suffix_is_removed_before_prefix_check(tmp_path: Path) -> None:
+    _write(tmp_path, "docs/guide.md", "Lihat `README.md#bagian`.\n")
+
+    code = check_doc_refs.main([str(tmp_path)])
+
+    assert code == 1
+
+
+def test_pytest_node_suffix_is_removed_before_resolution(tmp_path: Path) -> None:
+    _write(tmp_path, "tests/sample/test_module.py", "")
+    _write(
+        tmp_path,
+        "docs/guide.md",
+        "Lihat `tests/sample/test_module.py::test_sesuatu`.\n",
+    )
+
+    assert check_doc_refs.main([str(tmp_path)]) == 0
 
 
 def test_path_inside_fence_is_ignored(tmp_path: Path) -> None:
@@ -118,7 +145,7 @@ def test_error_code_inside_fence_is_ignored(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "docs/guide.md",
-        "# Panduan\n\n```text\nFIKTIF-KODE-BARU\n```\n",
+        "# Panduan\n\n```text\n`FIKTIF-KODE-BARU`\n```\n",
     )
 
     assert check_doc_refs.main([str(tmp_path)]) == 0

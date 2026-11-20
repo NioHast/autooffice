@@ -367,6 +367,26 @@ def test_removed_term_in_agents_markdown_is_detected(tmp_path: Path) -> None:
     assert check_removed_features.main([str(tmp_path)]) == 1
 
 
+def test_removed_term_in_readme_is_detected(tmp_path: Path) -> None:
+    _write(tmp_path, "README.md", "Gunakan `--keep-intermediate` untuk workspace.\n")
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["removed-term"]
+    assert findings[0].file == "README.md"
+    assert check_removed_features.main([str(tmp_path)]) == 1
+
+
+def test_removed_term_in_decision_index_is_detected(tmp_path: Path) -> None:
+    _write(tmp_path, "docs/decisions/README.md", "Engine `docx_next` sudah diganti.\n")
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["removed-term"]
+    assert findings[0].file == "docs/decisions/README.md"
+    assert check_removed_features.main([str(tmp_path)]) == 1
+
+
 def test_removed_term_in_historical_documentation_passes(tmp_path: Path) -> None:
     _write(tmp_path, "docs/decisions/0001-lama.md", "Flag `--terms` sudah dihapus.\n")
     _write(tmp_path, "docs/dev/archive/notes.md", "Package `docx_next` sudah dihapus.\n")
@@ -382,6 +402,56 @@ def test_negative_statement_in_markdown_passes(tmp_path: Path) -> None:
     )
 
     assert _violations(tmp_path) == ()
+
+
+def test_postfix_negation_in_markdown_passes(tmp_path: Path) -> None:
+    _write(tmp_path, "docs/user/note.md", "Flag `--terms` tidak lagi didukung.\n")
+
+    assert _violations(tmp_path) == ()
+
+
+def test_negation_does_not_leak_from_previous_line(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "docs/user/note.md",
+        "Build ini tanpa manifest.\nGunakan `--terms` untuk glosarium.\n",
+    )
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["removed-term"]
+    assert findings[0].line == 2
+    assert check_removed_features.main([str(tmp_path)]) == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Gunakan `--terms` untuk memilih glosarium.\n",
+        "Gunakan `--keep-intermediate` untuk menyimpan workspace.\n",
+        "Konfigurasi `format.yaml` masih dibaca.\n",
+        "Konfigurasi `structure.yaml` masih dibaca.\n",
+        "Engine `docx_next` masih dipakai.\n",
+        "Alat `adeu` masih dipakai.\n",
+        "Manifest `.laporan/manifest.json` masih ditulis.\n",
+    ],
+    ids=[
+        "terms",
+        "keep-intermediate",
+        "format-yaml",
+        "structure-yaml",
+        "docx-next",
+        "adeu",
+        "manifest",
+    ],
+)
+def test_each_removed_term_in_markdown_is_detected(tmp_path: Path, text: str) -> None:
+    _write(tmp_path, "docs/note.md", text)
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["removed-term"]
+    assert check_removed_features.main([str(tmp_path)]) == 1
 
 
 def test_gate_wires_removed_features_before_tests() -> None:

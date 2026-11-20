@@ -5,13 +5,15 @@ Checker memakai AST untuk mendeteksi import nyata pada ``src/``, ``tests/``, dan
 ``tools/``, memeriksa keberadaan path terlarang, menelusuri worktree untuk berkas
 sumber Mermaid (``.mmd``), memeriksa isi direktori aset font terhadap allowlist,
 lalu membaca ``pyproject.toml`` untuk dependency, extra, dan kontrak
-import-linter. Dokumen aktif ``AGENTS.md`` dan ``docs/**/*.md`` juga dipindai
-untuk istilah lama yang sudah dihapus: flag ``--terms`` dan
-``--keep-intermediate``, berkas ``format.yaml`` dan ``structure.yaml``, package
-``docx_next`` dan ``adeu``, serta manifest ``.laporan/manifest.json``. ADR di
-``docs/decisions/`` dan arsip ``docs/dev/archive/`` dikecualikan karena keduanya
-adalah catatan historis yang tidak boleh ditulis ulang; baris yang menegaskan
-ketiadaan istilah lama (mis. "tidak ada") tidak dilaporkan. Literal string,
+import-linter. Dokumen aktif ``AGENTS.md``, ``README.md`` akar, dan
+``docs/**/*.md`` juga dipindai untuk istilah lama yang sudah dihapus: flag
+``--terms`` dan ``--keep-intermediate``, berkas ``format.yaml`` dan
+``structure.yaml``, package ``docx_next`` dan ``adeu``, serta manifest
+``.laporan/manifest.json``. Isi ADR di ``docs/decisions/`` dan arsip
+``docs/dev/archive/`` dikecualikan karena keduanya adalah catatan historis yang
+tidak boleh ditulis ulang; indeks aktif ``docs/decisions/README.md`` tetap
+dipindai. Kalimat yang menegaskan ketiadaan istilah lama, termasuk negasi
+postfix seperti ``tidak lagi didukung``, tidak dilaporkan. Literal string,
 assertion negatif, dan penyebutan ``.mmd`` sebagai teks tidak dipindai.
 Pemeriksaan bersifat read-only, deterministik, dan tanpa jaringan.
 
@@ -65,21 +67,39 @@ FORBIDDEN_CONTRACT_MODULE = "autooffice.pdf"
 CONTRACT_MENTION = re.compile(r"(?<![A-Za-z0-9_])autooffice\.pdf(?![A-Za-z0-9_])")
 DEPENDENCY_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
-MARKDOWN_ROOT_DOCUMENT = Path("AGENTS.md")
+MARKDOWN_ROOT_DOCUMENTS: tuple[Path, ...] = (Path("AGENTS.md"), Path("README.md"))
 MARKDOWN_DOCS_DIRECTORY = Path("docs")
 MARKDOWN_HISTORICAL_DIRECTORIES: tuple[Path, ...] = (
     Path("docs/dev/archive"),
     Path("docs/decisions"),
 )
-NEGATION_MARKERS: tuple[str, ...] = (
+MARKDOWN_HISTORICAL_INDEX = Path("docs/decisions/README.md")
+NEGATION_PREFIX_MARKERS: tuple[str, ...] = (
     "tidak ada",
     "tidak lagi",
     "tidak memakai",
     "tidak memuat",
     "tidak mempertahankan",
+    "tidak mendukung",
+    "belum ada",
     "tanpa",
     "bukan",
 )
+NEGATION_SUFFIX_MARKERS: tuple[str, ...] = (
+    "tidak ada",
+    "tidak lagi",
+    "tidak didukung",
+    "tidak dipakai",
+    "tidak digunakan",
+    "tidak berlaku",
+    "tidak dipertahankan",
+    "sudah dihapus",
+    "dihapus",
+    "dihilangkan",
+    "hilang",
+    "bukan lagi",
+)
+SENTENCE_BOUNDARIES: tuple[str, ...] = (".", "!", "?", ";")
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,29 +223,49 @@ def _python_files(root: Path) -> list[Path]:
 
 
 def _markdown_files(root: Path) -> list[Path]:
-    """Kumpulkan dokumen Markdown aktif di luar arsip dan ADR historis."""
+    """Kumpulkan dokumen Markdown aktif di luar arsip dan isi ADR historis.
+
+    ``docs/decisions/README.md`` adalah indeks aktif sehingga tetap dipindai;
+    berkas ADR lain dikecualikan karena keputusan yang sudah diterima adalah
+    catatan historis yang tidak boleh ditulis ulang.
+    """
     historical = tuple(
         (root / directory).resolve() for directory in MARKDOWN_HISTORICAL_DIRECTORIES
     )
+    index = (root / MARKDOWN_HISTORICAL_INDEX).resolve()
     candidates: list[Path] = []
-    document = root / MARKDOWN_ROOT_DOCUMENT
-    if document.is_file():
-        candidates.append(document)
+    for document in MARKDOWN_ROOT_DOCUMENTS:
+        path = root / document
+        if path.is_file():
+            candidates.append(path)
     directory = root / MARKDOWN_DOCS_DIRECTORY
     if directory.is_dir():
         candidates.extend(sorted(directory.rglob("*.md")))
     selected: dict[Path, None] = {}
     for path in candidates:
-        if not path.is_file() or any(path.is_relative_to(item) for item in historical):
+        if not path.is_file():
+            continue
+        if path.resolve() != index and any(path.is_relative_to(item) for item in historical):
             continue
         selected[path] = None
     return sorted(selected, key=lambda item: item.relative_to(root).as_posix())
 
 
-def _negated(prefix: str) -> bool:
-    """True bila istilah didahului penegasan bahwa fitur itu tidak ada."""
-    folded = prefix.casefold()
-    return any(marker in folded for marker in NEGATION_MARKERS)
+def _negated(line: str, start: int, end: int) -> bool:
+    """True bila istilah berada dalam kalimat yang menegaskan ketiadaannya.
+
+    Konteks dibatasi pada kalimat di baris yang sama. Baris sebelumnya tidak
+    dipakai karena negasi di sana dapat bocor ke istilah positif di baris
+    berikutnya. Penegasan postfix seperti ``tidak lagi didukung`` juga diterima.
+    """
+    left = max(line.rfind(mark, 0, start) for mark in SENTENCE_BOUNDARIES)
+    right_marks = [line.find(mark, end) for mark in SENTENCE_BOUNDARIES]
+    right = min((position for position in right_marks if position >= 0), default=len(line))
+    prefix = line[left + 1 : start].casefold()
+    suffix = line[end:right].casefold()
+    return any(marker in prefix for marker in NEGATION_PREFIX_MARKERS) or any(
+        marker in suffix for marker in NEGATION_SUFFIX_MARKERS
+    )
 
 
 def _scan_markdown_file(path: Path, display: str) -> list[Violation]:
@@ -242,11 +282,10 @@ def _scan_markdown_file(path: Path, display: str) -> list[Violation]:
             )
         ]
     findings: list[Violation] = []
-    previous = ""
     for number, line in enumerate(source.splitlines(), 1):
         for rule in MARKDOWN_RULES:
             for match in rule.pattern.finditer(line):
-                if _negated(f"{previous} {line[: match.start()]}"):
+                if _negated(line, match.start(), match.end()):
                     continue
                 findings.append(
                     Violation(
@@ -256,7 +295,6 @@ def _scan_markdown_file(path: Path, display: str) -> list[Violation]:
                         f"{rule.labels()} sudah dihapus dan tidak boleh dirujuk dokumen aktif",
                     )
                 )
-        previous = line
     return findings
 
 
@@ -556,7 +594,7 @@ def format_targets() -> str:
     lines.append(f"{'contract':10} {FORBIDDEN_CONTRACT_MODULE}")
     lines.extend(f"{'term':10} {rule.term}" for rule in MARKDOWN_RULES)
     historical = ", ".join(path.as_posix() for path in MARKDOWN_HISTORICAL_DIRECTORIES)
-    lines.append(f"{'history':10} {historical}")
+    lines.append(f"{'history':10} {historical} (kecuali {MARKDOWN_HISTORICAL_INDEX.as_posix()})")
     return "\n".join(lines)
 
 

@@ -6,11 +6,13 @@ Checker memindai ``AGENTS.md``, ``README.md`` akar, dan ``docs/**/*.md`` di luar
 
 1. Path repo yang ditulis di dalam inline code. Sebuah span hanya dianggap path
    repo bila diawali ``src/``, ``docs/``, ``tests/``, ``tools/``, ``examples/``,
-   ``archive/``, atau persis ``AGENTS.md``, ``pyproject.toml``, ``uv.lock``, dan
-   ``README.md``. Path diresolusi relatif terhadap direktori dokumen dan akar
-   repo; referensi hidup bila salah satu lokasi ada. Path contoh seperti
-   ``gambar/logo.png`` atau ``out/Tugas.docx`` tidak memakai awalan repo
-   sehingga tidak diperiksa.
+   ``archive/``, atau persis ``AGENTS.md``, ``README.md``, ``pyproject.toml``,
+   ``uv.lock``, ``pytest.ini``, ``LICENSE``, ``AUTO_OFFICE_PLAN.md``, dan
+   ``AUTO_OFFICE_EXECUTION_LOG.md``. Path diresolusi relatif terhadap direktori
+   dokumen dan akar repo; referensi hidup bila salah satu lokasi ada. Akhiran
+   ``:baris``, anchor ``#...``, dan pemilih pytest ``::test...`` dilepas sebelum
+   awalan diperiksa. Path contoh seperti ``gambar/logo.png`` atau
+   ``out/Tugas.docx`` tidak memakai awalan repo sehingga tidak diperiksa.
 2. Kode error berbentuk ``^[A-Z][A-Z0-9]*-[A-Z0-9-]+$``. Kode nyata dikumpulkan
    dari literal string di ``src/**/*.py`` dengan pola yang sama. Setiap kode di
    dokumen wajib ada di kode; kode yang hanya ada di kode tidak wajib
@@ -42,7 +44,18 @@ PATH_PREFIXES: tuple[str, ...] = (
     "examples/",
     "archive/",
 )
-EXACT_PATHS: frozenset[str] = frozenset({"AGENTS.md", "pyproject.toml", "uv.lock", "README.md"})
+EXACT_PATHS: frozenset[str] = frozenset(
+    {
+        "AGENTS.md",
+        "README.md",
+        "pyproject.toml",
+        "uv.lock",
+        "pytest.ini",
+        "LICENSE",
+        "AUTO_OFFICE_PLAN.md",
+        "AUTO_OFFICE_EXECUTION_LOG.md",
+    }
+)
 FENCE_PATTERN = re.compile(r"^[ \t]*(?P<pagar>`{3,}|~{3,})(?P<info>.*)$")
 INLINE_CODE_PATTERN = re.compile(r"(?P<ticks>`+)(?P<code>[^\n]+?)(?P=ticks)")
 ERROR_CODE_PATTERN = re.compile(r"^[A-Z][A-Z0-9]*-[A-Z0-9-]+$")
@@ -119,15 +132,17 @@ def _path_candidate(span: str) -> str | None:
     candidate = span.strip()
     if not candidate or any(character.isspace() for character in candidate):
         return None
+    candidate = candidate.split("::", 1)[0].split("#", 1)[0]
+    candidate = LINE_SUFFIX_PATTERN.sub("", candidate)
+    if not candidate:
+        return None
     if candidate not in EXACT_PATHS and not candidate.startswith(PATH_PREFIXES):
         return None
     if any(token in candidate for token in GLOB_TOKENS) or "..." in candidate:
         return None
-    candidate = candidate.split("::", 1)[0].split("#", 1)[0]
-    candidate = LINE_SUFFIX_PATTERN.sub("", candidate)
     if "out" in Path(candidate).parts:
         return None
-    return candidate or None
+    return candidate
 
 
 def _path_exists(root: Path, document: Path, candidate: str) -> bool:

@@ -69,9 +69,10 @@ diwajibkan atau ditulis di luar konteksnya.
 
 ## Bukti
 
-- `tests/docx/test_filter_captions.py` mengunci tabel kebenaran 11 kasus,
-  integrasi filter caption, dokumen tanpa Heading 1, idempotensi, label
-  bersufiks, dan tiga sumber label (default, spec, historis).
+- `tests/docx/test_filter_captions.py` mengunci integrasi filter caption,
+  dokumen tanpa Heading 1, idempotensi, label bersufiks, dan tiga sumber label
+  (default, spec, historis). Tabel kebenaran 11 kasus adalah artefak gate lama
+  yang sudah tidak ada (historis).
 - `tests/docx/test_validate_stage.py` mengunci gambar di sel tabel yang tidak
   diwajibkan alt text.
 - Build tiga contoh dua kali menghasilkan sha256 dan halaman yang sama.

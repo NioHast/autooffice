@@ -64,13 +64,18 @@ bagian model dokumen yang didukung.
 4. **Pertahankan tiga style catatan kaki.** `FootnoteText`,
    `FootnoteBlockText`, dan `FootnoteReference` tetap ada karena catatan kaki
    adalah fitur akademik standar dan biayanya hanya tiga style.
-5. **Perkuat gate parity.** `tests/formats/test_conformance.py` sekarang menolak
-   dua arah pelanggaran: style yang **diimpor** Pandoc tetapi tidak ada di
-   reference, dan style yang **dipakai** output (`w:pStyle`, `w:rStyle`,
-   `w:tblStyle` pada `document.xml` dan `footnotes.xml`) tetapi tidak
-   dideklarasikan reference. Gate juga memastikan reference, spec, dan output
-   tidak memuat style `*Tok`, style pensiunan tidak muncul lagi, dan tiga
-   style footnote tetap tersedia.
+5. **Perkuat gate parity.** Gate parity saat itu menolak dua arah pelanggaran:
+   style yang **diimpor** Pandoc tetapi tidak ada di reference, dan style yang
+   **dipakai** output (`w:pStyle`, `w:rStyle`, `w:tblStyle` pada
+   `document.xml` dan `footnotes.xml`) tetapi tidak dideklarasikan reference.
+   Gate juga memastikan reference, spec, dan output tidak memuat style `*Tok`,
+   style pensiunan tidak muncul lagi, dan tiga style footnote tetap tersedia.
+   Catatan bukti historis: gate parity dua arah, pemeriksaan style pensiunan,
+   dan pemeriksaan tiga style footnote sudah tidak ada. Test hidup yang
+   tersisa adalah
+   `tests/formats/test_conformance.py::test_used_styles_defined_in_reference`,
+   yang hanya memeriksa satu arah: style yang dipakai output harus ada di
+   reference.
 
 ## Alternatif yang ditolak
 
