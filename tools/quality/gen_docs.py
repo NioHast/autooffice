@@ -20,7 +20,7 @@ import importlib.util
 import json
 import re
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -167,8 +167,24 @@ def _titles_default() -> str:
     return ", ".join(values) or "-"
 
 
-def _config_default(key: str) -> str:
-    """Default satu kunci konfigurasi dari dataclass skema."""
+def _effective_defaults() -> dict[str, str]:
+    """Default efektif dari konstanta engine, bukan salinan di generator."""
+    from autooffice.docx.config.resolve import DEFAULT_FORMAT
+    from autooffice.docx.engine.assets import DEFAULT_BIBLIOGRAPHY, DEFAULT_CSL
+    from autooffice.docx.engine.pipeline import DEFAULT_GLOSSARY
+
+    return {
+        "bibliography": DEFAULT_BIBLIOGRAPHY,
+        "csl": DEFAULT_CSL,
+        "format": DEFAULT_FORMAT,
+        "glossary": DEFAULT_GLOSSARY,
+    }
+
+
+def _config_default(key: str, effective: Mapping[str, str]) -> str:
+    """Default satu kunci: konstanta engine atau dataclass skema."""
+    if key in effective:
+        return f"`{effective[key]}`"
     if key == "captions":
         return _caption_default()
     if key == "titles":
@@ -181,11 +197,13 @@ def _config_default(key: str) -> str:
 
 
 def config_keys_table() -> str:
-    """Bangun tabel kunci konfigurasi dari skema front matter."""
+    """Bangun tabel kunci konfigurasi dari skema dan konstanta default engine."""
+    effective = _effective_defaults()
     rows: list[tuple[str, ...]] = []
     for key in sorted(schema.CONFIG_KEYS):
-        rows.append((f"`{key}`", _config_values(key), _config_default(key)))
-    rows.append((_code_list(sorted(schema.METADATA_KEYS)), "teks", "-"))
+        rows.append((f"`{key}`", _config_values(key), _config_default(key, effective)))
+    for key in sorted(schema.METADATA_KEYS):
+        rows.append((f"`{key}`", _config_values(key), _config_default(key, effective)))
     return _table(("Kunci", "Subkunci atau nilai", "Default"), rows)
 
 
@@ -295,8 +313,9 @@ def _write_text(path: Path, text: str) -> None:
 
 
 def write_documents(root: Path = REPO_ROOT) -> tuple[str, ...]:
-    """Tulis ulang blok yang berubah dan kembalikan daftar berkasnya."""
+    """Validasi semua blok, lalu tulis yang berubah dan kembalikan daftar berkasnya."""
     root = root.resolve()
+    pending: list[tuple[Path, str]] = []
     changed: list[str] = []
     for block in BLOCKS:
         path = root / block.document
@@ -306,8 +325,10 @@ def write_documents(root: Path = REPO_ROOT) -> tuple[str, ...]:
         updated = apply_block(text, block)
         if updated == text:
             continue
-        _write_text(path, updated)
+        pending.append((path, updated))
         changed.append(f"{block.document} ({block.name})")
+    for path, updated in pending:
+        _write_text(path, updated)
     return tuple(changed)
 
 

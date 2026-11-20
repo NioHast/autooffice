@@ -68,12 +68,36 @@ bibliography: references.bib
 | Kunci | Subkunci atau nilai | Default |
 | --- | --- | --- |
 | `captions` | `enabled`, `figure.label`, `separator`, `table.label` | `enabled: true`, `separator: " "` |
-| `glossary` | teks | - |
+| `glossary` | teks | `terms.txt` |
 | `heading_numbering` | `bab_roman`, `arabic_dotted` | `bab_roman` |
 | `titles` | `appendices`, `bibliography`, `equations`, `figures`, `tables`, `toc` | - |
 | `toc` | boolean | `true` |
-| `abstract_en`, `abstract_id`, `author`, `bibliography`, `course`, `csl`, `date`, `faculty`, `format`, `institution`, `keywords`, `keywords_en`, `lang`, `lecturer`, `lecturer_label`, `nim`, `preface`, `report_name`, `structure`, `subtitle`, `title`, `year` | teks | - |
+| `abstract_en` | teks | - |
+| `abstract_id` | teks | - |
+| `author` | teks | - |
+| `bibliography` | teks | `references.bib` |
+| `course` | teks | - |
+| `csl` | teks | `citation.csl` |
+| `date` | teks | - |
+| `faculty` | teks | - |
+| `format` | teks | `undip-msi` |
+| `institution` | teks | - |
+| `keywords` | teks | - |
+| `keywords_en` | teks | - |
+| `lang` | teks | - |
+| `lecturer` | teks | - |
+| `lecturer_label` | teks | - |
+| `nim` | teks | - |
+| `preface` | teks | - |
+| `report_name` | teks | - |
+| `structure` | teks | - |
+| `subtitle` | teks | - |
+| `title` | teks | - |
+| `year` | teks | - |
 <!-- /generated -->
+
+Tanda `-` berarti kunci tidak memiliki nilai default dan hanya dipakai bila
+diisi eksplisit.
 
 `captions` wajib memuat `table.label` dan `figure.label` selama caption aktif;
 `titles` wajib untuk daftar yang aktif dan untuk daftar pustaka. Kunci perilaku

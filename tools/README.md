@@ -57,7 +57,9 @@ untuk gate dan checker.
   read-only terhadap repo dan artefak.
 - Jangan menduplikasi aturan dari `references.md` atau kontrak di dalam skrip.
 - Jangan menulis output generated ke repo; gunakan path eksplisit pengguna
-  atau direktori sementara.
+  atau direktori sementara. Pengecualian yang disengaja: `tools/quality/gen_docs.py`
+  menulis blok bertanda `<!-- generated: ... -->` pada tiga dokumen dokumentasi;
+  tidak ada berkas lain yang ditulis.
 - Jangan membuat alat yang diam-diam menjadi jalur build kedua.
 
 ## Tautan

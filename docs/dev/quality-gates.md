@@ -96,7 +96,9 @@ Literal string, assertion negatif, dan dokumentasi historis tidak dipindai.
 
 Langkah `python-style` bersifat blocking. Seluruh future import sudah
 dibersihkan, sehingga setiap temuan checker harus diperbaiki dan tidak lagi
-dibiarkan sebagai peringatan.
+dibiarkan sebagai peringatan. Checker juga menolak alias typing warisan yang
+terdaftar di `LEGACY_TYPING`, seperti `typing.List`, `typing.Optional`, dan
+`typing.Dict`; penggantinya `list`, `X | None`, dan `dict`.
 
 Langkah `identifiers` memeriksa nama definisi dan referensi wajib bahasa
 Inggris. Langkah `source-style` menolak komentar dan docstring yang memakai

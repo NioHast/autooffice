@@ -95,8 +95,9 @@ autooffice --help
 | `doctor` | `--json` | Cetak hasil sebagai JSON deterministik. |
 <!-- /generated -->
 
-`--out` harus menunjuk direktori, bukan berkas. `--theme` untuk `.md`, `--keep`
-untuk `.yaml`, dan `--sync` tanpa target `slides` ditolak dengan kode keluar 2.
+`--out` harus menunjuk direktori, bukan berkas. `--theme` menimpa
+`theme.name`. `--theme` untuk `.md`, `--keep` untuk `.yaml`, dan `--sync`
+tanpa target `slides` ditolak dengan kode keluar 2.
 
 ## Dry-run
 
