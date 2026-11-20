@@ -64,22 +64,54 @@ bibliography: references.bib
 
 ### Kunci wajib dan opsional
 
-| Kunci | Wajib | Default | Keterangan |
-| --- | --- | --- | --- |
-| `report_name` | ya untuk build | - | Nama berkas output tanpa ekstensi. Tidak ada flag CLI pengganti. |
-| `format` | tidak | `undip-msi` | ID format yang menyediakan `reference.docx`, aset, dan CSL. |
-| `captions` | tidak | aktif | Label caption wajib diisi selama caption aktif. |
-| `titles` | tidak | - | Wajib untuk daftar yang aktif dan untuk daftar pustaka. |
-| `toc` | tidak | `true` | `true` mewajibkan marker `<!-- daftar-isi -->`. |
-| `heading_numbering` | tidak | `bab_roman` | `bab_roman` atau `arabic_dotted`. |
-| `glossary` | tidak | `terms.txt` | Path glosarium relatif terhadap `document.md`. |
-| `bibliography` | tidak | `references.bib` bila ada | Path berkas `.bib`; memicu `--citeproc`. |
-| `csl` | tidak | `citation.csl` format | Path berkas CSL pengganti. |
-| `title`, `author`, `nim`, `lang`, `subtitle`, `lecturer`, `course`, `institution`, `faculty`, `year`, `date`, `preface`, `abstract_id`, `abstract_en`, `keywords`, `keywords_en` | tidak | - | Metadata opsional; tidak dirender sebagai sampul. |
+<!-- generated: config-keys -->
+| Kunci | Subkunci atau nilai | Default |
+| --- | --- | --- |
+| `captions` | `enabled`, `figure.label`, `separator`, `table.label` | `enabled: true`, `separator: " "` |
+| `glossary` | teks | `terms.txt` |
+| `heading_numbering` | `bab_roman`, `arabic_dotted` | `bab_roman` |
+| `titles` | `appendices`, `bibliography`, `equations`, `figures`, `tables`, `toc` | - |
+| `toc` | boolean | `true` |
+| `abstract_en` | teks | - |
+| `abstract_id` | teks | - |
+| `author` | teks | - |
+| `bibliography` | teks | `references.bib` |
+| `course` | teks | - |
+| `csl` | teks | `citation.csl` |
+| `date` | teks | - |
+| `faculty` | teks | - |
+| `format` | teks | `undip-msi` |
+| `institution` | teks | - |
+| `keywords` | teks | - |
+| `keywords_en` | teks | - |
+| `lang` | teks | - |
+| `lecturer` | teks | - |
+| `lecturer_label` | teks | - |
+| `nim` | teks | - |
+| `preface` | teks | - |
+| `report_name` | teks | - |
+| `structure` | teks | - |
+| `subtitle` | teks | - |
+| `title` | teks | - |
+| `year` | teks | - |
+<!-- /generated -->
 
-`report_name` wajib dan tidak memiliki nilai default. Nilai kosong atau hanya
-whitespace ditolak dengan `CLI-REPORT-NAME`. DOCX memakai stem ini sebagai nama
-berkas; PDF manual memakai nama yang dipilih pengguna saat ekspor.
+Tanda `-` berarti kunci tidak memiliki nilai default dan hanya dipakai bila
+diisi eksplisit.
+
+`captions` wajib memuat `table.label` dan `figure.label` selama caption aktif;
+`titles` wajib untuk daftar yang aktif dan untuk daftar pustaka. Kunci perilaku
+lain bersifat opsional. `format` memilih ID format (bawaan `undip-msi`) yang
+menyediakan `reference.docx`, aset, dan CSL. `bibliography` menunjuk berkas
+`.bib` dan memicu `--citeproc`; bila tidak diisi, pipeline memakai
+`references.bib` bila berkas itu ada. `csl` menimpa `citation.csl` dari format.
+`glossary` menerima path relatif terhadap `document.md`; bila tidak diisi,
+pipeline memakai `terms.txt` di samping dokumen bila berkas itu ada.
+
+`report_name` wajib dan tidak memiliki nilai default; tidak ada flag CLI
+pengganti. Nilai kosong atau hanya whitespace ditolak dengan `CLI-REPORT-NAME`.
+DOCX memakai stem ini sebagai nama berkas; PDF manual memakai nama yang dipilih
+pengguna saat ekspor.
 
 Metadata seperti `title`, `author`, `nim`, `course`, dan `institution` tidak
 mengisi sampul. Seluruh teks sampul ditulis di Markdown. Samakan isinya dengan

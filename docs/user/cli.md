@@ -80,16 +80,24 @@ autooffice --help
 
 ## Flag
 
-| Flag | Berlaku | Arti |
+<!-- generated: cli-flags -->
+| Perintah | Flag | Arti |
 | --- | --- | --- |
-| `--out DIR` | `build` | Direktori output final; harus direktori, bukan berkas. |
-| `--theme NAME` | `.yaml` | `indigo` atau `hitam`; menimpa `theme.name`. |
-| `--dry-run` | `build` | Validasi dan cetak rencana tanpa menulis file final, state, atau remote. |
-| `--keep` | `.md` | Mempertahankan intermediate `<report_name>.pandoc.docx` dan workspace `<report_name>.build/`. |
-| `--sync MODE` | `.yaml` + `slides` | `push` (default), `pull`, `diff`, atau `apply`. |
+| `build` | `--target TARGET` | Target dipisah koma: docx (md) atau pptx,slides (yaml). |
+| `build` | `--out OUT` | Direktori output final. |
+| `build` | `--theme THEME` | Theme deck: indigo atau hitam (hanya .yaml). |
+| `build` | `--dry-run` | Validasi dan cetak rencana tanpa menulis output atau memanggil Google. |
+| `build` | `--keep` | Pertahankan intermediate DOCX (hanya .md). |
+| `build` | `--sync SYNC` | Mode Google Slides: push (default), pull, diff, atau apply (hanya target slides). |
+| `check` | `--target TARGET` | Target opsional; bawaannya semua target valid untuk input. |
+| `check` | `--theme THEME` | Theme deck: indigo atau hitam (hanya .yaml). |
+| `doctor` | `--target TARGET` | Target opsional: docx,pptx,slides. |
+| `doctor` | `--json` | Cetak hasil sebagai JSON deterministik. |
+<!-- /generated -->
 
-`--theme` untuk `.md`, `--keep` untuk `.yaml`, dan `--sync` tanpa target
-`slides` ditolak dengan kode keluar 2.
+`--out` harus menunjuk direktori, bukan berkas. `--theme` menimpa
+`theme.name`. `--theme` untuk `.md`, `--keep` untuk `.yaml`, dan `--sync`
+tanpa target `slides` ditolak dengan kode keluar 2.
 
 ## Dry-run
 

@@ -6,11 +6,12 @@ yang memblokir. Semua perintah bersifat lokal: Ruff, mypy, pytest dengan
 coverage, coverage policy berbasis risiko, import contracts, lock check, docs
 checker, test-quality checker, pemeriksa path/package, pemeriksa fitur PDF/COM
 yang dihapus, checker style Python, checker identifier, checker komentar,
-checker kontrak kode (`contracts`), checker simetri schema (`schema-symmetry`),
-checker literal tampilan (`display-literals`), checker kompleksitas
-(`complexity`), checker kontrak filter (`filter-contract`), dan checker kontrak
-kerja (`lane-contracts`). Tidak ada langkah yang memanggil Google API atau
-layanan eksternal.
+checker sinkronisasi tabel dokumentasi (`gen-docs`), checker kontrak kode
+(`contracts`), checker simetri schema (`schema-symmetry`), checker literal
+tampilan (`display-literals`), checker kompleksitas (`complexity`), checker
+kontrak filter (`filter-contract`), dan checker kontrak kerja
+(`lane-contracts`). Tidak ada langkah yang memanggil Google API atau layanan
+eksternal.
 
 Pemakaian:
     python tools/quality/gate.py
@@ -55,6 +56,11 @@ def build_steps() -> tuple[Step, ...]:
         Step("lint", "Ruff lint untuk seluruh repo", ("uv", "run", "ruff", "check", ".")),
         Step("types", "Mypy untuk paket AutoOffice", ("uv", "run", "mypy", "src/autooffice")),
         Step("imports", "Import contracts via lint-imports", ("uv", "run", "lint-imports")),
+        Step(
+            "gen-docs",
+            "Pemeriksa blok tabel dokumentasi hasil generator",
+            ("uv", "run", "python", "tools/quality/gen_docs.py", "--check"),
+        ),
         Step(
             "tests",
             "Pytest dengan coverage line dan branch",

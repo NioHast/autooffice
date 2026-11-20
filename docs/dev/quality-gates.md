@@ -48,28 +48,36 @@ tanpa menjalankannya. Nama langkah yang tidak dikenal ditolak dengan exit 2.
 
 ## Langkah gate
 
+<!-- generated: gate-steps -->
 | Nama | Perintah | Tujuan |
 | --- | --- | --- |
-| `format` | `uv run ruff format --check .` | Pastikan format tidak berubah. |
-| `lint` | `uv run ruff check .` | Lint seluruh repo. |
-| `types` | `uv run mypy src/autooffice` | Type check paket AutoOffice. |
-| `imports` | `uv run lint-imports` | Kontrak import antar domain. |
-| `tests` | `uv run pytest -q --cov=autooffice --cov-branch --cov-fail-under=90` | Test dan ambang global. |
-| `coverage-policy` | `uv run python tools/quality/check_coverage.py` | Kritis 100%, adapter 85%, detail baris/branch hilang. |
-| `lock` | `uv lock --check` | Pastikan `uv.lock` mutakhir tanpa menulis. |
-| `docs` | `uv run python tools/quality/check_docs.py` | Tautan, TOC, judul, fence, indeks, registry. |
-| `test-quality` | `uv run python tools/quality/check_tests.py` | Assertion, sleep, network, dan penulisan path. |
-| `no-legacy` | `uv run python tools/quality/check_no_legacy.py` | Pemeriksa path, package, entry point, dan teknologi legacy; blocking. |
-| `removed-features` | `uv run python tools/quality/check_removed_features.py` | Import, path, dependency, extra, `.mmd`, aset font PJS, dan konfigurasi fitur PDF/COM/Mermaid yang dihapus; blocking. |
-| `python-style` | `uv run python tools/quality/check_python.py` | Future import, alias typing warisan, dan API stdlib deprecated. |
-| `identifiers` | `uv run python tools/quality/check_identifiers.py` | Identifier definisi dan referensi wajib bahasa Inggris. |
-| `source-style` | `uv run python tools/quality/check_source_style.py` | Komentar dan docstring bebas bahasa rencana atau riwayat. |
-| `contracts` | `uv run python tools/quality/check_contracts.py` | Konsistensi kontrak kode: ekspor `CONTRACT`, kasus minimum, cakupan, jumlah kasus dokumen, `ConfigKey`, dan alasan literal. |
-| `schema-symmetry` | `uv run python tools/quality/check_schema_symmetry.py` | Simetri field `DocumentConfig` dan pembacaan kunci konfigurasi engine; `titles` masuk allowlist beralasan. |
-| `display-literals` | `uv run python tools/quality/check_no_display_literals.py` | Teks tampilan hardcode pada `filter/**`, `engine/**`, dan `package/**`; docstring dan argumen regex dilewati. |
-| `complexity` | `uv run python tools/quality/check_complexity.py` | Kompleksitas AST: statements 50/80, effective lines 80, branches 10/12, depth 4, params 5. |
-| `filter-contract` | `uv run python tools/quality/check_filter_contract.py` | Batas modul filter: stdout, impor proses/jaringan, tulis berkas, dan impor paket lama. |
-| `lane-contracts` | `uv run python tools/quality/check_lane_contracts.py` | Struktur kontrak kerja: heading wajib, kasus minimum, path kepemilikan, dan ID register. |
+| `format` | `uv run ruff format --check .` | Ruff format check tanpa menulis berkas |
+| `lint` | `uv run ruff check .` | Ruff lint untuk seluruh repo |
+| `types` | `uv run mypy src/autooffice` | Mypy untuk paket AutoOffice |
+| `imports` | `uv run lint-imports` | Import contracts via lint-imports |
+| `gen-docs` | `uv run python tools/quality/gen_docs.py --check` | Pemeriksa blok tabel dokumentasi hasil generator |
+| `tests` | `uv run pytest -q --cov=autooffice --cov-branch --cov-fail-under=90` | Pytest dengan coverage line dan branch |
+| `coverage-policy` | `uv run python tools/quality/check_coverage.py` | Kebijakan coverage berbasis risiko: global 90, kritis 100, adapter 85 |
+| `lock` | `uv lock --check` | Pastikan uv.lock mutakhir tanpa menulis |
+| `docs` | `uv run python tools/quality/check_docs.py` | Docs checker read-only |
+| `test-quality` | `uv run python tools/quality/check_tests.py` | Test-quality checker statis |
+| `no-legacy` | `uv run python tools/quality/check_no_legacy.py` | Pemeriksa path, package, dan teknologi legacy |
+| `removed-features` | `uv run python tools/quality/check_removed_features.py` | Pemeriksa import, path, dan konfigurasi fitur PDF/COM yang dihapus |
+| `python-style` | `uv run python tools/quality/check_python.py` | Checker gaya Python 3.15 untuk future import dan API deprecated |
+| `identifiers` | `uv run python tools/quality/check_identifiers.py` | Checker identifier Inggris untuk definisi dan referensi |
+| `source-style` | `uv run python tools/quality/check_source_style.py` | Checker komentar dan docstring bebas bahasa rencana atau riwayat |
+| `contracts` | `uv run python tools/quality/check_contracts.py` | Checker konsistensi kontrak kode, kasus minimum, cakupan, dan dokumen |
+| `schema-symmetry` | `uv run python tools/quality/check_schema_symmetry.py` | Checker simetri field DocumentConfig dan pembacaan kunci engine |
+| `display-literals` | `uv run python tools/quality/check_no_display_literals.py` | Checker teks tampilan hardcode pada filter, engine, dan package |
+| `complexity` | `uv run python tools/quality/check_complexity.py` | Checker kompleksitas AST: statements, effective lines, branches, depth, dan params |
+| `filter-contract` | `uv run python tools/quality/check_filter_contract.py` | Checker batas modul filter: stdout, impor proses/jaringan, dan tulis berkas |
+| `lane-contracts` | `uv run python tools/quality/check_lane_contracts.py` | Checker struktur kontrak kerja, kasus minimum, path, dan ID register |
+<!-- /generated -->
+
+Blok tabel `cli-flags`, `config-keys`, dan `gate-steps` dihasilkan oleh
+`tools/quality/gen_docs.py` dari parser CLI, skema konfigurasi, dan daftar
+langkah gate. `uv run python tools/quality/gen_docs.py` menulis ulang blok;
+mode `--check` hanya memeriksa dan gagal bila salah satu blok tidak sinkron.
 
 Langkah `coverage-policy` membaca `.coverage` hasil langkah `tests` tanpa
 menjalankan ulang suite. Checker mencetak baris dan branch yang hilang untuk
@@ -88,7 +96,9 @@ Literal string, assertion negatif, dan dokumentasi historis tidak dipindai.
 
 Langkah `python-style` bersifat blocking. Seluruh future import sudah
 dibersihkan, sehingga setiap temuan checker harus diperbaiki dan tidak lagi
-dibiarkan sebagai peringatan.
+dibiarkan sebagai peringatan. Checker juga menolak alias typing warisan yang
+terdaftar di `LEGACY_TYPING`, seperti `typing.List`, `typing.Optional`, dan
+`typing.Dict`; penggantinya `list`, `X | None`, dan `dict`.
 
 Langkah `identifiers` memeriksa nama definisi dan referensi wajib bahasa
 Inggris. Langkah `source-style` menolak komentar dan docstring yang memakai

@@ -725,6 +725,7 @@ def test_gate_step_order_matches_documented_gate() -> None:
         "lint",
         "types",
         "imports",
+        "gen-docs",
         "tests",
         "coverage-policy",
         "lock",
