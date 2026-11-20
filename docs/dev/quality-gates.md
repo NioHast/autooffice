@@ -56,13 +56,14 @@ tanpa menjalankannya. Nama langkah yang tidak dikenal ditolak dengan exit 2.
 | `types` | `uv run mypy src/autooffice` | Mypy untuk paket AutoOffice |
 | `imports` | `uv run lint-imports` | Import contracts via lint-imports |
 | `gen-docs` | `uv run python tools/quality/gen_docs.py --check` | Pemeriksa blok tabel dokumentasi hasil generator |
+| `doc-refs` | `uv run python tools/quality/check_doc_refs.py` | Pemeriksa path repo dan kode error pada dokumentasi |
+| `removed-features` | `uv run python tools/quality/check_removed_features.py` | Pemeriksa import, path, istilah dokumen, dan konfigurasi fitur yang dihapus |
 | `tests` | `uv run pytest -q --cov=autooffice --cov-branch --cov-fail-under=90` | Pytest dengan coverage line dan branch |
 | `coverage-policy` | `uv run python tools/quality/check_coverage.py` | Kebijakan coverage berbasis risiko: global 90, kritis 100, adapter 85 |
 | `lock` | `uv lock --check` | Pastikan uv.lock mutakhir tanpa menulis |
 | `docs` | `uv run python tools/quality/check_docs.py` | Docs checker read-only |
 | `test-quality` | `uv run python tools/quality/check_tests.py` | Test-quality checker statis |
 | `no-legacy` | `uv run python tools/quality/check_no_legacy.py` | Pemeriksa path, package, dan teknologi legacy |
-| `removed-features` | `uv run python tools/quality/check_removed_features.py` | Pemeriksa import, path, dan konfigurasi fitur PDF/COM yang dihapus |
 | `python-style` | `uv run python tools/quality/check_python.py` | Checker gaya Python 3.15 untuk future import dan API deprecated |
 | `identifiers` | `uv run python tools/quality/check_identifiers.py` | Checker identifier Inggris untuk definisi dan referensi |
 | `source-style` | `uv run python tools/quality/check_source_style.py` | Checker komentar dan docstring bebas bahasa rencana atau riwayat |
@@ -88,11 +89,23 @@ memindai path, import, entry point, dan nama teknologi legacy; allowlist
 eksplisit mencakup arsip, ADR, fixture golden, plan, execution log, dan guard
 negatif. Temuan aktif menghentikan gate.
 
+Langkah `doc-refs` memeriksa path repo yang ditulis di dalam inline code pada
+`AGENTS.md`, `README.md` akar, dan `docs/**/*.md` di luar `docs/dev/archive`.
+Path diresolusi relatif terhadap direktori dokumen dan akar repo. Checker juga
+mengumpulkan kode error dari literal string di `src/**/*.py` dan menolak kode
+yang tidak ada di kode. Code fence, path contoh non-repo, akhiran baris, dan
+pemilih node pytest diabaikan.
+
 Langkah `removed-features` memeriksa import nyata PDF/COM di `src`, `tests`,
 dan `tools`; path terlarang PDF/COM serta modul, test, dan dokumen Mermaid;
 berkas sumber Mermaid `.mmd`; isi direktori aset font terhadap allowlist Plus
-Jakarta Sans (PJS); dan dependency, extra, serta kontrak import-linter PDF/COM.
-Literal string, assertion negatif, dan dokumentasi historis tidak dipindai.
+Jakarta Sans (PJS); dependency, extra, serta kontrak import-linter PDF/COM; dan
+istilah lama pada `AGENTS.md` serta `docs/**/*.md` aktif. Daftar target lengkap
+dicetak oleh `--list`; contohnya flag glosarium dan intermediate lama,
+konfigurasi format/structure YAML, package engine lama, dan manifest lama. ADR
+di `docs/decisions/` dan arsip `docs/dev/archive/` dikecualikan sebagai catatan
+historis. Literal string, assertion negatif, dan penyebutan `.mmd` sebagai teks
+tidak dipindai.
 
 Langkah `python-style` bersifat blocking. Seluruh future import sudah
 dibersihkan, sehingga setiap temuan checker harus diperbaiki dan tidak lagi

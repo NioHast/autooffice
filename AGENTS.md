@@ -138,7 +138,7 @@ manual dari Word atau PowerPoint; lihat
   Permukaan resmi hanya `autooffice`, `tools/quality/`, dan `tools/mutation/`.
 - Jangan menambahkan kembali target `pdf`/`all`, COM, `pywin32`, PowerPoint
   embedding, Plus Jakarta Sans, atau dependensi Windows-only. Sumber lama
-  hanya ada di tag `pre-pdf-removal` dan branch `archive/pdf-com`.
+  hanya ada di tag `pre-pdf-removal` dan branch archive/pdf-com.
 
 ## Definition of done
 

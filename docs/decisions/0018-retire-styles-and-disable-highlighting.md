@@ -64,7 +64,7 @@ bagian model dokumen yang didukung.
 4. **Pertahankan tiga style catatan kaki.** `FootnoteText`,
    `FootnoteBlockText`, dan `FootnoteReference` tetap ada karena catatan kaki
    adalah fitur akademik standar dan biayanya hanya tiga style.
-5. **Perkuat gate parity.** `tests/docx/test_style_parity.py` sekarang menolak
+5. **Perkuat gate parity.** `tests/formats/test_conformance.py` sekarang menolak
    dua arah pelanggaran: style yang **diimpor** Pandoc tetapi tidak ada di
    reference, dan style yang **dipakai** output (`w:pStyle`, `w:rStyle`,
    `w:tblStyle` pada `document.xml` dan `footnotes.xml`) tetapi tidak

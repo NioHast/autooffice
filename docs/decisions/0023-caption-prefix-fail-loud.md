@@ -27,17 +27,16 @@ diwajibkan atau ditulis di luar konteksnya.
 
 ## Keputusan
 
-1. **Satu parser prefix.** `parse_caption_prefix` di
-   `src/autooffice/docx/package/captions.py` menjadi satu-satunya sumber aturan
-   label, nomor, tanda baca, dan batas. Regex pembaca prefix memakai builder
-   yang sama.
+1. **Satu parser prefix.** `parse_caption_prefix` menjadi satu-satunya sumber
+   aturan label, nomor, tanda baca, dan batas. Regex pembaca prefix memakai
+   builder yang sama.
 2. **Tanda baca setelah nomor adalah separator.** Karakter `[.,:;!?)\]]*`
    setelah nomor selalu dikonsumsi; spasi setelahnya dinormalisasi menjadi satu.
    Nomor tidak dianggap prefix bila karakter tepat setelahnya huruf, angka, atau
    underscore, sehingga judul seperti `Gambar 3D` tidak terpotong.
 3. **Label Inggris gagal keras.** Label `Table`/`Figure`, termasuk bentuk
    bersufiks huruf atau angka seperti `Table2` dan `Table1.1`, ditolak dengan
-   `CAPTION-PREFIX-UNKNOWN` bila nomor caption terbaca. Label yang dikonfigurasi
+   kode error prefix caption bila nomor caption terbaca. Label yang dikonfigurasi
    di spec (mis. `Table2`) menang dan tidak ditolak.
 4. **Front matter dikecualikan.** Caption sebelum Heading 1 bab body pertama
    tidak diberi nomor dan tidak divalidasi prefix.
@@ -70,9 +69,9 @@ diwajibkan atau ditulis di luar konteksnya.
 
 ## Bukti
 
-- `tests/docx/test_stages_captions.py` mengunci tabel kebenaran 11 kasus,
-  integrasi `CaptionsStage`, dokumen tanpa Heading 1, idempotensi, label
+- `tests/docx/test_filter_captions.py` mengunci tabel kebenaran 11 kasus,
+  integrasi filter caption, dokumen tanpa Heading 1, idempotensi, label
   bersufiks, dan tiga sumber label (default, spec, historis).
-- `tests/docx/test_validate_captions.py` mengunci gambar di sel tabel yang tidak
+- `tests/docx/test_validate_stage.py` mengunci gambar di sel tabel yang tidak
   diwajibkan alt text.
 - Build tiga contoh dua kali menghasilkan sha256 dan halaman yang sama.

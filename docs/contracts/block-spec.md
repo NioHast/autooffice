@@ -109,17 +109,17 @@ dihapus (ADR 0017) dan ditolak dengan pesan eksplisit.
 
 ## Acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
+Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini ada di suite terkait.
 
 | Aturan | Test kontrak |
 | --- | --- |
-| Block `callout` dan tipe asing ditolak. | `tests/contract/test_block_spec.py` (planned) |
-| Field wajib hilang atau kosong ditolak per tipe. | `tests/contract/test_block_spec.py` (planned) |
-| Field geometri dan style inline ditolak. | `tests/contract/test_block_spec.py` (planned) |
-| `image.alt` kosong dan format SVG ditolak. | `tests/contract/test_block_spec.py` (planned) |
-| Table dengan jumlah sel tidak konsisten ditolak. | `tests/contract/test_block_spec.py` (planned) |
-| Chart dengan jumlah nilai tidak sama dengan kategori ditolak. | `tests/contract/test_block_spec.py` (planned) |
-| Table native terdeteksi sebagai `table`, bukan gambar. | `tests/contract/test_block_spec.py` (planned) |
-| Chart native terdeteksi sebagai chart part, bukan gambar. | `tests/contract/test_block_spec.py` (planned) |
+| Block `callout` dan tipe asing ditolak. | `tests/deck/model/test_schema.py::test_unknown_block_type_rejected` |
+| Field wajib hilang atau kosong ditolak per tipe. | `tests/deck/model/test_schema.py` |
+| Field geometri dan style inline ditolak. | `tests/deck/model/test_schema.py::test_geometry_field_rejected`, `tests/deck/model/test_schema.py::test_style_field_rejected` |
+| `image.alt` kosong dan format SVG ditolak. | `tests/deck/model/test_schema.py::test_image_alt_must_not_be_empty`, `tests/deck/model/test_schema.py::test_image_extension_must_be_supported` |
+| Table dengan jumlah sel tidak konsisten ditolak. | `tests/deck/model/test_schema.py::test_table_row_must_match_columns` |
+| Chart dengan jumlah nilai tidak sama dengan kategori ditolak. | `tests/deck/model/test_schema.py::test_chart_values_length_must_match_categories` |
+| Table native terdeteksi sebagai `table`, bukan gambar. | `tests/deck/render/pptx/test_table.py` |
+| Chart native terdeteksi sebagai chart part, bukan gambar. | `tests/deck/render/pptx/test_chart.py` |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

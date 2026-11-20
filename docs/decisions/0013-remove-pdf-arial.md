@@ -46,7 +46,7 @@ metriknya dapat dipakai untuk pengukuran deterministik lewat Liberation Sans.
    `Arial`. AutoOffice tidak menanam font ke PPTX dan tidak membutuhkan font
    terpasang di mesin build.
 5. **Plus Jakarta Sans keluar dari core theme dan aset.** Tidak ada lagi
-   direktori `src/autooffice/assets/fonts/plus-jakarta-sans/`, metadata hash
+   direktori aset Plus Jakarta Sans, metadata hash
    Plus Jakarta Sans, atau installer font Plus Jakarta Sans. Nama family di
    token typography adalah `Arial`. Aset Liberation Sans yang dibundel tetap
    memiliki metadata hash dan divalidasi di `src/autooffice/design/fonts.py`
@@ -62,7 +62,7 @@ metriknya dapat dipakai untuk pengukuran deterministik lewat Liberation Sans.
    [panduan ekspor PDF](../user/pdf-export.md).
 8. **Sumber PDF/COM diarsipkan.** Implementasi lama disimpan di tag Git
    `pre-pdf-removal`. Tag itu tidak ada di working tree dan bukan sumber
-   aktif. Branch `archive/pdf-com` yang disebut versi lama dokumen ini tidak
+   aktif. Branch archive/pdf-com yang disebut versi lama dokumen ini tidak
    ada di repo. Pemulihan hanya dilakukan lewat ADR baru.
 
 ## Konsekuensi

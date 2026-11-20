@@ -121,14 +121,15 @@ Hasil ditulis ke `examples/demo-deck/out/`. Target `slides` memerlukan extra
 
 ```bash
 uv run python tools/quality/gate.py
-python tools/quality/check_docs.py
-python tools/quality/check_python.py
+uv run python tools/quality/check_docs.py
+uv run python tools/quality/check_doc_refs.py
+uv run python tools/quality/check_python.py
 ```
 
-`gate.py` menjalankan format, lint, type check, import contracts, test,
-coverage, lock, docs, test quality, no-legacy, removed-features, Python style,
-identifiers, source-style, dan lane-contracts. Ketiga perintah di atas tidak
-memanggil Office, COM, atau Google.
+`gate.py` menjalankan format, lint, type check, import contracts, gen-docs,
+doc-refs, removed-features, test, coverage, lock, docs, test quality, no-legacy,
+Python style, identifiers, source-style, dan lane-contracts. Perintah di atas
+tidak memanggil Office, COM, atau Google.
 
 ## Dokumentasi
 

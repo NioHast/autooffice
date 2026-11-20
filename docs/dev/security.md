@@ -48,8 +48,9 @@ byte aktual: pembaca menghitung byte mentah yang dibaca dari arsip dan byte
 hasil dekompresi, lalu menolak entry yang melebihi 200:1. Denominator rasio
 memakai minimum 64 byte agar entry sangat kecil tidak memicu rasio palsu.
 Pemeriksaan metadata tetap dipakai sebagai preflight murah, tetapi bukan
-satu-satunya dasar keputusan. Pelanggaran melempar `PackageError` dengan kode
-`PKG-ZIP-LIMIT`. Pesan menyebut entry yang bermasalah dan nilai batasnya.
+satu-satunya dasar keputusan. Pelanggaran melempar `ZipLimitError`; pemanggil
+seperti helper PPTX memetakannya ke kode domainnya sendiri. Pesan menyebut
+entry yang bermasalah dan nilai batasnya.
 
 ## Helper XML dan ZIP PPTX
 

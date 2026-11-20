@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Pemeriksa fitur PDF, COM, Mermaid, dan aset font yang tidak boleh kembali ke AutoOffice.
+"""Pemeriksa fitur yang sudah dihapus dan tidak boleh kembali ke AutoOffice.
 
 Checker memakai AST untuk mendeteksi import nyata pada ``src/``, ``tests/``, dan
 ``tools/``, memeriksa keberadaan path terlarang, menelusuri worktree untuk berkas
 sumber Mermaid (``.mmd``), memeriksa isi direktori aset font terhadap allowlist,
 lalu membaca ``pyproject.toml`` untuk dependency, extra, dan kontrak
-import-linter. Literal string, assertion negatif, dan dokumentasi historis tidak
-dipindai sehingga arsip keputusan tetap sah; penyebutan ``.mmd`` sebagai teks di
-dokumen bukan berkas sehingga tidak pernah dilaporkan. Pemeriksaan bersifat
-read-only, deterministik, dan tanpa jaringan.
+import-linter. Dokumen aktif ``AGENTS.md`` dan ``docs/**/*.md`` juga dipindai
+untuk istilah lama yang sudah dihapus: flag ``--terms`` dan
+``--keep-intermediate``, berkas ``format.yaml`` dan ``structure.yaml``, package
+``docx_next`` dan ``adeu``, serta manifest ``.laporan/manifest.json``. ADR di
+``docs/decisions/`` dan arsip ``docs/dev/archive/`` dikecualikan karena keduanya
+adalah catatan historis yang tidak boleh ditulis ulang; baris yang menegaskan
+ketiadaan istilah lama (mis. "tidak ada") tidak dilaporkan. Literal string,
+assertion negatif, dan penyebutan ``.mmd`` sebagai teks tidak dipindai.
+Pemeriksaan bersifat read-only, deterministik, dan tanpa jaringan.
 
 Pemakaian:
     python tools/quality/check_removed_features.py
@@ -59,6 +64,73 @@ FORBIDDEN_CONTRACT_MODULE = "autooffice.pdf"
 
 CONTRACT_MENTION = re.compile(r"(?<![A-Za-z0-9_])autooffice\.pdf(?![A-Za-z0-9_])")
 DEPENDENCY_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+MARKDOWN_ROOT_DOCUMENT = Path("AGENTS.md")
+MARKDOWN_DOCS_DIRECTORY = Path("docs")
+MARKDOWN_HISTORICAL_DIRECTORIES: tuple[Path, ...] = (
+    Path("docs/dev/archive"),
+    Path("docs/decisions"),
+)
+NEGATION_MARKERS: tuple[str, ...] = (
+    "tidak ada",
+    "tidak lagi",
+    "tidak memakai",
+    "tidak memuat",
+    "tidak mempertahankan",
+    "tanpa",
+    "bukan",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class MarkdownRule:
+    """Satu istilah lama yang tidak boleh muncul di dokumen aktif."""
+
+    rule: str
+    term: str
+    pattern: re.Pattern[str]
+
+    def labels(self) -> str:
+        return f"`{self.term}`"
+
+
+MARKDOWN_RULES: tuple[MarkdownRule, ...] = (
+    MarkdownRule(
+        "removed-term",
+        "--terms",
+        re.compile(r"(?<![\w-])--terms(?![\w-])"),
+    ),
+    MarkdownRule(
+        "removed-term",
+        "--keep-intermediate",
+        re.compile(r"(?<![\w-])--keep-intermediate(?![\w-])"),
+    ),
+    MarkdownRule(
+        "removed-term",
+        "format.yaml",
+        re.compile(r"(?<![\w.-])format\.yaml(?![\w.-])"),
+    ),
+    MarkdownRule(
+        "removed-term",
+        "structure.yaml",
+        re.compile(r"(?<![\w.-])structure\.yaml(?![\w.-])"),
+    ),
+    MarkdownRule(
+        "removed-term",
+        "docx_next",
+        re.compile(r"(?<![A-Za-z0-9_])docx_next(?![A-Za-z0-9_])"),
+    ),
+    MarkdownRule(
+        "removed-term",
+        "adeu",
+        re.compile(r"(?<![A-Za-z0-9_])adeu(?![A-Za-z0-9_])", re.IGNORECASE),
+    ),
+    MarkdownRule(
+        "removed-term",
+        ".laporan/manifest.json",
+        re.compile(r"(?:\.laporan/)?manifest\.json"),
+    ),
+)
 
 SKIPPED_DIRECTORIES: frozenset[str] = frozenset(
     {
@@ -128,6 +200,64 @@ def _python_files(root: Path) -> list[Path]:
                 continue
             selected[path] = None
     return sorted(selected, key=lambda item: item.relative_to(root).as_posix())
+
+
+def _markdown_files(root: Path) -> list[Path]:
+    """Kumpulkan dokumen Markdown aktif di luar arsip dan ADR historis."""
+    historical = tuple(
+        (root / directory).resolve() for directory in MARKDOWN_HISTORICAL_DIRECTORIES
+    )
+    candidates: list[Path] = []
+    document = root / MARKDOWN_ROOT_DOCUMENT
+    if document.is_file():
+        candidates.append(document)
+    directory = root / MARKDOWN_DOCS_DIRECTORY
+    if directory.is_dir():
+        candidates.extend(sorted(directory.rglob("*.md")))
+    selected: dict[Path, None] = {}
+    for path in candidates:
+        if not path.is_file() or any(path.is_relative_to(item) for item in historical):
+            continue
+        selected[path] = None
+    return sorted(selected, key=lambda item: item.relative_to(root).as_posix())
+
+
+def _negated(prefix: str) -> bool:
+    """True bila istilah didahului penegasan bahwa fitur itu tidak ada."""
+    folded = prefix.casefold()
+    return any(marker in folded for marker in NEGATION_MARKERS)
+
+
+def _scan_markdown_file(path: Path, display: str) -> list[Violation]:
+    """Baca satu dokumen dan laporkan istilah fitur yang sudah dihapus."""
+    try:
+        source = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return [
+            Violation(
+                display,
+                0,
+                "unreadable",
+                f"tidak dapat diperiksa: {exc.__class__.__name__}",
+            )
+        ]
+    findings: list[Violation] = []
+    previous = ""
+    for number, line in enumerate(source.splitlines(), 1):
+        for rule in MARKDOWN_RULES:
+            for match in rule.pattern.finditer(line):
+                if _negated(f"{previous} {line[: match.start()]}"):
+                    continue
+                findings.append(
+                    Violation(
+                        display,
+                        number,
+                        rule.rule,
+                        f"{rule.labels()} sudah dihapus dan tidak boleh dirujuk dokumen aktif",
+                    )
+                )
+        previous = line
+    return findings
 
 
 def _forbidden_root(module: str) -> str | None:
@@ -391,15 +521,19 @@ def _read_pyproject(root: Path) -> dict[object, object]:
 
 
 def check(root: Path = REPO_ROOT) -> Result:
-    """Pindai kode, test, tools, berkas ``.mmd``, aset font, dan konfigurasi."""
+    """Pindai kode, test, tools, dokumen aktif, aset font, dan konfigurasi."""
     root = root.resolve()
     files = _python_files(root)
+    documents = _markdown_files(root)
     violations = _path_violations(root)
     violations.extend(_mermaid_source_violations(root))
     violations.extend(_font_directory_violations(root))
     for path in files:
         display = path.relative_to(root).as_posix()
         violations.extend(_scan_file(path, display))
+    for path in documents:
+        display = path.relative_to(root).as_posix()
+        violations.extend(_scan_markdown_file(path, display))
     violations.extend(_config_violations(_read_pyproject(root)))
     unique: dict[tuple[str, int, str, str], Violation] = {}
     for item in violations:
@@ -407,7 +541,7 @@ def check(root: Path = REPO_ROOT) -> Result:
     ordered = tuple(
         sorted(unique.values(), key=lambda item: (item.file, item.line, item.rule, item.message))
     )
-    return Result(file_count=len(files), violations=ordered)
+    return Result(file_count=len(files) + len(documents), violations=ordered)
 
 
 def format_targets() -> str:
@@ -420,6 +554,9 @@ def format_targets() -> str:
     lines.extend(f"{'dependency':10} {name}" for name in FORBIDDEN_DEPENDENCIES)
     lines.extend(f"{'extra':10} {name}" for name in FORBIDDEN_EXTRAS)
     lines.append(f"{'contract':10} {FORBIDDEN_CONTRACT_MODULE}")
+    lines.extend(f"{'term':10} {rule.term}" for rule in MARKDOWN_RULES)
+    historical = ", ".join(path.as_posix() for path in MARKDOWN_HISTORICAL_DIRECTORIES)
+    lines.append(f"{'history':10} {historical}")
     return "\n".join(lines)
 
 
@@ -446,8 +583,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="check_removed_features.py",
         description=(
-            "Periksa import, path, berkas .mmd, aset font, dan konfigurasi fitur PDF/COM/Mermaid "
-            "yang dihapus."
+            "Periksa import, path, berkas .mmd, istilah dokumen, aset font, dan konfigurasi "
+            "fitur PDF/COM/Mermaid yang dihapus."
         ),
     )
     parser.add_argument("root", nargs="?", type=Path, default=REPO_ROOT, help="akar repo")

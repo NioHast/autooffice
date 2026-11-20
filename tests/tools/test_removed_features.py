@@ -345,11 +345,51 @@ def test_repository_is_clean() -> None:
     assert result.violations == ()
 
 
-def test_gate_wires_removed_features_after_no_legacy() -> None:
+def test_removed_term_in_markdown_is_detected(tmp_path: Path) -> None:
+    _write(tmp_path, "docs/note.md", "Gunakan `--terms` untuk memilih glosarium.\n")
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["removed-term"]
+    assert "--terms" in findings[0].message
+    assert findings[0].file == "docs/note.md"
+    assert findings[0].line == 1
+    assert check_removed_features.main([str(tmp_path)]) == 1
+
+
+def test_removed_term_in_agents_markdown_is_detected(tmp_path: Path) -> None:
+    _write(tmp_path, "AGENTS.md", "Jangan hidupkan lagi `docx_next`.\n")
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["removed-term"]
+    assert "docx_next" in findings[0].message
+    assert check_removed_features.main([str(tmp_path)]) == 1
+
+
+def test_removed_term_in_historical_documentation_passes(tmp_path: Path) -> None:
+    _write(tmp_path, "docs/decisions/0001-lama.md", "Flag `--terms` sudah dihapus.\n")
+    _write(tmp_path, "docs/dev/archive/notes.md", "Package `docx_next` sudah dihapus.\n")
+
+    assert _violations(tmp_path) == ()
+
+
+def test_negative_statement_in_markdown_passes(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "docs/user/note.md",
+        "Tidak ada manifest `.laporan/manifest.json` pada build baru.\n",
+    )
+
+    assert _violations(tmp_path) == ()
+
+
+def test_gate_wires_removed_features_before_tests() -> None:
     steps = gate.build_steps()
     names = [step.name for step in steps]
     step = steps[names.index("removed-features")]
 
-    assert names.index("removed-features") == names.index("no-legacy") + 1
+    assert names.index("doc-refs") + 1 == names.index("removed-features")
+    assert names.index("removed-features") < names.index("tests")
     assert step.blocking is True
     assert step.command == ("uv", "run", "python", "tools/quality/check_removed_features.py")
