@@ -13,13 +13,12 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | Dokumen | Isi |
 | --- | --- |
 | [user/README.md](user/README.md) | Indeks panduan pengguna dan penulis. |
-| [user/quickstart.md](user/quickstart.md) | Langkah awal DOCX dan deck: check, build, dan output. |
+| [user/quickstart.md](user/quickstart.md) | Langkah awal DOCX satu berkas dan deck: front matter, check, build, dan output. |
 | [user/cli.md](user/cli.md) | Perintah `autooffice`, target, output, flag, dan kode keluar. |
 | [user/deck-authoring.md](user/deck-authoring.md) | Authoring `deck.yaml`: meta, layout preset, block, aset, transkrip, dan copy. |
 | [user/document-format.md](user/document-format.md) | Front matter, heading, caption, gambar, tabel, kode, persamaan, dan sitasi. |
 | [user/pdf-export.md](user/pdf-export.md) | Ekspor PDF manual dari Word atau PowerPoint dan catatan font. |
 | [user/google-oauth.md](user/google-oauth.md) | Tutorial OAuth Google untuk target Slides. |
-| [user/single-file.md](user/single-file.md) | Alur satu berkas `document.md` dan asetnya. |
 | [user/plantuml.md](user/plantuml.md) | Diagram PlantUML, caption wajib, Java 21, dan engine lokal. |
 | [user/writing-rules.md](user/writing-rules.md) | Aturan prosa, istilah, sitasi, dan perintah pemeriksa. |
 | [user/troubleshooting.md](user/troubleshooting.md) | Masalah umum caption, PlantUML, Pandoc, Word, dan path. |
@@ -31,7 +30,7 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | [dev/README.md](dev/README.md) | Indeks lengkap dokumentasi developer. |
 | [dev/architecture.md](dev/architecture.md) | Lapisan konten, pipeline DOCX dan deck, serta invariant. |
 | [dev/docx-engine.md](dev/docx-engine.md) | Alur build DOCX, filter, peran section, reference, numbering, dan manifest. |
-| [dev/testing.md](dev/testing.md) | Suite tes, harness konformasi, dan perintah verifikasi. |
+| [dev/testing.md](dev/testing.md) | Suite tes, harness konformasi, korpus parity, dan perintah verifikasi. |
 | [dev/quality-gates.md](dev/quality-gates.md) | Gate lokal dan checker deterministik. |
 | [dev/repo-map.md](dev/repo-map.md) | Peta direktori dan tanggung jawab berkas. |
 | [dev/contributing.md](dev/contributing.md) | Alur kontribusi dan aturan perubahan. |
@@ -49,10 +48,9 @@ bukan kontrak.
 
 | Dokumen | Isi |
 | --- | --- |
-| [format/README.md](format/README.md) | Indeks bahan format: teks panduan, ringkasan aturan, korpus, dan katalog reference. |
+| [format/README.md](format/README.md) | Indeks bahan format: teks panduan, ringkasan aturan, dan katalog reference. |
 | [format/panduan-teks.md](format/panduan-teks.md) | Ekstraksi mentah teks panduan tahun 2022 edisi 9. |
 | [format/panduan.md](format/panduan.md) | Ringkasan aturan per topik dengan ID aturan dan rujukan halaman. |
-| [format/corpus.md](format/corpus.md) | Korpus dokumen uji, contoh, snapshot, dan kegagalan yang diharapkan. |
 | [format/reference-catalog.md](format/reference-catalog.md) | Katalog style, numbering, halaman, dan footer `reference.docx`. |
 
 ## Konsep deck

@@ -10,6 +10,7 @@ perilaku engine DOCX. Untuk prinsip memilih kasus test, lihat
 - [Peta suite](#peta-suite)
 - [Tes engine DOCX](#tes-engine-docx)
 - [Harness konformasi](#harness-konformasi)
+- [Korpus parity DOCX](#korpus-parity-docx)
 - [Fixture dan fake](#fixture-dan-fake)
 - [Marker](#marker)
 - [Batas offline](#batas-offline)
@@ -95,6 +96,140 @@ dari Markdown dan `terms.txt`. Oracle tidak memanggil helper filter, sehingga
 tidak mewarisi bug implementasi. Cakupan pemeriksaan meliputi style, caption,
 TOC, daftar, persamaan, istilah, footnote, sitasi, section, geometri halaman,
 dan manifest.
+
+## Korpus parity DOCX
+
+`tools/parity/corpus/` menyimpan dokumen Markdown kecil, contoh nyata, dan
+snapshot DOCX untuk membandingkan hasil pipeline. Snapshot dibaca dari DOCX
+final, bukan dari state renderer atau maksud build.
+
+### Lokasi dan perintah
+
+| Path | Isi |
+| --- | --- |
+| `tools/parity/corpus/docs/` | Delapan dokumen uji dan aset gambar. |
+| `tools/parity/corpus/errors/` | Fixture negatif di luar delapan dokumen uji. |
+| `tools/parity/corpus/real.json` | Daftar tiga contoh nyata beserta path `document.md`. |
+| `tools/parity/corpus/snapshot.py` | Pembangun snapshot DOCX. |
+| `tools/parity/corpus/snapshots/` | Snapshot JSON hasil build. |
+
+Snapshot dibangun dengan pipeline DOCX yang sedang berjalan:
+
+```bash
+uv run python tools/parity/corpus/snapshot.py
+uv run python tools/parity/corpus/snapshot.py --check
+```
+
+Mode `--check` membangun ulang snapshot di direktori sementara, lalu
+membandingkannya dengan `snapshots/` tanpa menulis ke repo. Bila PlantUML
+dipakai, isi `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` dengan executable
+lokal; jangan menulis path mesin di snapshot atau dokumen.
+
+### Dokumen uji
+
+Sebagian besar dokumen menguji satu aturan; `08-campuran.md` menggabungkan
+tabel, gambar, dan blok kode. Tujuh dokumen menghasilkan DOCX. Dokumen nomor 4
+menguji kegagalan urutan heading body dan tidak menghasilkan DOCX.
+
+| Berkas | Aturan | Hasil snapshot |
+| --- | --- | --- |
+| `01-tabel-header-only.md` | Tabel dengan baris header saja dan caption bawah. | Satu tabel, caption `Tabel 1.1 Data header-only`. |
+| `02-caption-prefix.md` | Caption ditulis sebagai judul saja tanpa label dan nomor. | Caption `Tabel 1.1 Data responden` dan `Gambar 1.1 Kotak`; prefix ditulis filter. |
+| `03-dua-tabel-caption-atas.md` | Dua tabel berurutan dengan caption atas. | Dua tabel, caption `Tabel 2.1 Data pertama` dan `Tabel 2.2 Data kedua`. |
+| `04-tanpa-heading-1.md` | Dokumen tanpa Heading 1. | Build berhenti dengan `CFG-BODY-ORDER`; tidak ada DOCX dan hash DOCX bernilai `null`. |
+| `05-footnote-istilah-asing.md` | Footnote berisi istilah asing. | Dua footnote gaya `FootnoteText`; istilah asing `machine learning` dan `transfer learning` tetap utuh. |
+| `06-persamaan-nomor-bab.md` | Persamaan tampil dan nomor per bab. | Dua persamaan tampil dengan nomor `(1.1)` dan `(2.1)`. |
+| `07-lampiran.md` | Lampiran pada struktur tesis. | Tujuh section; heading `Lampiran 1 Data Dictionary` dan `Lampiran 2 Kuesioner`; caption `Tabel 5.1 Kamus data lampiran`. |
+| `08-campuran.md` | Tabel, gambar, dan blok kode dalam satu dokumen. | Satu tabel data, satu gambar, dan satu blok kode paragraf `SourceCode` (`in_table: false`); caption `Tabel 2.1 Hasil pengujian` dan `Gambar 2.1 Diagram kotak`. |
+
+Dokumen `02-caption-prefix.md` memakai caption judul-saja. Prefix label dan
+nomor di caption sumber ditolak dengan `CAPTION-TEXT-PREFIX` dan diuji terpisah
+di `errors/caption-prefix.md`. Label Inggris `Table` diuji di
+`errors/table-prefix-english.md`.
+
+### Contoh nyata
+
+[`real.json`](../../tools/parity/corpus/real.json) berisi `thesis-single`,
+`proposal-single`, dan `assignment-single` beserta path `document.md` relatif
+terhadap akar repo. Snapshot contoh memakai nama `example-<id>.json`. Build
+memakai salinan direktori di tempat sementara, sehingga artefak build tidak
+ditulis ke repo.
+
+### Isi snapshot
+
+Setiap snapshot memakai `schema_version: 1` dan memuat:
+
+| Kunci | Isi |
+| --- | --- |
+| `document` | Snapshot korpus memakai path relatif terhadap `tools/parity/corpus/`; snapshot contoh nyata memakai path relatif terhadap akar repo. |
+| `source_sha256` | SHA-256 berkas Markdown. |
+| `build` | `{"status": "ok"}` atau status error beserta `exit_code`, `error_code`, dan pesan tanpa path sementara. |
+| `docx_sha256` | SHA-256 DOCX hasil build, atau `null` bila build gagal. |
+| `docx_file` | Nama berkas DOCX, atau `null` bila build gagal. |
+| `paragraph_count` | Jumlah paragraf body, termasuk paragraf di dalam tabel. |
+| `table_count` | Jumlah elemen `w:tbl` pada body. Blok kode menjadi paragraf `SourceCode` dengan `in_table: false`, bukan tabel. |
+| `caption_count` | Jumlah paragraf bergaya `TableCaption` atau `ImageCaption`. |
+| `captions` | Teks caption sesuai urutan dokumen. |
+| `paragraphs` | Daftar paragraf body. |
+| `sections` | Daftar `w:sectPr` sesuai urutan dokumen. |
+| `footnotes` | Daftar catatan kaki selain footnote pemisah. |
+
+Lokasi nyatanya `tools/parity/corpus/docs/01-tabel-header-only.md` untuk
+snapshot korpus dan `examples/thesis-single/document.md` untuk snapshot contoh;
+nilai `document` memakai basis direktori masing-masing.
+
+Paragraf memuat `index`, `style`, `text`, `jc`, `spacing`, `ind`, `fields`, dan
+`in_table`. Nilai `text` adalah gabungan `w:t` dan `m:t` sesuai urutan dokumen,
+sehingga teks persamaan OMML ikut terbaca. `w:br` dan `w:cr` menjadi newline,
+sedangkan tab pada run menjadi karakter tab. Instruksi field tidak masuk ke
+`text`. Nilai `spacing` dan `ind` adalah atribut OOXML apa adanya, atau `null`
+bila elemen tidak ada. Nilai `fields` adalah instruksi field dari `w:instrText`
+dan `w:fldSimple`, dengan spasi dirapatkan.
+
+Section memuat `index`, `pgSz`, `pgMar`, `pgNumType`, `titlePg`, dan
+`footer_references`; referensi footer memuat `type`, `id`, dan `target` part
+yang sudah diselesaikan dari relationship `document.xml`. Footnotes memuat
+`id`, `style`, dan `text`; footnote dengan id `0` dan `-1` dilewati karena
+merupakan footnote pemisah.
+
+Contoh: snapshot `01-tabel-header-only` memuat `paragraph_count: 13`,
+`table_count: 1`, dan `captions: ["Tabel 1.1 Data header-only"]`. Snapshot error
+memakai bentuk yang sama; kunci yang bergantung pada DOCX bernilai `null` atau
+daftar kosong, dan `build` memuat `status`, `exit_code`, `error_code`, serta
+pesan yang sudah dibersihkan dari path sementara.
+
+### Kegagalan yang diharapkan
+
+| Berkas | Kode | Alasan |
+| --- | --- | --- |
+| `tools/parity/corpus/docs/04-tanpa-heading-1.md` | `CFG-BODY-ORDER` | Dokumen tidak memiliki Heading 1, sehingga urutan `body` tidak terpenuhi. |
+| `tools/parity/corpus/errors/caption-prefix.md` | `CAPTION-TEXT-PREFIX` | Caption sumber sudah memuat label dan nomor; judul wajib tanpa prefix. |
+| `tools/parity/corpus/errors/table-prefix-english.md` | `CAPTION-TEXT-PREFIX` | Caption body memakai label dan nomor Inggris `Table 1.1`. |
+
+Ketiganya dicatat di `snapshot.py` pada `EXPECTED_FAILURES`. Fixture
+`errors/caption-prefix.md` dibangun agar filter `CAPTION-TEXT-PREFIX` teruji;
+snapshot-nya tidak memiliki `docx_sha256`. Build yang tiba-tiba berhasil atau
+gagal dengan kode lain membuat skrip berhenti dengan kode keluar 2.
+
+### Batasan snapshot
+
+- Tidak ada jumlah halaman: penghitungan memerlukan Word atau COM.
+- Tidak ada pembacaan header; snapshot hanya menyimpan referensi footer.
+- `table_count` hanya menghitung elemen `w:tbl`; blok kode adalah paragraf
+  `SourceCode` dengan `in_table: false`.
+- Hash DOCX terikat pada versi Pandoc, `reference.docx`, konfigurasi format,
+  dan aset gambar; regenerasi harus memakai environment build yang sama.
+- Snapshot tidak menyimpan run, font, border, atau lebar kolom.
+
+### Menambah dokumen
+
+1. Tambahkan `document.md` kecil di `tools/parity/corpus/docs/` dengan
+   `report_name` yang unik.
+2. Tambahkan aset di direktori yang sama dan gunakan path relatif.
+3. Daftarkan kegagalan di `EXPECTED_FAILURES` bila dokumen menguji error.
+4. Jalankan `uv run python tools/parity/corpus/snapshot.py`.
+5. Periksa diff snapshot, lalu jalankan mode `--check`.
+6. Perbarui tabel dokumen di halaman ini bila jumlah atau aturannya berubah.
 
 ## Fixture dan fake
 

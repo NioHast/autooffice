@@ -18,7 +18,7 @@ menebak urutan baca.
    - `docs/learn` untuk materi konsep bertahap.
    - `docs/contracts` untuk kontrak normatif.
    - `docs/decisions` untuk ADR.
-   - `docs/format` untuk panduan teks acuan dan korpus pembanding.
+   - `docs/format` untuk panduan teks acuan.
 2. `docs/README.md` adalah indeks utama dan wajib menautkan
    `docs/user/README.md`, `docs/dev/README.md`, `docs/learn/README.md`,
    `docs/contracts/README.md`, dan `docs/decisions/README.md`. Setiap halaman
@@ -84,13 +84,12 @@ docs/
     README.md
     panduan-teks.md
     panduan.md
-    corpus.md
 ```
 
 Daftar di atas adalah kontrak minimum F0, bukan daftar lengkap kontrak lane
 lain. Kontrak inti deck berada di direktori yang sama dan tetap dimiliki
-lane-nya. `format/README.md`, `format/panduan.md`, dan `format/corpus.md`
-ditambahkan pada Wave 0 rencana clean room; `format/panduan-teks.md` sudah ada.
+lane-nya. `format/README.md` dan `format/panduan.md` ditambahkan pada Wave 0
+rencana clean room; `format/panduan-teks.md` sudah ada.
 
 ## Direktori format
 
@@ -105,9 +104,9 @@ ditambahkan pada Wave 0 rencana clean room; `format/panduan-teks.md` sudah ada.
 4. `panduan-teks.md` adalah ekstraksi teks sumber dan diperlakukan beku.
    Perubahan hanya boleh berupa perapian spasi atau baris disertai catatan
    sumber; kata dan ejaan tidak diubah.
-5. `panduan.md` memuat digest dengan rujukan halaman, dan `corpus.md`
-   mendokumentasikan korpus parity beserta snapshot. Data biner korpus berada
-   di `tools/parity/corpus/**`, bukan di `docs/format`.
+5. `panduan.md` memuat digest dengan rujukan halaman. Korpus parity beserta
+   snapshot didokumentasikan di [testing.md](../dev/testing.md#korpus-parity-docx);
+   data binernya berada di `tools/parity/corpus/**`, bukan di `docs/format`.
 
 ## Contoh
 
