@@ -9,7 +9,7 @@
 - Tanggal: 2026-11-18.
 - Basis: `main` `c7234cb`; branch `test-generalization/plan`.
 - Pemilik keputusan: DOCX owner dan test owner.
-- Rujukan: [test-quality.md](../test-quality.md), [testing.md](../testing.md), dan [kontrak DOCX](../../contracts/docx.md).
+- Rujukan: [testing.md](../testing.md) dan [kontrak DOCX](../../contracts/docx.md).
 
 Rencana ini mengganti test yang mengunci mekanisme internal DOCX dengan satu
 harness conformance berbasis fixture format. Harness membaca input, menghitung
@@ -197,9 +197,8 @@ bersama.
 
 ## 12. Rujukan
 
-- [test-quality.md](../test-quality.md): prinsip test, oracle independen, dan
-  batas test yang tidak layak.
-- [testing.md](../testing.md): suite tes aktif dan harness konformasi.
+- [testing.md](../testing.md): prinsip test, suite tes aktif, harness konformasi,
+  dan batas test yang tidak layak.
 - [docx-engine.md](../docx-engine.md): konteks engine baru, fixture reference,
   pipeline, dan format sebagai data.
 - [quality-gates.md](../quality-gates.md): langkah gate dan checker dokumentasi.

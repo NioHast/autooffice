@@ -27,20 +27,12 @@ menilai test baru, dan membaca korpus parity. Kontrak perilaku ada di
 
 ## Gerbang lokal
 
-Jalankan gate dari akar repo sebelum commit:
-
-```bash
-uv run python tools/quality/gate.py
-```
-
+Jalankan `uv run python tools/quality/gate.py` dari akar repo sebelum commit.
 Gate menjalankan seluruh langkah di [quality-gates.md](quality-gates.md),
 termasuk `tests` dengan coverage, `coverage-policy`, dan `test-quality`. Gate
 berhenti pada kegagalan pertama dan tidak memanggil Word, PowerPoint, Google
-live, atau jaringan. Untuk membaca temuan test quality tanpa menjalankan gate:
-
-```bash
-uv run python tools/quality/check_tests.py
-```
+live, atau jaringan. Untuk membaca temuan test quality tanpa menjalankan gate,
+jalankan `uv run python tools/quality/check_tests.py`.
 
 ## Peta suite
 
@@ -275,6 +267,9 @@ yang lebih tepat sebelum menambah test.
 | Duplikasi test di level lain | Perilaku yang sama diuji unit dan integration menambah waktu serta perawatan ganda. | Pilih satu level paling murah yang masih meyakinkan; simpan test integration tipis bila perlu. |
 | Snapshot seluruh output tanpa invariant | Perubahan format yang tidak penting memecahkan test, dan diff besar jarang dibaca serius. | Assert field, elemen, atau hash kanonis tertentu yang punya alasan jelas. |
 | Test environment-specific | Locale mesin, versi Word, path absolut, atau urutan filesystem membuat hasil berubah tanpa perilaku rusak. | Normalisasi input, pakai `tmp_path`, tandai marker, dan uji invariant yang stabil. |
+| Menguji stdlib atau framework | Python, pytest, lxml, dan zipfile sudah punya test sendiri. Test duplikat menambah biaya tanpa menambah keyakinan. | Uji perilaku repo di boundary: adapter, validasi, dan pemetaan error. |
+| Getter dan delegasi trivial | Method yang hanya mengembalikan field atau meneruskan argumen tidak punya keputusan untuk diuji. | Uji di pemanggil yang memakai nilai itu, atau saat getter mulai punya logika. |
+| Dead code atau API yang sudah dihapus | Menguji perilaku kode mati membuat kode itu tetap dipertahankan. Pengecualian: test kontrak ketiadaan API justru menjaga penghapusan. | Hapus test yang mengeksekusi kode mati. Pertahankan test yang memastikan nama lama tidak muncul lagi. |
 
 Gejala yang perlu diperiksa, bukan vonis: Fragile Test, Assertion Roulette atau
 Eager Test, Obscure Test atau Mystery Guest, Erratic Test, Slow Tests, dan Test
@@ -284,19 +279,18 @@ menghapus test hanya karena bentuknya terlihat tidak rapi.
 ## Parametrize
 
 Parameterized test dipakai bila satu perilaku punya beberapa kelas input, bukan
-variasi kosmetik dari jalur yang sama. Bedakan batas dan error path: minimum,
-maksimum, kosong, hilang, tipe salah, dan nilai di luar rentang. Jangan
-menduplikasi path yang sudah diuji test lain; kasus dengan assertion atau setup
-berbeda menjadi test tersendiri. Beri id yang terbaca, dan jangan memaksa satu
-matriks besar untuk perilaku yang tidak berhubungan. Contoh:
-`tests/docx/test_package_sections.py` memakai parameter untuk peran section,
-jumlah `sectPr`, dan footer. Lihat
-[pytest parametrize](references.md#registry) untuk sintaks dan opsi id.
+variasi kosmetik. Bedakan batas dan error path: minimum, maksimum, kosong,
+hilang, tipe salah, dan di luar rentang. Jangan menduplikasi path yang sudah
+diuji; kasus dengan assertion atau setup berbeda menjadi test tersendiri. Beri
+id yang terbaca dan jangan memaksa matriks besar untuk perilaku tak
+berhubungan. Contoh: `tests/docx/test_package_sections.py` memakai parameter
+untuk peran section, jumlah `sectPr`, dan footer. Lihat
+[pytest parametrize](references.md#registry).
 
 ## Mocking
 
 Mock memotong boundary yang mahal atau tidak deterministik, bukan mengganti
-kolaborator internal. Boundary yang biasa dimock atau difake: Pandoc dan
+kolaborator internal. Boundary yang biasa dimock atau difake: Pandoc,
 `plantuml`, filesystem untuk kegagalan yang sulit dibuat nyata, serta waktu,
 jaringan, dan environment variable.
 
@@ -309,8 +303,6 @@ jaringan, dan environment variable.
   perlu dipertanyakan. Fake lebih baik daripada mock bila perilaku yang ditiru
   sederhana. `tests/docx/test_plantuml_stage.py` memakai executable `plantuml`
   palsu untuk menguji proses, path output, dan kegagalan render.
-
-Lihat [pytest fixtures](references.md#registry) untuk fake dan resource test.
 
 ## Golden dan snapshot
 
@@ -328,6 +320,8 @@ ke diff.
   tahu apa yang dilindungi.
 - Perbarui fixture hanya setelah memahami penyebab perubahan. Jangan regenerate
   golden agar test hijau tanpa memeriksa output.
+- Test tidak membandingkan byte ZIP mentah. Untuk DOCX, bandingkan part yang
+  relevan atau hash c14n seperti golden yang sudah ada.
 - Jangan menambahkan marker Word atau Windows; AutoOffice tidak memakai COM.
 
 `tests/docx/test_package_roundtrip.py` menguji invariant, bukan menyalin XML;
@@ -336,9 +330,12 @@ fixture di `tests/fixtures/golden/` sudah dinormalisasi.
 ## Coverage dan mutation
 
 Coverage adalah diagnostik, bukan target. Ambang dan exclusion yang mengikat
-ada di [kontrak coverage](../contracts/coverage.md);
-`tools/quality/check_coverage.py` menerapkan kebijakan itu dan mencetak baris
-atau branch yang hilang. Halaman ini tidak mengulang angka kontrak.
+ada di [kontrak coverage](../contracts/coverage.md); kebijakan gate dijelaskan
+di [quality-gates.md](quality-gates.md). `tools/quality/check_coverage.py`
+membaca `.coverage` dan menerapkan kebijakan itu. Flag yang tersedia:
+`--format {text,json}`, `--coverage-file PATH`, `--root ROOT`, dan `--list`.
+`--list` mencetak aturan kebijakan tanpa membaca data; skrip keluar 1 bila
+kebijakan gagal dan 2 bila data tidak ada atau tidak dapat dianalisis.
 
 - Gunakan coverage untuk melihat error path dan cabang yang terlewat, terutama
   di modul berisiko tinggi.
@@ -350,17 +347,13 @@ atau branch yang hilang. Halaman ini tidak mengulang angka kontrak.
   assertion lemah; jalankan pada subset modul dan interpretasikan bersama review
   manusia. Lihat [mutation-testing.md](mutation-testing.md).
 
-Untuk context per test, jalankan pytest dengan `COVERAGE_CORE=ctrace` dan
-`--cov-context=test`; `sysmon` belum lengkap. `check_coverage.py` membaca fase
-`|run` dan mengabaikan `setup` serta `teardown`.
-
 ## Memeriksa test baru
 
-Sebelum menambah test, pastikan kontrak dan risikonya jelas: kontrak apa yang
-dilindungi, bug pengguna apa yang dicegah, apakah test bisa lulus saat perilaku
-rusak, apakah refactor aman memecahkannya, dan apakah sudah ada test di level
-lebih tepat. Jika ada jawaban yang tidak memuaskan, pertimbangkan level test
-atau keputusan desainnya.
+Kebijakan kualitas test yang mengikat ada di
+[kontrak test quality](../contracts/test-quality.md). Sebelum menambah test,
+pastikan kontrak dan risikonya jelas: kontrak apa yang dilindungi, bug pengguna
+apa yang dicegah, apakah test bisa lulus saat perilaku rusak, apakah refactor
+aman memecahkannya, dan apakah sudah ada test di level lebih tepat.
 
 Langkah pemeriksaan:
 
@@ -370,20 +363,24 @@ Langkah pemeriksaan:
    perlu, lalu pulihkan.
 3. Jalankan test target dan periksa nama, assertion, serta pesan gagal tanpa
    membuka implementasi.
-4. Jalankan `uv run python tools/quality/check_tests.py tests --fail-on high`.
-   Temuan adalah bahan review; jangan menghapus test hanya karena verdict
-   `REMOVE` tanpa memeriksa kontrak dan riwayatnya.
+4. Jalankan `uv run python tools/quality/check_tests.py tests`. Checker menerima
+   path posisional dan default `tests/`; ia menolak test tanpa assertion
+   perilaku, `assert True` atau tautologi, `time.sleep`, akses network langsung,
+   penulisan di luar `tmp_path`, dan skip tanpa alasan. Exit 1 bila ada temuan.
 5. Jalankan `uv run python tools/quality/check_coverage.py` setelah suite.
-   `no_unique_coverage` adalah informasi overlap, bukan vonis duplikat;
-   `god_test` menandakan test yang perlu dipecah.
+   Checker menerapkan ambang kontrak pada data `.coverage`; detail flag dan
+   exit code ada di [Coverage dan mutation](#coverage-dan-mutation).
 6. Review: nama menyatakan perilaku; assertion memeriksa hasil yang terlihat
    pemanggil; tidak bergantung pada urutan, waktu, jaringan, atau state global;
    fixture minimal; boundary memakai kode error spesifik; mock hanya di boundary
    eksternal; golden punya invariant dan alasan hash; tidak menduplikasi test.
 
-Gunakan default warning `check_tests.py` selama baseline belum bersih, lalu
-pasang `--fail-on high` setelah temuan high diselesaikan. Gate yang terlalu
-ketat di awal membuat tim menghapus test, bukan memperbaiki mutunya.
+Subaturan Ruff `PT010` sampai `PT028` yang dipilih di `pyproject.toml`
+dijalankan lewat `ruff check`: `pytest.raises` wajib menyebut tipe, exception
+yang terlalu luas wajib memakai `match=`, blok raises berisi satu statement,
+`parametrize` tidak duplikat dan tidak memakai default, assertion tidak
+digabung, dan fixture yang hanya perlu aktif memakai `usefixtures`. Detail gate
+ada di [quality-gates.md](quality-gates.md).
 
 ## Fixture dan fake
 
@@ -399,7 +396,9 @@ ketat di awal membuat tim menghapus test, bukan memperbaiki mutunya.
 Aturan yang ditegakkan checker dan review: tidak ada network atau panggilan
 Google live di unit test; setiap test punya assertion perilaku, bukan
 `assert True`; penulisan berkas hanya di `tmp_path` atau fixture turunannya;
-golden membandingkan invariant, bukan seluruh byte ZIP/XML tanpa alasan.
+golden membandingkan invariant, bukan seluruh byte output. Bersihkan artefak di
+akhir test; jangan memakai `sleep`, tunggu kondisi eksplisit; assertion error
+memeriksa tipe dan pesan kunci, bukan seluruh teks.
 
 Test renderer PlantUML PPTX di `tests/deck/media/test_plantuml.py` memakai
 executable `plantuml` palsu untuk menguji `-pipe`, validasi PNG, dan cache.
@@ -409,7 +408,8 @@ Test integrasi memakai engine nyata bila PlantUML tersedia lewat
 ## Marker
 
 `pytest.ini` mendaftarkan `unit`, `integration`, `packaging`, dan `slow` dengan
-`--strict-markers`. `addopts` default melewati marker `slow`.
+`--strict-markers`. `addopts` default melewati marker `slow`. Tidak ada marker
+Word, Windows, atau COM.
 
 ## Batas offline
 

@@ -30,19 +30,12 @@ test diatur di [testing.md](testing.md).
 
 ## Sumber kebenaran konfigurasi
 
-`pyproject.toml` adalah sumber kebenaran untuk semua aturan yang dapat
-dijalankan mesin. Ruff memakai `line-length = 100`, `target-version = "py315"`,
-`extend-exclude = ["docs"]`, kelompok `E`, `F`, `W`, `I`, `UP`, `B`, `SIM`,
-`RUF`, `BLE`, `D`, dan subaturan `PT` terpilih, serta `ignore` untuk `D101`,
-`D102`, `D103`, `D105`, `D107`, `D202`, dan `D401`. Mypy memakai
-`python_version = "3.15"`, `files = ["src/autooffice"]`, override `strict`
-untuk `autooffice.*`, dan `ignore_missing_imports` untuk stub pihak ketiga.
-Import-linter memuat kontrak modul yang dijelaskan di bagian
-[Import dan batas modul](#import-dan-batas-modul). Jangan menyalin nilai atau
-tabel dari berkas itu ke halaman ini; baca `pyproject.toml` sebelum mengubah
-aturan. Ruff memeriksa `src`, `tests`, dan `tools`; `docs` dikecualikan karena
-code fence dokumentasi berisi snippet ilustratif yang tidak selalu mengikuti
-format kode. Mypy hanya memeriksa `src/autooffice`.
+`pyproject.toml` adalah sumber kebenaran untuk aturan yang dapat dijalankan
+mesin: konfigurasi Ruff, mypy, dan kontrak import-linter. Halaman ini tidak
+menyalin nilai atau daftar aturan dari berkas itu; baca `pyproject.toml`
+sebelum mengubah aturan. `docs` dikecualikan dari Ruff karena code fence berisi
+snippet ilustratif yang tidak selalu mengikuti format kode. Jalankan Ruff dan
+mypy lewat `uv run --extra dev` atau gate.
 
 ## Prinsip umum
 
@@ -122,11 +115,12 @@ dan error utama; docstring bukan narasi riwayat perubahan.
   output, invariant, dan error utama. Fungsi yang melewati batas kompleksitas
   dipecah, bukan hanya diberi docstring.
 - Docstring publik tidak wajib untuk setiap class, method, dan fungsi kecil.
-  `D101`, `D102`, `D103`, `D105`, dan `D107` diabaikan agar penambahan
-  docstring mengikuti nilai dan risiko modul, bukan jumlah simbol.
-- `D401` diabaikan karena imperative mood Inggris tidak berlaku untuk docstring
-  berbahasa Indonesia. `D202` diabaikan karena baris kosong setelah docstring
-  tidak dipakai secara konsisten.
+  Subaturan docstring yang diabaikan tercantum di `pyproject.toml`; tujuannya
+  agar penambahan docstring mengikuti nilai dan risiko modul, bukan jumlah
+  simbol.
+- Imperative mood Inggris tidak berlaku untuk docstring berbahasa Indonesia,
+  dan baris kosong setelah docstring tidak dipakai secara konsisten. Aturan
+  pydocstyle yang mengatur keduanya dikecualikan di `pyproject.toml`.
 - Jika memakai section docstring, ikuti aturan `D405` sampai `D416` (nama
   section, garis bawah, dan jarak). Section tidak diwajibkan untuk semua
   fungsi.
@@ -165,8 +159,8 @@ manusia.
   hasil cast. `warn_redundant_casts` menandai cast yang tidak perlu.
 - Parameter opsional tidak boleh memiliki default `None` tanpa anotasi
   `X | None`; `no_implicit_optional` menegakkan aturan ini.
-- Override `autooffice.*` memakai `strict = true`. Modul baru di
-  `src/autooffice` wajib lolos strict sejak dibuat; jangan menambah
+- Override `autooffice.*` memakai mode strict dari `pyproject.toml`. Modul baru
+  di `src/autooffice` wajib lolos strict sejak dibuat; jangan menambah
   `ignore_errors` per modul. Strict total belum menjadi gate dan tidak boleh
   diturunkan dengan `ignore_errors` global.
 
@@ -249,7 +243,9 @@ adalah adapter non-Mapping, tulis `# noqa: SIM118` dengan alasan.
 
 ## Kompleksitas
 
-`tools/quality/check_complexity.py` mengukur fungsi dan method `src/autooffice`.
+`tools/quality/check_complexity.py` secara default mengukur
+`src/autooffice/docx/**/*.py`. Path lain harus diberikan eksplisit, misalnya
+`uv run python tools/quality/check_complexity.py src/autooffice/deck`.
 Ambangnya dipilih agar fungsi tetap dapat ditinjau, diuji per perilaku, dan
 tidak menumpuk jalur error.
 
@@ -308,24 +304,26 @@ Perbaiki kode lebih dulu; `# noqa` adalah pilihan terakhir.
   Jangan memakai `# type: ignore` tanpa kode.
 - `# fmt: off` dan `# fmt: on` hanya untuk alasan struktural yang sempit, bukan
   untuk menghindari format yang tidak disukai.
-- `pyproject.toml` tidak memuat `per-file-ignores`; semua pengecualian saat ini
-  ditulis inline pada baris kode. Jangan menambah `per-file-ignores`.
+- `pyproject.toml` saat ini tidak memuat `per-file-ignores`; pengecualian
+  ditulis inline pada baris kode.
 
 ## Python 3.15
 
 Target proyek adalah Python 3.15 tanpa jalur kompatibilitas ke versi lama.
 Kode baru wajib memakai sintaks yang tersedia di 3.15 dan tidak boleh menulis
 shim untuk 3.14 atau lebih lama. Checker `tools/quality/check_python.py`
-memeriksa `src/autooffice/**/*.py` dan `tests/**/*.py`. Pengecualian hanya boleh
-lewat komentar `# python-style: allow <rule>` pada baris yang sama, dengan
-alasan tertulis. Pengecualian bukan cara untuk menunda migrasi kode baru.
+memeriksa `src/autooffice/**/*.py` dan `tests/**/*.py`, bukan `tools`.
+Pengecualian hanya boleh lewat komentar `# python-style: allow <rule>` pada
+baris yang sama, dengan alasan tertulis. Pengecualian bukan cara untuk menunda
+migrasi kode baru.
 
 ### Anotasi future import
 
 Jangan menulis `from __future__ import annotations` di `src/autooffice` atau
 `tests`. Python 3.14 mengimplementasikan PEP 649 dan PEP 749 sehingga anotasi
-dievaluasi secara lazy secara default. Future import itu mendeprekasi perilaku
-tersebut dan mengubah modul kembali ke semantik string annotation PEP 563.
+dievaluasi secara lazy secara default. PEP 749 mendeprekasi future import itu;
+di 3.15 ia masih bekerja, tetapi mengubah modul kembali ke semantik string
+annotation PEP 563.
 
 - Dua semantik anotasi dalam satu codebase menyulitkan pemeriksaan tipe dan
   membuat `__annotations__` tidak konsisten.
@@ -439,14 +437,14 @@ Fitur berikut sudah dipakai dan menjadi gaya default:
   Tanda kurung tetap wajib bila exception ditangkap dengan `as`, misalnya
   `except (OSError, ValueError) as exc:`.
 
-Fitur Python 3.13 sampai 3.15 lain hanya dipakai bila kebutuhannya nyata:
-`@override` untuk method yang mengganti method induk, `typing.TypeIs` untuk
-predikat dua arah, `typing.ReadOnly` untuk key `TypedDict` yang tidak boleh
-diubah, `warnings.deprecated` untuk API yang akan dihapus, `Path.walk` untuk
-traversal direktori, dan `itertools.batched` untuk pemrosesan batch.
-`frozendict`, `sentinel`, explicit lazy imports, unpacking in comprehensions,
-dan `TypedDict` extra items belum dipakai repo; jangan menambah abstraksi hanya
-karena fitur tersedia.
+Fitur Python 3.12 yang boleh dipakai: `@override` untuk method yang mengganti
+method induk, `Path.walk` untuk traversal direktori, dan `itertools.batched`
+untuk pemrosesan batch. Fitur 3.13 sampai 3.15 lain hanya dipakai bila
+kebutuhannya nyata: `typing.TypeIs` untuk predikat dua arah, `typing.ReadOnly`
+untuk key `TypedDict` yang tidak boleh diubah, dan `warnings.deprecated` untuk
+API yang akan dihapus. `frozendict`, `sentinel`, explicit lazy imports,
+unpacking in comprehensions, dan `TypedDict` extra items belum dipakai repo;
+jangan menambah abstraksi hanya karena fitur tersedia.
 
 ### Checker gaya Python
 
