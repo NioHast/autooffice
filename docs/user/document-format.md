@@ -84,17 +84,20 @@ daftar aktif dan daftar pustaka. `format` (default `undip-msi`) menyediakan
 menimpa `citation.csl`; `glossary` menerima path relatif/absolut, default
 `terms.txt` bila ada.
 
-`report_name` wajib; kosong/whitespace ditolak `CLI-REPORT-NAME` saat build. DOCX
+`report_name` wajib dan tidak punya flag CLI pengganti; `--out` hanya memilih
+direktori. Nilai kosong/whitespace ditolak `CLI-REPORT-NAME` saat build. DOCX
 memakai stem ini sebagai nama berkas; PDF diekspor manual. Kunci lama
-(`daftar_gambar`, `preset`, `margin_preset`, `approval`, `statement`,
-`references`, `reference-doc`, `template`, `cover`) ditolak `CONFIG-UNKNOWN-KEY`.
+(`daftar_gambar`, `daftar_tabel`, `preset`, `margin_preset`, `approval`,
+`statement`, `references`, `reference-doc`, `template`, `cover`) ditolak
+`CONFIG-UNKNOWN-KEY`.
 
 ## Front matter Markdown
 
-Halaman front matter ditulis setelah YAML dan sebelum H1 bab pertama. Heading
-front/back tidak perlu `{-}`; `{-}` tidak mengubah nomor DOCX, tetapi validator
-caption memakainya melewati front matter. Pipeline tidak merender sampul;
-selaraskan teksnya dengan metadata.
+Halaman front matter ditulis setelah YAML dan sebelum H1 bab pertama. Penomoran
+heading front/back ditentukan peran section, bukan atribut Markdown. `{-}` tidak
+mengubah nomor DOCX; atribut itu hanya relevan untuk validasi caption front
+matter (`validate/captions.py`). Pipeline tidak merender sampul; selaraskan
+teksnya dengan metadata.
 
 ```markdown
 <!-- section: cover -->
@@ -114,6 +117,15 @@ JUDUL LAPORAN
   alt boleh kosong.
 - Abstrak Inggris memakai `AbstractBodyEn lang="en-US"`; tabel tata letak tidak
   perlu caption bila heading front bertanda `{-}`.
+- Contoh kerja sampul dan abstrak ada di
+  [examples/thesis-single/document.md](../../examples/thesis-single/document.md),
+  memakai style `CoverTitle`, `CoverLecturer`, `CoverImage`, `CoverName`,
+  `CoverInstitution`, `AbstractBody`, dan `AbstractKeywords`.
+- Halaman baru dimulai dengan blok raw OpenXML berikut:
+
+```{=openxml}
+<w:p><w:r><w:br w:type="page"/></w:r></w:p>
+```
 
 ## Peran section
 
@@ -139,11 +151,14 @@ geometri halaman `reference.docx`.
 - `#` Heading 1 (satu bab), `##` Heading 2, `###` Heading 3. Setiap Heading 1 di
   body menjadi bab bernomor otomatis mengikuti naskah. Tulis judul tanpa nomor;
   pipeline menambahkan nomor dan tidak menolak `# BAB I`.
-- H2/H3 boleh berbeda selama bersarang. `check` hanya menolak H2/H3 sebelum H1
-  pertama di body (`CFG-BODY-ORDER`), bukan lompatan level.
+- H2/H3 boleh berbeda selama bersarang. Body harus dimulai dengan Heading 1;
+  H2/H3 sebelum H1 pertama ditolak (`CFG-BODY-ORDER`); lompatan level tidak
+  diperiksa.
 - Heading `front`/`back`, termasuk `# Lampiran`/`# Lampiran N ...`, tidak
-  bernomor tanpa `{.unnumbered}` atau `{-}`. Atribut itu pada heading body tidak
-  menghapus nomor DOCX; efeknya hanya melewati kapitalisasi dan pemisah `BAB`.
+  memerlukan atribut apa pun untuk tidak bernomor: `package/sections.py`
+  mematikan numbering H1-H3 berdasarkan peran. Atribut `{.unnumbered}`/`{-}`
+  pada heading body tidak menghapus nomor DOCX; efeknya hanya melewati
+  kapitalisasi dan pemisah `BAB`.
 - Filter meng-uppercase H1 body. `bab_roman`: label `BAB` baris 1, judul baris 2;
   `arabic_dotted`: nomor dan judul satu baris.
 
@@ -163,9 +178,11 @@ Label caption dan judul daftar wajib ditulis di `document.md`; pipeline tidak
 memakai label bawaan, label dari `reference.docx`, atau label dari format.
 
 - `captions.enabled: false`/`captions: false` mematikan caption; label tidak
-  wajib. Bentuk `captions: true` lama tetap diterima. Caption aktif (bawaan)
-  mewajibkan `table.label`/`figure.label` (`CAPTION-CONFIG`); `separator` default spasi.
-- Kunci asing ditolak `CONFIG-UNKNOWN-KEY`; tipe salah `CONFIG-TYPE`.
+  wajib. `captions: true` dikenali tetapi selalu gagal `CAPTION-CONFIG` karena
+  tidak ada label; gunakan map `captions` dengan `table.label`/`figure.label`.
+  Caption aktif (bawaan) juga mewajibkan label; `separator` default spasi.
+- Kunci asing ditolak `CONFIG-UNKNOWN-KEY`; nilai `titles.*` kosong atau bukan
+  teks ditolak `CONFIG-TYPE`.
 - `titles.toc` wajib saat daftar isi aktif (`TOC-TITLE`); `titles.tables`,
   `figures`, `equations`, dan `appendices` wajib bila marker daftar terkait ada
   (`LIST-TITLE`).
@@ -186,7 +203,8 @@ keduanya harus konsisten dan filter tidak menyisipkan daftar isi di posisi lain.
 
 Dokumen dengan satu field `TOC` tidak menerima field kedua; filter membuang
 marker dan tetap idempoten. Word memperbarui field saat dibuka/dicetak; setelah
-build tekan Ctrl+A lalu F9.
+build tekan Ctrl+A lalu F9. Jangan menulis `PAGEREF` atau daftar paragraf
+manual; daftar isi dan daftar dibuat pipeline.
 
 ## Tabel
 
@@ -269,17 +287,20 @@ di-stage ke workspace sebagai `citation.csl` dan `references.bib`; URL
 
 - Blok kode berpagar memakai style `SourceCode` dari `reference.docx`. Tag bahasa
   pada pembuka fence memakai penyorotan sintaks bawaan Pandoc; pipeline tidak
-  menyediakan flag atau konfigurasi `--highlight-style`.
+  menyediakan flag atau konfigurasi `--highlight-style`. Jangan memakai tabel
+  Markdown untuk kode atau menyalin hasil sorotan sebagai teks biasa.
 - Daftar berurut dan tidak berurut memakai sintaks Markdown biasa; Pandoc
-  menentukan format angka.
+  menentukan format angka. Jangan menulis nomor daftar manual.
 - Persamaan display ditulis dengan LaTeX; Pandoc mengubahnya menjadi OMML, lalu
   filter `equations` memberi nomor `(bab.n)`.
 
 ## Lampiran
 
 Tulis `# Lampiran` atau beberapa Heading 1 `# Lampiran N ...` setelah bab
-terakhir, di rentang peran `back`. Setiap heading yang cocok menjadi entri DAFTAR
-LAMPIRAN melalui field `TC`; pipeline menulis field `TOC \f "Appendix"`.
+terakhir, di rentang peran `back`. Hanya `# Lampiran <angka> ...` yang cocok
+dengan pola `filter/lists.py` dan menjadi entri DAFTAR LAMPIRAN melalui field
+`TC`; `# Lampiran` tanpa nomor tidak masuk daftar. Pipeline menulis field
+`TOC \f "Appendix"` untuk daftar.
 
 ## Check dan build
 
