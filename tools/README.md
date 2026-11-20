@@ -22,7 +22,8 @@ untuk gate dan checker.
 
 | Alat | Fungsi |
 | --- | --- |
-| `quality/gate.py` | Gate lokal berurutan: format, lint, types, imports, tests, coverage policy, lock, docs, test quality, no-legacy, removed-features, Python style, identifiers, source-style, contracts, schema symmetry, display literals, complexity, filter-contract, dan lane-contracts. |
+| `quality/gate.py` | Gate lokal berurutan: format, lint, types, imports, gen-docs, tests, coverage policy, lock, docs, test quality, no-legacy, removed-features, Python style, identifiers, source-style, contracts, schema symmetry, display literals, complexity, filter-contract, dan lane-contracts. |
+| `quality/gen_docs.py` | Menulis ulang atau memeriksa blok tabel dokumentasi yang dihasilkan dari parser CLI, skema konfigurasi, dan langkah gate. |
 | `quality/check_docs.py` | Memeriksa tautan relatif di README/docs aktif, TOC, judul, code fence, keterjangkauan indeks, dan registry `docs/dev/references.md`. |
 | `quality/check_tests.py` | Memindai AST fungsi `test_*` dan melaporkan assertion, sleep, network, dan penulisan path. |
 | `quality/check_coverage.py` | Membaca `.coverage` hasil `pytest-cov` dan menerapkan kebijakan coverage berbasis risiko. |
@@ -67,6 +68,7 @@ untuk gate dan checker.
 - [Quality gates](../docs/dev/quality-gates.md)
 - [Rencana refactor](../docs/dev/archive/refactor-plan.md)
 - [Gate](quality/gate.py)
+- [Generator dokumentasi](quality/gen_docs.py)
 - [Check docs](quality/check_docs.py)
 - [Check contracts](quality/check_contracts.py)
 - [Check schema symmetry](quality/check_schema_symmetry.py)
