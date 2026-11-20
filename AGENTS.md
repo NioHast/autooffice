@@ -18,11 +18,14 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
   atau meng-embed font.
 - Semua perubahan wajib lolos `uv run python tools/quality/gate.py`. Jangan
   commit atau push bila gate gagal.
+- Gate dijalankan tanpa pipe; yang dibaca exit code, bukan potongan output.
 - Setiap topik yang selesai wajib menambah entri di
   `AUTO_OFFICE_EXECUTION_LOG.md` berisi masalah, resolusi, dan verifikasi.
   Penulisan entri dilakukan scribe atau orchestrator.
 - Branch permanen hanya `main`. Branch kerja sementara dibuat dari `main` dan
   dihapus setelah merge.
+- Reviewer read-only harus menyetujui sebelum merge.
+- Worktree dihapus setelah branch merge; branch kerja tidak ditumpuk.
 - Tag rilis `vX.Y.Z` satu per rilis. Tag `pre-pdf-removal` dan
   `backup/main-before-msg-rewrite` permanen dan tidak boleh dihapus.
 - Jangan rewrite history. Bila terpaksa, buat arsip baru dan catat di
@@ -32,8 +35,13 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 - Jangan tinggalkan referensi ke fitur, path, package, atau alat yang sudah
   dihapus, dan jangan menulis nama fase, task, atau plan di kode atau dokumen
   aktif. Dokumentasi aktif hanya menjelaskan perilaku saat ini.
+- Dokumentasi aktif tidak menulis tabel fakta dengan tangan; klaim perilaku
+  harus menautkan test atau sumber, dan tidak boleh menjanjikan penegakan
+  yang tidak ada.
 - Sumber kebenaran adalah `document.md`, `deck.yaml`, dan aset sumbernya.
   DOCX dan PPTX adalah artefak build dan tidak boleh disunting langsung.
+- Artefak DOCX tidak boleh memuat path absolut di metadata paket; verifikasi
+  menggagalkan build. PPTX belum punya verifier setara.
 - Permukaan resmi hanya package `autooffice`, `tools/quality/`, dan
   `tools/mutation/`. Jangan menambah entry point, path, atau dependency baru
   tanpa memperbarui `pyproject.toml` dan `uv.lock`.
@@ -47,11 +55,11 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 
 ## DOCX authoring
 
-- Sumber kebenaran: `document.md`, `references.bib`, `istilah.tsv`, dan `gambar/`;
+- Sumber kebenaran: `document.md`, `references.bib`, `terms.txt`, dan `gambar/`;
   DOCX adalah artefak build, sedangkan PDF diekspor manual dari Word.
 - Satu dokumen adalah satu `document.md`; tidak ada mode folder atau file bab
-  terpisah. Setiap Heading 1 harus cocok dengan urutan `body` pada
-  `structure.yaml`.
+  terpisah. Setiap Heading 1 body harus berurutan sesuai peran section yang
+  ditandai marker `<!-- section: ... -->`.
 - Jangan menulis nomor bab, tabel, gambar, atau persamaan secara manual.
 - Tabel wajib memiliki baris `: Judul tabel`. Gambar wajib memiliki alt text
   non-kosong.
@@ -86,7 +94,7 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 
 ## Permukaan edit
 
-- DOCX: `document.md`, `references.bib`, `istilah.tsv`, dan `gambar/`.
+- DOCX: `document.md`, `references.bib`, `terms.txt`, dan `gambar/`.
 - Deck: `deck.yaml`, `copy.yaml`, `transcripts.md`, `assets/`, dan `diagrams/`.
 - Output build (`.laporan/`, `.laporan-build/`, `.autooffice/`,
   `.autooffice-build/`, `out/`, DOCX, dan PPTX) tidak boleh disunting. PDF
@@ -103,9 +111,8 @@ uv run autooffice doctor
 ```
 
 Tidak ada target `pdf` atau `all`. `slides` memerlukan extra `google` dan
-kredensial OAuth. Tambahkan `--terms` untuk gate glosarium DOCX, `--dry-run`
-untuk validasi tanpa output, dan `--keep-intermediate` untuk menyimpan
-intermediate.
+kredensial OAuth. Gunakan `--dry-run` untuk validasi tanpa output dan `--keep`
+untuk menyimpan intermediate DOCX.
 
 ## Prasyarat diagram
 
