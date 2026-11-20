@@ -383,7 +383,7 @@ pertama yang body AST-nya sama.
 | Verdict | Arti | Sinyal yang memicunya |
 | --- | --- | --- |
 | `KEEP` | Tidak ada sinyal kelemahan. | Tidak ada. |
-| `KEEP-WEAK` | Test berharga, assertion perlu diperkuat. | `broad_raises`, `exit_code_only`, `env_dependent`, `platform_skip_only`. |
+| KEEP-WEAK | Test berharga, assertion perlu diperkuat. | `broad_raises`, `exit_code_only`, `env_dependent`, `platform_skip_only`. |
 | `MERGE` | Duplikat atau tumpang tindih. | `duplicate_body`, `integration_in_unit`. |
 | `TRIM` | Sebagian berharga, sebagian detail implementasi. | `private_access`, `exact_snapshot`. |
 | `REMOVE` | Tidak memberi sinyal regresi. | `no_assert`, `tautology`, `expected_from_sut`, `existence_only`. |
@@ -427,7 +427,7 @@ menjalankan satu alur panjang, bukan untuk membuat gate hijau.
 
 | Sinyal | Verdict dan keyakinan | Arti |
 | --- | --- | --- |
-| `no_unique_coverage` | `KEEP-WEAK` / low | Test tidak punya baris yang hanya dicakup dirinya sendiri. Ini informasi overlap, bukan vonis duplikat. |
+| `no_unique_coverage` | KEEP-WEAK / low | Test tidak punya baris yang hanya dicakup dirinya sendiri. Ini informasi overlap, bukan vonis duplikat. |
 | `god_test` | `TRIM` / medium | Test mencakup baris melebihi `--max-covered-lines`; pecah per perilaku bila memang terlalu luas. |
 | `integration_only_lines` | high pada tingkat baris | Baris hanya dicakup test integration, bukan unit. Sinyal ini baru muncul bila context integration ikut dijalankan. |
 
@@ -467,7 +467,7 @@ tim menghapus test, bukan memperbaiki mutunya.
 ### Batas keseluruhan
 
 Sinyal deterministik bukan keputusan akhir. `KEEP` tidak membuktikan test kuat,
-dan `KEEP-WEAK`, `TRIM`, atau `REMOVE` tidak membuktikan test harus diubah.
+dan KEEP-WEAK, `TRIM`, atau `REMOVE` tidak membuktikan test harus diubah.
 Keputusan tetap memakai kontrak, riwayat bug, biaya perawatan, dan checklist di
 dokumen ini. Mutation testing tersedia manual
 (lihat [mutation-testing.md](mutation-testing.md)) dan belum menjadi gate.

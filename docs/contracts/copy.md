@@ -206,8 +206,8 @@ allow:
 | Merge config, severity, dan path | `tests/deck/copy/test_copy_config.py`; `test_copy_correctness.py`. |
 | Rule pack bilingual | `tests/deck/copy/test_language.py`. |
 | Transcript mapping dan allow inert | `tests/deck/copy/test_transcript.py`; `test_copy_correctness.py`. |
-| Golden diagnostic | `tests/golden/copy/demo.json` (planned); F1-COPY. |
-| Build gagal pada error | Integration `tests/deck/copy/test_build_gate.py` (planned). |
+| Golden diagnostic | Belum ada golden; fixture di `tests/fixtures/copy/`. |
+| Build gagal pada error | Integration `tests/cli/test_deck_build.py::test_build_deck_copy_error_stops_before_render`. |
 | Tanpa network atau LLM | `tests/deck/copy/test_checker.py`; bagian 8.7. |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

@@ -23,7 +23,7 @@ memuat keputusan yang mengikat.
    `autooffice`, entry point `autooffice`, satu gate, dan checker di
    `tools/quality/`.
 3. **Tanpa shim.** Tidak ada shim, alias package, alias import, atau fallback
-   ke `src/docgen`. Identifier yang dipertahankan (`DocgenError`, `DOCGEN`,
+   ke package lama. Identifier yang dipertahankan (`DocgenError`, `DOCGEN`,
    `DOCGEN_WINWORD`, `DOCGEN_PANDOC`, dan `LAPORAN_PANDOC`) hanya boleh
    diubah lewat ADR baru.
 4. **Rename terpisah.** Rename repo GitHub dan folder lokal adalah langkah

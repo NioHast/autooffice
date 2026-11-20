@@ -22,11 +22,11 @@ Jalankan gate dari akar repo sebelum commit:
 uv run python tools/quality/gate.py
 ```
 
-Gate menjalankan Ruff format, Ruff check, mypy, lint-imports, pytest dengan
-coverage, coverage policy, lock check, docs checker, test-quality checker,
-no-legacy, removed-features, Python style, identifiers, source-style, kontrak
-kode, simetri schema, display literals, complexity, filter contract, dan lane
-contracts. Gate berhenti pada kegagalan pertama dan tidak memanggil Word,
+Gate menjalankan Ruff format, Ruff check, mypy, lint-imports, gen-docs,
+doc-refs, removed-features, pytest dengan coverage, coverage policy, lock check,
+docs checker, test-quality checker, no-legacy, Python style, identifiers,
+source-style, kontrak kode, simetri schema, display literals, complexity, filter
+contract, dan lane contracts. Gate berhenti pada kegagalan pertama dan tidak memanggil Word,
 PowerPoint, Google live, atau jaringan.
 
 Untuk membaca temuan test quality tanpa menjalankan gate:

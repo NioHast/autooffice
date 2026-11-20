@@ -103,9 +103,9 @@ agent, tanpa dua sumber yang harus dijaga bersamaan.
   build berturut-turut menghasilkan sha256 yang sama, dan 36/36 heading+caption
   identik.
 - `style_reference` memverifikasi `BAKED_STYLE_IDS` dan tidak menulis ulang
-  kelima style itu; perubahan perilaku tercakup oleh
-  `tests/docx/test_style_reference.py`, `tests/docx/test_toc.py`, dan
-  `tests/docx/test_lists.py`.
+  kelima style itu; stage dan simbol itu sudah tidak ada (historis). Test hidup
+  yang relevan adalah `tests/formats/test_conformance.py`,
+  `tests/docx/test_filter_toc.py`, dan `tests/docx/test_filter_lists.py`.
 
 ## Amandemen 2026-11-16: front matter di `document.md`
 

@@ -4,8 +4,9 @@
 Gate menjalankan langkah secara berurutan dan berhenti pada kegagalan pertama
 yang memblokir. Semua perintah bersifat lokal: Ruff, mypy, pytest dengan
 coverage, coverage policy berbasis risiko, import contracts, lock check, docs
-checker, test-quality checker, pemeriksa path/package, pemeriksa fitur PDF/COM
-yang dihapus, checker style Python, checker identifier, checker komentar,
+checker, test-quality checker, pemeriksa path/package, pemeriksa referensi
+dokumentasi, pemeriksa fitur PDF/COM yang dihapus, checker style Python,
+checker identifier, checker komentar,
 checker sinkronisasi tabel dokumentasi (`gen-docs`), checker kontrak kode
 (`contracts`), checker simetri schema (`schema-symmetry`), checker literal
 tampilan (`display-literals`), checker kompleksitas (`complexity`), checker
@@ -62,6 +63,18 @@ def build_steps() -> tuple[Step, ...]:
             ("uv", "run", "python", "tools/quality/gen_docs.py", "--check"),
         ),
         Step(
+            "doc-refs",
+            "Pemeriksa path repo dan kode error pada dokumentasi",
+            ("uv", "run", "python", "tools/quality/check_doc_refs.py"),
+            blocking=True,
+        ),
+        Step(
+            "removed-features",
+            "Pemeriksa import, path, istilah dokumen, dan konfigurasi fitur yang dihapus",
+            ("uv", "run", "python", "tools/quality/check_removed_features.py"),
+            blocking=True,
+        ),
+        Step(
             "tests",
             "Pytest dengan coverage line dan branch",
             (
@@ -94,12 +107,6 @@ def build_steps() -> tuple[Step, ...]:
             "no-legacy",
             "Pemeriksa path, package, dan teknologi legacy",
             ("uv", "run", "python", "tools/quality/check_no_legacy.py"),
-        ),
-        Step(
-            "removed-features",
-            "Pemeriksa import, path, dan konfigurasi fitur PDF/COM yang dihapus",
-            ("uv", "run", "python", "tools/quality/check_removed_features.py"),
-            blocking=True,
         ),
         Step(
             "python-style",

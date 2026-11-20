@@ -148,7 +148,7 @@ bernilai `null` atau daftar kosong, misalnya:
 
 | Berkas | Kode | Alasan |
 | --- | --- | --- |
-| `docs/04-tanpa-heading-1.md` | `CFG-BODY-ORDER` | Dokumen tidak memiliki Heading 1, sehingga urutan `body` pada struktur tidak terpenuhi. |
+| `tools/parity/corpus/docs/04-tanpa-heading-1.md` | `CFG-BODY-ORDER` | Dokumen tidak memiliki Heading 1, sehingga urutan `body` pada struktur tidak terpenuhi. |
 | `errors/caption-prefix.md` | `CAPTION-TEXT-PREFIX` | Caption sumber sudah memuat label dan nomor; judul wajib ditulis tanpa prefix. |
 | `errors/table-prefix-english.md` | `CAPTION-TEXT-PREFIX` | Caption body memakai label dan nomor Inggris `Table 1.1`; judul wajib ditulis tanpa prefix. |
 

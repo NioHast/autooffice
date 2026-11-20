@@ -63,11 +63,11 @@ PlantUML 1.2026.10 adalah rilis stabil 2026-11-11. Unduh
 - [PlantUML download](https://plantuml.com/download)
 - [Rilis PlantUML 1.2026.10](https://github.com/plantuml/plantuml/releases/tag/v1.2026.10)
 
-Simpan jar di lokasi tetap, misalnya `tools/plantuml-1.2026.10.jar`, lalu
-periksa:
+Simpan jar di lokasi tetap di luar repo, misalnya
+`~/tools/plantuml-1.2026.10.jar`, lalu periksa:
 
 ```bash
-java -jar tools/plantuml-1.2026.10.jar --version
+java -jar ~/tools/plantuml-1.2026.10.jar --version
 ```
 
 Alternatifnya, gunakan launcher `plantuml` dari manajer paket atau skrip

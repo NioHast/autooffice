@@ -35,7 +35,7 @@ setelah F0 wajib memiliki ADR.
 | [0021-table-heading-structure.md](0021-table-heading-structure.md) | Heading di dalam tabel bukan struktur dokumen (`numId=0` hanya bila belum ada `numPr`, selalu `outlineLvl=9`); wrapper `w:ins`/`w:sdt`/`w:moveTo`/`w:customXml` transparan dan section break serta `iter_sections` memakai host. | diterima |
 | [0022-lane-contracts.md](0022-lane-contracts.md) | Kontrak produk di `docs/contracts/` dan kontrak lane di `docs/dev/lanes/`; perubahan kontrak lane tidak butuh ADR, perubahan kontrak produk tetap butuh. | diterima |
 | [0023-caption-prefix-fail-loud.md](0023-caption-prefix-fail-loud.md) | Satu parser prefix caption; tanda baca setelah nomor adalah separator; label Inggris `Table`/`Figure` termasuk bersufiks gagal keras; front matter dan gambar sel tabel dikecualikan. | superseded oleh 0024 (caption judul saja; parser prefix dihapus) |
-| [0024-clean-room-docx-engine.md](0024-clean-room-docx-engine.md) | Engine clean room `docx_next/` dengan Pandoc, satu filter JSON Python, dan package pass `lxml`; mencabut ADR 0019 dan 0023; menggantikan kunci dokumen ADR 0020; menegaskan ADR 0013; manifest `out/build.json`; terms tanpa marker. | diterima |
+| [0024-clean-room-docx-engine.md](0024-clean-room-docx-engine.md) | Engine clean room dengan Pandoc, satu filter JSON Python, dan package pass `lxml`; mencabut ADR 0019 dan 0023; menggantikan kunci dokumen ADR 0020; menegaskan ADR 0013; manifest `out/build.json`; terms tanpa marker. | diterima |
 
 ## Aturan ADR
 

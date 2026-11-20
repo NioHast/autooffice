@@ -48,9 +48,9 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Aturan:** Setelah kontrak, entry point, atau pipeline berubah, hapus modul,
   helper, fallback, dan scaffolding yang tidak lagi dipanggil. Jangan
   mempertahankan shim agar test lama tetap lulus.
-- **Alasan:** Nama preset lama, scaffolding lane, `CLI-LANE-*`, `tools/dev`, dan
-  adapter PowerShell lama tetap hidup setelah arsitektur pengganti selesai;
-  semuanya baru dihapus pada pembersihan lanjutan.
+- **Alasan:** Nama preset lama, scaffolding lane, `CLI-LANE-*`, direktori tool
+  pengembang lama, dan adapter PowerShell lama tetap hidup setelah arsitektur
+  pengganti selesai; semuanya baru dihapus pada pembersihan lanjutan.
 - **Ditegakkan oleh:** `tools/quality/check_no_legacy.py`,
   `tools/quality/check_removed_features.py`, dan
   `tests/packaging/test_autooffice_package.py::test_legacy_entry_point_and_package_are_removed`.
@@ -114,7 +114,7 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   tanpa gate gagal.
 - **Ditegakkan oleh:** `tools/quality/check_removed_features.py` (langkah gate
   `removed-features`) dan
-  `tests/tools/test_removed_features.py::test_gate_wires_removed_features_after_no_legacy`.
+  `tests/tools/test_removed_features.py::test_gate_wires_removed_features_before_tests`.
 
 ## 8. Jangan menambah dependency tanpa lock
 

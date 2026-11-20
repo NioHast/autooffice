@@ -22,14 +22,15 @@ untuk gate dan checker.
 
 | Alat | Fungsi |
 | --- | --- |
-| `quality/gate.py` | Gate lokal berurutan: format, lint, types, imports, gen-docs, tests, coverage policy, lock, docs, test quality, no-legacy, removed-features, Python style, identifiers, source-style, contracts, schema symmetry, display literals, complexity, filter-contract, dan lane-contracts. |
+| `quality/gate.py` | Gate lokal berurutan: format, lint, types, imports, gen-docs, doc-refs, removed-features, tests, coverage policy, lock, docs, test quality, no-legacy, Python style, identifiers, source-style, contracts, schema symmetry, display literals, complexity, filter-contract, dan lane-contracts. |
 | `quality/gen_docs.py` | Menulis ulang atau memeriksa blok tabel dokumentasi yang dihasilkan dari parser CLI, skema konfigurasi, dan langkah gate. |
 | `quality/check_docs.py` | Memeriksa tautan relatif di README/docs aktif, TOC, judul, code fence, keterjangkauan indeks, dan registry `docs/dev/references.md`. |
 | `quality/check_tests.py` | Memindai AST fungsi `test_*` dan melaporkan assertion, sleep, network, dan penulisan path. |
 | `quality/check_coverage.py` | Membaca `.coverage` hasil `pytest-cov` dan menerapkan kebijakan coverage berbasis risiko. |
 | `quality/check_python.py` | Memeriksa future import, alias typing warisan, dan API stdlib deprecated. |
 | `quality/check_no_legacy.py` | Memeriksa path, package, import, entry point, dan teknologi legacy; exit 1 bila ada pelanggaran aktif. |
-| `quality/check_removed_features.py` | Memeriksa import, path, dependency, `.mmd`, aset font PJS, dan konfigurasi fitur PDF/COM/Mermaid yang dihapus. |
+| `quality/check_doc_refs.py` | Memeriksa path repo di inline code dan kode error di `AGENTS.md`, `README.md`, dan `docs/**/*.md` aktif; code fence dan arsip dilewati. |
+| `quality/check_removed_features.py` | Memeriksa import, path, dependency, `.mmd`, aset font PJS, konfigurasi PDF/COM/Mermaid, dan istilah lama pada dokumen aktif. |
 | `quality/check_identifiers.py` | Memeriksa identifier definisi dan referensi wajib bahasa Inggris. |
 | `quality/check_source_style.py` | Memeriksa komentar dan docstring bebas bahasa rencana atau riwayat. |
 | `quality/check_contracts.py` | Memeriksa kontrak kode: ekspor `CONTRACT`, kasus minimum, cakupan path, kesesuaian jumlah kasus dengan dokumen kontrak, path `ConfigKey` terhadap schema, dan alasan literal. |

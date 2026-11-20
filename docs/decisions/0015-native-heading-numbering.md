@@ -95,9 +95,8 @@ setiap paragraf.
 - Judul TOC dan daftar tabel/gambar tidak ikut bernomor karena style-nya
   memakai `numId=0`; `TOCHeading` juga wajib `numId=0`.
 - Output DOCX berubah: heading tanpa teks nomor, `word/numbering.xml` baru
-  pada turunan yang belum memilikinya, dan header `STYLEREF`. Golden
-  `tests/fixtures/golden/docx/minimal/baseline.json` diregenerasi lewat
-  `tests/fixtures/golden/docx/minimal/normalize.py --update`.
+  pada turunan yang belum memilikinya, dan header `STYLEREF`. Golden DOCX
+  diregenerasi lewat normalizer saat itu.
 - Reference turunan sekarang bergantung pada `structure.numbering`, bukan
   hanya `format.yaml`. Dua struktur dengan `BAB_ROMAN` dan `ARABIC_DOTTED`
   menghasilkan `lvlText` berbeda.
@@ -169,8 +168,8 @@ setiap paragraf.
   `src/`.
 - Fungsi dihapus: **13** dari `package/heading_numbering.py` dan **6** dari
   `markdown/headings.py`.
-- Detail pengukuran dan gate ada di `tests/docx/test_native_numbering.py`
-  dan `tests/docx/test_style_parity.py`.
+- Detail pengukuran dan gate ada di `tests/docx/test_numbering_modes.py`
+  dan `tests/formats/test_conformance.py`.
 
 ## Status
 
