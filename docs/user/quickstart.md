@@ -4,7 +4,8 @@ Panduan singkat dari naskah kosong sampai DOCX, lalu dari `deck.yaml` sampai
 PPTX/Slides. PDF diekspor manual dari Word atau PowerPoint setelah review.
 Sumber DOCX adalah satu berkas `document.md`: tidak ada direktori bab terpisah
 dan `check` maupun `build` menerima path berkas itu secara langsung. Semua
-perintah `autooffice` dijalankan dari akar repo:
+perintah `autooffice` dijalankan dari akar repo. Dari luar direktori repo,
+gunakan `uv run --project <repo> autooffice ...`:
 
 ```bash
 uv run autooffice <perintah> ...
@@ -32,13 +33,16 @@ tugas/
 |-- references.bib
 |-- terms.txt          # opsional, glosarium istilah asing
 `-- gambar/            # opsional, dipakai bila ada gambar
+    |-- diagram.png
+    `-- plantuml-<hash>.png
 ```
 
 Path relatif di `document.md` dicari dari direktori berkas itu. `bibliography`,
 `csl`, dan `glossary` juga menerima path absolut; hindari `..` agar naskah
 portabel. Gambar tidak divalidasi engine, jadi pastikan path relatif dan
 berkasnya benar. `terms.txt` berisi satu istilah per baris dengan `#` untuk
-komentar; `references.bib` berisi entri BibTeX untuk sitasi.
+komentar; `references.bib` berisi entri BibTeX untuk sitasi. Bibliografi dan
+CSL lokal di-stage ke workspace build.
 
 Cara tercepat adalah menyalin salah satu contoh dari akar repo, lalu
 menyesuaikan isinya:
@@ -49,7 +53,8 @@ rm -rf tugas/out tugas/Tugas.docx tugas/build.json tugas/Tugas.build
 ```
 
 Jangan menyalin `out/`, `build.json`, atau `*.build/` dari contoh; semuanya
-artefak build.
+artefak build. `references.bib` pada contoh sudah memuat entri `pandoc2024`
+yang dipakai body; ganti isinya dengan pustaka sendiri.
 
 ## 2. Tulis front matter
 
@@ -71,6 +76,9 @@ captions:
     label: "Tabel"
   figure:
     label: "Gambar"
+bibliography: references.bib
+titles:
+  bibliography: "DAFTAR PUSTAKA"
 ---
 
 <!-- section: cover -->
@@ -113,9 +121,10 @@ Jangan menulis nomor bab; nomor ditambahkan sesuai `heading_numbering`:
 - `arabic_dotted`: `1.`, `1.1.`, `1.1.1.`
 
 Heading 2 dan 3 boleh berbeda antar dokumen selama tetap bersarang dan tidak
-melompati level. Tabel data perlu baris `: Judul tabel`, gambar perlu alt text
-non-kosong yang menjadi caption, dan istilah yang cocok di `terms.txt`
-dimiringkan sebagai istilah asing saat build.
+melompati level. Urutan heading tidak ditentukan daftar bab tetap; body
+mengikuti urutan Heading 1 di naskah. Tabel data perlu baris `: Judul tabel`,
+gambar perlu alt text non-kosong yang menjadi caption, dan istilah yang cocok
+di `terms.txt` dimiringkan sebagai istilah asing saat build.
 
 ## 4. Check
 
@@ -143,11 +152,11 @@ DOCX memakai field native Word yang tidak diisi otomatis. Sebelum review atau
 ekspor PDF, buka DOCX di Word, tekan Ctrl+A lalu F9. Untuk daftar isi, pengguna
 juga dapat memakai References > Update Table.
 
-Flag `--keep` menyimpan intermediate dan workspace build. Diagram ditulis
-sebagai fence `{.plantuml caption="..."}` dan dirender menjadi PNG saat build.
-Istilah dari `terms.txt` diterapkan otomatis tanpa flag tambahan. Tidak ada
-target `pdf` atau `all`; PDF diekspor manual dari Word
-(lihat [pdf-export.md](pdf-export.md)).
+Flag `--keep` mempertahankan `<nama>.pandoc.docx` dan `<nama>.build/`; tanpa
+flag keduanya dibersihkan. Diagram ditulis sebagai fence
+`{.plantuml caption="..."}` dan dirender menjadi PNG saat build. Istilah dari
+`terms.txt` diterapkan otomatis tanpa flag tambahan. Tidak ada target `pdf`
+atau `all`; PDF diekspor manual dari Word (lihat [pdf-export.md](pdf-export.md)).
 
 ## 6. Periksa output
 
@@ -194,20 +203,27 @@ dengan Liberation Sans. Sinkronkan ke Google Slides setelah
 uv run autooffice build deck-saya/deck.yaml --target slides
 ```
 
-Tutorial OAuth ada di [google-oauth.md](google-oauth.md); PDF diekspor manual
-dari PowerPoint (lihat [pdf-export.md](pdf-export.md)). Rincian authoring ada
-di [deck-authoring.md](deck-authoring.md), target dan
-flag di [CLI AutoOffice](cli.md), dan konsep pipeline di
+Tutorial OAuth ada di [google-oauth.md](google-oauth.md). Rincian authoring
+ada di [deck-authoring.md](deck-authoring.md), target dan flag di
+[CLI AutoOffice](cli.md), dan konsep pipeline di
 [deck-pipeline.md](../learn/deck-pipeline.md).
 
 ## Batasan
 
+### DOCX
+
 - Tidak ada pemecahan bab ke berkas terpisah.
 - Tidak ada perintah `new` atau `list`; salin contoh atau buat berkas sendiri.
-- `check` tidak memeriksa keberadaan gambar atau bibliografi.
+- `check` DOCX tidak memeriksa keberadaan gambar atau bibliografi.
 - DOCX bukan sumber. Edit `document.md`, lalu build ulang.
-- AutoOffice tidak memakai COM, `pywin32`, atau Office desktop. PDF hanya
-  dibuat oleh pengguna lewat ekspor manual di Word.
+- AutoOffice tidak memakai COM, `pywin32`, atau Office desktop. PDF DOCX
+  diekspor manual dari Word.
+
+### Deck
+
+- `check` deck memeriksa aset yang dirujuk (`assets/`, `diagrams/`), coverage,
+  layout, copy, dan transkrip.
+- PDF deck diekspor manual dari PowerPoint; tidak ada target `pdf` atau `all`.
 
 ## Contoh
 

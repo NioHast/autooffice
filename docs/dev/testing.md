@@ -127,8 +127,9 @@ lokal; jangan menulis path mesin di snapshot atau dokumen.
 
 ### Dokumen uji
 
-Setiap dokumen menguji satu aturan. Tujuh dokumen menghasilkan DOCX. Dokumen
-nomor 4 menguji kegagalan validasi struktur dan tidak menghasilkan DOCX.
+Sebagian besar dokumen menguji satu aturan; `08-campuran.md` menggabungkan
+tabel, gambar, dan blok kode. Tujuh dokumen menghasilkan DOCX. Dokumen nomor 4
+menguji kegagalan urutan heading body dan tidak menghasilkan DOCX.
 
 | Berkas | Aturan | Hasil snapshot |
 | --- | --- | --- |
@@ -136,10 +137,10 @@ nomor 4 menguji kegagalan validasi struktur dan tidak menghasilkan DOCX.
 | `02-caption-prefix.md` | Caption ditulis sebagai judul saja tanpa label dan nomor. | Caption `Tabel 1.1 Data responden` dan `Gambar 1.1 Kotak`; prefix ditulis filter. |
 | `03-dua-tabel-caption-atas.md` | Dua tabel berurutan dengan caption atas. | Dua tabel, caption `Tabel 2.1 Data pertama` dan `Tabel 2.2 Data kedua`. |
 | `04-tanpa-heading-1.md` | Dokumen tanpa Heading 1. | Build berhenti dengan `CFG-BODY-ORDER`; tidak ada DOCX dan hash DOCX bernilai `null`. |
-| `05-footnote-istilah-asing.md` | Footnote berisi istilah asing. | Dua footnote gaya `FootnoteText`; istilah `machine learning` dan `transfer learning` tetap utuh. |
+| `05-footnote-istilah-asing.md` | Footnote berisi istilah asing. | Dua footnote gaya `FootnoteText`; istilah asing `machine learning` dan `transfer learning` tetap utuh. |
 | `06-persamaan-nomor-bab.md` | Persamaan tampil dan nomor per bab. | Dua persamaan tampil dengan nomor `(1.1)` dan `(2.1)`. |
-| `07-lampiran.md` | Lampiran pada struktur tesis. | Tujuh section; heading `Lampiran 1 Data Dictionary` dan `Lampiran 2 Kuesioner`; tabel lampiran menjadi `Tabel 5.1`. |
-| `08-campuran.md` | Tabel, gambar, dan blok kode dalam satu dokumen. | Dua tabel (satu tabel data dan satu tabel blok kode), satu gambar, caption `Tabel 2.1` dan `Gambar 2.1`. |
+| `07-lampiran.md` | Lampiran pada struktur tesis. | Tujuh section; heading `Lampiran 1 Data Dictionary` dan `Lampiran 2 Kuesioner`; caption `Tabel 5.1 Kamus data lampiran`. |
+| `08-campuran.md` | Tabel, gambar, dan blok kode dalam satu dokumen. | Satu tabel data, satu gambar, dan satu blok kode paragraf `SourceCode` (`in_table: false`); caption `Tabel 2.1 Hasil pengujian` dan `Gambar 2.1 Diagram kotak`. |
 
 Dokumen `02-caption-prefix.md` memakai caption judul-saja. Prefix label dan
 nomor di caption sumber ditolak dengan `CAPTION-TEXT-PREFIX` dan diuji terpisah
@@ -160,18 +161,22 @@ Setiap snapshot memakai `schema_version: 1` dan memuat:
 
 | Kunci | Isi |
 | --- | --- |
-| `document` | Path dokumen sumber relatif terhadap akar repo. |
+| `document` | Snapshot korpus memakai path relatif terhadap `tools/parity/corpus/`; snapshot contoh nyata memakai path relatif terhadap akar repo. |
 | `source_sha256` | SHA-256 berkas Markdown. |
 | `build` | `{"status": "ok"}` atau status error beserta `exit_code`, `error_code`, dan pesan tanpa path sementara. |
 | `docx_sha256` | SHA-256 DOCX hasil build, atau `null` bila build gagal. |
 | `docx_file` | Nama berkas DOCX, atau `null` bila build gagal. |
 | `paragraph_count` | Jumlah paragraf body, termasuk paragraf di dalam tabel. |
-| `table_count` | Jumlah elemen `w:tbl` pada body, termasuk tabel satu sel untuk blok kode. |
+| `table_count` | Jumlah elemen `w:tbl` pada body. Blok kode menjadi paragraf `SourceCode` dengan `in_table: false`, bukan tabel. |
 | `caption_count` | Jumlah paragraf bergaya `TableCaption` atau `ImageCaption`. |
 | `captions` | Teks caption sesuai urutan dokumen. |
 | `paragraphs` | Daftar paragraf body. |
 | `sections` | Daftar `w:sectPr` sesuai urutan dokumen. |
 | `footnotes` | Daftar catatan kaki selain footnote pemisah. |
+
+Lokasi nyatanya `tools/parity/corpus/docs/01-tabel-header-only.md` untuk
+snapshot korpus dan `examples/thesis-single/document.md` untuk snapshot contoh;
+nilai `document` memakai basis direktori masing-masing.
 
 Paragraf memuat `index`, `style`, `text`, `jc`, `spacing`, `ind`, `fields`, dan
 `in_table`. Nilai `text` adalah gabungan `w:t` dan `m:t` sesuai urutan dokumen,
@@ -187,7 +192,7 @@ yang sudah diselesaikan dari relationship `document.xml`. Footnotes memuat
 `id`, `style`, dan `text`; footnote dengan id `0` dan `-1` dilewati karena
 merupakan footnote pemisah.
 
-Contoh: snapshot `01-tabel-header-only` memuat `paragraph_count: 19`,
+Contoh: snapshot `01-tabel-header-only` memuat `paragraph_count: 13`,
 `table_count: 1`, dan `captions: ["Tabel 1.1 Data header-only"]`. Snapshot error
 memakai bentuk yang sama; kunci yang bergantung pada DOCX bernilai `null` atau
 daftar kosong, dan `build` memuat `status`, `exit_code`, `error_code`, serta
@@ -210,7 +215,8 @@ gagal dengan kode lain membuat skrip berhenti dengan kode keluar 2.
 
 - Tidak ada jumlah halaman: penghitungan memerlukan Word atau COM.
 - Tidak ada pembacaan header; snapshot hanya menyimpan referensi footer.
-- `table_count` menghitung seluruh `w:tbl`, termasuk tabel blok kode.
+- `table_count` hanya menghitung elemen `w:tbl`; blok kode adalah paragraf
+  `SourceCode` dengan `in_table: false`.
 - Hash DOCX terikat pada versi Pandoc, `reference.docx`, konfigurasi format,
   dan aset gambar; regenerasi harus memakai environment build yang sama.
 - Snapshot tidak menyimpan run, font, border, atau lebar kolom.
