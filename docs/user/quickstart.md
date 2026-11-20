@@ -2,7 +2,9 @@
 
 Panduan singkat dari naskah kosong sampai DOCX, lalu dari `deck.yaml` sampai
 PPTX/Slides. PDF diekspor manual dari Word atau PowerPoint setelah review.
-Semua perintah `autooffice` dijalankan dari akar repo:
+Sumber DOCX adalah satu berkas `document.md`: tidak ada direktori bab terpisah
+dan `check` maupun `build` menerima path berkas itu secara langsung. Semua
+perintah `autooffice` dijalankan dari akar repo:
 
 ```bash
 uv run autooffice <perintah> ...
@@ -17,6 +19,7 @@ uv run autooffice <perintah> ...
 - [5. Build](#5-build)
 - [6. Periksa output](#6-periksa-output)
 - [7. Quickstart deck](#7-quickstart-deck)
+- [Batasan](#batasan)
 - [Contoh](#contoh)
 
 ## 1. Siapkan berkas
@@ -26,13 +29,16 @@ Buat direktori kerja dengan isi minimal:
 ```text
 tugas/
 |-- document.md
-|-- terms.txt
 |-- references.bib
-`-- gambar/          # opsional, dipakai bila ada gambar
+|-- terms.txt          # opsional, glosarium istilah asing
+`-- gambar/            # opsional, dipakai bila ada gambar
 ```
 
-`terms.txt` berisi glosarium istilah asing, satu istilah per baris. Baris
-komentar diawali `#`. `references.bib` berisi entri BibTeX untuk sitasi.
+Path relatif di `document.md` dicari dari direktori berkas itu. `bibliography`,
+`csl`, dan `glossary` juga menerima path absolut; hindari `..` agar naskah
+portabel. Gambar tidak divalidasi engine, jadi pastikan path relatif dan
+berkasnya benar. `terms.txt` berisi satu istilah per baris dengan `#` untuk
+komentar; `references.bib` berisi entri BibTeX untuk sitasi.
 
 Cara tercepat adalah menyalin salah satu contoh dari akar repo, lalu
 menyesuaikan isinya:
@@ -42,15 +48,14 @@ cp -r examples/assignment-single tugas
 rm -rf tugas/out tugas/Tugas.docx tugas/build.json tugas/Tugas.build
 ```
 
-Jangan menyalin `out/`, `build.json`, atau `*.build/` dari contoh. Semuanya
+Jangan menyalin `out/`, `build.json`, atau `*.build/` dari contoh; semuanya
 artefak build.
 
 ## 2. Tulis front matter
 
 Blok YAML wajib berada di awal `document.md` dan dibatasi `---`.
-`report_name` wajib diisi; kunci lain memiliki default atau opsional. Setelah
-blok YAML, tulis sampul sebagai Markdown lalu akhiri dengan marker
-`<!-- section-break -->`.
+`report_name` wajib diisi dan dipakai sebagai nama DOCX; `format` default
+`undip-msi`, sedangkan `heading_numbering` default `bab_roman`.
 
 ````markdown
 ---
@@ -62,20 +67,10 @@ format: undip-msi
 heading_numbering: arabic_dotted
 toc: false
 captions:
-  enabled: true
   table:
     label: "Tabel"
   figure:
     label: "Gambar"
-titles:
-  toc: "DAFTAR ISI"
-  tables: "DAFTAR TABEL"
-  figures: "DAFTAR GAMBAR"
-  equations: "DAFTAR PERSAMAAN"
-  appendices: "DAFTAR LAMPIRAN"
-  bibliography: "DAFTAR PUSTAKA"
-glossary: terms.txt
-bibliography: references.bib
 ---
 
 <!-- section: cover -->
@@ -84,42 +79,8 @@ bibliography: references.bib
 ANALISIS PIPELINE MARKDOWN UNTUK LAPORAN TUGAS
 :::
 
-::: {custom-style="CoverCourse"}
-**Penulisan Laporan Akademik**
-:::
-
-\
-
-::: {custom-style="CoverImage"}
-![](logo.jpg){width=4.7cm}
-:::
-
-\
-
-::: {custom-style="CoverLine"}
-Disusun oleh:
-:::
-
 ::: {custom-style="CoverName"}
 **Nama Mahasiswa**
-:::
-
-::: {custom-style="CoverLine"}
-30000000000000
-:::
-
-\
-
-::: {custom-style="CoverInstitution"}
-PROGRAM STUDI MAGISTER SISTEM INFORMASI
-:::
-
-::: {custom-style="CoverInstitution"}
-UNIVERSITAS DIPONEGORO
-:::
-
-::: {custom-style="CoverInstitution"}
-2026
 :::
 
 <!-- section-break -->
@@ -129,28 +90,32 @@ UNIVERSITAS DIPONEGORO
 # Pendahuluan
 
 Latar belakang dengan sitasi [@pandoc2024].
-
-# Pembahasan
-
-Isi pembahasan.
-
-# Penutup
-
-Kesimpulan.
 ````
 
-`captions` dan `titles` diisi seperti contoh. Judul daftar hanya wajib untuk
-daftar yang dipakai. Bila `toc: true` atau `toc` tidak diisi, tambahkan marker
-`<!-- daftar-isi -->`, biasanya di akhir front matter sebelum
-`<!-- section: body -->`. Rincian kunci dan bentuk front matter ada di
-[document-format.md](document-format.md).
+Label `captions.table.label` dan `captions.figure.label` wajib diisi; judul
+daftar wajib untuk daftar yang dipakai. `bibliography` memicu citeproc dan
+mewajibkan `titles.bibliography`. Sampul, lembar pengesahan, pernyataan, kata
+pengantar, abstrak, dan kata kunci adalah Markdown biasa. Baris `\` memberi
+jarak vertikal sampul, `<!-- section-break -->` menutup sampul, dan raw OpenXML
+`<w:br w:type="page"/>` memulai halaman baru. Bentuk lengkap ada di
+[document-format.md](document-format.md#front-matter-markdown).
+
+Bila `toc: true` atau `toc` tidak diisi, tambahkan marker
+`<!-- daftar-isi -->`, biasanya sebelum `<!-- section: body -->`. Tanpa marker,
+build gagal dengan `TOC-MARKER-MISSING`.
 
 ## 3. Tulis body
 
-Setiap Heading 1 adalah satu bab. Jangan menulis nomor bab; nomor ditambahkan
-sesuai `heading_numbering`. Tabel data perlu baris `: Judul tabel`, gambar perlu
-alt text yang menjadi caption, dan istilah yang cocok di `terms.txt` dimiringkan
-sebagai istilah asing saat build.
+Setiap Heading 1 adalah satu bab dan body harus dimulai dengan Heading 1.
+Jangan menulis nomor bab; nomor ditambahkan sesuai `heading_numbering`:
+
+- `bab_roman`: `BAB I`, `1.1.`, `1.1.1.`
+- `arabic_dotted`: `1.`, `1.1.`, `1.1.1.`
+
+Heading 2 dan 3 boleh berbeda antar dokumen selama tetap bersarang dan tidak
+melompati level. Tabel data perlu baris `: Judul tabel`, gambar perlu alt text
+non-kosong yang menjadi caption, dan istilah yang cocok di `terms.txt`
+dimiringkan sebagai istilah asing saat build.
 
 ## 4. Check
 
@@ -163,62 +128,44 @@ uv run autooffice check document.md
 `check` memvalidasi skema front matter, caption tabel dan alt text gambar,
 serta urutan heading body. Perintah ini tidak memanggil Pandoc atau PlantUML
 dan tidak menulis berkas. `report_name` yang kosong baru ditolak saat build.
-
-Aturan prosa ada di [writing-rules.md](writing-rules.md). Paket AutoOffice tidak
-menyertakan pemeriksa prosa terpisah; jalankan `autooffice doctor` untuk
-memeriksa perkakas build:
-
-```bash
-uv run autooffice doctor
-```
-
-Untuk diagram, pasang Java 21 dan PlantUML 1.2026.10, lalu set
+Aturan prosa ada di [writing-rules.md](writing-rules.md). Jalankan
+`uv run autooffice doctor` untuk memeriksa perkakas build. Untuk diagram,
+pasang Java 21 dan PlantUML 1.2026.10, lalu set
 `AUTOOFFICE_PLANTUML`. Rinciannya ada di [plantuml.md](plantuml.md).
 
 ## 5. Build
-
-Bangun DOCX:
 
 ```bash
 uv run autooffice build document.md --target docx
 ```
 
-DOCX memakai field native Word. AutoOffice tidak mengisi hasil field. Sebelum
-review atau ekspor PDF, buka DOCX di Word, tekan Ctrl+A lalu F9. Untuk daftar
-isi, pengguna juga dapat memakai References > Update Table.
+DOCX memakai field native Word yang tidak diisi otomatis. Sebelum review atau
+ekspor PDF, buka DOCX di Word, tekan Ctrl+A lalu F9. Untuk daftar isi, pengguna
+juga dapat memakai References > Update Table.
 
-Tambahkan `--keep` bila intermediate `<nama>.pandoc.docx` dan workspace
-`<nama>.build/` perlu diperiksa setelah build. Tanpa flag itu keduanya
-dibersihkan. Diagram ditulis sebagai fence `{.plantuml caption="..."}` dan
-dirender menjadi PNG saat build. Istilah dari `terms.txt` diterapkan otomatis
-tanpa flag tambahan.
+Flag `--keep` menyimpan intermediate dan workspace build. Diagram ditulis
+sebagai fence `{.plantuml caption="..."}` dan dirender menjadi PNG saat build.
+Istilah dari `terms.txt` diterapkan otomatis tanpa flag tambahan. Tidak ada
+target `pdf` atau `all`; PDF diekspor manual dari Word
+(lihat [pdf-export.md](pdf-export.md)).
 
 ## 6. Periksa output
 
-Output ditulis di direktori output. Untuk dokumen pengguna, direktori output
-adalah direktori `document.md`:
+Output ditulis di direktori `document.md`:
 
 ```text
 tugas/
-|-- document.md
-|-- references.bib
-|-- terms.txt
 |-- Tugas.docx
 |-- build.json
 |-- Tugas.pandoc.docx   # hanya dengan --keep
 `-- Tugas.build/        # hanya dengan --keep
 ```
 
-Nama berkas mengikuti `report_name` yang wajib di front matter. Tidak ada nama
-default. `build.json` adalah manifest build berisi hash input dan output, versi
-Pandoc, durasi, dan warning. Tidak ada `.laporan/manifest.json` dan tidak ada
-bookmark `pNNNN`.
-
-Contoh di `examples/<nama>/` menulis ke `examples/<nama>/out/`, sehingga
-manifest berada di `out/build.json` dan DOCX di `out/Tugas.docx`.
-
-PDF tidak ditulis oleh build. Setelah DOCX direview dan field diperbarui,
-ekspor PDF manual dari Word; lihat [pdf-export.md](pdf-export.md).
+Nama berkas mengikuti `report_name`. `build.json` adalah manifest build berisi
+hash input dan output, versi Pandoc, durasi, dan warning. Tidak ada nama
+default, tidak ada `.laporan/manifest.json`, dan tidak ada bookmark `pNNNN`.
+Contoh di `examples/<nama>/` menulis ke `examples/<nama>/out/`, dengan manifest
+di `out/build.json` dan DOCX di `out/Tugas.docx`.
 
 ## 7. Quickstart deck
 
@@ -233,47 +180,40 @@ rm -rf deck-saya/out deck-saya/.autooffice deck-saya/.autooffice-build
 Edit `deck.yaml`, lalu sesuaikan `copy.yaml`, `transcripts.md`, `assets/`, dan
 `diagrams/` bila ada. Path aset relatif terhadap `deck.yaml`.
 
-Periksa sumber tanpa menulis output:
-
 ```bash
 uv run autooffice check deck-saya/deck.yaml
-```
-
-`check` berjalan di Linux, macOS, dan Windows. Build `pptx` juga berjalan di
-semua platform tanpa Office, COM, atau `pywin32`. PPTX memakai Arial tanpa
-embedding font; layout diukur dengan Liberation Sans yang metrik-kompatibel
-Arial.
-
-Bangun PPTX:
-
-```bash
 uv run autooffice build deck-saya/deck.yaml --target pptx
 ```
 
-Sinkronkan ke Google Slides setelah `uv sync --extra google` dan kredensial
-OAuth siap. Tutorial OAuth ada di [google-oauth.md](google-oauth.md):
+`check` dan build `pptx` berjalan di Linux, macOS, dan Windows tanpa Office,
+COM, atau `pywin32`. PPTX memakai Arial tanpa embedding font; layout diukur
+dengan Liberation Sans. Sinkronkan ke Google Slides setelah
+`uv sync --extra google` dan kredensial OAuth siap:
 
 ```bash
 uv run autooffice build deck-saya/deck.yaml --target slides
 ```
 
-PDF diekspor manual dari PowerPoint setelah PPTX direview; lihat
-[pdf-export.md](pdf-export.md). Di Android, Linux, atau lingkungan tanpa
-Arial, aplikasi dapat mengganti Arial dengan Liberation Sans atau font
-substitusi lain, sehingga bentuk glyph dapat berbeda.
-
-Rincian authoring ada di [deck-authoring.md](deck-authoring.md), target dan
+Tutorial OAuth ada di [google-oauth.md](google-oauth.md); PDF diekspor manual
+dari PowerPoint (lihat [pdf-export.md](pdf-export.md)). Rincian authoring ada
+di [deck-authoring.md](deck-authoring.md), target dan
 flag di [CLI AutoOffice](cli.md), dan konsep pipeline di
 [deck-pipeline.md](../learn/deck-pipeline.md).
 
+## Batasan
+
+- Tidak ada pemecahan bab ke berkas terpisah.
+- Tidak ada perintah `new` atau `list`; salin contoh atau buat berkas sendiri.
+- `check` tidak memeriksa keberadaan gambar atau bibliografi.
+- DOCX bukan sumber. Edit `document.md`, lalu build ulang.
+- AutoOffice tidak memakai COM, `pywin32`, atau Office desktop. PDF hanya
+  dibuat oleh pengguna lewat ekspor manual di Word.
+
 ## Contoh
 
-- [assignment-single](../../examples/assignment-single/document.md): tiga bab,
-  satu tabel, satu diagram PlantUML, dan `terms.txt`.
-- [proposal-single](../../examples/proposal-single/document.md): empat bab,
-  satu tabel, daftar isi, dan `terms.txt`.
-- [thesis-single](../../examples/thesis-single/document.md): lima bab, front
-  matter lengkap, gambar, PlantUML, persamaan, kode, lampiran, dan `terms.txt`.
+- [assignment-single](../../examples/assignment-single/document.md): tiga bab, satu tabel, PlantUML, dan `terms.txt`.
+- [proposal-single](../../examples/proposal-single/document.md): empat bab, satu tabel, daftar isi, dan `terms.txt`.
+- [thesis-single](../../examples/thesis-single/document.md): lima bab, front matter lengkap, gambar, PlantUML, persamaan, kode, dan lampiran.
 
 Lanjutkan ke [writing-rules.md](writing-rules.md) sebelum menulis naskah
 panjang. Bila ada kegagalan, lihat [troubleshooting.md](troubleshooting.md).

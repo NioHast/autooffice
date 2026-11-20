@@ -9,13 +9,12 @@ Dokumentasi ini ditujukan untuk manusia.
 
 | Dokumen | Isi |
 | --- | --- |
-| [quickstart.md](quickstart.md) | Langkah awal DOCX dan deck: front matter, check, build, dan output. |
+| [quickstart.md](quickstart.md) | Langkah awal DOCX satu berkas dan deck: front matter, check, build, dan output. |
 | [cli.md](cli.md) | Perintah `autooffice`, target, output, flag, dan kode keluar. |
 | [deck-authoring.md](deck-authoring.md) | Authoring `deck.yaml`: meta, layout, block, aset, transkrip, copy, dan build. |
 | [document-format.md](document-format.md) | Front matter, marker, heading, caption, daftar, glosarium, dan sitasi. |
 | [pdf-export.md](pdf-export.md) | Ekspor PDF manual dari Word/PowerPoint, field DOCX, dan catatan font. |
 | [google-oauth.md](google-oauth.md) | Tutorial OAuth Google untuk target Slides. |
-| [single-file.md](single-file.md) | Alur satu berkas `document.md` dan asetnya. |
 | [plantuml.md](plantuml.md) | Diagram PlantUML, caption wajib, Java 21, dan engine lokal. |
 | [writing-rules.md](writing-rules.md) | Aturan prosa, istilah, sitasi, dan perintah pemeriksa. |
 | [troubleshooting.md](troubleshooting.md) | Masalah umum caption, PlantUML, Pandoc, Word, dan path. |
