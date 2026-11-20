@@ -65,6 +65,6 @@ menggantikan verifikasi PNG oleh pipeline.
 
 ## Terkait
 
-- [testing.md](testing.md): cara menjalankan tes.
-- [test-quality.md](test-quality.md): kriteria memilih kasus test.
+- [testing.md](testing.md): cara menjalankan tes, prinsip, anti-pola, dan cara
+  memeriksa kasus test.
 - [quality-gates.md](quality-gates.md): urutan gate lokal.

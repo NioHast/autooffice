@@ -10,7 +10,7 @@ untuk gate dan checker.
 ## Ownership
 
 - [Testing](../docs/dev/testing.md) menjelaskan cara menjalankan tes alat dan
-  baseline; [code style](../docs/dev/code-style.md) mengatur gaya Python alat;
+  baseline; [gaya kode](../docs/dev/coding.md) mengatur gaya Python alat;
   [registry referensi](../docs/dev/references.md) adalah sumber URL resmi.
 - Alat baru harus punya penggunaan jelas, exit code terdokumentasi, dan tes di
   `tests/tools/`. Perubahan pada alat tidak boleh mengubah perilaku runtime
@@ -66,7 +66,7 @@ untuk gate dan checker.
 ## Tautan
 
 - [Testing](../docs/dev/testing.md)
-- [Code style](../docs/dev/code-style.md)
+- [Gaya kode](../docs/dev/coding.md)
 - [Registry referensi](../docs/dev/references.md)
 - [Quality gates](../docs/dev/quality-gates.md)
 - [Rencana refactor](../docs/dev/archive/refactor-plan.md)

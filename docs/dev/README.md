@@ -36,10 +36,8 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | [agent-rules.md](agent-rules.md) | Checklist aturan agent dan mekanisme penegakannya. |
 | [prevention.md](prevention.md) | Prinsip mencegah, register pola, dan pertanyaan review. |
 | [baseline.md](baseline.md) | Baseline sha256 dan halaman tiga contoh DOCX, kondisi, dan cara verifikasi. |
-| [code-style.md](code-style.md) | Konfigurasi Ruff, mypy, dan tabel rule. |
-| [python-315-style.md](python-315-style.md) | Anotasi lazy PEP 649/749 dan fitur Python 3.13 sampai 3.15. |
-| [testing.md](testing.md) | Suite tes, harness konformasi, dan perintah verifikasi. |
-| [test-quality.md](test-quality.md) | Prinsip memilih kasus test dan alat pemeriksa. |
+| [coding.md](coding.md) | Aturan menulis kode: konfigurasi, nama, docstring, tipe, error, kompleksitas, dan Python 3.15. |
+| [testing.md](testing.md) | Suite tes, prinsip dan anti-pola test, coverage, harness konformasi, dan korpus parity. |
 | [quality-gates.md](quality-gates.md) | Gate lokal, checker, dan urutan verifikasi. |
 | [performance.md](performance.md) | Tes performa deck dan cache PlantUML DOCX. |
 | [mutation-testing.md](mutation-testing.md) | Mutation testing manual modul kritis. |

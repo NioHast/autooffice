@@ -9,52 +9,52 @@ bila merujuk dokumentasi eksternal. Label harus unik; URL harus memakai skema
 
 | Label | URL | Dipakai untuk |
 | --- | --- | --- |
-| Python 3.15 language reference | https://docs.python.org/3.15/reference/ | Sintaks, model data, dan semantik bahasa; `docs/dev/code-style.md`, `src/autooffice/docx/engine/pipeline.py`, dan docstring modul. |
-| Python 3.15 typing | https://docs.python.org/3.15/library/typing.html | Anotasi tipe, `Protocol`, dan tipe generik; `docs/dev/code-style.md`. |
-| Python 3.15 pathlib | https://docs.python.org/3.15/library/pathlib.html | Operasi path dan berkas; `docs/dev/code-style.md`, `src/autooffice/docx/engine/pipeline.py`. |
-| Python 3.15 dataclasses | https://docs.python.org/3.15/library/dataclasses.html | Model data bernama; `docs/dev/code-style.md`. |
-| PEP 649 | https://peps.python.org/pep-0649/ | Evaluasi anotasi secara defer; `docs/dev/code-style.md`. |
+| Python 3.15 language reference | https://docs.python.org/3.15/reference/ | Sintaks, model data, dan semantik bahasa; `docs/dev/coding.md`, `src/autooffice/docx/engine/pipeline.py`, dan docstring modul. |
+| Python 3.15 typing | https://docs.python.org/3.15/library/typing.html | Anotasi tipe, `Protocol`, dan tipe generik; `docs/dev/coding.md`. |
+| Python 3.15 pathlib | https://docs.python.org/3.15/library/pathlib.html | Operasi path dan berkas; `docs/dev/coding.md`, `src/autooffice/docx/engine/pipeline.py`. |
+| Python 3.15 dataclasses | https://docs.python.org/3.15/library/dataclasses.html | Model data bernama; `docs/dev/coding.md`. |
+| PEP 649 | https://peps.python.org/pep-0649/ | Evaluasi anotasi secara defer; `docs/dev/coding.md`. |
 | OOXML ECMA-376 | https://ecma-international.org/publications-and-standards/standards/ecma-376/ | Struktur package dan WordprocessingML; `src/autooffice/docx/package/docx.py`, `src/autooffice/docx/package/sections.py`, `docs/dev/docx-engine.md`, `docs/contracts/docx.md`. |
 | Open XML SDK | https://learn.microsoft.com/en-us/office/open-xml/open-xml-sdk | Pemetaan API OOXML ke elemen Word; `docs/dev/docx-engine.md`. |
 | WordprocessingML API reference | https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing?view=openxml-3.0.1 | Nama elemen dan properti `w:*`; `src/autooffice/docx/package/` (`fields.py`, `sections.py`, `numbering.py`, `footnotes.py`, `verify.py`), `docs/dev/docx-engine.md`, `docs/contracts/docx.md`. |
 | Pandoc manual | https://pandoc.org/MANUAL.html | Konversi Markdown ke DOCX dan opsi CLI; `src/autooffice/docx/engine/pipeline.py`, `src/autooffice/docx/filter/`, `README.md`, `docs/dev/docx-engine.md`. |
 | Pandoc installation | https://pandoc.org/installing.html | Prasyarat pemasangan Pandoc; `README.md`, `docs/user/troubleshooting.md`. |
-| Ruff configuration | https://docs.astral.sh/ruff/configuration/ | Konfigurasi `[tool.ruff]`; `pyproject.toml`, `docs/dev/code-style.md`. |
-| Ruff rules | https://docs.astral.sh/ruff/rules/ | Daftar kode aturan; `docs/dev/code-style.md`. |
-| Ruff flake8-pytest-style | https://docs.astral.sh/ruff/rules/#flake8-pytest-style-pt | Aturan pytest yang dipilih untuk assertion dan raises; `docs/dev/code-style.md`, `docs/dev/test-quality.md`. |
-| Ruff settings | https://docs.astral.sh/ruff/settings/ | Daftar pengaturan; `pyproject.toml`, `docs/dev/code-style.md`. |
-| Ruff formatter | https://docs.astral.sh/ruff/formatter/ | Format otomatis dan `format --check`; `docs/dev/code-style.md`. |
-| Ruff D101 | https://docs.astral.sh/ruff/rules/undocumented-public-class/ | Aturan docstring class publik yang diabaikan; `docs/dev/code-style.md`. |
-| Ruff D102 | https://docs.astral.sh/ruff/rules/undocumented-public-method/ | Aturan docstring method publik yang diabaikan; `docs/dev/code-style.md`. |
-| Ruff D103 | https://docs.astral.sh/ruff/rules/undocumented-public-function/ | Aturan docstring fungsi publik yang diabaikan; `docs/dev/code-style.md`. |
-| Ruff D105 | https://docs.astral.sh/ruff/rules/undocumented-magic-method/ | Aturan docstring magic method yang diabaikan; `docs/dev/code-style.md`. |
-| Ruff D107 | https://docs.astral.sh/ruff/rules/undocumented-public-init/ | Aturan docstring `__init__` yang diabaikan; `docs/dev/code-style.md`. |
-| Ruff D202 | https://docs.astral.sh/ruff/rules/blank-line-after-function/ | Aturan baris kosong setelah docstring yang diabaikan; `docs/dev/code-style.md`. |
-| Ruff D401 | https://docs.astral.sh/ruff/rules/non-imperative-mood/ | Aturan imperative mood yang diabaikan untuk docstring Indonesia; `docs/dev/code-style.md`. |
-| Ruff D203 | https://docs.astral.sh/ruff/rules/incorrect-blank-line-before-class/ | Aturan yang diabaikan otomatis karena konflik dengan D211; `docs/dev/code-style.md`. |
-| Ruff D211 | https://docs.astral.sh/ruff/rules/blank-line-before-class/ | Aturan docstring class yang dipakai; `docs/dev/code-style.md`. |
-| Ruff D212 | https://docs.astral.sh/ruff/rules/multi-line-summary-first-line/ | Gaya ringkasan docstring yang dipakai; `docs/dev/code-style.md`. |
-| Ruff D213 | https://docs.astral.sh/ruff/rules/multi-line-summary-second-line/ | Aturan yang diabaikan otomatis karena konflik dengan D212; `docs/dev/code-style.md`. |
-| Ruff BLE001 | https://docs.astral.sh/ruff/rules/blind-except/ | Pengecualian boundary `# noqa`; `docs/dev/code-style.md`. |
-| Ruff SIM118 | https://docs.astral.sh/ruff/rules/in-dict-keys/ | Pengecualian untuk objek non-Mapping; `docs/dev/code-style.md`. |
-| mypy configuration | https://mypy.readthedocs.io/en/stable/config_file.html | Konfigurasi `[tool.mypy]`; `pyproject.toml`, `docs/dev/code-style.md`. |
-| mypy error codes | https://mypy.readthedocs.io/en/stable/error_code_list.html | Kode error dan `# type: ignore[kode]`; `docs/dev/code-style.md`. |
+| Ruff configuration | https://docs.astral.sh/ruff/configuration/ | Konfigurasi `[tool.ruff]`; `pyproject.toml`, `docs/dev/coding.md`. |
+| Ruff rules | https://docs.astral.sh/ruff/rules/ | Daftar kode aturan; `docs/dev/coding.md`. |
+| Ruff flake8-pytest-style | https://docs.astral.sh/ruff/rules/#flake8-pytest-style-pt | Aturan pytest yang dipilih untuk assertion dan raises; `docs/dev/coding.md`, `docs/dev/testing.md`. |
+| Ruff settings | https://docs.astral.sh/ruff/settings/ | Daftar pengaturan; `pyproject.toml`, `docs/dev/coding.md`. |
+| Ruff formatter | https://docs.astral.sh/ruff/formatter/ | Format otomatis dan `format --check`; `docs/dev/coding.md`. |
+| Ruff D101 | https://docs.astral.sh/ruff/rules/undocumented-public-class/ | Aturan docstring class publik yang diabaikan; `docs/dev/coding.md`. |
+| Ruff D102 | https://docs.astral.sh/ruff/rules/undocumented-public-method/ | Aturan docstring method publik yang diabaikan; `docs/dev/coding.md`. |
+| Ruff D103 | https://docs.astral.sh/ruff/rules/undocumented-public-function/ | Aturan docstring fungsi publik yang diabaikan; `docs/dev/coding.md`. |
+| Ruff D105 | https://docs.astral.sh/ruff/rules/undocumented-magic-method/ | Aturan docstring magic method yang diabaikan; `docs/dev/coding.md`. |
+| Ruff D107 | https://docs.astral.sh/ruff/rules/undocumented-public-init/ | Aturan docstring `__init__` yang diabaikan; `docs/dev/coding.md`. |
+| Ruff D202 | https://docs.astral.sh/ruff/rules/blank-line-after-function/ | Aturan baris kosong setelah docstring yang diabaikan; `docs/dev/coding.md`. |
+| Ruff D401 | https://docs.astral.sh/ruff/rules/non-imperative-mood/ | Aturan imperative mood yang diabaikan untuk docstring Indonesia; `docs/dev/coding.md`. |
+| Ruff D203 | https://docs.astral.sh/ruff/rules/incorrect-blank-line-before-class/ | Aturan yang diabaikan otomatis karena konflik dengan D211; `docs/dev/coding.md`. |
+| Ruff D211 | https://docs.astral.sh/ruff/rules/blank-line-before-class/ | Aturan docstring class yang dipakai; `docs/dev/coding.md`. |
+| Ruff D212 | https://docs.astral.sh/ruff/rules/multi-line-summary-first-line/ | Gaya ringkasan docstring yang dipakai; `docs/dev/coding.md`. |
+| Ruff D213 | https://docs.astral.sh/ruff/rules/multi-line-summary-second-line/ | Aturan yang diabaikan otomatis karena konflik dengan D212; `docs/dev/coding.md`. |
+| Ruff BLE001 | https://docs.astral.sh/ruff/rules/blind-except/ | Pengecualian boundary `# noqa`; `docs/dev/coding.md`. |
+| Ruff SIM118 | https://docs.astral.sh/ruff/rules/in-dict-keys/ | Pengecualian untuk objek non-Mapping; `docs/dev/coding.md`. |
+| mypy configuration | https://mypy.readthedocs.io/en/stable/config_file.html | Konfigurasi `[tool.mypy]`; `pyproject.toml`, `docs/dev/coding.md`. |
+| mypy error codes | https://mypy.readthedocs.io/en/stable/error_code_list.html | Kode error dan `# type: ignore[kode]`; `docs/dev/coding.md`. |
 | pytest documentation | https://docs.pytest.org/en/stable/ | Penulisan dan menjalankan tes; `tests/`, `docs/dev/testing.md`. |
 | pytest markers | https://docs.pytest.org/en/stable/how-to/mark.html | Marker `unit`, `integration`, `packaging`, dan `slow`; `pytest.ini`, `docs/dev/testing.md`. |
-| Google Testing Blog - Test Behavior | https://testing.googleblog.com/2013/08/testing-on-toilet-test-behavior-not.html | Alasan test berfokus pada perilaku, bukan implementasi; `docs/dev/test-quality.md`. |
+| Google Testing Blog - Test Behavior | https://testing.googleblog.com/2013/08/testing-on-toilet-test-behavior-not.html | Alasan test berfokus pada perilaku, bukan implementasi; `docs/dev/testing.md`. |
 | Google Testing Blog - Code Coverage Best Practices | https://testing.googleblog.com/2020/08/code-coverage-best-practices.html | Coverage sebagai alat risiko, diminishing returns 100%, dan bahaya test tanpa assertion; `docs/contracts/coverage.md`, `docs/decisions/0010-risk-based-coverage.md`. |
 | CMU SEI - Don't Play Developer Testing Roulette | https://www.sei.cmu.edu/blog/dont-play-developer-testing-roulette-how-to-use-test-coverage/ | Partial coverage sebagai risiko dan hubungan coverage dengan test yang efektif; `docs/contracts/coverage.md`, `docs/decisions/0010-risk-based-coverage.md`. |
-| Software Engineering at Google ch12 | https://abseil.io/resources/swe-book/html/ch12.html | Trade-off unit, integration, dan end-to-end test; `docs/dev/test-quality.md`. |
-| Kent Beck Test Desiderata | https://testdesiderata.com/ | Sifat test yang diinginkan dan trade-off antarsifat; `docs/dev/test-quality.md`. |
-| xUnit Test Patterns - Test Smells | http://xunitpatterns.com/TestSmells.html | Katalog gejala test; `docs/dev/test-quality.md`. |
-| xUnit Test Patterns - Fragile Test | http://xunitpatterns.com/Fragile%20Test.html | Definisi dan perbaikan test yang rapuh; `docs/dev/test-quality.md`. |
-| xUnit Test Patterns - Assertion Roulette | http://xunitpatterns.com/Assertion%20Roulette.html | Assertion tanpa pesan dan test yang terlalu ramai; `docs/dev/test-quality.md`. |
-| pytest parametrize | https://docs.pytest.org/en/stable/how-to/parametrize.html | Test parametrik dan opsi id; `docs/dev/test-quality.md`. |
-| pytest fixtures | https://docs.pytest.org/en/stable/how-to/fixtures.html | Setup, isolasi, dan resource test; `docs/dev/test-quality.md`. |
-| pytest good practices | https://docs.pytest.org/en/stable/explanation/goodpractices.html | Struktur test dan praktik pytest; `docs/dev/test-quality.md`. |
-| coverage.py | https://coverage.readthedocs.io/ | Pengukuran coverage sebagai diagnostik; `docs/dev/test-quality.md`. |
-| coverage.py contexts | https://coverage.readthedocs.io/en/latest/contexts.html | Format dan pembacaan context dinamis dari `.coverage`; `docs/dev/test-quality.md`. |
-| pytest-cov contexts | https://pytest-cov.readthedocs.io/en/stable/contexts.html | Opsi `--cov-context=test` untuk mencatat context per test; `docs/dev/test-quality.md`. |
+| Software Engineering at Google ch12 | https://abseil.io/resources/swe-book/html/ch12.html | Trade-off unit, integration, dan end-to-end test; `docs/dev/testing.md`. |
+| Kent Beck Test Desiderata | https://testdesiderata.com/ | Sifat test yang diinginkan dan trade-off antarsifat; `docs/dev/testing.md`. |
+| xUnit Test Patterns - Test Smells | http://xunitpatterns.com/TestSmells.html | Katalog gejala test; `docs/dev/testing.md`. |
+| xUnit Test Patterns - Fragile Test | http://xunitpatterns.com/Fragile%20Test.html | Definisi dan perbaikan test yang rapuh; `docs/dev/testing.md`. |
+| xUnit Test Patterns - Assertion Roulette | http://xunitpatterns.com/Assertion%20Roulette.html | Assertion tanpa pesan dan test yang terlalu ramai; `docs/dev/testing.md`. |
+| pytest parametrize | https://docs.pytest.org/en/stable/how-to/parametrize.html | Test parametrik dan opsi id; `docs/dev/testing.md`. |
+| pytest fixtures | https://docs.pytest.org/en/stable/how-to/fixtures.html | Setup, isolasi, dan resource test; `docs/dev/testing.md`. |
+| pytest good practices | https://docs.pytest.org/en/stable/explanation/goodpractices.html | Struktur test dan praktik pytest; `docs/dev/testing.md`. |
+| coverage.py | https://coverage.readthedocs.io/ | Pengukuran coverage sebagai diagnostik; `docs/dev/testing.md`. |
+| coverage.py contexts | https://coverage.readthedocs.io/en/latest/contexts.html | Format dan pembacaan context dinamis dari `.coverage`; `docs/dev/testing.md`. |
+| pytest-cov contexts | https://pytest-cov.readthedocs.io/en/stable/contexts.html | Opsi `--cov-context=test` untuk mencatat context per test; `docs/dev/testing.md`. |
 | mutmut | https://github.com/boxed/mutmut | Mutation testing opsional untuk modul kritis; dicoba tetapi belum kompatibel dengan Python 3.15 Windows; `docs/dev/mutation-testing.md`. |
 | cosmic-ray | https://github.com/sixty-north/cosmic-ray | Mutation testing manual modul kritis; `docs/dev/mutation-testing.md`. |
 | uv documentation | https://docs.astral.sh/uv/ | Environment, `uv run`, dan `uv sync`; `README.md`, `docs/dev/contributing.md`. |
