@@ -12,7 +12,7 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 
 from autooffice.deck_next.config.loader import load_deck
-from autooffice.deck_next.errors import DECK_OUTPUT, DECK_UNSUPPORTED, DeckError
+from autooffice.deck_next.errors import DECK_OUTPUT, DeckError
 from autooffice.deck_next.render.build import build_deck
 from autooffice.deck_next.template.contract import check_template
 from autooffice.deck_next.verify.output import verify_output
@@ -52,27 +52,6 @@ slides:
     diagram1:
       source: diagram.puml
       alt: Diagram alur proses
-"""
-
-CHART_YAML = """\
-schema: autooffice.deck/v2
-meta:
-  title: Grafik
-  author: Penulis
-theme:
-  name: indigo
-slides:
-  - id: s01
-    layout: chart
-    title: Grafik
-    chart1:
-      kind: bar
-      title: Tren
-      alt: Grafik tren
-      categories: [Jan, Feb]
-      series:
-        - name: A
-          values: [1, 2]
 """
 
 KPI_YAML = """\
@@ -310,17 +289,6 @@ def test_keep_preserves_intermediate_artifacts(deck_root: Path, tmp_path: Path) 
     assert result.work_dir is not None
     assert result.work_dir.is_dir()
     assert list(result.work_dir.glob("*.draft.pptx"))
-
-
-def test_chart_is_rejected_until_renderer_exists(tmp_path: Path) -> None:
-    source = tmp_path / "chart.yaml"
-    source.write_text(CHART_YAML, encoding="utf-8")
-
-    with pytest.raises(DeckError) as caught:
-        build_deck(source, tmp_path / "out" / "deck.pptx")
-
-    assert caught.value.code == DECK_UNSUPPORTED
-    assert not (tmp_path / "out" / "deck.pptx").exists()
 
 
 def test_verify_output_rejects_leftover_template_sample(deck_root: Path, tmp_path: Path) -> None:

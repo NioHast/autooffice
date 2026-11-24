@@ -9,7 +9,7 @@ from typing import Never
 from urllib.parse import urlsplit
 
 from ..errors import DECK_SCHEMA, DECK_UNKNOWN_KEY, DeckError
-from ..model.ir import BlockIR, DeckIR, SlideIR
+from ..model.ir import BlockIR, ChartIR, DeckIR, SeriesIR, SlideIR
 
 SCHEMA_ID = "autooffice.deck/v2"
 LAYOUT_NAMES: tuple[str, ...] = (
@@ -399,12 +399,12 @@ def _chart_series(
     value: object,
     path: str,
     categories: tuple[str, ...],
-) -> tuple[dict[str, object], ...]:
+) -> tuple[SeriesIR, ...]:
     """Validasi seri chart dan panjang nilai terhadap kategori."""
     raw_series = _items(value, path)
     if not raw_series:
         _fail(DECK_SCHEMA, path, "wajib berisi minimal satu seri")
-    result: list[dict[str, object]] = []
+    result: list[SeriesIR] = []
     for index, raw_item in enumerate(raw_series):
         series_path = _item(path, index)
         series = _mapping(raw_item, series_path)
@@ -423,18 +423,18 @@ def _chart_series(
                 f"{len(categories)}",
             )
         result.append(
-            {
-                "name": name,
-                "values": tuple(
+            SeriesIR(
+                name=name,
+                values=tuple(
                     _number(item, _item(values_path, value_index))
                     for value_index, item in enumerate(raw_values)
                 ),
-            }
+            )
         )
     return tuple(result)
 
 
-def _chart_payload(value: object, path: str) -> dict[str, object]:
+def _chart_payload(value: object, path: str) -> tuple[dict[str, object], ChartIR]:
     """Validasi chart native beserta batas kind, seri, dan kategori."""
     mapping = _mapping(value, path)
     _reject_unknown(
@@ -464,15 +464,10 @@ def _chart_payload(value: object, path: str) -> dict[str, object]:
             _fail(DECK_SCHEMA, series_path, "chart donut wajib memiliki tepat satu seri")
     elif not 1 <= len(series) <= 4:
         _fail(DECK_SCHEMA, series_path, f"chart {kind} wajib memiliki 1 sampai 4 seri")
-    result: dict[str, object] = {
-        "kind": kind,
-        "title": title,
-        "alt": alt,
-        "categories": categories,
-        "series": series,
-    }
+    unit: str | None = None
     if "unit" in mapping:
-        result["unit"] = _text(mapping["unit"], _field(path, "unit"))
+        unit = _text(mapping["unit"], _field(path, "unit"))
+    orientation: str | None = None
     if "orientation" in mapping:
         orientation = _text(mapping["orientation"], _field(path, "orientation"))
         if orientation not in CHART_ORIENTATIONS:
@@ -482,14 +477,38 @@ def _chart_payload(value: object, path: str) -> dict[str, object]:
                 f"orientation {orientation!r} tidak dikenal; pilihan: "
                 f"{', '.join(CHART_ORIENTATIONS)}",
             )
-        result["orientation"] = orientation
+    legend: tuple[str, ...] | None = None
     if "legend" in mapping:
-        result["legend"] = _string_list(mapping["legend"], _field(path, "legend"))
-    return result
+        legend = _string_list(mapping["legend"], _field(path, "legend"))
+    payload: dict[str, object] = {
+        "kind": kind,
+        "title": title,
+        "alt": alt,
+        "categories": categories,
+        "series": tuple({"name": item.name, "values": item.values} for item in series),
+    }
+    if unit is not None:
+        payload["unit"] = unit
+    if orientation is not None:
+        payload["orientation"] = orientation
+    if legend is not None:
+        payload["legend"] = legend
+    chart = ChartIR(
+        kind=kind,
+        title=title,
+        alt=alt,
+        categories=categories,
+        series=series,
+        unit=unit,
+        orientation=orientation,
+        legend=legend,
+    )
+    return payload, chart
 
 
 def _block(rule: SlotRule, value: object, path: str) -> BlockIR:
     """Validasi satu field slot dan bangun BlockIR."""
+    chart: ChartIR | None = None
     if rule.kind == "text":
         payload: dict[str, object] = {"text": _text(value, path)}
     elif rule.kind == "bullets":
@@ -501,10 +520,10 @@ def _block(rule: SlotRule, value: object, path: str) -> BlockIR:
     elif rule.kind == "table":
         payload = _table_payload(value, path)
     elif rule.kind == "chart":
-        payload = _chart_payload(value, path)
+        payload, chart = _chart_payload(value, path)
     else:
         payload = _diagram_payload(value, path)
-    return BlockIR(slot=rule.name, kind=BLOCK_KINDS[rule.kind], payload=payload)
+    return BlockIR(slot=rule.name, kind=BLOCK_KINDS[rule.kind], payload=payload, chart=chart)
 
 
 def _slide(value: object, index: int) -> SlideIR:

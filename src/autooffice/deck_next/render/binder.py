@@ -19,6 +19,7 @@ from aspose.slides_foss import (
     TextAlignment,
     TextAnchorType,
 )
+from aspose.slides_foss.charts import Chart, ChartType
 from aspose.slides_foss.drawing import Color
 from aspose.slides_foss.export import SaveFormat
 from lxml import etree
@@ -28,7 +29,7 @@ from autooffice.design.fonts import font_path
 from autooffice.design.theme import Theme, resolve_theme
 
 from ..errors import DECK_INPUT, DECK_TEMPLATE, DeckError
-from ..model.ir import TableIR
+from ..model.ir import ChartIR, TableIR
 from ..template.contract import LAYOUT_NAMES
 
 A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -85,6 +86,14 @@ class TemplateBinder(Protocol):
         """Ganti placeholder dengan tabel native pada rect yang sama."""
         ...
 
+    def replace_chart(self, shape_name: str, chart: ChartIR) -> None:
+        """Ganti placeholder dengan chart native pada rect yang sama."""
+        ...
+
+    def fill_legend(self, shape_name: str, items: Sequence[str]) -> None:
+        """Isi placeholder legend dengan item teks persis."""
+        ...
+
     def replace_picture(self, shape_name: str, path: Path, alt: str) -> None:
         """Ganti placeholder dengan picture dan alt text wajib."""
         ...
@@ -123,6 +132,42 @@ def _color(value: str) -> Color:
 def _geometry(shape: Any) -> tuple[float, float, float, float]:
     """Baca rect shape dalam point."""
     return (float(shape.x), float(shape.y), float(shape.width), float(shape.height))
+
+
+def _chart_type(chart: ChartIR) -> ChartType:
+    """Pilih tipe chart Aspose dari kind dan orientation IR."""
+    if chart.kind == "line":
+        return ChartType.LINE_WITH_MARKERS
+    if chart.kind == "donut":
+        return ChartType.DOUGHNUT
+    if chart.orientation == "horizontal":
+        return ChartType.CLUSTERED_BAR
+    return ChartType.CLUSTERED_COLUMN
+
+
+def _data_point_adder(series: Any, kind: str) -> Any:
+    """Pilih metode penambahan data point sesuai tipe chart."""
+    if kind == "line":
+        return series.data_points.add_data_point_for_line_series
+    if kind == "donut":
+        return series.data_points.add_data_point_for_doughnut_series
+    return series.data_points.add_data_point_for_bar_series
+
+
+def _hide_chart_legends(path: Path, hidden: set[tuple[int, str]]) -> None:
+    """Tegakkan legend chart yang disembunyikan setelah seluruh part ditulis."""
+    presentation = Presentation(str(path))
+    try:
+        for index, slide in enumerate(presentation.slides):
+            names = {name for slide_index, name in hidden if slide_index == index}
+            if not names:
+                continue
+            for shape in slide.shapes:
+                if isinstance(shape, Chart) and shape.name in names:
+                    shape.chart.has_legend = False
+        presentation.save(str(path), SaveFormat.PPTX)
+    finally:
+        presentation.dispose()
 
 
 def _text_frame(shape: Any, shape_name: str) -> Any:
@@ -404,6 +449,8 @@ class AsposeBinder:
         self._template_slides: list[Any] = []
         self._layout_sources: dict[str, Any] = {}
         self._current: Any = None
+        self._slide_index = -1
+        self._hidden_legends: set[tuple[int, str]] = set()
 
     def __enter__(self) -> AsposeBinder:
         return self
@@ -448,6 +495,7 @@ class AsposeBinder:
         if source is None:
             raise DeckError(DECK_TEMPLATE, f"layout {layout!r} tidak dikenal", path=layout)
         self._current = presentation.slides.add_clone(source)
+        self._slide_index += 1
 
     def fill_text(self, shape_name: str, text: str) -> None:
         """Isi teks lewat portion pertama pada paragraf prototipe."""
@@ -497,6 +545,45 @@ class AsposeBinder:
                 )
         shapes.remove(placeholder)
         return TableFit(required_height_pt=required_height, available_height_pt=height)
+
+    def replace_chart(self, shape_name: str, chart: ChartIR) -> None:
+        """Tambahkan chart native pada rect placeholder lalu hapus placeholder.
+
+        Warna seri tidak ditetapkan secara eksplisit karena API FOSS belum
+        menyediakan format warna per seri; chart memakai theme bawaan PowerPoint.
+        """
+        placeholder = self._shape(shape_name)
+        left, top, width, height = _geometry(placeholder)
+        chart_type = _chart_type(chart)
+        shapes = self._require_current().shapes
+        native = shapes.add_chart(chart_type, left, top, width, height, False)
+        native.name = shape_name.removeprefix("ph_")
+        if chart.legend:
+            self._hidden_legends.add((self._slide_index, native.name))
+        data = native.chart_data
+        workbook = data.chart_data_workbook
+        for index, category in enumerate(chart.categories):
+            data.categories.add(workbook.get_cell(0, index + 1, 0, category))
+        for series_index, series in enumerate(chart.series):
+            add_point = _data_point_adder(
+                data.series.add(
+                    workbook.get_cell(0, 0, series_index + 1, series.name),
+                    chart_type,
+                ),
+                chart.kind,
+            )
+            for value_index, value in enumerate(series.values):
+                workbook.get_cell(0, value_index + 1, series_index + 1, value)
+                add_point(value)
+        native.has_title = True
+        native.chart_title.add_text_frame_for_overriding(chart.title)
+        native.has_legend = not chart.legend
+        native.alternative_text = chart.alt
+        shapes.remove(placeholder)
+
+    def fill_legend(self, shape_name: str, items: Sequence[str]) -> None:
+        """Isi placeholder legend dengan item teks persis."""
+        self.fill_text(shape_name, "\n".join(items))
 
     def replace_picture(self, shape_name: str, path: Path, alt: str) -> None:
         """Ganti placeholder dengan picture pada rect yang sama dan set alt."""
@@ -562,11 +649,14 @@ class AsposeBinder:
         for template_slide in self._template_slides:
             presentation.slides.remove(template_slide)
         self._template_slides = []
+        hidden_legends = set(self._hidden_legends)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             presentation.save(str(path), SaveFormat.PPTX)
         finally:
             self.close()
+        if hidden_legends:
+            _hide_chart_legends(path, hidden_legends)
 
     def close(self) -> None:
         """Lepas presentasi Aspose yang sedang terbuka."""
@@ -576,6 +666,8 @@ class AsposeBinder:
         self._template_slides = []
         self._layout_sources = {}
         self._current = None
+        self._slide_index = -1
+        self._hidden_legends = set()
 
     def _replace_paragraphs(
         self,

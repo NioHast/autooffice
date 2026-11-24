@@ -21,6 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "openpyxl==3.1.5",
     "pytest==9.2.0",
     "python-docx==1.2.0",
     "mypy==2.4.1",

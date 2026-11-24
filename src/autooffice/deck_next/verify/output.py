@@ -225,6 +225,91 @@ def _picture_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]
     return violations
 
 
+def _chart_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
+    """Periksa chart native, data, alt, dan legend terhadap IR."""
+    violations: list[str] = []
+    blocks = [block for block in slide_ir.blocks if block.kind == "chart"]
+    chart_shapes = [shape for shape in slide.shapes if shape.has_chart]
+    if len(chart_shapes) != len(blocks):
+        violations.append(f"{prefix} memuat {len(chart_shapes)} chart native, wajib {len(blocks)}")
+    for block in blocks:
+        chart_ir = block.chart
+        if chart_ir is None:
+            violations.append(f"{prefix} chart {block.slot!r} tidak memiliki data IR")
+            continue
+        shape = next((item for item in chart_shapes if item.name == block.slot), None)
+        if shape is None:
+            violations.append(f"{prefix} chart {block.slot!r} tidak ditemukan sebagai chart native")
+            continue
+        description = shape._element.nvGraphicFramePr.cNvPr.get("descr", "")
+        if description != chart_ir.alt:
+            violations.append(
+                f"{prefix} chart {block.slot!r} descr {description!r} "
+                f"tidak sama dengan alt {chart_ir.alt!r}"
+            )
+        try:
+            chart = shape.chart
+            title = chart.chart_title.text_frame.text if chart.has_title else ""
+            if title != chart_ir.title:
+                violations.append(
+                    f"{prefix} chart {block.slot!r} title {title!r} "
+                    f"tidak sama dengan IR {chart_ir.title!r}"
+                )
+            plots = chart.plots
+            if not plots:
+                violations.append(f"{prefix} chart {block.slot!r} tidak memiliki plot")
+            else:
+                plot = plots[0]
+                categories = tuple(str(item) for item in plot.categories)
+                if categories != chart_ir.categories:
+                    violations.append(
+                        f"{prefix} chart {block.slot!r} memuat {len(categories)} kategori, "
+                        f"wajib {len(chart_ir.categories)}"
+                    )
+                native_series = tuple(plot.series)
+                if len(native_series) != len(chart_ir.series):
+                    violations.append(
+                        f"{prefix} chart {block.slot!r} memuat {len(native_series)} seri, "
+                        f"wajib {len(chart_ir.series)}"
+                    )
+                for index, (actual, expected) in enumerate(
+                    zip(native_series, chart_ir.series, strict=False)
+                ):
+                    if actual.name != expected.name:
+                        violations.append(
+                            f"{prefix} chart {block.slot!r} seri[{index}] name "
+                            f"{actual.name!r} tidak sama dengan IR {expected.name!r}"
+                        )
+                    values = tuple(float(value) for value in actual.values)
+                    if values != expected.values:
+                        violations.append(
+                            f"{prefix} chart {block.slot!r} seri[{index}] nilai "
+                            f"{values!r} tidak sama dengan IR {expected.values!r}"
+                        )
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
+            violations.append(f"{prefix} chart {block.slot!r} tidak dapat dibaca: {error}")
+            continue
+        legend = next(
+            (item for item in slide.shapes if item.name in {"legend", "ph_legend"}),
+            None,
+        )
+        if chart_ir.legend:
+            expected_text = "\n".join(chart_ir.legend)
+            if legend is None:
+                violations.append(f"{prefix} chart {block.slot!r} kehilangan legend")
+            elif not legend.has_text_frame or legend.text_frame.text != expected_text:
+                actual_text = legend.text_frame.text if legend.has_text_frame else ""
+                violations.append(
+                    f"{prefix} chart {block.slot!r} legend {actual_text!r} "
+                    f"tidak sama dengan IR {expected_text!r}"
+                )
+        elif legend is not None:
+            violations.append(
+                f"{prefix} chart {block.slot!r} tidak memakai legend tetapi shape legend ada"
+            )
+    return violations
+
+
 def _notes_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
     """Periksa notes slide bila IR memuat notes."""
     if slide_ir.notes is None:
@@ -272,8 +357,33 @@ def _slide_violations(slide: Any, slide_ir: SlideIR, index: int) -> list[str]:
             violations.append(f"{prefix} memuat teks contoh {part!r}")
     violations.extend(_table_violations(slide, slide_ir, prefix))
     violations.extend(_picture_violations(slide, slide_ir, prefix))
+    violations.extend(_chart_violations(slide, slide_ir, prefix))
     violations.extend(_notes_violations(slide, slide_ir, prefix))
     violations.extend(_xml_violations(slide, prefix))
+    return violations
+
+
+def _chart_part_violations(path: Path, deck: DeckIR) -> list[str]:
+    """Periksa jumlah part chart native dan workbook tertanam pada paket."""
+    expected = sum(1 for slide in deck.slides for block in slide.blocks if block.kind == "chart")
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = tuple(archive.namelist())
+    except (OSError, zipfile.BadZipFile) as error:
+        return [f"paket PPTX tidak dapat dibaca untuk chart: {error}"]
+    chart_parts = tuple(
+        name for name in names if name.startswith("ppt/charts/chart") and name.endswith(".xml")
+    )
+    embeddings = tuple(
+        name
+        for name in names
+        if name.startswith("ppt/embeddings/") and name.lower().endswith(".xlsx")
+    )
+    violations: list[str] = []
+    if len(chart_parts) != expected:
+        violations.append(f"paket memuat {len(chart_parts)} part chart, wajib {expected}")
+    if len(embeddings) != expected:
+        violations.append(f"paket memuat {len(embeddings)} workbook tertanam, wajib {expected}")
     return violations
 
 
@@ -292,6 +402,7 @@ def verify_output(path: Path, deck: DeckIR) -> None:
         )
     for index, (slide, slide_ir) in enumerate(zip(presentation.slides, deck.slides, strict=False)):
         violations.extend(_slide_violations(slide, slide_ir, index))
+    violations.extend(_chart_part_violations(path, deck))
     if violations:
         raise DeckError(DECK_OUTPUT, "; ".join(violations), path=str(path))
 

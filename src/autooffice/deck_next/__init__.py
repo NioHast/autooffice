@@ -2,7 +2,7 @@
 
 from .config.loader import load_deck
 from .errors import DeckError
-from .model.ir import BlockIR, DeckIR, SlideIR, TableIR
+from .model.ir import BlockIR, ChartIR, DeckIR, SeriesIR, SlideIR, TableIR
 from .render.binder import AsposeBinder, TemplateBinder
 from .render.build import BuildResult, build_deck
 from .template.contract import TemplateReport, assert_template, check_template
@@ -12,8 +12,10 @@ __all__ = [
     "AsposeBinder",
     "BlockIR",
     "BuildResult",
+    "ChartIR",
     "DeckError",
     "DeckIR",
+    "SeriesIR",
     "SlideIR",
     "TableIR",
     "TemplateBinder",

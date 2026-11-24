@@ -165,6 +165,17 @@ def _fill_block(
         )
     elif block.kind == "table":
         return binder.replace_table(shape_name, _table_ir(block))
+    elif block.kind == "chart":
+        chart = block.chart
+        if chart is None:
+            raise DeckError(
+                DECK_UNSUPPORTED,
+                "blok chart tidak memiliki data chart",
+                path=block.slot,
+            )
+        if chart.legend:
+            binder.fill_legend("ph_legend", chart.legend)
+        binder.replace_chart(shape_name, chart)
     elif block.kind == "diagram":
         binder.replace_picture(
             shape_name,
@@ -215,7 +226,13 @@ def _fill_deck(
     for slide in deck.slides:
         binder.clone_layout(slide.layout)
         used = {block.slot for block in slide.blocks}
-        for block in slide.blocks:
+        if any(
+            block.kind == "chart" and block.chart and block.chart.legend for block in slide.blocks
+        ):
+            used.add("legend")
+        _drop_unused(binder, used)
+        # Chart ditulis terakhir agar shape teks lain tidak memicu penulisan ulang part chart.
+        for block in sorted(slide.blocks, key=lambda item: item.kind == "chart"):
             fit = _fill_block(binder, block, source_dir)
             if fit is not None and fit.overflows:
                 warnings.append(
@@ -223,22 +240,9 @@ def _fill_deck(
                     f"tinggi isi {fit.required_height_pt:.1f} pt melebihi "
                     f"rect {fit.available_height_pt:.1f} pt"
                 )
-        _drop_unused(binder, used)
         _rename_filled(binder, used)
         if slide.notes is not None:
             binder.add_notes(slide.notes)
-
-
-def _reject_unsupported(deck: DeckIR) -> None:
-    """Tolak chart sampai renderer chart tersedia."""
-    for slide in deck.slides:
-        for block in slide.blocks:
-            if block.kind == "chart":
-                raise DeckError(
-                    DECK_UNSUPPORTED,
-                    "chart native belum didukung; build chart menyusul pada fase 2b",
-                    path=f"slides[{slide.order}].{block.slot}",
-                )
 
 
 def _read_package(data: bytes) -> dict[str, bytes]:
@@ -333,7 +337,6 @@ def build_deck(
     source_path = Path(source)
     output_path = Path(output)
     deck = load_deck(source_path)
-    _reject_unsupported(deck)
     selected_theme = theme if theme is not None else deck.theme_name
     assert_template(selected_theme)
 
