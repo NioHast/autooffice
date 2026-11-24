@@ -95,6 +95,18 @@ wheels = [
 ]
 
 [[package]]
+name = "aspose-slides-foss"
+version = "26.8.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "lxml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/02/41/b787354c9805fd84272c1e6af0b1e3d61f489bb4eec759c81ae4a5715c5a/aspose_slides_foss-26.8.0.tar.gz", hash = "sha256:5618ccae12dee0e62b7db010b62448f0af20125510846d4e27c7a2abda6d7a04", size = 450880, upload-time = "2026-07-28T18:30:01.012Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e3/b4/8ad2281a2d96a61afe5293ae2c562503febc4d75079fa4cd3ee760acebe0/aspose_slides_foss-26.8.0-py3-none-any.whl", hash = "sha256:cc795c3b2ec5a3f6e25342a64dc47a393de06225dd1c901c1d728190be901438", size = 628042, upload-time = "2026-07-28T18:29:59.336Z" },
+]
+
+[[package]]
 name = "ast-serialize"
 version = "0.13.1"
 source = { registry = "https://pypi.org/simple" }
@@ -153,6 +165,7 @@ name = "autooffice"
 version = "4.0.0"
 source = { editable = "." }
 dependencies = [
+    { name = "aspose-slides-foss" },
     { name = "lxml" },
     { name = "markdown-it-py" },
     { name = "pillow" },
@@ -178,6 +191,7 @@ google = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aspose-slides-foss", specifier = "==26.8.0" },
     { name = "cosmic-ray", marker = "extra == 'dev'", specifier = "==8.9.0" },
     { name = "google-api-python-client", marker = "extra == 'google'", specifier = "==2.202.0" },
     { name = "google-auth-oauthlib", marker = "extra == 'google'", specifier = "==1.5.0" },

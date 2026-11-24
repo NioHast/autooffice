@@ -7,6 +7,8 @@ DECK_UNKNOWN_KEY = "DECK-UNKNOWN-KEY"
 DECK_YAML = "DECK-YAML"
 DECK_INPUT = "DECK-INPUT"
 DECK_TEMPLATE = "DECK-TEMPLATE"
+DECK_OUTPUT = "DECK-OUTPUT"
+DECK_UNSUPPORTED = "DECK-UNSUPPORTED"
 
 
 class DeckError(AutoOfficeError):
@@ -21,9 +23,11 @@ class DeckError(AutoOfficeError):
 
 __all__ = [
     "DECK_INPUT",
+    "DECK_OUTPUT",
     "DECK_SCHEMA",
     "DECK_TEMPLATE",
     "DECK_UNKNOWN_KEY",
+    "DECK_UNSUPPORTED",
     "DECK_YAML",
     "DeckError",
 ]

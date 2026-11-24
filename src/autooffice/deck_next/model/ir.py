@@ -32,6 +32,19 @@ class BlockIR:
 
 
 @dataclass(frozen=True, slots=True)
+class TableIR:
+    """Isi tabel native yang siap dipasang ke placeholder."""
+
+    columns: tuple[str, ...]
+    rows: tuple[tuple[str, ...], ...]
+    emphasis_column: int | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "columns", tuple(self.columns))
+        object.__setattr__(self, "rows", tuple(tuple(row) for row in self.rows))
+
+
+@dataclass(frozen=True, slots=True)
 class SlideIR:
     """Satu slide tervalidasi beserta slot dan notes."""
 
@@ -55,4 +68,4 @@ class DeckIR:
         object.__setattr__(self, "meta", _freeze_mapping(self.meta))
 
 
-__all__ = ["BlockIR", "DeckIR", "SlideIR"]
+__all__ = ["BlockIR", "DeckIR", "SlideIR", "TableIR"]
