@@ -1,0 +1,58 @@
+"""IR deck yang immutable dan deterministik."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+
+
+def _freeze_value(value: object) -> object:
+    """Ubah container bersarang menjadi bentuk immutable."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({str(key): _freeze_value(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_value(item) for item in value)
+    return value
+
+
+def _freeze_mapping(value: Mapping[str, object]) -> Mapping[str, object]:
+    """Bekukan mapping satu tingkat dan seluruh nilai bersarangnya."""
+    return MappingProxyType({key: _freeze_value(item) for key, item in value.items()})
+
+
+@dataclass(frozen=True, slots=True)
+class BlockIR:
+    """Satu slot tervalidasi pada slide."""
+
+    slot: str
+    kind: str
+    payload: Mapping[str, object]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "payload", _freeze_mapping(self.payload))
+
+
+@dataclass(frozen=True, slots=True)
+class SlideIR:
+    """Satu slide tervalidasi beserta slot dan notes."""
+
+    slide_id: str
+    layout: str
+    order: int
+    blocks: tuple[BlockIR, ...]
+    notes: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DeckIR:
+    """IR deck lengkap yang siap masuk lapisan design dan layout."""
+
+    schema: str
+    meta: Mapping[str, str]
+    theme_name: str
+    slides: tuple[SlideIR, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "meta", _freeze_mapping(self.meta))
+
+
+__all__ = ["BlockIR", "DeckIR", "SlideIR"]

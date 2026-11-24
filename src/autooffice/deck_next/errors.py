@@ -1,0 +1,29 @@
+"""Error domain deck dengan kode stabil dan path field."""
+
+from autooffice.errors import AutoOfficeError
+
+DECK_SCHEMA = "DECK-SCHEMA"
+DECK_UNKNOWN_KEY = "DECK-UNKNOWN-KEY"
+DECK_YAML = "DECK-YAML"
+DECK_INPUT = "DECK-INPUT"
+DECK_TEMPLATE = "DECK-TEMPLATE"
+
+
+class DeckError(AutoOfficeError):
+    """Satu kegagalan domain deck yang membawa kode, path, dan pesan."""
+
+    def __init__(self, code: str, message: str, *, path: str) -> None:
+        self.code = code
+        self.message = message
+        self.path = path
+        super().__init__(f"[{code}] {path}: {message}")
+
+
+__all__ = [
+    "DECK_INPUT",
+    "DECK_SCHEMA",
+    "DECK_TEMPLATE",
+    "DECK_UNKNOWN_KEY",
+    "DECK_YAML",
+    "DeckError",
+]
