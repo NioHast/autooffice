@@ -20,6 +20,13 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | [docx-engine.md](docx-engine.md) | Dokumentasi utama engine: pipeline, filter, package pass, urutan commit output, staging aset sitasi, verifikasi path, dan manifest. |
 | [docx/terms.md](docx/terms.md) | Glosarium istilah asing dan style `ForeignTerm`. |
 
+## Deck v2
+
+| Dokumen | Isi |
+| --- | --- |
+| [deck-v2-plan.md](deck-v2-plan.md) | Rencana teknis engine deck v2: keputusan terkunci, lapisan, kontrak, test, fase, risiko, dan mitigasi. |
+| [../format/panduan-deck.md](../format/panduan-deck.md) | Draf oracle aturan deck v2 untuk authoring, layout, chart, math, overflow, dan tema. |
+
 ## Kontrak
 
 | Dokumen | Isi |

@@ -29,6 +29,7 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | --- | --- |
 | [dev/README.md](dev/README.md) | Indeks lengkap dokumentasi developer. |
 | [dev/architecture.md](dev/architecture.md) | Lapisan konten, pipeline DOCX dan deck, serta invariant. |
+| [dev/deck-v2-plan.md](dev/deck-v2-plan.md) | Rencana teknis engine deck v2: keputusan, lapisan, kontrak, test, fase, dan risiko. |
 | [dev/docx-engine.md](dev/docx-engine.md) | Alur build DOCX, filter, peran section, reference, numbering, dan manifest. |
 | [dev/testing.md](dev/testing.md) | Suite tes, prinsip test, harness konformasi, korpus parity, dan perintah verifikasi. |
 | [dev/quality-gates.md](dev/quality-gates.md) | Gate lokal dan checker deterministik. |
@@ -42,14 +43,15 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 
 ## Format panduan
 
-Bahan acuan tata tulis Program Studi Magister Sistem Informasi UNDIP. Isinya
-bukan kontrak.
+Bahan acuan tata tulis Program Studi Magister Sistem Informasi UNDIP dan draf
+aturan deck v2. Isinya bukan kontrak.
 
 | Dokumen | Isi |
 | --- | --- |
 | [format/README.md](format/README.md) | Indeks bahan format: teks panduan, ringkasan aturan, dan katalog reference. |
 | [format/panduan-teks.md](format/panduan-teks.md) | Ekstraksi mentah teks panduan tahun 2022 edisi 9. |
 | [format/panduan.md](format/panduan.md) | Ringkasan aturan per topik dengan ID aturan dan rujukan halaman. |
+| [format/panduan-deck.md](format/panduan-deck.md) | Draf oracle aturan deck v2: layout, block, chart, math, overflow, dan tema. |
 | [format/reference-catalog.md](format/reference-catalog.md) | Katalog style, numbering, halaman, dan footer `reference.docx`. |
 
 ## Konsep deck
