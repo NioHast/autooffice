@@ -1,0 +1,183 @@
+"""Tes spec dan generator template deck v2."""
+
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+from pptx import Presentation
+from ruamel.yaml import YAML
+
+ROOT = Path(__file__).resolve().parents[2]
+BUILD_SCRIPT = ROOT / "tools" / "deck_template" / "build.py"
+SPEC_PATH = ROOT / "tools" / "deck_template" / "spec.yaml"
+TEMPLATE_DIR = ROOT / "src" / "autooffice" / "deck_next" / "data" / "templates"
+THEME_NAMES = ("indigo", "hitam")
+LAYOUT_ORDER = (
+    "cover",
+    "toc",
+    "content",
+    "background",
+    "flow",
+    "kpi",
+    "table",
+    "chart",
+    "diagram",
+    "closing",
+)
+REQUIRED_SLOTS = {
+    "cover": ("title", "author"),
+    "toc": ("title",),
+    "content": ("title", "points"),
+    "background": ("title", "point1", "point2", "point3"),
+    "flow": ("title", "step1", "step2", "step3", "step4"),
+    "kpi": ("title",),
+    "table": ("title", "table1"),
+    "chart": ("title", "chart1"),
+    "diagram": ("title", "diagram1"),
+    "closing": ("title", "contact"),
+}
+MIN_ONE_OF = {
+    "toc": ("group1", "group2", "group3"),
+    "kpi": ("kpi1", "kpi2", "kpi3", "kpi4"),
+}
+
+
+def _run(*arguments: Path | str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(BUILD_SCRIPT), *(str(item) for item in arguments)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+def _load_spec() -> dict[str, object]:
+    loader = YAML(typ="safe", pure=True)
+    data = loader.load(SPEC_PATH.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
+
+
+def _slot_ids(spec: dict[str, object], layout_id: str) -> tuple[str, ...]:
+    layouts = spec["layouts"]
+    assert isinstance(layouts, dict)
+    layout = layouts[layout_id]
+    assert isinstance(layout, dict)
+    rows = layout["rows"]
+    assert isinstance(rows, list)
+    result: list[str] = []
+    for row in rows:
+        assert isinstance(row, dict)
+        slots = row["slots"]
+        assert isinstance(slots, list)
+        result.extend(str(slot_id) for slot_id in slots)
+    return tuple(result)
+
+
+def _expected_shapes(spec: dict[str, object]) -> dict[str, dict[str, str]]:
+    slots = spec["slots"]
+    assert isinstance(slots, dict)
+    expected: dict[str, dict[str, str]] = {}
+    for layout_id in LAYOUT_ORDER:
+        shapes: dict[str, str] = {}
+        for slot_id in _slot_ids(spec, layout_id):
+            slot = slots[slot_id]
+            assert isinstance(slot, dict)
+            if slot["type"] == "metric":
+                shapes[f"ph_{slot_id}_value"] = str(slot["sample"])
+                shapes[f"ph_{slot_id}_label"] = str(slot["sample_label"])
+            else:
+                shapes[f"ph_{slot_id}"] = str(slot["sample"])
+        expected[layout_id] = shapes
+    return expected
+
+
+def _shape_names(slide: object) -> list[str]:
+    return [
+        shape.name
+        for shape in slide.shapes  # type: ignore[attr-defined]
+        if shape.name.startswith("ph_")
+    ]
+
+
+def test_build_twice_is_byte_identical(tmp_path: Path) -> None:
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first_run = _run("--out-dir", first)
+    second_run = _run("--out-dir", second)
+
+    assert first_run.returncode == 0, first_run.stderr
+    assert second_run.returncode == 0, second_run.stderr
+    for theme in THEME_NAMES:
+        name = f"template-{theme}.pptx"
+        assert (first / name).read_bytes() == (second / name).read_bytes()
+
+    with zipfile.ZipFile(first / "template-indigo.pptx") as archive:
+        entries = [info.filename for info in archive.infolist()]
+        assert entries == sorted(entries)
+        assert len({info.date_time for info in archive.infolist()}) == 1
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_template_layouts_and_shapes_match_spec(theme: str) -> None:
+    expected = _expected_shapes(_load_spec())
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+
+    assert len(presentation.slides) == len(LAYOUT_ORDER)
+    for slide, layout_id in zip(presentation.slides, LAYOUT_ORDER, strict=True):
+        names = _shape_names(slide)
+        assert len(names) == len(set(names))
+        assert set(names) == set(expected[layout_id])
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_template_samples_match_spec(theme: str) -> None:
+    expected = _expected_shapes(_load_spec())
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+
+    for slide, layout_id in zip(presentation.slides, LAYOUT_ORDER, strict=True):
+        by_name = {shape.name: shape for shape in slide.shapes}
+        for name, text in expected[layout_id].items():
+            shape = by_name[name]
+            assert shape.text_frame.text == text
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_required_placeholders_are_present(theme: str) -> None:
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+
+    for slide, layout_id in zip(presentation.slides, LAYOUT_ORDER, strict=True):
+        names = set(_shape_names(slide))
+        for slot_id in REQUIRED_SLOTS[layout_id]:
+            assert f"ph_{slot_id}" in names
+        group = MIN_ONE_OF.get(layout_id, ())
+        if group:
+            assert any(
+                f"ph_{slot_id}" in names or f"ph_{slot_id}_value" in names for slot_id in group
+            )
+
+
+def test_check_accepts_repository_templates() -> None:
+    result = _run("--check")
+
+    assert result.returncode == 0, result.stderr
+    assert "cocok" in result.stdout
+
+
+def test_check_rejects_changed_template(tmp_path: Path) -> None:
+    for theme in THEME_NAMES:
+        name = f"template-{theme}.pptx"
+        shutil.copy2(TEMPLATE_DIR / name, tmp_path / name)
+    shutil.copy2(TEMPLATE_DIR / "templates.sha256", tmp_path / "templates.sha256")
+
+    changed = tmp_path / "template-indigo.pptx"
+    changed.write_bytes(changed.read_bytes() + b"\0")
+    result = _run("--check", "--out-dir", tmp_path)
+
+    assert result.returncode == 1
+    assert "BEDA" in result.stderr
