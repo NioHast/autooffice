@@ -49,7 +49,8 @@ menggantikannya.
   ellipsis.
 - **Tema dan template:** `indigo` dan `hitam`, keduanya light, satu template
   per tema. Theme hanya mengganti warna. Template digenerate oleh
-  tools/deck_template/build.py dari tools/deck_template/spec.yaml; hasil
+  tools/deck_template/build.py dari
+  src/autooffice/deck_next/data/template-spec.yaml; hasil
   `template-indigo.pptx` dan `template-hitam.pptx` di-commit dan hash keduanya
   diverifikasi checker. Tidak ada editing manual template; perubahan desain
   lewat spec.
@@ -147,8 +148,9 @@ deterministik dan tidak menambah dependensi Office.
 ### Fase 0: Kontrak dan oracle
 
 Bekukan panduan, ID aturan, bentuk error, dan fixture minimal. Tambahkan spec
-template di tools/deck_template/spec.yaml, generator template, dan review
-visual kedua theme. Buat kerangka checker serta daftar test yang memetakan
+template di src/autooffice/deck_next/data/template-spec.yaml, generator
+template, dan review visual kedua theme. Buat kerangka checker serta daftar
+test yang memetakan
 setiap aturan ke penegak. Kriteria terima: semua aturan punya ID dan penegak
 atau label anjuran; contoh YAML valid dan invalid tersedia; spec dan generator
 template ada; review visual kedua theme disetujui; `check_docs.py` dan

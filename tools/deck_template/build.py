@@ -22,6 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from fractions import Fraction
+from importlib import resources
 from pathlib import Path
 from typing import Literal
 
@@ -44,9 +45,9 @@ from autooffice.design.theme import Theme, resolve_theme
 from autooffice.design.tokens import THEME_NAMES
 from autooffice.errors import AutoOfficeError
 
-HERE = Path(__file__).resolve().parent
-REPO_ROOT = HERE.parents[1]
-SPEC_PATH = HERE / "spec.yaml"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SPEC_PACKAGE = "autooffice.deck_next"
+SPEC_RESOURCE = "data/template-spec.yaml"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "src" / "autooffice" / "deck_next" / "data" / "templates"
 HASH_FILE = "templates.sha256"
 
@@ -207,18 +208,14 @@ def _string_list(value: object, where: str) -> tuple[str, ...]:
     return tuple(result)
 
 
-def _load_yaml(path: Path) -> Mapping[str, object]:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as error:
-        raise TemplateError(f"spec tidak dapat dibaca: {path}") from error
+def _load_yaml(text: str, source: str) -> Mapping[str, object]:
     loader = YAML(typ="safe", pure=True)
     loader.allow_duplicate_keys = False
     try:
         loaded = loader.load(text)
     except YAMLError as error:
-        raise TemplateError(f"spec bukan YAML valid: {path}: {error}") from error
-    return _mapping(loaded, str(path))
+        raise TemplateError(f"spec bukan YAML valid: {source}: {error}") from error
+    return _mapping(loaded, source)
 
 
 def _parse_slot(slot_id: str, raw: object) -> SlotSpec:
@@ -303,9 +300,14 @@ def _parse_layout(layout_id: str, raw: object, slots: Mapping[str, SlotSpec]) ->
     return LayoutSpec(layout_id=layout_id, rows=tuple(rows), align=align)
 
 
-def load_spec(path: Path = SPEC_PATH) -> TemplateSpec:
-    """Muat dan validasi spec template dari YAML."""
-    data = _load_yaml(path)
+def load_spec() -> TemplateSpec:
+    """Muat dan validasi spec template dari package data."""
+    spec_path = resources.files(SPEC_PACKAGE).joinpath(SPEC_RESOURCE)
+    try:
+        text = spec_path.read_text(encoding="utf-8")
+    except OSError as error:
+        raise TemplateError(f"spec tidak dapat dibaca: {spec_path}") from error
+    data = _load_yaml(text, str(spec_path))
     _require_keys(
         data,
         required=("version", "layouts", "slots"),

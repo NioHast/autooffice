@@ -3,20 +3,22 @@
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
+from importlib import resources
 from pathlib import Path
 from typing import Never
 
 from pptx import Presentation
 from pptx.exc import PackageNotFoundError
+from pptx.presentation import Presentation as PresentationType
 from pptx.slide import Slide
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 from ..errors import DECK_TEMPLATE, DeckError
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
-SPEC_PATH = REPO_ROOT / "tools" / "deck_template" / "spec.yaml"
-TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "data" / "templates"
+DATA_PACKAGE = "autooffice.deck_next"
+SPEC_RESOURCE = "data/template-spec.yaml"
+TEMPLATE_RESOURCE_DIR = "data/templates"
 LAYOUT_NAMES: tuple[str, ...] = (
     "cover",
     "toc",
@@ -96,10 +98,11 @@ def _text(value: object, path: str) -> str:
     return text
 
 
-def _load_spec(path: Path) -> dict[str, object]:
-    """Baca spec template sebagai YAML aman tanpa duplikat."""
+def _load_spec(path: Path | None) -> dict[str, object]:
+    """Baca spec template dari package data atau path eksplisit."""
+    source = path if path is not None else resources.files(DATA_PACKAGE).joinpath(SPEC_RESOURCE)
     try:
-        text = path.read_text(encoding="utf-8-sig")
+        text = source.read_text(encoding="utf-8-sig")
     except OSError as error:
         _fail("spec", f"spec template tidak dapat dibaca: {error}")
     loader = YAML(typ="safe", pure=True)
@@ -195,6 +198,20 @@ def _slide_violations(
     return tuple(violations)
 
 
+def _open_presentation(theme: str, path: Path | None) -> PresentationType:
+    """Buka template dari path eksplisit atau package data."""
+    try:
+        if path is not None:
+            return Presentation(str(path))
+        resource = resources.files(DATA_PACKAGE).joinpath(
+            TEMPLATE_RESOURCE_DIR, f"template-{theme}.pptx"
+        )
+        with resources.as_file(resource) as extracted:
+            return Presentation(str(extracted))
+    except (OSError, PackageNotFoundError, ValueError) as error:
+        _fail(f"templates.{theme}", f"template tidak dapat dibuka: {error}")
+
+
 def check_template(
     theme: str,
     *,
@@ -204,13 +221,9 @@ def check_template(
     """Periksa satu template dan kembalikan laporan tanpa melempar pelanggaran."""
     if theme not in THEME_NAMES:
         _fail("theme", f"theme {theme!r} tidak dikenal; pilihan: {', '.join(THEME_NAMES)}")
-    spec = _load_spec(spec_path if spec_path is not None else SPEC_PATH)
+    spec = _load_spec(spec_path)
     contracts = _layout_contracts(spec)
-    template_path = path if path is not None else TEMPLATE_DIR / f"template-{theme}.pptx"
-    try:
-        presentation = Presentation(str(template_path))
-    except (OSError, PackageNotFoundError, ValueError) as error:
-        _fail(f"templates.{theme}", f"template tidak dapat dibuka: {error}")
+    presentation = _open_presentation(theme, path)
     slides = tuple(presentation.slides)
     violations: list[str] = []
     shape_counts: list[int] = []
@@ -251,8 +264,6 @@ def assert_template(theme: str, *, path: Path | None = None) -> TemplateReport:
 
 __all__ = [
     "LAYOUT_NAMES",
-    "SPEC_PATH",
-    "TEMPLATE_DIR",
     "THEME_NAMES",
     "TemplateReport",
     "assert_template",

@@ -2,8 +2,9 @@
 
 Folder ini menghasilkan dua template PPTX review visual untuk deck v2:
 `template-indigo.pptx` dan `template-hitam.pptx`. Generator membaca
-[spec.yaml](spec.yaml), lalu mengambil warna, tipografi, grid, dan spacing dari
-[tokens.yaml](../../src/autooffice/design/data/tokens.yaml) serta
+[`template-spec.yaml`](../../src/autooffice/deck_next/data/template-spec.yaml)
+di package `autooffice.deck_next`, lalu mengambil warna, tipografi, grid, dan
+spacing dari [tokens.yaml](../../src/autooffice/design/data/tokens.yaml) serta
 [themes.yaml](../../src/autooffice/design/data/themes.yaml). Tidak ada warna,
 ukuran font, margin, atau koordinat yang ditulis di spec.
 
@@ -41,8 +42,10 @@ besar. Tidak ada nilai absolut di spec.
 1. Tambahkan ID layout ke `LAYOUT_NAMES` di [build.py](build.py). Daftar ini
    adalah kontrak 10 layout di panduan deck; menambah layout berarti mengubah
    kontrak itu.
-2. Tambahkan blok `layouts.<id>.rows` di [spec.yaml](spec.yaml). Setiap row
-   berisi `weight` dan urutan `slots`; jumlah span satu row maksimal 12.
+2. Tambahkan blok `layouts.<id>.rows` di
+   [`template-spec.yaml`](../../src/autooffice/deck_next/data/template-spec.yaml).
+   Setiap row berisi `weight` dan urutan `slots`; jumlah span satu row maksimal
+   12.
 3. Pakai slot yang sudah ada, atau tambahkan slot global dengan `type`, `role`,
    `span`, dan `sample`. Untuk `type: metric`, tambahkan juga `sample_label`.
 4. Jalankan build, review visual kedua theme, lalu commit kedua PPTX dan
@@ -53,5 +56,6 @@ besar. Tidak ada nilai absolut di spec.
 
 Jangan membuka PowerPoint lalu menyimpan ulang template. Save ulang mengubah
 ZIP, metadata, dan hash; perubahan desain akan hilang pada build berikutnya.
-Ubah [spec.yaml](spec.yaml) atau token, jalankan generator, lalu review hasil
+Ubah [`template-spec.yaml`](../../src/autooffice/deck_next/data/template-spec.yaml)
+atau token, jalankan generator, lalu review hasil
 baru. `--check` akan menolak template yang berbeda dari manifest.

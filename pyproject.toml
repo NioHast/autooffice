@@ -48,6 +48,7 @@ include = ["autooffice*"]
 [tool.setuptools.package-data]
 autooffice = [
     "assets/**/*",
+    "deck_next/data/**/*",
     "design/data/**/*",
     "docx/data/**/*",
 ]

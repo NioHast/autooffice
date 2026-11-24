@@ -1,6 +1,8 @@
 """Tes kontrak template PPTX terhadap spec dan placeholder."""
 
 import shutil
+from importlib import resources
+from importlib.resources.abc import Traversable
 from pathlib import Path
 
 import pytest
@@ -10,7 +12,6 @@ from pptx.slide import Slide
 from autooffice.deck_next.errors import DECK_TEMPLATE, DeckError
 from autooffice.deck_next.template.contract import (
     LAYOUT_NAMES,
-    TEMPLATE_DIR,
     THEME_NAMES,
     assert_template,
     check_template,
@@ -19,9 +20,16 @@ from autooffice.deck_next.template.contract import (
 EXPECTED_COUNTS = (7, 5, 4, 6, 6, 11, 4, 5, 3, 4)
 
 
+def _template_path(theme: str) -> Traversable:
+    return resources.files("autooffice.deck_next").joinpath(
+        "data", "templates", f"template-{theme}.pptx"
+    )
+
+
 def _copy_template(tmp_path: Path, theme: str) -> Path:
     target = tmp_path / f"template-{theme}.pptx"
-    shutil.copy2(TEMPLATE_DIR / f"template-{theme}.pptx", target)
+    with resources.as_file(_template_path(theme)) as source:
+        shutil.copy2(source, target)
     return target
 
 

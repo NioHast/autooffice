@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from importlib import resources
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ from ruamel.yaml import YAML
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD_SCRIPT = ROOT / "tools" / "deck_template" / "build.py"
-SPEC_PATH = ROOT / "tools" / "deck_template" / "spec.yaml"
+SPEC_PATH = resources.files("autooffice.deck_next").joinpath("data", "template-spec.yaml")
 TEMPLATE_DIR = ROOT / "src" / "autooffice" / "deck_next" / "data" / "templates"
 THEME_NAMES = ("indigo", "hitam")
 LAYOUT_ORDER = (
