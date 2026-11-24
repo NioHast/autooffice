@@ -25,11 +25,11 @@ Penegak `(rencana)` belum ada di repo; keputusan tanpa sumber ada di [Keputusan 
 
 ## 1. Ruang lingkup dan non-goals v1
 
-- Satu deck adalah satu `deck.yaml` schema v2; tanpa include, partial, atau slide terpisah. Aset, diagram, dan transkrip ada di folder yang sama.
+- Satu deck adalah satu `deck.yaml` schema v2; tanpa include, partial, atau slide terpisah. Aset, diagram, dan transkrip ada di folder yang sama. Kunci top-level hanya `schema` (`autooffice.deck/v2`), `meta`, `theme`, dan `slides`; field block dan chart hanya yang tercantum di [bagian 6](#6-block-dan-aturan-isi) dan [bagian 7](#7-chart).
 - 10 layout: `cover`, `toc`, `content`, `background`, `flow`, `kpi`, `table`, `chart`, `diagram`, `closing`.
 - 6 block: `text`, `bullets`, `table`, `chart`, `diagram`, `metric`; `image`, `code`, `quote`, `divider`, `spacer`, `callout` tidak ada.
 - Target v1: PPTX native dan Google Slides push satu arah; tanpa pull, diff, apply, atau key sinkronisasi.
-- Non-goals: PDF, HTML, DOCX dari YAML, layout `custom`, `rows`, absolute positioning, animasi, transisi, SmartArt, video, audio, merged cell, chart gambar, editor tema, dan LaTeX di luar subset.
+- Non-goals: PDF, HTML, DOCX dari YAML, layout `custom`, `rows`, absolute positioning, animasi, transisi, SmartArt, video, audio, merged cell, chart gambar, editor tema, dan dukungan penuh LaTeX di luar subset.
 - YAML tanpa warna, font, ukuran, margin, padding, koordinat, atau path absolut; semua nilai visual dari token dan theme.
 
 ## 2. Kanvas dan grid
@@ -87,7 +87,7 @@ Katalog slot, placeholder, status, dan jumlah block per slot:
 | `flow` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_step1`, `ph_step2`, `ph_step3`, `ph_step4` text/body 3 wajib | 6 slot; 1 per slot |
 | `kpi` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_kpi1`, `ph_kpi2`, `ph_kpi3`, `ph_kpi4` metric 3 opsional; `ph_note` text/caption 12 opsional | 7 slot; min 1 dari 4 KPI |
 | `table` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_table1` table 12 wajib; `ph_note` text/caption 12 opsional | 4 slot; 1 per slot |
-| `chart` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_chart1` chart 7 wajib; `ph_legend` bullets 5 opsional; `ph_note` text/caption 12 opsional | 5 slot; 1 per slot |
+| `chart` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_chart1` chart 7 wajib; `ph_legend` bullets 5 opsional untuk semua kind; `ph_note` text/caption 12 opsional | 5 slot; 1 per slot |
 | `diagram` | `ph_title` text/title 12 wajib; `ph_subtitle` text/lead 12 opsional; `ph_diagram1` diagram 12 wajib | 3 slot; 1 per slot |
 | `closing` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_contact` text/body 12 wajib; `ph_note` text/caption 12 opsional | 4 slot; 1 per slot |
 
@@ -105,13 +105,13 @@ Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; 
 | --- | --- | --- | --- |
 | `text` | `text` | `heading`, `role` | Non-kosong; role `display`, `title`, `lead`, `body`, `caption`, `label`, atau `kicker`. |
 | `bullets` | `items` | `ordered` | Minimal 1 item; setiap item satu paragraf inline Markdown. |
-| `table` | `columns`, `rows` | - | Minimal 1 kolom dan 1 baris; jumlah sel per baris sama; tanpa merged cell, nested table, rowspan, atau colspan. |
+| `table` | `columns`, `rows` | `emphasis_column` | Minimal 1 kolom dan 1 baris; maksimum 12 kolom x 30 baris; jumlah sel per baris sama; tanpa merged cell, nested table, rowspan, atau colspan. |
 | `chart` | `kind`, `title`, `alt`, `categories`, `series` | `orientation`, `unit` | Batas kind dan seri di [bagian 7](#7-chart). |
 | `diagram` | `source`, `alt` | - | Satu `.puml` relatif; `alt` non-kosong. |
 | `metric` | `label`, `value` | `status` | Non-kosong; status `neutral`, `success`, `warning`, atau `danger`. |
 
 - Inline Markdown hanya `**bold**`, `` `inline code` ``, link `https`, `http`, `mailto`, dan escape `\*`, `\_`, `` \` ``, `\[`, `\]`. Italic, heading, list, gambar, tabel Markdown, HTML, em dash, dan en dash ditolak `schema-v2` (rencana). `caption` dan field slide `source` tidak ada; keterangan media ditulis sebagai block `text` role `caption`.
-- Tabel wajib native di PPTX/Slides dengan header baris pertama. Chart wajib native di PPTX dan linked Sheets chart di Slides; chart tidak boleh gambar. Block tanpa geometri, style inline, atau teks ciptaan renderer.
+- Tabel wajib native di PPTX/Slides dengan header baris pertama dan tanpa merged cell. `emphasis_column` opsional dan menyorot tepat satu kolom; warna serta bobotnya berasal dari token aksen dan bobot tipografi, bukan dari YAML. Chart wajib native di PPTX dan linked Sheets chart di Slides; chart tidak boleh gambar. Block tanpa geometri, style inline, atau teks ciptaan renderer.
 
 ## 7. Chart
 
@@ -122,21 +122,31 @@ Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; 
 | `donut` | tepat 1 | 2 sampai 4 | tidak ada | Di dalam slice, warna `accent_ink`, tanpa `c:dLblPos`. |
 
 - Semua kind: `values` sama panjang dengan `categories`; nilai finite; `title` dan `alt` wajib; maksimal 4 slot warna; lima seri atau lima kategori donut ditolak, bukan dipotong.
+- `ph_legend` tersedia untuk semua kind (`bar`, `line`, dan `donut`) dengan span 5; `ph_note` tetap caption, bukan legend. Batas seri dan kategori tidak berubah: `bar`/`line` 1 sampai 4 seri dengan minimal 2 kategori; `donut` tepat 1 seri dengan 2 sampai 4 kategori.
 - Warna dari `chartSeries`: `indigo` `#4F46E5`, `#0F766E`, `#B45309`, `#BE123C`; `hitam` `#111827`, `#374151`, `#4B5563`, `#6B7280`. Warna tidak boleh ditulis di YAML. Legend donut selalu tampil; legend `bar`/`line` tampil bila seri lebih dari satu. Gridline, axis, legend, dan title memakai token `chart`; title native dan alt di `descr`.
 - Satu workbook per deck, satu tab per chart, satu chart object per tab. Baris 1 header; kolom A kategori; kolom B dan seterusnya seri. Tanpa formula atau data dua arah; chart object tidak menutupi data.
 - Slides memakai `createSheetsChart` `linkingMode: LINKED`; posisi dan ukuran dari placeholder. Preflight memeriksa semua placeholder sebelum satu pun dihapus; rerun tidak membuat linked chart duplikat.
 
 ## 8. Math
 
-- Math adalah isi `text`, bukan block. Sumber LaTeX; LaTeX mentah tidak
-  pernah tampil. PPTX menulis OMML native agar dapat disunting; Google Slides
-  memakai PNG karena API tidak punya objek equation.
-- Setelah subset dibekukan, hanya LaTeX yang dapat dipetakan ke OMML yang
-  diterima. Konstruksi di luar subset akan menggagalkan `math-v2` (rencana),
-  bukan menjadi gambar diam-diam di PPTX.
-- Subset, delimiter, resolusi PNG, dan alt math belum dibekukan; usulannya di
-  [Keputusan yang menunggu review](#keputusan-yang-menunggu-review). Tidak ada
-  browser, MathJax, jaringan, atau layanan eksternal saat check atau render.
+- Math adalah isi `text`, bukan block. Sintaks `$...$` untuk inline dan
+  `$$...$$` untuk display di dalam teks YAML; tanda dolar literal di-escape,
+  misalnya `\$`. LaTeX mentah tidak tampil sebagai teks biasa, kecuali sebagai
+  teks alternatif saat render PNG gagal.
+- Subset yang dijamin: pecahan, pangkat dan subscript, akar, sigma dan
+  integral, huruf Yunani, operator dasar, delimiter, dan aksen. Konstruksi di
+  luar subset, misalnya `align`, `cases`, matriks kompleks, atau `\text`,
+  menghasilkan warning `math-v2` (rencana), bukan kegagalan build.
+- PPTX: LaTeX dikonversi ke OMML lewat Pandoc sebagai subprocess. Verifikasi
+  output wajib menemukan `a14:m` atau `m:oMath`; math tetap dapat disunting di
+  PowerPoint.
+- Slides: LaTeX dirender menjadi PNG lewat matplotlib mathtext pada resolusi
+  2x. Bila render PNG gagal, build memberi warning dan memakai teks alternatif
+  berupa LaTeX mentah yang dinormalisasi, bukan menggagalkan build.
+- Alt text gambar math wajib, misalnya `Persamaan: <ringkas>`. Alt bukan judul
+  slide, bukan nama placeholder, dan bukan pengulangan judul.
+- Tidak ada browser, MathJax, jaringan, atau layanan eksternal saat check atau
+  render.
 
 ## 9. Diagram
 
@@ -158,7 +168,7 @@ Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; 
   4,5:1 dan teks besar minimal 3:1; status tidak boleh menjadi satu-satunya
   pembeda, selalu ada label tertulis.
 - `notes` opsional, bukan pengganti alt dan bukan transkrip. Gambar math di
-  Slides wajib punya alt dari LaTeX sumber (detail menunggu review).
+  Slides wajib punya alt dari LaTeX sumber, misalnya `Persamaan: <ringkas>`.
 
 ## 11. Overflow
 
@@ -167,6 +177,9 @@ Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; 
   menghasilkan slide.
 - Tanpa autofit, shrink, ellipsis, pemotongan diam-diam, atau perubahan ukuran
   font. Media memakai contain dan mempertahankan rasio aspek.
+- Tabel di atas 12 kolom x 30 baris adalah schema error, bukan warning. Tabel
+  yang masih di dalam batas tetapi estimasi tingginya melebihi kotak
+  menghasilkan warning; `check` tetap exit 0 bila hanya warning.
 - Peringatan masuk laporan build dan wajib terlihat di ringkasan. Author
   memperbaiki isi atau memecah slide; renderer tidak memperbaikinya.
 
@@ -185,6 +198,10 @@ Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; 
   `## <slide_id>. <judul slide>`; `### Indonesia` wajib, `### English`
   opsional, dan durasi opsional berupa bilangan bulat positif. Transkrip bukan
   `notes`, tidak masuk PPTX notes, dan disalin sebagai `<stem>.transcript.md`.
+- Demo deck dimigrasikan ke v2 menjadi 22 slide. `s04` berlayout `section` dan
+  `s17` berlayout `image-full` dihapus; slide bergambar menjadi layout
+  `content`; `transcripts.md` diperbarui mengikuti slide yang tersisa. Deck
+  metpen dimigrasikan 1:1 dengan 15 slide.
 
 ## 13. Tema
 
@@ -199,8 +216,13 @@ Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; 
   chart; tipografi, grid, spacing, radius, dan line-height tidak berubah.
   Tidak ada theme kustom, override warna per slide, atau gradient selain
   cover.
-- `theme-verify` (rencana) menolak theme asing, slot chart selain empat, dan
-  warna chart yang gagal kontras 3:1.
+- Template digenerate oleh tools/deck_template/build.py dari
+  tools/deck_template/spec.yaml. Hasil `template-indigo.pptx` dan
+  `template-hitam.pptx` di-commit; hash keduanya diverifikasi `theme-verify`
+  (rencana). Tidak ada editing manual template; perubahan desain lewat spec
+  lalu generate ulang.
+- `theme-verify` (rencana) menolak theme asing, slot chart selain empat, warna
+  chart yang gagal kontras 3:1, dan template yang hash-nya tidak cocok.
 
 ## 14. Aturan yang ditegakkan vs anjuran
 
@@ -212,13 +234,15 @@ Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; 
 | Geometri, style inline, `span` author, `rows`, layout `custom` ditolak. | `schema-v2` (rencana) |
 | Slot wajib, `min_one_of`, urutan row, batas span per row. | `layout-v2` (rencana) |
 | Placeholder `ph_*` unik per slide dan cocok dengan slot. | `layout-v2` dan `pptx-verify` (rencana) |
-| Tabel persegi, tanpa merged cell, native di PPTX/Slides. | `schema-v2`, `pptx-verify`, `slides-verify` (rencana) |
+| Tabel persegi, native, tanpa merged cell; maksimum 12 kolom x 30 baris; `emphasis_column` menyorot satu kolom. | `schema-v2`, `pptx-verify`, `slides-verify` (rencana) |
 | Batas chart, `alt`, native di PPTX, linked chart di Slides. | `chart-v2`, `coverage-v2`, `pptx-verify`, `slides-verify` (rencana) |
+| `ph_legend` tersedia untuk semua kind span 5; `ph_note` caption. | `layout-v2` dan `chart-v2` (rencana) |
 | Diagram hanya `.puml`, `alt` wajib, output PNG. | `media-v2` dan `pptx-verify` (rencana) |
-| Overflow hanya warning, tanpa shrink atau pemotongan. | `layout-v2` dan test overflow (rencana) |
-| Subset math dan larangan LaTeX mentah. | `math-v2` (rencana) |
+| Overflow hanya warning, tanpa shrink; tabel melebihi kotak warning dan `check` exit 0 bila hanya warning. | `layout-v2` dan test overflow (rencana) |
+| Math `$...$` dan `$$...$$`, dolar literal di-escape, subset dijamin, di luar subset warning. | `math-v2` (rencana) |
+| Math PPTX OMML dengan `a14:m`/`m:oMath`; Slides PNG matplotlib 2x; gagal PNG warning + teks alternatif; alt wajib. | `math-v2`, `pptx-verify`, `slides-verify`, `coverage-v2` (rencana) |
 | Copy error menghentikan build; transcript lengkap bila ada. | `copy` dan `transcript` (checker saat ini) |
-| Dua theme, satu template per theme, kontras chart 3:1. | `theme-verify` (rencana) |
+| Dua theme; template digenerate dari spec, hash diverifikasi, kontras chart 3:1. | `theme-verify` (rencana) |
 | Tanpa key teks, pull, diff, apply, atau sinkronisasi dua arah. | `schema-v2` dan test target (rencana) |
 
 Anjuran tanpa penegak: satu pesan utama per slide, 3 sampai 5 butir untuk
@@ -229,15 +253,6 @@ sebagai "wajib" sampai ada checker.
 
 ## Keputusan yang menunggu review
 
-1. **Math:** daftar konstruksi LaTeX, delimiter, perilaku di luar subset,
-   resolusi PNG, alt text, dan apakah PNG dibuat dari OMML atau LaTeX.
-2. **Slot `chart`:** apakah `ph_legend` cukup untuk donut dan bar/line, atau
-   perlu slot samping terpisah untuk catatan bar/line.
-3. **Field block lama:** konfirmasi `table.emphasis_column` tidak dipakai dan
-   tidak ada field block lama lain yang perlu dipertahankan.
-4. **Batas tabel dan overflow:** jumlah baris/kolom maksimum, ambang
-   peringatan, dan apakah `check` tetap exit 0 saat hanya warning.
-5. **Template per tema:** apakah template dihasilkan dari token saat build
-   atau disimpan sebagai berkas yang diverifikasi.
-6. **Tanpa key:** apakah identitas chart dan gambar memakai ID slide/block,
-   dan bagaimana referensi stabil saat slide di-reorder.
+1. **Detail format transkrip v2:** rincian final `transcripts.md` di luar
+   kerangka heading, bagian bahasa, dan durasi di
+   [bagian 12](#12-copy-dan-transcript) belum dikunci.
