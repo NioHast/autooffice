@@ -66,6 +66,7 @@ LAYOUT_NAMES: tuple[str, ...] = (
 SLOT_KINDS = frozenset({"text", "bullets", "table", "chart", "diagram", "metric"})
 MEDIA_KINDS = frozenset({"table", "chart", "diagram"})
 ROLE_NAMES = frozenset({"display", "title", "lead", "body", "caption", "label", "kicker", "metric"})
+ALIGN_NAMES = frozenset({"left", "center"})
 COLOR_SCHEME_ORDER: tuple[str, ...] = (
     "dk1",
     "lt1",
@@ -89,6 +90,7 @@ MIN_ZIP_EPOCH = 315_532_800
 MAX_ZIP_EPOCH = 4_354_819_199
 
 SlotKind = Literal["text", "bullets", "table", "chart", "diagram", "metric"]
+TextAlign = Literal["left", "center"]
 
 
 class TemplateError(Exception):
@@ -121,6 +123,7 @@ class LayoutSpec:
 
     layout_id: str
     rows: tuple[RowSpec, ...]
+    align: TextAlign = "left"
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,7 +261,16 @@ def _parse_slot(slot_id: str, raw: object) -> SlotSpec:
 def _parse_layout(layout_id: str, raw: object, slots: Mapping[str, SlotSpec]) -> LayoutSpec:
     where = f"layouts.{layout_id}"
     mapping = _mapping(raw, where)
-    _require_keys(mapping, required=("rows",), allowed=("rows",), where=where)
+    _require_keys(mapping, required=("rows",), allowed=("rows", "align"), where=where)
+    align: TextAlign = "left"
+    if "align" in mapping:
+        align_value = _text(mapping, "align", where)
+        if align_value not in ALIGN_NAMES:
+            allowed_align = ", ".join(sorted(ALIGN_NAMES))
+            raise TemplateError(
+                f"{where}.align {align_value!r} tidak dikenal; pilihan: {allowed_align}"
+            )
+        align = align_value  # type: ignore[assignment]
     raw_rows = mapping["rows"]
     if not isinstance(raw_rows, list) or not raw_rows:
         raise TemplateError(f"{where}.rows wajib berupa daftar tidak kosong")
@@ -288,7 +300,7 @@ def _parse_layout(layout_id: str, raw: object, slots: Mapping[str, SlotSpec]) ->
             raise TemplateError(f"{row_where} memakai {total_span} kolom; maksimal 12")
         rows.append(RowSpec(weight=weight, slots=slot_ids))
         placed.update(slot_ids)
-    return LayoutSpec(layout_id=layout_id, rows=tuple(rows))
+    return LayoutSpec(layout_id=layout_id, rows=tuple(rows), align=align)
 
 
 def load_spec(path: Path = SPEC_PATH) -> TemplateSpec:
@@ -496,6 +508,10 @@ def _vertical_anchor(role: str) -> MSO_ANCHOR:
     return MSO_ANCHOR.TOP if role == "body" else MSO_ANCHOR.MIDDLE
 
 
+def _paragraph_alignment(align: TextAlign) -> PP_ALIGN:
+    return PP_ALIGN.CENTER if align == "center" else PP_ALIGN.LEFT
+
+
 def _add_text_slot(
     slide: Slide,
     slot: SlotSpec,
@@ -506,6 +522,7 @@ def _add_text_slot(
     top: int,
     width: int,
     height: int,
+    alignment: PP_ALIGN,
 ) -> None:
     shape = slide.shapes.add_textbox(Emu(left), Emu(top), Emu(width), Emu(height))
     shape.name = f"ph_{slot.slot_id}"
@@ -515,7 +532,7 @@ def _add_text_slot(
         slot.sample,
         style,
         theme,
-        alignment=PP_ALIGN.LEFT,
+        alignment=alignment,
         vertical=_vertical_anchor(slot.role),
         bullet=slot.kind == "bullets",
     )
@@ -562,6 +579,7 @@ def _add_metric_slot(
     top: int,
     width: int,
     height: int,
+    alignment: PP_ALIGN,
 ) -> None:
     if slot.sample_label is None:
         raise TemplateError(f"slot metric '{slot.slot_id}' tidak memiliki sample_label")
@@ -584,7 +602,7 @@ def _add_metric_slot(
         slot.sample,
         value_style,
         theme,
-        alignment=PP_ALIGN.LEFT,
+        alignment=alignment,
         vertical=MSO_ANCHOR.TOP,
     )
     label_shape = slide.shapes.add_textbox(
@@ -596,7 +614,7 @@ def _add_metric_slot(
         slot.sample_label,
         label_style,
         theme,
-        alignment=PP_ALIGN.LEFT,
+        alignment=alignment,
         vertical=MSO_ANCHOR.TOP,
     )
 
@@ -609,6 +627,7 @@ def _render_layout(
     theme: Theme,
 ) -> None:
     heights = _row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    alignment = _paragraph_alignment(layout.align)
     top = grid.content_top_emu
     for row, height in zip(layout.rows, heights, strict=True):
         start_column = 0
@@ -625,6 +644,7 @@ def _render_layout(
                     top=top,
                     width=width,
                     height=height,
+                    alignment=alignment,
                 )
             elif slot.kind in MEDIA_KINDS:
                 _add_media_slot(
@@ -647,6 +667,7 @@ def _render_layout(
                     top=top,
                     width=width,
                     height=height,
+                    alignment=alignment,
                 )
             start_column += slot.span
         top += height + grid.row_gap_emu

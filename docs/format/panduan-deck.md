@@ -93,6 +93,8 @@ Katalog slot, placeholder, status, dan jumlah block per slot:
 
 Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; `toc` `title/lead/group1+group2+group3`; `content` `title/lead/points/note`; `background` `kicker/title/lead/point1+point2+point3`; `flow` `title/lead/step1+step2+step3+step4`; `kpi` `title/lead/kpi1+kpi2+kpi3+kpi4/note`; `table` dan `diagram` satu slot per row; `chart` `title/lead/chart1+legend/note`; `closing` `title/lead/contact/note`. Satu blok bullets minimal 1 item; tabel minimal 1 kolom dan 1 baris.
 
+Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Aturan ini berasal dari `align` tingkat layout di spec template, bukan field YAML author, dan ditegakkan checker template `tests/tools/test_deck_template.py`.
+
 ## 5. Placeholder
 
 - Setiap slot punya tepat satu placeholder `ph_<slot>` pola `^ph_[a-z][a-z0-9_]*$`; unik per slide, nama sama boleh muncul di slide lain.
@@ -239,6 +241,7 @@ Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; 
 | `ph_legend` tersedia untuk semua kind span 5; `ph_note` caption. | `layout-v2` dan `chart-v2` (rencana) |
 | Diagram hanya `.puml`, `alt` wajib, output PNG. | `media-v2` dan `pptx-verify` (rencana) |
 | Overflow hanya warning, tanpa shrink; tabel melebihi kotak warning dan `check` exit 0 bila hanya warning. | `layout-v2` dan test overflow (rencana) |
+| Teks layout `cover` dan `closing` rata tengah; layout lain rata kiri. | checker template (`tests/tools/test_deck_template.py`) |
 | Math `$...$` dan `$$...$$`, dolar literal di-escape, subset dijamin, di luar subset warning. | `math-v2` (rencana) |
 | Math PPTX OMML dengan `a14:m`/`m:oMath`; Slides PNG matplotlib 2x; gagal PNG warning + teks alternatif; alt wajib. | `math-v2`, `pptx-verify`, `slides-verify`, `coverage-v2` (rencana) |
 | Copy error menghentikan build; transcript lengkap bila ada. | `copy` dan `transcript` (checker saat ini) |

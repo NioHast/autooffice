@@ -4,11 +4,13 @@
 #
 # weight menentukan tinggi row relatif terhadap sisa area konten setelah row
 # gap. Slot bertipe metric memakai sample sebagai nilai dan sample_label
-# sebagai label; slot lain memakai sample apa adanya.
+# sebagai label; slot lain memakai sample apa adanya. align tingkat layout
+# bernilai left (default) atau center, tanpa menambah koordinat.
 version: 1
 
 layouts:
   cover:
+    align: center
     rows:
       - weight: 1.0
         slots: [kicker]
@@ -95,6 +97,7 @@ layouts:
       - weight: 4.8
         slots: [diagram1]
   closing:
+    align: center
     rows:
       - weight: 1.3
         slots: [title]

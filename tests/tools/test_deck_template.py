@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from pptx import Presentation
+from pptx.enum.text import PP_ALIGN
 from ruamel.yaml import YAML
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -105,6 +106,17 @@ def _shape_names(slide: object) -> list[str]:
     ]
 
 
+def _shapes_by_name(slide: object) -> dict[str, object]:
+    return {shape.name: shape for shape in slide.shapes}  # type: ignore[attr-defined]
+
+
+def _alignments(shape: object) -> tuple[PP_ALIGN | None, ...]:
+    return tuple(
+        paragraph.alignment
+        for paragraph in shape.text_frame.paragraphs  # type: ignore[attr-defined]
+    )
+
+
 def test_build_twice_is_byte_identical(tmp_path: Path) -> None:
     first = tmp_path / "first"
     second = tmp_path / "second"
@@ -145,6 +157,25 @@ def test_template_samples_match_spec(theme: str) -> None:
         for name, text in expected[layout_id].items():
             shape = by_name[name]
             assert shape.text_frame.text == text
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_cover_and_closing_text_is_centered(theme: str) -> None:
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+    slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
+    cover = _shapes_by_name(slides["cover"])
+    closing = _shapes_by_name(slides["closing"])
+    content = _shapes_by_name(slides["content"])
+
+    assert _alignments(cover["ph_title"]) == (PP_ALIGN.CENTER,)
+    assert _alignments(closing["ph_title"]) == (PP_ALIGN.CENTER,)
+    assert _alignments(cover["ph_summary_value"]) == (PP_ALIGN.CENTER,)
+    assert _alignments(cover["ph_summary_label"]) == (PP_ALIGN.CENTER,)
+    assert _alignments(closing["ph_note"]) == (PP_ALIGN.CENTER,)
+
+    points = _alignments(content["ph_points"])
+    assert points
+    assert all(alignment == PP_ALIGN.LEFT for alignment in points)
 
 
 @pytest.mark.parametrize("theme", THEME_NAMES)
