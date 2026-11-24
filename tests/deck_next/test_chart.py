@@ -38,6 +38,7 @@ slides:
         - name: Penjualan
           values: [10, 20, 30, 40]
       orientation: vertical
+      unit: kunjungan
       legend: [Penjualan]
     note: Sumber internal
   - id: s02
@@ -144,6 +145,7 @@ def test_build_bar_line_donut_is_native_and_verified(
     assert bar.chart.chart_type == XL_CHART_TYPE.COLUMN_CLUSTERED
     assert bar.chart.has_legend is False
     assert bar.chart.chart_title.text_frame.text == "Penjualan per bulan"
+    assert bar.chart.value_axis.axis_title.text_frame.text == "kunjungan"
     assert tuple(bar.chart.plots[0].categories) == ("Jan", "Feb", "Mar", "Apr")
     assert len(bar.chart.plots[0].series) == 1
     assert bar.chart.plots[0].series[0].name == "Penjualan"
@@ -155,6 +157,7 @@ def test_build_bar_line_donut_is_native_and_verified(
     line = _chart_shape(presentation.slides[1])
     assert line.chart.chart_type == XL_CHART_TYPE.LINE_MARKERS
     assert line.chart.has_legend is True
+    assert line.chart.value_axis.axis_title.text_frame.text == "persen"
     assert tuple(line.chart.plots[0].categories) == (
         "Q1",
         "Q2",
@@ -199,6 +202,7 @@ def test_horizontal_bar_uses_bar_clustered(tmp_path: Path) -> None:
 
     chart = _chart_shape(Presentation(str(output)).slides[0])
     assert chart.chart.chart_type == XL_CHART_TYPE.BAR_CLUSTERED
+    assert chart.chart.value_axis.axis_title.text_frame.text == "kunjungan"
 
 
 def test_embedded_workbook_contains_chart_data(

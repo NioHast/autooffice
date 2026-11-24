@@ -255,6 +255,14 @@ def _chart_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
                     f"{prefix} chart {block.slot!r} title {title!r} "
                     f"tidak sama dengan IR {chart_ir.title!r}"
                 )
+            if chart_ir.unit is not None and chart_ir.kind != "donut":
+                value_axis = chart.value_axis
+                unit = value_axis.axis_title.text_frame.text if value_axis.has_title else ""
+                if unit != chart_ir.unit:
+                    violations.append(
+                        f"{prefix} chart {block.slot!r} unit {unit!r} "
+                        f"tidak sama dengan IR {chart_ir.unit!r}"
+                    )
             plots = chart.plots
             if not plots:
                 violations.append(f"{prefix} chart {block.slot!r} tidak memiliki plot")

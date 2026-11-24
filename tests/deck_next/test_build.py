@@ -1,21 +1,26 @@
 """Tes build pipeline deck v2: teks, tabel native, dan diagram."""
 
+import base64
 import hashlib
 import json
 from copy import deepcopy
 from pathlib import Path
 
 import pytest
-from PIL import Image
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 
+import autooffice.deck_next.render.build as build_module
 from autooffice.deck_next.config.loader import load_deck
-from autooffice.deck_next.errors import DECK_OUTPUT, DeckError
+from autooffice.deck_next.errors import DECK_OUTPUT, DECK_TOOL, DeckError
 from autooffice.deck_next.render.build import build_deck
 from autooffice.deck_next.template.contract import check_template
 from autooffice.deck_next.verify.output import verify_output
+
+PNG_1X1 = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)
 
 DECK_YAML = """\
 schema: autooffice.deck/v2
@@ -119,14 +124,27 @@ def _table_deck(columns: list[str], rows: list[list[str]]) -> str:
     )
 
 
+class _FakeRenderer:
+    """Renderer diagram palsu untuk build tanpa Java."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def render(self, source: Path) -> bytes:
+        """Kembalikan PNG valid dan catat pemanggilan."""
+        assert source.suffix == ".puml"
+        self.calls += 1
+        return PNG_1X1
+
+
 @pytest.fixture()
-def deck_root(tmp_path: Path) -> Path:
-    """Fixture deck kecil dengan diagram PNG pratinjau."""
+def deck_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Fixture deck kecil dengan renderer diagram palsu."""
     root = tmp_path / "deck"
     root.mkdir()
     (root / "diagram.puml").write_text("@startuml\nA -> B\n@enduml\n", encoding="utf-8")
-    Image.new("RGB", (64, 32), (255, 255, 255)).save(root / "diagram.png")
     (root / "deck.yaml").write_text(DECK_YAML, encoding="utf-8")
+    monkeypatch.setattr(build_module, "_create_renderer", lambda cache_dir: _FakeRenderer())
     return root
 
 
@@ -209,6 +227,25 @@ def test_build_is_byte_identical(deck_root: Path, tmp_path: Path) -> None:
     second_manifest.pop("duration_ms")
     assert first_manifest == second_manifest
     assert first_manifest["output_sha256"] == first.output_sha256
+
+
+def test_build_without_plantuml_environment_fails_loud(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "deck"
+    root.mkdir()
+    (root / "diagram.puml").write_text("@startuml\nA -> B\n@enduml\n", encoding="utf-8")
+    (root / "deck.yaml").write_text(DECK_YAML, encoding="utf-8")
+    monkeypatch.delenv("AUTOOFFICE_PLANTUML", raising=False)
+    monkeypatch.delenv("AUTOOFFICE_JAVA", raising=False)
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(root / "deck.yaml", tmp_path / "out" / "deck.pptx")
+
+    assert caught.value.code == DECK_TOOL
+    assert "AUTOOFFICE_PLANTUML" in caught.value.message
+    assert "AUTOOFFICE_JAVA" in caught.value.message
 
 
 def test_failed_build_keeps_existing_output(deck_root: Path, tmp_path: Path) -> None:

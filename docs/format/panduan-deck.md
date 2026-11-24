@@ -124,6 +124,7 @@ Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Atura
 | `donut` | tepat 1 | 2 sampai 4 | tidak ada | Di dalam slice, warna `accent_ink`, tanpa `c:dLblPos`. |
 
 - Semua kind: `values` sama panjang dengan `categories`; nilai finite; `title` dan `alt` wajib; maksimal 4 slot warna; lima seri atau lima kategori donut ditolak, bukan dipotong.
+- `unit` pada `bar` dan `line` menjadi judul sumbu nilai; `donut` tidak memakai axis.
 - `ph_legend` tersedia untuk semua kind (`bar`, `line`, dan `donut`) dengan span 5; `ph_note` tetap caption, bukan legend. Batas seri dan kategori tidak berubah: `bar`/`line` 1 sampai 4 seri dengan minimal 2 kategori; `donut` tepat 1 seri dengan 2 sampai 4 kategori.
 - Warna dari `chartSeries`: `indigo` `#4F46E5`, `#0F766E`, `#B45309`, `#BE123C`; `hitam` `#111827`, `#374151`, `#4B5563`, `#6B7280`. Warna tidak boleh ditulis di YAML. Legend donut selalu tampil; legend `bar`/`line` tampil bila seri lebih dari satu. Gridline, axis, legend, dan title memakai token `chart`; title native dan alt di `descr`.
 - Satu workbook per deck, satu tab per chart, satu chart object per tab. Baris 1 header; kolom A kategori; kolom B dan seterusnya seri. Tanpa formula atau data dua arah; chart object tidak menutupi data.
@@ -158,9 +159,11 @@ Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Atura
 - `alt` wajib non-kosong dan bukan nama placeholder. Diagram di Slides tetap
   gambar, bukan node native.
 - Path absolut, `..`, URL remote, `!include`, dan akses berkas ditolak. Batas:
-  sumber 1.000.000 byte, PNG 64 MiB, render 180 detik. Render gagal tidak
-  menghasilkan diagram kosong atau fallback shape; build gagal dengan kode
-  `PLANTUML-*` sesuai [plantuml.md](../contracts/plantuml.md).
+  sumber 1.000.000 byte, PNG 32 MiB, render 180 detik. Render gagal tidak
+  menghasilkan diagram kosong atau fallback shape; engine deck v2 memakai
+  `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` tanpa fallback `PATH` dan gagal
+  dengan `DECK-INPUT`, `DECK-TOOL`, atau `DECK-RENDER` sesuai
+  [plantuml.md](../contracts/plantuml.md).
 
 ## 10. Aksesibilitas
 

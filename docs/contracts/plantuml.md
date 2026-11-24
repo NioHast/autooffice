@@ -173,6 +173,11 @@ entri symlink dihapus tanpa diikuti. PNG dan sidecar ditulis via temp, `flush`,
 - Block `diagram` memiliki field wajib `source` dan `alt`; field `caption`
   dihapus oleh ADR 0017.
 - `source` menunjuk satu `.puml`; PlantUML tidak ditulis inline di YAML.
+- Engine deck v2 merender lewat `autooffice.deck_next.media.plantuml` dengan
+  `AUTOOFFICE_PLANTUML` (jar) dan `AUTOOFFICE_JAVA` tanpa fallback `PATH`;
+  cache berada di `.autooffice/cache/plantuml/` di samping `deck.yaml`.
+  Kegagalan memakai `DECK-INPUT`, `DECK-TOOL`, atau `DECK-RENDER`, bukan
+  `PLANTUML-*`.
 - `check` memvalidasi schema, path, ekstensi, dan alt tanpa merender.
 - Renderer memanggil PlantUML hanya saat block `diagram` belum memiliki cache valid.
 - PNG menjadi picture native pada kotak `PlacedBlock` dengan mode contain dan

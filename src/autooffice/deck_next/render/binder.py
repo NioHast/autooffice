@@ -154,6 +154,17 @@ def _data_point_adder(series: Any, kind: str) -> Any:
     return series.data_points.add_data_point_for_bar_series
 
 
+def _set_value_axis_title(native: Any, chart: ChartIR) -> None:
+    """Pakai unit sebagai title sumbu nilai untuk bar dan line."""
+    if chart.unit is None or chart.kind == "donut":
+        return
+    axis = native.axes.vertical_axis
+    if axis is None:
+        return
+    axis.has_title = True
+    axis.title.add_text_frame_for_overriding(chart.unit)
+
+
 def _hide_chart_legends(path: Path, hidden: set[tuple[int, str]]) -> None:
     """Tegakkan legend chart yang disembunyikan setelah seluruh part ditulis."""
     presentation = Presentation(str(path))
@@ -577,6 +588,7 @@ class AsposeBinder:
                 add_point(value)
         native.has_title = True
         native.chart_title.add_text_frame_for_overriding(chart.title)
+        _set_value_axis_title(native, chart)
         native.has_legend = not chart.legend
         native.alternative_text = chart.alt
         shapes.remove(placeholder)

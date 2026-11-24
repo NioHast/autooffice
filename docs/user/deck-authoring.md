@@ -277,6 +277,8 @@ gambar Markdown, tabel Markdown, HTML, dan em dash atau en dash ditolak.
 - Jumlah `values` setiap seri harus sama dengan jumlah `categories`.
 - `title`, `categories`, `series[].name`, `unit`, dan `alt` adalah plain text;
   Markdown ditolak atau diperlakukan literal.
+- `unit` pada `bar` dan `line` menjadi judul sumbu nilai; `donut` tidak memakai
+  axis.
 - Chart wajib native di PPTX dan linked Sheets chart di Google Slides. Chart
   tidak pernah menjadi gambar.
 - Palet chart hanya punya empat slot warna. Bila butuh lebih dari empat,

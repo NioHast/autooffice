@@ -18,6 +18,7 @@ from lxml import etree
 
 from ..config.loader import load_deck
 from ..errors import DECK_INPUT, DECK_OUTPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
+from ..media.plantuml import PlantUmlRenderer
 from ..model.ir import BlockIR, DeckIR
 from ..template.contract import DATA_PACKAGE, TEMPLATE_RESOURCE_DIR, assert_template
 from ..verify.output import verify_output
@@ -117,8 +118,13 @@ def _table_ir(block: BlockIR) -> TableIR:
     )
 
 
-def _diagram_png(source_dir: Path, relative: str) -> Path:
-    """Resolusi PNG diagram di samping sumber .puml."""
+def _create_renderer(cache_dir: Path) -> PlantUmlRenderer:
+    """Buat renderer PlantUML untuk satu build."""
+    return PlantUmlRenderer(cache_dir)
+
+
+def _diagram_source(source_dir: Path, relative: str) -> Path:
+    """Resolusi sumber .puml relatif dan pastikan tetap di bawah folder deck."""
     root = source_dir.resolve()
     source = (root / Path(relative)).resolve()
     try:
@@ -127,13 +133,29 @@ def _diagram_png(source_dir: Path, relative: str) -> Path:
         raise DeckError(
             DECK_INPUT, "sumber diagram keluar dari folder deck", path=relative
         ) from error
-    image = source.with_suffix(".png")
-    if not image.is_file():
+    return source
+
+
+def _diagram_png(
+    source_dir: Path,
+    relative: str,
+    *,
+    renderer: PlantUmlRenderer,
+    workspace: Path,
+) -> Path:
+    """Render diagram ke workspace build dan kembalikan path PNG."""
+    source = _diagram_source(source_dir, relative)
+    data = renderer.render(source)
+    image = workspace / "diagrams" / f"{hashlib.sha256(data).hexdigest()}.png"
+    try:
+        image.parent.mkdir(parents=True, exist_ok=True)
+        image.write_bytes(data)
+    except OSError as error:
         raise DeckError(
-            DECK_INPUT,
-            "PNG diagram tidak ditemukan; simpan hasil render PlantUML di samping sumber .puml",
-            path=relative,
-        )
+            DECK_OUTPUT,
+            f"PNG diagram tidak dapat ditulis: {error}",
+            path=str(image),
+        ) from error
     return image
 
 
@@ -150,6 +172,9 @@ def _fill_block(
     binder: AsposeBinder,
     block: BlockIR,
     source_dir: Path,
+    *,
+    renderer: PlantUmlRenderer,
+    workspace: Path,
 ) -> TableFit | None:
     """Isi satu blok IR ke slide aktif dan kembalikan ukuran tabel bila ada."""
     shape_name = f"ph_{block.slot}"
@@ -179,7 +204,12 @@ def _fill_block(
     elif block.kind == "diagram":
         binder.replace_picture(
             shape_name,
-            _diagram_png(source_dir, _as_text(block.payload.get("source"), block.slot)),
+            _diagram_png(
+                source_dir,
+                _as_text(block.payload.get("source"), block.slot),
+                renderer=renderer,
+                workspace=workspace,
+            ),
             _as_text(block.payload.get("alt"), f"{block.slot}.alt"),
         )
     else:
@@ -221,6 +251,9 @@ def _fill_deck(
     deck: DeckIR,
     source_dir: Path,
     warnings: list[str],
+    *,
+    renderer: PlantUmlRenderer,
+    workspace: Path,
 ) -> None:
     """Clone layout dan isi seluruh slot untuk setiap slide IR."""
     for slide in deck.slides:
@@ -233,7 +266,13 @@ def _fill_deck(
         _drop_unused(binder, used)
         # Chart ditulis terakhir agar shape teks lain tidak memicu penulisan ulang part chart.
         for block in sorted(slide.blocks, key=lambda item: item.kind == "chart"):
-            fit = _fill_block(binder, block, source_dir)
+            fit = _fill_block(
+                binder,
+                block,
+                source_dir,
+                renderer=renderer,
+                workspace=workspace,
+            )
             if fit is not None and fit.overflows:
                 warnings.append(
                     f"slides[{slide.order}] tabel {block.slot!r} meluap: "
@@ -357,9 +396,17 @@ def build_deck(
             template_source = Path(template_path)
             template_sha256 = _sha256(template_source)
             binder = AsposeBinder(theme=selected_theme)
+            renderer = _create_renderer(source_path.parent / ".autooffice" / "cache" / "plantuml")
             try:
                 binder.open(template_source)
-                _fill_deck(binder, deck, source_path.parent, warnings)
+                _fill_deck(
+                    binder,
+                    deck,
+                    source_path.parent,
+                    warnings,
+                    renderer=renderer,
+                    workspace=work_dir,
+                )
                 binder.save(draft)
             finally:
                 binder.close()

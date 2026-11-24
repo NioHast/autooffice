@@ -86,7 +86,8 @@ atau perilaku baru.
     leader line.
 - Marker chart line memakai 6 pt sebagai konstanta renderer yang disengaja,
   bukan token theme, karena hanya varian line yang memakai marker.
-- `unit` dirender sebagai title value axis untuk `bar` dan `line`.
+- `unit` dirender sebagai title value axis untuk `bar` dan `line`; `donut`
+  tidak memiliki value axis sehingga `unit` diabaikan.
 - Chart native memakai nama shape `autooffice:chart:<chart_id>`, metadata
   `title` berisi `<chart_id>`, dan `descr` berisi alt manusia.
 - Placeholder memakai nama shape dan `title` `autooffice:chart:<chart_id>`
