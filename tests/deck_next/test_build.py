@@ -2,16 +2,19 @@
 
 import hashlib
 import json
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
 from PIL import Image
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
+from pptx.oxml.ns import qn
 
 from autooffice.deck_next.config.loader import load_deck
 from autooffice.deck_next.errors import DECK_OUTPUT, DECK_UNSUPPORTED, DeckError
 from autooffice.deck_next.render.build import build_deck
+from autooffice.deck_next.template.contract import check_template
 from autooffice.deck_next.verify.output import verify_output
 
 DECK_YAML = """\
@@ -93,6 +96,50 @@ slides:
 """
 
 
+NOTES_YAML = """\
+schema: autooffice.deck/v2
+meta:
+  title: Notes
+  author: Penulis
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: content
+    title: Isi
+    points:
+      - Satu
+    notes: |-
+      Baris pertama
+      Baris kedua
+
+      Baris keempat
+  - id: s02
+    layout: content
+    title: Tanpa Notes
+    points:
+      - Dua
+"""
+
+
+def _table_deck(columns: list[str], rows: list[list[str]]) -> str:
+    """Susun deck YAML satu slide tabel dari daftar kolom dan baris."""
+    table = {"columns": columns, "rows": rows}
+    return (
+        "schema: autooffice.deck/v2\n"
+        "meta:\n"
+        "  title: Tabel Uji\n"
+        "  author: Penulis\n"
+        "theme:\n"
+        "  name: indigo\n"
+        "slides:\n"
+        "  - id: s01\n"
+        "    layout: table\n"
+        "    title: Tabel\n"
+        "    table1: " + json.dumps(table, ensure_ascii=False) + "\n"
+    )
+
+
 @pytest.fixture()
 def deck_root(tmp_path: Path) -> Path:
     """Fixture deck kecil dengan diagram PNG pratinjau."""
@@ -159,14 +206,17 @@ def test_absent_optional_slots_are_removed(deck_root: Path, tmp_path: Path) -> N
     presentation = Presentation(str(output))
     cover = presentation.slides[0]
     names = {shape.name for shape in cover.shapes}
-    assert "kicker" not in names
-    assert "subtitle" not in names
-    assert "role" not in names
-    assert "summary_value" not in names
-    assert "summary_label" not in names
+    assert names == {"title", "author"}
+    assert not any("subtitle" in name or "summary" in name for name in names)
     texts = {shape.text_frame.text for shape in cover.shapes if shape.has_text_frame}
     assert "Subjudul yang menjelaskan isi deck" not in texts
     assert "LAPORAN KINERJA 2026" not in texts
+    assert "Peran atau unit" not in texts
+    assert "18%" not in texts
+    assert "Pertumbuhan" not in texts
+    template_cover_shapes = check_template("indigo").shape_counts[0]
+    assert len(cover.shapes) == 2
+    assert len(cover.shapes) < template_cover_shapes
 
 
 def test_build_is_byte_identical(deck_root: Path, tmp_path: Path) -> None:
@@ -207,6 +257,53 @@ def test_build_fills_metric_value_and_label(tmp_path: Path) -> None:
     assert _shape_text(presentation.slides[0], "kpi2_value") == "12"
 
 
+def test_build_renders_notes_exactly(tmp_path: Path) -> None:
+    source = tmp_path / "notes.yaml"
+    source.write_text(NOTES_YAML, encoding="utf-8")
+    output = tmp_path / "out" / "deck.pptx"
+    expected = "Baris pertama\nBaris kedua\n\nBaris keempat"
+
+    result = build_deck(source, output)
+
+    assert result.warnings == ()
+    presentation = Presentation(str(output))
+    assert presentation.slides[0].notes_slide.notes_text_frame.text == expected
+    assert presentation.slides[1].has_notes_slide is False
+
+
+def test_table_overflow_adds_warning_without_failing(tmp_path: Path) -> None:
+    columns = [f"Kolom {index}" for index in range(1, 13)]
+    rows = [
+        [
+            f"Baris {row} kolom {column} memuat teks panjang yang wajib dibungkus"
+            for column in range(1, 13)
+        ]
+        for row in range(1, 31)
+    ]
+    source = tmp_path / "table.yaml"
+    source.write_text(_table_deck(columns, rows), encoding="utf-8")
+    output = tmp_path / "out" / "deck.pptx"
+
+    result = build_deck(source, output)
+
+    assert output.is_file()
+    assert any("tabel 'table1' meluap" in warning for warning in result.warnings)
+    manifest = _manifest(result.manifest)
+    assert manifest["warnings"] == list(result.warnings)
+
+
+def test_normal_table_has_no_overflow_warning(tmp_path: Path) -> None:
+    source = tmp_path / "table.yaml"
+    source.write_text(
+        _table_deck(["Nama", "Nilai"], [["A", "1"], ["B", "2"]]),
+        encoding="utf-8",
+    )
+
+    result = build_deck(source, tmp_path / "out" / "deck.pptx")
+
+    assert result.warnings == ()
+
+
 def test_keep_preserves_intermediate_artifacts(deck_root: Path, tmp_path: Path) -> None:
     result = build_deck(deck_root / "deck.yaml", tmp_path / "out" / "deck.pptx", keep=True)
 
@@ -242,3 +339,78 @@ def test_verify_output_rejects_leftover_template_sample(deck_root: Path, tmp_pat
     assert caught.value.code == DECK_OUTPUT
     assert "ph_asing" in caught.value.message
     assert "Subjudul yang menjelaskan isi deck" in caught.value.message
+
+
+def test_verify_output_rejects_sample_text_under_any_shape_name(
+    deck_root: Path, tmp_path: Path
+) -> None:
+    output = tmp_path / "out" / "deck.pptx"
+    build_deck(deck_root / "deck.yaml", output)
+    deck = load_deck(deck_root / "deck.yaml")
+    presentation = Presentation(str(output))
+    shape = presentation.slides[0].shapes.add_textbox(0, 0, 100, 100)
+    shape.name = "catatan_hias"
+    shape.text_frame.text = "Subjudul yang menjelaskan isi deck"
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "Subjudul yang menjelaskan isi deck" in caught.value.message
+
+
+def test_verify_output_rejects_merged_table_cell(deck_root: Path, tmp_path: Path) -> None:
+    output = tmp_path / "out" / "deck.pptx"
+    build_deck(deck_root / "deck.yaml", output)
+    deck = load_deck(deck_root / "deck.yaml")
+    presentation = Presentation(str(output))
+    table_shape = next(shape for shape in presentation.slides[2].shapes if shape.has_table)
+    table_shape.table.cell(0, 0)._tc.set("gridSpan", "2")
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "merged cell" in caught.value.message
+
+
+def test_verify_output_rejects_wrong_table_row_count(deck_root: Path, tmp_path: Path) -> None:
+    output = tmp_path / "out" / "deck.pptx"
+    build_deck(deck_root / "deck.yaml", output)
+    deck = load_deck(deck_root / "deck.yaml")
+    presentation = Presentation(str(output))
+    table_shape = next(shape for shape in presentation.slides[2].shapes if shape.has_table)
+    table = table_shape._element.find(".//" + qn("a:tbl"))
+    assert table is not None
+    table.append(deepcopy(table.findall(qn("a:tr"))[-1]))
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "baris" in caught.value.message
+    assert "wajib 2" in caught.value.message
+
+
+def test_verify_output_requires_exact_picture_alt(deck_root: Path, tmp_path: Path) -> None:
+    output = tmp_path / "out" / "deck.pptx"
+    build_deck(deck_root / "deck.yaml", output)
+    deck = load_deck(deck_root / "deck.yaml")
+    presentation = Presentation(str(output))
+    picture = next(
+        shape
+        for shape in presentation.slides[3].shapes
+        if shape.shape_type == MSO_SHAPE_TYPE.PICTURE
+    )
+    picture._element.nvPicPr.cNvPr.set("descr", "Diagram lain")
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "Diagram alur proses" in caught.value.message
+    assert "Diagram lain" in caught.value.message

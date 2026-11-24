@@ -44,6 +44,19 @@ def _a(tag: str) -> str:
     return f"{{{A_NS}}}{tag}"
 
 
+@dataclass(frozen=True, slots=True)
+class TableFit:
+    """Hasil pengukuran tinggi tabel terhadap rect placeholder."""
+
+    required_height_pt: float
+    available_height_pt: float
+
+    @property
+    def overflows(self) -> bool:
+        """True bila tinggi isi melebihi rect placeholder."""
+        return self.required_height_pt > self.available_height_pt
+
+
 @runtime_checkable
 class TemplateBinder(Protocol):
     """Antarmuka minimal binder template PPTX."""
@@ -68,7 +81,7 @@ class TemplateBinder(Protocol):
         """Isi pasangan placeholder nilai dan label metric."""
         ...
 
-    def replace_table(self, shape_name: str, table: TableIR) -> None:
+    def replace_table(self, shape_name: str, table: TableIR) -> TableFit:
         """Ganti placeholder dengan tabel native pada rect yang sama."""
         ...
 
@@ -98,6 +111,7 @@ class _TableStyle:
     emphasis_color: str
     border_color: str
     padding_pt: float
+    line_height: float
 
 
 def _color(value: str) -> Color:
@@ -230,6 +244,7 @@ def _table_style(theme: Theme) -> _TableStyle:
         emphasis_color=theme.colors.accent_deep,
         border_color=theme.colors.border,
         padding_pt=theme.spacing.sm_emu / EMU_PER_POINT,
+        line_height=theme.typography.line_height,
     )
 
 
@@ -275,6 +290,52 @@ def _row_heights(table: TableIR, total_height_pt: float) -> tuple[float, ...]:
     for index in range(total - base * count):
         heights[index] += 1
     return tuple(height / EMU_PER_POINT for height in heights)
+
+
+def _wrapped_line_count(text: str, width_pt: float, size_pt: float, *, bold: bool) -> int:
+    """Hitung jumlah baris hasil wrap teks pada lebar sel."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    line_count = 0
+    for raw_line in normalized.split("\n"):
+        if not raw_line:
+            line_count += 1
+            continue
+        current = ""
+        wrapped = 1
+        for word in raw_line.split(" "):
+            candidate = word if not current else f"{current} {word}"
+            if _text_width_pt(candidate, size_pt, bold=bold) <= width_pt:
+                current = candidate
+                continue
+            if current:
+                wrapped += 1
+            current = word
+        line_count += wrapped
+    return max(1, line_count)
+
+
+def _required_table_height_pt(
+    table: TableIR,
+    column_widths_pt: Sequence[float],
+    style: _TableStyle,
+) -> float:
+    """Ukur tinggi tabel dari isi memakai lebar kolom yang sudah dialokasikan."""
+    total = 0.0
+    padding = 2 * style.padding_pt
+    for row_index, row in enumerate(table.rows):
+        header = row_index == 0
+        size_pt = style.header_pt if header else style.body_pt
+        row_height = 0.0
+        for column_index, value in enumerate(row):
+            if column_index >= len(column_widths_pt):
+                continue
+            emphasis = table.emphasis_column == column_index + 1
+            bold = style.header_bold if header else style.body_bold or emphasis
+            available = max(1.0, column_widths_pt[column_index] - 2 * style.padding_pt)
+            lines = _wrapped_line_count(value, available, size_pt, bold=bold)
+            row_height = max(row_height, lines * size_pt * style.line_height + padding)
+        total += row_height if row_height else size_pt * style.line_height + padding
+    return total
 
 
 def _style_border(border: Any, color: Color) -> None:
@@ -409,12 +470,13 @@ class AsposeBinder:
         self.fill_text(f"{base}_value", value)
         self.fill_text(f"{base}_label", label)
 
-    def replace_table(self, shape_name: str, table: TableIR) -> None:
+    def replace_table(self, shape_name: str, table: TableIR) -> TableFit:
         """Tambahkan tabel native pada rect placeholder lalu hapus placeholder."""
         placeholder = self._shape(shape_name)
         left, top, width, height = _geometry(placeholder)
         style = _table_style(self._theme)
         column_widths = _column_widths(table, width, style)
+        required_height = _required_table_height_pt(table, column_widths, style)
         row_heights = _row_heights(table, height)
         shapes = self._require_current().shapes
         native = shapes.add_table(left, top, list(column_widths), list(row_heights))
@@ -434,6 +496,7 @@ class AsposeBinder:
                     emphasis=table.emphasis_column == column_index + 1,
                 )
         shapes.remove(placeholder)
+        return TableFit(required_height_pt=required_height, available_height_pt=height)
 
     def replace_picture(self, shape_name: str, path: Path, alt: str) -> None:
         """Ganti placeholder dengan picture pada rect yang sama dan set alt."""
@@ -476,12 +539,22 @@ class AsposeBinder:
         placeholder = self._shape(shape_name)
         self._require_current().shapes.remove(placeholder)
 
-    def finalize(self) -> None:
-        """Ganti nama placeholder tersisa agar output tidak memuat prefix ph_."""
-        shapes = self._require_current().shapes
-        for shape in list(shapes):
-            if shape.name.startswith("ph_"):
-                shape.name = shape.name.removeprefix("ph_")
+    def rename_placeholder(self, shape_name: str, new_name: str) -> None:
+        """Ganti nama placeholder yang sudah terisi agar tidak memakai prefix internal."""
+        placeholder = self._shape(shape_name)
+        placeholder.name = new_name
+
+    def add_notes(self, text: str) -> None:
+        """Tambahkan notes slide pada slide aktif dengan teks persis."""
+        notes_slide = self._require_current().notes_slide_manager.add_notes_slide()
+        notes_frame = notes_slide.notes_text_frame
+        if notes_frame is None:
+            raise DeckError(
+                DECK_TEMPLATE,
+                "notes slide tidak memiliki text frame",
+                path="notes",
+            )
+        notes_frame.text = text
 
     def save(self, path: Path) -> None:
         """Simpan PPTX final tanpa slide template asli."""
@@ -551,4 +624,4 @@ class AsposeBinder:
         return self._current
 
 
-__all__ = ["AsposeBinder", "TableIR", "TemplateBinder"]
+__all__ = ["AsposeBinder", "TableFit", "TableIR", "TemplateBinder"]

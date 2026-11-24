@@ -17,11 +17,11 @@ from pathlib import Path
 from lxml import etree
 
 from ..config.loader import load_deck
-from ..errors import DECK_INPUT, DECK_OUTPUT, DECK_UNSUPPORTED, DeckError
+from ..errors import DECK_INPUT, DECK_OUTPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
 from ..model.ir import BlockIR, DeckIR
 from ..template.contract import DATA_PACKAGE, TEMPLATE_RESOURCE_DIR, assert_template
 from ..verify.output import verify_output
-from .binder import AsposeBinder, TableIR
+from .binder import AsposeBinder, TableFit, TableIR
 
 BUILD_SCHEMA = "autooffice.deck-build/v1"
 MANIFEST_NAME = "build.json"
@@ -146,8 +146,12 @@ def _block_text(block: BlockIR) -> str:
     return text
 
 
-def _fill_block(binder: AsposeBinder, block: BlockIR, source_dir: Path) -> None:
-    """Isi satu blok IR ke slide aktif."""
+def _fill_block(
+    binder: AsposeBinder,
+    block: BlockIR,
+    source_dir: Path,
+) -> TableFit | None:
+    """Isi satu blok IR ke slide aktif dan kembalikan ukuran tabel bila ada."""
     shape_name = f"ph_{block.slot}"
     if block.kind == "text":
         binder.fill_text(shape_name, _block_text(block))
@@ -160,7 +164,7 @@ def _fill_block(binder: AsposeBinder, block: BlockIR, source_dir: Path) -> None:
             _as_text(block.payload.get("label"), f"{block.slot}.label"),
         )
     elif block.kind == "table":
-        binder.replace_table(shape_name, _table_ir(block))
+        return binder.replace_table(shape_name, _table_ir(block))
     elif block.kind == "diagram":
         binder.replace_picture(
             shape_name,
@@ -173,6 +177,7 @@ def _fill_block(binder: AsposeBinder, block: BlockIR, source_dir: Path) -> None:
             f"tipe blok {block.kind!r} belum didukung",
             path=block.slot,
         )
+    return None
 
 
 def _slot_for_placeholder(name: str) -> str:
@@ -188,6 +193,18 @@ def _drop_unused(binder: AsposeBinder, used: set[str]) -> None:
             binder.remove_placeholder(name)
 
 
+def _rename_filled(binder: AsposeBinder, used: set[str]) -> None:
+    """Ganti nama placeholder yang benar-benar terisi, bukan sisa placeholder."""
+    for name in binder.placeholder_names():
+        if _slot_for_placeholder(name) not in used:
+            raise DeckError(
+                DECK_TEMPLATE,
+                f"placeholder {name!r} tidak terpakai tetapi masih ada",
+                path=name,
+            )
+        binder.rename_placeholder(name, name.removeprefix("ph_"))
+
+
 def _fill_deck(
     binder: AsposeBinder,
     deck: DeckIR,
@@ -199,11 +216,17 @@ def _fill_deck(
         binder.clone_layout(slide.layout)
         used = {block.slot for block in slide.blocks}
         for block in slide.blocks:
-            _fill_block(binder, block, source_dir)
+            fit = _fill_block(binder, block, source_dir)
+            if fit is not None and fit.overflows:
+                warnings.append(
+                    f"slides[{slide.order}] tabel {block.slot!r} meluap: "
+                    f"tinggi isi {fit.required_height_pt:.1f} pt melebihi "
+                    f"rect {fit.available_height_pt:.1f} pt"
+                )
         _drop_unused(binder, used)
-        binder.finalize()
-        if slide.notes:
-            warnings.append(f"notes slide {slide.slide_id!r} belum dirender")
+        _rename_filled(binder, used)
+        if slide.notes is not None:
+            binder.add_notes(slide.notes)
 
 
 def _reject_unsupported(deck: DeckIR) -> None:

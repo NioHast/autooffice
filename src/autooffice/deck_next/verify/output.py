@@ -102,10 +102,26 @@ def _sample_parts(samples: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(parts)
 
 
+@lru_cache(maxsize=1)
+def _layout_sample_parts() -> dict[str, tuple[str, ...]]:
+    """Petakan layout ke seluruh teks contoh slot miliknya."""
+    samples_by_slot = _slot_samples()
+    result: dict[str, tuple[str, ...]] = {}
+    for layout, slots in _layout_slots().items():
+        parts: list[str] = []
+        for slot in slots:
+            for part in _sample_parts(samples_by_slot.get(slot, ())):
+                if part not in parts:
+                    parts.append(part)
+        result[layout] = tuple(parts)
+    return result
+
+
 def _payload_texts(value: object) -> set[str]:
     """Kumpulkan seluruh teks payload satu blok."""
     if isinstance(value, str):
-        return {value.strip()}
+        normalized = value.replace("\r\n", "\n").replace("\r", "\n")
+        return {part.strip() for part in normalized.split("\n") if part.strip()}
     if isinstance(value, Mapping):
         texts: set[str] = set()
         for item in value.values():
@@ -127,26 +143,98 @@ def _present_texts(slide_ir: SlideIR) -> set[str]:
     return texts
 
 
-def _native_table_count(slide: Any) -> int:
-    """Hitung graphicFrame yang memuat a:tbl native."""
-    count = 0
+def _table_frames(slide: Any) -> tuple[tuple[Any, Any], ...]:
+    """Ambil graphicFrame beserta elemen a:tbl native pada slide."""
+    frames: list[tuple[Any, Any]] = []
     for shape in slide.shapes:
         element = shape._element
         if element.tag != qn("p:graphicFrame"):
             continue
-        if element.find(".//" + qn("a:tbl")) is not None:
-            count += 1
-    return count
+        table = element.find(".//" + qn("a:tbl"))
+        if table is not None:
+            frames.append((shape, table))
+    return tuple(frames)
 
 
-def _picture_descriptions(slide: Any) -> tuple[str, ...]:
-    """Ambil descr setiap picture pada slide."""
-    descriptions: list[str] = []
-    for shape in slide.shapes:
-        if shape.shape_type != MSO_SHAPE_TYPE.PICTURE:
+def _table_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
+    """Periksa jumlah baris/kolom tabel dan larangan merged cell."""
+    violations: list[str] = []
+    blocks = [block for block in slide_ir.blocks if block.kind == "table"]
+    frames = _table_frames(slide)
+    if len(frames) != len(blocks):
+        violations.append(f"{prefix} memuat {len(frames)} tabel native a:tbl, wajib {len(blocks)}")
+    for block in blocks:
+        frame = next(
+            ((shape, table) for shape, table in frames if shape.name == block.slot),
+            None,
+        )
+        if frame is None:
+            violations.append(f"{prefix} tabel {block.slot!r} tidak ditemukan sebagai a:tbl")
             continue
-        descriptions.append(shape._element.nvPicPr.cNvPr.get("descr", ""))
-    return tuple(descriptions)
+        _, table = frame
+        rows_value = block.payload.get("rows")
+        columns_value = block.payload.get("columns")
+        expected_rows = len(rows_value) if isinstance(rows_value, (list, tuple)) else 0
+        expected_columns = len(columns_value) if isinstance(columns_value, (list, tuple)) else 0
+        rows = table.findall(qn("a:tr"))
+        if len(rows) != expected_rows:
+            violations.append(
+                f"{prefix} tabel {block.slot!r} memuat {len(rows)} baris, wajib {expected_rows}"
+            )
+        for row_index, row in enumerate(rows):
+            cells = row.findall(qn("a:tc"))
+            if len(cells) != expected_columns:
+                violations.append(
+                    f"{prefix} tabel {block.slot!r} baris[{row_index}] memuat "
+                    f"{len(cells)} kolom, wajib {expected_columns}"
+                )
+        merged: set[str] = set()
+        for cell in table.iter(qn("a:tc")):
+            for attribute in ("gridSpan", "rowSpan", "hMerge", "vMerge"):
+                if cell.get(attribute) is not None:
+                    merged.add(attribute)
+        if merged:
+            violations.append(
+                f"{prefix} tabel {block.slot!r} memuat merged cell {sorted(merged)!r}"
+            )
+    return violations
+
+
+def _picture_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
+    """Periksa picture diagram dan kesamaan descr dengan alt IR."""
+    violations: list[str] = []
+    blocks = [block for block in slide_ir.blocks if block.kind == "diagram"]
+    pictures = [shape for shape in slide.shapes if shape.shape_type == MSO_SHAPE_TYPE.PICTURE]
+    if len(pictures) != len(blocks):
+        violations.append(f"{prefix} memuat {len(pictures)} picture, wajib {len(blocks)} diagram")
+    for block in blocks:
+        picture = next((shape for shape in pictures if shape.name == block.slot), None)
+        if picture is None:
+            violations.append(f"{prefix} picture {block.slot!r} tidak ditemukan")
+            continue
+        alt = block.payload.get("alt")
+        if not isinstance(alt, str):
+            violations.append(f"{prefix} diagram {block.slot!r} tidak memiliki alt teks")
+            continue
+        description = picture._element.nvPicPr.cNvPr.get("descr", "")
+        if description != alt:
+            violations.append(
+                f"{prefix} picture {block.slot!r} descr {description!r} "
+                f"tidak sama dengan alt {alt!r}"
+            )
+    return violations
+
+
+def _notes_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
+    """Periksa notes slide bila IR memuat notes."""
+    if slide_ir.notes is None:
+        return []
+    if not slide.has_notes_slide:
+        return [f"{prefix} tidak memiliki notes slide"]
+    notes_text = slide.notes_slide.notes_text_frame.text
+    if notes_text != slide_ir.notes:
+        return [f"{prefix} notes {notes_text!r} tidak sama dengan IR {slide_ir.notes!r}"]
+    return []
 
 
 def _xml_violations(slide: Any, prefix: str) -> list[str]:
@@ -174,36 +262,17 @@ def _slide_violations(slide: Any, slide_ir: SlideIR, index: int) -> list[str]:
     """Periksa satu slide terhadap IR dan kontrak output."""
     prefix = f"slides[{index}] {slide_ir.slide_id!r}"
     violations: list[str] = []
-    present = {block.slot for block in slide_ir.blocks}
     placeholders = [shape.name for shape in slide.shapes if shape.name.startswith("ph_")]
     if placeholders:
         violations.append(f"{prefix} menyisakan placeholder {sorted(placeholders)!r}")
     texts = _slide_texts(slide)
     expected_texts = _present_texts(slide_ir)
-    for slot in _layout_slots().get(slide_ir.layout, ()):
-        if slot in present:
-            continue
-        for part in _sample_parts(_slot_samples().get(slot, ())):
-            if part in texts and part not in expected_texts:
-                violations.append(
-                    f"{prefix} memuat teks contoh {part!r} untuk slot terhapus {slot!r}"
-                )
-    expected_tables = sum(1 for block in slide_ir.blocks if block.kind == "table")
-    actual_tables = _native_table_count(slide)
-    if actual_tables != expected_tables:
-        violations.append(
-            f"{prefix} memuat {actual_tables} tabel native graphicFrame/a:tbl, "
-            f"wajib {expected_tables}"
-        )
-    expected_diagrams = sum(1 for block in slide_ir.blocks if block.kind == "diagram")
-    descriptions = _picture_descriptions(slide)
-    if len(descriptions) < expected_diagrams:
-        violations.append(
-            f"{prefix} memuat {len(descriptions)} picture, wajib {expected_diagrams} diagram"
-        )
-    for picture_index, description in enumerate(descriptions):
-        if not description.strip():
-            violations.append(f"{prefix} picture[{picture_index}] tidak memiliki descr")
+    for part in _layout_sample_parts().get(slide_ir.layout, ()):
+        if part in texts and part not in expected_texts:
+            violations.append(f"{prefix} memuat teks contoh {part!r}")
+    violations.extend(_table_violations(slide, slide_ir, prefix))
+    violations.extend(_picture_violations(slide, slide_ir, prefix))
+    violations.extend(_notes_violations(slide, slide_ir, prefix))
     violations.extend(_xml_violations(slide, prefix))
     return violations
 
