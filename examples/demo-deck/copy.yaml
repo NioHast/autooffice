@@ -1,1 +1,15 @@
+# Schema 1 untuk demo deck v2.
+# Engine deck v2 hanya menjalankan banned_phrases, dash, dan sentence_length.
+# Rule heuristik lama (title_case, negative_parallelism, contrast_pattern,
+# forced_triad, one_line_closer, paired_clause_label) tidak dijalankan,
+# jadi sengaja tidak ditulis di sini dan tidak memakai severity error.
 schema: 1
+
+rules:
+  banned_phrases:
+    severity: error
+  dash:
+    severity: error
+  sentence_length:
+    severity: warning
+    max_words: 25
