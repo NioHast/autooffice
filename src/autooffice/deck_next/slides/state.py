@@ -54,9 +54,7 @@ def _optional_text(value: object, *, field_name: str) -> str | None:
 
 def _require_int(value: object, *, field_name: str, minimum: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
-        raise SlidesError(
-            f"State field '{field_name}' wajib berupa integer >= {minimum}."
-        )
+        raise SlidesError(f"State field '{field_name}' wajib berupa integer >= {minimum}.")
     return value
 
 
@@ -116,9 +114,7 @@ class ChartState:
         unknown = sorted(str(key) for key in set(mapping) - _CHART_FIELDS)
         if unknown:
             raise SlidesError(
-                f"State chart '{chart_key}' memuat field tidak dikenal: "
-                + ", ".join(unknown)
-                + "."
+                f"State chart '{chart_key}' memuat field tidak dikenal: " + ", ".join(unknown) + "."
             )
         missing = sorted(_CHART_FIELDS - set(mapping))
         if missing:
@@ -161,24 +157,16 @@ class SlidesState:
 
     def __post_init__(self) -> None:
         if self.schema != STATE_SCHEMA:
-            raise SlidesError(
-                f"State schema '{self.schema}' tidak dikenal; harus {STATE_SCHEMA}."
-            )
+            raise SlidesError(f"State schema '{self.schema}' tidak dikenal; harus {STATE_SCHEMA}.")
         self.deck_sha256 = _require_sha256(self.deck_sha256, field_name="deck_sha256")
-        self.presentation_id = _optional_text(
-            self.presentation_id, field_name="presentation_id"
-        )
-        self.spreadsheet_id = _optional_text(
-            self.spreadsheet_id, field_name="spreadsheet_id"
-        )
+        self.presentation_id = _optional_text(self.presentation_id, field_name="presentation_id")
+        self.spreadsheet_id = _optional_text(self.spreadsheet_id, field_name="spreadsheet_id")
         charts: dict[str, ChartState] = {}
         for chart_key, chart in self.charts.items():
             if not isinstance(chart_key, str) or not chart_key.strip():
                 raise SlidesError("State chart harus memiliki chart key non-kosong.")
             if _is_absolute_path(chart_key):
-                raise SlidesError(
-                    f"State chart key '{chart_key}' tidak boleh berupa path absolut."
-                )
+                raise SlidesError(f"State chart key '{chart_key}' tidak boleh berupa path absolut.")
             if not isinstance(chart, ChartState):
                 raise SlidesError(f"State chart '{chart_key}' bukan ChartState.")
             if chart.tab != chart_key:
@@ -197,8 +185,7 @@ class SlidesState:
             "presentation_id": self.presentation_id,
             "spreadsheet_id": self.spreadsheet_id,
             "charts": {
-                chart_key: self.charts[chart_key].to_dict()
-                for chart_key in sorted(self.charts)
+                chart_key: self.charts[chart_key].to_dict() for chart_key in sorted(self.charts)
             },
         }
 
@@ -213,30 +200,22 @@ class SlidesState:
             )
         missing = sorted(_TOP_LEVEL_FIELDS - set(mapping))
         if missing:
-            raise SlidesError(
-                "State Slides kehilangan field: " + ", ".join(missing) + "."
-            )
+            raise SlidesError("State Slides kehilangan field: " + ", ".join(missing) + ".")
         raw_charts = _require_mapping(mapping["charts"], field_name="charts")
         charts: dict[str, ChartState] = {}
         for raw_key, raw_chart in raw_charts.items():
             if not isinstance(raw_key, str) or not raw_key.strip():
                 raise SlidesError("State chart harus memiliki chart key non-kosong.")
             if _is_absolute_path(raw_key):
-                raise SlidesError(
-                    f"State chart key '{raw_key}' tidak boleh berupa path absolut."
-                )
+                raise SlidesError(f"State chart key '{raw_key}' tidak boleh berupa path absolut.")
             charts[raw_key] = ChartState.from_dict(raw_chart, chart_key=raw_key)
         return cls(
             schema=_require_text(mapping["schema"], field_name="schema"),
-            deck_sha256=_require_sha256(
-                mapping["deck_sha256"], field_name="deck_sha256"
-            ),
+            deck_sha256=_require_sha256(mapping["deck_sha256"], field_name="deck_sha256"),
             presentation_id=_optional_text(
                 mapping["presentation_id"], field_name="presentation_id"
             ),
-            spreadsheet_id=_optional_text(
-                mapping["spreadsheet_id"], field_name="spreadsheet_id"
-            ),
+            spreadsheet_id=_optional_text(mapping["spreadsheet_id"], field_name="spreadsheet_id"),
             charts=charts,
             path=path,
         )
@@ -279,15 +258,11 @@ def load_state(path: str | Path) -> SlidesState:
             f"State Slides belum ada di {state_file}; jalankan publish lebih dulu."
         ) from error
     except OSError as error:
-        raise SlidesError(
-            f"State Slides tidak dapat dibaca: {state_file}: {error}"
-        ) from error
+        raise SlidesError(f"State Slides tidak dapat dibaca: {state_file}: {error}") from error
     try:
         raw: object = json.loads(text)
     except json.JSONDecodeError as error:
-        raise SlidesError(
-            f"State Slides bukan JSON valid: {state_file}: {error}"
-        ) from error
+        raise SlidesError(f"State Slides bukan JSON valid: {state_file}: {error}") from error
     return SlidesState.from_dict(raw, path=state_file)
 
 
@@ -332,9 +307,7 @@ def atomic_write_json(path: str | Path, payload: Mapping[str, object]) -> Path:
         if temporary is not None:
             with suppress(OSError):
                 temporary.unlink(missing_ok=True)
-        raise SlidesError(
-            f"State Slides tidak dapat ditulis: {destination}: {error}"
-        ) from error
+        raise SlidesError(f"State Slides tidak dapat ditulis: {destination}: {error}") from error
     return destination
 
 

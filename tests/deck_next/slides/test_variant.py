@@ -44,11 +44,7 @@ def test_variant_replaces_chart_with_rectangle(
     tmp_path: Path,
 ) -> None:
     source = Presentation(str(native_pptx))
-    chart = next(
-        shape
-        for shape in source.slides[0].shapes
-        if getattr(shape, "has_chart", False)
-    )
+    chart = next(shape for shape in source.slides[0].shapes if getattr(shape, "has_chart", False))
     before_other = _shape_snapshot(native_pptx, skip_chart=True)
 
     output = build_slides_variant(native_pptx, tmp_path / "variant.pptx", deck)

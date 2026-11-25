@@ -87,11 +87,7 @@ def _prepare_state(
     state_path: str | Path | None,
 ) -> tuple[SlidesState, Path]:
     """Muat state lama atau bentuk state baru dengan hash deck sumber."""
-    destination = (
-        Path(state_path)
-        if state_path is not None
-        else default_state_path(source)
-    )
+    destination = Path(state_path) if state_path is not None else default_state_path(source)
     if destination.exists():
         loaded = load_state(destination)
         state = SlidesState.from_dict(loaded.to_dict(), path=destination)
@@ -133,9 +129,7 @@ def _workspace(output_dir: Path, stem: str) -> Path:
             path=str(output_dir),
         ) from error
     try:
-        return Path(
-            tempfile.mkdtemp(prefix=f".{stem}-slides-", dir=output_dir)
-        )
+        return Path(tempfile.mkdtemp(prefix=f".{stem}-slides-", dir=output_dir))
     except OSError as error:
         raise SlidesError(
             f"Workspace Slides tidak dapat dibuat di {output_dir}: {error}",
@@ -201,9 +195,7 @@ def build_slides(
             presentation_id=presentation_id,
             presentation_url=presentation_url(presentation_id),
             state_path=destination,
-            warnings=tuple(
-                dict.fromkeys((*native.warnings, *variant.warnings))
-            ),
+            warnings=tuple(dict.fromkeys((*native.warnings, *variant.warnings))),
             duration_ms=int((time.perf_counter() - started) * 1000),
             state=published,
             work_dir=workspace if resolved.keep else None,

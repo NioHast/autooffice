@@ -226,9 +226,7 @@ def test_sheets_create_spreadsheet_returns_id() -> None:
 
 
 def test_sheets_add_sheet_returns_sheet_id() -> None:
-    service = FakeSheetsService(
-        [{"replies": [{"addSheet": {"properties": {"sheetId": 7}}}]}]
-    )
+    service = FakeSheetsService([{"replies": [{"addSheet": {"properties": {"sheetId": 7}}}]}])
 
     sheet_id = GoogleSheetsClient(service).add_sheet("spreadsheet-1", "s01.chart1")
 
@@ -236,9 +234,7 @@ def test_sheets_add_sheet_returns_sheet_id() -> None:
     name, call = service.calls[0]
     assert name == "batchUpdate"
     assert call["spreadsheetId"] == "spreadsheet-1"
-    assert call["body"] == {
-        "requests": [{"addSheet": {"properties": {"title": "s01.chart1"}}}]
-    }
+    assert call["body"] == {"requests": [{"addSheet": {"properties": {"title": "s01.chart1"}}}]}
 
 
 def test_sheets_update_values_writes_raw_matrix() -> None:
@@ -261,9 +257,7 @@ def test_sheets_update_values_writes_raw_matrix() -> None:
 
 def test_sheets_add_chart_returns_chart_id() -> None:
     spec = {"basicChart": {"chartType": "COLUMN"}}
-    service = FakeSheetsService(
-        [{"replies": [{"addChart": {"chart": {"chartId": 42}}}]}]
-    )
+    service = FakeSheetsService([{"replies": [{"addChart": {"chart": {"chartId": 42}}}]}])
 
     chart_id = GoogleSheetsClient(service).add_chart("spreadsheet-1", 7, spec)
 

@@ -58,6 +58,7 @@ tanpa menjalankannya. Nama langkah yang tidak dikenal ditolak dengan exit 2.
 | `gen-docs` | `uv run python tools/quality/gen_docs.py --check` | Pemeriksa blok tabel dokumentasi hasil generator |
 | `doc-refs` | `uv run python tools/quality/check_doc_refs.py` | Pemeriksa path repo dan kode error pada dokumentasi |
 | `removed-features` | `uv run python tools/quality/check_removed_features.py` | Pemeriksa import, path, istilah dokumen, dan konfigurasi fitur yang dihapus |
+| `deck-template` | `uv run python tools/quality/check_deck_template.py` | Pemeriksa spec dan kedua template PPTX deck v2 tanpa pytest |
 | `tests` | `uv run pytest -q --cov=autooffice --cov-branch --cov-fail-under=90` | Pytest dengan coverage line dan branch |
 | `coverage-policy` | `uv run python tools/quality/check_coverage.py` | Kebijakan coverage berbasis risiko: global 90, kritis 100, adapter 85 |
 | `lock` | `uv lock --check` | Pastikan uv.lock mutakhir tanpa menulis |

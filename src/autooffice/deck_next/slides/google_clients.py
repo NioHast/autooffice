@@ -207,11 +207,7 @@ class GoogleSlidesClient:
         operation = f"Pembacaan presentasi '{presentation_id}'"
 
         def get() -> object:
-            payload = (
-                self._service.presentations()
-                .get(presentationId=presentation_id)
-                .execute()
-            )
+            payload = self._service.presentations().get(presentationId=presentation_id).execute()
             if isinstance(payload, Mapping):
                 self._cache_slide_ids(
                     presentation_id,
@@ -247,9 +243,7 @@ class GoogleSlidesClient:
         )
         if isinstance(chart_id, bool) or not isinstance(chart_id, int) or chart_id <= 0:
             raise SlidesError("Replacement chart memerlukan chartId integer positif.")
-        operation = (
-            f"Replacement chart '{placeholder.name}' pada presentasi '{presentation_id}'"
-        )
+        operation = f"Replacement chart '{placeholder.name}' pada presentasi '{presentation_id}'"
         page_object_id = self._page_object_id(presentation_id, placeholder, operation=operation)
         requests = [
             {
@@ -350,11 +344,7 @@ class GoogleSlidesClient:
         ):
             raise SlidesError(f"{operation} memerlukan page_index integer atau null.")
         cached = self._slide_ids.get(presentation_id)
-        if (
-            cached is not None
-            and page_index is not None
-            and 0 <= page_index < len(cached)
-        ):
+        if cached is not None and page_index is not None and 0 <= page_index < len(cached):
             return cached[page_index]
         payload = _mapping(self.get_presentation(presentation_id), operation=operation)
         raw_slides = payload.get("slides")
@@ -372,9 +362,7 @@ class GoogleSlidesClient:
             slide = cast("Mapping[str, object]", raw_slide)
             object_id = slide.get("objectId")
             if not isinstance(object_id, str) or not object_id.strip():
-                raise SlidesError(
-                    f"{operation}: slide index {page_index} tidak memiliki objectId."
-                )
+                raise SlidesError(f"{operation}: slide index {page_index} tidak memiliki objectId.")
             return object_id
         for index, raw_slide in enumerate(raw_slides):
             if not isinstance(raw_slide, Mapping):
@@ -391,9 +379,7 @@ class GoogleSlidesClient:
                     continue
                 object_id = slide.get("objectId")
                 if not isinstance(object_id, str) or not object_id.strip():
-                    raise SlidesError(
-                        f"{operation}: slide index {index} tidak memiliki objectId."
-                    )
+                    raise SlidesError(f"{operation}: slide index {index} tidak memiliki objectId.")
                 return object_id
         raise SlidesError(
             f"{operation}: shape placeholder '{placeholder.shape_id}' tidak ditemukan "

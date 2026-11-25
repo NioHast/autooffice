@@ -77,9 +77,7 @@ class FakeSlides:
         chart_id: int,
         rect: Rect,
     ) -> None:
-        self.replaced.append(
-            (presentation_id, placeholder, spreadsheet_id, chart_id, rect)
-        )
+        self.replaced.append((presentation_id, placeholder, spreadsheet_id, chart_id, rect))
         slides = self.snapshot["slides"]
         assert isinstance(slides, list)
         elements = slides[0]["pageElements"]
@@ -206,9 +204,7 @@ def test_publish_preflight_failure_keeps_state(
     before = state_file.read_bytes()
     drive = FakeDrive()
     sheets = FakeSheets()
-    slides = FakeSlides(
-        {"presentationId": "presentation-1", "slides": [{"objectId": "slide-1"}]}
-    )
+    slides = FakeSlides({"presentationId": "presentation-1", "slides": [{"objectId": "slide-1"}]})
 
     with pytest.raises(DeckError) as caught:
         publish(

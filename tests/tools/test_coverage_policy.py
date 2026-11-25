@@ -11,6 +11,14 @@ ADAPTER_SAMPLES: tuple[str, ...] = (
     "autooffice.google.slides",
     "autooffice.cli.main",
     "autooffice.docx.pipeline",
+    "autooffice.deck_next.media.plantuml",
+    "autooffice.deck_next.render.binder",
+    "autooffice.deck_next.template.contract",
+)
+DECK_NEXT_ADAPTER_PATTERNS: tuple[str, ...] = (
+    "autooffice.deck_next.media.*",
+    "autooffice.deck_next.render.*",
+    "autooffice.deck_next.template.*",
 )
 
 
@@ -75,7 +83,7 @@ def test_global_failure_when_combined_coverage_below_ninety() -> None:
 
 
 def test_critical_failure_when_line_missing() -> None:
-    target = "autooffice.deck.model.keys"
+    target = "autooffice.deck_next.config.schema"
     stats = _baseline()
     stats[target] = _module(target, missing_lines=(4,))
 
@@ -88,7 +96,7 @@ def test_critical_failure_when_line_missing() -> None:
 
 
 def test_critical_failure_when_branch_missing() -> None:
-    target = "autooffice.deck.model.bindings"
+    target = "autooffice.deck_next.math.text"
     stats = _baseline()
     stats[target] = _module(target, branches=4, missing_branches=((5, 6),))
 
@@ -100,7 +108,7 @@ def test_critical_failure_when_branch_missing() -> None:
 
 
 def test_critical_failure_when_module_is_not_measured() -> None:
-    target = "autooffice.deck.layout.grid"
+    target = "autooffice.deck_next.model.ir"
     stats = _baseline()
     del stats[target]
 
@@ -111,21 +119,39 @@ def test_critical_failure_when_module_is_not_measured() -> None:
     assert check.passed is False
 
 
-def test_critical_modules_include_deck_plantuml() -> None:
-    assert "autooffice.deck.media.plantuml" in check_coverage.CRITICAL_MODULES
+def test_critical_modules_include_deck_next_schema() -> None:
+    assert "autooffice.deck_next.config.schema" in check_coverage.CRITICAL_MODULES
+    assert "autooffice.deck_next.math.text" in check_coverage.CRITICAL_MODULES
+    assert "autooffice.deck_next.model.ir" in check_coverage.CRITICAL_MODULES
 
 
-def test_critical_failure_when_deck_plantuml_is_not_measured() -> None:
-    target = "autooffice.deck.media.plantuml"
-    stats = _baseline()
-    del stats[target]
+def test_legacy_deck_modules_are_not_required() -> None:
+    legacy = {
+        "autooffice.deck.model.keys",
+        "autooffice.deck.model.bindings",
+        "autooffice.deck.layout.grid",
+        "autooffice.deck.layout.spec",
+        "autooffice.deck.copy.rules.title_case",
+        "autooffice.deck.copy.rules.patterns",
+        "autooffice.deck.charts.spec",
+        "autooffice.deck.transcript.parser",
+        "autooffice.deck.media.plantuml",
+    }
+    report = check_coverage.evaluate_policy(_baseline())
 
-    report = check_coverage.evaluate_policy(stats)
-    check = _check(report, "critical", target)
+    assert legacy.isdisjoint(check_coverage.CRITICAL_MODULES)
+    assert all("autooffice.deck." not in module for module in check_coverage.CRITICAL_MODULES)
+    assert all(check.name not in legacy for check in report.checks)
 
-    assert check.missing_modules == (target,)
-    assert check.passed is False
-    assert report.passed is False
+
+def test_deck_next_adapter_patterns_are_selected() -> None:
+    report = check_coverage.evaluate_policy(_baseline())
+
+    for pattern in DECK_NEXT_ADAPTER_PATTERNS:
+        check = _check(report, "adapter", pattern)
+        assert check.matched is True
+        assert check.modules
+        assert check.passed is True
 
 
 def test_adapter_failure_when_package_below_eighty_five() -> None:
@@ -141,8 +167,20 @@ def test_adapter_failure_when_package_below_eighty_five() -> None:
     assert report.passed is False
 
 
+def test_adapter_pattern_without_module_fails() -> None:
+    stats = _baseline()
+    del stats["autooffice.deck_next.render.binder"]
+
+    report = check_coverage.evaluate_policy(stats)
+    check = _check(report, "adapter", "autooffice.deck_next.render.*")
+
+    assert check.matched is False
+    assert check.passed is False
+    assert report.passed is False
+
+
 def test_text_output_prints_missing_lines_and_branches() -> None:
-    target = "autooffice.deck.copy.rules.patterns"
+    target = "autooffice.deck_next.math.text"
     stats = _baseline()
     stats[target] = _module(
         target,
@@ -159,7 +197,7 @@ def test_text_output_prints_missing_lines_and_branches() -> None:
 
 
 def test_json_output_contains_missing_details() -> None:
-    target = "autooffice.deck.transcript.parser"
+    target = "autooffice.deck_next.math.text"
     stats = _baseline()
     stats[target] = _module(
         target,
@@ -184,9 +222,12 @@ def test_list_policy_does_not_require_coverage(capsys) -> None:
 
     output = capsys.readouterr().out
     assert code == 0
-    assert "critical 100.00 autooffice.deck.model.keys" in output
-    assert "critical 100.00 autooffice.deck.media.plantuml" in output
+    assert "critical 100.00 autooffice.deck_next.config.schema" in output
+    assert "critical 100.00 autooffice.deck_next.math.text" in output
+    assert "critical 100.00 autooffice.deck_next.model.ir" in output
+    assert "autooffice.deck.model.keys" not in output
     assert "adapter 85.00 autooffice.google.*" in output
+    assert "adapter 85.00 autooffice.deck_next.render.*" in output
 
 
 @given(

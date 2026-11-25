@@ -709,6 +709,21 @@ def test_gate_runs_contract_checker() -> None:
     assert steps["lane-contracts"].blocking is True
 
 
+def test_gate_runs_deck_template_checker_before_tests() -> None:
+    steps = {step.name: step for step in gate.build_steps()}
+    names = gate.step_names()
+
+    assert steps["deck-template"].command == (
+        "uv",
+        "run",
+        "python",
+        "tools/quality/check_deck_template.py",
+    )
+    assert steps["deck-template"].blocking is True
+    assert names.index("deck-template") < names.index("tests")
+    assert names.index("deck-template") > names.index("removed-features")
+
+
 def test_gate_parser_defaults_to_all_steps() -> None:
     args = gate.build_parser().parse_args([])
 
@@ -728,6 +743,7 @@ def test_gate_step_order_matches_documented_gate() -> None:
         "gen-docs",
         "doc-refs",
         "removed-features",
+        "deck-template",
         "tests",
         "coverage-policy",
         "lock",

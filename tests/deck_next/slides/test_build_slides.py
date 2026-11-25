@@ -144,9 +144,7 @@ class FakeSlides:
         chart_id: int,
         rect: Rect,
     ) -> None:
-        self.replaced.append(
-            (presentation_id, placeholder, spreadsheet_id, chart_id, rect)
-        )
+        self.replaced.append((presentation_id, placeholder, spreadsheet_id, chart_id, rect))
 
     def delete_shape(self, presentation_id: str, shape_id: str) -> None:
         del presentation_id
@@ -199,9 +197,7 @@ def test_build_slides_publishes_and_saves_state_with_warnings(
     )
 
     assert result.presentation_id == "presentation-1"
-    assert result.presentation_url == (
-        "https://docs.google.com/presentation/d/presentation-1/edit"
-    )
+    assert result.presentation_url == ("https://docs.google.com/presentation/d/presentation-1/edit")
     assert result.url == result.presentation_url
     assert result.state_path == state_file
     assert result.duration_ms >= 0

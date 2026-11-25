@@ -116,7 +116,10 @@ def test_contract_checker_accepts_repository_contracts() -> None:
     assert result.problems == ()
     assert result.contract_count == len(loaded)
     assert result.case_count == sum(len(contract.cases) for contract in loaded)
-    assert len({contract.lane for contract in loaded}) == len(loaded)
+    deck = [contract for contract in loaded if contract.lane == "deck-v2"]
+    docx = [contract for contract in loaded if contract.lane != "deck-v2"]
+    assert len(deck) == 4
+    assert len({contract.lane for contract in docx}) == len(docx)
 
 
 def test_contract_checker_rejects_module_without_contract(tmp_path: Path) -> None:

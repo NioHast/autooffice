@@ -89,11 +89,9 @@ def build_slides_command(
 
 
 def _google_clients() -> object:
-    """Bangun bundle client lewat adapter lane Google atau kredensial OAuth."""
+    """Bangun bundle client lewat adapter Google atau kredensial OAuth."""
     try:
-        module = importlib.import_module(
-            "autooffice.deck_next.slides.google_clients"
-        )
+        module = importlib.import_module("autooffice.deck_next.slides.google_clients")
     except ImportError as exc:
         # Tanpa adapter, auth tetap dijalankan lebih dulu agar pengguna melihat
         # akar masalah kredensial, bukan modul yang belum tersedia.

@@ -137,9 +137,7 @@ def chart_data(chart: ChartIR | Mapping[str, object]) -> ChartData:
     legend_value = raw.get("legend") if raw is not None else getattr(chart, "legend", None)
     unit = None if unit_value is None else _text(unit_value, path="chart.unit")
     orientation = (
-        None
-        if orientation_value is None
-        else _text(orientation_value, path="chart.orientation")
+        None if orientation_value is None else _text(orientation_value, path="chart.orientation")
     )
     legend = None
     if legend_value is not None:
@@ -164,17 +162,12 @@ def chart_values(chart: ChartIR | Mapping[str, object]) -> tuple[tuple[CellValue
         _name, values = data.series[0]
         return (
             ("Label", "Nilai"),
-            *(
-                (category, value)
-                for category, value in zip(data.categories, values, strict=True)
-            ),
+            *((category, value) for category, value in zip(data.categories, values, strict=True)),
         )
     header: tuple[CellValue, ...] = ("Category", *(name for name, _ in data.series))
     rows: list[tuple[CellValue, ...]] = [header]
     for index, category in enumerate(data.categories):
-        rows.append(
-            (category, *(values[index] for _, values in data.series))
-        )
+        rows.append((category, *(values[index] for _, values in data.series)))
     return tuple(rows)
 
 
@@ -192,9 +185,7 @@ def data_sha256(chart: ChartIR | Mapping[str, object] | Sequence[Sequence[CellVa
             "kind": data.kind,
             "title": data.title,
             "categories": list(data.categories),
-            "series": [
-                {"name": name, "values": list(values)} for name, values in data.series
-            ],
+            "series": [{"name": name, "values": list(values)} for name, values in data.series],
             "unit": data.unit,
             "orientation": data.orientation,
             "legend": None if data.legend is None else list(data.legend),
@@ -333,9 +324,7 @@ def sheets_chart_spec(
             "domain": {"sourceRange": {"sources": [domain_range]}},
             "series": {
                 "sourceRange": {
-                    "sources": [
-                        _source_range(sheet_id, rows=rows, start_column=1, end_column=2)
-                    ]
+                    "sources": [_source_range(sheet_id, rows=rows, start_column=1, end_column=2)]
                 }
             },
             "pieHole": 0.5,
