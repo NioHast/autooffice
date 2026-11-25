@@ -157,8 +157,19 @@ def _table_frames(slide: Any) -> tuple[tuple[Any, Any], ...]:
     return tuple(frames)
 
 
+def _cell_text(cell: Any) -> str:
+    """Gabungkan teks seluruh paragraf satu sel a:tc tanpa mengubah isinya."""
+    paragraphs = list(cell.iter(qn("a:p")))
+    if not paragraphs:
+        return "".join(element.text or "" for element in cell.iter(qn("a:t")))
+    return "\n".join(
+        "".join(element.text or "" for element in paragraph.iter(qn("a:t")))
+        for paragraph in paragraphs
+    )
+
+
 def _table_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
-    """Periksa jumlah baris/kolom tabel dan larangan merged cell."""
+    """Periksa header, isi, jumlah baris/kolom, dan larangan merged cell."""
     violations: list[str] = []
     blocks = [block for block in slide_ir.blocks if block.kind == "table"]
     frames = _table_frames(slide)
@@ -175,13 +186,17 @@ def _table_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
         _, table = frame
         rows_value = block.payload.get("rows")
         columns_value = block.payload.get("columns")
-        expected_rows = len(rows_value) if isinstance(rows_value, (list, tuple)) else 0
+        data_rows = len(rows_value) if isinstance(rows_value, (list, tuple)) else 0
+        expected_rows = 1 + data_rows
         expected_columns = len(columns_value) if isinstance(columns_value, (list, tuple)) else 0
         rows = table.findall(qn("a:tr"))
         if len(rows) != expected_rows:
             violations.append(
                 f"{prefix} tabel {block.slot!r} memuat {len(rows)} baris, wajib {expected_rows}"
             )
+        table_properties = table.find(qn("a:tblPr"))
+        if table_properties is None or table_properties.get("firstRow") != "1":
+            violations.append(f'{prefix} tabel {block.slot!r} tidak memakai a:tblPr firstRow="1"')
         for row_index, row in enumerate(rows):
             cells = row.findall(qn("a:tc"))
             if len(cells) != expected_columns:
@@ -189,6 +204,31 @@ def _table_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
                     f"{prefix} tabel {block.slot!r} baris[{row_index}] memuat "
                     f"{len(cells)} kolom, wajib {expected_columns}"
                 )
+        if rows and isinstance(columns_value, (list, tuple)):
+            header_cells = rows[0].findall(qn("a:tc"))
+            for column_index, expected in enumerate(columns_value):
+                if column_index >= len(header_cells):
+                    continue
+                actual = _cell_text(header_cells[column_index])
+                if actual != str(expected):
+                    violations.append(
+                        f"{prefix} tabel {block.slot!r} header[{column_index}] {actual!r} "
+                        f"tidak sama dengan columns {expected!r}"
+                    )
+        if isinstance(rows_value, (list, tuple)):
+            for row_index, expected_row in enumerate(rows_value, start=1):
+                if row_index >= len(rows):
+                    continue
+                data_cells = rows[row_index].findall(qn("a:tc"))
+                for column_index, expected in enumerate(expected_row):
+                    if column_index >= len(data_cells):
+                        continue
+                    actual = _cell_text(data_cells[column_index])
+                    if actual != str(expected):
+                        violations.append(
+                            f"{prefix} tabel {block.slot!r} baris[{row_index}]"
+                            f"[{column_index}] {actual!r} tidak sama dengan IR {expected!r}"
+                        )
         merged: set[str] = set()
         for cell in table.iter(qn("a:tc")):
             for attribute in ("gridSpan", "rowSpan", "hMerge", "vMerge"):

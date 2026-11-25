@@ -115,6 +115,7 @@ class _TableStyle:
     header_fill: str
     header_color: str
     body_fill: str
+    body_alt_fill: str
     body_color: str
     emphasis_fill: str
     emphasis_color: str
@@ -295,6 +296,7 @@ def _table_style(theme: Theme) -> _TableStyle:
         header_fill=theme.colors.accent,
         header_color=theme.colors.accent_ink,
         body_fill=theme.colors.surface,
+        body_alt_fill=theme.colors.surface_alt,
         body_color=theme.colors.ink,
         emphasis_fill=theme.colors.accent_soft,
         emphasis_color=theme.colors.accent_deep,
@@ -316,8 +318,7 @@ def _column_widths(
     total = max(1, round(total_width_pt * EMU_PER_POINT))
     natural: list[int] = []
     for index in range(count):
-        header_bold = style.header_bold or table.emphasis_column == index + 1
-        widths = [_text_width_pt(table.columns[index], style.header_pt, bold=header_bold)]
+        widths = [_text_width_pt(table.columns[index], style.header_pt, bold=style.header_bold)]
         for row in table.rows:
             if index < len(row):
                 bold = style.body_bold or table.emphasis_column == index + 1
@@ -336,10 +337,8 @@ def _column_widths(
 
 
 def _row_heights(table: TableIR, total_height_pt: float) -> tuple[float, ...]:
-    """Bagi tinggi tabel rata ke seluruh baris dan jaga jumlah tetap presisi."""
-    count = len(table.rows)
-    if count == 0:
-        return ()
+    """Bagi tinggi tabel rata ke baris header dan data dengan jumlah presisi."""
+    count = 1 + len(table.rows)
     total = max(1, round(total_height_pt * EMU_PER_POINT))
     base = total // count
     heights = [base] * count
@@ -370,27 +369,49 @@ def _wrapped_line_count(text: str, width_pt: float, size_pt: float, *, bold: boo
     return max(1, line_count)
 
 
+def _row_required_height_pt(
+    values: Sequence[str],
+    column_widths_pt: Sequence[float],
+    style: _TableStyle,
+    *,
+    header: bool,
+    emphasis_column: int | None = None,
+) -> float:
+    """Ukur tinggi satu baris dari nilai sel dan lebar kolom yang dialokasikan."""
+    size_pt = style.header_pt if header else style.body_pt
+    padding = 2 * style.padding_pt
+    row_height = 0.0
+    for column_index, value in enumerate(values):
+        if column_index >= len(column_widths_pt):
+            continue
+        emphasis = not header and emphasis_column == column_index + 1
+        bold = style.header_bold if header else style.body_bold or emphasis
+        available = max(1.0, column_widths_pt[column_index] - 2 * style.padding_pt)
+        lines = _wrapped_line_count(value, available, size_pt, bold=bold)
+        row_height = max(row_height, lines * size_pt * style.line_height + padding)
+    return row_height if row_height else size_pt * style.line_height + padding
+
+
 def _required_table_height_pt(
     table: TableIR,
     column_widths_pt: Sequence[float],
     style: _TableStyle,
 ) -> float:
-    """Ukur tinggi tabel dari isi memakai lebar kolom yang sudah dialokasikan."""
-    total = 0.0
-    padding = 2 * style.padding_pt
-    for row_index, row in enumerate(table.rows):
-        header = row_index == 0
-        size_pt = style.header_pt if header else style.body_pt
-        row_height = 0.0
-        for column_index, value in enumerate(row):
-            if column_index >= len(column_widths_pt):
-                continue
-            emphasis = table.emphasis_column == column_index + 1
-            bold = style.header_bold if header else style.body_bold or emphasis
-            available = max(1.0, column_widths_pt[column_index] - 2 * style.padding_pt)
-            lines = _wrapped_line_count(value, available, size_pt, bold=bold)
-            row_height = max(row_height, lines * size_pt * style.line_height + padding)
-        total += row_height if row_height else size_pt * style.line_height + padding
+    """Ukur tinggi header dan seluruh baris data memakai lebar kolom teralokasi."""
+    total = _row_required_height_pt(
+        table.columns,
+        column_widths_pt,
+        style,
+        header=True,
+    )
+    for row in table.rows:
+        total += _row_required_height_pt(
+            row,
+            column_widths_pt,
+            style,
+            header=False,
+            emphasis_column=table.emphasis_column,
+        )
     return total
 
 
@@ -408,9 +429,17 @@ def _fill_cell(
     *,
     header: bool,
     emphasis: bool,
+    striped: bool = False,
 ) -> None:
     """Isi satu sel native beserta font, warna, dan align dari token."""
-    fill = style.header_fill if header else style.emphasis_fill if emphasis else style.body_fill
+    if header:
+        fill = style.header_fill
+    elif emphasis:
+        fill = style.emphasis_fill
+    elif striped:
+        fill = style.body_alt_fill
+    else:
+        fill = style.body_fill
     text_color = (
         style.header_color if header else style.emphasis_color if emphasis else style.body_color
     )
@@ -542,17 +571,25 @@ class AsposeBinder:
         native.name = shape_name.removeprefix("ph_")
         native.first_row = True
         native.horizontal_banding = False
-        for row_index, row in enumerate(table.rows):
+        for column_index, value in enumerate(table.columns):
+            _fill_cell(
+                native.rows[0][column_index],
+                value,
+                style,
+                header=True,
+                emphasis=False,
+            )
+        for row_index, row in enumerate(table.rows, start=1):
             for column_index, value in enumerate(row):
                 if column_index >= len(table.columns):
                     continue
-                cell = native.rows[row_index][column_index]
                 _fill_cell(
-                    cell,
+                    native.rows[row_index][column_index],
                     value,
                     style,
-                    header=row_index == 0,
+                    header=False,
                     emphasis=table.emphasis_column == column_index + 1,
+                    striped=row_index % 2 == 0,
                 )
         shapes.remove(placeholder)
         return TableFit(required_height_pt=required_height, available_height_pt=height)

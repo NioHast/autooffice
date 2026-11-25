@@ -19,6 +19,7 @@ from autooffice.deck_next.errors import DECK_OUTPUT, DECK_TOOL, DeckError
 from autooffice.deck_next.render.build import build_deck
 from autooffice.deck_next.template.contract import check_template
 from autooffice.deck_next.verify.output import verify_output
+from autooffice.design.theme import resolve_theme
 
 PNG_1X1 = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
@@ -144,9 +145,16 @@ slides:
 """
 
 
-def _table_deck(columns: list[str], rows: list[list[str]]) -> str:
+def _table_deck(
+    columns: list[str],
+    rows: list[list[str]],
+    *,
+    emphasis_column: int | None = None,
+) -> str:
     """Susun deck YAML satu slide tabel dari daftar kolom dan baris."""
-    table = {"columns": columns, "rows": rows}
+    table: dict[str, object] = {"columns": columns, "rows": rows}
+    if emphasis_column is not None:
+        table["emphasis_column"] = emphasis_column
     return (
         "schema: autooffice.deck/v2\n"
         "meta:\n"
@@ -236,8 +244,10 @@ def test_build_produces_verified_pptx(deck_root: Path, tmp_path: Path) -> None:
     assert _shape_text(presentation.slides[1], "title") == "Isi"
     assert _shape_text(presentation.slides[1], "points") == "Satu\nDua\nTiga"
     table_shape = next(shape for shape in presentation.slides[2].shapes if shape.has_table)
-    assert table_shape.table.cell(0, 0).text == "A"
-    assert table_shape.table.cell(1, 1).text == "2"
+    assert len(table_shape.table.rows) == 3
+    assert [table_shape.table.cell(0, index).text for index in range(2)] == ["Nama", "Nilai"]
+    assert table_shape.table.cell(1, 0).text == "A"
+    assert table_shape.table.cell(2, 1).text == "2"
     pictures = [
         shape
         for shape in presentation.slides[3].shapes
@@ -248,6 +258,73 @@ def test_build_produces_verified_pptx(deck_root: Path, tmp_path: Path) -> None:
     assert all(
         not shape.name.startswith("ph_") for slide in presentation.slides for shape in slide.shapes
     )
+
+
+@pytest.mark.parametrize(
+    ("columns", "rows"),
+    [
+        (["Nama", "Nilai"], [["A", "1"], ["B", "2"]]),
+        (
+            ["Kegiatan", "Bulan 1", "Bulan 2", "Bulan 3", "Bulan 4", "Bulan 5"],
+            [
+                ["Finalisasi proposal", "X", "-", "-", "-", "-"],
+                ["Audit data", "X", "-", "-", "-", "-"],
+            ],
+        ),
+    ],
+    ids=("dua-kolom", "enam-kolom"),
+)
+def test_table_renders_exact_header_and_row_count(
+    tmp_path: Path,
+    columns: list[str],
+    rows: list[list[str]],
+) -> None:
+    source = tmp_path / "table.yaml"
+    source.write_text(_table_deck(columns, rows), encoding="utf-8")
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+
+    presentation = Presentation(str(output))
+    table_shape = next(shape for shape in presentation.slides[0].shapes if shape.has_table)
+    table = table_shape.table
+    assert len(table.rows) == 1 + len(rows)
+    assert [table.cell(0, index).text for index in range(len(columns))] == columns
+    for row_index, row in enumerate(rows, start=1):
+        assert [table.cell(row_index, index).text for index in range(len(columns))] == row
+    table_properties = table_shape._element.find(".//" + qn("a:tblPr"))
+    assert table_properties is not None
+    assert table_properties.get("firstRow") == "1"
+
+
+def test_table_header_and_zebra_styles_come_from_theme(tmp_path: Path) -> None:
+    source = tmp_path / "table.yaml"
+    source.write_text(
+        _table_deck(
+            ["Model", "Peran"],
+            [["Cox", "Baseline"], ["RSF", "Pohon"]],
+            emphasis_column=2,
+        ),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+    theme = resolve_theme("indigo")
+
+    build_deck(source, output)
+
+    presentation = Presentation(str(output))
+    table_shape = next(shape for shape in presentation.slides[0].shapes if shape.has_table)
+    table = table_shape.table
+    header_run = table.cell(0, 1).text_frame.paragraphs[0].runs[0]
+    emphasized_run = table.cell(1, 1).text_frame.paragraphs[0].runs[0]
+    assert str(table.cell(0, 1).fill.fore_color.rgb) == theme.colors.accent.lstrip("#").upper()
+    assert header_run.font.bold is True
+    assert str(header_run.font.color.rgb) == theme.colors.accent_ink.lstrip("#").upper()
+    assert str(table.cell(1, 0).fill.fore_color.rgb) == theme.colors.surface.lstrip("#").upper()
+    assert str(table.cell(2, 0).fill.fore_color.rgb) == theme.colors.surface_alt.lstrip("#").upper()
+    assert str(table.cell(1, 1).fill.fore_color.rgb) == theme.colors.accent_soft.lstrip("#").upper()
+    assert emphasized_run.font.bold is True
+    assert str(emphasized_run.font.color.rgb) == theme.colors.accent_deep.lstrip("#").upper()
 
 
 def test_absent_optional_slots_are_removed(deck_root: Path, tmp_path: Path) -> None:
@@ -492,7 +569,46 @@ def test_verify_output_rejects_wrong_table_row_count(deck_root: Path, tmp_path: 
 
     assert caught.value.code == DECK_OUTPUT
     assert "baris" in caught.value.message
-    assert "wajib 2" in caught.value.message
+    assert "wajib 3" in caught.value.message
+
+
+def test_verify_output_rejects_table_without_header(deck_root: Path, tmp_path: Path) -> None:
+    output = tmp_path / "out" / "deck.pptx"
+    build_deck(deck_root / "deck.yaml", output)
+    deck = load_deck(deck_root / "deck.yaml")
+    presentation = Presentation(str(output))
+    table_shape = next(shape for shape in presentation.slides[2].shapes if shape.has_table)
+    table = table_shape._element.find(".//" + qn("a:tbl"))
+    assert table is not None
+    rows = table.findall(qn("a:tr"))
+    assert len(rows) == 3
+    table.remove(rows[0])
+    table.append(deepcopy(rows[-1]))
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "header" in caught.value.message
+
+
+def test_verify_output_rejects_missing_first_row_flag(deck_root: Path, tmp_path: Path) -> None:
+    output = tmp_path / "out" / "deck.pptx"
+    build_deck(deck_root / "deck.yaml", output)
+    deck = load_deck(deck_root / "deck.yaml")
+    presentation = Presentation(str(output))
+    table_shape = next(shape for shape in presentation.slides[2].shapes if shape.has_table)
+    table_properties = table_shape._element.find(".//" + qn("a:tblPr"))
+    assert table_properties is not None
+    table_properties.set("firstRow", "0")
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "firstRow" in caught.value.message
 
 
 def test_verify_output_requires_exact_picture_alt(deck_root: Path, tmp_path: Path) -> None:
