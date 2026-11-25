@@ -421,7 +421,7 @@ def _normalize_workbook(data: bytes) -> bytes:
     return stream.getvalue()
 
 
-def _normalize_package(data: bytes, *, title: str, author: str) -> bytes:
+def normalize_package(data: bytes, *, title: str, author: str) -> bytes:
     """Tulis ulang paket dengan urutan, timestamp, core, dan workbook tetap."""
     parts = _read_package(data)
     core = parts.get("docProps/core.xml")
@@ -512,7 +512,7 @@ def build_deck(
             )
             inject_math(draft, deck, converter)
 
-        data = _normalize_package(
+        data = normalize_package(
             draft.read_bytes(),
             title=str(deck.meta.get("title", "")),
             author=str(deck.meta.get("author", "")),
@@ -550,4 +550,4 @@ def build_deck(
     )
 
 
-__all__ = ["BUILD_SCHEMA", "BuildResult", "build_deck"]
+__all__ = ["BUILD_SCHEMA", "BuildResult", "build_deck", "normalize_package"]

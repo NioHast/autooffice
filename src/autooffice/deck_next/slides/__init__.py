@@ -1,5 +1,12 @@
 """Adapter Google Slides deck v2: state, Sheets chart, variant, dan publish."""
 
+from .build_slides import (
+    SlidesClients,
+    SlidesOptions,
+    SlidesResult,
+    build_slides,
+    presentation_url,
+)
 from .charts import (
     SheetsClient,
     a1_range,
@@ -35,7 +42,13 @@ from .state import (
     save_state,
     state_path,
 )
-from .variant import build_slides_variant, build_variant, make_slides_variant
+from .variant import (
+    VariantResult,
+    build_slides_variant,
+    build_slides_variant_result,
+    build_variant,
+    make_slides_variant,
+)
 
 __all__ = [
     "DECK_SLIDES",
@@ -49,11 +62,17 @@ __all__ = [
     "Rect",
     "SheetsClient",
     "SlidesClient",
+    "SlidesClients",
     "SlidesError",
+    "SlidesOptions",
+    "SlidesResult",
     "SlidesState",
+    "VariantResult",
     "a1_range",
     "atomic_write_json",
+    "build_slides",
     "build_slides_variant",
+    "build_slides_variant_result",
     "build_variant",
     "chart_requirements",
     "chart_values",
@@ -65,6 +84,7 @@ __all__ = [
     "make_slides_variant",
     "new_state",
     "preflight",
+    "presentation_url",
     "publish",
     "save_state",
     "snapshot_from_api",

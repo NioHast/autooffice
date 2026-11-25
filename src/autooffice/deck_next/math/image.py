@@ -161,7 +161,8 @@ def _png_size(data: bytes) -> tuple[int, int]:
     return width, height
 
 
-def _plain_text(text: str) -> str:
+def plain_text(text: str) -> str:
+    """Teks tanpa delimiter math, dipakai juga sebagai alt text gambar."""
     value = text.replace("\\$", "").replace("$", "")
     return value if value.strip() else " "
 
@@ -185,7 +186,7 @@ def _render_plain(
     font_size: float,
     dpi: int,
 ) -> tuple[bytes, int, int]:
-    plain = _plain_text(text)
+    plain = plain_text(text)
     try:
         return _render(plain, color=color, font_size=font_size, dpi=dpi)
     except (ValueError, TypeError, RuntimeError, KeyError, IndexError, OSError) as error:
@@ -236,7 +237,7 @@ def render_math_image(
             font_size=font_size,
             dpi=dpi,
         )
-        rendered_text = _plain_text(text)
+        rendered_text = plain_text(text)
     except (ValueError, TypeError, RuntimeError, KeyError, IndexError, OSError) as error:
         warning = f"mathtext gagal; memakai teks polos: {error}"
         data, width, height = _render_plain(
@@ -245,7 +246,7 @@ def render_math_image(
             font_size=font_size,
             dpi=dpi,
         )
-        rendered_text = _plain_text(text)
+        rendered_text = plain_text(text)
     if not data.startswith(PNG_SIGNATURE) or width <= 0 or height <= 0:
         raise DeckError(
             DECK_SLIDES,
@@ -270,6 +271,7 @@ __all__ = [
     "OUTPUT_DPI",
     "PNG_SIGNATURE",
     "MathImageResult",
+    "plain_text",
     "render_math_image",
     "render_paragraph",
 ]
