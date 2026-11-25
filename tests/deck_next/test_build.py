@@ -18,7 +18,7 @@ from pptx.oxml.ns import qn
 import autooffice.deck_next.render.build as build_module
 from autooffice.deck_next.config.loader import load_deck
 from autooffice.deck_next.errors import DECK_OUTPUT, DECK_TOOL, DeckError
-from autooffice.deck_next.render.binder import _contain_rect
+from autooffice.deck_next.render.binder import _contain_rect, _Rect
 from autooffice.deck_next.render.build import build_deck
 from autooffice.deck_next.template.contract import check_template
 from autooffice.deck_next.verify.output import verify_output
@@ -389,7 +389,7 @@ def test_table_borders_are_visible_on_header_and_data_cells(tmp_path: Path) -> N
 
 
 def test_contain_rect_fits_landscape_and_centers_vertically() -> None:
-    left, top, width, height = _contain_rect(0.0, 0.0, 800.0, 800.0, 400, 200)
+    left, top, width, height = _contain_rect(_Rect(0.0, 0.0, 800.0, 800.0), 400, 200)
 
     assert (left, top) == pytest.approx((0.0, 200.0))
     assert (width, height) == pytest.approx((800.0, 400.0))
@@ -397,7 +397,7 @@ def test_contain_rect_fits_landscape_and_centers_vertically() -> None:
 
 
 def test_contain_rect_fits_portrait_and_centers_horizontally() -> None:
-    left, top, width, height = _contain_rect(0.0, 0.0, 800.0, 800.0, 200, 400)
+    left, top, width, height = _contain_rect(_Rect(0.0, 0.0, 800.0, 800.0), 200, 400)
 
     assert (left, top) == pytest.approx((200.0, 0.0))
     assert (width, height) == pytest.approx((400.0, 800.0))

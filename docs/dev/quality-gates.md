@@ -140,9 +140,10 @@ wajib berasal dari front matter atau metadata, sehingga checker harus tetap
 nol temuan.
 
 Langkah `complexity` bersifat blocking dan mengukur setiap fungsi serta method
-pada target default `src/autooffice/docx/**/*.py`: statements maksimal 50
-dengan plafon keras 80, effective lines 80, branches 10 dengan plafon keras 12,
-depth 4, dan params 5.
+pada target default `src/autooffice/docx/**/*.py` dan
+`src/autooffice/deck_next/**/*.py`: statements maksimal 50 dengan plafon keras
+80, effective lines 80, branches 10 dengan plafon keras 12, depth 4, dan params
+5.
 
 Langkah `filter-contract` bersifat blocking dan memeriksa AST
 `src/autooffice/docx/filter`: penulisan ke stdout (kecuali `__main__.py`),

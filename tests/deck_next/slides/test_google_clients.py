@@ -18,6 +18,7 @@ from autooffice.deck_next.slides.google_clients import (
     build_google_clients,
 )
 from autooffice.deck_next.slides.publish import (
+    ChartTarget,
     DriveClient,
     Placeholder,
     PublishClients,
@@ -179,6 +180,10 @@ def _placeholder(
     )
 
 
+def _chart_target(placeholder: Placeholder) -> ChartTarget:
+    return ChartTarget(spreadsheet_id="spreadsheet-1", chart_id=42, rect=placeholder.rect)
+
+
 def test_drive_upload_converts_to_slides(
     tmp_path: Path,
     fake_googleapiclient: None,
@@ -226,9 +231,7 @@ def test_sheets_create_spreadsheet_returns_id() -> None:
 
 
 def test_sheets_add_sheet_returns_sheet_id() -> None:
-    service = FakeSheetsService(
-        [{"replies": [{"addSheet": {"properties": {"sheetId": 7}}}]}]
-    )
+    service = FakeSheetsService([{"replies": [{"addSheet": {"properties": {"sheetId": 7}}}]}])
 
     sheet_id = GoogleSheetsClient(service).add_sheet("spreadsheet-1", "s01.chart1")
 
@@ -236,9 +239,7 @@ def test_sheets_add_sheet_returns_sheet_id() -> None:
     name, call = service.calls[0]
     assert name == "batchUpdate"
     assert call["spreadsheetId"] == "spreadsheet-1"
-    assert call["body"] == {
-        "requests": [{"addSheet": {"properties": {"title": "s01.chart1"}}}]
-    }
+    assert call["body"] == {"requests": [{"addSheet": {"properties": {"title": "s01.chart1"}}}]}
 
 
 def test_sheets_update_values_writes_raw_matrix() -> None:
@@ -261,9 +262,7 @@ def test_sheets_update_values_writes_raw_matrix() -> None:
 
 def test_sheets_add_chart_returns_chart_id() -> None:
     spec = {"basicChart": {"chartType": "COLUMN"}}
-    service = FakeSheetsService(
-        [{"replies": [{"addChart": {"chart": {"chartId": 42}}}]}]
-    )
+    service = FakeSheetsService([{"replies": [{"addChart": {"chart": {"chartId": 42}}}]}])
 
     chart_id = GoogleSheetsClient(service).add_chart("spreadsheet-1", 7, spec)
 
@@ -329,9 +328,7 @@ def test_slides_replace_chart_placeholder_creates_linked_chart_and_deletes() -> 
     GoogleSlidesClient(service).replace_chart_placeholder(
         "presentation-1",
         placeholder,
-        "spreadsheet-1",
-        42,
-        placeholder.rect,
+        _chart_target(placeholder),
     )
 
     assert [name for name, _ in service.calls] == ["get", "batchUpdate"]
@@ -376,9 +373,7 @@ def test_slides_replace_resolves_slide_from_shape_when_page_index_missing() -> N
     GoogleSlidesClient(service).replace_chart_placeholder(
         "presentation-1",
         placeholder,
-        "spreadsheet-1",
-        42,
-        placeholder.rect,
+        _chart_target(placeholder),
     )
 
     batch = service.calls[1][1]
@@ -413,9 +408,7 @@ def test_slides_delete_shape_skips_placeholder_deleted_by_replacement() -> None:
     client.replace_chart_placeholder(
         "presentation-1",
         placeholder,
-        "spreadsheet-1",
-        42,
-        placeholder.rect,
+        _chart_target(placeholder),
     )
 
     client.delete_shape("presentation-1", placeholder.shape_id)
@@ -441,9 +434,7 @@ def test_slides_replace_wraps_api_error() -> None:
         GoogleSlidesClient(service).replace_chart_placeholder(
             "presentation-1",
             placeholder,
-            "spreadsheet-1",
-            42,
-            placeholder.rect,
+            _chart_target(placeholder),
         )
 
     assert caught.value.code == DECK_SLIDES

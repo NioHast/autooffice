@@ -13,7 +13,7 @@ from autooffice.deck_next.slides.build_slides import (
     build_slides,
 )
 from autooffice.deck_next.slides.errors import SlidesError
-from autooffice.deck_next.slides.publish import Rect
+from autooffice.deck_next.slides.publish import ChartTarget
 from autooffice.deck_next.slides.state import (
     load_state,
     new_state,
@@ -140,12 +140,16 @@ class FakeSlides:
         self,
         presentation_id: str,
         placeholder: object,
-        spreadsheet_id: str,
-        chart_id: int,
-        rect: Rect,
+        target: ChartTarget,
     ) -> None:
         self.replaced.append(
-            (presentation_id, placeholder, spreadsheet_id, chart_id, rect)
+            (
+                presentation_id,
+                placeholder,
+                target.spreadsheet_id,
+                target.chart_id,
+                target.rect,
+            )
         )
 
     def delete_shape(self, presentation_id: str, shape_id: str) -> None:
@@ -199,9 +203,7 @@ def test_build_slides_publishes_and_saves_state_with_warnings(
     )
 
     assert result.presentation_id == "presentation-1"
-    assert result.presentation_url == (
-        "https://docs.google.com/presentation/d/presentation-1/edit"
-    )
+    assert result.presentation_url == ("https://docs.google.com/presentation/d/presentation-1/edit")
     assert result.url == result.presentation_url
     assert result.state_path == state_file
     assert result.duration_ms >= 0

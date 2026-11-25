@@ -6,7 +6,7 @@ import pytest
 
 from autooffice.cli.main import main
 from autooffice.deck_next.slides.build_slides import SlidesClients
-from autooffice.deck_next.slides.publish import Rect
+from autooffice.deck_next.slides.publish import ChartTarget
 from autooffice.deck_next.slides.state import load_state
 
 DECK = """\
@@ -96,11 +96,9 @@ class FakeSlides:
         self,
         presentation_id: str,
         placeholder: object,
-        spreadsheet_id: str,
-        chart_id: int,
-        rect: Rect,
+        target: ChartTarget,
     ) -> None:
-        del presentation_id, placeholder, spreadsheet_id, chart_id, rect
+        del presentation_id, placeholder, target
 
     def delete_shape(self, presentation_id: str, shape_id: str) -> None:
         del presentation_id

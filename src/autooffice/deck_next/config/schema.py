@@ -542,6 +542,76 @@ def _chart_series(
     return tuple(result)
 
 
+def _chart_kind(mapping: Mapping[str, object], path: str) -> str:
+    """Baca dan validasi kind chart."""
+    kind = _text(_require(mapping, "kind", path), _field(path, "kind"))
+    if kind not in CHART_KINDS:
+        _fail(
+            DECK_SCHEMA,
+            _field(path, "kind"),
+            f"kind {kind!r} tidak dikenal; pilihan: {', '.join(CHART_KINDS)}",
+        )
+    return kind
+
+
+def _chart_categories(
+    mapping: Mapping[str, object],
+    path: str,
+    kind: str,
+) -> tuple[str, ...]:
+    """Baca kategori dan terapkan batas khusus chart donut."""
+    categories_path = _field(path, "categories")
+    categories = _string_list(_require(mapping, "categories", path), categories_path, minimum=2)
+    if kind == "donut" and len(categories) > 4:
+        _fail(DECK_SCHEMA, categories_path, "chart donut wajib memiliki 2 sampai 4 kategori")
+    return categories
+
+
+def _chart_series_for_kind(
+    mapping: Mapping[str, object],
+    path: str,
+    categories: tuple[str, ...],
+    kind: str,
+) -> tuple[SeriesIR, ...]:
+    """Baca seri chart dan terapkan batas jumlah seri per kind."""
+    series_path = _field(path, "series")
+    series = _chart_series(_require(mapping, "series", path), series_path, categories)
+    if kind == "donut":
+        if len(series) != 1:
+            _fail(DECK_SCHEMA, series_path, "chart donut wajib memiliki tepat satu seri")
+    elif not 1 <= len(series) <= 4:
+        _fail(DECK_SCHEMA, series_path, f"chart {kind} wajib memiliki 1 sampai 4 seri")
+    return series
+
+
+def _optional_chart_text(mapping: Mapping[str, object], key: str, path: str) -> str | None:
+    """Baca field teks opsional chart."""
+    if key not in mapping:
+        return None
+    return _text(mapping[key], _field(path, key))
+
+
+def _optional_orientation(mapping: Mapping[str, object], path: str) -> str | None:
+    """Baca dan validasi orientation chart bila ada."""
+    orientation = _optional_chart_text(mapping, "orientation", path)
+    if orientation is None:
+        return None
+    if orientation not in CHART_ORIENTATIONS:
+        _fail(
+            DECK_SCHEMA,
+            _field(path, "orientation"),
+            f"orientation {orientation!r} tidak dikenal; pilihan: {', '.join(CHART_ORIENTATIONS)}",
+        )
+    return orientation
+
+
+def _optional_legend(mapping: Mapping[str, object], path: str) -> tuple[str, ...] | None:
+    """Baca legend chart opsional."""
+    if "legend" not in mapping:
+        return None
+    return _string_list(mapping["legend"], _field(path, "legend"))
+
+
 def _chart_payload(value: object, path: str) -> tuple[dict[str, object], ChartIR]:
     """Validasi chart native beserta batas kind, seri, dan kategori."""
     mapping = _mapping(value, path)
@@ -552,42 +622,14 @@ def _chart_payload(value: object, path: str) -> tuple[dict[str, object], ChartIR
         ),
         path,
     )
-    kind = _text(_require(mapping, "kind", path), _field(path, "kind"))
-    if kind not in CHART_KINDS:
-        _fail(
-            DECK_SCHEMA,
-            _field(path, "kind"),
-            f"kind {kind!r} tidak dikenal; pilihan: {', '.join(CHART_KINDS)}",
-        )
+    kind = _chart_kind(mapping, path)
     title = _text(_require(mapping, "title", path), _field(path, "title"))
     alt = _text(_require(mapping, "alt", path), _field(path, "alt"))
-    categories_path = _field(path, "categories")
-    categories = _string_list(_require(mapping, "categories", path), categories_path, minimum=2)
-    if kind == "donut" and len(categories) > 4:
-        _fail(DECK_SCHEMA, categories_path, "chart donut wajib memiliki 2 sampai 4 kategori")
-    series_path = _field(path, "series")
-    series = _chart_series(_require(mapping, "series", path), series_path, categories)
-    if kind == "donut":
-        if len(series) != 1:
-            _fail(DECK_SCHEMA, series_path, "chart donut wajib memiliki tepat satu seri")
-    elif not 1 <= len(series) <= 4:
-        _fail(DECK_SCHEMA, series_path, f"chart {kind} wajib memiliki 1 sampai 4 seri")
-    unit: str | None = None
-    if "unit" in mapping:
-        unit = _text(mapping["unit"], _field(path, "unit"))
-    orientation: str | None = None
-    if "orientation" in mapping:
-        orientation = _text(mapping["orientation"], _field(path, "orientation"))
-        if orientation not in CHART_ORIENTATIONS:
-            _fail(
-                DECK_SCHEMA,
-                _field(path, "orientation"),
-                f"orientation {orientation!r} tidak dikenal; pilihan: "
-                f"{', '.join(CHART_ORIENTATIONS)}",
-            )
-    legend: tuple[str, ...] | None = None
-    if "legend" in mapping:
-        legend = _string_list(mapping["legend"], _field(path, "legend"))
+    categories = _chart_categories(mapping, path, kind)
+    series = _chart_series_for_kind(mapping, path, categories, kind)
+    unit = _optional_chart_text(mapping, "unit", path)
+    orientation = _optional_orientation(mapping, path)
+    legend = _optional_legend(mapping, path)
     payload: dict[str, object] = {
         "kind": kind,
         "title": title,
@@ -595,12 +637,13 @@ def _chart_payload(value: object, path: str) -> tuple[dict[str, object], ChartIR
         "categories": categories,
         "series": tuple({"name": item.name, "values": item.values} for item in series),
     }
-    if unit is not None:
-        payload["unit"] = unit
-    if orientation is not None:
-        payload["orientation"] = orientation
-    if legend is not None:
-        payload["legend"] = legend
+    for key, optional in (
+        ("unit", unit),
+        ("orientation", orientation),
+        ("legend", legend),
+    ):
+        if optional is not None:
+            payload[key] = optional
     chart = ChartIR(
         kind=kind,
         title=title,

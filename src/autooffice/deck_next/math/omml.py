@@ -9,6 +9,7 @@ import tempfile
 import zipfile
 from collections.abc import Callable, Sequence
 from contextlib import suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Never
 
@@ -191,13 +192,20 @@ def _write_cache(path: Path, data: bytes) -> None:
                 temporary.unlink(missing_ok=True)
 
 
+@dataclass(frozen=True, slots=True)
+class _PandocRuntime:
+    """Runner, timeout, dan executable Pandoc untuk satu konverter."""
+
+    runner: CommandRunner
+    timeout: float
+    executable: str
+
+
 def _run_pandoc(
     latex: str,
     kind: MathKind,
+    runtime: _PandocRuntime,
     *,
-    runner: CommandRunner,
-    timeout: float,
-    pandoc: str,
     path: str,
 ) -> bytes:
     """Jalankan Pandoc dan kembalikan slide XML dari PPTX sementara."""
@@ -205,7 +213,7 @@ def _run_pandoc(
         directory = Path(raw_directory)
         output = directory / "math.pptx"
         command = (
-            pandoc,
+            runtime.executable,
             "--from",
             "markdown+tex_math_dollars",
             "--to",
@@ -214,9 +222,13 @@ def _run_pandoc(
             str(output),
         )
         try:
-            completed = runner(command, _markdown(latex, kind).encode("utf-8"), timeout)
+            completed = runtime.runner(
+                command,
+                _markdown(latex, kind).encode("utf-8"),
+                runtime.timeout,
+            )
         except subprocess.TimeoutExpired:
-            _fail(path, f"Pandoc melewati batas waktu {timeout:g} detik")
+            _fail(path, f"Pandoc melewati batas waktu {runtime.timeout:g} detik")
         except OSError as error:
             _fail(path, f"Pandoc gagal dijalankan: {error}")
         stderr = _decode_stream(completed.stderr).strip()
@@ -244,9 +256,11 @@ class PandocOmml:
         pandoc: str = "pandoc",
     ) -> None:
         self._cache_dir = Path(cache_dir)
-        self._runner = runner if runner is not None else _run_command
-        self._timeout = timeout
-        self._pandoc = pandoc
+        self._runtime = _PandocRuntime(
+            runner=runner if runner is not None else _run_command,
+            timeout=timeout,
+            executable=pandoc,
+        )
         self._memo: dict[str, bytes] = {}
 
     def convert(self, latex: str, kind: MathKind, *, path: str) -> etree._Element:
@@ -260,9 +274,7 @@ class PandocOmml:
                 slide = _run_pandoc(
                     latex,
                     kind,
-                    runner=self._runner,
-                    timeout=self._timeout,
-                    pandoc=self._pandoc,
+                    self._runtime,
                     path=path,
                 )
                 element = _extract_math(slide, kind, path)

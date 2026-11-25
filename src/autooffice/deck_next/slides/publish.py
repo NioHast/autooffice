@@ -46,6 +46,15 @@ class Rect:
 
 
 @dataclass(frozen=True, slots=True)
+class ChartTarget:
+    """Parameter linked chart Sheets yang dipasang pada satu placeholder."""
+
+    spreadsheet_id: str
+    chart_id: int
+    rect: Rect
+
+
+@dataclass(frozen=True, slots=True)
 class Placeholder:
     """Satu placeholder chart yang ditemukan pada snapshot Slides."""
 
@@ -59,9 +68,7 @@ class Placeholder:
         if not self.shape_id.strip():
             raise SlidesError("Placeholder wajib memiliki shape ID.")
         if not self.name.startswith(CHART_PLACEHOLDER_PREFIX):
-            raise SlidesError(
-                f"Placeholder '{self.name}' bukan placeholder chart AutoOffice."
-            )
+            raise SlidesError(f"Placeholder '{self.name}' bukan placeholder chart AutoOffice.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,11 +89,7 @@ class PresentationSnapshot:
 
     def placeholders(self) -> tuple[Placeholder, ...]:
         """Seluruh placeholder chart semua slide."""
-        return tuple(
-            placeholder
-            for slide in self.slides
-            for placeholder in slide.placeholders
-        )
+        return tuple(placeholder for slide in self.slides for placeholder in slide.placeholders)
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,9 +127,7 @@ class SlidesClient(Protocol):
         self,
         presentation_id: str,
         placeholder: Placeholder,
-        spreadsheet_id: str,
-        chart_id: int,
-        rect: Rect,
+        target: ChartTarget,
     ) -> None:
         """Buat linked chart pada rect placeholder."""
 
@@ -183,9 +184,7 @@ def preflight(
 ) -> Mapping[str, Placeholder]:
     """Pastikan setiap chart punya tepat satu placeholder bernama benar."""
     current = (
-        snapshot
-        if isinstance(snapshot, PresentationSnapshot)
-        else snapshot_from_api(snapshot)
+        snapshot if isinstance(snapshot, PresentationSnapshot) else snapshot_from_api(snapshot)
     )
     by_name: dict[str, list[Placeholder]] = {}
     for placeholder in current.placeholders():
@@ -205,10 +204,7 @@ def preflight(
                 path=requirement.chart_key,
             )
         placeholder = matches[0]
-        if (
-            placeholder.page_index is not None
-            and placeholder.page_index != requirement.slide_index
-        ):
+        if placeholder.page_index is not None and placeholder.page_index != requirement.slide_index:
             raise SlidesError(
                 f"Placeholder chart '{requirement.placeholder_name}' berada di slide index "
                 f"{placeholder.page_index}, bukan {requirement.slide_index}.",
@@ -252,6 +248,57 @@ def snapshot_from_api(raw: object) -> PresentationSnapshot:
     return PresentationSnapshot(presentation_id=presentation_id, slides=tuple(slides))
 
 
+@dataclass(frozen=True, slots=True)
+class _PublishContext:
+    """Client dan identitas yang tetap selama satu operasi publish."""
+
+    clients: PublishClients
+    presentation_id: str
+    spreadsheet_id: str
+    existing_charts: Mapping[str, ChartState]
+
+
+def _publish_chart(
+    context: _PublishContext,
+    requirement: ChartRequirement,
+    placeholder: Placeholder,
+) -> ChartState:
+    """Buat linked chart dan hapus placeholder untuk satu requirement."""
+    chart_state = _api_call(
+        f"Siapkan chart '{requirement.chart_key}'",
+        partial(
+            ensure_chart,
+            context.clients.sheets,
+            context.spreadsheet_id,
+            requirement.chart_key,
+            requirement.chart,
+            context.existing_charts,
+        ),
+    )
+    _api_call(
+        f"Buat linked chart '{requirement.chart_key}'",
+        partial(
+            context.clients.slides.replace_chart_placeholder,
+            context.presentation_id,
+            placeholder,
+            ChartTarget(
+                spreadsheet_id=context.spreadsheet_id,
+                chart_id=chart_state.chart_id,
+                rect=placeholder.rect,
+            ),
+        ),
+    )
+    _api_call(
+        f"Hapus placeholder '{requirement.chart_key}'",
+        partial(
+            context.clients.slides.delete_shape,
+            context.presentation_id,
+            placeholder.shape_id,
+        ),
+    )
+    return chart_state
+
+
 def publish(
     pptx_path: str | Path,
     deck: DeckIR | str | Path,
@@ -290,45 +337,21 @@ def publish(
             spreadsheet_title(deck_title),
         ),
     )
-    existing_charts = (
-        state_obj.charts
-        if state_obj.spreadsheet_id == spreadsheet_id
-        else {}
+    existing_charts = state_obj.charts if state_obj.spreadsheet_id == spreadsheet_id else {}
+    context = _PublishContext(
+        clients=resolved,
+        presentation_id=presentation_id,
+        spreadsheet_id=spreadsheet_id,
+        existing_charts=existing_charts,
     )
-    pending: dict[str, ChartState] = {}
-    for requirement in requirements:
-        placeholder = placements[requirement.chart_key]
-        chart_state = _api_call(
-            f"Siapkan chart '{requirement.chart_key}'",
-            partial(
-                ensure_chart,
-                resolved.sheets,
-                spreadsheet_id,
-                requirement.chart_key,
-                requirement.chart,
-                existing_charts,
-            ),
+    pending = {
+        requirement.chart_key: _publish_chart(
+            context,
+            requirement,
+            placements[requirement.chart_key],
         )
-        _api_call(
-            f"Buat linked chart '{requirement.chart_key}'",
-            partial(
-                resolved.slides.replace_chart_placeholder,
-                presentation_id,
-                placeholder,
-                spreadsheet_id,
-                chart_state.chart_id,
-                placeholder.rect,
-            ),
-        )
-        _api_call(
-            f"Hapus placeholder '{requirement.chart_key}'",
-            partial(
-                resolved.slides.delete_shape,
-                presentation_id,
-                placeholder.shape_id,
-            ),
-        )
-        pending[requirement.chart_key] = chart_state
+        for requirement in requirements
+    }
     state_obj.presentation_id = presentation_id
     state_obj.spreadsheet_id = spreadsheet_id
     state_obj.charts = dict(sorted(pending.items()))
@@ -467,9 +490,7 @@ def _placeholders_from_list(
             continue
         mapping = _mapping(raw_placeholder, context="placeholders")
         name = _text_or_none(mapping.get("name"))
-        shape_id = _text_or_none(
-            mapping.get("shape_id", mapping.get("shapeId", mapping.get("id")))
-        )
+        shape_id = _text_or_none(mapping.get("shape_id", mapping.get("shapeId", mapping.get("id"))))
         if name is None or shape_id is None:
             raise SlidesError("Placeholder fake wajib memiliki name dan shape_id.")
         result.append(

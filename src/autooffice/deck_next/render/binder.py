@@ -61,6 +61,33 @@ class TableFit:
         return self.required_height_pt > self.available_height_pt
 
 
+@dataclass(frozen=True, slots=True)
+class _Rect:
+    """Rect shape dalam point."""
+
+    left: float
+    top: float
+    width: float
+    height: float
+
+
+@dataclass(frozen=True, slots=True)
+class _PictureSpec:
+    """Aturan format dan label untuk satu sumber picture."""
+
+    require_png: bool
+    label: str
+
+
+@dataclass(frozen=True, slots=True)
+class _CellRole:
+    """Peran satu sel tabel terhadap style header, emphasis, dan striping."""
+
+    header: bool = False
+    emphasis: bool = False
+    striped: bool = False
+
+
 @runtime_checkable
 class TemplateBinder(Protocol):
     """Antarmuka minimal binder template PPTX."""
@@ -137,69 +164,110 @@ def _color(value: str) -> Color:
     return Color(255, int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16))
 
 
-def _geometry(shape: Any) -> tuple[float, float, float, float]:
+def _geometry(shape: Any) -> _Rect:
     """Baca rect shape dalam point."""
-    return (float(shape.x), float(shape.y), float(shape.width), float(shape.height))
+    return _Rect(
+        left=float(shape.x),
+        top=float(shape.y),
+        width=float(shape.width),
+        height=float(shape.height),
+    )
 
 
-def _picture_bytes(
-    path: Path,
-    *,
-    require_png: bool,
-    label: str,
-) -> tuple[bytes, int, int]:
-    """Baca gambar, validasi format, dan kembalikan byte siap semat."""
+def _read_picture(path: Path, label: str) -> bytes:
+    """Baca byte gambar dengan error domain input."""
     try:
-        data = path.read_bytes()
+        return path.read_bytes()
     except OSError as error:
         raise DeckError(
             DECK_INPUT,
             f"{label} tidak dapat dibaca: {error}",
             path=str(path),
         ) from error
-    if require_png and data[:8] != PNG_SIGNATURE:
-        raise DeckError(DECK_INPUT, f"{label} wajib berformat PNG", path=str(path))
-    try:
-        with Image.open(io.BytesIO(data)) as image:
-            image_format = image.format or ""
-            width, height = image.size
-            if not require_png and image_format == "WEBP":
-                converted = image.convert("RGBA" if "A" in image.getbands() else "RGB")
-                buffer = io.BytesIO()
-                converted.save(buffer, format="PNG")
-                data = buffer.getvalue()
-    except (OSError, ValueError) as error:
+
+
+def _require_picture_format(image_format: str, spec: _PictureSpec, path: Path) -> None:
+    """Tolak format gambar yang tidak diizinkan oleh spesifikasi picture."""
+    if spec.require_png and image_format != "PNG":
+        raise DeckError(DECK_INPUT, f"{spec.label} wajib berformat PNG", path=str(path))
+    if not spec.require_png and image_format not in {"PNG", "JPEG", "WEBP"}:
         raise DeckError(
             DECK_INPUT,
-            f"{label} tidak dapat dibaca: {error}",
-            path=str(path),
-        ) from error
-    if require_png and image_format != "PNG":
-        raise DeckError(DECK_INPUT, f"{label} wajib berformat PNG", path=str(path))
-    if not require_png and image_format not in {"PNG", "JPEG", "WEBP"}:
-        raise DeckError(
-            DECK_INPUT,
-            f"{label} wajib berformat PNG, JPEG, atau WebP",
+            f"{spec.label} wajib berformat PNG, JPEG, atau WebP",
             path=str(path),
         )
+
+
+def _require_picture_size(width: int, height: int, spec: _PictureSpec, path: Path) -> None:
+    """Tolak gambar tanpa dimensi positif."""
     if width <= 0 or height <= 0:
         raise DeckError(
             DECK_INPUT,
-            f"{label} memiliki ukuran tidak valid: {width}x{height}",
+            f"{spec.label} memiliki ukuran tidak valid: {width}x{height}",
             path=str(path),
         )
+
+
+def _webp_as_png(image: Any) -> bytes:
+    """Konversi gambar WebP menjadi byte PNG."""
+    converted = image.convert("RGBA" if "A" in image.getbands() else "RGB")
+    buffer = io.BytesIO()
+    converted.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _normalized_picture(
+    image: Any,
+    data: bytes,
+    path: Path,
+    spec: _PictureSpec,
+) -> tuple[bytes, int, int]:
+    """Validasi satu gambar terbuka dan normalisasi WebP menjadi PNG."""
+    image_format = image.format or ""
+    width, height = image.size
+    _require_picture_format(image_format, spec, path)
+    _require_picture_size(width, height, spec, path)
+    if not spec.require_png and image_format == "WEBP":
+        data = _webp_as_png(image)
     return data, width, height
 
 
+def _decode_picture(
+    data: bytes,
+    path: Path,
+    spec: _PictureSpec,
+) -> tuple[bytes, int, int]:
+    """Validasi format gambar dan konversi WebP bila format lain diizinkan."""
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            return _normalized_picture(image, data, path, spec)
+    except (OSError, ValueError) as error:
+        raise DeckError(
+            DECK_INPUT,
+            f"{spec.label} tidak dapat dibaca: {error}",
+            path=str(path),
+        ) from error
+
+
+def _picture_bytes(
+    path: Path,
+    spec: _PictureSpec,
+) -> tuple[bytes, int, int]:
+    """Baca gambar, validasi format, dan kembalikan byte siap semat."""
+    data = _read_picture(path, spec.label)
+    if spec.require_png and data[:8] != PNG_SIGNATURE:
+        raise DeckError(DECK_INPUT, f"{spec.label} wajib berformat PNG", path=str(path))
+    return _decode_picture(data, path, spec)
+
+
 def _contain_rect(
-    left: float,
-    top: float,
-    width: float,
-    height: float,
+    rect: _Rect,
     image_width: int,
     image_height: int,
 ) -> tuple[float, float, float, float]:
     """Skala gambar agar muat penuh di rect tanpa crop dan tanpa stretch."""
+    width = rect.width
+    height = rect.height
     if image_width / image_height >= width / height:
         picture_width = width
         picture_height = width * image_height / image_width
@@ -207,8 +275,8 @@ def _contain_rect(
         picture_height = height
         picture_width = height * image_width / image_height
     return (
-        left + (width - picture_width) / 2,
-        top + (height - picture_height) / 2,
+        rect.left + (width - picture_width) / 2,
+        rect.top + (height - picture_height) / 2,
         picture_width,
         picture_height,
     )
@@ -506,25 +574,26 @@ def _fill_cell(
     cell: Any,
     text: str,
     style: _TableStyle,
-    *,
-    header: bool,
-    emphasis: bool,
-    striped: bool = False,
+    role: _CellRole,
 ) -> None:
     """Isi satu sel native beserta font, warna, dan align dari token."""
-    if header:
+    if role.header:
         fill = style.header_fill
-    elif emphasis:
+    elif role.emphasis:
         fill = style.emphasis_fill
-    elif striped:
+    elif role.striped:
         fill = style.body_alt_fill
     else:
         fill = style.body_fill
     text_color = (
-        style.header_color if header else style.emphasis_color if emphasis else style.body_color
+        style.header_color
+        if role.header
+        else style.emphasis_color
+        if role.emphasis
+        else style.body_color
     )
-    size_pt = style.header_pt if header else style.body_pt
-    bold = style.header_bold if header else style.body_bold or emphasis
+    size_pt = style.header_pt if role.header else style.body_pt
+    bold = style.header_bold if role.header else style.body_bold or role.emphasis
     border_color = _color(style.border_color)
 
     cell.cell_format.fill_format.fill_type = FillType.SOLID
@@ -641,13 +710,18 @@ class AsposeBinder:
     def replace_table(self, shape_name: str, table: TableIR) -> TableFit:
         """Tambahkan tabel native pada rect placeholder lalu hapus placeholder."""
         placeholder = self._shape(shape_name)
-        left, top, width, height = _geometry(placeholder)
+        rect = _geometry(placeholder)
         style = _table_style(self._theme)
-        column_widths = _column_widths(table, width, style)
+        column_widths = _column_widths(table, rect.width, style)
         required_height = _required_table_height_pt(table, column_widths, style)
-        row_heights = _row_heights(table, height)
+        row_heights = _row_heights(table, rect.height)
         shapes = self._require_current().shapes
-        native = shapes.add_table(left, top, list(column_widths), list(row_heights))
+        native = shapes.add_table(
+            rect.left,
+            rect.top,
+            list(column_widths),
+            list(row_heights),
+        )
         native.name = shape_name.removeprefix("ph_")
         native.style_preset = TableStylePreset.NO_STYLE_NO_GRID
         native.first_row = True
@@ -657,8 +731,7 @@ class AsposeBinder:
                 native.rows[0][column_index],
                 value,
                 style,
-                header=True,
-                emphasis=False,
+                _CellRole(header=True),
             )
         for row_index, row in enumerate(table.rows, start=1):
             for column_index, value in enumerate(row):
@@ -668,12 +741,13 @@ class AsposeBinder:
                     native.rows[row_index][column_index],
                     value,
                     style,
-                    header=False,
-                    emphasis=table.emphasis_column == column_index + 1,
-                    striped=row_index % 2 == 0,
+                    _CellRole(
+                        emphasis=table.emphasis_column == column_index + 1,
+                        striped=row_index % 2 == 0,
+                    ),
                 )
         shapes.remove(placeholder)
-        return TableFit(required_height_pt=required_height, available_height_pt=height)
+        return TableFit(required_height_pt=required_height, available_height_pt=rect.height)
 
     def replace_chart(self, shape_name: str, chart: ChartIR) -> None:
         """Tambahkan chart native pada rect placeholder lalu hapus placeholder.
@@ -682,10 +756,17 @@ class AsposeBinder:
         menyediakan format warna per seri; chart memakai theme bawaan PowerPoint.
         """
         placeholder = self._shape(shape_name)
-        left, top, width, height = _geometry(placeholder)
+        rect = _geometry(placeholder)
         chart_type = _chart_type(chart)
         shapes = self._require_current().shapes
-        native = shapes.add_chart(chart_type, left, top, width, height, False)
+        native = shapes.add_chart(
+            chart_type,
+            rect.left,
+            rect.top,
+            rect.width,
+            rect.height,
+            False,
+        )
         native.name = shape_name.removeprefix("ph_")
         if chart.legend:
             self._hidden_legends.add((self._slide_index, native.name))
@@ -721,8 +802,7 @@ class AsposeBinder:
             shape_name,
             path,
             alt,
-            require_png=True,
-            label="gambar diagram",
+            _PictureSpec(require_png=True, label="gambar diagram"),
         )
 
     def replace_image(self, shape_name: str, path: Path, alt: str) -> None:
@@ -731,8 +811,7 @@ class AsposeBinder:
             shape_name,
             path,
             alt,
-            require_png=False,
-            label="gambar",
+            _PictureSpec(require_png=False, label="gambar"),
         )
 
     def _place_picture(
@@ -740,20 +819,15 @@ class AsposeBinder:
         shape_name: str,
         path: Path,
         alt: str,
-        *,
-        require_png: bool,
-        label: str,
+        spec: _PictureSpec,
     ) -> None:
         """Pasang picture dengan contain, nama slot, dan alt text persis."""
         if not alt.strip():
-            raise DeckError(DECK_INPUT, f"alt {label} wajib non-kosong", path=str(path))
-        data, image_width, image_height = _picture_bytes(
-            path,
-            require_png=require_png,
-            label=label,
-        )
+            raise DeckError(DECK_INPUT, f"alt {spec.label} wajib non-kosong", path=str(path))
+        data, image_width, image_height = _picture_bytes(path, spec)
         placeholder = self._shape(shape_name)
-        left, top, width, height = _contain_rect(*_geometry(placeholder), image_width, image_height)
+        rect = _geometry(placeholder)
+        left, top, width, height = _contain_rect(rect, image_width, image_height)
         presentation = self._require_presentation()
         image = presentation.images.add_image(Images.from_stream(io.BytesIO(data)))
         shapes = self._require_current().shapes

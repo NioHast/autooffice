@@ -19,7 +19,7 @@ from autooffice.google.drive import PPTX_MIME_TYPE, SLIDES_MIME_TYPE
 
 from .charts import CellValue
 from .errors import SlidesError
-from .publish import Placeholder, PublishClients, Rect
+from .publish import ChartTarget, Placeholder, PublishClients
 
 LINKED_MODE = "LINKED"
 EMU_UNIT = "EMU"
@@ -207,11 +207,7 @@ class GoogleSlidesClient:
         operation = f"Pembacaan presentasi '{presentation_id}'"
 
         def get() -> object:
-            payload = (
-                self._service.presentations()
-                .get(presentationId=presentation_id)
-                .execute()
-            )
+            payload = self._service.presentations().get(presentationId=presentation_id).execute()
             if isinstance(payload, Mapping):
                 self._cache_slide_ids(
                     presentation_id,
@@ -225,11 +221,12 @@ class GoogleSlidesClient:
         self,
         presentation_id: str,
         placeholder: Placeholder,
-        spreadsheet_id: str,
-        chart_id: int,
-        rect: Rect,
+        target: ChartTarget,
     ) -> None:
         """Buat linked Sheets chart pada rect placeholder lalu hapus placeholder."""
+        spreadsheet_id = target.spreadsheet_id
+        chart_id = target.chart_id
+        rect = target.rect
         _require_identifier(
             presentation_id,
             field="presentationId",
@@ -247,9 +244,7 @@ class GoogleSlidesClient:
         )
         if isinstance(chart_id, bool) or not isinstance(chart_id, int) or chart_id <= 0:
             raise SlidesError("Replacement chart memerlukan chartId integer positif.")
-        operation = (
-            f"Replacement chart '{placeholder.name}' pada presentasi '{presentation_id}'"
-        )
+        operation = f"Replacement chart '{placeholder.name}' pada presentasi '{presentation_id}'"
         page_object_id = self._page_object_id(presentation_id, placeholder, operation=operation)
         requests = [
             {
@@ -344,61 +339,78 @@ class GoogleSlidesClient:
         *,
         operation: str,
     ) -> str:
-        page_index = placeholder.page_index
-        if page_index is not None and (
-            isinstance(page_index, bool) or not isinstance(page_index, int)
-        ):
-            raise SlidesError(f"{operation} memerlukan page_index integer atau null.")
-        cached = self._slide_ids.get(presentation_id)
-        if (
-            cached is not None
-            and page_index is not None
-            and 0 <= page_index < len(cached)
-        ):
-            return cached[page_index]
+        page_index = _validated_page_index(placeholder.page_index, operation)
+        cached = _cached_slide_id(self._slide_ids.get(presentation_id), page_index)
+        if cached is not None:
+            return cached
         payload = _mapping(self.get_presentation(presentation_id), operation=operation)
         raw_slides = payload.get("slides")
         if not isinstance(raw_slides, list):
             raise SlidesError(f"{operation}: presentasi tidak mengembalikan array slides.")
         if page_index is not None:
-            if page_index < 0 or page_index >= len(raw_slides):
-                raise SlidesError(
-                    f"{operation}: page_index {page_index} di luar rentang "
-                    f"0..{len(raw_slides) - 1}."
-                )
-            raw_slide = raw_slides[page_index]
-            if not isinstance(raw_slide, Mapping):
-                raise SlidesError(f"{operation}: slide index {page_index} bukan objek JSON.")
-            slide = cast("Mapping[str, object]", raw_slide)
+            return _slide_id_at(raw_slides, page_index, operation)
+        return _slide_id_for_shape(raw_slides, placeholder.shape_id, operation)
+
+
+def _validated_page_index(page_index: int | None, operation: str) -> int | None:
+    """Validasi page_index placeholder sebelum dipakai mengindeks slide."""
+    if page_index is None:
+        return None
+    if isinstance(page_index, bool) or not isinstance(page_index, int):
+        raise SlidesError(f"{operation} memerlukan page_index integer atau null.")
+    return page_index
+
+
+def _cached_slide_id(
+    cached: tuple[str, ...] | None,
+    page_index: int | None,
+) -> str | None:
+    """Ambil slide ID dari cache bila page_index valid dan tersedia."""
+    if cached is None or page_index is None:
+        return None
+    if not 0 <= page_index < len(cached):
+        return None
+    return cached[page_index]
+
+
+def _slide_id_at(raw_slides: list[object], page_index: int, operation: str) -> str:
+    """Ambil objectId slide pada page_index yang diminta."""
+    if page_index < 0 or page_index >= len(raw_slides):
+        raise SlidesError(
+            f"{operation}: page_index {page_index} di luar rentang 0..{len(raw_slides) - 1}."
+        )
+    raw_slide = raw_slides[page_index]
+    if not isinstance(raw_slide, Mapping):
+        raise SlidesError(f"{operation}: slide index {page_index} bukan objek JSON.")
+    slide = cast("Mapping[str, object]", raw_slide)
+    object_id = slide.get("objectId")
+    if not isinstance(object_id, str) or not object_id.strip():
+        raise SlidesError(f"{operation}: slide index {page_index} tidak memiliki objectId.")
+    return object_id
+
+
+def _slide_id_for_shape(raw_slides: list[object], shape_id: str, operation: str) -> str:
+    """Cari slide yang memuat shape placeholder lalu kembalikan objectId-nya."""
+    for index, raw_slide in enumerate(raw_slides):
+        if not isinstance(raw_slide, Mapping):
+            continue
+        slide = cast("Mapping[str, object]", raw_slide)
+        raw_elements = slide.get("pageElements")
+        if not isinstance(raw_elements, list):
+            continue
+        for raw_element in raw_elements:
+            if not isinstance(raw_element, Mapping):
+                continue
+            element = cast("Mapping[str, object]", raw_element)
+            if element.get("objectId") != shape_id:
+                continue
             object_id = slide.get("objectId")
             if not isinstance(object_id, str) or not object_id.strip():
-                raise SlidesError(
-                    f"{operation}: slide index {page_index} tidak memiliki objectId."
-                )
+                raise SlidesError(f"{operation}: slide index {index} tidak memiliki objectId.")
             return object_id
-        for index, raw_slide in enumerate(raw_slides):
-            if not isinstance(raw_slide, Mapping):
-                continue
-            slide = cast("Mapping[str, object]", raw_slide)
-            raw_elements = slide.get("pageElements")
-            if not isinstance(raw_elements, list):
-                continue
-            for raw_element in raw_elements:
-                if not isinstance(raw_element, Mapping):
-                    continue
-                element = cast("Mapping[str, object]", raw_element)
-                if element.get("objectId") != placeholder.shape_id:
-                    continue
-                object_id = slide.get("objectId")
-                if not isinstance(object_id, str) or not object_id.strip():
-                    raise SlidesError(
-                        f"{operation}: slide index {index} tidak memiliki objectId."
-                    )
-                return object_id
-        raise SlidesError(
-            f"{operation}: shape placeholder '{placeholder.shape_id}' tidak ditemukan "
-            "pada presentasi."
-        )
+    raise SlidesError(
+        f"{operation}: shape placeholder '{shape_id}' tidak ditemukan pada presentasi."
+    )
 
 
 def build_google_clients(

@@ -168,6 +168,109 @@ def _cell_text(cell: Any) -> str:
     )
 
 
+def _table_structure_violations(
+    table: Any,
+    block: Any,
+    prefix: str,
+) -> list[str]:
+    """Periksa jumlah baris, header firstRow, dan jumlah kolom per baris."""
+    rows_value = block.payload.get("rows")
+    columns_value = block.payload.get("columns")
+    data_rows = len(rows_value) if isinstance(rows_value, (list, tuple)) else 0
+    expected_rows = 1 + data_rows
+    expected_columns = len(columns_value) if isinstance(columns_value, (list, tuple)) else 0
+    rows = table.findall(qn("a:tr"))
+    violations: list[str] = []
+    if len(rows) != expected_rows:
+        violations.append(
+            f"{prefix} tabel {block.slot!r} memuat {len(rows)} baris, wajib {expected_rows}"
+        )
+    table_properties = table.find(qn("a:tblPr"))
+    if table_properties is None or table_properties.get("firstRow") != "1":
+        violations.append(f'{prefix} tabel {block.slot!r} tidak memakai a:tblPr firstRow="1"')
+    for row_index, row in enumerate(rows):
+        cells = row.findall(qn("a:tc"))
+        if len(cells) != expected_columns:
+            violations.append(
+                f"{prefix} tabel {block.slot!r} baris[{row_index}] memuat "
+                f"{len(cells)} kolom, wajib {expected_columns}"
+            )
+    return violations
+
+
+def _table_header_violations(
+    rows: list[Any],
+    columns_value: object,
+    block: Any,
+    prefix: str,
+) -> list[str]:
+    """Bandingkan teks header native dengan kolom IR."""
+    if not rows or not isinstance(columns_value, (list, tuple)):
+        return []
+    violations: list[str] = []
+    header_cells = rows[0].findall(qn("a:tc"))
+    for column_index, expected in enumerate(columns_value):
+        if column_index >= len(header_cells):
+            continue
+        actual = _cell_text(header_cells[column_index])
+        if actual != str(expected):
+            violations.append(
+                f"{prefix} tabel {block.slot!r} header[{column_index}] {actual!r} "
+                f"tidak sama dengan columns {expected!r}"
+            )
+    return violations
+
+
+def _table_data_violations(
+    rows: list[Any],
+    rows_value: object,
+    block: Any,
+    prefix: str,
+) -> list[str]:
+    """Bandingkan teks sel data native dengan baris IR."""
+    if not isinstance(rows_value, (list, tuple)):
+        return []
+    violations: list[str] = []
+    for row_index, expected_row in enumerate(rows_value, start=1):
+        if row_index >= len(rows):
+            continue
+        data_cells = rows[row_index].findall(qn("a:tc"))
+        for column_index, expected in enumerate(expected_row):
+            if column_index >= len(data_cells):
+                continue
+            actual = _cell_text(data_cells[column_index])
+            if actual != str(expected):
+                violations.append(
+                    f"{prefix} tabel {block.slot!r} baris[{row_index}]"
+                    f"[{column_index}] {actual!r} tidak sama dengan IR {expected!r}"
+                )
+    return violations
+
+
+def _table_merge_violations(table: Any, block: Any, prefix: str) -> list[str]:
+    """Laporkan atribut merged cell yang tidak dipakai template."""
+    merged: set[str] = set()
+    for cell in table.iter(qn("a:tc")):
+        for attribute in ("gridSpan", "rowSpan", "hMerge", "vMerge"):
+            if cell.get(attribute) is not None:
+                merged.add(attribute)
+    if not merged:
+        return []
+    return [f"{prefix} tabel {block.slot!r} memuat merged cell {sorted(merged)!r}"]
+
+
+def _table_block_violations(table: Any, block: Any, prefix: str) -> list[str]:
+    """Periksa satu tabel native terhadap blok table IR."""
+    rows = table.findall(qn("a:tr"))
+    rows_value = block.payload.get("rows")
+    columns_value = block.payload.get("columns")
+    violations = _table_structure_violations(table, block, prefix)
+    violations.extend(_table_header_violations(rows, columns_value, block, prefix))
+    violations.extend(_table_data_violations(rows, rows_value, block, prefix))
+    violations.extend(_table_merge_violations(table, block, prefix))
+    return violations
+
+
 def _table_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
     """Periksa header, isi, jumlah baris/kolom, dan larangan merged cell."""
     violations: list[str] = []
@@ -183,61 +286,7 @@ def _table_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
         if frame is None:
             violations.append(f"{prefix} tabel {block.slot!r} tidak ditemukan sebagai a:tbl")
             continue
-        _, table = frame
-        rows_value = block.payload.get("rows")
-        columns_value = block.payload.get("columns")
-        data_rows = len(rows_value) if isinstance(rows_value, (list, tuple)) else 0
-        expected_rows = 1 + data_rows
-        expected_columns = len(columns_value) if isinstance(columns_value, (list, tuple)) else 0
-        rows = table.findall(qn("a:tr"))
-        if len(rows) != expected_rows:
-            violations.append(
-                f"{prefix} tabel {block.slot!r} memuat {len(rows)} baris, wajib {expected_rows}"
-            )
-        table_properties = table.find(qn("a:tblPr"))
-        if table_properties is None or table_properties.get("firstRow") != "1":
-            violations.append(f'{prefix} tabel {block.slot!r} tidak memakai a:tblPr firstRow="1"')
-        for row_index, row in enumerate(rows):
-            cells = row.findall(qn("a:tc"))
-            if len(cells) != expected_columns:
-                violations.append(
-                    f"{prefix} tabel {block.slot!r} baris[{row_index}] memuat "
-                    f"{len(cells)} kolom, wajib {expected_columns}"
-                )
-        if rows and isinstance(columns_value, (list, tuple)):
-            header_cells = rows[0].findall(qn("a:tc"))
-            for column_index, expected in enumerate(columns_value):
-                if column_index >= len(header_cells):
-                    continue
-                actual = _cell_text(header_cells[column_index])
-                if actual != str(expected):
-                    violations.append(
-                        f"{prefix} tabel {block.slot!r} header[{column_index}] {actual!r} "
-                        f"tidak sama dengan columns {expected!r}"
-                    )
-        if isinstance(rows_value, (list, tuple)):
-            for row_index, expected_row in enumerate(rows_value, start=1):
-                if row_index >= len(rows):
-                    continue
-                data_cells = rows[row_index].findall(qn("a:tc"))
-                for column_index, expected in enumerate(expected_row):
-                    if column_index >= len(data_cells):
-                        continue
-                    actual = _cell_text(data_cells[column_index])
-                    if actual != str(expected):
-                        violations.append(
-                            f"{prefix} tabel {block.slot!r} baris[{row_index}]"
-                            f"[{column_index}] {actual!r} tidak sama dengan IR {expected!r}"
-                        )
-        merged: set[str] = set()
-        for cell in table.iter(qn("a:tc")):
-            for attribute in ("gridSpan", "rowSpan", "hMerge", "vMerge"):
-                if cell.get(attribute) is not None:
-                    merged.add(attribute)
-        if merged:
-            violations.append(
-                f"{prefix} tabel {block.slot!r} memuat merged cell {sorted(merged)!r}"
-            )
+        violations.extend(_table_block_violations(frame[1], block, prefix))
     return violations
 
 
@@ -266,6 +315,121 @@ def _picture_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]
     return violations
 
 
+def _chart_plot_violations(
+    plot: Any,
+    block: Any,
+    chart_ir: Any,
+    prefix: str,
+) -> list[str]:
+    """Periksa kategori, jumlah seri, nama, dan nilai native chart."""
+    violations: list[str] = []
+    categories = tuple(str(item) for item in plot.categories)
+    if categories != chart_ir.categories:
+        violations.append(
+            f"{prefix} chart {block.slot!r} memuat {len(categories)} kategori, "
+            f"wajib {len(chart_ir.categories)}"
+        )
+    native_series = tuple(plot.series)
+    if len(native_series) != len(chart_ir.series):
+        violations.append(
+            f"{prefix} chart {block.slot!r} memuat {len(native_series)} seri, "
+            f"wajib {len(chart_ir.series)}"
+        )
+    for index, (actual, expected) in enumerate(zip(native_series, chart_ir.series, strict=False)):
+        if actual.name != expected.name:
+            violations.append(
+                f"{prefix} chart {block.slot!r} seri[{index}] name "
+                f"{actual.name!r} tidak sama dengan IR {expected.name!r}"
+            )
+        values = tuple(float(value) for value in actual.values)
+        if values != expected.values:
+            violations.append(
+                f"{prefix} chart {block.slot!r} seri[{index}] nilai "
+                f"{values!r} tidak sama dengan IR {expected.values!r}"
+            )
+    return violations
+
+
+def _chart_content_violations(
+    chart: Any,
+    block: Any,
+    chart_ir: Any,
+    prefix: str,
+) -> list[str]:
+    """Periksa title, unit, dan isi plot chart native."""
+    violations: list[str] = []
+    title = chart.chart_title.text_frame.text if chart.has_title else ""
+    if title != chart_ir.title:
+        violations.append(
+            f"{prefix} chart {block.slot!r} title {title!r} tidak sama dengan IR {chart_ir.title!r}"
+        )
+    if chart_ir.unit is not None and chart_ir.kind != "donut":
+        value_axis = chart.value_axis
+        unit = value_axis.axis_title.text_frame.text if value_axis.has_title else ""
+        if unit != chart_ir.unit:
+            violations.append(
+                f"{prefix} chart {block.slot!r} unit {unit!r} "
+                f"tidak sama dengan IR {chart_ir.unit!r}"
+            )
+    plots = chart.plots
+    if not plots:
+        violations.append(f"{prefix} chart {block.slot!r} tidak memiliki plot")
+    else:
+        violations.extend(_chart_plot_violations(plots[0], block, chart_ir, prefix))
+    return violations
+
+
+def _chart_legend_violations(
+    slide: Any,
+    block: Any,
+    chart_ir: Any,
+    prefix: str,
+) -> list[str]:
+    """Periksa keberadaan dan teks legend chart."""
+    legend = next(
+        (item for item in slide.shapes if item.name in {"legend", "ph_legend"}),
+        None,
+    )
+    if chart_ir.legend:
+        expected_text = "\n".join(chart_ir.legend)
+        if legend is None:
+            return [f"{prefix} chart {block.slot!r} kehilangan legend"]
+        if not legend.has_text_frame or legend.text_frame.text != expected_text:
+            actual_text = legend.text_frame.text if legend.has_text_frame else ""
+            return [
+                f"{prefix} chart {block.slot!r} legend {actual_text!r} "
+                f"tidak sama dengan IR {expected_text!r}"
+            ]
+        return []
+    if legend is not None:
+        return [f"{prefix} chart {block.slot!r} tidak memakai legend tetapi shape legend ada"]
+    return []
+
+
+def _chart_shape_violations(
+    slide: Any,
+    shape: Any,
+    block: Any,
+    chart_ir: Any,
+    prefix: str,
+) -> list[str]:
+    """Periksa satu chart native beserta legend pada slide."""
+    violations: list[str] = []
+    description = shape._element.nvGraphicFramePr.cNvPr.get("descr", "")
+    if description != chart_ir.alt:
+        violations.append(
+            f"{prefix} chart {block.slot!r} descr {description!r} "
+            f"tidak sama dengan alt {chart_ir.alt!r}"
+        )
+    try:
+        violations.extend(_chart_content_violations(shape.chart, block, chart_ir, prefix))
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
+        violations.append(f"{prefix} chart {block.slot!r} tidak dapat dibaca: {error}")
+        return violations
+    violations.extend(_chart_legend_violations(slide, block, chart_ir, prefix))
+    return violations
+
+
 def _chart_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
     """Periksa chart native, data, alt, dan legend terhadap IR."""
     violations: list[str] = []
@@ -282,80 +446,7 @@ def _chart_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
         if shape is None:
             violations.append(f"{prefix} chart {block.slot!r} tidak ditemukan sebagai chart native")
             continue
-        description = shape._element.nvGraphicFramePr.cNvPr.get("descr", "")
-        if description != chart_ir.alt:
-            violations.append(
-                f"{prefix} chart {block.slot!r} descr {description!r} "
-                f"tidak sama dengan alt {chart_ir.alt!r}"
-            )
-        try:
-            chart = shape.chart
-            title = chart.chart_title.text_frame.text if chart.has_title else ""
-            if title != chart_ir.title:
-                violations.append(
-                    f"{prefix} chart {block.slot!r} title {title!r} "
-                    f"tidak sama dengan IR {chart_ir.title!r}"
-                )
-            if chart_ir.unit is not None and chart_ir.kind != "donut":
-                value_axis = chart.value_axis
-                unit = value_axis.axis_title.text_frame.text if value_axis.has_title else ""
-                if unit != chart_ir.unit:
-                    violations.append(
-                        f"{prefix} chart {block.slot!r} unit {unit!r} "
-                        f"tidak sama dengan IR {chart_ir.unit!r}"
-                    )
-            plots = chart.plots
-            if not plots:
-                violations.append(f"{prefix} chart {block.slot!r} tidak memiliki plot")
-            else:
-                plot = plots[0]
-                categories = tuple(str(item) for item in plot.categories)
-                if categories != chart_ir.categories:
-                    violations.append(
-                        f"{prefix} chart {block.slot!r} memuat {len(categories)} kategori, "
-                        f"wajib {len(chart_ir.categories)}"
-                    )
-                native_series = tuple(plot.series)
-                if len(native_series) != len(chart_ir.series):
-                    violations.append(
-                        f"{prefix} chart {block.slot!r} memuat {len(native_series)} seri, "
-                        f"wajib {len(chart_ir.series)}"
-                    )
-                for index, (actual, expected) in enumerate(
-                    zip(native_series, chart_ir.series, strict=False)
-                ):
-                    if actual.name != expected.name:
-                        violations.append(
-                            f"{prefix} chart {block.slot!r} seri[{index}] name "
-                            f"{actual.name!r} tidak sama dengan IR {expected.name!r}"
-                        )
-                    values = tuple(float(value) for value in actual.values)
-                    if values != expected.values:
-                        violations.append(
-                            f"{prefix} chart {block.slot!r} seri[{index}] nilai "
-                            f"{values!r} tidak sama dengan IR {expected.values!r}"
-                        )
-        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
-            violations.append(f"{prefix} chart {block.slot!r} tidak dapat dibaca: {error}")
-            continue
-        legend = next(
-            (item for item in slide.shapes if item.name in {"legend", "ph_legend"}),
-            None,
-        )
-        if chart_ir.legend:
-            expected_text = "\n".join(chart_ir.legend)
-            if legend is None:
-                violations.append(f"{prefix} chart {block.slot!r} kehilangan legend")
-            elif not legend.has_text_frame or legend.text_frame.text != expected_text:
-                actual_text = legend.text_frame.text if legend.has_text_frame else ""
-                violations.append(
-                    f"{prefix} chart {block.slot!r} legend {actual_text!r} "
-                    f"tidak sama dengan IR {expected_text!r}"
-                )
-        elif legend is not None:
-            violations.append(
-                f"{prefix} chart {block.slot!r} tidak memakai legend tetapi shape legend ada"
-            )
+        violations.extend(_chart_shape_violations(slide, shape, block, chart_ir, prefix))
     return violations
 
 
