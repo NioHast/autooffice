@@ -59,9 +59,7 @@ class Placeholder:
         if not self.shape_id.strip():
             raise SlidesError("Placeholder wajib memiliki shape ID.")
         if not self.name.startswith(CHART_PLACEHOLDER_PREFIX):
-            raise SlidesError(
-                f"Placeholder '{self.name}' bukan placeholder chart AutoOffice."
-            )
+            raise SlidesError(f"Placeholder '{self.name}' bukan placeholder chart AutoOffice.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,11 +80,7 @@ class PresentationSnapshot:
 
     def placeholders(self) -> tuple[Placeholder, ...]:
         """Seluruh placeholder chart semua slide."""
-        return tuple(
-            placeholder
-            for slide in self.slides
-            for placeholder in slide.placeholders
-        )
+        return tuple(placeholder for slide in self.slides for placeholder in slide.placeholders)
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,9 +177,7 @@ def preflight(
 ) -> Mapping[str, Placeholder]:
     """Pastikan setiap chart punya tepat satu placeholder bernama benar."""
     current = (
-        snapshot
-        if isinstance(snapshot, PresentationSnapshot)
-        else snapshot_from_api(snapshot)
+        snapshot if isinstance(snapshot, PresentationSnapshot) else snapshot_from_api(snapshot)
     )
     by_name: dict[str, list[Placeholder]] = {}
     for placeholder in current.placeholders():
@@ -205,10 +197,7 @@ def preflight(
                 path=requirement.chart_key,
             )
         placeholder = matches[0]
-        if (
-            placeholder.page_index is not None
-            and placeholder.page_index != requirement.slide_index
-        ):
+        if placeholder.page_index is not None and placeholder.page_index != requirement.slide_index:
             raise SlidesError(
                 f"Placeholder chart '{requirement.placeholder_name}' berada di slide index "
                 f"{placeholder.page_index}, bukan {requirement.slide_index}.",
@@ -290,11 +279,7 @@ def publish(
             spreadsheet_title(deck_title),
         ),
     )
-    existing_charts = (
-        state_obj.charts
-        if state_obj.spreadsheet_id == spreadsheet_id
-        else {}
-    )
+    existing_charts = state_obj.charts if state_obj.spreadsheet_id == spreadsheet_id else {}
     pending: dict[str, ChartState] = {}
     for requirement in requirements:
         placeholder = placements[requirement.chart_key]
@@ -467,9 +452,7 @@ def _placeholders_from_list(
             continue
         mapping = _mapping(raw_placeholder, context="placeholders")
         name = _text_or_none(mapping.get("name"))
-        shape_id = _text_or_none(
-            mapping.get("shape_id", mapping.get("shapeId", mapping.get("id")))
-        )
+        shape_id = _text_or_none(mapping.get("shape_id", mapping.get("shapeId", mapping.get("id"))))
         if name is None or shape_id is None:
             raise SlidesError("Placeholder fake wajib memiliki name dan shape_id.")
         result.append(

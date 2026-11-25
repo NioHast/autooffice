@@ -75,7 +75,7 @@ def _descr(shape: object) -> str:
         return ""
     try:
         properties = element.xpath(".//p:cNvPr")
-    except (AttributeError, ValueError):
+    except AttributeError, ValueError:
         return ""
     if not properties:
         return ""
@@ -205,9 +205,7 @@ def build_slides_variant(
         ) from error
     ids = _slide_ids(deck, len(presentation.slides))
     for index, slide in enumerate(presentation.slides):
-        chart_shapes = [
-            shape for shape in list(slide.shapes) if getattr(shape, "has_chart", False)
-        ]
+        chart_shapes = [shape for shape in list(slide.shapes) if getattr(shape, "has_chart", False)]
         blocks = _chart_blocks(deck, index)
         for ordinal, shape in enumerate(chart_shapes):
             if not isinstance(shape, GraphicFrame):

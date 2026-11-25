@@ -13,6 +13,7 @@ from typing import Any
 
 import matplotlib
 from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.colors import is_color_like
 from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties, fontManager
 
@@ -64,7 +65,7 @@ def _font_path() -> Path | None:
         resource = resources.files(FONT_PACKAGE).joinpath(FONT_RESOURCE)
         with resources.as_file(resource) as path:
             return Path(path)
-    except (FileNotFoundError, ModuleNotFoundError, OSError):
+    except FileNotFoundError, ModuleNotFoundError, OSError:
         return None
 
 
@@ -110,6 +111,7 @@ def _measure(text: str, properties: FontProperties) -> tuple[float, float]:
 def _render(
     text: str,
     *,
+    color: str,
     font_size: float,
     dpi: int,
 ) -> tuple[bytes, int, int]:
@@ -129,7 +131,7 @@ def _render(
             fontproperties=properties,
             va="bottom",
             ha="left",
-            color="#000000",
+            color=color,
         )
         stream = io.BytesIO()
         try:
@@ -179,12 +181,13 @@ def _mathtext_source(text: str) -> str:
 def _render_plain(
     text: str,
     *,
+    color: str,
     font_size: float,
     dpi: int,
 ) -> tuple[bytes, int, int]:
     plain = _plain_text(text)
     try:
-        return _render(plain, font_size=font_size, dpi=dpi)
+        return _render(plain, color=color, font_size=font_size, dpi=dpi)
     except (ValueError, TypeError, RuntimeError, KeyError, IndexError, OSError) as error:
         raise DeckError(
             DECK_SLIDES,
@@ -196,26 +199,52 @@ def _render_plain(
 def render_math_image(
     text: str,
     *,
+    color: str,
     font_size: float = FONT_SIZE,
     dpi: int = OUTPUT_DPI,
 ) -> MathImageResult:
-    """Render satu paragraf menjadi PNG math; fallback polos bila math gagal."""
+    """Render satu paragraf menjadi PNG math; fallback polos bila math gagal.
+
+    ``color`` wajib berupa warna matplotlib valid dan seharusnya berasal dari
+    ``ThemeColors.ink`` tema deck agar teks math menyatu dengan isi slide.
+    """
     if not isinstance(text, str):
         raise DeckError(DECK_SLIDES, "Teks math wajib berupa string.", path="math.text")
+    if not isinstance(color, str) or not color.strip() or not is_color_like(color):
+        raise DeckError(
+            DECK_SLIDES,
+            "Warna math wajib berupa warna matplotlib yang valid.",
+            path="math.color",
+        )
     if dpi <= 0:
         raise DeckError(DECK_SLIDES, "DPI math wajib positif.", path="math.dpi")
     warning: str | None = None
     rendered_text = text
     try:
         source = _mathtext_source(text)
-        data, width, height = _render(source, font_size=font_size, dpi=dpi)
+        data, width, height = _render(
+            source,
+            color=color,
+            font_size=font_size,
+            dpi=dpi,
+        )
     except DeckError as error:
         warning = f"math tidak dapat diparse; memakai teks polos: {error.message}"
-        data, width, height = _render_plain(text, font_size=font_size, dpi=dpi)
+        data, width, height = _render_plain(
+            text,
+            color=color,
+            font_size=font_size,
+            dpi=dpi,
+        )
         rendered_text = _plain_text(text)
     except (ValueError, TypeError, RuntimeError, KeyError, IndexError, OSError) as error:
         warning = f"mathtext gagal; memakai teks polos: {error}"
-        data, width, height = _render_plain(text, font_size=font_size, dpi=dpi)
+        data, width, height = _render_plain(
+            text,
+            color=color,
+            font_size=font_size,
+            dpi=dpi,
+        )
         rendered_text = _plain_text(text)
     if not data.startswith(PNG_SIGNATURE) or width <= 0 or height <= 0:
         raise DeckError(
