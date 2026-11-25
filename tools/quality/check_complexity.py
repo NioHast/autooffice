@@ -24,11 +24,14 @@ Pemakaian:
     python tools/quality/check_complexity.py
     python tools/quality/check_complexity.py src/autooffice/docx
     python tools/quality/check_complexity.py --json src/autooffice/docx
+    python tools/quality/check_complexity.py src/autooffice/docx src/autooffice/deck_next
 
-Target default adalah ``src/autooffice/docx/**/*.py``. Argumen path boleh
-berupa berkas, direktori, atau pola glob. Kode keluar 0 bila tidak ada
-pelanggaran, 1 bila ada pelanggaran, dan 2 bila path tidak ditemukan atau
-berkas tidak dapat dibaca atau diparse.
+Target default adalah ``src/autooffice/docx/**/*.py`` dan
+``src/autooffice/deck_next/**/*.py``. Argumen path boleh berupa berkas,
+direktori, atau pola glob; beberapa path digabung dan berkas yang sama tidak
+dihitung dua kali. Kode keluar 0 bila tidak ada pelanggaran, 1 bila ada
+pelanggaran, dan 2 bila path eksplisit tidak ditemukan atau berkas tidak dapat
+dibaca atau diparse.
 """
 
 import argparse
@@ -42,7 +45,10 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_PATTERN = "src/autooffice/docx/**/*.py"
+DEFAULT_PATTERNS: tuple[str, ...] = (
+    "src/autooffice/docx/**/*.py",
+    "src/autooffice/deck_next/**/*.py",
+)
 GLOB_CHARACTERS = frozenset("*?[")
 
 
@@ -308,7 +314,12 @@ def _display_name(path: Path, cwd: Path) -> str:
         return path.resolve().as_posix()
 
 
-def _iter_files(patterns: Sequence[str], cwd: Path) -> list[Path]:
+def _iter_files(
+    patterns: Sequence[str],
+    cwd: Path,
+    *,
+    ignore_missing: bool = False,
+) -> list[Path]:
     """Kumpulkan berkas Python dari path, direktori, atau pola glob."""
     selected: dict[Path, None] = {}
     for raw in patterns:
@@ -318,9 +329,13 @@ def _iter_files(patterns: Sequence[str], cwd: Path) -> list[Path]:
         if GLOB_CHARACTERS.intersection(raw):
             matched = [Path(item) for item in glob.glob(str(target), recursive=True)]
             if not matched:
+                if ignore_missing:
+                    continue
                 raise FileNotFoundError(raw)
             candidates = matched
         elif not target.exists():
+            if ignore_missing:
+                continue
             raise FileNotFoundError(raw)
         elif target.is_file():
             candidates = [target]
@@ -342,10 +357,16 @@ def _read_source(path: Path, display: str) -> str:
 
 
 def check(paths: Sequence[str] | None = None, cwd: Path | None = None) -> Result:
-    """Pindai path dan kembalikan fungsi beserta pelanggarannya."""
+    """Pindai path dan kembalikan fungsi beserta pelanggarannya.
+
+    Tanpa ``paths``, semua pola pada :data:`DEFAULT_PATTERNS` dipakai dan pola
+    yang tidak ada dilewati. Path eksplisit yang tidak ditemukan tetap error.
+    """
     root = (cwd or Path.cwd()).resolve()
-    requested = list(paths) if paths else [DEFAULT_PATTERN]
-    files = _iter_files(requested, root)
+    if paths:
+        files = _iter_files(list(paths), root)
+    else:
+        files = _iter_files(DEFAULT_PATTERNS, root, ignore_missing=True)
     functions: list[FunctionComplexity] = []
     violations: list[Violation] = []
     for path in files:
@@ -451,7 +472,10 @@ def build_parser() -> argparse.ArgumentParser:
         "paths",
         nargs="*",
         metavar="PATH",
-        help=(f"berkas, direktori, atau pola glob Python; default {DEFAULT_PATTERN}"),
+        help=(
+            "berkas, direktori, atau pola glob Python; boleh lebih dari satu dan "
+            f"default {' dan '.join(DEFAULT_PATTERNS)}"
+        ),
     )
     parser.add_argument(
         "--json",

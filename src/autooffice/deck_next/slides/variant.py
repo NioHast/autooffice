@@ -187,6 +187,15 @@ def _theme_ink(deck: DeckIR | None) -> str:
     return resolve_theme(theme_name).colors.ink
 
 
+@dataclass(frozen=True, slots=True)
+class _MathContext:
+    """Warna, label slide, dan penampung warning untuk satu slide."""
+
+    color: str
+    slide_id: str
+    warnings: list[str]
+
+
 def _replace_shapes(
     presentation: PresentationType,
     deck: DeckIR | None,
@@ -199,16 +208,10 @@ def _replace_shapes(
     for index, slide in enumerate(presentation.slides):
         slide_id = _slide_label(deck, index, ids)
         _replace_charts(slide, index, deck, slide_id)
+        context = _MathContext(color=ink, slide_id=slide_id, warnings=warnings)
         for plan in math_plan.get(index, ()):
             shape = _find_shape(slide, plan.shape_name, slide_id=slide_id)
-            _replace_math(
-                slide,
-                shape,
-                plan,
-                color=ink,
-                slide_id=slide_id,
-                warnings=warnings,
-            )
+            _replace_math(slide, shape, plan, context)
 
 
 def _math_plan(
@@ -268,15 +271,14 @@ def _replace_math(
     slide: Slide,
     shape: BaseShape,
     plan: MathShape,
-    *,
-    color: str,
-    slide_id: str,
-    warnings: list[str],
+    context: _MathContext,
 ) -> None:
     text = "\n".join(paragraph.text for paragraph in plan.paragraphs)
-    image = render_math_image(text, color=color)
+    image = render_math_image(text, color=context.color)
     if image.warning is not None:
-        warnings.append(f"math slide '{slide_id}' shape '{plan.shape_name}': {image.warning}")
+        context.warnings.append(
+            f"math slide '{context.slide_id}' shape '{plan.shape_name}': {image.warning}"
+        )
     rect = _geometry(shape, name=plan.shape_name)
     picture_left, picture_top, picture_width, picture_height = _contain_rect(
         rect,

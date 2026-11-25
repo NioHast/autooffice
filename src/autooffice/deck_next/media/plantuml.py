@@ -14,6 +14,7 @@ import tempfile
 import zlib
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..errors import DECK_INPUT, DECK_RENDER, DECK_TOOL, DeckError
@@ -99,10 +100,12 @@ class PlantUmlRenderer:
             java, jar = _resolve_tools(environment)
             cached = _render(
                 content,
-                java=java,
-                jar=jar,
-                runner=self._runner,
-                timeout=self._timeout,
+                _RenderRuntime(
+                    java=java,
+                    jar=jar,
+                    runner=self._runner,
+                    timeout=self._timeout,
+                ),
                 source=source_path,
             )
             _write_cache(cache_path, cached)
@@ -199,23 +202,30 @@ def _java_command(java: Path, jar: Path) -> tuple[str, ...]:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _RenderRuntime:
+    """Tool Java, jar, runner, dan timeout untuk satu render PlantUML."""
+
+    java: Path
+    jar: Path
+    runner: CommandRunner
+    timeout: float
+
+
 def _render(
     content: bytes,
+    runtime: _RenderRuntime,
     *,
-    java: Path,
-    jar: Path,
-    runner: CommandRunner,
-    timeout: float,
     source: Path,
 ) -> bytes:
     """Jalankan PlantUML dan validasi PNG dari stdout."""
-    command = _java_command(java, jar)
+    command = _java_command(runtime.java, runtime.jar)
     try:
-        completed = runner(command, content, timeout)
+        completed = runtime.runner(command, content, runtime.timeout)
     except subprocess.TimeoutExpired as error:
         raise DeckError(
             DECK_RENDER,
-            f"PlantUML melewati batas waktu {timeout:g} detik",
+            f"PlantUML melewati batas waktu {runtime.timeout:g} detik",
             path=str(source),
         ) from error
     except OSError as error:
@@ -319,8 +329,25 @@ def _write_cache(path: Path, data: bytes) -> None:
                 temporary.unlink(missing_ok=True)
 
 
+@dataclass(frozen=True, slots=True)
+class _PngChunk:
+    """Satu chunk PNG yang sudah lolos validasi panjang dan CRC."""
+
+    kind: bytes
+    payload: bytes
+    end: int
+
+
 def _png_problem(data: bytes) -> str | None:
     """Periksa signature, IHDR, chunk, dan ukuran PNG."""
+    header = _png_header_problem(data)
+    if header is not None:
+        return header
+    return _png_chunks_problem(data)
+
+
+def _png_header_problem(data: bytes) -> str | None:
+    """Validasi signature, batas ukuran, dan panjang minimum PNG."""
     if not data:
         return "output kosong"
     if len(data) > MAX_PNG_BYTES:
@@ -330,46 +357,70 @@ def _png_problem(data: bytes) -> str | None:
     minimum = len(PNG_SIGNATURE) + 8 + _PNG_IHDR_LENGTH + 4
     if len(data) < minimum:
         return "PNG terlalu pendek"
+    return None
+
+
+def _read_png_chunk(data: bytes, offset: int) -> _PngChunk | str:
+    """Baca satu chunk; kembalikan pesan masalah atau chunk tervalidasi."""
+    if len(data) - offset < 8:
+        return "chunk terpotong"
+    length = int.from_bytes(data[offset : offset + 4], "big")
+    kind = data[offset + 4 : offset + 8]
+    if length > _PNG_MAX_CHUNK_LENGTH:
+        return "panjang chunk tidak valid"
+    if not kind.isalpha():
+        return "tipe chunk tidak valid"
+    end = offset + 8 + length
+    if end + 4 > len(data):
+        return "chunk terpotong"
+    payload = data[offset + 8 : end]
+    stored_crc = int.from_bytes(data[end : end + 4], "big")
+    crc = zlib.crc32(payload, zlib.crc32(kind)) & 0xFFFFFFFF
+    if stored_crc != crc:
+        return f"CRC chunk {kind.decode('ascii', 'replace')} rusak"
+    return _PngChunk(kind=kind, payload=payload, end=end + 4)
+
+
+def _png_ihdr_problem(chunk: _PngChunk, first: bool) -> str | None:
+    """Validasi posisi dan isi chunk IHDR."""
+    if first:
+        if chunk.kind != b"IHDR" or len(chunk.payload) != _PNG_IHDR_LENGTH:
+            return "IHDR tidak valid"
+        return _ihdr_problem(chunk.payload)
+    if chunk.kind == b"IHDR":
+        return "IHDR ganda"
+    return None
+
+
+def _png_iend_problem(chunk: _PngChunk, seen_data: bool, total: int) -> str | None:
+    """Validasi chunk IEND dan pastikan tidak ada data setelahnya."""
+    if chunk.payload:
+        return "IEND tidak valid"
+    if not seen_data:
+        return "IDAT tidak ditemukan"
+    if chunk.end != total:
+        return "data setelah IEND"
+    return None
+
+
+def _png_chunks_problem(data: bytes) -> str | None:
+    """Telusuri chunk PNG dan kembalikan masalah pertama yang ditemukan."""
     offset = len(PNG_SIGNATURE)
     first = True
     seen_data = False
     while offset < len(data):
-        if len(data) - offset < 8:
-            return "chunk terpotong"
-        length = int.from_bytes(data[offset : offset + 4], "big")
-        chunk_type = data[offset + 4 : offset + 8]
-        if length > _PNG_MAX_CHUNK_LENGTH:
-            return "panjang chunk tidak valid"
-        if not chunk_type.isalpha():
-            return "tipe chunk tidak valid"
-        end = offset + 8 + length
-        if end + 4 > len(data):
-            return "chunk terpotong"
-        payload = data[offset + 8 : end]
-        stored_crc = int.from_bytes(data[end : end + 4], "big")
-        crc = zlib.crc32(payload, zlib.crc32(chunk_type)) & 0xFFFFFFFF
-        if stored_crc != crc:
-            return f"CRC chunk {chunk_type.decode('ascii', 'replace')} rusak"
-        if first:
-            if chunk_type != b"IHDR" or length != _PNG_IHDR_LENGTH:
-                return "IHDR tidak valid"
-            ihdr = _ihdr_problem(payload)
-            if ihdr is not None:
-                return ihdr
-            first = False
-        elif chunk_type == b"IHDR":
-            return "IHDR ganda"
-        if chunk_type == b"IDAT":
+        chunk = _read_png_chunk(data, offset)
+        if isinstance(chunk, str):
+            return chunk
+        ihdr = _png_ihdr_problem(chunk, first)
+        if ihdr is not None:
+            return ihdr
+        first = False
+        if chunk.kind == b"IDAT":
             seen_data = True
-        if chunk_type == b"IEND":
-            if length != 0:
-                return "IEND tidak valid"
-            if not seen_data:
-                return "IDAT tidak ditemukan"
-            if end + 4 != len(data):
-                return "data setelah IEND"
-            return None
-        offset = end + 4
+        if chunk.kind == b"IEND":
+            return _png_iend_problem(chunk, seen_data, len(data))
+        offset = chunk.end
     return "IEND tidak ditemukan"
 
 

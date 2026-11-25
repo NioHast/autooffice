@@ -66,59 +66,93 @@ def _number(value: object, *, path: str) -> float:
     return float(value)
 
 
-def chart_data(chart: ChartIR | Mapping[str, object]) -> ChartData:
-    """Normalisasi chart IR atau mapping menjadi data bertipe."""
-    raw: Mapping[str, object] | None = None
+def _chart_fields(
+    chart: ChartIR | Mapping[str, object],
+) -> tuple[Mapping[str, object] | None, object, object, object, object]:
+    """Ambil field chart dari mapping atau objek IR tanpa normalisasi."""
     if isinstance(chart, Mapping):
-        raw = chart
-        kind_value = chart.get("kind")
-        title_value = chart.get("title")
-        categories_value = chart.get("categories")
-        series_value = chart.get("series")
-    else:
-        kind_value = getattr(chart, "kind", None)
-        title_value = getattr(chart, "title", None)
-        categories_value = getattr(chart, "categories", None)
-        series_value = getattr(chart, "series", None)
-    if not isinstance(kind_value, str) or kind_value not in {"bar", "line", "donut"}:
+        return (
+            chart,
+            chart.get("kind"),
+            chart.get("title"),
+            chart.get("categories"),
+            chart.get("series"),
+        )
+    return (
+        None,
+        getattr(chart, "kind", None),
+        getattr(chart, "title", None),
+        getattr(chart, "categories", None),
+        getattr(chart, "series", None),
+    )
+
+
+def _chart_kind(value: object) -> str:
+    """Validasi kind chart yang didukung."""
+    if not isinstance(value, str) or value not in {"bar", "line", "donut"}:
         raise SlidesError("Chart kind wajib salah satu dari bar, line, atau donut.")
-    kind = kind_value
-    title = _text(title_value, path="chart.title")
-    if not isinstance(categories_value, Sequence) or isinstance(categories_value, bytes | str):
+    return value
+
+
+def _chart_categories(value: object) -> tuple[str, ...]:
+    """Validasi categories chart menjadi tuple teks tidak kosong."""
+    if not isinstance(value, Sequence) or isinstance(value, bytes | str):
         raise SlidesError("Chart categories wajib berupa array.", path="chart.categories")
-    categories = tuple(str(item) for item in categories_value)
+    categories = tuple(str(item) for item in value)
     if not categories:
         raise SlidesError("Chart categories tidak boleh kosong.", path="chart.categories")
-    if not isinstance(series_value, Sequence) or isinstance(series_value, bytes | str):
-        raise SlidesError("Chart series wajib berupa array.", path="chart.series")
-    series: list[tuple[str, tuple[float, ...]]] = []
-    for index, raw_series in enumerate(series_value):
-        values_raw: object
-        if isinstance(raw_series, SeriesIR):
-            name = _text(raw_series.name, path=f"chart.series[{index}].name")
-            values_raw = raw_series.values
-        elif isinstance(raw_series, Mapping):
-            series_mapping = cast("Mapping[str, object]", raw_series)
-            name = _text(
+    return categories
+
+
+def _series_fields(raw_series: object, index: int) -> tuple[str, object]:
+    """Ambil nama dan nilai mentah satu seri dari IR, mapping, atau objek lain."""
+    if isinstance(raw_series, SeriesIR):
+        return (
+            _text(raw_series.name, path=f"chart.series[{index}].name"),
+            raw_series.values,
+        )
+    if isinstance(raw_series, Mapping):
+        series_mapping = cast("Mapping[str, object]", raw_series)
+        return (
+            _text(
                 series_mapping.get("name"),
                 path=f"chart.series[{index}].name",
-            )
-            values_raw = series_mapping.get("values")
-        else:
-            name = _text(
-                getattr(raw_series, "name", None),
-                path=f"chart.series[{index}].name",
-            )
-            values_raw = getattr(raw_series, "values", None)
-        if not isinstance(values_raw, Sequence) or isinstance(values_raw, bytes | str):
-            raise SlidesError(
-                f"Chart series[{index}].values wajib berupa array.",
-                path=f"chart.series[{index}].values",
-            )
-        values = tuple(
-            _number(value, path=f"chart.series[{index}].values[{value_index}]")
-            for value_index, value in enumerate(values_raw)
+            ),
+            series_mapping.get("values"),
         )
+    return (
+        _text(
+            getattr(raw_series, "name", None),
+            path=f"chart.series[{index}].name",
+        ),
+        getattr(raw_series, "values", None),
+    )
+
+
+def _series_values(value: object, index: int) -> tuple[float, ...]:
+    """Validasi nilai seri menjadi tuple angka."""
+    if not isinstance(value, Sequence) or isinstance(value, bytes | str):
+        raise SlidesError(
+            f"Chart series[{index}].values wajib berupa array.",
+            path=f"chart.series[{index}].values",
+        )
+    return tuple(
+        _number(item, path=f"chart.series[{index}].values[{value_index}]")
+        for value_index, item in enumerate(value)
+    )
+
+
+def _chart_series(
+    value: object,
+    categories: tuple[str, ...],
+) -> list[tuple[str, tuple[float, ...]]]:
+    """Normalisasi seluruh seri dan samakan panjang nilai dengan kategori."""
+    if not isinstance(value, Sequence) or isinstance(value, bytes | str):
+        raise SlidesError("Chart series wajib berupa array.", path="chart.series")
+    series: list[tuple[str, tuple[float, ...]]] = []
+    for index, raw_series in enumerate(value):
+        name, values_raw = _series_fields(raw_series, index)
+        values = _series_values(values_raw, index)
         if len(values) != len(categories):
             raise SlidesError(
                 f"Chart series '{name}' memiliki {len(values)} nilai untuk "
@@ -128,30 +162,60 @@ def chart_data(chart: ChartIR | Mapping[str, object]) -> ChartData:
         series.append((name, values))
     if not series:
         raise SlidesError("Chart wajib memiliki minimal satu series.", path="chart.series")
+    return series
+
+
+def _optional_chart_value(
+    chart: ChartIR | Mapping[str, object],
+    raw: Mapping[str, object] | None,
+    key: str,
+) -> object:
+    """Ambil field opsional chart dari mapping atau objek IR."""
+    if raw is not None:
+        return raw.get(key)
+    return getattr(chart, key, None)
+
+
+def _optional_chart_text(
+    chart: ChartIR | Mapping[str, object],
+    raw: Mapping[str, object] | None,
+    key: str,
+) -> str | None:
+    """Normalisasi field teks opsional chart."""
+    value = _optional_chart_value(chart, raw, key)
+    return None if value is None else _text(value, path=f"chart.{key}")
+
+
+def _optional_legend(
+    chart: ChartIR | Mapping[str, object],
+    raw: Mapping[str, object] | None,
+) -> tuple[str, ...] | None:
+    """Normalisasi legend chart opsional."""
+    value = _optional_chart_value(chart, raw, "legend")
+    if value is None:
+        return None
+    if not isinstance(value, Sequence) or isinstance(value, bytes | str):
+        raise SlidesError("Chart legend wajib berupa array teks.", path="chart.legend")
+    return tuple(str(item) for item in value)
+
+
+def chart_data(chart: ChartIR | Mapping[str, object]) -> ChartData:
+    """Normalisasi chart IR atau mapping menjadi data bertipe."""
+    raw, kind_value, title_value, categories_value, series_value = _chart_fields(chart)
+    kind = _chart_kind(kind_value)
+    title = _text(title_value, path="chart.title")
+    categories = _chart_categories(categories_value)
+    series = _chart_series(series_value, categories)
     if kind == "donut":
         series = series[:1]
-    unit_value = raw.get("unit") if raw is not None else getattr(chart, "unit", None)
-    orientation_value = (
-        raw.get("orientation") if raw is not None else getattr(chart, "orientation", None)
-    )
-    legend_value = raw.get("legend") if raw is not None else getattr(chart, "legend", None)
-    unit = None if unit_value is None else _text(unit_value, path="chart.unit")
-    orientation = (
-        None if orientation_value is None else _text(orientation_value, path="chart.orientation")
-    )
-    legend = None
-    if legend_value is not None:
-        if not isinstance(legend_value, Sequence) or isinstance(legend_value, bytes | str):
-            raise SlidesError("Chart legend wajib berupa array teks.", path="chart.legend")
-        legend = tuple(str(item) for item in legend_value)
     return ChartData(
         kind=kind,
         title=title,
         categories=categories,
         series=tuple(series),
-        unit=unit,
-        orientation=orientation,
-        legend=legend,
+        unit=_optional_chart_text(chart, raw, "unit"),
+        orientation=_optional_chart_text(chart, raw, "orientation"),
+        legend=_optional_legend(chart, raw),
     )
 
 

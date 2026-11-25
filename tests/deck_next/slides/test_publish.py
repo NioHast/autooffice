@@ -8,6 +8,7 @@ import pytest
 from autooffice.deck_next.errors import DECK_SLIDES, DeckError
 from autooffice.deck_next.model.ir import DeckIR
 from autooffice.deck_next.slides.publish import (
+    ChartTarget,
     PublishClients,
     Rect,
     publish,
@@ -73,11 +74,17 @@ class FakeSlides:
         self,
         presentation_id: str,
         placeholder: object,
-        spreadsheet_id: str,
-        chart_id: int,
-        rect: Rect,
+        target: ChartTarget,
     ) -> None:
-        self.replaced.append((presentation_id, placeholder, spreadsheet_id, chart_id, rect))
+        self.replaced.append(
+            (
+                presentation_id,
+                placeholder,
+                target.spreadsheet_id,
+                target.chart_id,
+                target.rect,
+            )
+        )
         slides = self.snapshot["slides"]
         assert isinstance(slides, list)
         elements = slides[0]["pageElements"]
@@ -86,8 +93,8 @@ class FakeSlides:
             {
                 "objectId": "linked-chart-1",
                 "sheetsChart": {
-                    "spreadsheetId": spreadsheet_id,
-                    "chartId": chart_id,
+                    "spreadsheetId": target.spreadsheet_id,
+                    "chartId": target.chart_id,
                 },
             }
         )

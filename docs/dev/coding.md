@@ -244,7 +244,8 @@ adalah adapter non-Mapping, tulis `# noqa: SIM118` dengan alasan.
 ## Kompleksitas
 
 `tools/quality/check_complexity.py` secara default mengukur
-`src/autooffice/docx/**/*.py`. Path lain harus diberikan eksplisit, misalnya
+`src/autooffice/docx/**/*.py` dan `src/autooffice/deck_next/**/*.py`. Path lain
+dapat ditambahkan eksplisit, misalnya
 `uv run python tools/quality/check_complexity.py src/autooffice/deck`.
 Ambangnya dipilih agar fungsi tetap dapat ditinjau, diuji per perilaku, dan
 tidak menumpuk jalur error.

@@ -1,5 +1,6 @@
 """Verifikasi OMML pada paket PPTX berdasarkan rencana math IR."""
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from lxml import etree
@@ -69,14 +70,11 @@ def _shape_violations(root: etree._Element, shape: MathShape) -> list[str]:
     return violations
 
 
-def verify_math(path: Path, deck: DeckIR) -> list[str]:
-    """Kembalikan pelanggaran OMML pada paket PPTX final."""
-    shapes = math_shapes(deck)
-    try:
-        parts = _read_package(path)
-        slide_parts = _slide_part_names(parts)
-    except DeckError as error:
-        return [error.message]
+def _math_element_violations(
+    parts: dict[str, bytes],
+    slide_parts: Sequence[str],
+) -> tuple[list[str], int]:
+    """Periksa setiap a14:m memuat m:oMath dan hitung total elemen."""
     violations: list[str] = []
     actual_total = 0
     for part_name in slide_parts:
@@ -89,11 +87,16 @@ def verify_math(path: Path, deck: DeckIR) -> list[str]:
         for element in elements:
             if element.find(f".//{M_OMATH}") is None:
                 violations.append(f"{part_name} memuat a14:m tanpa m:oMath")
-    expected_total = count_math_segments(shapes)
-    if actual_total != expected_total:
-        violations.append(
-            f"paket memuat {actual_total} a14:m, wajib {expected_total} segmen math IR"
-        )
+    return violations, actual_total
+
+
+def _math_shape_violations(
+    parts: dict[str, bytes],
+    slide_parts: Sequence[str],
+    shapes: Sequence[MathShape],
+) -> list[str]:
+    """Periksa shape math per slide terhadap paket dan IR."""
+    violations: list[str] = []
     grouped: dict[int, list[MathShape]] = {}
     for shape in shapes:
         grouped.setdefault(shape.slide_index, []).append(shape)
@@ -107,6 +110,24 @@ def verify_math(path: Path, deck: DeckIR) -> list[str]:
         root = _parse_xml(parts[part_name], part_name)
         for shape in grouped[slide_index]:
             violations.extend(_shape_violations(root, shape))
+    return violations
+
+
+def verify_math(path: Path, deck: DeckIR) -> list[str]:
+    """Kembalikan pelanggaran OMML pada paket PPTX final."""
+    shapes = math_shapes(deck)
+    try:
+        parts = _read_package(path)
+        slide_parts = _slide_part_names(parts)
+    except DeckError as error:
+        return [error.message]
+    violations, actual_total = _math_element_violations(parts, slide_parts)
+    expected_total = count_math_segments(shapes)
+    if actual_total != expected_total:
+        violations.append(
+            f"paket memuat {actual_total} a14:m, wajib {expected_total} segmen math IR"
+        )
+    violations.extend(_math_shape_violations(parts, slide_parts, shapes))
     return violations
 
 

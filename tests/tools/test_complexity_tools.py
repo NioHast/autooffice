@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.quality import check_complexity
+from tools.quality import check_complexity, gate
 
 
 def _write(root: Path, relative: str, text: str) -> Path:
@@ -158,7 +158,50 @@ def test_text_output_prints_violation_table(
     assert "params" in output
 
 
-def test_default_target_scans_docx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_default_patterns_cover_docx_and_deck_next() -> None:
+    assert check_complexity.DEFAULT_PATTERNS == (
+        "src/autooffice/docx/**/*.py",
+        "src/autooffice/deck_next/**/*.py",
+    )
+
+
+def test_gate_complexity_is_one_blocking_step() -> None:
+    steps = {step.name: step for step in gate.build_steps()}
+
+    assert steps["complexity"].command == (
+        "uv",
+        "run",
+        "python",
+        "tools/quality/check_complexity.py",
+    )
+    assert steps["complexity"].blocking is True
+
+
+def test_default_targets_scan_docx_and_deck_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write(
+        tmp_path,
+        "src/autooffice/docx/module.py",
+        "def add(left: int, right: int) -> int:\n    return left + right\n",
+    )
+    _write(
+        tmp_path,
+        "src/autooffice/deck_next/render/module.py",
+        "def multiply(left: int, right: int) -> int:\n    return left * right\n",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    result = check_complexity.check()
+
+    assert result.file_count == 2
+    assert result.function_count == 2
+    assert result.violations == ()
+
+
+def test_default_target_skips_absent_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _write(
         tmp_path,
         "src/autooffice/docx/module.py",
@@ -171,6 +214,41 @@ def test_default_target_scans_docx(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert result.file_count == 1
     assert result.function_count == 1
     assert result.violations == ()
+
+
+def test_multiple_patterns_are_combined(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "src/autooffice/docx/module.py",
+        "def add(left: int, right: int) -> int:\n    return left + right\n",
+    )
+    _write(
+        tmp_path,
+        "src/autooffice/deck_next/render/module.py",
+        "def multiply(left: int, right: int) -> int:\n    return left * right\n",
+    )
+    patterns = [
+        str(tmp_path / "src" / "autooffice" / "docx" / "**" / "*.py"),
+        str(tmp_path / "src" / "autooffice" / "deck_next"),
+    ]
+
+    result = check_complexity.check(patterns)
+
+    assert result.file_count == 2
+    assert result.function_count == 2
+
+
+def test_duplicate_patterns_count_files_once(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "src/autooffice/docx/module.py",
+        "def add(left: int, right: int) -> int:\n    return left + right\n",
+    )
+
+    result = check_complexity.check([str(path), str(path.parent)])
+
+    assert result.file_count == 1
+    assert result.function_count == 1
 
 
 def test_glob_pattern_selects_nested_files(tmp_path: Path) -> None:

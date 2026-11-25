@@ -40,6 +40,15 @@ DCTERMS_NS = "http://purl.org/dc/terms/"
 
 
 @dataclass(frozen=True, slots=True)
+class _RenderContext:
+    """Sumber deck dan resource render yang dipakai satu build."""
+
+    source_dir: Path
+    renderer: PlantUmlRenderer
+    workspace: Path
+
+
+@dataclass(frozen=True, slots=True)
 class BuildResult:
     """Hasil satu build deck beserta hash dan manifest."""
 
@@ -162,16 +171,13 @@ def _image_source(source_dir: Path, relative: str) -> Path:
 
 
 def _diagram_png(
-    source_dir: Path,
     relative: str,
-    *,
-    renderer: PlantUmlRenderer,
-    workspace: Path,
+    context: _RenderContext,
 ) -> Path:
     """Render diagram ke workspace build dan kembalikan path PNG."""
-    source = _diagram_source(source_dir, relative)
-    data = renderer.render(source)
-    image = workspace / "diagrams" / f"{hashlib.sha256(data).hexdigest()}.png"
+    source = _diagram_source(context.source_dir, relative)
+    data = context.renderer.render(source)
+    image = context.workspace / "diagrams" / f"{hashlib.sha256(data).hexdigest()}.png"
     try:
         image.parent.mkdir(parents=True, exist_ok=True)
         image.write_bytes(data)
@@ -196,10 +202,7 @@ def _block_text(block: BlockIR) -> str:
 def _fill_block(
     binder: AsposeBinder,
     block: BlockIR,
-    source_dir: Path,
-    *,
-    renderer: PlantUmlRenderer,
-    workspace: Path,
+    context: _RenderContext,
 ) -> TableFit | None:
     """Isi satu blok IR ke slide aktif dan kembalikan ukuran tabel bila ada."""
     shape_name = f"ph_{block.slot}"
@@ -230,7 +233,7 @@ def _fill_block(
         binder.replace_image(
             shape_name,
             _image_source(
-                source_dir,
+                context.source_dir,
                 _as_text(block.payload.get("source"), block.slot),
             ),
             _as_text(block.payload.get("alt"), f"{block.slot}.alt"),
@@ -239,10 +242,8 @@ def _fill_block(
         binder.replace_picture(
             shape_name,
             _diagram_png(
-                source_dir,
                 _as_text(block.payload.get("source"), block.slot),
-                renderer=renderer,
-                workspace=workspace,
+                context,
             ),
             _as_text(block.payload.get("alt"), f"{block.slot}.alt"),
         )
@@ -283,11 +284,8 @@ def _rename_filled(binder: AsposeBinder, used: set[str]) -> None:
 def _fill_deck(
     binder: AsposeBinder,
     deck: DeckIR,
-    source_dir: Path,
     warnings: list[str],
-    *,
-    renderer: PlantUmlRenderer,
-    workspace: Path,
+    context: _RenderContext,
 ) -> None:
     """Clone layout dan isi seluruh slot untuk setiap slide IR."""
     for slide in deck.slides:
@@ -303,9 +301,7 @@ def _fill_deck(
             fit = _fill_block(
                 binder,
                 block,
-                source_dir,
-                renderer=renderer,
-                workspace=workspace,
+                context,
             )
             if fit is not None and fit.overflows:
                 warnings.append(
@@ -459,6 +455,30 @@ def _write_manifest(path: Path, manifest: Mapping[str, object]) -> None:
         ) from error
 
 
+def _render_draft(
+    deck: DeckIR,
+    source_path: Path,
+    draft: Path,
+    warnings: list[str],
+    *,
+    theme: str,
+) -> str:
+    """Render deck ke draft dan kembalikan SHA-256 template yang dipakai."""
+    with _template_resource(theme) as template_path:
+        template = Path(template_path)
+        template_sha256 = _sha256(template)
+        binder = AsposeBinder(theme=theme)
+        renderer = _create_renderer(source_path.parent / ".autooffice" / "cache" / "plantuml")
+        context = _RenderContext(source_path.parent, renderer, draft.parent)
+        try:
+            binder.open(template)
+            _fill_deck(binder, deck, warnings, context)
+            binder.save(draft)
+        finally:
+            binder.close()
+    return template_sha256
+
+
 def build_deck(
     source: Path,
     output: Path,
@@ -476,7 +496,6 @@ def build_deck(
 
     input_sha256 = _sha256(source_path)
     template_sha256 = ""
-    template_source = Path()
     output_sha256 = ""
     duration_ms = 0
     warnings: list[str] = []
@@ -487,24 +506,13 @@ def build_deck(
     manifest_path = output_path.parent / MANIFEST_NAME
 
     try:
-        with _template_resource(selected_theme) as template_path:
-            template_source = Path(template_path)
-            template_sha256 = _sha256(template_source)
-            binder = AsposeBinder(theme=selected_theme)
-            renderer = _create_renderer(source_path.parent / ".autooffice" / "cache" / "plantuml")
-            try:
-                binder.open(template_source)
-                _fill_deck(
-                    binder,
-                    deck,
-                    source_path.parent,
-                    warnings,
-                    renderer=renderer,
-                    workspace=work_dir,
-                )
-                binder.save(draft)
-            finally:
-                binder.close()
+        template_sha256 = _render_draft(
+            deck,
+            source_path,
+            draft,
+            warnings,
+            theme=selected_theme,
+        )
 
         if math_shapes(deck):
             converter = _create_math_converter(
