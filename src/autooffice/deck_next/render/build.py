@@ -18,6 +18,9 @@ from lxml import etree
 
 from ..config.loader import load_deck
 from ..errors import DECK_INPUT, DECK_OUTPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
+from ..math.omml import PandocOmml
+from ..math.package import inject_math
+from ..math.plan import math_shapes
 from ..media.plantuml import PlantUmlRenderer
 from ..model.ir import BlockIR, DeckIR
 from ..template.contract import DATA_PACKAGE, TEMPLATE_RESOURCE_DIR, assert_template
@@ -121,6 +124,11 @@ def _table_ir(block: BlockIR) -> TableIR:
 def _create_renderer(cache_dir: Path) -> PlantUmlRenderer:
     """Buat renderer PlantUML untuk satu build."""
     return PlantUmlRenderer(cache_dir)
+
+
+def _create_math_converter(cache_dir: Path) -> PandocOmml:
+    """Buat konverter OMML untuk satu build."""
+    return PandocOmml(cache_dir)
 
 
 def _diagram_source(source_dir: Path, relative: str) -> Path:
@@ -410,6 +418,12 @@ def build_deck(
                 binder.save(draft)
             finally:
                 binder.close()
+
+        if math_shapes(deck):
+            converter = _create_math_converter(
+                source_path.parent / ".autooffice" / "cache" / "omml"
+            )
+            inject_math(draft, deck, converter)
 
         data = _normalize_package(
             draft.read_bytes(),

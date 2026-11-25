@@ -9,6 +9,7 @@ from typing import Never
 from urllib.parse import urlsplit
 
 from ..errors import DECK_SCHEMA, DECK_UNKNOWN_KEY, DeckError
+from ..math.text import split_math
 from ..model.ir import BlockIR, ChartIR, DeckIR, SeriesIR, SlideIR
 
 SCHEMA_ID = "autooffice.deck/v2"
@@ -214,6 +215,13 @@ def _text(value: object, path: str) -> str:
     return text
 
 
+def _math_text(value: object, path: str) -> str:
+    """Validasi teks tampil sekaligus pasangan dolar math."""
+    text = _text(value, path)
+    split_math(text, path=path)
+    return text
+
+
 def _integer(value: object, path: str) -> int:
     """Validasi bilangan bulat murni."""
     if isinstance(value, bool) or not isinstance(value, int):
@@ -256,6 +264,14 @@ def _string_list(
     return tuple(_text(item, _item(path, index)) for index, item in enumerate(raw))
 
 
+def _math_list(value: object, path: str) -> tuple[str, ...]:
+    """Validasi array teks tampil beserta pasangan dolar math."""
+    items = _string_list(value, path)
+    for index, item in enumerate(items):
+        split_math(item, path=_item(path, index))
+    return items
+
+
 def _meta(value: object) -> dict[str, str]:
     """Validasi metadata deck."""
     mapping = _mapping(value, "meta")
@@ -290,8 +306,8 @@ def _point_payload(value: object, path: str) -> dict[str, object]:
     _reject_unknown(mapping, frozenset({"heading", "text"}), path)
     result: dict[str, object] = {}
     if "heading" in mapping:
-        result["heading"] = _text(mapping["heading"], _field(path, "heading"))
-    result["text"] = _text(_require(mapping, "text", path), _field(path, "text"))
+        result["heading"] = _math_text(mapping["heading"], _field(path, "heading"))
+    result["text"] = _math_text(_require(mapping, "text", path), _field(path, "text"))
     return result
 
 
@@ -301,8 +317,8 @@ def _metric_payload(value: object, path: str, *, with_status: bool) -> dict[str,
     mapping = _mapping(value, path)
     _reject_unknown(mapping, allowed, path)
     result: dict[str, object] = {
-        "value": _text(_require(mapping, "value", path), _field(path, "value")),
-        "label": _text(_require(mapping, "label", path), _field(path, "label")),
+        "value": _math_text(_require(mapping, "value", path), _field(path, "value")),
+        "label": _math_text(_require(mapping, "label", path), _field(path, "label")),
     }
     if "status" in mapping:
         status = _text(mapping["status"], _field(path, "status"))
@@ -510,9 +526,9 @@ def _block(rule: SlotRule, value: object, path: str) -> BlockIR:
     """Validasi satu field slot dan bangun BlockIR."""
     chart: ChartIR | None = None
     if rule.kind == "text":
-        payload: dict[str, object] = {"text": _text(value, path)}
+        payload: dict[str, object] = {"text": _math_text(value, path)}
     elif rule.kind == "bullets":
-        payload = {"items": _string_list(value, path)}
+        payload = {"items": _math_list(value, path)}
     elif rule.kind == "metric":
         payload = _metric_payload(value, path, with_status=rule.status)
     elif rule.kind in {"point", "step"}:

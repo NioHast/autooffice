@@ -16,6 +16,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 from ..errors import DECK_OUTPUT, DeckError
+from ..math.verify import verify_math
 from ..model.ir import DeckIR, SlideIR
 
 DATA_PACKAGE = "autooffice.deck_next"
@@ -411,6 +412,7 @@ def verify_output(path: Path, deck: DeckIR) -> None:
     for index, (slide, slide_ir) in enumerate(zip(presentation.slides, deck.slides, strict=False)):
         violations.extend(_slide_violations(slide, slide_ir, index))
     violations.extend(_chart_part_violations(path, deck))
+    violations.extend(verify_math(path, deck))
     if violations:
         raise DeckError(DECK_OUTPUT, "; ".join(violations), path=str(path))
 
