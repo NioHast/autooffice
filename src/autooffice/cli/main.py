@@ -293,8 +293,7 @@ def _next_engine_targets(
     unsupported = tuple(target for target in targets if target not in allowed)
     if unsupported:
         raise CliError(
-            f"target {', '.join(unsupported)} belum didukung oleh engine deck baru; "
-            f"gunakan {hint}",
+            f"target {', '.join(unsupported)} belum didukung oleh engine deck baru; gunakan {hint}",
             code="CLI-TARGET-UNSUPPORTED",
             exit_code=2,
         )

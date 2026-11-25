@@ -17,9 +17,12 @@ from pathlib import Path
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.presentation import Presentation as PresentationType
+from pptx.shapes.base import BaseShape
 from pptx.shapes.graphfrm import GraphicFrame
 from pptx.slide import Slide
 from pptx.util import Emu
+
+from autooffice.design.theme import resolve_theme
 
 from ..math.image import plain_text, render_math_image
 from ..math.plan import MathShape, math_shapes
@@ -29,6 +32,7 @@ from .errors import SlidesError
 
 CHART_PLACEHOLDER_PREFIX = "autooffice-chart:"
 DEFAULT_VARIANT_SUFFIX = ".slides-upload.pptx"
+DEFAULT_THEME = "indigo"
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,7 +96,7 @@ def _descr(shape: object) -> str:
         return ""
     try:
         properties = element.xpath(".//p:cNvPr")
-    except (AttributeError, ValueError):
+    except AttributeError, ValueError:
         return ""
     if not properties:
         return ""
@@ -158,9 +162,7 @@ def _replace_charts(
     slide_id: str,
 ) -> None:
     """Ganti seluruh chart native pada satu slide dengan placeholder rectangle."""
-    chart_shapes = [
-        shape for shape in list(slide.shapes) if getattr(shape, "has_chart", False)
-    ]
+    chart_shapes = [shape for shape in list(slide.shapes) if getattr(shape, "has_chart", False)]
     blocks = _chart_blocks(deck, index)
     for ordinal, shape in enumerate(chart_shapes):
         if not isinstance(shape, GraphicFrame):
@@ -179,6 +181,21 @@ def _replace_charts(
         )
 
 
+def _theme_ink(deck: DeckIR | None) -> str:
+    """Warna teks math dari token ``colors.ink`` tema deck."""
+    theme_name = deck.theme_name if deck is not None else DEFAULT_THEME
+    return resolve_theme(theme_name).colors.ink
+
+
+@dataclass(frozen=True, slots=True)
+class _MathContext:
+    """Warna, label slide, dan penampung warning untuk satu slide."""
+
+    color: str
+    slide_id: str
+    warnings: list[str]
+
+
 def _replace_shapes(
     presentation: PresentationType,
     deck: DeckIR | None,
@@ -187,18 +204,14 @@ def _replace_shapes(
     warnings: list[str],
 ) -> None:
     """Terapkan penggantian chart dan math pada seluruh slide."""
+    ink = _theme_ink(deck)
     for index, slide in enumerate(presentation.slides):
         slide_id = _slide_label(deck, index, ids)
         _replace_charts(slide, index, deck, slide_id)
+        context = _MathContext(color=ink, slide_id=slide_id, warnings=warnings)
         for plan in math_plan.get(index, ()):
             shape = _find_shape(slide, plan.shape_name, slide_id=slide_id)
-            _replace_math(
-                slide,
-                shape,
-                plan,
-                slide_id=slide_id,
-                warnings=warnings,
-            )
+            _replace_math(slide, shape, plan, context)
 
 
 def _math_plan(
@@ -220,7 +233,7 @@ def _math_plan(
     return {index: tuple(shapes) for index, shapes in grouped.items()}
 
 
-def _find_shape(slide: Slide, name: str, *, slide_id: str) -> object:
+def _find_shape(slide: Slide, name: str, *, slide_id: str) -> BaseShape:
     matches = [shape for shape in slide.shapes if str(shape.name) == name]
     if len(matches) != 1:
         raise SlidesError(
@@ -256,17 +269,15 @@ def _contain_rect(
 
 def _replace_math(
     slide: Slide,
-    shape: object,
+    shape: BaseShape,
     plan: MathShape,
-    *,
-    slide_id: str,
-    warnings: list[str],
+    context: _MathContext,
 ) -> None:
     text = "\n".join(paragraph.text for paragraph in plan.paragraphs)
-    image = render_math_image(text)
+    image = render_math_image(text, color=context.color)
     if image.warning is not None:
-        warnings.append(
-            f"math slide '{slide_id}' shape '{plan.shape_name}': {image.warning}"
+        context.warnings.append(
+            f"math slide '{context.slide_id}' shape '{plan.shape_name}': {image.warning}"
         )
     rect = _geometry(shape, name=plan.shape_name)
     picture_left, picture_top, picture_width, picture_height = _contain_rect(
@@ -282,7 +293,7 @@ def _replace_math(
         Emu(round(picture_height)),
     )
     picture.name = str(getattr(shape, "name", plan.shape_name))
-    picture._element.nvPicPr.cNvPr.set("descr", plain_text(text))
+    picture._element.xpath("./p:nvPicPr/p:cNvPr")[0].set("descr", plain_text(text))
     slide.shapes._spTree.remove(shape._element)
 
 

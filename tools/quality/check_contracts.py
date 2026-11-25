@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Pemeriksa konsistensi kontrak kode AutoOffice.
 
-Checker memuat setiap modul di ``src/autooffice/docx/contracts`` kecuali
-``__init__``, memastikan modul mengekspor ``CONTRACT``, lalu memeriksa nama
-jalur kerja, cakupan berkas, invarian, kode error, budget, jumlah kasus, dan
-kesesuaian jumlah kasus dengan dokumen kontraknya.
+Checker memuat setiap modul di ``src/autooffice/docx/contracts`` dan
+``src/autooffice/deck_next/contracts`` kecuali ``__init__``, memastikan modul
+mengekspor ``CONTRACT``, lalu memeriksa nama jalur kerja, cakupan berkas,
+invarian, kode error, budget, jumlah kasus, dan kesesuaian jumlah kasus dengan
+dokumen kontraknya. Beberapa modul kontrak boleh berbagi satu jalur kerja;
+dokumen jalur tersebut memuat jumlah kasus gabungannya.
 
 Setiap ``ConfigKey`` juga diperiksa terhadap schema nyata ``DocumentConfig``:
 path bertitik wajib dikenal validator front matter, dan ``negative_case`` wajib
@@ -32,7 +34,10 @@ from types import ModuleType
 from autooffice.docx.contracts import Case, ConfigKey, Contract, Invariant
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CONTRACTS_DIR = Path("src/autooffice/docx/contracts")
+CONTRACT_DIRS: tuple[Path, ...] = (
+    Path("src/autooffice/docx/contracts"),
+    Path("src/autooffice/deck_next/contracts"),
+)
 DOCS_DIR = Path("docs/dev/lanes")
 ARCHIVE_DOCS_DIR = Path("docs/dev/archive/lanes")
 MODULE_INIT = "__init__.py"
@@ -75,17 +80,29 @@ class Result:
     problems: tuple[Problem, ...] = ()
 
 
-def _module_paths(root: Path) -> tuple[Path, ...]:
-    """Kembalikan modul kontrak selain ``__init__`` secara deterministik."""
-    directory = root / CONTRACTS_DIR
-    if not directory.is_dir():
-        raise ContractPathError(f"direktori kontrak tidak ditemukan: {CONTRACTS_DIR.as_posix()}")
-    return tuple(sorted(path for path in directory.glob("*.py") if path.name != MODULE_INIT))
+def _module_paths(root: Path) -> tuple[tuple[str, Path], ...]:
+    """Kembalikan modul kontrak dari kedua domain secara deterministik."""
+    modules: list[tuple[str, Path]] = []
+    for relative in CONTRACT_DIRS:
+        directory = root / relative
+        if not directory.is_dir():
+            continue
+        modules.extend(
+            (f"{relative.as_posix()}/{path.name}", path)
+            for path in sorted(directory.glob("*.py"))
+            if path.name != MODULE_INIT
+        )
+    return tuple(modules)
+
+
+def _missing_dirs(root: Path) -> tuple[Path, ...]:
+    """Direktori kontrak wajib yang tidak ditemukan."""
+    return tuple(relative for relative in CONTRACT_DIRS if not (root / relative).is_dir())
 
 
 def _load_module(path: Path) -> ModuleType:
     """Muat satu modul kontrak dari path tanpa mengubah paket terpasang."""
-    name = f"_autooffice_contract_{path.stem}"
+    name = f"_autooffice_contract_{path.parent.parent.name}_{path.stem}"
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise ImportError(f"spec modul tidak tersedia: {path.name}")
@@ -421,11 +438,13 @@ def _validate_literals(contract: Contract, display: str) -> list[Problem]:
     return problems
 
 
-def _validate_document(contract: Contract, display: str, root: Path) -> list[Problem]:
-    """Periksa dokumen kontrak: nama jalur dan jumlah kasus yang sama."""
-    lane = contract.lane
-    if not isinstance(lane, str) or not _is_safe_lane_name(lane):
-        return []
+def _validate_document(
+    lane: str,
+    contracts: tuple[Contract, ...],
+    display: str,
+    root: Path,
+) -> list[Problem]:
+    """Periksa dokumen satu jalur kerja dan jumlah kasus gabungannya."""
     path = root / DOCS_DIR / f"{lane}.md"
     if not path.is_file():
         # Kontrak selesai dipindahkan ke arsip; dokumen arsip tetap diverifikasi.
@@ -442,15 +461,15 @@ def _validate_document(contract: Contract, display: str, root: Path) -> list[Pro
     problems: list[Problem] = []
     if lane not in text:
         problems.append(Problem(display, f"dokumen {relative} wajib memuat nama jalur {lane}"))
+    expected = sum(len(contract.cases) for contract in contracts)
     rows = _matrix_case_count(text)
     if rows is None:
         problems.append(Problem(display, f"dokumen {relative} wajib memuat bagian Matriks kasus"))
-    elif rows != len(contract.cases):
+    elif rows != expected:
         problems.append(
             Problem(
                 display,
-                f"jumlah kasus dokumen {relative} ({rows}) tidak sama dengan kode "
-                f"({len(contract.cases)})",
+                f"jumlah kasus dokumen {relative} ({rows}) tidak sama dengan kode ({expected})",
             )
         )
     return problems
@@ -460,17 +479,19 @@ def _validate_contract(
     contract: Contract,
     display: str,
     root: Path,
-    seen_lanes: dict[str, str],
+    seen_lanes: dict[str, Contract],
 ) -> list[Problem]:
-    """Periksa satu kontrak dan catat nama jalurnya."""
+    """Periksa satu kontrak tanpa memeriksa dokumen jalurnya."""
     problems: list[Problem] = []
     lane = contract.lane
     if not isinstance(lane, str) or not _is_safe_lane_name(lane):
         problems.append(Problem(display, f"lane wajib nama aman tidak kosong: {lane!r}"))
-    elif lane in seen_lanes:
-        problems.append(Problem(display, f"lane ganda: {lane} juga dipakai {seen_lanes[lane]}"))
     else:
-        seen_lanes[lane] = display
+        previous = seen_lanes.get(lane)
+        if previous is None:
+            seen_lanes[lane] = contract
+        elif not (previous.shared_lane and contract.shared_lane):
+            problems.append(Problem(display, f"lane ganda: {lane} sudah dipakai kontrak lain"))
     problems.extend(_validate_scope(contract, display, root))
     problems.extend(_validate_invariants(contract, display))
     problems.extend(_validate_error_codes(contract, display))
@@ -481,7 +502,6 @@ def _validate_contract(
         not isinstance(contract.budget_ms, int) or contract.budget_ms <= 0
     ):
         problems.append(Problem(display, "budget_ms wajib int positif atau None"))
-    problems.extend(_validate_document(contract, display, root))
     return problems
 
 
@@ -491,11 +511,15 @@ def check(root: Path = REPO_ROOT) -> Result:
     if not root.is_dir():
         raise ContractPathError(f"akar repo tidak ditemukan: {root}")
     paths = _module_paths(root)
-    problems: list[Problem] = []
+    problems: list[Problem] = [
+        Problem(relative.as_posix(), "direktori kontrak tidak ditemukan")
+        for relative in _missing_dirs(root)
+    ]
     contracts: list[Contract] = []
-    seen_lanes: dict[str, str] = {}
-    for path in paths:
-        display = path.relative_to(root).as_posix()
+    seen_lanes: dict[str, Contract] = {}
+    lane_contracts: dict[str, list[Contract]] = {}
+    lane_displays: dict[str, str] = {}
+    for display, path in paths:
         try:
             module = _load_module(path)
         except Exception as error:  # noqa: BLE001
@@ -515,8 +539,21 @@ def check(root: Path = REPO_ROOT) -> Result:
             continue
         contracts.append(exported)
         problems.extend(_validate_contract(exported, display, root, seen_lanes))
+        lane = exported.lane
+        if isinstance(lane, str) and _is_safe_lane_name(lane):
+            lane_contracts.setdefault(lane, []).append(exported)
+            lane_displays.setdefault(lane, display)
+    for lane in sorted(lane_contracts):
+        problems.extend(
+            _validate_document(
+                lane,
+                tuple(lane_contracts[lane]),
+                lane_displays[lane],
+                root,
+            )
+        )
     if not contracts and not problems:
-        problems.append(Problem(CONTRACTS_DIR.as_posix(), "tidak ada kontrak yang diekspor"))
+        problems.append(Problem(CONTRACT_DIRS[0].as_posix(), "tidak ada kontrak yang diekspor"))
     return Result(
         contract_count=len(contracts),
         case_count=sum(len(contract.cases) for contract in contracts),
@@ -533,10 +570,10 @@ def check(root: Path = REPO_ROOT) -> Result:
 
 
 def load_contracts(root: Path = REPO_ROOT) -> tuple[Contract, ...]:
-    """Muat seluruh kontrak valid dari direktori kontrak."""
+    """Muat seluruh kontrak valid dari kedua direktori kontrak."""
     resolved = root.resolve()
     contracts: list[Contract] = []
-    for path in _module_paths(resolved):
+    for _display, path in _module_paths(resolved):
         module = _load_module(path)
         exported = getattr(module, "CONTRACT", None)
         if isinstance(exported, Contract):
