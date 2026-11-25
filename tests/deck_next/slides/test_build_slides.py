@@ -9,6 +9,7 @@ from lxml import etree
 import autooffice.deck_next.render.build as build_module
 from autooffice.deck_next.slides.build_slides import (
     SlidesClients,
+    SlidesOptions,
     build_slides,
 )
 from autooffice.deck_next.slides.errors import SlidesError
@@ -177,6 +178,13 @@ def math_chart_source(
     return source
 
 
+def test_build_slides_without_clients_raises_clear_error(tmp_path: Path) -> None:
+    with pytest.raises(SlidesError, match="clients wajib diisi"):
+        build_slides(tmp_path / "deck.yaml", tmp_path / "out")
+
+    assert not (tmp_path / "out").exists()
+
+
 def test_build_slides_publishes_and_saves_state_with_warnings(
     math_chart_source: Path,
     tmp_path: Path,
@@ -187,9 +195,7 @@ def test_build_slides_publishes_and_saves_state_with_warnings(
     result = build_slides(
         math_chart_source,
         output_dir,
-        theme=None,
-        clients=_clients(),
-        state_path=state_file,
+        SlidesOptions(clients=_clients(), state_path=state_file),
     )
 
     assert result.presentation_id == "presentation-1"
@@ -218,10 +224,11 @@ def test_build_slides_keep_retains_workspace(
     result = build_slides(
         math_chart_source,
         tmp_path / "out",
-        theme=None,
-        clients=_clients(),
-        state_path=tmp_path / "state.json",
-        keep=True,
+        SlidesOptions(
+            clients=_clients(),
+            state_path=tmp_path / "state.json",
+            keep=True,
+        ),
     )
 
     assert result.work_dir is not None
@@ -247,9 +254,10 @@ def test_build_slides_publish_failure_keeps_state_and_cleans_workspace(
         build_slides(
             source,
             output_dir,
-            theme=None,
-            clients=_clients(with_placeholder=False),
-            state_path=state_file,
+            SlidesOptions(
+                clients=_clients(with_placeholder=False),
+                state_path=state_file,
+            ),
         )
 
     assert state_file.read_bytes() == before

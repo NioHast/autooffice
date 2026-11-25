@@ -3,6 +3,7 @@
 import importlib
 import sys
 from pathlib import Path
+from typing import cast
 
 from autooffice.deck_next.errors import DeckError
 
@@ -46,7 +47,11 @@ def build_slides_command(
     clients: object | None = None,
 ) -> int:
     """Bangun variant Slides dan publish ke Google; tanpa traceback ke pengguna."""
-    from autooffice.deck_next.slides.build_slides import build_slides
+    from autooffice.deck_next.slides.build_slides import (
+        SlidesClients,
+        SlidesOptions,
+        build_slides,
+    )
     from autooffice.google import GoogleError
 
     try:
@@ -55,10 +60,12 @@ def build_slides_command(
         result = build_slides(
             input,
             outputs.output_dir,
-            theme=theme,
-            clients=selected,
-            state_path=outputs.state,
-            keep=keep,
+            SlidesOptions(
+                theme=theme,
+                keep=keep,
+                state_path=outputs.state,
+                clients=cast(SlidesClients, selected),
+            ),
         )
     except DeckError as exc:
         print(f"[ERROR] {exc.code}: {exc.message}", file=sys.stderr)

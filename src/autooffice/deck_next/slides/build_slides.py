@@ -12,6 +12,7 @@ import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 from ..config.loader import load_deck
 from ..render.build import build_deck
@@ -37,6 +38,16 @@ class SlidesClients:
     drive: DriveClient
     slides: SlidesClient
     sheets: SheetsClient
+
+
+@dataclass(frozen=True, slots=True)
+class SlidesOptions:
+    """Konfigurasi satu build Slides agar signature tetap ringkas."""
+
+    theme: str | None = None
+    keep: bool = False
+    state_path: Path | None = None
+    clients: SlidesClients | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,18 +103,25 @@ def _prepare_state(
 
 
 def _publish_clients(
-    clients: SlidesClients | PublishClients | Mapping[str, object] | Sequence[object],
+    clients: object,
 ) -> PublishClients | Mapping[str, object] | Sequence[object]:
     """Ubah bundle lokal menjadi kontrak publisher tanpa membocorkan tipe."""
     if isinstance(clients, PublishClients):
         return clients
-    if all(hasattr(clients, name) for name in ("drive", "slides", "sheets")):
-        return PublishClients(
-            drive=clients.drive,
-            slides=clients.slides,
-            sheets=clients.sheets,
-        )
-    return clients
+    if isinstance(clients, Mapping):
+        return cast("Mapping[str, object]", clients)
+    if isinstance(clients, Sequence) and not isinstance(clients, bytes | str):
+        return cast("Sequence[object]", clients)
+    drive = getattr(clients, "drive", None)
+    slides = getattr(clients, "slides", None)
+    sheets = getattr(clients, "sheets", None)
+    if drive is None or slides is None or sheets is None:
+        raise SlidesError("Bundle client Slides wajib memuat drive, slides, dan sheets.")
+    return PublishClients(
+        drive=cast("DriveClient", drive),
+        slides=cast("SlidesClient", slides),
+        sheets=cast("SheetsClient", sheets),
+    )
 
 
 def _workspace(output_dir: Path, stem: str) -> Path:
@@ -125,32 +143,42 @@ def _workspace(output_dir: Path, stem: str) -> Path:
         ) from error
 
 
+def _resolved_options(
+    options: SlidesOptions | None,
+) -> tuple[SlidesOptions, SlidesClients]:
+    """Validasi opsi build dan pastikan bundle client tersedia."""
+    resolved = SlidesOptions() if options is None else options
+    if not isinstance(resolved, SlidesOptions):
+        raise SlidesError("Opsi build Slides wajib berupa SlidesOptions.")
+    clients = resolved.clients
+    if clients is None:
+        raise SlidesError("SlidesOptions.clients wajib diisi untuk build Slides.")
+    return resolved, clients
+
+
 def build_slides(
     source: Path,
     output_dir: Path,
-    *,
-    theme: str | None,
-    clients: SlidesClients,
-    state_path: Path | None = None,
-    keep: bool = False,
+    options: SlidesOptions | None = None,
 ) -> SlidesResult:
     """Bangun deck YAML, bentuk variant Slides, lalu publish ke Google Slides.
 
     Workspace sementara berada di bawah ``output_dir`` dan dihapus pada
-    ``finally`` kecuali ``keep=True``. State tidak disimpan bila build atau
-    publish gagal karena ``publish`` baru menulis state setelah semua operasi
-    API selesai.
+    ``finally`` kecuali ``options.keep=True``. State tidak disimpan bila build
+    atau publish gagal karena ``publish`` baru menulis state setelah semua
+    operasi API selesai.
     """
+    resolved, clients = _resolved_options(options)
     started = time.perf_counter()
     source_path = Path(source)
     output = Path(output_dir)
-    state, destination = _prepare_state(source_path, state_path)
+    state, destination = _prepare_state(source_path, resolved.state_path)
     workspace = _workspace(output, source_path.stem)
     try:
         native = build_deck(
             source_path,
             workspace / f"{source_path.stem}.pptx",
-            theme=theme,
+            theme=resolved.theme,
             keep=True,
         )
         deck = load_deck(source_path)
@@ -178,17 +206,18 @@ def build_slides(
             ),
             duration_ms=int((time.perf_counter() - started) * 1000),
             state=published,
-            work_dir=workspace if keep else None,
-            pptx_path=native.output if keep else None,
+            work_dir=workspace if resolved.keep else None,
+            pptx_path=native.output if resolved.keep else None,
         )
     finally:
-        if not keep:
+        if not resolved.keep:
             shutil.rmtree(workspace, ignore_errors=True)
 
 
 __all__ = [
     "PRESENTATION_URL",
     "SlidesClients",
+    "SlidesOptions",
     "SlidesResult",
     "build_slides",
     "presentation_url",

@@ -2,6 +2,7 @@
 
 from .build_slides import (
     SlidesClients,
+    SlidesOptions,
     SlidesResult,
     build_slides,
     presentation_url,
@@ -63,6 +64,7 @@ __all__ = [
     "SlidesClient",
     "SlidesClients",
     "SlidesError",
+    "SlidesOptions",
     "SlidesResult",
     "SlidesState",
     "VariantResult",
