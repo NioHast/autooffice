@@ -216,21 +216,21 @@ YAML, target CLI, atau perilaku produk baru.
 - Identitas teks mengikuti title shape: key datar untuk shape, namespace
   `sNN.block` untuk tabel native, dan `sNN.notes` untuk notes page. Baris
   header tabel dipetakan ke key `hN`; baris data ke `rN.cM`.
-- Fake in-memory berada di `src/autooffice/google/fake.py` dan memakai protokol
+- Fake in-memory berada di `src/autooffice/google` dan memakai protokol
   `DriveApi`, `SheetsApi`, serta `SlidesApi`. Test lane Google hanya memakai
   fake dan tidak melakukan panggilan jaringan.
 
 ## Pemetaan acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
+Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
 
 | Invarian | Bukti |
 | --- | --- |
-| Satu spreadsheet dan tab per chart | `tests/google/test_sheets.py`; F2-GOOGLE. |
-| State JSON dan atomic write | `tests/google/test_state.py`. |
-| Linked chart replacement | Fake `createSheetsChart`; `tests/google/test_replacement.py`. |
-| Tanpa duplikat chart | Idempotency rerun di `tests/google/test_replacement.py`; bagian 9.5. |
-| Preflight table native | Fake page element; `tests/google/test_preflight.py`. |
+| Satu spreadsheet dan tab per chart | `tests/deck/slides/test_charts.py`; F2-GOOGLE. |
+| State JSON dan atomic write | `tests/deck/slides/test_state.py`. |
+| Linked chart replacement | Fake `createSheetsChart`; `tests/deck/slides/test_publish.py`. |
+| Tanpa duplikat chart | Idempotency rerun di `tests/deck/slides/test_publish.py`; bagian 9.5. |
+| Preflight table native | Fake page element; `tests/deck/slides/test_publish.py`. |
 | Ownership dan scope | `tests/google/test_auth.py`; live smoke akun bersih masih pending bagian 9.7 dan 18.5. |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

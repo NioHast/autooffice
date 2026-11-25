@@ -169,5 +169,5 @@ mempertahankan intermediate dan workspace.
 | Entry point filter | `autooffice-pandoc-filter`; `tests/cli/test_cli_filter_entry.py`; `tests/docx/test_filter_entry.py`. |
 | Matriks target dan normalisasi | `tests/cli/test_targets.py`. |
 | Flag, penamaan output, dan `--out` | `tests/cli/test_outputs.py`; `tests/cli/test_build_docx.py`. |
-| Exit code dan error | `tests/cli/test_cli.py`; `tests/cli/test_build_docx.py`; `tests/cli/test_deck_build_errors.py`. |
-| Dry-run tanpa efek samping | `tests/cli/test_build_deck.py`; fake Google. |
+| Exit code dan error | `tests/cli/test_cli.py`; `tests/cli/test_build_docx.py`; `tests/cli/test_deck_build.py`. |
+| Dry-run tanpa efek samping | `tests/cli/test_deck_build.py`; fake Google. |

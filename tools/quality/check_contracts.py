@@ -2,7 +2,7 @@
 """Pemeriksa konsistensi kontrak kode AutoOffice.
 
 Checker memuat setiap modul di ``src/autooffice/docx/contracts`` dan
-``src/autooffice/deck_next/contracts`` kecuali ``__init__``, memastikan modul
+``src/autooffice/deck/contracts`` kecuali ``__init__``, memastikan modul
 mengekspor ``CONTRACT``, lalu memeriksa nama jalur kerja, cakupan berkas,
 invarian, kode error, budget, jumlah kasus, dan kesesuaian jumlah kasus dengan
 dokumen kontraknya. Beberapa modul kontrak boleh berbagi satu jalur kerja;
@@ -36,7 +36,7 @@ from autooffice.docx.contracts import Case, ConfigKey, Contract, Invariant
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_DIRS: tuple[Path, ...] = (
     Path("src/autooffice/docx/contracts"),
-    Path("src/autooffice/deck_next/contracts"),
+    Path("src/autooffice/deck/contracts"),
 )
 DOCS_DIR = Path("docs/dev/lanes")
 ARCHIVE_DOCS_DIR = Path("docs/dev/archive/lanes")

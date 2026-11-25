@@ -23,9 +23,9 @@ uv run --project <repo> pytest -m "not integration and not packaging and not slo
 uv run --project <repo> pytest
 ```
 
-Suite AutoOffice berada di `tests/cli`, `tests/contract`, `tests/deck`,
-`tests/design`, `tests/docx`, `tests/google`, `tests/performance`,
-`tests/property`, dan `tests/tools`. Tidak ada tes Word, PowerPoint, COM, atau
+Suite AutoOffice berada di `tests/cli`, `tests/deck`, `tests/deck`,
+`tests/design`, `tests/docx`, `tests/google`, `tests`,
+`tests`, dan `tests/tools`. Tidak ada tes Word, PowerPoint, COM, atau
 PDF. Suite berjalan di Windows, Linux, dan macOS.
 
 Jalankan tes CLI dan DOCX lebih dulu untuk perubahan yang menyentuh kedua area

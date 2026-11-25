@@ -365,9 +365,7 @@ def load_credentials(
         raise GoogleAuthError(
             "Extra 'google' belum terpasang; jalankan uv sync --extra google."
         ) from error
-    credentials = Credentials.from_authorized_user_info(  # type: ignore[no-untyped-call]
-        tokens, scopes=list(scopes)
-    )
+    credentials = Credentials.from_authorized_user_info(tokens, scopes=list(scopes))
     if getattr(credentials, "expired", False):
         if not tokens.get("refresh_token"):
             raise GoogleAuthError(

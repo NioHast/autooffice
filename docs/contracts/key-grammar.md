@@ -129,17 +129,17 @@ dictionary yang tidak stabil.
 
 ## Acceptance
 
-Catatan F1-MODEL: test bentuk tetap di `tests/contract/**`; test perilaku ada di `tests/deck/model/**`.
+Catatan F1-MODEL: test bentuk tetap di `tests/deck/**`; test perilaku ada di `tests/deck/model/**`.
 
 | Aturan | Test kontrak |
 | --- | --- |
-| Grammar menolak slide ID, block ID, dan leaf yang tidak valid. | `tests/deck/model/test_keys.py` |
-| Indeks 0, indeks negatif, dan titik di dalam satu segmen ditolak. | `tests/deck/model/test_keys.py` |
-| Key duplikat ditolak dengan kedua lokasi. | `tests/deck/model/test_keys.py` |
-| Key lebih dari 160 karakter ditolak tanpa pemotongan. | `tests/deck/model/test_keys.py` |
-| Reorder slide dan block tidak mengubah key. | `tests/deck/model/test_keys.py` |
-| Mapping nested YAML ke key sesuai tabel. | `tests/deck/model/test_block_types.py` |
-| `yaml_path` dipakai apply untuk menulis nilai kembali. | `tests/deck/model/test_keys.py` |
-| Binding deterministik untuk input yang sama. | `tests/deck/model/test_compiler.py` |
+| Grammar menolak slide ID, block ID, dan leaf yang tidak valid. | `tests/deck/test_schema.py` |
+| Indeks 0, indeks negatif, dan titik di dalam satu segmen ditolak. | `tests/deck/test_schema.py` |
+| Key duplikat ditolak dengan kedua lokasi. | `tests/deck/test_schema.py` |
+| Key lebih dari 160 karakter ditolak tanpa pemotongan. | `tests/deck/test_schema.py` |
+| Reorder slide dan block tidak mengubah key. | `tests/deck/test_schema.py` |
+| Mapping nested YAML ke key sesuai tabel. | `tests/deck/test_schema.py` |
+| `yaml_path` dipakai apply untuk menulis nilai kembali. | `tests/deck/test_schema.py` |
+| Binding deterministik untuk input yang sama. | `tests/deck/test_schema.py` |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

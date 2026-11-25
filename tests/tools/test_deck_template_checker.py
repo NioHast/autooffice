@@ -9,7 +9,7 @@ from ruamel.yaml import YAML
 from tools.quality import check_deck_template
 
 TEMPLATE_DIR = (
-    Path(__file__).resolve().parents[2] / "src" / "autooffice" / "deck_next" / "data" / "templates"
+    Path(__file__).resolve().parents[2] / "src" / "autooffice" / "deck" / "data" / "templates"
 )
 SPEC_PATH = TEMPLATE_DIR.parent / "template-spec.yaml"
 

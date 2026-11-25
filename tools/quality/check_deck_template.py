@@ -26,8 +26,8 @@ from pptx.presentation import Presentation as PresentationType
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from autooffice.deck_next.config.schema import LAYOUT_RULES, MIN_ONE_OF
-from autooffice.deck_next.template.contract import (
+from autooffice.deck.config.schema import LAYOUT_RULES, MIN_ONE_OF
+from autooffice.deck.template.contract import (
     LAYOUT_NAMES,
     THEME_NAMES,
     check_template,
@@ -35,7 +35,7 @@ from autooffice.deck_next.template.contract import (
 from autooffice.design.theme import resolve_theme
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = REPO_ROOT / "src" / "autooffice" / "deck_next" / "data"
+DATA_DIR = REPO_ROOT / "src" / "autooffice" / "deck" / "data"
 TEMPLATE_DIR = DATA_DIR / "templates"
 SPEC_PATH = DATA_DIR / "template-spec.yaml"
 HASH_FILE = "templates.sha256"

@@ -233,7 +233,7 @@ Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Atura
   Tidak ada theme kustom, override warna per slide, atau gradient selain
   cover.
 - Template digenerate oleh `tools/deck_template/build.py` dari
-  `src/autooffice/deck_next/data/template-spec.yaml`. Hasil
+  `src/autooffice/deck/data/template-spec.yaml`. Hasil
   `template-indigo.pptx` dan `template-hitam.pptx` di-commit; hash keduanya
   diverifikasi `theme-verify` (rencana). Tidak ada editing manual template;
   perubahan desain lewat spec lalu generate ulang.

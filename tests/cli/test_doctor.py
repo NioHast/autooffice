@@ -24,12 +24,12 @@ def _patch_report(
         "_tool_version",
         lambda command: f"{command} 3.13.2" if command else None,
     )
-    monkeypatch.setattr(doctor, "_find_plantuml", lambda: plantuml)
-    monkeypatch.setattr(
-        doctor,
-        "_plantuml_release",
-        lambda found: "1.2026.10" if found is not None else None,
+    status = (
+        (True, f"1.2026.10 - {plantuml}")
+        if plantuml is not None
+        else (False, "tidak ditemukan; set AUTOOFFICE_PLANTUML untuk diagram PlantUML")
     )
+    monkeypatch.setattr(doctor, "_plantuml_status", lambda: status)
     monkeypatch.setattr(doctor, "_font_assets_status", lambda: font_assets_status)
     monkeypatch.setattr(doctor, "_google_status", lambda: (True, "google siap"))
     monkeypatch.setattr(doctor.os, "access", lambda *_args: True)

@@ -333,10 +333,10 @@ menyediakan mekanisme include lokal.
 
 | Kode atau gejala | Sebab | Tindakan |
 | --- | --- | --- |
-| `PLANTUML-TOOL` | PlantUML tidak ditemukan | Set `AUTOOFFICE_PLANTUML` ke jar atau launcher, atau pasang `plantuml` di `PATH`. |
+| `PLANTUML-EXEC` | PlantUML tidak ditemukan | Set `AUTOOFFICE_PLANTUML` ke jar atau launcher, atau pasang `plantuml` di `PATH`. |
 | `PLANTUML-JAVA` | Java tidak ditemukan atau gagal dijalankan | Pasang Java 21 dan set `AUTOOFFICE_JAVA` bila perlu. |
-| `PLANTUML-VERSION` | Versi PlantUML tidak terbaca atau terlalu lama | Pakai PlantUML 1.2026.10 atau lebih baru. |
-| `PLANTUML-SOURCE` | Path, ekstensi, atau ukuran sumber salah | Pastikan `.puml`, path relatif, dan berada di dalam root deck. |
+| `PLANTUML-EXEC` | Versi PlantUML tidak terbaca atau terlalu lama | Pakai PlantUML 1.2026.10 atau lebih baru. |
+| `PLANTUML-INPUT` | Path, ekstensi, atau ukuran sumber salah | Pastikan `.puml`, path relatif, dan berada di dalam root deck. |
 | `PLANTUML-INPUT` | Caption atau isi fence DOCX tidak valid | Tambahkan `caption="..."`, isi diagram, dan fence penutup. |
 | `PLANTUML-SYNTAX` | Sintaks PlantUML salah | Perbaiki sumber; lihat pesan baris dari PlantUML. |
 | `PLANTUML-TIMEOUT` | Render melebihi 180 detik | Pecah diagram atau sederhanakan layout. |

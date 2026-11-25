@@ -93,11 +93,11 @@ Google Slides dan bukan pengganti notes.
 
 ## Pemetaan acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
+Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
 
 | Invarian | Bukti |
 | --- | --- |
-| Parser heading dan ID | `tests/deck/copy/test_transcript.py` (planned); bagian 12.13. |
+| Parser heading dan ID | `tests/deck/test_copy_transcript.py` (planned); bagian 12.13. |
 | Semua slide tercakup | Contract test missing, duplicate, unknown slide. |
 | Bilingual | Fixture `id` dan `en`; rule pack terpisah. |
 | Durasi | Test batas bilangan positif dan nilai invalid. |

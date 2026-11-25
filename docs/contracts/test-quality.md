@@ -46,7 +46,7 @@ bermakna. Test adalah kontrak yang dapat dieksekusi, bukan pelengkap gate.
     Fixture besar wajib punya alasan dan tidak menggantikan assertion
     semantik.
 13. Baseline DOCX dibuat dari pipeline DOCX legacy sebelum kode lama dihapus.
-    Fake Google berada di `src/autooffice/google/fake.py` atau
+    Fake Google berada di `src/autooffice/google` atau
     `tests/fixtures/google/` dengan kontrak yang jelas.
 14. Visual test tidak memakai Office atau COM. Verifikasi visual PPTX dilakukan
     manual; perbedaan font atau aplikasi pelihat dilaporkan, bukan diabaikan.
@@ -86,7 +86,7 @@ memori.
 
 ## Pemetaan acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
+Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
 
 | Invarian | Bukti |
 | --- | --- |

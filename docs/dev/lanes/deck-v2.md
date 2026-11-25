@@ -13,14 +13,14 @@ path field yang stabil.
 
 ## Input
 
-- `src/autooffice/deck_next/config/schema.py` sebagai validator deck.
-- `src/autooffice/deck_next/data/template-spec.yaml` dan kedua template PPTX.
-- `src/autooffice/deck_next/slides/state.py` sebagai state adapter Slides.
+- `src/autooffice/deck/config/schema.py` sebagai validator deck.
+- `src/autooffice/deck/data/template-spec.yaml` dan kedua template PPTX.
+- `src/autooffice/deck/slides/state.py` sebagai state adapter Slides.
 - Data coverage dari pytest dengan branch coverage.
 
 ## Output
 
-- Paket `src/autooffice/deck_next/contracts` berisi kontrak schema, template,
+- Paket `src/autooffice/deck/contracts` berisi kontrak schema, template,
   chart, dan state dengan ID kasus stabil.
 - Checker `tools/quality/check_deck_template.py` yang memeriksa spec dan kedua
   template tanpa pytest.
@@ -99,7 +99,7 @@ path field yang stabil.
 
 ## Kepemilikan
 
-- `src/autooffice/deck_next/contracts/**` (baru)
+- `src/autooffice/deck/contracts/**` (baru)
 - `tools/quality/check_contracts.py`
 - `tools/quality/check_coverage.py`
 - `tools/quality/check_deck_template.py` (baru)

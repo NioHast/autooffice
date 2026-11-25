@@ -351,25 +351,25 @@ Klarifikasi F1-LAYOUT:
 
 ## Acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Perilaku F1-LAYOUT ada di `tests/deck/layout/`; golden visual per layout tetap deliverable F2.
+Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Perilaku F1-LAYOUT ada di `tests/deck/`; golden visual per layout tetap deliverable F2.
 
 | Aturan | Test kontrak |
 | --- | --- |
-| Rumus kolom dan `span` menghasilkan lebar yang benar. | `tests/deck/layout/test_grid.py` |
-| Jumlah `span` lebih dari 12 dalam satu row ditolak. | `tests/deck/layout/test_grid.py`, `tests/deck/layout/test_slots.py` |
-| `SlotSpec.span` 0 atau 13 ditolak; `BlockIR.span` di preset ditolak. | `tests/deck/layout/test_slots.py` |
-| Row preset asimetris 7+5 memakai lebar slot, bukan pembagian rata. | `tests/deck/layout/test_plan.py` |
-| Slot opsional yang absen tidak membagi ulang `span`. | `tests/deck/layout/test_plan.py` |
-| Field geometri authoring ditolak. | `tests/deck/layout/test_slots.py` |
-| Overflow teks, tabel, code, dan row menghasilkan error terstruktur. | `tests/deck/layout/test_measure.py`, `tests/deck/layout/test_plan.py` |
-| Slot wajib hilang dan block di luar slot ditolak. | `tests/deck/layout/test_slots.py` |
-| Grup `min_one_of` kosong, slot tidak dikenal, duplikat, atau tidak terisi ditolak. | `tests/deck/layout/test_slots.py`, `tests/deck/layout/test_presets_core.py` |
-| Hasil layout identik untuk input yang sama. | `tests/deck/layout/test_plan.py` |
-| Discovery preset deterministik; package tanpa preset ditolak. | `tests/deck/layout/test_registry.py` |
-| Batas row custom berasal dari `SlideIR.rows`; IR tanpa rows ditolak. | `tests/deck/layout/test_custom.py` |
-| `vertical_align` default `top`, header dipin, konten ditengahkan, dan overflow tidak berubah. | `tests/deck/layout/test_vertical_align.py` |
-| Row campuran `label` + `caption` tetap header; teks custom tanpa `role` dianggap konten. | `tests/deck/layout/test_vertical_align.py` |
-| Chart `bars`, `line`, dan `donut` menghitung slack dan ditengahkan tanpa mengecilkan media. | `tests/deck/layout/test_vertical_align.py` |
+| Rumus kolom dan `span` menghasilkan lebar yang benar. | `tests/deck/test_layouts_extra.py` |
+| Jumlah `span` lebih dari 12 dalam satu row ditolak. | `tests/deck/test_layouts_extra.py`, `tests/deck/test_layouts_extra.py` |
+| `SlotSpec.span` 0 atau 13 ditolak; `BlockIR.span` di preset ditolak. | `tests/deck/test_layouts_extra.py` |
+| Row preset asimetris 7+5 memakai lebar slot, bukan pembagian rata. | `tests/deck/test_layouts_extra.py` |
+| Slot opsional yang absen tidak membagi ulang `span`. | `tests/deck/test_layouts_extra.py` |
+| Field geometri authoring ditolak. | `tests/deck/test_layouts_extra.py` |
+| Overflow teks, tabel, code, dan row menghasilkan error terstruktur. | `tests/deck/test_layouts_extra.py`, `tests/deck/test_layouts_extra.py` |
+| Slot wajib hilang dan block di luar slot ditolak. | `tests/deck/test_layouts_extra.py` |
+| Grup `min_one_of` kosong, slot tidak dikenal, duplikat, atau tidak terisi ditolak. | `tests/deck/test_layouts_extra.py`, `tests/deck/test_layouts_extra.py` |
+| Hasil layout identik untuk input yang sama. | `tests/deck/test_layouts_extra.py` |
+| Discovery preset deterministik; package tanpa preset ditolak. | `tests/deck/test_layouts_extra.py` |
+| Batas row custom berasal dari `SlideIR.rows`; IR tanpa rows ditolak. | `tests/deck/test_layouts_extra.py` |
+| `vertical_align` default `top`, header dipin, konten ditengahkan, dan overflow tidak berubah. | `tests/deck/test_layouts_extra.py` |
+| Row campuran `label` + `caption` tetap header; teks custom tanpa `role` dianggap konten. | `tests/deck/test_layouts_extra.py` |
+| Chart `bars`, `line`, dan `donut` menghitung slack dan ditengahkan tanpa mengecilkan media. | `tests/deck/test_layouts_extra.py` |
 | Golden layout memeriksa posisi slot dan `span`. | `tests/golden/test_layout_*.py` (planned) |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

@@ -40,15 +40,14 @@ from pptx.util import Emu, Pt
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from autooffice.deck.layout.grid import Grid
 from autooffice.design.theme import Theme, resolve_theme
 from autooffice.design.tokens import THEME_NAMES
 from autooffice.errors import AutoOfficeError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SPEC_PACKAGE = "autooffice.deck_next"
+SPEC_PACKAGE = "autooffice.deck"
 SPEC_RESOURCE = "data/template-spec.yaml"
-DEFAULT_OUTPUT_DIR = REPO_ROOT / "src" / "autooffice" / "deck_next" / "data" / "templates"
+DEFAULT_OUTPUT_DIR = REPO_ROOT / "src" / "autooffice" / "deck" / "data" / "templates"
 HASH_FILE = "templates.sha256"
 
 LAYOUT_NAMES: tuple[str, ...] = (
@@ -98,6 +97,74 @@ MAX_ZIP_EPOCH = 4_354_819_199
 
 SlotKind = Literal["text", "bullets", "table", "chart", "diagram", "metric", "image"]
 TextAlign = Literal["left", "center"]
+
+
+@dataclass(frozen=True, slots=True)
+class Grid:
+    """Grid 12 kolom yang dihitung dari token theme untuk generator template."""
+
+    columns: int
+    gutter_emu: int
+    margin_left_emu: int
+    margin_right_emu: int
+    margin_top_emu: int
+    margin_bottom_emu: int
+    row_gap_emu: int
+    slide_width_emu: int
+    slide_height_emu: int
+
+    @classmethod
+    def from_theme(cls, theme: Theme) -> Grid:
+        """Bentuk grid dari token grid theme yang sudah di-resolve."""
+        tokens = theme.grid
+        return cls(
+            columns=tokens.columns,
+            gutter_emu=tokens.gutter_emu,
+            margin_left_emu=tokens.margin_left_emu,
+            margin_right_emu=tokens.margin_right_emu,
+            margin_top_emu=tokens.margin_top_emu,
+            margin_bottom_emu=tokens.margin_bottom_emu,
+            row_gap_emu=tokens.row_gap_emu,
+            slide_width_emu=tokens.slide_width_emu,
+            slide_height_emu=tokens.slide_height_emu,
+        )
+
+    @property
+    def content_left_emu(self) -> int:
+        """Batas kiri area konten."""
+        return self.margin_left_emu
+
+    @property
+    def content_top_emu(self) -> int:
+        """Batas atas area konten."""
+        return self.margin_top_emu
+
+    @property
+    def content_width_emu(self) -> int:
+        """Lebar area konten di antara margin kiri dan kanan."""
+        return self.slide_width_emu - self.margin_left_emu - self.margin_right_emu
+
+    @property
+    def content_height_emu(self) -> int:
+        """Tinggi area konten di antara margin atas dan bawah."""
+        return self.slide_height_emu - self.margin_top_emu - self.margin_bottom_emu
+
+    @property
+    def content_right_emu(self) -> int:
+        """Batas kanan area konten."""
+        return self.margin_left_emu + self.content_width_emu
+
+    def span_width(self, span: int) -> int:
+        """Hitung lebar ``span`` kolom."""
+        numerator = span * self.content_width_emu + (span - self.columns) * self.gutter_emu
+        return round(Fraction(numerator, self.columns))
+
+    def column_left(self, start_column: int) -> int:
+        """Hitung batas kiri kolom 0-based di dalam area konten."""
+        if start_column == self.columns:
+            return self.content_right_emu
+        numerator = start_column * (self.content_width_emu + self.gutter_emu)
+        return self.content_left_emu + round(Fraction(numerator, self.columns))
 
 
 class TemplateError(Exception):

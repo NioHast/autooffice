@@ -152,18 +152,18 @@ atau perilaku baru.
 
 ## Acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
+Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
 
 | Aturan | Test kontrak |
 | --- | --- |
-| Chart PPTX terdeteksi native dan bukan gambar. | `tests/deck/charts/test_native.py` |
-| Data chart XML sama dengan nilai YAML. | `tests/deck/charts/test_integration.py` |
-| Lima seri `bar` atau `line` ditolak. | `tests/deck/charts/test_spec.py` |
-| Donut dengan dua seri atau lima kategori ditolak. | `tests/deck/charts/test_spec.py` |
-| `chartSeries` lolos kontras 3:1 di indigo dan hitam. | `tests/deck/charts/test_colors.py`; `tests/design/test_contrast.py` |
-| Placeholder memakai marker `autooffice:chart:<chart_id>`. | `tests/deck/charts/test_placeholder.py` |
-| Preflight gagal tidak menghapus placeholder dan tidak memajukan `last_pushed_at`; progress state yang sudah tersimpan tetap ada. | `tests/google/test_replacement.py::test_push_deck_table_preflight_failure_persists_workbook_and_presentation` |
-| Satu tab per chart dan satu chart object per tab. | `tests/google/test_chart_contract.py` |
-| Rerun tidak membuat linked chart duplikat. | `tests/google/test_chart_contract.py` |
+| Chart PPTX terdeteksi native dan bukan gambar. | `tests/deck/test_chart.py` |
+| Data chart XML sama dengan nilai YAML. | `tests/deck/test_chart.py` |
+| Lima seri `bar` atau `line` ditolak. | `tests/deck/test_schema.py` |
+| Donut dengan dua seri atau lima kategori ditolak. | `tests/deck/test_schema.py` |
+| `chartSeries` lolos kontras 3:1 di indigo dan hitam. | `tests/deck/test_chart.py`; `tests/design/test_contrast.py` |
+| Placeholder memakai marker `autooffice:chart:<chart_id>`. | `tests/deck/test_chart.py` |
+| Preflight gagal tidak menghapus placeholder dan tidak memajukan `last_pushed_at`; progress state yang sudah tersimpan tetap ada. | `tests/deck/slides/test_publish.py::test_push_deck_table_preflight_failure_persists_workbook_and_presentation` |
+| Satu tab per chart dan satu chart object per tab. | `tests/deck/slides/test_charts.py` |
+| Rerun tidak membuat linked chart duplikat. | `tests/deck/slides/test_charts.py` |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

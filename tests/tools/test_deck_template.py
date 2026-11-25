@@ -16,8 +16,8 @@ from autooffice.design.theme import resolve_theme
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD_SCRIPT = ROOT / "tools" / "deck_template" / "build.py"
-SPEC_PATH = resources.files("autooffice.deck_next").joinpath("data", "template-spec.yaml")
-TEMPLATE_DIR = ROOT / "src" / "autooffice" / "deck_next" / "data" / "templates"
+SPEC_PATH = resources.files("autooffice.deck").joinpath("data", "template-spec.yaml")
+TEMPLATE_DIR = ROOT / "src" / "autooffice" / "deck" / "data" / "templates"
 THEME_NAMES = ("indigo", "hitam")
 LAYOUT_ORDER = (
     "cover",

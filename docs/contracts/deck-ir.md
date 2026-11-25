@@ -116,18 +116,18 @@ Contoh ini menunjukkan bentuk kontrak, bukan kode final.
 
 ## Acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini ada di suite terkait.
+Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini ada di suite terkait.
 
 | Aturan | Test kontrak |
 | --- | --- |
-| Mutasi dataclass IR memunculkan `FrozenInstanceError`. | `tests/contract/test_contract_shapes.py::test_frozen_instance_rejects_assignment` |
+| Mutasi dataclass IR memunculkan `FrozenInstanceError`. | `tests/deck/test_schema.py::test_frozen_instance_rejects_assignment` |
 | Import model tidak menarik renderer, Google, pptx, atau COM. | `tests/test_import_contracts.py` |
-| Compile dua kali menghasilkan manifest yang identik. | `tests/deck/model/test_compiler.py::test_compile_is_deterministic` |
-| Rows custom tersimpan eksplisit dan menutup seluruh block. | `tests/deck/model/test_compiler.py`, `tests/contract/test_contract_shapes.py` |
-| Setiap teks tampil punya binding dan setiap binding punya key. | `tests/deck/model/test_coverage.py` |
-| Key duplikat ditolak sebelum `DeckIR` dibuat. | `tests/deck/model/test_keys.py::test_key_registry_rejects_duplicate_key_and_names_both_paths` |
-| IR tidak memuat path output, state Google, atau `LayoutPlan`. | `tests/contract/test_contract_shapes.py::test_dataclass_fields_match_contract` |
-| `yaml_path` tersedia untuk apply dan tidak dihitung ulang dari key. | `tests/deck/model/test_keys.py::test_yaml_path_points_to_source_value` |
-| Field block divalidasi terhadap `BlockSpec` sebelum masuk IR. | `tests/deck/model/test_schema.py` |
+| Compile dua kali menghasilkan manifest yang identik. | `tests/deck/test_schema.py::test_compile_is_deterministic` |
+| Rows custom tersimpan eksplisit dan menutup seluruh block. | `tests/deck/test_schema.py`, `tests/deck/test_schema.py` |
+| Setiap teks tampil punya binding dan setiap binding punya key. | `tests/deck/test_schema.py` |
+| Key duplikat ditolak sebelum `DeckIR` dibuat. | `tests/deck/test_schema.py::test_key_registry_rejects_duplicate_key_and_names_both_paths` |
+| IR tidak memuat path output, state Google, atau `LayoutPlan`. | `tests/deck/test_schema.py::test_dataclass_fields_match_contract` |
+| `yaml_path` tersedia untuk apply dan tidak dihitung ulang dari key. | `tests/deck/test_schema.py::test_yaml_path_points_to_source_value` |
+| Field block divalidasi terhadap `BlockSpec` sebelum masuk IR. | `tests/deck/test_schema.py` |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

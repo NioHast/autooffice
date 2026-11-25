@@ -1,8 +1,7 @@
 """Rule ``banned_phrases``: frasa literal Indonesia dan Inggris.
 
-Daftar default Indonesia diadaptasi dari ``scripts/check-copy.js`` deck-studio.
-Daftar Inggris memuat kata dan frasa stok yang paling sering muncul pada naskah
-mesin. ``copy.yaml`` hanya boleh menambah frasa literal; regex tidak diterima.
+Daftar default diambil dari engine lama agar hasil checker tetap konsisten.
+``copy.yaml`` hanya boleh menambah frasa literal; regex tidak diterima.
 """
 
 import re
@@ -10,7 +9,6 @@ from collections.abc import Mapping
 from types import MappingProxyType
 
 from ..config import Language
-from ..diagnostics import RuleViolation
 
 DEFAULT_BANNED_PHRASES: Mapping[Language, tuple[str, ...]] = MappingProxyType(
     {
@@ -92,8 +90,6 @@ DEFAULT_BANNED_PHRASES: Mapping[Language, tuple[str, ...]] = MappingProxyType(
         ),
     }
 )
-
-_HINT = "Tulis pernyataan langsung dan konkret; lihat docs/learn/humanizer.md."
 _APOSTROPHES = str.maketrans({"\u2018": "'", "\u2019": "'"})
 
 
@@ -102,25 +98,17 @@ def check_banned_phrases(
     *,
     language: Language = "id",
     extra: Mapping[Language, tuple[str, ...]] | None = None,
-) -> tuple[RuleViolation, ...]:
-    """Cari frasa terlarang sesuai rule pack bahasa."""
-    phrases = _phrases_for(language, extra)
+) -> tuple[str, ...]:
+    """Kembalikan pesan untuk setiap frasa terlarang yang ditemukan."""
+    messages: list[str] = []
     normalized = text.translate(_APOSTROPHES)
-    violations: list[RuleViolation] = []
-    for phrase in phrases:
+    for phrase in _phrases_for(language, extra):
         literal = phrase.translate(_APOSTROPHES)
         pattern = re.compile(rf"(?<!\w){re.escape(literal)}(?!\w)", re.IGNORECASE)
-        match = pattern.search(normalized)
-        if match is None:
+        if pattern.search(normalized) is None:
             continue
-        violations.append(
-            RuleViolation(
-                message=f"Teks memakai frasa terlarang: '{phrase}'.",
-                hint=_HINT,
-                offset=match.start(),
-            )
-        )
-    return tuple(violations)
+        messages.append(f"Teks memakai frasa terlarang: '{phrase}'.")
+    return tuple(messages)
 
 
 def _phrases_for(
@@ -136,3 +124,6 @@ def _phrases_for(
         seen.add(folded)
         merged.append(phrase)
     return tuple(merged)
+
+
+__all__ = ["DEFAULT_BANNED_PHRASES", "check_banned_phrases"]

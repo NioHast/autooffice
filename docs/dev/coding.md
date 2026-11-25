@@ -244,7 +244,7 @@ adalah adapter non-Mapping, tulis `# noqa: SIM118` dengan alasan.
 ## Kompleksitas
 
 `tools/quality/check_complexity.py` secara default mengukur
-`src/autooffice/docx/**/*.py` dan `src/autooffice/deck_next/**/*.py`. Path lain
+`src/autooffice/docx/**/*.py` dan `src/autooffice/deck/**/*.py`. Path lain
 dapat ditambahkan eksplisit, misalnya
 `uv run python tools/quality/check_complexity.py src/autooffice/deck`.
 Ambangnya dipilih agar fungsi tetap dapat ditinjau, diuji per perilaku, dan
@@ -421,8 +421,8 @@ Fitur berikut sudah dipakai dan menjadi gaya default:
 - Anotasi lazy PEP 649/749. Tidak ada future import dan forward reference
   ditulis tanpa tanda kutip.
 - Sintaks parameter tipe PEP 695 untuk alias dan generic baru. Alias memakai
-  `type Nama = ...`, misalnya `type ZipSource = str | os.PathLike[str] | BinaryIO`
-  di `src/autooffice/common/zip.py`. Jangan memakai `TypeVar` atau `Generic`
+  `type Nama = ...`, misalnya `type JsonDocument = dict[str, Any]`
+  di `src/autooffice/docx/filter/__init__.py`. Jangan memakai `TypeVar` atau `Generic`
   eksplisit untuk kode baru.
 - Builtin generik dan `X | None` untuk semua anotasi baru.
 - PEP 758 mengizinkan `except` tanpa tanda kurung untuk beberapa tipe

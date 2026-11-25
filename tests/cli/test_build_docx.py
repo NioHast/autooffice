@@ -346,17 +346,6 @@ def test_build_requires_report_name(
     assert "report_name" in capsys.readouterr().err
 
 
-def test_keep_rejected_for_deck_input(
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    deck = tmp_path / "deck.yaml"
-    deck.write_text("schema: autooffice.deck/v1\n", encoding="utf-8")
-
-    assert main(["build", str(deck), "--target", "pptx", "--keep"]) == 2
-    assert "--keep" in capsys.readouterr().err
-
-
 def test_build_rejects_pdf_target(tmp_path: Path) -> None:
     source = _markdown(tmp_path)
 

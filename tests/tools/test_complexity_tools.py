@@ -158,10 +158,10 @@ def test_text_output_prints_violation_table(
     assert "params" in output
 
 
-def test_default_patterns_cover_docx_and_deck_next() -> None:
+def test_default_patterns_cover_docx_and_deck() -> None:
     assert check_complexity.DEFAULT_PATTERNS == (
         "src/autooffice/docx/**/*.py",
-        "src/autooffice/deck_next/**/*.py",
+        "src/autooffice/deck/**/*.py",
     )
 
 
@@ -177,7 +177,7 @@ def test_gate_complexity_is_one_blocking_step() -> None:
     assert steps["complexity"].blocking is True
 
 
-def test_default_targets_scan_docx_and_deck_next(
+def test_default_targets_scan_docx_and_deck(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _write(
@@ -187,7 +187,7 @@ def test_default_targets_scan_docx_and_deck_next(
     )
     _write(
         tmp_path,
-        "src/autooffice/deck_next/render/module.py",
+        "src/autooffice/deck/render/module.py",
         "def multiply(left: int, right: int) -> int:\n    return left * right\n",
     )
     monkeypatch.chdir(tmp_path)
@@ -224,12 +224,12 @@ def test_multiple_patterns_are_combined(tmp_path: Path) -> None:
     )
     _write(
         tmp_path,
-        "src/autooffice/deck_next/render/module.py",
+        "src/autooffice/deck/render/module.py",
         "def multiply(left: int, right: int) -> int:\n    return left * right\n",
     )
     patterns = [
         str(tmp_path / "src" / "autooffice" / "docx" / "**" / "*.py"),
-        str(tmp_path / "src" / "autooffice" / "deck_next"),
+        str(tmp_path / "src" / "autooffice" / "deck"),
     ]
 
     result = check_complexity.check(patterns)

@@ -14,19 +14,19 @@ termasuk untuk memperbaiki konflik.
 
 | Owner/lane | Path atau glob | Fase | Catatan |
 | --- | --- | --- | --- |
-| integration owner | `pyproject.toml`, `uv.lock`, `src/autooffice/__init__.py`, `src/autooffice/__main__.py`, `src/autooffice/cli/**`, `src/autooffice/common/**`, `src/autooffice/errors.py`, `src/autooffice/deck/blocks/registry.py`, `src/autooffice/deck/layout/registry.py`, `src/autooffice/deck/render/protocol.py`, `docs/contracts/README.md`, `docs/contracts/cli.md`, `docs/contracts/coverage.md`, `docs/decisions/**`, `docs/README.md`, `docs/user/cli.md`, `docs/dev/**`, `tests/acceptance/**`, `README.md`, `AGENTS.md` | 0-3 | Entry point, CLI, registry, dependency, acceptance, docs developer, dan navigasi. `.github/workflows/**` dihapus. `render/protocol.py` diserahkan ke PPTX owner setelah F1-PPTX. |
+| integration owner | `pyproject.toml`, `uv.lock`, `src/autooffice/__init__.py`, `src/autooffice/__main__.py`, `src/autooffice/cli/**`, `src/autooffice/common/**`, `src/autooffice/errors.py`, `src/autooffice/deck/model`, `src/autooffice/deck/template`, `src/autooffice/deck/render`, `docs/contracts/README.md`, `docs/contracts/cli.md`, `docs/contracts/coverage.md`, `docs/decisions/**`, `docs/README.md`, `docs/user/cli.md`, `docs/dev/**`, `tests/acceptance/**`, `README.md`, `AGENTS.md` | 0-3 | Entry point, CLI, registry, dependency, acceptance, docs developer, dan navigasi. `.github/workflows/**` dihapus. `render/protocol.py` diserahkan ke PPTX owner setelah F1-PPTX. |
 | design owner | `src/autooffice/design/**`, `tests/design/**`, `docs/contracts/design-token.md` | 1-3 | Token, theme Arial, pengukuran Liberation Sans, dan kontrak token setelah F1-DESIGN. |
 | DOCX owner | `src/autooffice/docx/**`, `tests/docx/**`, `examples/*-single/**`, `docs/contracts/docx.md` | 1-3 | Migrasi DOCX, contoh lama, dan kontrak DOCX setelah F1-DOCX. |
 | model owner | `src/autooffice/deck/model/**`, `src/autooffice/deck/blocks/**` kecuali `registry.py`, `tests/deck/model/**`, `docs/contracts/deck-schema.md`, `docs/contracts/key-grammar.md`, `docs/contracts/deck-ir.md`, `docs/contracts/block-spec.md` | 1-3 | Schema, compiler, key, IR, block spec, dan registry block setelah F1-MODEL. |
-| layout owner | `src/autooffice/deck/layout/**` kecuali `presets/`, `custom.py`, dan `registry.py`, `tests/deck/layout/**`, `docs/contracts/layout-spec.md` | 1-2 | Grid, measure, rows, overflow, discovery preset, dan kontrak layout setelah F1-LAYOUT. |
-| custom grid owner | `src/autooffice/deck/layout/custom.py` dan test uniknya | 2 | Custom composition level 2. |
+| layout owner | `src/autooffice/deck/layout/**` kecuali `presets/`, `custom.py`, dan `registry.py`, `tests/deck/**`, `docs/contracts/layout-spec.md` | 1-2 | Grid, measure, rows, overflow, discovery preset, dan kontrak layout setelah F1-LAYOUT. |
+| custom grid owner | `src/autooffice/deck/render` dan test uniknya | 2 | Custom composition level 2. |
 | layout lane owners | `src/autooffice/deck/layout/presets/*.py`, test dan golden unik per layout | 2 | Satu owner per file preset. |
-| charts owner | `src/autooffice/deck/charts/**`, `src/autooffice/deck/render/pptx/chart.py`, `tests/deck/charts/**`, `docs/contracts/chart-contract.md` | 2-3 | Transfer ownership chart dan kontrak chart setelah F2-CHARTS. |
+| charts owner | `src/autooffice/deck/charts/**`, `src/autooffice/deck/render`, `tests/deck/charts/**`, `docs/contracts/chart-contract.md` | 2-3 | Transfer ownership chart dan kontrak chart setelah F2-CHARTS. |
 | copy owner | `src/autooffice/deck/copy/**`, `src/autooffice/deck/transcript/**`, `tests/deck/copy/**`, `tests/fixtures/copy/**`, `docs/contracts/copy.md`, `docs/contracts/transcript.md` | 1-3 | Rule copy, config, parser transkrip, dan kontraknya. |
-| PPTX owner | `src/autooffice/deck/render/pptx/**` kecuali `chart.py`, `tests/deck/render/pptx/**`, `docs/contracts/pptx-renderer.md` | 1-3 | Primitives, coverage, dan kontrak PPTX setelah F1-PPTX; protokol renderer diambil alih setelah handoff. |
+| PPTX owner | `src/autooffice/deck/render/pptx/**` kecuali `chart.py`, `tests/deck/**`, `docs/contracts/pptx-renderer.md` | 1-3 | Primitives, coverage, dan kontrak PPTX setelah F1-PPTX; protokol renderer diambil alih setelah handoff. |
 | Google owner | `src/autooffice/google/**`, `tests/google/**`, `docs/contracts/google-state.md` | 2-3 | Satu owner untuk seluruh Google dan kontrak state setelah F2-GOOGLE. |
 | demo deck owner | `examples/demo-deck/**` termasuk `transcripts.md` dan `copy.yaml`, `tests/fixtures/demo/**` | 2-3 | Demo acceptance. |
-| test infrastructure owner | `tests/conftest.py`, `tests/fixtures/**`, `tests/contract/**` bersama integration, `tests/golden/**` bersama integration, `tools/quality/**`, `docs/dev/**` bersama integration | 1-3 | Fixture shared, gate, docs developer, dan kontrak test setelah F1-TEST. |
+| test infrastructure owner | `tests/conftest.py`, `tests/fixtures/**`, `tests/deck/**` bersama integration, `tests/golden/**` bersama integration, `tools/quality/**`, `docs/dev/**` bersama integration | 1-3 | Fixture shared, gate, docs developer, dan kontrak test setelah F1-TEST. |
 | docs owner | `docs/user/**` kecuali `docs/user/cli.md`, `docs/learn/**` | 2-3 | Dokumentasi pengguna dan konsep. |
 
 ## Kepemilikan kontrak F0
@@ -64,11 +64,11 @@ tidak ada berkas tanpa owner.
 
 | Berkas atau glob | Owner F0 | Handoff |
 | --- | --- | --- |
-| `src/autooffice/deck/model/deck_ir.py` | integration owner | model owner, F1-MODEL |
-| `src/autooffice/deck/blocks/spec.py` | integration owner | model owner, F1-MODEL |
-| `src/autooffice/deck/layout/spec.py` | integration owner | layout owner, F1-LAYOUT |
+| `src/autooffice/deck/model/ir.py` | integration owner | model owner, F1-MODEL |
+| `src/autooffice/deck/config/schema.py` | integration owner | model owner, F1-MODEL |
+| `src/autooffice/deck/template` | integration owner | layout owner, F1-LAYOUT |
 | `src/autooffice/design/theme.py` | integration owner | design owner, F1-DESIGN |
-| `src/autooffice/deck/render/protocol.py` | integration owner | PPTX owner, F1-PPTX |
+| `src/autooffice/deck/render` | integration owner | PPTX owner, F1-PPTX |
 | `src/autooffice/**/__init__.py` | integration owner | owner domain per package, F1/F2; `src/autooffice/__init__.py` tetap integration owner |
 | `tools/quality/check_no_legacy.py` | integration owner | test infrastructure owner, F1-TEST |
 | `docs/learn/README.md` | integration owner | docs owner, F2-DOCS |
@@ -88,7 +88,7 @@ Marker package mengikuti owner domain direktori induknya; root
    mengedit registry.
 4. Registry layout F0 adalah daftar statis. Discovery preset deterministik
    adalah deliverable F1-LAYOUT; sampai itu ada, menambah preset memerlukan
-   integration owner mengubah `src/autooffice/deck/layout/registry.py`.
+   integration owner mengubah `src/autooffice/deck/template`.
 5. Block registry tetap untuk 11 block type. Block type baru memerlukan ADR.
 6. `pyproject.toml` dan `uv.lock` tidak boleh diedit lane. Dependency request
    ditulis di lane card dan dieksekusi integration owner.
@@ -115,9 +115,9 @@ Lane layout data menambah preset baru tanpa menyentuh registry:
 
 ```text
 + src/autooffice/deck/layout/presets/data.py
-+ tests/deck/layout/test_layout_data.py
++ tests/deck/test_layout_data.py
 + tests/golden/layout/data.yaml
-! src/autooffice/deck/layout/registry.py  (integration owner)
+! src/autooffice/deck/template  (integration owner)
 ```
 
 Discovery preset F1-LAYOUT menemukan file baru. Sampai discovery itu ada,

@@ -56,7 +56,7 @@ entry yang bermasalah dan nilai batasnya.
 
 `autooffice.deck.render.pptx.xml` memakai batas ZIP yang sama dari
 `autooffice.common.zip` untuk paket PPTX dan workbook XLSX tertanam.
-Pelanggaran melempar `PptxRenderError` dengan kode `PPTX-ZIP-LIMIT`.
+Pelanggaran melempar `PptxRenderError` dengan kode `DECK-RENDER`.
 Pemeriksaan berlaku untuk `forbidden_node_paths`, `validate_package`,
 `normalize_embedded_workbooks`, `content_hash`, dan workbook di dalamnya.
 
@@ -71,7 +71,7 @@ Semua part XML di-parse dengan parser yang dikonfigurasi:
 - `huge_tree=False`
 
 Part yang memuat `DOCTYPE`, internal DTD, atau node entity ditolak dengan
-`PptxRenderError` berkode `PPTX-XML-UNSAFE`, sebelum traversal node.
+`PptxRenderError` berkode `DECK-RENDER`, sebelum traversal node.
 
 Kontrak import melarang `autooffice.deck.render.pptx` mengimpor
 `autooffice.docx`. Karena itu parser aman DOCX dan PPTX dijaga ekuivalen dan
@@ -112,8 +112,8 @@ Graphviz.
 
 - `tests/docx/test_package_roundtrip.py`
 - `tests/docx/test_validate_stage.py`
-- `tests/deck/render/pptx/test_xml_security.py`
-- `tests/deck/model/test_loader_limits.py`
+- `tests/deck/test_build.py`
+- `tests/deck/test_schema.py`
 
 Fixture ZIP bom berukuran di bawah 64 KB: central directory mengklaim
 `file_size = 0` sementara data aktual 2 MiB. Test memakai batas entry rendah

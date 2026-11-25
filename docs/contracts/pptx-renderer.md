@@ -164,7 +164,7 @@ substitusi font.
 | Coverage | Key asing dilaporkan lewat `unkeyed_visible` karena `CoverageReport` F0 tidak punya field `extra`. | Bentuk `CoverageReport` tidak berubah. |
 | Workspace | Path gambar relatif diselesaikan terhadap `RenderRequest.workspace`. | Tidak membaca YAML atau file token. |
 
-Test perilaku F1 ada di `tests/deck/render/pptx/`. Artefak tetap ditulis
+Test perilaku F1 ada di `tests/deck/`. Artefak tetap ditulis
 atomik setelah coverage lulus; bila coverage gagal, file final tidak dibuat.
 
 ## Invariant
@@ -188,20 +188,20 @@ atomik setelah coverage lulus; bila coverage gagal, file final tidak dibuat.
 
 ## Acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini ada di suite terkait.
+Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini ada di suite terkait.
 
 | Aturan | Test kontrak |
 | --- | --- |
-| Tidak ada `<p:timing>` dan `<p:transition>` di PPTX. | `tests/deck/render/pptx/test_renderer.py::test_renderer_never_writes_timing_or_transition` |
-| Font family Arial dan tidak ada part font tertanam. | `tests/deck/render/pptx/test_pptx_fonts.py`. |
+| Tidak ada `<p:timing>` dan `<p:transition>` di PPTX. | `tests/deck/test_build.py::test_renderer_never_writes_timing_or_transition` |
+| Font family Arial dan tidak ada part font tertanam. | `tests/deck/test_build.py`. |
 | Build PPTX tidak memanggil Office atau COM. | `tests/cli/test_deck_build.py`; review import. |
-| Table terdeteksi native, bukan gambar atau shape group. | `tests/deck/render/pptx/test_table.py` |
-| Chart terdeteksi native dan data sama dengan IR. | `tests/deck/render/pptx/test_chart.py` |
-| Shape teks berkey punya `name` dan `title` yang cocok. | `tests/deck/render/pptx/test_blocks.py` |
-| Image dan diagram punya alt manusia di `descr`. | `tests/deck/render/pptx/test_image.py` |
-| Notes hanya dibuat untuk slide yang punya `notes`. | `tests/deck/render/pptx/test_renderer.py` |
-| Coverage gagal berarti tidak ada output final. | `tests/deck/render/pptx/test_renderer.py` |
+| Table terdeteksi native, bukan gambar atau shape group. | `tests/deck/test_build.py` |
+| Chart terdeteksi native dan data sama dengan IR. | `tests/deck/test_chart.py` |
+| Shape teks berkey punya `name` dan `title` yang cocok. | `tests/deck/test_build.py` |
+| Image dan diagram punya alt manusia di `descr`. | `tests/deck/test_build.py` |
+| Notes hanya dibuat untuk slide yang punya `notes`. | `tests/deck/test_build.py` |
+| Coverage gagal berarti tidak ada output final. | `tests/deck/test_build.py` |
 | PPTX terbuka di PowerPoint tanpa repair. | Verifikasi manual pada gate final; `python-pptx` membuka hasil di tes. |
-| Golden PPTX memeriksa struktur dan posisi slot. | Belum ada golden; struktur diuji di `tests/deck/render/pptx/test_blocks.py`. |
+| Golden PPTX memeriksa struktur dan posisi slot. | Belum ada golden; struktur diuji di `tests/deck/test_build.py`. |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

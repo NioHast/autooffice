@@ -5,10 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import autooffice.deck.media.plantuml as plantuml_module
 import autooffice.google
 from autooffice.cli import doctor
-from autooffice.deck.media.plantuml import PlantUmlError
 from autooffice.design import fonts
 
 CHECK_NAMES = ("python", "pandoc", "plantuml", "font-assets", "google", "workspace")
@@ -36,14 +34,20 @@ def _patch_offline(
     monkeypatch: pytest.MonkeyPatch,
     *,
     tools: dict[str, str] | None = None,
-    plantuml_release: str = "1.2026.10",
-    plantuml_version_error: PlantUmlError | None = None,
+    plantuml_status: tuple[bool, str] | None = None,
     font_assets_status: tuple[bool, str] = (True, "aset font siap"),
     google_status: tuple[bool, str] | None = (True, "google siap"),
 ) -> None:
     """Isolasi doctor dari tool terpasang, PlantUML nyata, dan jaringan."""
     available = tools or {}
     plantuml = Path(available["plantuml"]) if "plantuml" in available else None
+    status = plantuml_status
+    if status is None:
+        status = (
+            (True, f"1.2026.10 - {plantuml}")
+            if plantuml is not None
+            else (False, "tidak ditemukan; set AUTOOFFICE_PLANTUML untuk diagram PlantUML")
+        )
 
     monkeypatch.setattr(doctor, "_find_tool", lambda name: available.get(name))
     monkeypatch.setattr(
@@ -51,19 +55,7 @@ def _patch_offline(
         "_tool_version",
         lambda command: f"{command} 3.13.2" if command else None,
     )
-    monkeypatch.setattr(doctor, "_find_plantuml", lambda: plantuml)
-    if plantuml_version_error is None:
-        monkeypatch.setattr(
-            doctor,
-            "_plantuml_release",
-            lambda found: plantuml_release if found is not None else None,
-        )
-    else:
-
-        def fail(_executable: Path) -> str:
-            raise plantuml_version_error
-
-        monkeypatch.setattr(plantuml_module, "plantuml_version", fail)
+    monkeypatch.setattr(doctor, "_plantuml_status", lambda: status)
     monkeypatch.setattr(doctor, "_font_assets_status", lambda: font_assets_status)
     if google_status is not None:
         monkeypatch.setattr(doctor, "_google_status", lambda: google_status)
@@ -154,25 +146,19 @@ def test_doctor_missing_plantuml_is_optional(
     check = next(check for check in report.checks if check.name == "plantuml")
     assert check.ok is False
     assert check.required is False
-    assert check.detail == "tidak ditemukan; diperlukan hanya untuk diagram PlantUML"
+    assert check.detail == "tidak ditemukan; set AUTOOFFICE_PLANTUML untuk diagram PlantUML"
     assert report.ok is True
 
 
-@pytest.mark.parametrize(
-    "message",
-    ["versi tidak terbaca", "PlantUML 1.2025.9 terlalu lama"],
-    ids=["unreadable", "too-old"],
-)
-def test_doctor_plantuml_unusable_version_reports_path_and_minimum(
+def test_doctor_plantuml_without_java_reports_missing_env(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    message: str,
 ) -> None:
     executable = tmp_path / "plantuml.jar"
     _patch_offline(
         monkeypatch,
         tools={"plantuml": str(executable)},
-        plantuml_version_error=PlantUmlError(message, code="PLANTUML-VERSION"),
+        plantuml_status=(False, f"{executable} (java belum diset: AUTOOFFICE_JAVA)"),
     )
 
     report = doctor.doctor_report(("pptx",))
@@ -181,10 +167,34 @@ def test_doctor_plantuml_unusable_version_reports_path_and_minimum(
     assert check.ok is False
     assert check.required is False
     assert str(executable) in check.detail
-    assert "versi tidak terbaca" in check.detail
-    minimum = ".".join(str(part) for part in plantuml_module.MIN_PLANTUML_VERSION)
-    assert f"butuh {minimum}" in check.detail
+    assert "AUTOOFFICE_JAVA" in check.detail
     assert report.ok is True
+
+
+def test_plantuml_status_uses_renderer_environment(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    jar = tmp_path / "plantuml.jar"
+    java = tmp_path / "java.exe"
+    jar.write_bytes(b"jar")
+    java.write_bytes(b"java")
+    monkeypatch.setenv("AUTOOFFICE_PLANTUML", str(jar))
+    monkeypatch.setenv("AUTOOFFICE_JAVA", str(java))
+
+    assert doctor._plantuml_status() == (True, f"{jar} - {java}")
+
+
+def test_plantuml_status_reports_missing_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("AUTOOFFICE_PLANTUML", raising=False)
+    monkeypatch.delenv("AUTOOFFICE_JAVA", raising=False)
+
+    ok, detail = doctor._plantuml_status()
+
+    assert ok is False
+    assert "AUTOOFFICE_PLANTUML" in detail
 
 
 def test_doctor_slides_requires_font_assets(
