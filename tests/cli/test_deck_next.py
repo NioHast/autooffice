@@ -134,20 +134,24 @@ def test_without_next_env_uses_existing_engine(
     assert calls[0][1] == ("pptx",)
 
 
-def test_next_engine_rejects_slides_target(
+def test_next_engine_slides_without_credentials_reports_error(
     deck_v2: Path,
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setenv("AUTOOFFICE_DECK_ENGINE", "next")
+    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
+    monkeypatch.setenv("AUTOOFFICE_GOOGLE_TOKEN", str(tmp_path / "missing-token.json"))
 
     code = main(["build", str(deck_v2), "--target", "slides"])
 
     captured = capsys.readouterr()
-    assert code == 2
-    assert "slides" in captured.err
-    assert "belum didukung" in captured.err
-    assert "--target pptx" in captured.err
+    assert code == 1
+    assert "[ERROR]" in captured.err
+    assert "belum didukung" not in captured.err
+    assert "Traceback" not in captured.err
 
 
 def test_next_engine_requires_pptx_target(

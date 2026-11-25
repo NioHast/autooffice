@@ -208,7 +208,7 @@ def _run_check(args: argparse.Namespace) -> int:
     _validate_theme(theme, kind)
     raw_target = cast("str | None", args.target)
     if _uses_deck_next(kind):
-        _next_engine_targets(raw_target, required=False)
+        _next_engine_targets(raw_target, required=False, allow_slides=False)
         from .deck_next import check_deck_command
 
         return check_deck_command(source, theme)
@@ -241,9 +241,9 @@ def _run_build_deck_next(
     dry_run: bool,
     sync: str | None,
 ) -> int:
-    """Validasi flag build lalu jalankan engine deck v2 untuk target PPTX."""
+    """Validasi flag build lalu jalankan engine deck v2 untuk target yang didukung."""
     _validate_theme(theme, InputKind.DECK)
-    _next_engine_targets(raw_target, required=True)
+    targets = _next_engine_targets(raw_target, required=True)
     if dry_run:
         raise CliError(
             "--dry-run belum didukung oleh engine deck baru",
@@ -256,9 +256,15 @@ def _run_build_deck_next(
             code="CLI-SYNC-TARGET",
             exit_code=2,
         )
-    from .deck_next import build_deck_command
+    from .deck_next import build_deck_command, build_slides_command
 
-    return build_deck_command(source, out, theme, keep)
+    if "pptx" in targets:
+        code = build_deck_command(source, out, theme, keep)
+        if code != 0:
+            return code
+    if "slides" in targets:
+        return build_slides_command(source, out, theme, keep)
+    return 0
 
 
 def _uses_deck_next(kind: InputKind) -> bool:
@@ -266,22 +272,29 @@ def _uses_deck_next(kind: InputKind) -> bool:
     return kind is InputKind.DECK and os.environ.get(_DECK_ENGINE_ENV) == _DECK_NEXT_ENGINE
 
 
-def _next_engine_targets(raw_target: str | None, *, required: bool) -> tuple[str, ...]:
+def _next_engine_targets(
+    raw_target: str | None,
+    *,
+    required: bool,
+    allow_slides: bool = True,
+) -> tuple[str, ...]:
     """Parse target yang didukung engine deck v2 dan tolak target lain."""
+    hint = "--target pptx atau --target slides" if allow_slides else "--target pptx"
     if raw_target is None:
         if required:
             raise CliError(
-                "--target pptx wajib untuk engine deck baru",
+                f"{hint} wajib untuk engine deck baru",
                 code="CLI-TARGET-MISSING",
                 exit_code=2,
             )
         return ()
     targets = parse_targets(raw_target, InputKind.DECK, required=False)
-    unsupported = tuple(target for target in targets if target != "pptx")
+    allowed = {"pptx", "slides"} if allow_slides else {"pptx"}
+    unsupported = tuple(target for target in targets if target not in allowed)
     if unsupported:
         raise CliError(
             f"target {', '.join(unsupported)} belum didukung oleh engine deck baru; "
-            "gunakan --target pptx",
+            f"gunakan {hint}",
             code="CLI-TARGET-UNSUPPORTED",
             exit_code=2,
         )
