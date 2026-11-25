@@ -32,6 +32,8 @@ MANIFEST_NAME = "build.json"
 FIXED_ZIP_TIME = (2000, 1, 1, 0, 0, 0)
 FIXED_CORE_TIME = "2000-01-01T00:00:00Z"
 ZIP_COMPRESSION_LEVEL = 9
+EMBEDDED_WORKBOOK_PREFIX = "ppt/embeddings/"
+EMBEDDED_WORKBOOK_SUFFIX = ".xlsx"
 CORE_NS = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
 DC_NS = "http://purl.org/dc/elements/1.1/"
 DCTERMS_NS = "http://purl.org/dc/terms/"
@@ -315,8 +317,8 @@ def _set_core_text(root: etree._Element, tag: str, value: str) -> None:
     element.text = value
 
 
-def _normalize_core(data: bytes, *, title: str, author: str) -> bytes:
-    """Normalisasi core properties agar build deterministik."""
+def _parse_core(data: bytes, label: str) -> etree._Element:
+    """Parse core properties dengan parser XML yang aman."""
     parser = etree.XMLParser(
         resolve_entities=False,
         no_network=True,
@@ -325,26 +327,87 @@ def _normalize_core(data: bytes, *, title: str, author: str) -> bytes:
         huge_tree=False,
     )
     try:
-        root = etree.fromstring(data, parser=parser)
+        return etree.fromstring(data, parser=parser)
     except etree.LxmlError as error:
-        raise DeckError(
-            DECK_OUTPUT, f"core properties bukan XML valid: {error}", path="output"
-        ) from error
+        raise DeckError(DECK_OUTPUT, f"{label} bukan XML valid: {error}", path="output") from error
+
+
+def _serialize_core(root: etree._Element) -> bytes:
+    """Serialisasi core properties secara deterministik."""
+    return bytes(etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True))
+
+
+def _normalize_core(data: bytes, *, title: str, author: str) -> bytes:
+    """Normalisasi core properties agar build deterministik."""
+    root = _parse_core(data, "core properties")
     _set_core_text(root, f"{{{DC_NS}}}title", title)
     _set_core_text(root, f"{{{DC_NS}}}creator", author)
     _set_core_text(root, f"{{{CORE_NS}}}lastModifiedBy", "AutoOffice")
     _set_core_text(root, f"{{{CORE_NS}}}revision", "1")
     _set_core_text(root, f"{{{DCTERMS_NS}}}created", FIXED_CORE_TIME)
     _set_core_text(root, f"{{{DCTERMS_NS}}}modified", FIXED_CORE_TIME)
-    return bytes(etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True))
+    return _serialize_core(root)
+
+
+def _normalize_workbook_core(data: bytes) -> bytes:
+    """Patok timestamp core properties workbook tertanam."""
+    root = _parse_core(data, "core properties workbook tertanam")
+    _set_core_text(root, f"{{{DCTERMS_NS}}}created", FIXED_CORE_TIME)
+    _set_core_text(root, f"{{{DCTERMS_NS}}}modified", FIXED_CORE_TIME)
+    return _serialize_core(root)
+
+
+def _normalize_workbook(data: bytes) -> bytes:
+    """Tulis ulang workbook tertanam dengan timestamp isi dan ZIP yang tetap.
+
+    Aspose menulis waktu build ke header ZIP setiap entry workbook chart.
+    Isi part sendiri identik antar-build, jadi normalisasi hanya menyentuh
+    metadata ZIP dan timestamp ``docProps/core.xml``; struktur workbook tetap.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as workbook:
+            names = [info.filename for info in workbook.infolist() if not info.is_dir()]
+            if len(names) != len(set(names)):
+                raise DeckError(
+                    DECK_OUTPUT,
+                    "workbook tertanam memuat entry ZIP duplikat",
+                    path="output",
+                )
+            parts = {name: workbook.read(name) for name in names}
+    except zipfile.BadZipFile as error:
+        raise DeckError(
+            DECK_OUTPUT, f"workbook tertanam tidak valid: {error}", path="output"
+        ) from error
+    core = parts.get("docProps/core.xml")
+    if core is not None:
+        parts["docProps/core.xml"] = _normalize_workbook_core(core)
+    stream = io.BytesIO()
+    with zipfile.ZipFile(
+        stream,
+        mode="w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=ZIP_COMPRESSION_LEVEL,
+    ) as archive:
+        for name in sorted(parts):
+            info = zipfile.ZipInfo(name, date_time=FIXED_ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 0
+            info.external_attr = 0
+            archive.writestr(info, parts[name])
+    return stream.getvalue()
 
 
 def _normalize_package(data: bytes, *, title: str, author: str) -> bytes:
-    """Tulis ulang paket dengan urutan, timestamp, dan core properties tetap."""
+    """Tulis ulang paket dengan urutan, timestamp, core, dan workbook tetap."""
     parts = _read_package(data)
     core = parts.get("docProps/core.xml")
     if core is not None:
         parts["docProps/core.xml"] = _normalize_core(core, title=title, author=author)
+    for name in parts:
+        if name.startswith(EMBEDDED_WORKBOOK_PREFIX) and name.lower().endswith(
+            EMBEDDED_WORKBOOK_SUFFIX
+        ):
+            parts[name] = _normalize_workbook(parts[name])
     stream = io.BytesIO()
     with zipfile.ZipFile(
         stream,

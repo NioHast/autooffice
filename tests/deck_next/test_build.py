@@ -3,10 +3,12 @@
 import base64
 import hashlib
 import json
+import zipfile
 from copy import deepcopy
 from pathlib import Path
 
 import pytest
+from lxml import etree
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
@@ -21,6 +23,8 @@ from autooffice.deck_next.verify.output import verify_output
 PNG_1X1 = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 )
+A14_NS = "http://schemas.microsoft.com/office/drawing/2010/main"
+M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 
 DECK_YAML = """\
 schema: autooffice.deck/v2
@@ -106,6 +110,40 @@ slides:
 """
 
 
+COMBINED_YAML = """\
+schema: autooffice.deck/v2
+meta:
+  title: Gabungan
+  author: Penulis
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: chart
+    title: Penjualan
+    chart1:
+      kind: bar
+      title: Penjualan per bulan
+      alt: Grafik batang penjualan
+      categories: [Jan, Feb]
+      series:
+        - name: Penjualan
+          values: [10, 20]
+  - id: s02
+    layout: content
+    title: Rumus
+    lead: "Nilai $x+1$ benar"
+    points:
+      - Satu
+  - id: s03
+    layout: diagram
+    title: Diagram
+    diagram1:
+      source: diagram.puml
+      alt: Diagram alur proses
+"""
+
+
 def _table_deck(columns: list[str], rows: list[list[str]]) -> str:
     """Susun deck YAML satu slide tabel dari daftar kolom dan baris."""
     table = {"columns": columns, "rows": rows}
@@ -135,6 +173,23 @@ class _FakeRenderer:
         assert source.suffix == ".puml"
         self.calls += 1
         return PNG_1X1
+
+
+class _FakeMathConverter:
+    """Konverter OMML palsu untuk build tanpa Pandoc."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def convert(self, latex: str, kind: str, *, path: str) -> etree._Element:
+        """Kembalikan elemen a14:m inline minimal untuk satu ekspresi."""
+        del path
+        assert kind == "inline"
+        self.calls += 1
+        return etree.fromstring(
+            f'<a14:m xmlns:a14="{A14_NS}" xmlns:m="{M_NS}">'
+            f"<m:oMath><m:r><m:t>{latex}</m:t></m:r></m:oMath></a14:m>"
+        )
 
 
 @pytest.fixture()
@@ -227,6 +282,46 @@ def test_build_is_byte_identical(deck_root: Path, tmp_path: Path) -> None:
     second_manifest.pop("duration_ms")
     assert first_manifest == second_manifest
     assert first_manifest["output_sha256"] == first.output_sha256
+
+
+def test_math_chart_diagram_build_is_byte_identical(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "deck"
+    root.mkdir()
+    (root / "diagram.puml").write_text("@startuml\nA -> B\n@enduml\n", encoding="utf-8")
+    (root / "deck.yaml").write_text(COMBINED_YAML, encoding="utf-8")
+    renderer = _FakeRenderer()
+    converter = _FakeMathConverter()
+    monkeypatch.setattr(build_module, "_create_renderer", lambda cache_dir: renderer)
+    monkeypatch.setattr(build_module, "_create_math_converter", lambda cache_dir: converter)
+
+    first = build_deck(root / "deck.yaml", tmp_path / "first" / "deck.pptx")
+    second = build_deck(root / "deck.yaml", tmp_path / "second" / "deck.pptx")
+
+    assert first.output.read_bytes() == second.output.read_bytes()
+    assert first.output_sha256 == second.output_sha256
+    assert renderer.calls == 2
+    assert converter.calls == 2
+
+    presentation = Presentation(str(first.output))
+    assert len(presentation.slides) == 3
+    assert any(shape.has_chart for shape in presentation.slides[0].shapes)
+    assert any(
+        shape.shape_type == MSO_SHAPE_TYPE.PICTURE for shape in presentation.slides[2].shapes
+    )
+    with zipfile.ZipFile(first.output) as archive:
+        slide_parts = [
+            name
+            for name in archive.namelist()
+            if name.startswith("ppt/slides/slide") and name.endswith(".xml")
+        ]
+        math_found = any(
+            etree.fromstring(archive.read(name)).findall(f".//{{{A14_NS}}}m")
+            for name in slide_parts
+        )
+    assert math_found
 
 
 def test_build_without_plantuml_environment_fails_loud(

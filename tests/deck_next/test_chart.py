@@ -7,15 +7,19 @@ from pathlib import Path
 
 import openpyxl
 import pytest
+from lxml import etree
 from pptx import Presentation
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
+import autooffice.deck_next.render.build as build_module
 from autooffice.deck_next.config.loader import load_deck
 from autooffice.deck_next.errors import DECK_OUTPUT, DeckError
 from autooffice.deck_next.model.ir import ChartIR, SeriesIR
-from autooffice.deck_next.render.build import build_deck
+from autooffice.deck_next.render.build import FIXED_CORE_TIME, FIXED_ZIP_TIME, build_deck
 from autooffice.deck_next.verify.output import verify_output
+
+DCTERMS_NS = "http://purl.org/dc/terms/"
 
 CHART_DECK = """\
 schema: autooffice.deck/v2
@@ -291,12 +295,60 @@ def test_verify_rejects_wrong_category_count(
     assert "kategori" in caught.value.message
 
 
+def _retimestamp_workbook(data: bytes, date_time: tuple[int, int, int, int, int, int]) -> bytes:
+    """Tulis ulang ZIP workbook dengan timestamp entry tertentu."""
+    with zipfile.ZipFile(io.BytesIO(data)) as source:
+        entries = [
+            (info.filename, source.read(info.filename))
+            for info in source.infolist()
+            if not info.is_dir()
+        ]
+    stream = io.BytesIO()
+    with zipfile.ZipFile(
+        stream,
+        mode="w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=9,
+    ) as archive:
+        for name, payload in entries:
+            info = zipfile.ZipInfo(name, date_time=date_time)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, payload)
+    return stream.getvalue()
+
+
+def test_normalize_workbook_pins_timestamps_and_preserves_data() -> None:
+    workbook = openpyxl.Workbook()
+    workbook.active["A1"] = "nilai"
+    raw = io.BytesIO()
+    workbook.save(raw)
+
+    first = _retimestamp_workbook(raw.getvalue(), (2026, 11, 25, 8, 34, 2))
+    second = _retimestamp_workbook(raw.getvalue(), (2026, 11, 25, 8, 34, 4))
+    normalized_first = build_module._normalize_workbook(first)
+    normalized_second = build_module._normalize_workbook(second)
+
+    assert normalized_first == normalized_second
+    with zipfile.ZipFile(io.BytesIO(normalized_first)) as archive:
+        assert archive.testzip() is None
+        assert all(info.date_time == FIXED_ZIP_TIME for info in archive.infolist())
+        core = etree.fromstring(archive.read("docProps/core.xml"))
+    assert core.findtext(f"{{{DCTERMS_NS}}}created") == FIXED_CORE_TIME
+    assert core.findtext(f"{{{DCTERMS_NS}}}modified") == FIXED_CORE_TIME
+
+    loaded = openpyxl.load_workbook(filename=io.BytesIO(normalized_first), data_only=True)
+    assert loaded.active["A1"].value == "nilai"
+
+
 def test_chart_build_is_byte_identical(
     chart_source: Path,
     tmp_path: Path,
 ) -> None:
-    first = build_deck(chart_source, tmp_path / "first" / "deck.pptx")
-    second = build_deck(chart_source, tmp_path / "second" / "deck.pptx")
+    results = [
+        build_deck(chart_source, tmp_path / f"build{index:02d}" / "deck.pptx")
+        for index in range(10)
+    ]
 
-    assert first.output.read_bytes() == second.output.read_bytes()
-    assert first.output_sha256 == second.output_sha256
+    first_bytes = results[0].output.read_bytes()
+    assert all(result.output.read_bytes() == first_bytes for result in results[1:])
+    assert all(result.output_sha256 == results[0].output_sha256 for result in results)
