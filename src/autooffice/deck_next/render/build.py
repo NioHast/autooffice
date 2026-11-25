@@ -17,6 +17,8 @@ from pathlib import Path
 from lxml import etree
 
 from ..config.loader import load_deck
+from ..copy import Diagnostic, check_copy, has_errors, load_copy_config_for_deck
+from ..copy.config import copy_config_path
 from ..errors import DECK_INPUT, DECK_OUTPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
 from ..math.omml import PandocOmml
 from ..math.package import inject_math
@@ -24,6 +26,8 @@ from ..math.plan import math_shapes
 from ..media.plantuml import PlantUmlRenderer
 from ..model.ir import BlockIR, DeckIR
 from ..template.contract import DATA_PACKAGE, TEMPLATE_RESOURCE_DIR, assert_template
+from ..transcript import load_transcript, write_transcript_copy
+from ..transcript.parser import transcript_path as transcript_source_path
 from ..verify.output import verify_output
 from .binder import AsposeBinder, TableFit, TableIR
 
@@ -62,6 +66,8 @@ class BuildResult:
     duration_ms: int
     slide_count: int
     work_dir: Path | None = None
+    transcript_path: Path | None = None
+    diagnostics: tuple[Diagnostic, ...] = ()
 
     @property
     def output_path(self) -> Path:
@@ -479,6 +485,37 @@ def _render_draft(
     return template_sha256
 
 
+def _content_checks(
+    deck: DeckIR,
+    source_path: Path,
+    warnings: list[str],
+) -> tuple[tuple[Diagnostic, ...], Path | None]:
+    """Jalankan copy checker dan parser transkrip sebelum render."""
+    copy_config = load_copy_config_for_deck(source_path)
+    transcript_file = transcript_source_path(source_path)
+    transcript = None
+    if transcript_file.exists():
+        transcript = load_transcript(
+            transcript_file,
+            [slide.slide_id for slide in deck.slides],
+        )
+    diagnostics = check_copy(deck, copy_config, transcript=transcript)
+    if has_errors(diagnostics):
+        errors = "; ".join(
+            diagnostic.format() for diagnostic in diagnostics if diagnostic.severity == "error"
+        )
+        copy_file = copy_config_path(source_path)
+        raise DeckError(
+            DECK_INPUT,
+            f"copy checker menemukan error: {errors}",
+            path=str(copy_file if copy_file.exists() else source_path),
+        )
+    for diagnostic in diagnostics:
+        if diagnostic.severity == "warning":
+            warnings.append(f"copy {diagnostic.format()}")
+    return diagnostics, transcript_file if transcript is not None else None
+
+
 def build_deck(
     source: Path,
     output: Path,
@@ -493,12 +530,14 @@ def build_deck(
     deck = load_deck(source_path)
     selected_theme = theme if theme is not None else deck.theme_name
     assert_template(selected_theme)
+    warnings: list[str] = []
+    diagnostics, transcript_source = _content_checks(deck, source_path, warnings)
 
     input_sha256 = _sha256(source_path)
     template_sha256 = ""
     output_sha256 = ""
     duration_ms = 0
-    warnings: list[str] = []
+    transcript_output: Path | None = None
     output_path.parent.mkdir(parents=True, exist_ok=True)
     work_dir = Path(tempfile.mkdtemp(prefix=f".{output_path.stem}-", dir=output_path.parent))
     draft = work_dir / f"{output_path.stem}.draft.pptx"
@@ -527,6 +566,9 @@ def build_deck(
         )
         normalized.write_bytes(data)
         verify_output(normalized, deck)
+        if transcript_source is not None:
+            transcript_output = output_path.with_name(f"{output_path.stem}.transcript.md")
+            write_transcript_copy(transcript_source, transcript_output)
         os.replace(normalized, output_path)
         output_sha256 = hashlib.sha256(data).hexdigest()
         duration_ms = int((time.perf_counter() - started) * 1000)
@@ -555,6 +597,8 @@ def build_deck(
         duration_ms=duration_ms,
         slide_count=len(deck.slides),
         work_dir=work_dir if keep else None,
+        transcript_path=transcript_output,
+        diagnostics=diagnostics,
     )
 
 

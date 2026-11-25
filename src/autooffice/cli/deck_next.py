@@ -26,13 +26,15 @@ def build_deck_command(
         outputs = deck_outputs(input, out)
         result = build_deck(input, outputs.pptx, theme=theme, keep=keep)
     except DeckError as exc:
-        print(f"[ERROR] {exc.code}: {exc.message}", file=sys.stderr)
+        print(f"[ERROR] {exc.code}: {exc.path}: {exc.message}", file=sys.stderr)
         return 1
     for warning in result.warnings:
         print(f"[PERINGATAN] {warning}", file=sys.stderr)
     print(f"[OK] Keluaran: {result.output}")
     print(f"[INFO] manifest: {result.manifest}")
     print(f"[INFO] slide: {result.slide_count}")
+    if result.transcript_path is not None:
+        print(f"[INFO] transkrip: {result.transcript_path}")
     if result.work_dir is not None:
         print(f"[INFO] intermediate dipertahankan: {result.work_dir}")
     return 0
@@ -68,7 +70,7 @@ def build_slides_command(
             ),
         )
     except DeckError as exc:
-        print(f"[ERROR] {exc.code}: {exc.message}", file=sys.stderr)
+        print(f"[ERROR] {exc.code}: {exc.path}: {exc.message}", file=sys.stderr)
         return 1
     except GoogleError as exc:
         print(f"[ERROR] kredensial atau akses Google gagal: {exc}", file=sys.stderr)
@@ -141,15 +143,37 @@ def _clients_from_module(module: object, credentials: object) -> object:
 
 
 def check_deck_command(input: Path, theme: str | None) -> int:
-    """Validasi deck v2 dan kontrak template tanpa menulis output."""
+    """Validasi deck v2, template, copy, dan transkrip tanpa menulis output."""
     from autooffice.deck_next import assert_template, load_deck
+    from autooffice.deck_next.copy import (
+        check_copy,
+        has_errors,
+        load_copy_config_for_deck,
+    )
+    from autooffice.deck_next.transcript import load_transcript, transcript_path
 
     try:
         deck = load_deck(input)
         selected_theme = theme if theme is not None else deck.theme_name
         assert_template(selected_theme)
+        copy_config = load_copy_config_for_deck(input)
+        transcript_file = transcript_path(input)
+        transcript = None
+        if transcript_file.exists():
+            transcript = load_transcript(
+                transcript_file,
+                [slide.slide_id for slide in deck.slides],
+            )
+        diagnostics = check_copy(deck, copy_config, transcript=transcript)
     except DeckError as exc:
-        print(f"[ERROR] {exc.code}: {exc.message}", file=sys.stderr)
+        print(f"[ERROR] {exc.code}: {exc.path}: {exc.message}", file=sys.stderr)
         return 1
+    for diagnostic in diagnostics:
+        label = "[ERROR]" if diagnostic.severity == "error" else "[PERINGATAN]"
+        print(f"{label} {diagnostic.format()}", file=sys.stderr)
+    if has_errors(diagnostics):
+        return 1
+    if transcript is not None:
+        print(f"[INFO] transkrip: {transcript_file}")
     print(f"[OK] check {input}: bersih")
     return 0
