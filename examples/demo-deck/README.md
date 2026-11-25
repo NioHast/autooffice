@@ -5,7 +5,7 @@ Folder ini memuat dua deck dengan peran berbeda:
 | Berkas | Schema | Isi | Status |
 |---|---|---|---|
 | `deck.yaml` | `autooffice.deck/v1` | 24 slide, 20 layout lama, 11 block type | **Arsip**. Dipertahankan untuk perbandingan dan parity. |
-| `deck.v2.yaml` | `autooffice.deck/v2` | 24 slide, seluruh 16 layout, tanpa `rows` dan tanpa block custom | **Showcase**. Sumber demo untuk engine v2. |
+| `deck.v2.yaml` | `autooffice.deck/v2` | 26 slide, seluruh 16 layout, tanpa `rows` dan tanpa block custom | **Showcase**. Sumber demo untuk engine v2. |
 
 `deck.yaml` tidak dihapus. Keduanya memakai aset dan diagram yang sama di
 folder ini.
@@ -17,7 +17,7 @@ satu layout dan mengisi slotnya langsung, tanpa `blocks`, `rows`, `span`,
 koordinat, warna, atau ukuran font. Tema tetap `indigo`; nilai visual berasal
 dari token dan template.
 
-### Peta 24 slide
+### Peta 26 slide
 
 | Slide | Layout | Varian |
 |---|---|---|
@@ -31,26 +31,28 @@ dari token dan template.
 | s08 | `table` | Dua kolom |
 | s09 | `chart` | Bar vertikal |
 | s10 | `chart-split` | Bar horizontal dan `text1` |
-| s11 | `diagram` | PlantUML `01-flowchart.puml` |
-| s12 | `prose` | Lead dan note |
-| s13 | `image-full` | Subtitle dan credit |
-| s14 | `image-split` | Body dan gambar |
-| s15 | `comparison` | Dua panel dan note |
-| s16 | `matrix` | Empat kuadran |
-| s17 | `content` | Tanpa lead dan tanpa note |
-| s18 | `table` | Enam kolom dan `emphasis_column` |
-| s19 | `kpi` | Satu metrik `status: success` |
-| s20 | `image-full` | Subtitle tanpa credit |
-| s21 | `comparison` | Dua panel tanpa note |
-| s22 | `prose` | Tanpa lead |
-| s23 | `toc` | Satu grup, tanpa lead |
-| s24 | `closing` | Lead, contact, dan note |
+| s11 | `chart` | Line, 2 seri, 6 kategori, `unit` |
+| s12 | `chart` | Donut, 1 seri, 4 kategori, `legend` 4 item |
+| s13 | `diagram` | PlantUML `01-flowchart.puml` |
+| s14 | `prose` | Lead dan note |
+| s15 | `image-full` | Subtitle dan credit |
+| s16 | `image-split` | Body dan gambar |
+| s17 | `comparison` | Dua panel dan note |
+| s18 | `matrix` | Empat kuadran |
+| s19 | `content` | Tanpa lead dan tanpa note |
+| s20 | `table` | Enam kolom dan `emphasis_column` |
+| s21 | `kpi` | Satu metrik `status: success` |
+| s22 | `image-full` | Subtitle tanpa credit |
+| s23 | `comparison` | Dua panel tanpa note |
+| s24 | `prose` | Tanpa lead |
+| s25 | `toc` | Satu grup, tanpa lead |
+| s26 | `closing` | Lead, contact, dan note |
 
 Seluruh layout muncul minimal satu kali: `cover`, `toc`, `content`,
 `background`, `flow`, `kpi`, `table`, `chart`, `diagram`, `closing`, `prose`,
 `image-full`, `image-split`, `chart-split`, `comparison`, dan `matrix`.
 
-Setiap slide memiliki `notes`; total 24 catatan.
+Setiap slide memiliki `notes`; total 26 catatan.
 
 ### Status validasi
 
@@ -85,8 +87,9 @@ dependency Google dan state OAuth; lihat
 - KPI satu metrik dan KPI empat metrik; `status: success` muncul di dua slide.
 - Content dengan lead dan note, serta content tanpa keduanya.
 - Tabel dua kolom dan tabel enam kolom dengan `emphasis_column`.
-- Chart bar vertikal dan chart bar horizontal; varian horizontal memakai
-  `chart-split` dengan teks pendamping.
+- Chart bar vertikal, bar horizontal, line, dan donut; varian horizontal
+  memakai `chart-split` dengan teks pendamping, donut memakai `legend` empat
+  item.
 - Image-full dengan credit dan tanpa credit, serta image-split.
 - Comparison dengan note dan tanpa note.
 - Matrix empat kuadran.
@@ -152,7 +155,7 @@ Berkas pendamping v1:
 
 | Diagram | Slide v1 | Slide v2 |
 |---|---|---|
-| `diagrams/01-flowchart.puml` | s15 | s11 |
+| `diagrams/01-flowchart.puml` | s15 | s13 |
 | `diagrams/05-sequence.puml` | s21 | belum dipakai |
 
 PlantUML tidak ditulis inline di YAML. Setiap diagram hanya menunjuk berkas
@@ -162,7 +165,7 @@ PlantUML tidak ditulis inline di YAML. Setiap diagram hanya menunjuk berkas
 
 - Deck v2 tidak memakai `section`, `code`, `quote`, `image-grid`, atau
   `custom`; layout tersebut berada di luar katalog 16 layout.
-- Diagram sequence v1 belum masuk deck v2 karena batas 24 slide. Berkasnya
-  tetap tersedia untuk fixture engine.
+- Diagram sequence v1 belum masuk deck v2. Berkasnya tetap tersedia untuk
+  fixture engine.
 - Tidak ada target `pdf` atau `all`. PDF diekspor manual dari PowerPoint;
   lihat [docs/user/pdf-export.md](../../docs/user/pdf-export.md).
