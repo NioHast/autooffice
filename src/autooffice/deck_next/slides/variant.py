@@ -1,0 +1,253 @@
+"""Variant PPTX native menjadi staging artefak Google Slides.
+
+Setiap chart native diganti rectangle pada rect yang sama. Rectangle membawa
+nama ``autooffice-chart:<slide>.<slot>`` dan ``descr`` berisi alt text. Part
+chart beserta workbook tertanamnya dilepas dari package agar upload tidak
+membawa chart native yang tidak dipakai.
+"""
+
+import os
+import tempfile
+from collections.abc import Mapping
+from contextlib import suppress
+from pathlib import Path
+
+from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.presentation import Presentation as PresentationType
+from pptx.shapes.graphfrm import GraphicFrame
+from pptx.slide import Slide
+from pptx.util import Emu
+
+from ..model.ir import BlockIR, DeckIR
+from ..render.build import _normalize_package
+from .errors import SlidesError
+
+CHART_PLACEHOLDER_PREFIX = "autooffice-chart:"
+DEFAULT_VARIANT_SUFFIX = ".slides-upload.pptx"
+
+
+def _slide_ids(deck: DeckIR | None, count: int) -> tuple[str, ...]:
+    if deck is None:
+        return tuple(f"s{index + 1:02d}" for index in range(count))
+    slides = tuple(deck.slides)
+    if len(slides) != count:
+        raise SlidesError(
+            f"Deck memuat {len(slides)} slide, PPTX memuat {count} slide.",
+            path="deck.slides",
+        )
+    return tuple(slide.slide_id for slide in slides)
+
+
+def _chart_blocks(deck: DeckIR | None, index: int) -> tuple[BlockIR, ...]:
+    if deck is None:
+        return ()
+    return tuple(block for block in deck.slides[index].blocks if block.kind == "chart")
+
+
+def _chart_block(blocks: tuple[BlockIR, ...], slot: str, ordinal: int) -> BlockIR | None:
+    for block in blocks:
+        if block.slot == slot:
+            return block
+    if len(blocks) == 1:
+        return blocks[0]
+    if 0 <= ordinal < len(blocks):
+        return blocks[ordinal]
+    return None
+
+
+def _slot_for(shape_name: str, blocks: tuple[BlockIR, ...], ordinal: int) -> str:
+    name = shape_name.strip()
+    if name.startswith("ph_"):
+        name = name[4:]
+    if any(block.slot == name for block in blocks):
+        return name
+    if len(blocks) == 1:
+        return blocks[0].slot
+    if name.startswith("chart"):
+        return name
+    return f"chart{ordinal + 1}"
+
+
+def _descr(shape: object) -> str:
+    element = getattr(shape, "_element", None)
+    if element is None:
+        return ""
+    try:
+        properties = element.xpath(".//p:cNvPr")
+    except (AttributeError, ValueError):
+        return ""
+    if not properties:
+        return ""
+    value = properties[0].get("descr")
+    return value if isinstance(value, str) else ""
+
+
+def _geometry(shape: object, *, name: str) -> tuple[int, int, int, int]:
+    values: list[int] = []
+    for field_name in ("left", "top", "width", "height"):
+        value = getattr(shape, field_name, None)
+        if value is None:
+            raise SlidesError(f"Chart '{name}' tidak memiliki geometry lengkap.", path=name)
+        values.append(int(value))
+    left, top, width, height = values
+    if width <= 0 or height <= 0:
+        raise SlidesError(f"Chart '{name}' memiliki geometry tidak valid.", path=name)
+    return left, top, width, height
+
+
+def _alt_for(block: BlockIR | None, descr: str) -> str:
+    if block is not None and block.chart is not None and block.chart.alt.strip():
+        return block.chart.alt
+    return descr
+
+
+def _replace_chart(
+    slide: Slide,
+    shape: GraphicFrame,
+    *,
+    slide_id: str,
+    slot: str,
+    alt: str,
+) -> None:
+    left, top, width, height = _geometry(shape, name=getattr(shape, "name", slot))
+    rid = getattr(shape._element, "chart_rId", None)
+    slide.shapes._spTree.remove(shape._element)
+    if rid:
+        slide.part.drop_rel(rid)
+    rectangle = slide.shapes.add_shape(
+        MSO_SHAPE.RECTANGLE,
+        Emu(left),
+        Emu(top),
+        Emu(width),
+        Emu(height),
+    )
+    rectangle.name = f"{CHART_PLACEHOLDER_PREFIX}{slide_id}.{slot}"
+    rectangle._element.nvSpPr.cNvPr.set("descr", alt)
+    rectangle.fill.background()
+    rectangle.line.fill.background()
+
+
+def _slide_label(deck: DeckIR | None, index: int, ids: tuple[str, ...]) -> str:
+    if deck is not None:
+        return deck.slides[index].slide_id
+    return ids[index]
+
+
+def _variant_package(
+    presentation: PresentationType,
+    output: Path,
+    *,
+    title: str,
+    author: str,
+) -> None:
+    temporary: Path | None = None
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{output.name}.",
+            suffix=".tmp",
+            dir=output.parent,
+        )
+        os.close(descriptor)
+        temporary = Path(temporary_name)
+        presentation.save(str(temporary))
+        data = _normalize_package(
+            temporary.read_bytes(),
+            title=title,
+            author=author,
+        )
+        temporary.write_bytes(data)
+        os.replace(temporary, output)
+        temporary = None
+    except OSError as error:
+        raise SlidesError(
+            f"Variant Slides tidak dapat ditulis: {output}: {error}",
+            path=str(output),
+        ) from error
+    finally:
+        if temporary is not None:
+            with suppress(OSError):
+                temporary.unlink(missing_ok=True)
+
+
+def build_slides_variant(
+    pptx_path: str | Path,
+    output_path: str | Path | DeckIR | None = None,
+    deck: DeckIR | None = None,
+    *,
+    title: str | None = None,
+    author: str | None = None,
+) -> Path:
+    """Buat staging PPTX Slides dari PPTX native.
+
+    Signature utama adalah ``build_slides_variant(pptx, output, deck)``.
+    ``build_slides_variant(pptx, deck)`` juga diterima dan menulis staging di
+    samping input dengan suffix ``.slides-upload.pptx``.
+    """
+    source = Path(pptx_path)
+    if output_path is not None and not isinstance(output_path, str | Path):
+        if deck is not None:
+            raise SlidesError("Deck diberikan dua kali pada build_slides_variant.")
+        deck = output_path
+        output_path = None
+    output = (
+        Path(output_path)
+        if output_path is not None
+        else source.with_name(f"{source.stem}{DEFAULT_VARIANT_SUFFIX}")
+    )
+    try:
+        presentation = Presentation(str(source))
+    except (OSError, ValueError) as error:
+        raise SlidesError(
+            f"PPTX tidak dapat dibaca: {source}: {error}",
+            path=str(source),
+        ) from error
+    ids = _slide_ids(deck, len(presentation.slides))
+    for index, slide in enumerate(presentation.slides):
+        chart_shapes = [
+            shape for shape in list(slide.shapes) if getattr(shape, "has_chart", False)
+        ]
+        blocks = _chart_blocks(deck, index)
+        for ordinal, shape in enumerate(chart_shapes):
+            if not isinstance(shape, GraphicFrame):
+                raise SlidesError(
+                    f"Shape chart '{shape.name}' bukan graphicFrame.",
+                    path=str(shape.name),
+                )
+            slot = _slot_for(str(shape.name), blocks, ordinal)
+            block = _chart_block(blocks, slot, ordinal)
+            _replace_chart(
+                slide,
+                shape,
+                slide_id=_slide_label(deck, index, ids),
+                slot=slot,
+                alt=_alt_for(block, _descr(shape)),
+            )
+    meta: Mapping[str, object] = deck.meta if deck is not None else {}
+    core = presentation.core_properties
+    effective_title = title if title is not None else str(meta.get("title", ""))
+    if not effective_title:
+        effective_title = core.title or ""
+    effective_author = author if author is not None else str(meta.get("author", ""))
+    if not effective_author:
+        effective_author = core.author or ""
+    _variant_package(
+        presentation,
+        output,
+        title=effective_title,
+        author=effective_author,
+    )
+    return output
+
+
+build_variant = build_slides_variant
+make_slides_variant = build_slides_variant
+
+__all__ = [
+    "CHART_PLACEHOLDER_PREFIX",
+    "DEFAULT_VARIANT_SUFFIX",
+    "build_slides_variant",
+    "build_variant",
+    "make_slides_variant",
+]
