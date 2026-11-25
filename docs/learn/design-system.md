@@ -57,7 +57,7 @@ yang tersedia. Default `resolve_theme()` adalah `indigo`.
 | Kategori | Isi | Contoh |
 | --- | --- | --- |
 | Warna | background, surface, ink, muted, border, aksen, status | `ink: #0B0B0F` |
-| Tipografi | family, weight, ukuran pt per peran, line-height, tracking | display 44 pt, title 30 pt, body 16.5 pt |
+| Tipografi | family, weight, ukuran pt per peran, line-height, tracking | display 44 pt, title 30 pt, body 16.5 pt, tabel 15 pt |
 | Grid | 12 kolom, gutter, margin, row gap, kanvas 16:9 | 12192000 x 6858000 EMU |
 | Spacing | `sm`, `md`, `lg`, padding kartu, divider | `sm_emu: 45720` |
 | Radius | `sm`, `md`, `lg` | `md_emu: 91440` |
@@ -143,6 +143,7 @@ Ukuran aktif berasal dari `tokens.yaml`:
 | `title` | 30 pt; 43.5 pt hanya pada `role_typography(layout_id="cover")`, belum dipakai produksi | 700 |
 | `lead` | 18 pt | 600 |
 | `body` | 16.5 pt | 400 |
+| Tabel (header dan sel) | 15 pt | header 700, sel 400 |
 | `caption` | 12.5 pt | 400 |
 | `label` | 14 pt | 600 |
 | `kicker` | 12.5 pt dengan tracking 0.08 em | 700 |

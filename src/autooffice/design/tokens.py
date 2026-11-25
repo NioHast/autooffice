@@ -90,6 +90,7 @@ class TypographyData(TypedDict):
     title_pt: float
     lead_pt: float
     body_pt: float
+    table_pt: float
     metric_pt: float
     caption_pt: float
     label_pt: float
@@ -351,6 +352,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
             "title_pt",
             "lead_pt",
             "body_pt",
+            "table_pt",
             "metric_pt",
             "caption_pt",
             "label_pt",
@@ -377,6 +379,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         title_pt=_positive_number(mapping, "title_pt", where),
         lead_pt=_positive_number(mapping, "lead_pt", where),
         body_pt=_positive_number(mapping, "body_pt", where),
+        table_pt=_positive_number(mapping, "table_pt", where),
         metric_pt=_positive_number(mapping, "metric_pt", where),
         caption_pt=_positive_number(mapping, "caption_pt", where),
         label_pt=_positive_number(mapping, "label_pt", where),

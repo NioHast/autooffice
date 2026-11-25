@@ -368,8 +368,8 @@ def _table_style(theme: Theme) -> _TableStyle:
     """Resolusi gaya tabel dari token theme."""
     return _TableStyle(
         family=theme.typography.family,
-        header_pt=theme.typography.body_pt,
-        body_pt=theme.typography.body_pt,
+        header_pt=theme.typography.table_pt,
+        body_pt=theme.typography.table_pt,
         header_bold=theme.typography.weights[1] >= 600,
         body_bold=theme.typography.weights[0] >= 600,
         header_fill=theme.colors.accent,

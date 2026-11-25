@@ -65,13 +65,14 @@ Family `Arial` tanpa embedding; pengukuran memakai metrik Liberation Sans.
 | `title` non-cover | `title_pt` | 30 | 700 | -0,01 em |
 | `lead` | `lead_pt` | 18 | 600 | -0,01 em |
 | `body` | `body_pt` | 16,5 | 400 | -0,01 em |
+| Tabel (header dan sel) | `table_pt` | 15 | 700 header, 400 sel | -0,01 em |
 | `caption` | `caption_pt` | 12,5 | 400 | -0,01 em |
 | `label` | `label_pt` | 14 | 600 | -0,01 em |
 | `kicker` | `caption_pt` | 12,5 | 700 | 0,08 em |
 | Value metric | `metric_pt` | 42 | 800 | -0,01 em |
 | Minimum semua teks | `minimum_pt` | 10 | - | - |
 
-Line-height teks non-code 1,2. Ukuran di bawah `minimum_pt` ditolak `layout-v2` (rencana); author tidak menulis `font_size`, `weight`, `color`, `line_height`, atau `tracking`.
+Line-height teks non-code 1,2. Tabel memakai `table_pt` 15 pt untuk header (bold) dan sel data, bukan `body_pt` 16,5 pt; ukuran ini juga dipakai estimator overflow. Ukuran di bawah `minimum_pt` ditolak `layout-v2` (rencana); author tidak menulis `font_size`, `weight`, `color`, `line_height`, atau `tracking`.
 
 Warna role `title` berasal dari `colors.accent` theme untuk semua layout, termasuk `cover` dan `closing`. Teks isi non-title tetap memakai `colors.ink` atau token perannya; judul tidak memakai `colors.ink`. Template yang menyimpang dari aturan ini ditolak test template `tests/tools/test_deck_template.py`.
 
@@ -122,7 +123,7 @@ Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Atura
 | `metric` | `label`, `value` | `status` | Non-kosong; status `neutral`, `success`, `warning`, atau `danger`. |
 
 - Inline Markdown hanya `**bold**`, `` `inline code` ``, link `https`, `http`, `mailto`, dan escape `\*`, `\_`, `` \` ``, `\[`, `\]`. Italic, heading, list, gambar, tabel Markdown, HTML, em dash, dan en dash ditolak `schema-v2` (rencana). `caption` dan field slide `source` tidak ada; keterangan media ditulis sebagai block `text` role `caption`.
-- Tabel wajib native di PPTX/Slides dengan header baris pertama dan tanpa merged cell. `emphasis_column` opsional dan menyorot tepat satu kolom; warna serta bobotnya berasal dari token aksen dan bobot tipografi, bukan dari YAML. Chart wajib native di PPTX dan linked Sheets chart di Slides; chart tidak boleh gambar. Block tanpa geometri, style inline, atau teks ciptaan renderer.
+- Tabel wajib native di PPTX/Slides dengan header baris pertama dan tanpa merged cell. Header dan sel data memakai `typography.table_pt` 15 pt; header bold dari bobot tipografi. `emphasis_column` opsional dan menyorot tepat satu kolom; warna serta bobotnya berasal dari token aksen dan bobot tipografi, bukan dari YAML. Chart wajib native di PPTX dan linked Sheets chart di Slides; chart tidak boleh gambar. Block tanpa geometri, style inline, atau teks ciptaan renderer.
 
 ## 7. Chart
 
@@ -193,7 +194,8 @@ Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Atura
   font. Media memakai contain dan mempertahankan rasio aspek.
 - Tabel di atas 12 kolom x 30 baris adalah schema error, bukan warning. Tabel
   yang masih di dalam batas tetapi estimasi tingginya melebihi kotak
-  menghasilkan warning; `check` tetap exit 0 bila hanya warning.
+  menghasilkan warning; `check` tetap exit 0 bila hanya warning. Estimasi
+  memakai ukuran tabel `table_pt` 15 pt.
 - Peringatan masuk laporan build dan wajib terlihat di ringkasan. Author
   memperbaiki isi atau memecah slide; renderer tidak memperbaikinya.
 

@@ -48,7 +48,8 @@ adalah data package `autooffice.design`, bukan berkas kerja pengguna.
    `donut`.
 9. Tipografi deck memakai `Arial` weight 400, 600, 700, dan 800. Ukuran per
    peran: display 44 pt, cover title 43.5 pt, title 30 pt, lead 18 pt, body
-   16.5 pt, metric 42 pt, caption 12.5 pt, label 14 pt, dan minimum 10 pt.
+   16.5 pt, tabel 15 pt, metric 42 pt, caption 12.5 pt, label 14 pt, dan
+   minimum 10 pt.
    Kicker memakai caption 12.5 pt dengan tracking 0.08 em. Mono memakai
    system mono stack `ui-monospace, 'Cascadia Mono', Consolas, monospace`
    dengan ukuran 12 pt dan filename 12.5 pt. Tidak ada font family lain di
@@ -90,7 +91,7 @@ ThemeColors(background, surface, surface_alt, ink, ink_secondary, muted,
             status: Mapping[str, str])
 ChartPalette(series: tuple[str, str, str, str], grid, axis, legend, title)
 Typography(family, weights: tuple[int, int, int, int], display_pt,
-           cover_title_pt, title_pt, lead_pt, body_pt, metric_pt,
+           cover_title_pt, title_pt, lead_pt, body_pt, table_pt, metric_pt,
            caption_pt, label_pt, minimum_pt, line_height, tracking_em,
            kicker_tracking_em)
 GridTokens(columns, gutter_emu, margin_left_emu, margin_right_emu,
@@ -122,7 +123,8 @@ memakai poin; kolom px sumber adalah dokumentasi konversi baseline
 | `typography.cover_title_pt` | 43.5 | 58 | Role `title` saat layout cover memberi konteks; belum dipakai geometri produksi (lihat [Known gap](#known-gap)). |
 | `typography.title_pt` | 30 | 40 | Role `title` pada layout non-cover. |
 | `typography.lead_pt` | 18 | 24 | Role `lead`. |
-| `typography.body_pt` | 16.5 | 22 | Body, heading, attribution, bullets, dan isi tabel. |
+| `typography.body_pt` | 16.5 | 22 | Body, heading, attribution, dan bullets. |
+| `typography.table_pt` | 15 | — | Header (weight 700) dan sel data (weight 400) tabel native; juga dipakai estimasi overflow tabel. |
 | `typography.metric_pt` | 42 | 56 | Value metric. |
 | `typography.caption_pt` | 12.5 | — | Role `caption` dan `kicker`. |
 | `typography.label_pt` | 14 | — | Label metric, title chart, dan author cover. |
@@ -305,6 +307,7 @@ theme = Theme(
         title_pt=30,
         lead_pt=18,
         body_pt=16.5,
+        table_pt=15,
         metric_pt=42,
         caption_pt=12.5,
         label_pt=14,

@@ -148,6 +148,21 @@ slides:
 """
 
 
+# Isi persis s14 metpen: 6 kolom x 10 baris pada rect tabel 259,3 pt.
+_METPEN_TABLE_COLUMNS = ["Kegiatan", "Bulan 1", "Bulan 2", "Bulan 3", "Bulan 4", "Bulan 5"]
+_METPEN_TABLE_ROWS = [
+    ["Finalisasi proposal dan pembaruan SLR", "X", "-", "-", "-", "-"],
+    ["Audit data dan konstruksi event", "X", "-", "-", "-", "-"],
+    ["Baseline survival models", "-", "X", "-", "-", "-"],
+    ["ML/DL survival dan UQ", "-", "X", "-", "-", "-"],
+    ["Modul keputusan biaya-risiko", "-", "-", "X", "-", "-"],
+    ["Implementasi DSS", "-", "-", "X", "-", "-"],
+    ["Evaluasi model, keputusan, pengguna", "-", "-", "-", "X", "-"],
+    ["Penulisan tesis dan artikel", "-", "-", "-", "-", "X"],
+    ["Seminar dan ujian", "-", "-", "-", "-", "X"],
+]
+
+
 def _table_deck(
     columns: list[str],
     rows: list[list[str]],
@@ -610,6 +625,31 @@ def test_normal_table_has_no_overflow_warning(tmp_path: Path) -> None:
     result = build_deck(source, tmp_path / "out" / "deck.pptx")
 
     assert result.warnings == ()
+
+
+def test_metpen_table_6x10_uses_15pt_without_overflow(tmp_path: Path) -> None:
+    source = tmp_path / "table.yaml"
+    source.write_text(
+        _table_deck(_METPEN_TABLE_COLUMNS, _METPEN_TABLE_ROWS),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    result = build_deck(source, output)
+
+    assert result.warnings == ()
+    presentation = Presentation(str(output))
+    table_shape = next(shape for shape in presentation.slides[0].shapes if shape.has_table)
+    table = table_shape.table
+    assert len(table.rows) == 10
+    assert len(table.columns) == 6
+    header_run = table.cell(0, 1).text_frame.paragraphs[0].runs[0]
+    data_run = table.cell(9, 1).text_frame.paragraphs[0].runs[0]
+    assert header_run.font.size is not None
+    assert data_run.font.size is not None
+    assert header_run.font.size.pt == 15.0
+    assert data_run.font.size.pt == 15.0
+    assert header_run.font.bold is True
 
 
 def test_keep_preserves_intermediate_artifacts(deck_root: Path, tmp_path: Path) -> None:

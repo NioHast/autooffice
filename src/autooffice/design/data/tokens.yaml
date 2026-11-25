@@ -31,6 +31,7 @@ typography:
   title_pt: 30.0
   lead_pt: 18.0
   body_pt: 16.5
+  table_pt: 15.0
   metric_pt: 42.0
   caption_pt: 12.5
   label_pt: 14.0

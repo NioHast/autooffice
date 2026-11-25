@@ -52,6 +52,7 @@ class Typography:
     title_pt: float
     lead_pt: float
     body_pt: float
+    table_pt: float
     metric_pt: float
     caption_pt: float
     label_pt: float
@@ -182,6 +183,7 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             title_pt=tokens["typography"]["title_pt"],
             lead_pt=tokens["typography"]["lead_pt"],
             body_pt=tokens["typography"]["body_pt"],
+            table_pt=tokens["typography"]["table_pt"],
             metric_pt=tokens["typography"]["metric_pt"],
             caption_pt=tokens["typography"]["caption_pt"],
             label_pt=tokens["typography"]["label_pt"],
