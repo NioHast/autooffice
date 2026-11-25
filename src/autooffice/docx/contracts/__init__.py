@@ -46,7 +46,9 @@ class Contract:
 
     ``config`` mencatat kunci konfigurasi yang dimiliki jalur kerja.
     ``literals`` mencatat teks tampilan yang sah berada di kode; setiap
-    literal wajib punya alasan di ``literal_reasons``.
+    literal wajib punya alasan di ``literal_reasons``. ``shared_lane``
+    mengizinkan beberapa modul kontrak berbagi satu dokumen jalur kerja
+    dengan jumlah kasus gabungan.
     """
 
     lane: str
@@ -59,6 +61,7 @@ class Contract:
     config: tuple[ConfigKey, ...] = ()
     literals: tuple[str, ...] = ()
     literal_reasons: Mapping[str, str] = field(default_factory=dict)
+    shared_lane: bool = False
 
 
 def _expected_exception(expect: object) -> type[Exception] | None:
