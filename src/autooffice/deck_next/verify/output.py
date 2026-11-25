@@ -242,12 +242,12 @@ def _table_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
 
 
 def _picture_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
-    """Periksa picture diagram dan kesamaan descr dengan alt IR."""
+    """Periksa picture diagram atau gambar dan kesamaan descr dengan alt IR."""
     violations: list[str] = []
-    blocks = [block for block in slide_ir.blocks if block.kind == "diagram"]
+    blocks = [block for block in slide_ir.blocks if block.kind in {"diagram", "image"}]
     pictures = [shape for shape in slide.shapes if shape.shape_type == MSO_SHAPE_TYPE.PICTURE]
     if len(pictures) != len(blocks):
-        violations.append(f"{prefix} memuat {len(pictures)} picture, wajib {len(blocks)} diagram")
+        violations.append(f"{prefix} memuat {len(pictures)} picture, wajib {len(blocks)}")
     for block in blocks:
         picture = next((shape for shape in pictures if shape.name == block.slot), None)
         if picture is None:
@@ -255,7 +255,7 @@ def _picture_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]
             continue
         alt = block.payload.get("alt")
         if not isinstance(alt, str):
-            violations.append(f"{prefix} diagram {block.slot!r} tidak memiliki alt teks")
+            violations.append(f"{prefix} {block.kind} {block.slot!r} tidak memiliki alt teks")
             continue
         description = picture._element.nvPicPr.cNvPr.get("descr", "")
         if description != alt:

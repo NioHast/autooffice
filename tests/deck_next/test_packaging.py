@@ -33,7 +33,7 @@ def test_template_presentation_opens_from_package_data(theme: str) -> None:
     with template.open("rb") as stream:
         presentation = Presentation(stream)
 
-    assert len(presentation.slides) == 10
+    assert len(presentation.slides) == 16
 
 
 @pytest.mark.parametrize("theme", THEME_NAMES)

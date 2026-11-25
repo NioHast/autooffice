@@ -24,8 +24,15 @@ LAYOUT_NAMES: tuple[str, ...] = (
     "chart",
     "diagram",
     "closing",
+    "prose",
+    "image-full",
+    "image-split",
+    "chart-split",
+    "comparison",
+    "matrix",
 )
 THEME_NAMES: tuple[str, ...] = ("indigo", "hitam")
+IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 CHART_KINDS: tuple[str, ...] = ("bar", "line", "donut")
 CHART_ORIENTATIONS: tuple[str, ...] = ("vertical", "horizontal")
 METRIC_STATUSES: tuple[str, ...] = ("neutral", "success", "warning", "danger")
@@ -147,6 +154,49 @@ LAYOUT_RULES: dict[str, tuple[SlotRule, ...]] = {
         SlotRule("contact", "text", required=True),
         SlotRule("note", "text"),
     ),
+    "prose": (
+        SlotRule("title", "text", required=True),
+        SlotRule("lead", "text"),
+        SlotRule("body", "text", required=True),
+        SlotRule("note", "text"),
+    ),
+    "image-full": (
+        SlotRule("title", "text", required=True),
+        SlotRule("image1", "image", required=True),
+        SlotRule("subtitle", "text"),
+        SlotRule("credit", "text"),
+    ),
+    "image-split": (
+        SlotRule("title", "text", required=True),
+        SlotRule("lead", "text"),
+        SlotRule("body", "text", required=True),
+        SlotRule("image1", "image", required=True),
+    ),
+    "chart-split": (
+        SlotRule("title", "text", required=True),
+        SlotRule("lead", "text"),
+        SlotRule("chart1", "chart", required=True),
+        SlotRule("text1", "text", required=True),
+        SlotRule("note", "text"),
+    ),
+    "comparison": (
+        SlotRule("title", "text", required=True),
+        SlotRule("lead", "text"),
+        SlotRule("left_heading", "text", required=True),
+        SlotRule("right_heading", "text", required=True),
+        SlotRule("left_points", "bullets", required=True),
+        SlotRule("right_points", "bullets", required=True),
+        SlotRule("note", "text"),
+    ),
+    "matrix": (
+        SlotRule("title", "text", required=True),
+        SlotRule("lead", "text"),
+        SlotRule("q1", "matrix", required=True),
+        SlotRule("q2", "matrix", required=True),
+        SlotRule("q3", "matrix", required=True),
+        SlotRule("q4", "matrix", required=True),
+        SlotRule("note", "text"),
+    ),
 }
 MIN_ONE_OF: dict[str, tuple[str, ...]] = {
     "toc": ("group1", "group2", "group3"),
@@ -159,6 +209,7 @@ BLOCK_KINDS = {
     "table": "table",
     "chart": "chart",
     "diagram": "diagram",
+    "image": "image",
     "point": "text",
     "step": "text",
 }
@@ -311,6 +362,15 @@ def _point_payload(value: object, path: str) -> dict[str, object]:
     return result
 
 
+def _matrix_payload(value: object, path: str) -> tuple[str, str]:
+    """Validasi pasangan heading dan teks wajib untuk satu kuadran matrix."""
+    mapping = _mapping(value, path)
+    _reject_unknown(mapping, frozenset({"heading", "text"}), path)
+    heading = _math_text(_require(mapping, "heading", path), _field(path, "heading"))
+    text = _math_text(_require(mapping, "text", path), _field(path, "text"))
+    return heading, text
+
+
 def _metric_payload(value: object, path: str, *, with_status: bool) -> dict[str, object]:
     """Validasi nilai metric beserta label dan status opsional."""
     allowed = frozenset({"value", "label", "status"} if with_status else {"value", "label"})
@@ -381,8 +441,8 @@ def _table_payload(value: object, path: str) -> dict[str, object]:
     return result
 
 
-def _diagram_source(value: object, path: str) -> str:
-    """Validasi path diagram relatif berekstensi .puml."""
+def _relative_source(value: object, path: str) -> tuple[str, str]:
+    """Validasi path sumber relatif dan kembalikan path beserta suffix-nya."""
     source = _text(value, path)
     split = urlsplit(source)
     windows = PureWindowsPath(source)
@@ -390,11 +450,30 @@ def _diagram_source(value: object, path: str) -> str:
         _fail(DECK_SCHEMA, path, "source wajib berupa path relatif")
     if source.startswith(("/", "\\")):
         _fail(DECK_SCHEMA, path, "source wajib berupa path relatif")
-    segments = source.replace("\\", "/").split("/")
+    normalized = source.replace("\\", "/")
+    segments = normalized.split("/")
     if ".." in segments:
         _fail(DECK_SCHEMA, path, "source tidak boleh memuat '..'")
-    if PurePosixPath(source).suffix != ".puml":
+    return source, PurePosixPath(normalized).suffix.lower()
+
+
+def _diagram_source(value: object, path: str) -> str:
+    """Validasi path diagram relatif berekstensi .puml."""
+    source, suffix = _relative_source(value, path)
+    if suffix != ".puml":
         _fail(DECK_SCHEMA, path, "source wajib berekstensi .puml")
+    return source
+
+
+def _image_source(value: object, path: str) -> str:
+    """Validasi path gambar relatif dengan format yang didukung."""
+    source, suffix = _relative_source(value, path)
+    if suffix not in IMAGE_SUFFIXES:
+        _fail(
+            DECK_SCHEMA,
+            path,
+            "source wajib berekstensi .png, .jpg, .jpeg, atau .webp",
+        )
     return source
 
 
@@ -404,6 +483,19 @@ def _diagram_payload(value: object, path: str) -> dict[str, object]:
     _reject_unknown(mapping, frozenset({"source", "alt"}), path)
     return {
         "source": _diagram_source(
+            _require(mapping, "source", path),
+            _field(path, "source"),
+        ),
+        "alt": _text(_require(mapping, "alt", path), _field(path, "alt")),
+    }
+
+
+def _image_payload(value: object, path: str) -> dict[str, object]:
+    """Validasi gambar dan alt text."""
+    mapping = _mapping(value, path)
+    _reject_unknown(mapping, frozenset({"source", "alt"}), path)
+    return {
+        "source": _image_source(
             _require(mapping, "source", path),
             _field(path, "source"),
         ),
@@ -537,8 +629,10 @@ def _block(rule: SlotRule, value: object, path: str) -> BlockIR:
         payload = _table_payload(value, path)
     elif rule.kind == "chart":
         payload, chart = _chart_payload(value, path)
-    else:
+    elif rule.kind == "diagram":
         payload = _diagram_payload(value, path)
+    else:
+        payload = _image_payload(value, path)
     return BlockIR(slot=rule.name, kind=BLOCK_KINDS[rule.kind], payload=payload, chart=chart)
 
 
@@ -570,7 +664,24 @@ def _slide(value: object, index: int) -> SlideIR:
     present: set[str] = set()
     for rule in rules:
         if rule.name in mapping:
-            blocks.append(_block(rule, mapping[rule.name], _field(path, rule.name)))
+            if rule.kind == "matrix":
+                heading, text = _matrix_payload(mapping[rule.name], _field(path, rule.name))
+                blocks.extend(
+                    (
+                        BlockIR(
+                            slot=f"{rule.name}_heading",
+                            kind="text",
+                            payload={"text": heading},
+                        ),
+                        BlockIR(
+                            slot=f"{rule.name}_text",
+                            kind="text",
+                            payload={"text": text},
+                        ),
+                    )
+                )
+            else:
+                blocks.append(_block(rule, mapping[rule.name], _field(path, rule.name)))
             present.add(rule.name)
         elif rule.required:
             _fail(DECK_SCHEMA, _field(path, rule.name), "wajib diisi")
@@ -628,6 +739,7 @@ parse_deck = validate_deck
 __all__ = [
     "CHART_KINDS",
     "CHART_ORIENTATIONS",
+    "IMAGE_SUFFIXES",
     "LAYOUT_NAMES",
     "LAYOUT_RULES",
     "MAX_TABLE_COLUMNS",

@@ -17,7 +17,7 @@ from autooffice.deck_next.template.contract import (
     check_template,
 )
 
-EXPECTED_COUNTS = (7, 5, 4, 6, 6, 11, 4, 5, 3, 4)
+EXPECTED_COUNTS = (7, 5, 4, 6, 6, 11, 4, 5, 3, 4, 4, 4, 4, 5, 7, 11)
 
 
 def _template_path(theme: str) -> Traversable:
@@ -49,7 +49,7 @@ def test_repository_templates_pass_contract(theme: str) -> None:
     assert report.violations == ()
     assert report.theme == theme
     assert report.layouts == LAYOUT_NAMES
-    assert len(report.layouts) == 10
+    assert len(report.layouts) == 16
     assert report.shape_counts == EXPECTED_COUNTS
     assert report.shape_count == sum(EXPECTED_COUNTS)
 
@@ -136,10 +136,10 @@ def test_missing_slide_is_detected(tmp_path: Path) -> None:
     report = check_template("indigo", path=path)
 
     assert any(
-        "jumlah slide 9 tidak sama dengan jumlah layout 10" in item for item in report.violations
+        "jumlah slide 15 tidak sama dengan jumlah layout 16" in item for item in report.violations
     )
     assert any("tidak ditemukan" in item for item in report.violations)
-    assert len(report.shape_counts) == 10
+    assert len(report.shape_counts) == 16
 
 
 def test_extra_slide_is_detected(tmp_path: Path) -> None:
@@ -151,10 +151,10 @@ def test_extra_slide_is_detected(tmp_path: Path) -> None:
     report = check_template("indigo", path=path)
 
     assert any(
-        "jumlah slide 11 tidak sama dengan jumlah layout 10" in item for item in report.violations
+        "jumlah slide 17 tidak sama dengan jumlah layout 16" in item for item in report.violations
     )
     assert any("kelebihan slide tanpa layout" in item for item in report.violations)
-    assert len(report.shape_counts) == 11
+    assert len(report.shape_counts) == 17
 
 
 def test_unknown_theme_is_rejected() -> None:

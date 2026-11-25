@@ -25,9 +25,11 @@ menggantikannya.
 - **YAML v2:** satu `deck.yaml` dengan `schema: autooffice.deck/v2`, strict,
   tanpa include dan tanpa partial. `meta`, `theme`, `slides`, dan block
   adalah satu-satunya sumber konten.
-- **10 layout:** `cover`, `toc`, `content`, `background`, `flow`, `kpi`,
-  `table`, `chart`, `diagram`, dan `closing`.
-- **6 block:** `text`, `bullets`, `table`, `chart`, `diagram`, dan `metric`.
+- **16 layout:** `cover`, `toc`, `content`, `background`, `flow`, `kpi`,
+  `table`, `chart`, `diagram`, `closing`, `prose`, `image-full`,
+  `image-split`, `chart-split`, `comparison`, dan `matrix`.
+- **7 block:** `text`, `bullets`, `table`, `chart`, `diagram`, `metric`, dan
+  `image`.
 - **Chart:** native `bar`, `line`, dan `donut` di PPTX; linked Sheets chart di
   Google Slides; maksimal empat slot warna, satu workbook per deck, satu tab
   per chart. `ph_legend` tersedia untuk semua kind dengan span 5; `ph_note`
@@ -54,10 +56,9 @@ menggantikannya.
   `template-indigo.pptx` dan `template-hitam.pptx` di-commit dan hash keduanya
   diverifikasi checker. Tidak ada editing manual template; perubahan desain
   lewat spec.
-- **Migrasi:** demo-deck menjadi 22 slide; `s04` (`section`) dan `s17`
-  (`image-full`) dihapus, slide bergambar menjadi `content`, dan transkrip
-  diperbarui mengikuti slide yang tersisa. Deck metpen dimigrasikan 1:1 dengan
-  15 slide.
+- **Migrasi:** demo-deck menjadi 22 slide; `s04` (`section`) dihapus, slide
+  bergambar memakai `image-full` atau `image-split`, dan transkrip diperbarui
+  mengikuti slide yang tersisa. Deck metpen dimigrasikan 1:1 dengan 15 slide.
 - **Tanpa key:** tidak ada `KeyManifest`, key teks, pull, diff, apply, atau
   sinkronisasi dua arah. Identitas slide dan block tetap stabil untuk chart,
   gambar, dan pesan diagnostik.
@@ -96,8 +97,8 @@ hanya dihitung di satu lapisan, lalu dipakai lapisan berikutnya.
 
 | Kontrak | Isi | Checker atau test |
 | --- | --- | --- |
-| `deck-schema-v2` | Top-level, meta, theme, slide, 6 block, ID, path, inline Markdown | `schema-v2`; corpus valid dan invalid |
-| `layout-catalog-v2` | 10 layout, slot, placeholder, `ph_*`, row, `min_one_of` | `layout-v2`; contract per layout |
+| `deck-schema-v2` | Top-level, meta, theme, slide, 7 block, ID, path, inline Markdown | `schema-v2`; corpus valid dan invalid |
+| `layout-catalog-v2` | 16 layout, slot, placeholder, `ph_*`, row, `min_one_of` | `layout-v2`; contract per layout |
 | `block-spec-v2` | Field dan batas setiap block, native table/chart, `emphasis_column`, maksimum 12 kolom x 30 baris | `schema-v2`; `pptx-verify` |
 | `chart-v2` | Kind, seri, kategori, warna, label, `ph_legend` semua kind, workbook, linked chart | `chart-v2`; `pptx-verify`; `slides-verify` |
 | `math-v2` | Sintaks `$...$`/`$$...$$`, subset dijamin, warning di luar subset, OMML Pandoc, PNG matplotlib 2x, alt | `math-v2`; corpus ekspresi |
@@ -121,7 +122,7 @@ checker dan tidak boleh ditulis sebagai "wajib".
 - **Contract:** satu test per aturan panduan. Test memeriksa pesan error,
   field yang ditolak, dan bentuk finding overflow. Contract test memakai
   fixture YAML kecil, bukan deck demo besar.
-- **Golden:** 10 layout x 2 theme menghasilkan golden geometri JSON dan
+- **Golden:** 16 layout x 2 theme menghasilkan golden geometri JSON dan
   golden struktur PPTX (nama shape, posisi, ukuran, tipe objek, alt). Golden
   tidak bergantung pada timestamp atau path checkout.
 - **Failure:** corpus negatif untuk YAML rusak, field asing, slot hilang,
@@ -158,7 +159,7 @@ template ada; review visual kedua theme disetujui; `check_docs.py` dan
 
 ### Fase 1: Schema, loader, dan IR
 
-Implementasikan parser strict `autooffice.deck/v2`, 10 layout, 6 block, path
+Implementasikan parser strict `autooffice.deck/v2`, 16 layout, 7 block, path
 relatif, inline Markdown, dan IR tanpa key. Kriteria terima: corpus valid
 lolos; seluruh field asing, geometri, style, `caption`, `source`, `rows`, dan
 layout asing ditolak dengan pesan yang menyebut slide dan block; IR
@@ -176,7 +177,7 @@ kecuali warna.
 ### Fase 3: Layout dan overflow
 
 Implementasikan grid, slot, row, placeholder `ph_*`, pengukuran teks, dan
-finding overflow. Kriteria terima: 10 layout menempatkan slot sesuai kontrak;
+finding overflow. Kriteria terima: 16 layout menempatkan slot sesuai kontrak;
 duplikat placeholder dan slot wajib hilang gagal; tabel di atas 12 kolom x 30
 baris ditolak schema; tabel di dalam batas yang estimasi tingginya melebihi
 kotak menghasilkan warning; `check` exit 0 bila hanya warning; overflow
@@ -202,7 +203,7 @@ menguji urutan kegagalan.
 
 ### Fase 6: Hardening dan parity
 
-Lengkapi golden 10 x 2 theme, corpus failure dan warning, determinisme 20 run,
+Lengkapi golden 16 x 2 theme, corpus failure dan warning, determinisme 20 run,
 parity PPTX/Slides, performance deck besar, dan dokumentasi. Kriteria terima:
 gate penuh lulus, tidak ada dead code atau fallback tersembunyi, docs checker
 bersih, dan semua risiko tinggi punya test atau mitigasi tertulis.
@@ -222,8 +223,7 @@ bersih, dan semua risiko tinggi punya test atau mitigasi tertulis.
 - Tidak ada PDF, HTML, atau DOCX dari `deck.yaml`.
 - Tidak ada layout `custom`, `rows` author, absolute positioning, atau
   koordinat dalam bentuk apa pun.
-- Tidak ada block `image`, `code`, `quote`, `divider`, `spacer`, atau
-  `callout` di v2.
+- Tidak ada block `code`, `quote`, `divider`, `spacer`, atau `callout` di v2.
 - Tidak ada key teks, `KeyManifest`, pull, diff, apply, atau sinkronisasi dua
   arah.
 - Tidak ada animasi, transisi, SmartArt, video, atau audio.
@@ -252,7 +252,7 @@ bersih, dan semua risiko tinggi punya test atau mitigasi tertulis.
 
 | Risiko | Dampak | Mitigasi |
 | --- | --- | --- |
-| 10 layout mengurangi ekspresi deck lama | Slide lama tidak dapat dipetakan | Demo 24 slide dipetakan ke 22 slide v2 dan metpen 15 slide dipetakan 1:1; petakan per slide; pecah slide daripada menambah layout diam-diam. |
+| 16 layout mengurangi ekspresi deck lama | Slide lama tidak dapat dipetakan | Demo 24 slide dipetakan ke 22 slide v2 dan metpen 15 slide dipetakan 1:1; petakan per slide; pecah slide daripada menambah layout diam-diam. |
 | Konversi LaTeX ke OMML tidak setia | Persamaan rusak atau tidak dapat disunting | Corpus ekspresi, subset ketat, verifikasi `a14:m`/`m:oMath`, uji buka PowerPoint, dan warning di luar subset. |
 | Placeholder bertabrakan atau hilang | Chart atau teks salah posisi | Validasi `ph_*` per slide dan `pptx-verify` sebelum output final. |
 | Overflow diabaikan karena hanya warning | Slide penuh atau tumpang tindih | Warning masuk ringkasan dan artefak CI; golden overflow dan review visual. |

@@ -12,7 +12,7 @@ bukan kontrak produksi; kontrak tetap berada di
 | --- | --- | --- |
 | [panduan-teks.md](panduan-teks.md) | Ekstraksi mentah teks PDF panduan tahun 2022 edisi 9, 33 halaman, tanpa perubahan kata atau ejaan. | sumber |
 | [panduan.md](panduan.md) | Ringkasan aturan per topik dengan ID aturan dan rujukan `hal. N`. | turunan |
-| [panduan-deck.md](panduan-deck.md) | Draf oracle aturan deck v2: kanvas, tipografi, 10 layout, block, chart, math, overflow, tema, dan penegak. | draf |
+| [panduan-deck.md](panduan-deck.md) | Draf oracle aturan deck v2: kanvas, tipografi, 16 layout, block, chart, math, overflow, tema, dan penegak. | draf |
 | [reference-catalog.md](reference-catalog.md) | Katalog isi `reference.docx`: style, numbering, footer, geometri halaman, dan font tema. Dihasilkan `tools/reference/catalog.py`. | turunan |
 
 ## Hubungan antarberkas

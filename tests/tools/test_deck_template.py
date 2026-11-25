@@ -30,6 +30,12 @@ LAYOUT_ORDER = (
     "chart",
     "diagram",
     "closing",
+    "prose",
+    "image-full",
+    "image-split",
+    "chart-split",
+    "comparison",
+    "matrix",
 )
 REQUIRED_SLOTS = {
     "cover": ("title", "author"),
@@ -42,7 +48,30 @@ REQUIRED_SLOTS = {
     "chart": ("title", "chart1"),
     "diagram": ("title", "diagram1"),
     "closing": ("title", "contact"),
+    "prose": ("title", "body"),
+    "image-full": ("title", "image1"),
+    "image-split": ("title", "body", "image1"),
+    "chart-split": ("title", "chart1", "text1"),
+    "comparison": (
+        "title",
+        "left_heading",
+        "right_heading",
+        "left_points",
+        "right_points",
+    ),
+    "matrix": (
+        "title",
+        "q1_heading",
+        "q2_heading",
+        "q3_heading",
+        "q4_heading",
+        "q1_text",
+        "q2_text",
+        "q3_text",
+        "q4_text",
+    ),
 }
+NEW_LAYOUTS = ("prose", "image-full", "image-split", "chart-split", "comparison", "matrix")
 MIN_ONE_OF = {
     "toc": ("group1", "group2", "group3"),
     "kpi": ("kpi1", "kpi2", "kpi3", "kpi4"),
@@ -148,6 +177,30 @@ def test_template_layouts_and_shapes_match_spec(theme: str) -> None:
         names = _shape_names(slide)
         assert len(names) == len(set(names))
         assert set(names) == set(expected[layout_id])
+
+
+def test_template_catalog_contains_sixteen_layouts() -> None:
+    spec = _load_spec()
+
+    assert tuple(spec["layouts"]) == LAYOUT_ORDER
+    assert len(LAYOUT_ORDER) == 16
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_new_layouts_place_text_left(theme: str) -> None:
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+    slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
+
+    for layout_id in NEW_LAYOUTS:
+        for name, shape in _shapes_by_name(slides[layout_id]).items():
+            if name in {"ph_image1", "ph_chart1"}:
+                continue
+            alignments = _alignments(shape)
+            assert alignments
+            assert all(alignment == PP_ALIGN.LEFT for alignment in alignments), (
+                layout_id,
+                name,
+            )
 
 
 @pytest.mark.parametrize("theme", THEME_NAMES)

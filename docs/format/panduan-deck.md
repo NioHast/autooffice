@@ -26,8 +26,8 @@ Penegak `(rencana)` belum ada di repo; keputusan tanpa sumber ada di [Keputusan 
 ## 1. Ruang lingkup dan non-goals v1
 
 - Satu deck adalah satu `deck.yaml` schema v2; tanpa include, partial, atau slide terpisah. Aset, diagram, dan transkrip ada di folder yang sama. Kunci top-level hanya `schema` (`autooffice.deck/v2`), `meta`, `theme`, dan `slides`; field block dan chart hanya yang tercantum di [bagian 6](#6-block-dan-aturan-isi) dan [bagian 7](#7-chart).
-- 10 layout: `cover`, `toc`, `content`, `background`, `flow`, `kpi`, `table`, `chart`, `diagram`, `closing`.
-- 6 block: `text`, `bullets`, `table`, `chart`, `diagram`, `metric`; `image`, `code`, `quote`, `divider`, `spacer`, `callout` tidak ada.
+- 16 layout: `cover`, `toc`, `content`, `background`, `flow`, `kpi`, `table`, `chart`, `diagram`, `closing`, `prose`, `image-full`, `image-split`, `chart-split`, `comparison`, `matrix`.
+- 7 block: `text`, `bullets`, `table`, `chart`, `diagram`, `metric`, `image`; `code`, `quote`, `divider`, `spacer`, `callout` tidak ada.
 - Target v1: PPTX native dan Google Slides push satu arah; tanpa pull, diff, apply, atau key sinkronisasi.
 - Non-goals: PDF, HTML, DOCX dari YAML, layout `custom`, `rows`, absolute positioning, animasi, transisi, SmartArt, video, audio, merged cell, chart gambar, editor tema, dan dukungan penuh LaTeX di luar subset.
 - YAML tanpa warna, font, ukuran, margin, padding, koordinat, atau path absolut; semua nilai visual dari token dan theme.
@@ -92,8 +92,14 @@ Katalog slot, placeholder, status, dan jumlah block per slot:
 | `chart` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_chart1` chart 7 wajib; `ph_legend` bullets 5 opsional untuk semua kind; `ph_note` text/caption 12 opsional | 5 slot; 1 per slot |
 | `diagram` | `ph_title` text/title 12 wajib; `ph_subtitle` text/lead 12 opsional; `ph_diagram1` diagram 12 wajib | 3 slot; 1 per slot |
 | `closing` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_contact` text/body 12 wajib; `ph_note` text/caption 12 opsional | 4 slot; 1 per slot |
+| `prose` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_body` text/body 12 wajib; `ph_note` text/caption 12 opsional | 4 slot; 1 per slot |
+| `image-full` | `ph_title` text/title 12 wajib; `ph_image1` image 12 wajib; `ph_subtitle` text/lead 12 opsional; `ph_credit` text/caption 12 opsional | 4 slot; 1 per slot |
+| `image-split` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_body` text/body 7 wajib; `ph_image1` image 5 wajib | 4 slot; 1 per slot |
+| `chart-split` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_chart1` chart 7 wajib; `ph_text1` text/body 5 wajib; `ph_note` text/caption 12 opsional | 5 slot; 1 per slot |
+| `comparison` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_left_heading` text/label 6 wajib; `ph_right_heading` text/label 6 wajib; `ph_left_points` bullets 6 wajib; `ph_right_points` bullets 6 wajib; `ph_note` text/caption 12 opsional | 7 slot; 1 per slot |
+| `matrix` | `ph_title` text/title 12 wajib; `ph_lead` text/lead 12 opsional; `ph_q1_heading` sampai `ph_q4_heading` text/label 6 wajib; `ph_q1_text` sampai `ph_q4_text` text/body 6 wajib; `ph_note` text/caption 12 opsional | 11 slot; 1 per slot |
 
-Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; `toc` `title/lead/group1+group2+group3`; `content` `title/lead/points/note`; `background` `kicker/title/lead/point1+point2+point3`; `flow` `title/lead/step1+step2+step3+step4`; `kpi` `title/lead/kpi1+kpi2+kpi3+kpi4/note`; `table` dan `diagram` satu slot per row; `chart` `title/lead/chart1+legend/note`; `closing` `title/lead/contact/note`. Satu blok bullets minimal 1 item; tabel minimal 1 kolom dan 1 baris.
+Row mengikuti urutan slot: `cover` `kicker/title/subtitle/author+role/summary`; `toc` `title/lead/group1+group2+group3`; `content` `title/lead/points/note`; `background` `kicker/title/lead/point1+point2+point3`; `flow` `title/lead/step1+step2+step3+step4`; `kpi` `title/lead/kpi1+kpi2+kpi3+kpi4/note`; `table` dan `diagram` satu slot per row; `chart` `title/lead/chart1+legend/note`; `closing` `title/lead/contact/note`; `prose` `title/lead/body/note`; `image-full` `title/image1/subtitle/credit`; `image-split` `title/lead/body+image1`; `chart-split` `title/lead/chart1+text1/note`; `comparison` `title/lead/left_heading+right_heading/left_points+right_points/note`; `matrix` `title/lead/q1_heading+q2_heading/q1_text+q2_text/q3_heading+q4_heading/q3_text+q4_text/note`. Satu blok bullets minimal 1 item; tabel minimal 1 kolom dan 1 baris.
 
 Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Aturan ini berasal dari `align` tingkat layout di spec template, bukan field YAML author, dan ditegakkan checker template `tests/tools/test_deck_template.py`.
 
@@ -112,6 +118,7 @@ Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Atura
 | `table` | `columns`, `rows` | `emphasis_column` | Minimal 1 kolom dan 1 baris; maksimum 12 kolom x 30 baris; jumlah sel per baris sama; tanpa merged cell, nested table, rowspan, atau colspan. |
 | `chart` | `kind`, `title`, `alt`, `categories`, `series` | `orientation`, `unit` | Batas kind dan seri di [bagian 7](#7-chart). |
 | `diagram` | `source`, `alt` | - | Satu `.puml` relatif; `alt` non-kosong. |
+| `image` | `source`, `alt` | - | Satu `.png`, `.jpg`, `.jpeg`, atau `.webp` relatif; `alt` non-kosong. |
 | `metric` | `label`, `value` | `status` | Non-kosong; status `neutral`, `success`, `warning`, atau `danger`. |
 
 - Inline Markdown hanya `**bold**`, `` `inline code` ``, link `https`, `http`, `mailto`, dan escape `\*`, `\_`, `` \` ``, `\[`, `\]`. Italic, heading, list, gambar, tabel Markdown, HTML, em dash, dan en dash ditolak `schema-v2` (rencana). `caption` dan field slide `source` tidak ada; keterangan media ditulis sebagai block `text` role `caption`.
@@ -169,8 +176,8 @@ Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Atura
 
 ## 10. Aksesibilitas
 
-- `chart.alt` dan `diagram.alt` wajib non-kosong, menjelaskan isi, bukan
-  mengulang judul atau menulis nama placeholder.
+- `chart.alt`, `diagram.alt`, dan `image.alt` wajib non-kosong, menjelaskan
+  isi, bukan mengulang judul atau menulis nama placeholder.
 - Tabel memakai baris pertama sebagai header. Kontras teks normal minimal
   4,5:1 dan teks besar minimal 3:1; status tidak boleh menjadi satu-satunya
   pembeda, selalu ada label tertulis.
@@ -205,10 +212,10 @@ Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Atura
   `## <slide_id>. <judul slide>`; `### Indonesia` wajib, `### English`
   opsional, dan durasi opsional berupa bilangan bulat positif. Transkrip bukan
   `notes`, tidak masuk PPTX notes, dan disalin sebagai `<stem>.transcript.md`.
-- Demo deck dimigrasikan ke v2 menjadi 22 slide. `s04` berlayout `section` dan
-  `s17` berlayout `image-full` dihapus; slide bergambar menjadi layout
-  `content`; `transcripts.md` diperbarui mengikuti slide yang tersisa. Deck
-  metpen dimigrasikan 1:1 dengan 15 slide.
+- Demo deck dimigrasikan ke v2 menjadi 22 slide. `s04` berlayout `section`
+  dihapus; slide bergambar memakai `image-full` atau `image-split`;
+  `transcripts.md` diperbarui mengikuti slide yang tersisa. Deck metpen
+  dimigrasikan 1:1 dengan 15 slide.
 
 ## 13. Tema
 
@@ -245,6 +252,7 @@ Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Atura
 | Batas chart, `alt`, native di PPTX, linked chart di Slides. | `chart-v2`, `coverage-v2`, `pptx-verify`, `slides-verify` (rencana) |
 | `ph_legend` tersedia untuk semua kind span 5; `ph_note` caption. | `layout-v2` dan `chart-v2` (rencana) |
 | Diagram hanya `.puml`, `alt` wajib, output PNG. | `media-v2` dan `pptx-verify` (rencana) |
+| Gambar hanya `.png`, `.jpg`, `.jpeg`, atau `.webp`, `alt` wajib, contain. | `schema-v2` dan `pptx-verify` |
 | Overflow hanya warning, tanpa shrink; tabel melebihi kotak warning dan `check` exit 0 bila hanya warning. | `layout-v2` dan test overflow (rencana) |
 | Teks layout `cover` dan `closing` rata tengah; layout lain rata kiri. | checker template (`tests/tools/test_deck_template.py`) |
 | Judul `ph_title` memakai warna aksen theme; teks isi tetap `ink`. | checker template (`tests/tools/test_deck_template.py`) |

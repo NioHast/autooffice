@@ -30,9 +30,15 @@ LAYOUT_NAMES: tuple[str, ...] = (
     "chart",
     "diagram",
     "closing",
+    "prose",
+    "image-full",
+    "image-split",
+    "chart-split",
+    "comparison",
+    "matrix",
 )
 THEME_NAMES: tuple[str, ...] = ("indigo", "hitam")
-SLOT_TYPES = frozenset({"text", "bullets", "table", "chart", "diagram", "metric"})
+SLOT_TYPES = frozenset({"text", "bullets", "table", "chart", "diagram", "metric", "image"})
 PLACEHOLDER_PREFIX = "ph_"
 
 
@@ -173,7 +179,10 @@ def _layout_contracts(spec: Mapping[str, object]) -> tuple[_LayoutContract, ...]
         )
     names = tuple(contract.layout for contract in contracts)
     if names != LAYOUT_NAMES:
-        _fail("layouts", "spec wajib memuat 10 layout sesuai urutan kontrak")
+        _fail(
+            "layouts",
+            f"spec wajib memuat {len(LAYOUT_NAMES)} layout sesuai urutan kontrak",
+        )
     return tuple(contracts)
 
 

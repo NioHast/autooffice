@@ -146,6 +146,21 @@ def _diagram_source(source_dir: Path, relative: str) -> Path:
     return source
 
 
+def _image_source(source_dir: Path, relative: str) -> Path:
+    """Resolusi gambar relatif dan pastikan berkas tetap di bawah folder deck."""
+    root = source_dir.resolve()
+    source = (root / Path(relative)).resolve()
+    try:
+        source.relative_to(root)
+    except ValueError as error:
+        raise DeckError(
+            DECK_INPUT, "sumber gambar keluar dari folder deck", path=relative
+        ) from error
+    if not source.is_file():
+        raise DeckError(DECK_INPUT, "berkas gambar tidak ditemukan", path=relative)
+    return source
+
+
 def _diagram_png(
     source_dir: Path,
     relative: str,
@@ -211,6 +226,15 @@ def _fill_block(
         if chart.legend:
             binder.fill_legend("ph_legend", chart.legend)
         binder.replace_chart(shape_name, chart)
+    elif block.kind == "image":
+        binder.replace_image(
+            shape_name,
+            _image_source(
+                source_dir,
+                _as_text(block.payload.get("source"), block.slot),
+            ),
+            _as_text(block.payload.get("alt"), f"{block.slot}.alt"),
+        )
     elif block.kind == "diagram":
         binder.replace_picture(
             shape_name,

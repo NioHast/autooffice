@@ -4,8 +4,9 @@
 #
 # weight menentukan tinggi row relatif terhadap sisa area konten setelah row
 # gap. Slot bertipe metric memakai sample sebagai nilai dan sample_label
-# sebagai label; slot lain memakai sample apa adanya. align tingkat layout
-# bernilai left (default) atau center, tanpa menambah koordinat.
+# sebagai label; slot lain memakai sample apa adanya. `spans` pada row
+# menimpa span global slot bila satu layout membutuhkan lebar berbeda. align
+# tingkat layout bernilai left (default) atau center, tanpa menambah koordinat.
 version: 1
 
 layouts:
@@ -107,6 +108,73 @@ layouts:
         slots: [contact]
       - weight: 0.6
         slots: [note]
+  prose:
+    rows:
+      - weight: 1.0
+        slots: [title]
+      - weight: 0.8
+        slots: [lead]
+      - weight: 4.6
+        slots: [body]
+      - weight: 0.6
+        slots: [note]
+  image-full:
+    rows:
+      - weight: 1.0
+        slots: [title]
+      - weight: 5.0
+        slots: [image1]
+      - weight: 0.8
+        slots: [subtitle]
+      - weight: 0.5
+        slots: [credit]
+  image-split:
+    rows:
+      - weight: 1.0
+        slots: [title]
+      - weight: 0.8
+        slots: [lead]
+      - weight: 4.6
+        slots: [body, image1]
+        spans: {body: 7, image1: 5}
+  chart-split:
+    rows:
+      - weight: 1.0
+        slots: [title]
+      - weight: 0.8
+        slots: [lead]
+      - weight: 4.6
+        slots: [chart1, text1]
+      - weight: 0.6
+        slots: [note]
+  comparison:
+    rows:
+      - weight: 1.0
+        slots: [title]
+      - weight: 0.8
+        slots: [lead]
+      - weight: 0.8
+        slots: [left_heading, right_heading]
+      - weight: 3.8
+        slots: [left_points, right_points]
+      - weight: 0.6
+        slots: [note]
+  matrix:
+    rows:
+      - weight: 1.0
+        slots: [title]
+      - weight: 0.8
+        slots: [lead]
+      - weight: 0.7
+        slots: [q1_heading, q2_heading]
+      - weight: 2.0
+        slots: [q1_text, q2_text]
+      - weight: 0.7
+        slots: [q3_heading, q4_heading]
+      - weight: 2.0
+        slots: [q3_text, q4_text]
+      - weight: 0.6
+        slots: [note]
 
 slots:
   # Teks judul dan pendukung.
@@ -116,8 +184,10 @@ slots:
   author: {type: text, role: label, span: 6, sample: "Nama Penyusun"}
   role: {type: text, role: caption, span: 6, sample: "Peran atau unit"}
   lead: {type: text, role: lead, span: 12, sample: "Satu kalimat yang merangkum pesan utama slide ini"}
+  body: {type: text, role: body, span: 12, sample: "Paragraf isi yang menjelaskan pesan utama slide ini"}
   note: {type: text, role: caption, span: 12, sample: "Sumber: data internal, 2026"}
   contact: {type: text, role: body, span: 12, sample: "nama@kampus.ac.id"}
+  credit: {type: text, role: caption, span: 12, sample: "Foto: dokumentasi tim"}
 
   # Isi berbutir dan tiga kolom latar belakang.
   group1: {type: bullets, role: body, span: 4, sample: "Bagian 1\nLatar belakang"}
@@ -127,6 +197,19 @@ slots:
   point1: {type: text, role: body, span: 4, sample: "Kondisi saat ini"}
   point2: {type: text, role: body, span: 4, sample: "Tantangan utama"}
   point3: {type: text, role: body, span: 4, sample: "Peluang yang terlihat"}
+  text1: {type: text, role: body, span: 5, sample: "Teks pendamping yang menjelaskan grafik di samping"}
+  left_heading: {type: text, role: label, span: 6, sample: "Sisi kiri"}
+  right_heading: {type: text, role: label, span: 6, sample: "Sisi kanan"}
+  left_points: {type: bullets, role: body, span: 6, sample: "Butir kiri pertama\nButir kiri kedua"}
+  right_points: {type: bullets, role: body, span: 6, sample: "Butir kanan pertama\nButir kanan kedua"}
+  q1_heading: {type: text, role: label, span: 6, sample: "Kekuatan"}
+  q2_heading: {type: text, role: label, span: 6, sample: "Peluang"}
+  q3_heading: {type: text, role: label, span: 6, sample: "Kelemahan"}
+  q4_heading: {type: text, role: label, span: 6, sample: "Ancaman"}
+  q1_text: {type: text, role: body, span: 6, sample: "Faktor internal yang menguatkan"}
+  q2_text: {type: text, role: body, span: 6, sample: "Faktor eksternal yang mendukung"}
+  q3_text: {type: text, role: body, span: 6, sample: "Faktor internal yang membatasi"}
+  q4_text: {type: text, role: body, span: 6, sample: "Faktor eksternal yang menantang"}
 
   # Empat langkah flow.
   step1: {type: text, role: body, span: 3, sample: "01. Riset"}
@@ -146,3 +229,4 @@ slots:
   chart1: {type: chart, role: label, span: 7, sample: "Chart: tren bulanan"}
   legend: {type: bullets, role: body, span: 5, sample: "Seri A\nSeri B"}
   diagram1: {type: diagram, role: label, span: 12, sample: "Diagram alur"}
+  image1: {type: image, role: label, span: 12, sample: "Gambar: suasana kegiatan"}

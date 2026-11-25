@@ -307,6 +307,98 @@ VALID_CASES = [
         "content",
         id="optional-meta-and-notes",
     ),
+    pytest.param(
+        _valid(
+            "prose",
+            """
+            title: Prosa
+            lead: Ringkasan
+            body: "Paragraf pertama.\\n\\nParagraf kedua."
+            note: "Sumber: data internal"
+            """,
+        ),
+        "prose",
+        id="prose-full",
+    ),
+    pytest.param(
+        _valid(
+            "image-full",
+            """
+            title: Gambar Penuh
+            image1: {source: assets/foto.webp, alt: Foto suasana kegiatan}
+            subtitle: Subjudul gambar
+            credit: "Foto: dokumentasi tim"
+            """,
+        ),
+        "image-full",
+        id="image-full-full",
+    ),
+    pytest.param(
+        _valid(
+            "image-split",
+            """
+            title: Gambar Samping
+            lead: Ringkasan
+            body: "Paragraf yang menjelaskan gambar di samping."
+            image1: {source: assets/foto.png, alt: Foto suasana kegiatan}
+            """,
+        ),
+        "image-split",
+        id="image-split-full",
+    ),
+    pytest.param(
+        _valid(
+            "chart-split",
+            """
+            title: Grafik dan Teks
+            lead: Ringkasan
+            chart1:
+              kind: bar
+              title: Tren
+              alt: Grafik tren
+              categories: [Jan, Feb]
+              series:
+                - name: A
+                  values: [1, 2]
+            text1: "Teks pendamping grafik."
+            note: "Sumber: data internal"
+            """,
+        ),
+        "chart-split",
+        id="chart-split-full",
+    ),
+    pytest.param(
+        _valid(
+            "comparison",
+            """
+            title: Perbandingan
+            lead: Ringkasan
+            left_heading: Sebelum
+            left_points: [Lambat, Mahal]
+            right_heading: Sesudah
+            right_points: [Cepat, Efisien]
+            note: "Sumber: data internal"
+            """,
+        ),
+        "comparison",
+        id="comparison-full",
+    ),
+    pytest.param(
+        _valid(
+            "matrix",
+            """
+            title: Matriks
+            lead: Ringkasan
+            q1: {heading: Kekuatan, text: Faktor internal yang menguatkan}
+            q2: {heading: Peluang, text: Faktor eksternal yang mendukung}
+            q3: {heading: Kelemahan, text: Faktor internal yang membatasi}
+            q4: {heading: Ancaman, text: Faktor eksternal yang menantang}
+            note: "Sumber: data internal"
+            """,
+        ),
+        "matrix",
+        id="matrix-full",
+    ),
 ]
 
 
@@ -963,6 +1055,166 @@ INVALID_CASES = [
         DECK_SCHEMA,
         "slides[0].title",
         id="title-not-text",
+    ),
+    pytest.param(
+        _deck(_slide("prose", "title: Prosa\nlead: Ringkasan")),
+        DECK_SCHEMA,
+        "slides[0].body",
+        id="prose-without-body",
+    ),
+    pytest.param(
+        _deck(_slide("prose", "title: Prosa\nbody: [Paragraf]")),
+        DECK_SCHEMA,
+        "slides[0].body",
+        id="prose-body-not-text",
+    ),
+    pytest.param(
+        _deck(_slide("image-full", "title: Gambar\nsubtitle: Subjudul")),
+        DECK_SCHEMA,
+        "slides[0].image1",
+        id="image-full-without-image",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "image-full",
+                "title: Gambar\nimage1: {source: https://example.com/foto.png, alt: Foto}",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].image1.source",
+        id="image-url-source",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "image-full",
+                "title: Gambar\nimage1: {source: ../foto.png, alt: Foto}",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].image1.source",
+        id="image-parent-source",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "image-full",
+                "title: Gambar\nimage1: {source: /tmp/foto.png, alt: Foto}",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].image1.source",
+        id="image-absolute-source",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "image-full",
+                "title: Gambar\nimage1: {source: assets/foto.svg, alt: Foto}",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].image1.source",
+        id="image-wrong-extension",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "image-full",
+                'title: Gambar\nimage1: {source: assets/foto.png, alt: ""}',
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].image1.alt",
+        id="image-empty-alt",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "image-split",
+                "title: Gambar\nlead: Ringkasan\nbody: Paragraf",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].image1",
+        id="image-split-without-image",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "image-split",
+                "title: Gambar\nimage1: {source: assets/foto.png, alt: Foto}",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].body",
+        id="image-split-without-body",
+    ),
+    pytest.param(
+        _deck(_slide("chart-split", "title: Grafik\ntext1: Teks")),
+        DECK_SCHEMA,
+        "slides[0].chart1",
+        id="chart-split-without-chart",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "chart-split",
+                "title: Grafik\nchart1:\n  kind: bar\n  title: Tren\n  alt: Grafik tren\n"
+                "  categories: [A, B]\n  series:\n    - name: A\n      values: [1, 2]",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].text1",
+        id="chart-split-without-text",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "comparison",
+                "title: Banding\nleft_heading: Kiri\nleft_points: [Satu]\nright_heading: Kanan",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].right_points",
+        id="comparison-without-right-points",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "comparison",
+                "title: Banding\nleft_heading: Kiri\nleft_points: [Satu]\n"
+                "right_heading: Kanan\nright_points: []",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].right_points",
+        id="comparison-empty-right-points",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "matrix",
+                "title: Matriks\nq1: {heading: Satu, text: Isi}\nq2: {heading: Dua, text: Isi}",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].q3",
+        id="matrix-without-quadrant",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "matrix",
+                "title: Matriks\nq1: {heading: Satu}\n"
+                "q2: {heading: Dua, text: Isi}\nq3: {heading: Tiga, text: Isi}\n"
+                "q4: {heading: Empat, text: Isi}",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].q1.text",
+        id="matrix-quadrant-without-text",
     ),
 ]
 

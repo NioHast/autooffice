@@ -1,6 +1,7 @@
 """Binder PPTX v2 yang mempertahankan format template dan geometri placeholder."""
 
 import copy
+import io
 import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -100,6 +101,10 @@ class TemplateBinder(Protocol):
         """Ganti placeholder dengan picture dan alt text wajib."""
         ...
 
+    def replace_image(self, shape_name: str, path: Path, alt: str) -> None:
+        """Ganti placeholder gambar dengan picture ber-alt tanpa PlantUML."""
+        ...
+
     def save(self, path: Path) -> None:
         """Simpan presentasi sebagai PPTX."""
         ...
@@ -137,24 +142,53 @@ def _geometry(shape: Any) -> tuple[float, float, float, float]:
     return (float(shape.x), float(shape.y), float(shape.width), float(shape.height))
 
 
-def _png_size(path: Path) -> tuple[int, int]:
-    """Baca lebar dan tinggi piksel PNG sebagai ukuran contain."""
+def _picture_bytes(
+    path: Path,
+    *,
+    require_png: bool,
+    label: str,
+) -> tuple[bytes, int, int]:
+    """Baca gambar, validasi format, dan kembalikan byte siap semat."""
     try:
-        with Image.open(path) as image:
+        data = path.read_bytes()
+    except OSError as error:
+        raise DeckError(
+            DECK_INPUT,
+            f"{label} tidak dapat dibaca: {error}",
+            path=str(path),
+        ) from error
+    if require_png and data[:8] != PNG_SIGNATURE:
+        raise DeckError(DECK_INPUT, f"{label} wajib berformat PNG", path=str(path))
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image_format = image.format or ""
             width, height = image.size
+            if not require_png and image_format == "WEBP":
+                converted = image.convert("RGBA" if "A" in image.getbands() else "RGB")
+                buffer = io.BytesIO()
+                converted.save(buffer, format="PNG")
+                data = buffer.getvalue()
     except (OSError, ValueError) as error:
         raise DeckError(
             DECK_INPUT,
-            f"gambar diagram tidak dapat dibaca: {error}",
+            f"{label} tidak dapat dibaca: {error}",
             path=str(path),
         ) from error
+    if require_png and image_format != "PNG":
+        raise DeckError(DECK_INPUT, f"{label} wajib berformat PNG", path=str(path))
+    if not require_png and image_format not in {"PNG", "JPEG", "WEBP"}:
+        raise DeckError(
+            DECK_INPUT,
+            f"{label} wajib berformat PNG, JPEG, atau WebP",
+            path=str(path),
+        )
     if width <= 0 or height <= 0:
         raise DeckError(
             DECK_INPUT,
-            f"gambar diagram memiliki ukuran tidak valid: {width}x{height}",
+            f"{label} memiliki ukuran tidak valid: {width}x{height}",
             path=str(path),
         )
-    return width, height
+    return data, width, height
 
 
 def _contain_rect(
@@ -682,24 +716,46 @@ class AsposeBinder:
         self.fill_text(shape_name, "\n".join(items))
 
     def replace_picture(self, shape_name: str, path: Path, alt: str) -> None:
-        """Ganti placeholder dengan picture pada rect yang sama dan set alt."""
+        """Ganti placeholder diagram dengan picture PNG pada rect yang sama."""
+        self._place_picture(
+            shape_name,
+            path,
+            alt,
+            require_png=True,
+            label="gambar diagram",
+        )
+
+    def replace_image(self, shape_name: str, path: Path, alt: str) -> None:
+        """Ganti placeholder gambar dengan picture pada rect yang sama."""
+        self._place_picture(
+            shape_name,
+            path,
+            alt,
+            require_png=False,
+            label="gambar",
+        )
+
+    def _place_picture(
+        self,
+        shape_name: str,
+        path: Path,
+        alt: str,
+        *,
+        require_png: bool,
+        label: str,
+    ) -> None:
+        """Pasang picture dengan contain, nama slot, dan alt text persis."""
         if not alt.strip():
-            raise DeckError(DECK_INPUT, "alt diagram wajib non-kosong", path=str(path))
-        try:
-            signature = path.read_bytes()[:8]
-        except OSError as error:
-            raise DeckError(
-                DECK_INPUT,
-                f"gambar diagram tidak dapat dibaca: {error}",
-                path=str(path),
-            ) from error
-        if signature != PNG_SIGNATURE:
-            raise DeckError(DECK_INPUT, "gambar diagram wajib berformat PNG", path=str(path))
-        image_width, image_height = _png_size(path)
+            raise DeckError(DECK_INPUT, f"alt {label} wajib non-kosong", path=str(path))
+        data, image_width, image_height = _picture_bytes(
+            path,
+            require_png=require_png,
+            label=label,
+        )
         placeholder = self._shape(shape_name)
         left, top, width, height = _contain_rect(*_geometry(placeholder), image_width, image_height)
         presentation = self._require_presentation()
-        image = presentation.images.add_image(Images.from_file(str(path)))
+        image = presentation.images.add_image(Images.from_stream(io.BytesIO(data)))
         shapes = self._require_current().shapes
         picture = shapes.add_picture_frame(
             ShapeType.RECTANGLE,

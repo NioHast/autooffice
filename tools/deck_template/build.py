@@ -62,10 +62,16 @@ LAYOUT_NAMES: tuple[str, ...] = (
     "chart",
     "diagram",
     "closing",
+    "prose",
+    "image-full",
+    "image-split",
+    "chart-split",
+    "comparison",
+    "matrix",
 )
 
-SLOT_KINDS = frozenset({"text", "bullets", "table", "chart", "diagram", "metric"})
-MEDIA_KINDS = frozenset({"table", "chart", "diagram"})
+SLOT_KINDS = frozenset({"text", "bullets", "table", "chart", "diagram", "metric", "image"})
+MEDIA_KINDS = frozenset({"table", "chart", "diagram", "image"})
 ROLE_NAMES = frozenset({"display", "title", "lead", "body", "caption", "label", "kicker", "metric"})
 ALIGN_NAMES = frozenset({"left", "center"})
 COLOR_SCHEME_ORDER: tuple[str, ...] = (
@@ -90,7 +96,7 @@ ZIP_COMPRESSION_LEVEL = 9
 MIN_ZIP_EPOCH = 315_532_800
 MAX_ZIP_EPOCH = 4_354_819_199
 
-SlotKind = Literal["text", "bullets", "table", "chart", "diagram", "metric"]
+SlotKind = Literal["text", "bullets", "table", "chart", "diagram", "metric", "image"]
 TextAlign = Literal["left", "center"]
 
 
@@ -112,10 +118,11 @@ class SlotSpec:
 
 @dataclass(frozen=True, slots=True)
 class RowSpec:
-    """Satu row layout: bobot relatif dan urutan slot."""
+    """Satu row layout: bobot relatif, urutan slot, dan span efektif."""
 
     weight: Fraction
     slots: tuple[str, ...]
+    spans: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,7 +136,7 @@ class LayoutSpec:
 
 @dataclass(frozen=True, slots=True)
 class TemplateSpec:
-    """Spec lengkap 10 layout dan slot global."""
+    """Spec lengkap 16 layout dan slot global."""
 
     version: int
     layouts: tuple[LayoutSpec, ...]
@@ -279,7 +286,7 @@ def _parse_layout(layout_id: str, raw: object, slots: Mapping[str, SlotSpec]) ->
         _require_keys(
             row_mapping,
             required=("weight", "slots"),
-            allowed=("weight", "slots"),
+            allowed=("weight", "slots", "spans"),
             where=row_where,
         )
         weight = _weight(row_mapping["weight"], f"{row_where}.weight")
@@ -292,10 +299,23 @@ def _parse_layout(layout_id: str, raw: object, slots: Mapping[str, SlotSpec]) ->
         missing = [slot_id for slot_id in slot_ids if slot_id not in slots]
         if missing:
             raise TemplateError(f"{row_where} merujuk slot tidak dikenal: {missing[0]}")
-        total_span = sum(slots[slot_id].span for slot_id in slot_ids)
+        spans = tuple(slots[slot_id].span for slot_id in slot_ids)
+        if "spans" in row_mapping:
+            span_mapping = _mapping(row_mapping["spans"], f"{row_where}.spans")
+            unknown = sorted(set(span_mapping) - set(slot_ids))
+            if unknown:
+                raise TemplateError(f"{row_where}.spans merujuk slot tidak dikenal: {unknown[0]}")
+            for slot_id in span_mapping:
+                span = _integer(span_mapping, slot_id, f"{row_where}.spans")
+                if not 1 <= span <= 12:
+                    raise TemplateError(
+                        f"{row_where}.spans.{slot_id} wajib 1 sampai 12, bukan {span}"
+                    )
+            spans = tuple(span_mapping.get(slot_id, slots[slot_id].span) for slot_id in slot_ids)
+        total_span = sum(spans)
         if total_span > 12:
             raise TemplateError(f"{row_where} memakai {total_span} kolom; maksimal 12")
-        rows.append(RowSpec(weight=weight, slots=slot_ids))
+        rows.append(RowSpec(weight=weight, slots=slot_ids, spans=spans))
         placed.update(slot_ids)
     return LayoutSpec(layout_id=layout_id, rows=tuple(rows), align=align)
 
@@ -633,10 +653,10 @@ def _render_layout(
     top = grid.content_top_emu
     for row, height in zip(layout.rows, heights, strict=True):
         start_column = 0
-        for slot_id in row.slots:
+        for slot_id, span in zip(row.slots, row.spans, strict=True):
             slot = slots[slot_id]
             left = grid.column_left(start_column)
-            width = grid.span_width(slot.span)
+            width = grid.span_width(span)
             if slot.kind == "metric":
                 _add_metric_slot(
                     slide,
@@ -671,7 +691,7 @@ def _render_layout(
                     height=height,
                     alignment=alignment,
                 )
-            start_column += slot.span
+            start_column += span
         top += height + grid.row_gap_emu
 
 
