@@ -73,6 +73,8 @@ Family `Arial` tanpa embedding; pengukuran memakai metrik Liberation Sans.
 
 Line-height teks non-code 1,2. Ukuran di bawah `minimum_pt` ditolak `layout-v2` (rencana); author tidak menulis `font_size`, `weight`, `color`, `line_height`, atau `tracking`.
 
+Warna role `title` berasal dari `colors.accent` theme untuk semua layout, termasuk `cover` dan `closing`. Teks isi non-title tetap memakai `colors.ink` atau token perannya; judul tidak memakai `colors.ink`. Template yang menyimpang dari aturan ini ditolak test template `tests/tools/test_deck_template.py`.
+
 ## 4. Layout
 
 Block di YAML memakai `id` slot tanpa prefix `ph_`; `span` ditentukan layout.
@@ -245,6 +247,7 @@ Teks pada layout `cover` dan `closing` rata tengah; layout lain rata kiri. Atura
 | Diagram hanya `.puml`, `alt` wajib, output PNG. | `media-v2` dan `pptx-verify` (rencana) |
 | Overflow hanya warning, tanpa shrink; tabel melebihi kotak warning dan `check` exit 0 bila hanya warning. | `layout-v2` dan test overflow (rencana) |
 | Teks layout `cover` dan `closing` rata tengah; layout lain rata kiri. | checker template (`tests/tools/test_deck_template.py`) |
+| Judul `ph_title` memakai warna aksen theme; teks isi tetap `ink`. | checker template (`tests/tools/test_deck_template.py`) |
 | Math `$...$` dan `$$...$$`, dolar literal di-escape, subset dijamin, di luar subset warning. | `math-v2` (rencana) |
 | Math PPTX OMML dengan `a14:m`/`m:oMath`; Slides PNG matplotlib 2x; gagal PNG warning + teks alternatif; alt wajib. | `math-v2`, `pptx-verify`, `slides-verify`, `coverage-v2` (rencana) |
 | Copy error menghentikan build; transcript lengkap bila ada. | `copy` dan `transcript` (checker saat ini) |

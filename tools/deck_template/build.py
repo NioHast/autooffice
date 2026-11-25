@@ -388,7 +388,7 @@ def _role_style(theme: Theme, role: str, layout_id: str) -> TextStyle:
         )
     elif role == "title":
         size = typography.cover_title_pt if layout_id == "cover" else typography.title_pt
-        weight, color, tracking = weights[2], colors.ink, typography.tracking_em
+        weight, color, tracking = weights[2], colors.accent, typography.tracking_em
     elif role == "lead":
         size, weight, color, tracking = (
             typography.lead_pt,

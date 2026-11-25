@@ -12,6 +12,8 @@ from pptx import Presentation
 from pptx.enum.text import PP_ALIGN
 from ruamel.yaml import YAML
 
+from autooffice.design.theme import resolve_theme
+
 ROOT = Path(__file__).resolve().parents[2]
 BUILD_SCRIPT = ROOT / "tools" / "deck_template" / "build.py"
 SPEC_PATH = resources.files("autooffice.deck_next").joinpath("data", "template-spec.yaml")
@@ -177,6 +179,25 @@ def test_cover_and_closing_text_is_centered(theme: str) -> None:
     points = _alignments(content["ph_points"])
     assert points
     assert all(alignment == PP_ALIGN.LEFT for alignment in points)
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_titles_use_theme_accent_and_body_stays_ink(theme: str) -> None:
+    colors = resolve_theme(theme).colors
+    accent = colors.accent.lstrip("#").upper()
+    ink = colors.ink.lstrip("#").upper()
+    assert accent != ink
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+    slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
+
+    for layout_id in LAYOUT_ORDER:
+        title = _shapes_by_name(slides[layout_id])["ph_title"]
+        run = title.text_frame.paragraphs[0].runs[0]  # type: ignore[attr-defined]
+        assert str(run.font.color.rgb) == accent, layout_id
+
+    points = _shapes_by_name(slides["content"])["ph_points"]
+    points_run = points.text_frame.paragraphs[0].runs[0]  # type: ignore[attr-defined]
+    assert str(points_run.font.color.rgb) == ink
 
 
 @pytest.mark.parametrize("theme", THEME_NAMES)

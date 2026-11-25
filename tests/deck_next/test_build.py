@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import io
 import json
 import zipfile
 from copy import deepcopy
@@ -9,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from lxml import etree
+from PIL import Image
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
@@ -16,6 +18,7 @@ from pptx.oxml.ns import qn
 import autooffice.deck_next.render.build as build_module
 from autooffice.deck_next.config.loader import load_deck
 from autooffice.deck_next.errors import DECK_OUTPUT, DECK_TOOL, DeckError
+from autooffice.deck_next.render.binder import _contain_rect
 from autooffice.deck_next.render.build import build_deck
 from autooffice.deck_next.template.contract import check_template
 from autooffice.deck_next.verify.output import verify_output
@@ -170,17 +173,25 @@ def _table_deck(
     )
 
 
+def _png_bytes(width: int, height: int) -> bytes:
+    """Buat PNG berukuran tetap untuk menguji geometri contain."""
+    stream = io.BytesIO()
+    Image.new("RGB", (width, height), "white").save(stream, format="PNG")
+    return stream.getvalue()
+
+
 class _FakeRenderer:
     """Renderer diagram palsu untuk build tanpa Java."""
 
-    def __init__(self) -> None:
+    def __init__(self, png: bytes = PNG_1X1) -> None:
         self.calls = 0
+        self._png = png
 
     def render(self, source: Path) -> bytes:
         """Kembalikan PNG valid dan catat pemanggilan."""
         assert source.suffix == ".puml"
         self.calls += 1
-        return PNG_1X1
+        return self._png
 
 
 class _FakeMathConverter:
@@ -325,6 +336,115 @@ def test_table_header_and_zebra_styles_come_from_theme(tmp_path: Path) -> None:
     assert str(table.cell(1, 1).fill.fore_color.rgb) == theme.colors.accent_soft.lstrip("#").upper()
     assert emphasized_run.font.bold is True
     assert str(emphasized_run.font.color.rgb) == theme.colors.accent_deep.lstrip("#").upper()
+
+
+def test_table_borders_are_visible_on_header_and_data_cells(tmp_path: Path) -> None:
+    source = tmp_path / "table.yaml"
+    source.write_text(
+        _table_deck(["Nama", "Nilai"], [["A", "1"], ["B", "2"]]),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+    theme = resolve_theme("indigo")
+
+    build_deck(source, output)
+
+    presentation = Presentation(str(output))
+    table_shape = next(shape for shape in presentation.slides[0].shapes if shape.has_table)
+    table = table_shape.table
+    table_properties = table_shape._element.find(".//" + qn("a:tblPr"))
+    assert table_properties is not None
+    style_id = table_properties.find(qn("a:tableStyleId"))
+    assert style_id is not None
+    assert style_id.text == "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"
+    border_color = theme.colors.border.lstrip("#").upper()
+    for row_index, row in enumerate(table.rows):
+        for column_index, cell in enumerate(row.cells):
+            cell_properties = cell._tc.find(qn("a:tcPr"))
+            assert cell_properties is not None
+            for tag in ("a:lnL", "a:lnR", "a:lnT", "a:lnB"):
+                line = cell_properties.find(qn(tag))
+                assert line is not None, (row_index, column_index, tag)
+                assert int(line.get("w", "0")) > 0, (row_index, column_index, tag)
+                fill = line.find(qn("a:solidFill"))
+                assert fill is not None, (row_index, column_index, tag)
+                color = fill.find(qn("a:srgbClr"))
+                assert color is not None, (row_index, column_index, tag)
+                assert color.get("val") == border_color, (row_index, column_index, tag)
+
+
+def test_contain_rect_fits_landscape_and_centers_vertically() -> None:
+    left, top, width, height = _contain_rect(0.0, 0.0, 800.0, 800.0, 400, 200)
+
+    assert (left, top) == pytest.approx((0.0, 200.0))
+    assert (width, height) == pytest.approx((800.0, 400.0))
+    assert abs(width - height * (400 / 200)) <= 1.0
+
+
+def test_contain_rect_fits_portrait_and_centers_horizontally() -> None:
+    left, top, width, height = _contain_rect(0.0, 0.0, 800.0, 800.0, 200, 400)
+
+    assert (left, top) == pytest.approx((200.0, 0.0))
+    assert (width, height) == pytest.approx((400.0, 800.0))
+    assert abs(height - width * (400 / 200)) <= 1.0
+
+
+@pytest.mark.parametrize("image_size", [(400, 200), (200, 400)], ids=("landscape", "portrait"))
+def test_diagram_picture_is_contained_with_source_aspect_ratio(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    image_size: tuple[int, int],
+) -> None:
+    root = tmp_path / "deck"
+    root.mkdir()
+    (root / "diagram.puml").write_text("@startuml\nA -> B\n@enduml\n", encoding="utf-8")
+    (root / "deck.yaml").write_text(DECK_YAML, encoding="utf-8")
+    renderer = _FakeRenderer(_png_bytes(*image_size))
+    monkeypatch.setattr(build_module, "_create_renderer", lambda cache_dir: renderer)
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(root / "deck.yaml", output)
+
+    presentation = Presentation(str(output))
+    picture = next(
+        shape
+        for slide in presentation.slides
+        for shape in slide.shapes
+        if shape.shape_type == MSO_SHAPE_TYPE.PICTURE
+    )
+    template = Presentation(
+        str(
+            Path(__file__).resolve().parents[2]
+            / "src"
+            / "autooffice"
+            / "deck_next"
+            / "data"
+            / "templates"
+            / "template-indigo.pptx"
+        )
+    )
+    placeholder = next(
+        shape for slide in template.slides for shape in slide.shapes if shape.name == "ph_diagram1"
+    )
+    image_ratio = image_size[0] / image_size[1]
+    if image_ratio >= placeholder.width / placeholder.height:
+        expected_width = placeholder.width
+        expected_height = round(placeholder.width * image_size[1] / image_size[0])
+    else:
+        expected_height = placeholder.height
+        expected_width = round(placeholder.height * image_size[0] / image_size[1])
+    expected_left = placeholder.left + (placeholder.width - expected_width) // 2
+    expected_top = placeholder.top + (placeholder.height - expected_height) // 2
+
+    assert picture.width <= placeholder.width
+    assert picture.height <= placeholder.height
+    assert abs(picture.width - expected_width) <= 1
+    assert abs(picture.height - expected_height) <= 1
+    assert abs(picture.left - expected_left) <= 1
+    assert abs(picture.top - expected_top) <= 1
+    assert abs(picture.width - picture.height * image_ratio) <= 1
+    assert abs((picture.top - placeholder.top) - (placeholder.height - picture.height) / 2) <= 1
+    assert abs((picture.left - placeholder.left) - (placeholder.width - picture.width) / 2) <= 1
 
 
 def test_absent_optional_slots_are_removed(deck_root: Path, tmp_path: Path) -> None:

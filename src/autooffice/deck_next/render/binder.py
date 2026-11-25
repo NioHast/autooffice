@@ -12,10 +12,12 @@ from aspose.slides_foss import (
     FillType,
     FontData,
     Images,
+    LineStyle,
     NullableBool,
     Portion,
     Presentation,
     ShapeType,
+    TableStylePreset,
     TextAlignment,
     TextAnchorType,
 )
@@ -23,7 +25,7 @@ from aspose.slides_foss.charts import Chart, ChartType
 from aspose.slides_foss.drawing import Color
 from aspose.slides_foss.export import SaveFormat
 from lxml import etree
-from PIL import ImageFont
+from PIL import Image, ImageFont
 
 from autooffice.design.fonts import font_path
 from autooffice.design.theme import Theme, resolve_theme
@@ -37,7 +39,7 @@ XML_NS = "http://www.w3.org/XML/1998/namespace"
 EMU_PER_POINT = 12700
 FONT_MEASURE_SIZE = 128
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-TABLE_BORDER_PT = 0.75
+TABLE_BORDER_PT = 1.0
 
 
 def _a(tag: str) -> str:
@@ -133,6 +135,49 @@ def _color(value: str) -> Color:
 def _geometry(shape: Any) -> tuple[float, float, float, float]:
     """Baca rect shape dalam point."""
     return (float(shape.x), float(shape.y), float(shape.width), float(shape.height))
+
+
+def _png_size(path: Path) -> tuple[int, int]:
+    """Baca lebar dan tinggi piksel PNG sebagai ukuran contain."""
+    try:
+        with Image.open(path) as image:
+            width, height = image.size
+    except (OSError, ValueError) as error:
+        raise DeckError(
+            DECK_INPUT,
+            f"gambar diagram tidak dapat dibaca: {error}",
+            path=str(path),
+        ) from error
+    if width <= 0 or height <= 0:
+        raise DeckError(
+            DECK_INPUT,
+            f"gambar diagram memiliki ukuran tidak valid: {width}x{height}",
+            path=str(path),
+        )
+    return width, height
+
+
+def _contain_rect(
+    left: float,
+    top: float,
+    width: float,
+    height: float,
+    image_width: int,
+    image_height: int,
+) -> tuple[float, float, float, float]:
+    """Skala gambar agar muat penuh di rect tanpa crop dan tanpa stretch."""
+    if image_width / image_height >= width / height:
+        picture_width = width
+        picture_height = width * image_height / image_width
+    else:
+        picture_height = height
+        picture_width = height * image_width / image_height
+    return (
+        left + (width - picture_width) / 2,
+        top + (height - picture_height) / 2,
+        picture_width,
+        picture_height,
+    )
 
 
 def _chart_type(chart: ChartIR) -> ChartType:
@@ -416,9 +461,10 @@ def _required_table_height_pt(
 
 
 def _style_border(border: Any, color: Color) -> None:
-    """Terapkan garis tipis pada satu sisi sel."""
+    """Terapkan garis tipis solid pada satu sisi sel."""
     border.fill_format.fill_type = FillType.SOLID
     border.fill_format.solid_fill_color.color = color
+    border.style = LineStyle.SINGLE
     border.width = TABLE_BORDER_PT
 
 
@@ -569,6 +615,7 @@ class AsposeBinder:
         shapes = self._require_current().shapes
         native = shapes.add_table(left, top, list(column_widths), list(row_heights))
         native.name = shape_name.removeprefix("ph_")
+        native.style_preset = TableStylePreset.NO_STYLE_NO_GRID
         native.first_row = True
         native.horizontal_banding = False
         for column_index, value in enumerate(table.columns):
@@ -648,8 +695,9 @@ class AsposeBinder:
             ) from error
         if signature != PNG_SIGNATURE:
             raise DeckError(DECK_INPUT, "gambar diagram wajib berformat PNG", path=str(path))
+        image_width, image_height = _png_size(path)
         placeholder = self._shape(shape_name)
-        left, top, width, height = _geometry(placeholder)
+        left, top, width, height = _contain_rect(*_geometry(placeholder), image_width, image_height)
         presentation = self._require_presentation()
         image = presentation.images.add_image(Images.from_file(str(path)))
         shapes = self._require_current().shapes
