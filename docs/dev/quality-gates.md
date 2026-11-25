@@ -142,7 +142,7 @@ nol temuan.
 
 Langkah `complexity` bersifat blocking dan mengukur setiap fungsi serta method
 pada target default `src/autooffice/docx/**/*.py` dan
-`src/autooffice/deck_next/**/*.py`: statements maksimal 50 dengan plafon keras
+`src/autooffice/deck/**/*.py`: statements maksimal 50 dengan plafon keras
 80, effective lines 80, branches 10 dengan plafon keras 12, depth 4, dan params
 5.
 

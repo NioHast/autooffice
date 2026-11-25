@@ -3,10 +3,10 @@
 import re
 from pathlib import Path
 
-from autooffice.deck_next.contracts import chart as deck_chart
-from autooffice.deck_next.contracts import schema as deck_schema
-from autooffice.deck_next.contracts import state as deck_state
-from autooffice.deck_next.contracts import template as deck_template
+from autooffice.deck.contracts import chart as deck_chart
+from autooffice.deck.contracts import schema as deck_schema
+from autooffice.deck.contracts import state as deck_state
+from autooffice.deck.contracts import template as deck_template
 from autooffice.docx.contracts import run_cases
 from tools.quality import check_contracts
 

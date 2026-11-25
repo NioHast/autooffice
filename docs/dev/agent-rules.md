@@ -102,7 +102,7 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Ditegakkan oleh:**
   `tests/design/test_design_fonts.py::test_font_hash_matches_manifest`,
   `tests/design/test_design_fonts.py::test_sha256_detects_tampered_font_bytes`,
-  `tests/deck/media/test_plantuml_security.py`, dan allowlist font di
+  `tests/deck/test_plantuml.py`, dan allowlist font di
   `tools/quality/check_removed_features.py`.
 
 ## 7. Gate harus mendeteksi reintroduksi fitur yang dihapus
@@ -159,9 +159,9 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Alasan:** Registry layout kosong, slide custom tanpa `rows`, `ctx.output_dir`
   hilang, environment Pandoc invalid, dan sync Google tanpa hasil eksplisit
   sempat diterima sebagai sukses.
-- **Ditegakkan oleh:** `tests/deck/layout/test_registry.py`,
-  `tests/deck/layout/test_custom.py`, `tests/docx/test_front_matter_corpus.py`, dan
-  `tests/google/test_text_sync.py`; setiap penghapusan fallback dicatat di
+- **Ditegakkan oleh:** `tests/deck/test_layouts_extra.py`,
+  `tests/deck/test_layouts_extra.py`, `tests/docx/test_front_matter_corpus.py`, dan
+  `tests/deck/test_copy_transcript.py`; setiap penghapusan fallback dicatat di
   `AUTO_OFFICE_EXECUTION_LOG.md`.
 
 ## 12. Setiap perbaikan bug wajib punya test regresi
@@ -173,7 +173,7 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   validasi byte ZIP baru benar setelah test regresi ditambahkan.
 - **Ditegakkan oleh:** `tools/quality/check_tests.py`, konfigurasi mutation
   `tools/mutation/cosmic-ray.toml`, dan test regresi di
-  `tests/deck/render/pptx/` serta `tests/docx/test_package_roundtrip.py`.
+  `tests/deck/` serta `tests/docx/test_package_roundtrip.py`.
 
 ## 13. Verifikasi artefak final, bukan metadata build
 
@@ -182,8 +182,8 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   renderer bukan bukti.
 - **Alasan:** Caption chart dibuang tetapi tetap dihitung coverage lewat
   metadata; key yang hanya ada di metadata harus ditolak.
-- **Ditegakkan oleh:** `tests/contract/test_coverage_visibility.py` dan suite
-  kontrak di `tests/contract/`.
+- **Ditegakkan oleh:** `tests/deck/test_schema.py` dan suite
+  kontrak di `tests/deck/`.
 
 ## 14. Sinkronkan pengukuran layout dengan renderer
 
@@ -193,9 +193,9 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Alasan:** Pengukuran code tidak menghitung filename, gap, dan gutter nomor
   baris; pengukuran tabel tidak memakai bobot kolom emphasis; notes memakai
   `a:spcPct` sementara renderer lain memakai `a:spcPts`.
-- **Ditegakkan oleh:** `tests/deck/layout/test_measure.py`,
-  `tests/deck/render/pptx/test_table.py`, dan
-  `tests/deck/render/pptx/test_textbox_edges.py`.
+- **Ditegakkan oleh:** `tests/deck/test_layouts_extra.py`,
+  `tests/deck/test_build.py`, dan
+  `tests/deck/test_build.py`.
 
 ## 15. Validasi input tidak tepercaya dengan byte aktual
 
@@ -208,7 +208,7 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Ditegakkan oleh:** `tests/docx/test_package_roundtrip.py`
   (`test_read_zip_rejects_understated_file_size_bomb`,
   `test_read_zip_rejects_actual_compression_ratio`) dan
-  `tests/deck/model/test_loader_limits.py::test_load_deck_reads_at_most_limit_plus_one`.
+  `tests/deck/test_schema.py::test_load_deck_reads_at_most_limit_plus_one`.
 
 ## 16. Build gagal tidak boleh merusak sumber atau output lama
 
@@ -219,7 +219,7 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   langsung; cleanup ambigu pernah menghapus workspace dan temp; jalur PDF lama
   pernah menghapus DOCX final lama.
 - **Ditegakkan oleh:** `tests/cli/test_build_docx.py`,
-  `tests/cli/test_deck_build_errors.py`, dan
+  `tests/cli/test_deck_build.py`, dan
   `tests/docx/test_pipeline_roles.py`; bukti perilaku ada di
   `AUTO_OFFICE_EXECUTION_LOG.md`.
 

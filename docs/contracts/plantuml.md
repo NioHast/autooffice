@@ -68,7 +68,7 @@ kegagalan build dengan kode yang sama.
 | `JAVA_HOME` | Fallback lokasi Java bila `AUTOOFFICE_JAVA` kosong. |
 
 - Engine jar dijalankan sebagai `java -Djava.awt.headless=true -jar <jar>`.
-- Versi acuan PlantUML 1.2026.10 dengan Java 21; renderer deck menolak versi lebih lama (`PLANTUML-VERSION`). `doctor` melaporkan path dan versi bila terbaca, tanpa menggagalkan `doctor`; build yang gagal tetap keras.
+- Versi acuan PlantUML 1.2026.10 dengan Java 21; renderer deck menolak versi lebih lama (`PLANTUML-EXEC`). `doctor` melaporkan path dan versi bila terbaca, tanpa menggagalkan `doctor`; build yang gagal tetap keras.
 - Untuk jar, versi dibaca dari `META-INF/MANIFEST.MF` field
   `Implementation-Version` (tidak peka huruf besar-kecil, baris lanjutan
   disambung) tanpa JVM. Manifest yang hilang, lebih besar dari 64 KiB, rusak,
@@ -95,7 +95,7 @@ Semua kode berprefix `PLANTUML-` kecuali `PLANTUML`; kegagalan menghentikan buil
 | Target | Kode dan arti |
 | --- | --- |
 | bersama | `PLANTUML`: kegagalan umum; `PLANTUML-JAVA`: Java tidak ditemukan atau gagal dijalankan untuk jar; `PLANTUML-TIMEOUT`: render atau probe versi melewati batas waktu; `PLANTUML-OUTPUT`: PNG tidak dihasilkan, tidak lengkap, atau tidak valid; `PLANTUML-CACHE`: cache gagal dibaca, ditulis, atau disalin, atau path cache tidak sah. |
-| deck | `PLANTUML-SOURCE`: path, ekstensi, ukuran, atau keberadaan sumber tidak sah; `PLANTUML-TOOL`: PlantUML tidak ditemukan; `PLANTUML-VERSION`: versi tidak terbaca atau di bawah 1.2026.10; `PLANTUML-RENDER`: proses gagal atau output melewati batas. |
+| deck | `PLANTUML-INPUT`: path, ekstensi, ukuran, atau keberadaan sumber tidak sah; `PLANTUML-EXEC`: PlantUML tidak ditemukan; `PLANTUML-EXEC`: versi tidak terbaca atau di bawah 1.2026.10; `PLANTUML-FAILED`: proses gagal atau output melewati batas. |
 | DOCX | `PLANTUML-INPUT`: caption, isi fence, atau susunan blok tidak sah; `PLANTUML-EXEC`: proses PlantUML tidak dapat dijalankan; `PLANTUML-FAILED`: PlantUML keluar dengan kode error lain; `PLANTUML-SYNTAX`: syntax error (exit code 200); `PLANTUML-NO-DIAGRAM`: sumber tidak memuat diagram (exit code 50); `PLANTUML-MISSING`: PlantUML dibutuhkan tetapi executable dan cache tidak tersedia. |
 
 Pipeline DOCX melempar `PLANTUML-MISSING` bila diagram masih perlu dirender dan PlantUML tidak ditemukan setelah cache diperiksa; pesannya menyebut `AUTOOFFICE_PLANTUML`.
@@ -173,7 +173,7 @@ entri symlink dihapus tanpa diikuti. PNG dan sidecar ditulis via temp, `flush`,
 - Block `diagram` memiliki field wajib `source` dan `alt`; field `caption`
   dihapus oleh ADR 0017.
 - `source` menunjuk satu `.puml`; PlantUML tidak ditulis inline di YAML.
-- Engine deck v2 merender lewat `autooffice.deck_next.media.plantuml` dengan
+- Engine deck v2 merender lewat `autooffice.deck.media.plantuml` dengan
   `AUTOOFFICE_PLANTUML` (jar) dan `AUTOOFFICE_JAVA` tanpa fallback `PATH`;
   cache berada di `.autooffice/cache/plantuml/` di samping `deck.yaml`.
   Kegagalan memakai `DECK-INPUT`, `DECK-TOOL`, atau `DECK-RENDER`, bukan
@@ -192,12 +192,12 @@ entri symlink dihapus tanpa diikuti. PNG dan sidecar ditulis via temp, `flush`,
 
 | Aturan | Test |
 | --- | --- |
-| Fake engine menulis PNG dengan argumen Smetana, dpi 192, dan `-secure`. | `tests/deck/media/test_plantuml.py` |
-| Hanya `.puml` yang diterima; path keluar root, batas resource, PNG `IHDR`/`IDAT`/`IEND`, symlink, dan timeout ditolak. | `tests/deck/media/test_plantuml.py`, `tests/deck/media/test_plantuml_security.py` |
-| Cache hit tidak merender ulang; cache valid dipakai tanpa engine; perubahan sumber, theme, versi, dan opsi mengganti key. | `tests/deck/media/test_plantuml.py` |
-| Versi jar dibaca dari manifest; fallback `--version`; engine hilang atau versi lama gagal keras. | `tests/deck/media/test_plantuml.py` |
+| Fake engine menulis PNG dengan argumen Smetana, dpi 192, dan `-secure`. | `tests/deck/test_plantuml.py` |
+| Hanya `.puml` yang diterima; path keluar root, batas resource, PNG `IHDR`/`IDAT`/`IEND`, symlink, dan timeout ditolak. | `tests/deck/test_plantuml.py`, `tests/deck/test_plantuml.py` |
+| Cache hit tidak merender ulang; cache valid dipakai tanpa engine; perubahan sumber, theme, versi, dan opsi mengganti key. | `tests/deck/test_plantuml.py` |
+| Versi jar dibaca dari manifest; fallback `--version`; engine hilang atau versi lama gagal keras. | `tests/deck/test_plantuml.py` |
 | `doctor` melaporkan pemeriksaan `plantuml`. | `tests/cli/test_doctor.py` |
 | Fence DOCX wajib caption, diganti gambar, materialized ditulis sekali, cache persisten dipakai tanpa engine, dan syntax error tidak menulis PNG. | `tests/docx/test_plantuml_stage.py`, `tests/docx/test_pipeline_single_write.py` |
-| Diagram masuk PPTX sebagai picture dengan alt; tidak ada fallback teks atau shape. | `tests/deck/render/pptx/test_diagram.py` |
+| Diagram masuk PPTX sebagai picture dengan alt; tidak ada fallback teks atau shape. | `tests/deck/test_build.py` |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

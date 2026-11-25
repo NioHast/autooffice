@@ -30,23 +30,23 @@ assertion memeriksa perilaku yang benar.
 | --- | ---: | --- |
 | Global line+branch | >= 90.0% | Sinyal kesehatan suite; menahan regresi luas. |
 | Modul kritis | 100.0% | Jalur kontrak dan keputusan yang mahal bila salah. |
-| Modul adapter | >= 85.0% | Boundary Google, CLI, DOCX, dan render deck_next sulit diuji penuh. |
+| Modul adapter | >= 85.0% | Boundary Google, CLI, DOCX, dan render deck sulit diuji penuh. |
 | Kode baru per commit | 95-99% | Mendorong test untuk perubahan tanpa menuntut angka sempurna. |
 
 Modul kritis (sumber: `CRITICAL_MODULES` di `tools/quality/check_coverage.py`):
 
-- `autooffice.deck_next.config.schema`
-- `autooffice.deck_next.math.text`
-- `autooffice.deck_next.model.ir`
+- `autooffice.deck.config.schema`
+- `autooffice.deck.math.text`
+- `autooffice.deck.model.ir`
 
 Modul adapter memakai pola:
 
 - `autooffice.google.*`
 - `autooffice.cli.*`
 - `autooffice.docx.*`
-- `autooffice.deck_next.media.*`
-- `autooffice.deck_next.render.*`
-- `autooffice.deck_next.template.*`
+- `autooffice.deck.media.*`
+- `autooffice.deck.render.*`
+- `autooffice.deck.template.*`
 
 Target kode baru 95-99% adalah target review, bukan ambang gate terpisah.
 Perubahan yang menurunkan coverage global, kritis, atau adapter wajib
@@ -106,7 +106,7 @@ Setiap exclusion tambahan wajib mengisi tabel:
 
 | File | Baris/fungsi | Alasan | Approver | Tanggal |
 | --- | --- | --- | --- | --- |
-| `src/autooffice/deck/copy/rules/patterns.py` | `parse_closer_key`, baris 171-172 | `_ONE_LINE_CLOSER_KEY` menjamin `index` memuat minimal satu digit, sehingga `numeric is None` tidak dapat terjadi. | integration owner | 2026-11-14 |
+| `src/autooffice/deck/copy/rules` | `parse_closer_key`, baris 171-172 | `_ONE_LINE_CLOSER_KEY` menjamin `index` memuat minimal satu digit, sehingga `numeric is None` tidak dapat terjadi. | integration owner | 2026-11-14 |
 | `src/autooffice/deck/transcript/parser.py` | `_start_language`, baris 242-248 | `### English` mensyaratkan `builder.indonesian` sudah ada; `### Indonesia` berikutnya selalu ditangkap cabang duplikat Indonesia di baris 235. | integration owner | 2026-11-14 |
 | `src/autooffice/deck/transcript/parser.py` | `_buffer_for`, baris 370-371 | `_buffer_for` hanya dipanggil setelah `_start_language` membuat buffer Indonesia; fallback `builder.indonesian is None` tidak dapat dijangkau lewat parser publik. | integration owner | 2026-11-14 |
 | `src/autooffice/deck/transcript/parser.py` | `_buffer_for`, baris 373-374 | `_buffer_for` hanya dipanggil setelah `_start_language` membuat buffer English; fallback `builder.english is None` tidak dapat dijangkau lewat parser publik. | integration owner | 2026-11-14 |
@@ -132,8 +132,8 @@ Git.
 ```text
 coverage policy: FAIL
 PASS global: 92.40% (minimum 90.00%; line 94.10%, branch 88.20%)
-FAIL critical autooffice.deck_next.config.schema: 90.00% (minimum 100.00%; line 90.00%, branch 100.00%)
-  autooffice.deck_next.config.schema: missing lines 4
+FAIL critical autooffice.deck.config.schema: 90.00% (minimum 100.00%; line 90.00%, branch 100.00%)
+  autooffice.deck.config.schema: missing lines 4
 PASS adapter autooffice.google.*: 86.00% (minimum 85.00%; line 87.00%, branch 82.00%)
 ```
 
@@ -142,8 +142,8 @@ sukses, bukan karena file di-omit.
 
 ## Pemetaan acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan
-`tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini
+Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan
+`tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini
 dijadwalkan di lane implementasi terkait.
 
 | Invarian | Bukti |

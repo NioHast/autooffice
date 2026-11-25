@@ -80,7 +80,7 @@ def test_package_data_includes_bundled_assets() -> None:
     package_data = pyproject["tool"]["setuptools"]["package-data"]["autooffice"]
 
     assert "assets/**/*" in package_data
-    assert "deck_next/data/**/*" in package_data
+    assert "deck/data/**/*" in package_data
     assert "design/data/**/*" in package_data
     assert "docx/data/**/*" in package_data
 

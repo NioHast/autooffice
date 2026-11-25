@@ -24,10 +24,10 @@ Pemakaian:
     python tools/quality/check_complexity.py
     python tools/quality/check_complexity.py src/autooffice/docx
     python tools/quality/check_complexity.py --json src/autooffice/docx
-    python tools/quality/check_complexity.py src/autooffice/docx src/autooffice/deck_next
+    python tools/quality/check_complexity.py src/autooffice/docx src/autooffice/deck
 
 Target default adalah ``src/autooffice/docx/**/*.py`` dan
-``src/autooffice/deck_next/**/*.py``. Argumen path boleh berupa berkas,
+``src/autooffice/deck/**/*.py``. Argumen path boleh berupa berkas,
 direktori, atau pola glob; beberapa path digabung dan berkas yang sama tidak
 dihitung dua kali. Kode keluar 0 bila tidak ada pelanggaran, 1 bila ada
 pelanggaran, dan 2 bila path eksplisit tidak ditemukan atau berkas tidak dapat
@@ -47,7 +47,7 @@ from pathlib import Path
 
 DEFAULT_PATTERNS: tuple[str, ...] = (
     "src/autooffice/docx/**/*.py",
-    "src/autooffice/deck_next/**/*.py",
+    "src/autooffice/deck/**/*.py",
 )
 GLOB_CHARACTERS = frozenset("*?[")
 

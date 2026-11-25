@@ -1,27 +1,26 @@
-"""Parser ``transcripts.md`` AutoOffice v1.
+"""Parser ``transcripts.md`` opsional untuk deck v2.
 
-Parser memetakan bagian berdasarkan ``slide_id``, bukan posisi. Berkas harus
-memuat tepat satu bagian untuk setiap slide saat berkas ada. Heading memakai
-titik setelah ID, ``### Indonesia`` wajib, ``### English`` opsional, dan durasi
-opsional berupa bilangan bulat positif.
+Format mengikuti engine lama: ``## <slide_id>. <judul>``, ``### Indonesia``
+wajib, ``### English`` opsional, dan ``**Perkiraan durasi:** <detik> detik``
+opsional. Semua kegagalan dilaporkan sebagai ``DECK-INPUT`` dengan path baris.
 """
 
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Never
 
-from autooffice.errors import AutoOfficeError
-
+from ..errors import DECK_INPUT, DeckError
 from .model import TranscriptIR, TranscriptProse, TranscriptSection
 
-_SECTION_HEADING = re.compile(r"^##\s+(?P<slide_id>s[0-9]{2,})\.\s+(?P<title>.+?)\s*$")
+SECTION_HEADING = re.compile(r"^##\s+(?P<slide_id>s[0-9]{2,})\.\s+(?P<title>.+?)\s*$")
 _DURATION_LINE = re.compile(r"^\s*\*\*Perkiraan durasi:\*\*\s*(?P<value>.*)$")
 _DURATION_VALUE = re.compile(r"^(?P<number>[0-9]+)\s+detik$")
 
 
-class TranscriptError(AutoOfficeError):
-    """``transcripts.md`` tidak memenuhi kontrak transcript v1."""
+class TranscriptError(DeckError):
+    """``transcripts.md`` tidak memenuhi kontrak transcript deck v2."""
 
     def __init__(
         self,
@@ -35,11 +34,10 @@ class TranscriptError(AutoOfficeError):
         self.source = source
         self.line = line
         self.slide_id = slide_id
-        location = source or "<transcript>"
+        path = source or "transcripts.md"
         if line is not None:
-            location = f"{location}:{line}"
-        suffix = f" (slide={slide_id})" if slide_id is not None else ""
-        super().__init__(f"{location}: {message}{suffix}")
+            path = f"{path}:{line}"
+        super().__init__(DECK_INPUT, message, path=path)
 
 
 @dataclass
@@ -61,6 +59,11 @@ class _SectionBuilder:
     duration_seconds: int | None = None
 
 
+def transcript_path(deck_path: str | Path) -> Path:
+    """Path ``transcripts.md`` di samping berkas deck."""
+    return Path(deck_path).parent / "transcripts.md"
+
+
 def parse_transcript(
     text: str,
     slide_ids: Sequence[str],
@@ -69,99 +72,149 @@ def parse_transcript(
 ) -> TranscriptIR:
     """Parse teks transkrip dan validasi cakupan seluruh slide."""
     if not isinstance(text, str):
-        raise TranscriptError("Input transkrip harus string.", source=source_name)
+        _fail("Input transkrip harus string.", source=source_name)
     expected = tuple(slide_ids)
-    expected_set = set(expected)
-    seen_sections: dict[str, int] = {}
-    builders: list[TranscriptSection] = []
-    current: _SectionBuilder | None = None
-    current_language: str | None = None
+    state = _ParseState(expected=set(expected))
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     normalized = normalized.removeprefix("\ufeff")
 
     for line_number, line in enumerate(normalized.split("\n"), start=1):
-        if line.startswith("###"):
-            if current is None:
-                raise TranscriptError(
-                    "Heading bahasa hanya boleh muncul di dalam bagian slide.",
-                    source=source_name,
-                    line=line_number,
-                )
-            current_language = _start_language(
-                current,
-                line,
-                line_number=line_number,
-                source=source_name,
-            )
-            continue
+        _consume_line(state, line, line_number=line_number, source=source_name)
 
-        if line.startswith("##"):
-            if current is not None:
-                builders.append(_finalize_section(current, source=source_name))
-            current = _start_section(
-                line,
-                line_number=line_number,
-                expected=expected_set,
-                seen=seen_sections,
-                source=source_name,
-            )
-            current_language = None
-            continue
+    if state.current is not None:
+        state.sections.append(_finalize_section(state.current, source=source_name))
 
-        if line.startswith("#"):
-            if current is None and line.startswith("# "):
-                continue
-            raise TranscriptError(
-                "Heading tidak dikenal di dalam transkrip.",
-                source=source_name,
-                line=line_number,
-                slide_id=current.slide_id if current is not None else None,
-            )
-
-        if current is None:
-            if line.strip():
-                raise TranscriptError(
-                    "Teks di luar bagian slide tidak diizinkan.",
-                    source=source_name,
-                    line=line_number,
-                )
-            continue
-
-        duration = _DURATION_LINE.match(line)
-        if duration is not None:
-            current.duration_seconds = _parse_duration(
-                duration.group("value"),
-                current,
-                line_number=line_number,
-                source=source_name,
-            )
-            continue
-
-        if current_language is None:
-            if line.strip():
-                raise TranscriptError(
-                    "Isi bagian harus dimulai dengan '### Indonesia'.",
-                    source=source_name,
-                    line=line_number,
-                    slide_id=current.slide_id,
-                )
-            continue
-
-        _buffer_for(current, current_language).lines.append((line_number, line))
-
-    if current is not None:
-        builders.append(_finalize_section(current, source=source_name))
-
-    missing = [slide_id for slide_id in expected if slide_id not in seen_sections]
+    missing = [slide_id for slide_id in expected if slide_id not in state.seen_sections]
     if missing:
-        raise TranscriptError(
+        _fail(
             f"Transkrip tidak memuat bagian untuk slide: {', '.join(missing)}.",
             source=source_name,
         )
-    return TranscriptIR(sections=tuple(builders), source=source_name)
+    return TranscriptIR(sections=tuple(state.sections), source=source_name)
 
 
-def parse_transcript_file(
+@dataclass(slots=True)
+class _ParseState:
+    """State mutable satu lintasan parser transkrip."""
+
+    expected: set[str]
+    seen_sections: dict[str, int] = field(default_factory=dict)
+    sections: list[TranscriptSection] = field(default_factory=list)
+    current: _SectionBuilder | None = None
+    current_language: str | None = None
+
+
+def _consume_line(
+    state: _ParseState,
+    line: str,
+    *,
+    line_number: int,
+    source: str | None,
+) -> None:
+    if line.startswith("###"):
+        _consume_language_line(state, line, line_number=line_number, source=source)
+    elif line.startswith("##"):
+        _consume_section_line(state, line, line_number=line_number, source=source)
+    elif line.startswith("#"):
+        _consume_heading_line(state, line, line_number=line_number, source=source)
+    else:
+        _consume_content_line(state, line, line_number=line_number, source=source)
+
+
+def _consume_language_line(
+    state: _ParseState,
+    line: str,
+    *,
+    line_number: int,
+    source: str | None,
+) -> None:
+    if state.current is None:
+        _fail(
+            "Heading bahasa hanya boleh muncul di dalam bagian slide.",
+            source=source,
+            line=line_number,
+        )
+    state.current_language = _start_language(
+        state.current,
+        line,
+        line_number=line_number,
+        source=source,
+    )
+
+
+def _consume_section_line(
+    state: _ParseState,
+    line: str,
+    *,
+    line_number: int,
+    source: str | None,
+) -> None:
+    if state.current is not None:
+        state.sections.append(_finalize_section(state.current, source=source))
+    state.current = _start_section(
+        line,
+        line_number=line_number,
+        expected=state.expected,
+        seen=state.seen_sections,
+        source=source,
+    )
+    state.current_language = None
+
+
+def _consume_heading_line(
+    state: _ParseState,
+    line: str,
+    *,
+    line_number: int,
+    source: str | None,
+) -> None:
+    if state.current is None and line.startswith("# "):
+        return
+    _fail(
+        "Heading tidak dikenal di dalam transkrip.",
+        source=source,
+        line=line_number,
+        slide_id=state.current.slide_id if state.current is not None else None,
+    )
+
+
+def _consume_content_line(
+    state: _ParseState,
+    line: str,
+    *,
+    line_number: int,
+    source: str | None,
+) -> None:
+    if state.current is None:
+        if line.strip():
+            _fail(
+                "Teks di luar bagian slide tidak diizinkan.",
+                source=source,
+                line=line_number,
+            )
+        return
+    duration = _DURATION_LINE.match(line)
+    if duration is not None:
+        state.current.duration_seconds = _parse_duration(
+            duration.group("value"),
+            state.current,
+            line_number=line_number,
+            source=source,
+        )
+        return
+    if state.current_language is None:
+        if line.strip():
+            _fail(
+                "Isi bagian harus dimulai dengan '### Indonesia'.",
+                source=source,
+                line=line_number,
+                slide_id=state.current.slide_id,
+            )
+        return
+    _buffer_for(state.current, state.current_language).lines.append((line_number, line))
+
+
+def load_transcript(
     path: str | Path,
     slide_ids: Sequence[str],
 ) -> TranscriptIR:
@@ -170,19 +223,15 @@ def parse_transcript_file(
     try:
         raw = source.read_bytes()
     except OSError as error:
-        raise TranscriptError(
-            f"Berkas transkrip tidak dapat dibaca: {error}", source=str(source)
-        ) from error
+        _fail(f"Berkas transkrip tidak dapat dibaca: {error}", source=str(source))
     try:
-        text = raw.decode("utf-8")
+        text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as error:
-        raise TranscriptError(
-            f"Berkas transkrip harus UTF-8: {error}", source=str(source)
-        ) from error
+        _fail(f"Berkas transkrip harus UTF-8: {error}", source=str(source))
     return parse_transcript(text, slide_ids=slide_ids, source_name=str(source))
 
 
-load_transcript = parse_transcript_file
+parse_transcript_file = load_transcript
 
 
 def _start_section(
@@ -193,23 +242,23 @@ def _start_section(
     seen: dict[str, int],
     source: str | None,
 ) -> _SectionBuilder:
-    match = _SECTION_HEADING.fullmatch(line.strip())
+    match = SECTION_HEADING.fullmatch(line.strip())
     if match is None:
-        raise TranscriptError(
+        _fail(
             "Heading bagian harus berbentuk '## <slide_id>. <judul slide>'.",
             source=source,
             line=line_number,
         )
     slide_id = match.group("slide_id")
     if slide_id not in expected:
-        raise TranscriptError(
+        _fail(
             f"Slide ID '{slide_id}' tidak dikenal pada deck.",
             source=source,
             line=line_number,
             slide_id=slide_id,
         )
     if slide_id in seen:
-        raise TranscriptError(
+        _fail(
             f"Slide ID '{slide_id}' duplikat; bagian pertama ada di baris {seen[slide_id]}.",
             source=source,
             line=line_number,
@@ -233,15 +282,8 @@ def _start_language(
     name = line[3:].strip()
     if name == "Indonesia":
         if builder.indonesian is not None:
-            raise TranscriptError(
+            _fail(
                 "Heading '### Indonesia' duplikat pada bagian ini.",
-                source=source,
-                line=line_number,
-                slide_id=builder.slide_id,
-            )
-        if builder.english is not None:  # pragma: no cover - Indonesia selalu sudah ada
-            raise TranscriptError(
-                "Heading '### Indonesia' harus muncul sebelum '### English'.",
                 source=source,
                 line=line_number,
                 slide_id=builder.slide_id,
@@ -250,14 +292,14 @@ def _start_language(
         return "id"
     if name == "English":
         if builder.english is not None:
-            raise TranscriptError(
+            _fail(
                 "Heading '### English' duplikat pada bagian ini.",
                 source=source,
                 line=line_number,
                 slide_id=builder.slide_id,
             )
         if builder.indonesian is None:
-            raise TranscriptError(
+            _fail(
                 "Heading '### English' tidak boleh muncul sebelum '### Indonesia'.",
                 source=source,
                 line=line_number,
@@ -265,7 +307,7 @@ def _start_language(
             )
         builder.english = _LanguageBuffer()
         return "en"
-    raise TranscriptError(
+    _fail(
         f"Heading bahasa '{name}' tidak dikenal; hanya Indonesia dan English.",
         source=source,
         line=line_number,
@@ -281,7 +323,7 @@ def _parse_duration(
     source: str | None,
 ) -> int:
     if builder.duration_seconds is not None:
-        raise TranscriptError(
+        _fail(
             "Baris '**Perkiraan durasi:**' hanya boleh muncul sekali per bagian.",
             source=source,
             line=line_number,
@@ -289,7 +331,7 @@ def _parse_duration(
         )
     match = _DURATION_VALUE.fullmatch(value.strip())
     if match is None:
-        raise TranscriptError(
+        _fail(
             "Durasi harus berbentuk '<detik> detik' dengan bilangan bulat positif.",
             source=source,
             line=line_number,
@@ -297,7 +339,7 @@ def _parse_duration(
         )
     seconds = int(match.group("number"))
     if seconds <= 0:
-        raise TranscriptError(
+        _fail(
             "Durasi harus bilangan bulat positif.",
             source=source,
             line=line_number,
@@ -308,7 +350,7 @@ def _parse_duration(
 
 def _finalize_section(builder: _SectionBuilder, *, source: str | None) -> TranscriptSection:
     if builder.indonesian is None:
-        raise TranscriptError(
+        _fail(
             "Setiap bagian wajib memiliki '### Indonesia'.",
             source=source,
             line=builder.heading_line,
@@ -354,7 +396,7 @@ def _prose(
     while lines and not lines[-1][1].strip():
         lines.pop()
     if not lines:
-        raise TranscriptError(
+        _fail(
             f"Bagian '### {language}' tidak boleh kosong; "
             f"heading bagian ada di baris {heading_line}.",
             source=source,
@@ -367,9 +409,29 @@ def _prose(
 
 def _buffer_for(builder: _SectionBuilder, language: str) -> _LanguageBuffer:
     if language == "id":
-        if builder.indonesian is None:  # pragma: no cover - buffer dibuat saat heading
+        if builder.indonesian is None:
             builder.indonesian = _LanguageBuffer()
         return builder.indonesian
-    if builder.english is None:  # pragma: no cover - buffer dibuat saat heading
+    if builder.english is None:
         builder.english = _LanguageBuffer()
     return builder.english
+
+
+def _fail(
+    message: str,
+    *,
+    source: str | None,
+    line: int | None = None,
+    slide_id: str | None = None,
+) -> Never:
+    raise TranscriptError(message, source=source, line=line, slide_id=slide_id)
+
+
+__all__ = [
+    "SECTION_HEADING",
+    "TranscriptError",
+    "load_transcript",
+    "parse_transcript",
+    "parse_transcript_file",
+    "transcript_path",
+]

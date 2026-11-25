@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from autooffice.cli import CliError
 from autooffice.cli.main import main
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -198,24 +197,19 @@ def test_build_rejects_unknown_sync_mode(
     assert "mode sync" in capsys.readouterr().err
 
 
-def test_build_slides_requires_google_extra(
+def test_build_slides_without_credentials_reports_google_error(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     source = tmp_path / "deck.yaml"
     source.write_text("schema: autooffice.deck/v1\n", encoding="utf-8")
+    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
+    monkeypatch.setenv("AUTOOFFICE_GOOGLE_TOKEN", str(tmp_path / "missing-token.json"))
 
-    def fail() -> None:
-        raise CliError(
-            "extra 'google' belum terpasang",
-            code="CLI-GOOGLE-EXTRA",
-            exit_code=1,
-        )
-
-    monkeypatch.setattr("autooffice.cli.main.require_google_extra", fail)
     assert main(["build", str(source), "--target", "slides"]) == 1
-    assert "google" in capsys.readouterr().err
+    assert "kredensial" in capsys.readouterr().err
 
 
 def test_missing_input_is_usage_error(capsys: pytest.CaptureFixture[str]) -> None:

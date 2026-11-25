@@ -51,7 +51,7 @@ include = ["autooffice*"]
 [tool.setuptools.package-data]
 autooffice = [
     "assets/**/*",
-    "deck_next/data/**/*",
+    "deck/data/**/*",
     "design/data/**/*",
     "docx/data/**/*",
 ]
@@ -157,32 +157,10 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "autooffice.deck.layout tidak boleh mengimpor renderer, google, docx, atau CLI"
+name = "autooffice.deck.render tidak boleh mengimpor google, docx, atau CLI"
 type = "forbidden"
-source_modules = ["autooffice.deck.layout"]
+source_modules = ["autooffice.deck.render"]
 forbidden_modules = [
-    "autooffice.deck.render",
-    "autooffice.google",
-    "autooffice.docx",
-    "autooffice.cli",
-]
-
-[[tool.importlinter.contracts]]
-name = "autooffice.deck.render.pptx tidak boleh mengimpor google, docx, atau CLI"
-type = "forbidden"
-source_modules = ["autooffice.deck.render.pptx"]
-forbidden_modules = [
-    "autooffice.google",
-    "autooffice.docx",
-    "autooffice.cli",
-]
-
-[[tool.importlinter.contracts]]
-name = "autooffice.deck.charts tidak boleh mengimpor renderer, google, docx, atau CLI"
-type = "forbidden"
-source_modules = ["autooffice.deck.charts"]
-forbidden_modules = [
-    "autooffice.deck.render",
     "autooffice.google",
     "autooffice.docx",
     "autooffice.cli",
@@ -211,11 +189,11 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "autooffice.google tidak boleh mengimpor renderer PPTX, docx, atau CLI"
+name = "autooffice.google tidak boleh mengimpor renderer deck, docx, atau CLI"
 type = "forbidden"
 source_modules = ["autooffice.google"]
 forbidden_modules = [
-    "autooffice.deck.render.pptx",
+    "autooffice.deck.render",
     "autooffice.docx",
     "autooffice.cli",
 ]

@@ -1,6 +1,6 @@
 # Performance
 
-Halaman ini menjelaskan tes performa deck di `tests/performance/` dan cache
+Halaman ini menjelaskan tes performa deck di `tests/` dan cache
 PlantUML DOCX. Benchmark waktu bukan bagian suite default; suite default hanya
 menjaga perilaku deterministik.
 
@@ -37,9 +37,9 @@ secara otomatis pada run default.
 ## Menjalankan
 
 ```bash
-uv run pytest tests/performance -q
-uv run pytest tests/performance -q -m slow
-uv run pytest tests/performance/test_large_deck.py -q -k deterministic
+uv run pytest tests -q
+uv run pytest tests -q -m slow
+uv run pytest tests/test_large_deck.py -q -k deterministic
 ```
 
 ## Cache PlantUML DOCX

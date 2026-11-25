@@ -201,13 +201,13 @@ allow:
 
 | Invarian | Bukti |
 | --- | --- |
-| Teks tampil | `tests/deck/copy/test_copy_correctness.py`. |
-| Rule positif, negatif, batas | `tests/deck/copy/test_rules.py`; bagian 12.13. |
-| Merge config, severity, dan path | `tests/deck/copy/test_copy_config.py`; `test_copy_correctness.py`. |
-| Rule pack bilingual | `tests/deck/copy/test_language.py`. |
-| Transcript mapping dan allow inert | `tests/deck/copy/test_transcript.py`; `test_copy_correctness.py`. |
+| Teks tampil | `tests/deck/test_copy_transcript.py`. |
+| Rule positif, negatif, batas | `tests/deck/test_copy_transcript.py`; bagian 12.13. |
+| Merge config, severity, dan path | `tests/deck/test_copy_transcript.py`; `test_copy_correctness.py`. |
+| Rule pack bilingual | `tests/deck/test_copy_transcript.py`. |
+| Transcript mapping dan allow inert | `tests/deck/test_copy_transcript.py`; `test_copy_correctness.py`. |
 | Golden diagnostic | Belum ada golden; fixture di `tests/fixtures/copy/`. |
 | Build gagal pada error | Integration `tests/cli/test_deck_build.py::test_build_deck_copy_error_stops_before_render`. |
-| Tanpa network atau LLM | `tests/deck/copy/test_checker.py`; bagian 8.7. |
+| Tanpa network atau LLM | `tests/deck/test_copy_transcript.py`; bagian 8.7. |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

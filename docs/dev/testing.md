@@ -49,8 +49,8 @@ jalankan `uv run python tools/quality/check_tests.py`.
 | `tests/cli/` | Parser, target, output, build Markdown/deck, doctor, filter entry point. |
 | `tests/deck/`, `tests/design/` | Model, layout, chart, copy, transkrip, renderer PPTX, token. |
 | `tests/google/` | Auth, Drive, Sheets, Slides, state, dan fake contract. |
-| `tests/performance/` | Deck besar dengan marker `slow`. |
-| `tests/property/` | Property test schema, key, layout, dan chart. |
+| `tests/` | Deck besar dengan marker `slow`. |
+| `tests/` | Property test schema, key, layout, dan chart. |
 | `tests/tools/` | Checker quality dan builder reference. |
 
 Perintah yang sering dipakai:
@@ -387,7 +387,7 @@ ada di [quality-gates.md](quality-gates.md).
 | Lokasi | Kegunaan |
 | --- | --- |
 | `tests/conftest.py` | Konfigurasi pytest bersama. |
-| `tests/cli/conftest.py` | Deck contoh, fake Google, dan aset CLI. |
+| `tests/cli/test_cli.py` | Deck contoh, fake Google, dan aset CLI. |
 | `tests/_helpers/paths.py` | Path repo yang tidak bergantung cwd. |
 | `tests/fixtures/golden/` | Fixture DOCX untuk pemeriksaan struktur. |
 | `tests/formats/fixtures/` | `document.md`, `reference.docx`, `terms.txt`, CSL, dan bibliografi per format. |
@@ -400,7 +400,7 @@ golden membandingkan invariant, bukan seluruh byte output. Bersihkan artefak di
 akhir test; jangan memakai `sleep`, tunggu kondisi eksplisit; assertion error
 memeriksa tipe dan pesan kunci, bukan seluruh teks.
 
-Test renderer PlantUML PPTX di `tests/deck/media/test_plantuml.py` memakai
+Test renderer PlantUML PPTX di `tests/deck/test_plantuml.py` memakai
 executable `plantuml` palsu untuk menguji `-pipe`, validasi PNG, dan cache.
 Test integrasi memakai engine nyata bila PlantUML tersedia lewat
 `AUTOOFFICE_PLANTUML` atau `PATH`.

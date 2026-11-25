@@ -360,17 +360,17 @@ F1-DESIGN; kontrak F0 hanya menetapkan bentuk, sumber nilai, dan aturan.
 
 ## Pemetaan acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
+Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
 
 | Invarian | Bukti |
 | --- | --- |
 | Dua theme dan mode light | `tests/design/test_themes.py`; golden visual `hitam`. |
 | `chartSeries` empat warna dan kontras 3:1 | `tests/design/test_contrast.py`. |
 | Tidak ada hex di renderer | Contract test scan `deck/render/**`; review F1-DESIGN. |
-| Font dan pengukuran | `tests/design/test_themes.py`; `tests/design/test_design_fonts.py`; `tests/deck/layout/`. |
+| Font dan pengukuran | `tests/design/test_themes.py`; `tests/design/test_design_fonts.py`; `tests/deck/`. |
 | Tipografi dan ukuran minimum | Golden PPTX dan visual test; bagian 18.4. |
-| Bobot per peran, tier caption, tabel, code card, dan chart | `tests/deck/layout/test_measure.py`; `tests/deck/render/pptx/test_textbox_edges.py`; `test_table.py`; `test_chart.py`. |
-| Card metric/quote: fill, tanpa border/shadow, paritas measure-render 0 EMU | `tests/deck/render/pptx/test_card.py`; `tests/deck/layout/test_measure_edges.py`; `tests/design/test_contrast.py`. |
+| Bobot per peran, tier caption, tabel, code card, dan chart | `tests/deck/test_layouts_extra.py`; `tests/deck/test_build.py`; `test_table.py`; `test_chart.py`. |
+| Card metric/quote: fill, tanpa border/shadow, paritas measure-render 0 EMU | `tests/deck/test_build.py`; `tests/deck/test_layouts_extra.py`; `tests/design/test_contrast.py`. |
 | Larangan desain | Contract test dan review golden; bagian 11.5. |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

@@ -1,68 +1,46 @@
-"""Render diagram PlantUML menjadi PNG melalui executable eksternal.
+"""Render PlantUML menjadi PNG lewat Java dan jar yang dikonfigurasi.
 
-Modul ini tidak mengimplementasikan PlantUML di Python. Satu berkas ``.puml``
-dikirim ke PlantUML melalui stdin, dirender menjadi PNG resolusi tinggi, lalu
-disimpan di cache berbasis SHA-256. Cache key memuat isi sumber, token theme,
-versi PlantUML, dan opsi render.
-
-PlantUML dapat berupa executable native atau berkas ``.jar`` yang dijalankan
-dengan Java. Untuk berkas ``.jar``, versi dibaca dari ``META-INF/MANIFEST.MF``
-agar tidak perlu menyalakan Java; probe ``--version`` hanya dipakai bila
-manifest tidak memuat versi yang valid dan memenuhi versi minimum.
-Referensi: https://plantuml.com/command-line
+Sumber ``.puml`` dikirim ke PlantUML melalui stdin dan PNG dibaca dari stdout.
+Hasil disimpan di cache bernama SHA-256 dari isi sumber dan opsi render, tanpa
+metadata waktu. Renderer tidak memakai executable dari ``PATH``: jalur Java dan
+jar wajib datang dari ``AUTOOFFICE_JAVA`` dan ``AUTOOFFICE_PLANTUML``.
 """
 
-import ctypes
 import hashlib
 import json
 import os
-import re
-import shutil
-import signal
 import subprocess
-import sys
 import tempfile
-import threading
-import zipfile
 import zlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
-from typing import Any
-from urllib.parse import urlsplit
+from pathlib import Path
 
-from autooffice.design.theme import Theme
-from autooffice.errors import AutoOfficeError
+from ..errors import DECK_INPUT, DECK_RENDER, DECK_TOOL, DeckError
 
 PLANTUML_ENV_VAR = "AUTOOFFICE_PLANTUML"
 JAVA_ENV_VAR = "AUTOOFFICE_JAVA"
-PLANTUML_INSTALL_HINT = (
-    "Pasang PlantUML 1.2026.10 atau lebih baru bersama Java 21, lalu set "
-    f"{PLANTUML_ENV_VAR} ke path plantuml.jar atau executable plantuml. "
-    f"Bila Java tidak ada di PATH, set {JAVA_ENV_VAR} ke path executable java."
-)
-MIN_PLANTUML_VERSION = (1, 2026, 10)
-JAR_MANIFEST_PATH = "META-INF/MANIFEST.MF"
-MAX_MANIFEST_BYTES = 64 * 1024
-
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 CACHE_FORMAT = 1
-CACHE_METADATA_SUFFIX = ".json"
-DEFAULT_TIMEOUT = 180
-VERSION_TIMEOUT = 30
+CACHE_PREFIX = "plantuml-"
+MAX_PNG_BYTES = 32 * 1024 * 1024
 MAX_SOURCE_BYTES = 1_000_000
-MAX_OUTPUT_BYTES = 64 * 1024
-MAX_RENDER_BYTES = 64 * 1024 * 1024
-MAX_CACHE_METADATA_BYTES = 1_000_000
-CAPTURE_JOIN_TIMEOUT = 5.0
-TERMINATE_WAIT_TIMEOUT = 5.0
-RENDER_DPI = 192
-RENDER_LAYOUT = "smetana"
+RENDER_TIMEOUT_SECONDS = 180.0
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
-_PNG_CRC_SIZE = 4
-_PNG_IHDR_SIZE = 13
+RENDER_OPTIONS: dict[str, object] = {
+    "charset": "UTF-8",
+    "format": "png",
+    "headless": True,
+    "pipe": True,
+    "secure": True,
+    "type": "png",
+}
+
+CommandRunner = Callable[[Sequence[str], bytes, float], subprocess.CompletedProcess[bytes]]
+
 _PNG_MAX_CHUNK_LENGTH = 0x7FFFFFFF
+_PNG_IHDR_LENGTH = 13
 _PNG_BIT_DEPTHS = {
     0: frozenset({1, 2, 4, 8, 16}),
     2: frozenset({8, 16}),
@@ -71,720 +49,227 @@ _PNG_BIT_DEPTHS = {
     6: frozenset({8, 16}),
 }
 
-_JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
-_JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
-_PROCESS_SET_QUOTA = 0x0100
-_PROCESS_TERMINATE = 0x0001
-
-_PLANTUML_VERSION_RE = re.compile(
-    r"PlantUML\s+version\s+(\d+\.\d+\.\d+(?:\.\d+)*)",
-    re.IGNORECASE,
-)
-_BARE_VERSION_RE = re.compile(r"\d+\.\d+\.\d+(?:\.\d+)*")
-_MANIFEST_VERSION_KEY = "implementation-version"
-_VERSION_CACHE: dict[tuple[str, int, int], str] = {}
-
-
-class PlantUmlError(AutoOfficeError, ValueError):
-    """Sumber, tool, atau output PlantUML tidak dapat dirender."""
-
-    def __init__(self, message: str, *, code: str = "PLANTUML") -> None:
-        self.message = message
-        self.code = code
-        super().__init__(f"{message} ({code})")
-
 
 def render_plantuml(
     source: Path,
-    out: Path,
-    *,
-    theme: Theme,
     cache_dir: Path,
-) -> Path:
-    """Render satu file ``.puml`` ke PNG dan kembalikan path output.
+    *,
+    environment: Mapping[str, str] | None = None,
+    runner: CommandRunner | None = None,
+    timeout: float = RENDER_TIMEOUT_SECONDS,
+) -> bytes:
+    """Render satu berkas ``.puml`` dan kembalikan byte PNG dari cache atau tool."""
+    renderer = PlantUmlRenderer(
+        cache_dir,
+        environment=environment,
+        runner=runner,
+        timeout=timeout,
+    )
+    return renderer.render(source)
 
-    ``source`` boleh berupa path relatif atau absolut. Validasi mencegah path
-    remote, segmen ``..``, dan output selain PNG. Cache disimpan di
-    ``cache_dir`` dengan nama berbasis SHA-256 dari isi sumber, token theme,
-    versi PlantUML, dan opsi render.
 
-    Cache diperiksa sebelum PlantUML diwajibkan. Bila PlantUML tersedia, cache
-    dicari dengan cache key yang memuat versinya; bila PlantUML tidak tersedia,
-    metadata cache dipakai untuk menemukan render valid dari versi sebelumnya.
-    """
-    source_path = _validated_source(source)
-    _validate_out(out)
-    _validate_cache_dir(cache_dir)
-    theme_fingerprint = _theme_fingerprint(theme)
-    source_hash = _source_sha256(source_path)
-    background = theme.colors.background
+class PlantUmlRenderer:
+    """Renderer PlantUML dengan cache disk dan memo satu proses."""
 
-    try:
-        out.parent.mkdir(parents=True, exist_ok=True)
-    except OSError as error:
-        raise PlantUmlError(
-            f"Gagal menyiapkan folder output PlantUML {out.parent}: {error}",
-            code="PLANTUML-OUTPUT",
-        ) from error
+    def __init__(
+        self,
+        cache_dir: Path,
+        *,
+        environment: Mapping[str, str] | None = None,
+        runner: CommandRunner | None = None,
+        timeout: float = RENDER_TIMEOUT_SECONDS,
+    ) -> None:
+        self._cache_dir = Path(cache_dir)
+        self._environment = environment
+        self._runner = runner if runner is not None else _run_command
+        self._timeout = timeout
+        self._rendered: dict[str, bytes] = {}
 
-    executable = find_plantuml()
-    version: str | None = None
-    version_error: PlantUmlError | None = None
-    if executable is not None:
-        try:
-            version = plantuml_version(executable)
-        except PlantUmlError as error:
-            version_error = error
-
-    if executable is None or version is None:
-        cached_path = _find_cached_png(
-            cache_dir,
-            source_hash=source_hash,
-            theme_fingerprint=theme_fingerprint,
-            background=background,
-        )
-        if cached_path is not None:
-            _copy_png(cached_path, out)
-            return out
-        if version_error is not None:
-            raise version_error
-        raise _missing_plantuml_error()
-
-    options = _render_options(background)
-    digest = _digest_from_hash(source_hash, theme_fingerprint, version, options)
-    cache_path = cache_dir / f"plantuml-{digest}.png"
-    metadata: dict[str, object] = {
-        "format": CACHE_FORMAT,
-        "digest": digest,
-        "source_sha256": source_hash,
-        "theme": theme_fingerprint,
-        "plantuml_version": version,
-        "options": options,
-    }
-    if _cache_png_is_valid(cache_path):
-        _copy_png(cache_path, out)
-        return out
-
-    try:
-        command = _plantuml_command(executable, background)
-        with tempfile.TemporaryDirectory(prefix=".plantuml-", dir=cache_dir) as temporary:
-            rendered = Path(temporary) / "render.png"
-            _run_plantuml(
-                command,
+    def render(self, source: Path) -> bytes:
+        """Render sumber atau pakai cache yang valid tanpa menjalankan Java."""
+        source_path = Path(source)
+        content = _read_source(source_path)
+        digest = _cache_digest(content)
+        memo = self._rendered.get(digest)
+        if memo is not None:
+            return memo
+        cache_path = self._cache_dir / f"{CACHE_PREFIX}{digest}.png"
+        cached = _read_cache(cache_path)
+        if cached is None:
+            environment = os.environ if self._environment is None else self._environment
+            java, jar = _resolve_tools(environment)
+            cached = _render(
+                content,
+                _RenderRuntime(
+                    java=java,
+                    jar=jar,
+                    runner=self._runner,
+                    timeout=self._timeout,
+                ),
                 source=source_path,
-                target=rendered,
-                timeout=DEFAULT_TIMEOUT,
-                uses_java=executable.suffix.lower() == ".jar",
             )
-            _validate_png(rendered)
-            _copy_png(rendered, cache_path, code="PLANTUML-CACHE")
-            _write_cache_metadata(cache_path, metadata)
-            _copy_png(rendered, out)
-    except OSError as error:
-        out.unlink(missing_ok=True)
-        raise PlantUmlError(
-            f"Gagal menyiapkan render PlantUML: {error}",
-            code="PLANTUML-RENDER",
-        ) from error
-    except PlantUmlError:
-        out.unlink(missing_ok=True)
-        raise
-    return out
-
-
-def cache_digest(source: Path, *, theme: Theme, plantuml_version: str) -> str:
-    """Hitung cache key SHA-256 untuk satu sumber dan theme."""
-    source_path = _validated_source(source)
-    options = _render_options(theme.colors.background)
-    return _digest_for(source_path, _theme_fingerprint(theme), plantuml_version, options)
-
-
-def find_plantuml() -> Path | None:
-    """Cari PlantUML dari environment override atau ``PATH``.
-
-    Override ``AUTOOFFICE_PLANTUML`` boleh menunjuk executable plantuml atau
-    berkas ``.jar``.
-    """
-    override = os.environ.get(PLANTUML_ENV_VAR)
-    if override:
-        candidate = Path(override).expanduser()
-        return candidate.resolve() if candidate.is_file() else None
-    found = shutil.which("plantuml")
-    return Path(found).resolve() if found else None
-
-
-def find_java() -> Path | None:
-    """Cari executable Java dari environment, ``JAVA_HOME``, lalu ``PATH``."""
-    override = os.environ.get(JAVA_ENV_VAR)
-    if override:
-        candidate = Path(override).expanduser()
-        if candidate.is_file():
-            return candidate.resolve()
-    java_home = os.environ.get("JAVA_HOME")
-    if java_home:
-        binary_dir = Path(java_home).expanduser() / "bin"
-        names = ("java.exe", "java") if os.name == "nt" else ("java", "java.exe")
-        for name in names:
-            candidate = binary_dir / name
-            if candidate.is_file():
-                return candidate.resolve()
-    found = shutil.which("java")
-    return Path(found).resolve() if found else None
-
-
-def plantuml_version(executable: Path) -> str:
-    """Baca versi PlantUML dan tolak versi di bawah minimum.
-
-    Berkas ``.jar`` dibaca lebih dulu dari ``META-INF/MANIFEST.MF``. Manifest
-    yang hilang, rusak, atau memuat versi di bawah ``MIN_PLANTUML_VERSION``
-    tidak dipakai; probe ``[<base command>, "--version"]`` tetap dijalankan
-    agar keputusan versi dan pesan error sama dengan executable non-jar.
-    Output probe wajib memuat ``PlantUML version X.Y.Z`` dan versi yang lebih
-    lama dari ``MIN_PLANTUML_VERSION`` ditolak.
-    """
-    fingerprint = _executable_fingerprint(executable)
-    cached = _VERSION_CACHE.get(fingerprint)
-    if cached is not None:
+            _write_cache(cache_path, cached)
+        self._rendered[digest] = cached
         return cached
-    manifest_version = _jar_manifest_version(executable)
-    if manifest_version is not None:
-        _VERSION_CACHE[fingerprint] = manifest_version
-        return manifest_version
-    command = [*_base_command(executable), "--version"]
-    try:
-        result = _run_captured(command, timeout=VERSION_TIMEOUT)
-    except subprocess.TimeoutExpired as error:
-        raise PlantUmlError(
-            f"PlantUML --version melebihi batas waktu {VERSION_TIMEOUT} detik.",
-            code="PLANTUML-TIMEOUT",
-        ) from error
-    except OSError as error:
-        raise _version_launch_error(executable, error) from error
-    if result.truncated:
-        raise PlantUmlError(
-            f"Output PlantUML --version melebihi batas output {MAX_OUTPUT_BYTES} byte.",
-            code="PLANTUML-VERSION",
-        )
-    output = (result.stdout or result.stderr or "").strip()
-    if result.returncode != 0 or not output:
-        raise PlantUmlError(
-            f"PlantUML gagal melaporkan versi (kode {result.returncode}): "
-            f"{output[-2000:] or 'tanpa output'}.",
-            code="PLANTUML-VERSION",
-        )
-    version = _parse_plantuml_version(output)
-    if version is None:
-        raise PlantUmlError(
-            f"PlantUML tidak melaporkan versi yang dikenali: {output[-2000:]}.",
-            code="PLANTUML-VERSION",
-        )
-    _require_minimum_version(version)
-    _VERSION_CACHE[fingerprint] = version
-    return version
 
 
-def resolve_plantuml_source(deck_root: Path, relative_path: str) -> Path:
-    """Resolve field ``source`` diagram relatif terhadap root deck.
-
-    Menolak URL remote, path absolut, backslash, segmen kosong/``.``/``..``,
-    ekstensi selain ``.puml``, dan path yang keluar dari root deck.
-    """
-    if not relative_path:
-        raise PlantUmlError("Path diagram tidak boleh kosong.", code="PLANTUML-SOURCE")
-    if any(ord(character) < 32 or ord(character) == 127 for character in relative_path):
-        raise PlantUmlError(
-            "Path diagram tidak boleh memuat karakter kontrol.",
-            code="PLANTUML-SOURCE",
-        )
-    parsed = urlsplit(relative_path)
-    if (parsed.scheme and len(parsed.scheme) > 1) or relative_path.startswith(("//", "\\\\")):
-        raise PlantUmlError(
-            f"Path diagram tidak boleh memakai URL remote: {relative_path!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    if "\\" in relative_path:
-        raise PlantUmlError(
-            f"Path diagram harus memakai '/': {relative_path!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    if relative_path.startswith("/") or ":" in relative_path:
-        raise PlantUmlError(
-            f"Path diagram harus relatif terhadap direktori deck: {relative_path!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    segments = relative_path.split("/")
-    if any(segment in {"", ".", ".."} for segment in segments):
-        raise PlantUmlError(
-            f"Path diagram tidak boleh memuat segmen kosong, '.', atau '..': {relative_path!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    pure = PurePosixPath(relative_path)
-    if pure.suffix.lower() != ".puml":
-        raise PlantUmlError(
-            f"Diagram '{relative_path}' harus berekstensi .puml, bukan "
-            f"'{pure.suffix or 'tanpa ekstensi'}'.",
-            code="PLANTUML-SOURCE",
-        )
-    root = deck_root.resolve()
-    resolved = (root / relative_path).resolve()
-    if not resolved.is_relative_to(root):
-        raise PlantUmlError(
-            f"Path diagram keluar dari direktori deck: {relative_path!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    if not resolved.is_file():
-        raise PlantUmlError(
-            f"Diagram PlantUML tidak ditemukan: {relative_path!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    try:
-        size = resolved.stat().st_size
-    except OSError as error:
-        raise PlantUmlError(
-            f"Diagram tidak dapat dibaca: {resolved}: {error}",
-            code="PLANTUML-SOURCE",
-        ) from error
-    if size > MAX_SOURCE_BYTES:
-        raise PlantUmlError(
-            f"Diagram PlantUML terlalu besar: {size} byte, "
-            f"maksimum {MAX_SOURCE_BYTES} byte untuk {resolved.name}.",
-            code="PLANTUML-SOURCE",
-        )
-    return resolved
-
-
-def _validated_source(source: Path) -> Path:
-    raw = str(source)
-    if not raw:
-        raise PlantUmlError("Path diagram tidak boleh kosong.", code="PLANTUML-SOURCE")
-    if any(ord(character) < 32 or ord(character) == 127 for character in raw):
-        raise PlantUmlError(
-            "Path diagram tidak boleh memuat karakter kontrol.",
-            code="PLANTUML-SOURCE",
-        )
-    if _is_remote_path(source):
-        raise PlantUmlError(
-            f"Path diagram tidak boleh memakai URL remote: {raw!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    if ":" in raw and not (source.drive and source.is_absolute()):
-        raise PlantUmlError(
-            f"Path diagram harus relatif terhadap deck atau absolut dengan drive: {raw!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    if ".." in source.parts:
-        raise PlantUmlError(
-            f"Path diagram tidak boleh memuat '..': {raw!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    if source.suffix.lower() != ".puml":
-        raise PlantUmlError(
-            f"Diagram '{source}' harus berekstensi .puml, bukan "
-            f"'{source.suffix or 'tanpa ekstensi'}'.",
-            code="PLANTUML-SOURCE",
-        )
-    if source.is_dir():
-        raise PlantUmlError(
-            f"Diagram harus berupa file, bukan direktori: {str(source)!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    if not source.is_file():
-        raise PlantUmlError(
-            f"Diagram PlantUML tidak ditemukan: {str(source)!r}.",
-            code="PLANTUML-SOURCE",
-        )
-    try:
-        size = source.stat().st_size
-    except OSError as error:
-        raise PlantUmlError(
-            f"Diagram tidak dapat dibaca: {source}: {error}",
-            code="PLANTUML-SOURCE",
-        ) from error
-    if size > MAX_SOURCE_BYTES:
-        raise PlantUmlError(
-            f"Diagram PlantUML terlalu besar: {size} byte, "
-            f"maksimum {MAX_SOURCE_BYTES} byte untuk {source.name}.",
-            code="PLANTUML-SOURCE",
-        )
-    return source.resolve()
-
-
-def _is_remote_path(source: Path) -> bool:
-    raw = str(source)
-    if raw.startswith(("//", "\\\\")):
-        return True
-    if not source.parts:
-        return False
-    first = source.parts[0]
-    if first.endswith(":") and len(first.rstrip(":")) > 1:
-        return True
-    return "://" in raw
-
-
-def _validate_out(out: Path) -> None:
-    if out.suffix.lower() != ".png":
-        raise PlantUmlError(
-            f"Output diagram harus PNG, bukan '{out.suffix or 'tanpa ekstensi'}'.",
-            code="PLANTUML-OUTPUT",
-        )
-    if out.exists() and out.is_dir():
-        raise PlantUmlError(
-            f"Output diagram harus berupa file, bukan direktori: {str(out)!r}.",
-            code="PLANTUML-OUTPUT",
-        )
-
-
-def _validate_cache_dir(cache_dir: Path) -> None:
-    if cache_dir.exists() and not cache_dir.is_dir():
-        raise PlantUmlError(
-            f"Cache PlantUML bukan direktori: {str(cache_dir)!r}.",
-            code="PLANTUML-CACHE",
-        )
-    try:
-        cache_dir.mkdir(parents=True, exist_ok=True)
-    except OSError as error:
-        raise PlantUmlError(
-            f"Gagal menyiapkan cache PlantUML {cache_dir}: {error}",
-            code="PLANTUML-CACHE",
-        ) from error
-
-
-def _missing_plantuml_error() -> PlantUmlError:
-    override = os.environ.get(PLANTUML_ENV_VAR)
-    if override:
-        return PlantUmlError(
-            f"PlantUML tidak ditemukan: {override}. {PLANTUML_INSTALL_HINT}",
-            code="PLANTUML-TOOL",
-        )
-    return PlantUmlError(
-        f"PlantUML tidak ditemukan di PATH. {PLANTUML_INSTALL_HINT}",
-        code="PLANTUML-TOOL",
+def _run_command(
+    command: Sequence[str],
+    data: bytes,
+    timeout: float,
+) -> subprocess.CompletedProcess[bytes]:
+    """Jalankan perintah tanpa shell dan kirim sumber sebagai stdin."""
+    return subprocess.run(
+        list(command),
+        input=data,
+        capture_output=True,
+        timeout=timeout,
+        check=False,
     )
-
-
-def _missing_java_error(executable: Path) -> PlantUmlError:
-    return PlantUmlError(
-        f"Java tidak ditemukan untuk menjalankan PlantUML {executable.name}. "
-        f"{PLANTUML_INSTALL_HINT}",
-        code="PLANTUML-JAVA",
-    )
-
-
-def _base_command(executable: Path) -> list[str]:
-    """Bangun perintah dasar PlantUML, termasuk Java untuk berkas ``.jar``.
-
-    Skrip ``.py`` dijalankan dengan interpreter Python agar executable pembungkus
-    dapat dipakai lintas platform.
-    """
-    suffix = executable.suffix.lower()
-    if suffix == ".jar":
-        java = find_java()
-        if java is None:
-            raise _missing_java_error(executable)
-        java_command = (
-            [sys.executable, str(java)] if java.suffix.lower() in {".py", ".pyw"} else [str(java)]
-        )
-        return [*java_command, "-Djava.awt.headless=true", "-jar", str(executable)]
-    if suffix in {".py", ".pyw"}:
-        return [sys.executable, str(executable)]
-    return [str(executable)]
-
-
-def _plantuml_command(executable: Path, background: str) -> list[str]:
-    """Bangun perintah render yang membaca stdin dan menulis PNG ke stdout."""
-    return [
-        *_base_command(executable),
-        "--png",
-        "--charset",
-        "UTF-8",
-        "--disable-metadata",
-        "--threads",
-        "1",
-        "--stop-on-error",
-        "--no-error-image",
-        "--pragma",
-        f"layout={RENDER_LAYOUT}",
-        "--skinparam",
-        f"dpi={RENDER_DPI}",
-        "--skinparam",
-        f"backgroundColor={background}",
-        "-secure",
-        "-pipe",
-    ]
-
-
-def _render_options(background: str) -> dict[str, object]:
-    """Opsi render yang masuk ke cache key dan metadata cache."""
-    return {
-        "format": "png",
-        "dpi": RENDER_DPI,
-        "layout": RENDER_LAYOUT,
-        "background": background,
-        "secure": True,
-    }
-
-
-def _version_launch_error(executable: Path, error: OSError) -> PlantUmlError:
-    if executable.suffix.lower() == ".jar":
-        return PlantUmlError(
-            f"Gagal menjalankan Java untuk PlantUML {executable.name}: {error}. "
-            f"{PLANTUML_INSTALL_HINT}",
-            code="PLANTUML-JAVA",
-        )
-    return PlantUmlError(
-        f"Gagal membaca versi PlantUML: {error}",
-        code="PLANTUML-VERSION",
-    )
-
-
-def _jar_manifest_version(executable: Path) -> str | None:
-    """Versi dari manifest jar, atau ``None`` bila manifest tidak dapat dipakai.
-
-    Manifest hanya menjadi jalur cepat untuk versi yang valid dan memenuhi
-    ``MIN_PLANTUML_VERSION``. Manifest yang terlalu lama sengaja tidak langsung
-    ditolak: pemanggil menjalankan probe ``--version`` sehingga perilaku versi
-    minimum dan pesan error tetap identik dengan executable non-jar.
-    """
-    if executable.suffix.lower() != ".jar":
-        return None
-    manifest = _read_jar_manifest(executable)
-    if manifest is None:
-        return None
-    version = _parse_manifest_version(manifest)
-    if version is None:
-        return None
-    try:
-        _require_minimum_version(version)
-    except PlantUmlError:
-        return None
-    return version
-
-
-def _read_jar_manifest(executable: Path) -> str | None:
-    """Baca ``META-INF/MANIFEST.MF`` dari jar dengan batas ukuran.
-
-    Jar diperlakukan sebagai input yang belum tepercaya: ukuran entri yang
-    dideklarasikan diperiksa sebelum dekompresi dan pembacaan tetap dibatasi
-    agar manifest besar tidak menghabiskan memori.
-    """
-    try:
-        with zipfile.ZipFile(executable) as archive:
-            try:
-                entry = archive.getinfo(JAR_MANIFEST_PATH)
-            except KeyError:
-                return None
-            if entry.file_size > MAX_MANIFEST_BYTES:
-                return None
-            with archive.open(entry) as handle:
-                data = handle.read(MAX_MANIFEST_BYTES + 1)
-    except (
-        OSError,
-        EOFError,
-        RuntimeError,
-        NotImplementedError,
-        ValueError,
-        zipfile.BadZipFile,
-        zlib.error,
-    ):
-        return None
-    if len(data) > MAX_MANIFEST_BYTES:
-        return None
-    return data.decode("utf-8", errors="replace")
-
-
-def _parse_manifest_version(manifest: str) -> str | None:
-    """Ambil ``Implementation-Version`` dari bagian utama manifest.
-
-    Nama kunci tidak peka huruf besar-kecil. Baris lanjutan (diawali satu
-    spasi) disambung sesuai spesifikasi manifest, dan bagian utama berakhir di
-    baris kosong pertama. Nilai harus berupa versi PlantUML utuh; selain itu
-    dianggap tidak dikenali.
-    """
-    fields: list[str] = []
-    for line in manifest.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if not line:
-            break
-        if line.startswith(" "):
-            if not fields:
-                return None
-            fields[-1] += line[1:]
-            continue
-        fields.append(line)
-    for field in fields:
-        key, separator, value = field.partition(":")
-        if not separator or key.strip().lower() != _MANIFEST_VERSION_KEY:
-            continue
-        candidate = value.strip()
-        if _BARE_VERSION_RE.fullmatch(candidate):
-            return candidate
-        return None
-    return None
-
-
-def _parse_plantuml_version(output: str) -> str | None:
-    """Ambil versi dari format resmi PlantUML atau baris versi polos."""
-    match = _PLANTUML_VERSION_RE.search(output)
-    if match is not None:
-        return match.group(1)
-    for line in output.splitlines():
-        stripped = line.strip()
-        if _BARE_VERSION_RE.fullmatch(stripped):
-            return stripped
-    return None
-
-
-def _require_minimum_version(version: str) -> None:
-    parts = tuple(int(part) for part in version.split("."))
-    if parts < MIN_PLANTUML_VERSION:
-        minimum = ".".join(str(part) for part in MIN_PLANTUML_VERSION)
-        raise PlantUmlError(
-            f"PlantUML {version} terlalu lama; butuh PlantUML {minimum} atau lebih baru. "
-            f"{PLANTUML_INSTALL_HINT}",
-            code="PLANTUML-VERSION",
-        )
-
-
-def _executable_fingerprint(executable: Path) -> tuple[str, int, int]:
-    try:
-        stat = executable.stat()
-    except OSError:
-        return (str(executable), 0, 0)
-    return (str(executable), stat.st_mtime_ns, stat.st_size)
-
-
-def _theme_fingerprint(theme: Theme) -> dict[str, object]:
-    """Serialisasi deterministik seluruh token theme untuk cache key."""
-    colors = theme.colors
-    return {
-        "name": theme.name,
-        "mode": theme.mode,
-        "colors": {
-            "background": colors.background,
-            "surface": colors.surface,
-            "surface_alt": colors.surface_alt,
-            "ink": colors.ink,
-            "ink_secondary": colors.ink_secondary,
-            "muted": colors.muted,
-            "border": colors.border,
-            "accent": colors.accent,
-            "accent_deep": colors.accent_deep,
-            "accent_soft": colors.accent_soft,
-            "accent_line": colors.accent_line,
-            "accent_ink": colors.accent_ink,
-            "status": dict(colors.status),
-        },
-        "chart": {
-            "series": list(theme.chart.series),
-            "grid": theme.chart.grid,
-            "axis": theme.chart.axis,
-            "legend": theme.chart.legend,
-            "title": theme.chart.title,
-        },
-        "typography": {
-            "family": theme.typography.family,
-            "weights": list(theme.typography.weights),
-            "title_pt": theme.typography.title_pt,
-            "body_pt": theme.typography.body_pt,
-            "minimum_pt": theme.typography.minimum_pt,
-            "line_height": theme.typography.line_height,
-            "tracking_em": theme.typography.tracking_em,
-        },
-        "grid": {
-            "columns": theme.grid.columns,
-            "gutter_emu": theme.grid.gutter_emu,
-            "margin_left_emu": theme.grid.margin_left_emu,
-            "margin_right_emu": theme.grid.margin_right_emu,
-            "margin_top_emu": theme.grid.margin_top_emu,
-            "margin_bottom_emu": theme.grid.margin_bottom_emu,
-            "row_gap_emu": theme.grid.row_gap_emu,
-            "slide_width_emu": theme.grid.slide_width_emu,
-            "slide_height_emu": theme.grid.slide_height_emu,
-        },
-        "spacing": {
-            "sm_emu": theme.spacing.sm_emu,
-            "md_emu": theme.spacing.md_emu,
-            "lg_emu": theme.spacing.lg_emu,
-            "card_padding_emu": theme.spacing.card_padding_emu,
-            "divider_emu": theme.spacing.divider_emu,
-        },
-        "radius": {
-            "sm_emu": theme.radius.sm_emu,
-            "md_emu": theme.radius.md_emu,
-            "lg_emu": theme.radius.lg_emu,
-        },
-        "shadow": {
-            "card": theme.shadow.card,
-            "overlay": theme.shadow.overlay,
-            "none": theme.shadow.none,
-        },
-        "code": {
-            "family": theme.code.family,
-            "size_pt": theme.code.size_pt,
-            "line_height": theme.code.line_height,
-        },
-    }
 
 
 def _read_source(source: Path) -> bytes:
-    try:
-        size = source.stat().st_size
-    except OSError as error:
-        raise PlantUmlError(
-            f"Diagram tidak dapat dibaca: {source}: {error}",
-            code="PLANTUML-SOURCE",
-        ) from error
-    if size > MAX_SOURCE_BYTES:
-        raise PlantUmlError(
-            f"Diagram PlantUML terlalu besar: {size} byte, "
-            f"maksimum {MAX_SOURCE_BYTES} byte untuk {source.name}.",
-            code="PLANTUML-SOURCE",
+    """Baca sumber ``.puml`` dengan error domain input."""
+    if source.suffix.lower() != ".puml":
+        raise DeckError(DECK_INPUT, "sumber diagram wajib berekstensi .puml", path=str(source))
+    if not source.is_file():
+        raise DeckError(
+            DECK_INPUT,
+            "sumber diagram PlantUML tidak ditemukan",
+            path=str(source),
         )
     try:
         data = source.read_bytes()
     except OSError as error:
-        raise PlantUmlError(
-            f"Diagram tidak dapat dibaca: {source}: {error}",
-            code="PLANTUML-SOURCE",
+        raise DeckError(
+            DECK_INPUT,
+            f"sumber diagram tidak dapat dibaca: {error}",
+            path=str(source),
         ) from error
     if len(data) > MAX_SOURCE_BYTES:
-        raise PlantUmlError(
-            f"Diagram PlantUML terlalu besar: lebih dari "
-            f"{MAX_SOURCE_BYTES} byte untuk {source.name}.",
-            code="PLANTUML-SOURCE",
+        raise DeckError(
+            DECK_INPUT,
+            f"sumber diagram {len(data)} byte melebihi batas {MAX_SOURCE_BYTES} byte",
+            path=str(source),
         )
     return data
 
 
-def _source_sha256(source: Path) -> str:
-    return hashlib.sha256(_read_source(source)).hexdigest()
+def _resolve_tools(environment: Mapping[str, str]) -> tuple[Path, Path]:
+    """Resolusi Java dan jar wajib dari environment tanpa fallback PATH."""
+    missing: list[str] = []
+    resolved: dict[str, Path] = {}
+    for name in (PLANTUML_ENV_VAR, JAVA_ENV_VAR):
+        raw = environment.get(name)
+        if not raw:
+            missing.append(name)
+            continue
+        path = Path(raw).expanduser()
+        if not path.is_file():
+            missing.append(f"{name}={path}")
+            continue
+        resolved[name] = path.resolve()
+    if missing:
+        raise DeckError(
+            DECK_TOOL,
+            "PlantUML membutuhkan environment "
+            f"{PLANTUML_ENV_VAR} dan {JAVA_ENV_VAR}; tidak ditemukan: " + ", ".join(missing),
+            path=missing[0].partition("=")[0],
+        )
+    java = resolved[JAVA_ENV_VAR]
+    jar = resolved[PLANTUML_ENV_VAR]
+    if jar.suffix.lower() != ".jar":
+        raise DeckError(
+            DECK_TOOL,
+            f"{PLANTUML_ENV_VAR} wajib menunjuk berkas plantuml.jar",
+            path=PLANTUML_ENV_VAR,
+        )
+    return java, jar
 
 
-def _digest_for(
-    source: Path,
-    theme_fingerprint: Mapping[str, object],
-    version: str,
-    options: Mapping[str, object],
-) -> str:
-    return _digest_from_hash(
-        _source_sha256(source),
-        theme_fingerprint,
-        version,
-        options,
+def _java_command(java: Path, jar: Path) -> tuple[str, ...]:
+    """Bangun argumen tetap untuk PlantUML tanpa shell."""
+    return (
+        str(java),
+        "-Djava.awt.headless=true",
+        "-jar",
+        str(jar),
+        "-pipe",
+        "-tpng",
+        "-charset",
+        "UTF-8",
+        "-secure",
     )
 
 
-def _digest_from_hash(
-    source_hash: str,
-    theme_fingerprint: Mapping[str, object],
-    version: str,
-    options: Mapping[str, object],
-) -> str:
+@dataclass(frozen=True, slots=True)
+class _RenderRuntime:
+    """Tool Java, jar, runner, dan timeout untuk satu render PlantUML."""
+
+    java: Path
+    jar: Path
+    runner: CommandRunner
+    timeout: float
+
+
+def _render(
+    content: bytes,
+    runtime: _RenderRuntime,
+    *,
+    source: Path,
+) -> bytes:
+    """Jalankan PlantUML dan validasi PNG dari stdout."""
+    command = _java_command(runtime.java, runtime.jar)
+    try:
+        completed = runtime.runner(command, content, runtime.timeout)
+    except subprocess.TimeoutExpired as error:
+        raise DeckError(
+            DECK_RENDER,
+            f"PlantUML melewati batas waktu {runtime.timeout:g} detik",
+            path=str(source),
+        ) from error
+    except OSError as error:
+        raise DeckError(
+            DECK_RENDER,
+            f"PlantUML gagal dijalankan: {error}",
+            path=str(source),
+        ) from error
+    stderr = _decode_stream(completed.stderr).strip()
+    if completed.returncode != 0:
+        detail = f": {stderr[-2000:]}" if stderr else ""
+        raise DeckError(
+            DECK_RENDER,
+            f"PlantUML gagal (kode {completed.returncode}){detail}",
+            path=str(source),
+        )
+    output = completed.stdout or b""
+    if not output:
+        raise DeckError(DECK_RENDER, "PlantUML tidak menghasilkan PNG", path=str(source))
+    problem = _png_problem(output)
+    if problem is not None:
+        raise DeckError(
+            DECK_RENDER,
+            f"output PlantUML bukan PNG valid: {problem}",
+            path=str(source),
+        )
+    return output
+
+
+def _decode_stream(value: bytes | str | None) -> str:
+    """Dekode stderr proses secara toleran untuk pesan error."""
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    return value
+
+
+def _cache_digest(content: bytes) -> str:
+    """Hash kanonik dari isi sumber dan opsi render."""
     payload = {
         "format": CACHE_FORMAT,
-        "source_sha256": source_hash,
-        "theme": theme_fingerprint,
-        "plantuml_version": version,
-        "options": options,
+        "options": RENDER_OPTIONS,
+        "source_sha256": hashlib.sha256(content).hexdigest(),
     }
     canonical = json.dumps(
         payload,
@@ -795,518 +280,152 @@ def _digest_from_hash(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _cache_png_is_valid(path: Path) -> bool:
-    """Validasi PNG cache; symlink dan entri rusak dihapus agar dirender ulang."""
-    if path.is_symlink():
-        _discard_cache_entry(path)
-        return False
-    if not path.is_file():
-        return False
+def _read_cache(path: Path) -> bytes | None:
+    """Baca cache valid; entri rusak dihapus agar dirender ulang."""
+    if path.is_symlink() or not path.is_file():
+        return None
     try:
-        _validate_png(path)
-    except PlantUmlError:
-        _discard_cache_entry(path)
-        return False
-    return True
-
-
-def _discard_cache_entry(png_path: Path) -> None:
-    for candidate in (png_path, _cache_metadata_path(png_path)):
-        try:
-            candidate.unlink(missing_ok=True)
-        except OSError:
-            continue
-
-
-def _cache_metadata_path(png_path: Path) -> Path:
-    return png_path.with_suffix(CACHE_METADATA_SUFFIX)
-
-
-def _find_cached_png(
-    cache_dir: Path,
-    *,
-    source_hash: str,
-    theme_fingerprint: Mapping[str, object],
-    background: str,
-) -> Path | None:
-    """Cari PNG cache yang cocok saat versi PlantUML tidak dapat dibaca.
-
-    Pemindaian hanya memakai metadata yang ditulis oleh renderer ini; nama file
-    saja tidak cukup karena cache key memuat versi PlantUML.
-    """
-    try:
-        candidates = list(cache_dir.glob(f"plantuml-*{CACHE_METADATA_SUFFIX}"))
+        data = path.read_bytes()
     except OSError:
         return None
-    candidates.sort(key=lambda path: (_cache_mtime(path), path.name), reverse=True)
-    for metadata_path in candidates:
-        payload = _read_cache_metadata(metadata_path)
-        if payload is None:
+    if _png_problem(data) is not None:
+        with suppress(OSError):
+            path.unlink(missing_ok=True)
+        return None
+    return data
+
+
+def _write_cache(path: Path, data: bytes) -> None:
+    """Tulis cache secara atomik tanpa metadata waktu."""
+    temporary: Path | None = None
+    descriptor = -1
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, name = tempfile.mkstemp(
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            dir=path.parent,
+        )
+        temporary = Path(name)
+        with os.fdopen(descriptor, "wb") as handle:
+            descriptor = -1
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    except OSError as error:
+        raise DeckError(
+            DECK_RENDER,
+            f"cache PlantUML tidak dapat ditulis: {error}",
+            path=str(path.parent),
+        ) from error
+    finally:
+        if descriptor >= 0:
             with suppress(OSError):
-                metadata_path.unlink(missing_ok=True)
-            continue
-        if not _cache_metadata_matches(
-            payload,
-            source_hash=source_hash,
-            theme_fingerprint=theme_fingerprint,
-            background=background,
-        ):
-            continue
-        png_path = metadata_path.with_suffix(".png")
-        if _cache_png_is_valid(png_path):
-            return png_path
+                os.close(descriptor)
+        if temporary is not None:
+            with suppress(OSError):
+                temporary.unlink(missing_ok=True)
+
+
+@dataclass(frozen=True, slots=True)
+class _PngChunk:
+    """Satu chunk PNG yang sudah lolos validasi panjang dan CRC."""
+
+    kind: bytes
+    payload: bytes
+    end: int
+
+
+def _png_problem(data: bytes) -> str | None:
+    """Periksa signature, IHDR, chunk, dan ukuran PNG."""
+    header = _png_header_problem(data)
+    if header is not None:
+        return header
+    return _png_chunks_problem(data)
+
+
+def _png_header_problem(data: bytes) -> str | None:
+    """Validasi signature, batas ukuran, dan panjang minimum PNG."""
+    if not data:
+        return "output kosong"
+    if len(data) > MAX_PNG_BYTES:
+        return f"ukuran {len(data)} byte melebihi batas {MAX_PNG_BYTES} byte"
+    if not data.startswith(PNG_SIGNATURE):
+        return "signature PNG tidak valid"
+    minimum = len(PNG_SIGNATURE) + 8 + _PNG_IHDR_LENGTH + 4
+    if len(data) < minimum:
+        return "PNG terlalu pendek"
     return None
 
 
-def _cache_mtime(path: Path) -> int:
-    try:
-        return path.stat().st_mtime_ns
-    except OSError:
-        return 0
+def _read_png_chunk(data: bytes, offset: int) -> _PngChunk | str:
+    """Baca satu chunk; kembalikan pesan masalah atau chunk tervalidasi."""
+    if len(data) - offset < 8:
+        return "chunk terpotong"
+    length = int.from_bytes(data[offset : offset + 4], "big")
+    kind = data[offset + 4 : offset + 8]
+    if length > _PNG_MAX_CHUNK_LENGTH:
+        return "panjang chunk tidak valid"
+    if not kind.isalpha():
+        return "tipe chunk tidak valid"
+    end = offset + 8 + length
+    if end + 4 > len(data):
+        return "chunk terpotong"
+    payload = data[offset + 8 : end]
+    stored_crc = int.from_bytes(data[end : end + 4], "big")
+    crc = zlib.crc32(payload, zlib.crc32(kind)) & 0xFFFFFFFF
+    if stored_crc != crc:
+        return f"CRC chunk {kind.decode('ascii', 'replace')} rusak"
+    return _PngChunk(kind=kind, payload=payload, end=end + 4)
 
 
-def _read_cache_metadata(path: Path) -> dict[str, object] | None:
-    """Baca metadata cache; symlink selalu ditolak tanpa diikuti."""
-    if path.is_symlink():
-        return None
-    try:
-        if path.stat().st_size > MAX_CACHE_METADATA_BYTES:
-            return None
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except OSError, ValueError:
-        return None
-    if not isinstance(payload, dict):
-        return None
-    return payload
+def _png_ihdr_problem(chunk: _PngChunk, first: bool) -> str | None:
+    """Validasi posisi dan isi chunk IHDR."""
+    if first:
+        if chunk.kind != b"IHDR" or len(chunk.payload) != _PNG_IHDR_LENGTH:
+            return "IHDR tidak valid"
+        return _ihdr_problem(chunk.payload)
+    if chunk.kind == b"IHDR":
+        return "IHDR ganda"
+    return None
 
 
-def _cache_metadata_matches(
-    payload: Mapping[str, object],
-    *,
-    source_hash: str,
-    theme_fingerprint: Mapping[str, object],
-    background: str,
-) -> bool:
-    if payload.get("format") != CACHE_FORMAT:
-        return False
-    if payload.get("source_sha256") != source_hash:
-        return False
-    stored_theme = payload.get("theme")
-    if not isinstance(stored_theme, dict) or stored_theme != theme_fingerprint:
-        return False
-    options = payload.get("options")
-    if not isinstance(options, dict):
-        return False
-    return (
-        options.get("format") == "png"
-        and options.get("dpi") == RENDER_DPI
-        and options.get("layout") == RENDER_LAYOUT
-        and options.get("background") == background
-        and options.get("secure") is True
-    )
+def _png_iend_problem(chunk: _PngChunk, seen_data: bool, total: int) -> str | None:
+    """Validasi chunk IEND dan pastikan tidak ada data setelahnya."""
+    if chunk.payload:
+        return "IEND tidak valid"
+    if not seen_data:
+        return "IDAT tidak ditemukan"
+    if chunk.end != total:
+        return "data setelah IEND"
+    return None
 
 
-def _write_cache_metadata(cache_path: Path, payload: Mapping[str, object]) -> None:
-    encoded = json.dumps(
-        payload,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    ).encode("utf-8")
-    _write_atomic_bytes(_cache_metadata_path(cache_path), encoded)
-
-
-@dataclass(frozen=True)
-class _ProcessOutput:
-    returncode: int
-    stdout: str
-    stderr: str
-    truncated: bool
-    stdout_truncated: bool = False
-    stderr_truncated: bool = False
-
-
-class _OutputCapture:
-    """Tampung output proses sampai batas byte, lalu buang sisanya."""
-
-    def __init__(self, limit: int) -> None:
-        self.limit = limit
-        self.data = bytearray()
-        self.truncated = False
-
-    def drain(self, stream: Any) -> None:
-        if stream is None:
-            return
-        try:
-            while True:
-                chunk = stream.read(8192)
-                if not chunk:
-                    return
-                remaining = self.limit - len(self.data)
-                if remaining > 0:
-                    self.data.extend(chunk[:remaining])
-                if len(chunk) > remaining:
-                    self.truncated = True
-        except OSError, ValueError:
-            return
-
-
-class _FileCapture:
-    """Tulis stdout biner ke file sampai batas byte, lalu buang sisanya."""
-
-    def __init__(self, path: Path, limit: int) -> None:
-        self.limit = limit
-        self.written = 0
-        self.truncated = False
-        self._handle: Any = path.open("wb")
-
-    def drain(self, stream: Any) -> None:
-        if stream is None:
-            return
-        try:
-            while True:
-                chunk = stream.read(65536)
-                if not chunk:
-                    return
-                remaining = self.limit - self.written
-                if remaining > 0:
-                    portion = chunk[:remaining]
-                    self._handle.write(portion)
-                    self.written += len(portion)
-                if len(chunk) > max(remaining, 0):
-                    self.truncated = True
-        except OSError, ValueError:
-            return
-
-    def close(self) -> None:
-        with suppress(OSError, ValueError):
-            self._handle.close()
-
-
-def _run_captured(
-    command: list[str],
-    *,
-    timeout: float,
-    stdin_data: bytes | None = None,
-    stdout_path: Path | None = None,
-) -> _ProcessOutput:
-    """Jalankan command dalam process group/job dan tangkap output terbatas.
-
-    Bila ``stdout_path`` diberikan, stdout ditulis sebagai byte ke file itu dan
-    tidak pernah didekode sebagai teks.
-    """
-    job = _create_windows_job()
-    stdout_file: _FileCapture | None = None
-    try:
-        if stdout_path is not None:
-            stdout_file = _FileCapture(stdout_path, MAX_RENDER_BYTES)
-        process = (
-            _spawn_captured(command)
-            if stdin_data is None
-            else _spawn_captured(command, feed_stdin=True)
-        )
-        if job is not None and not _assign_process_to_job(job, process.pid):
-            _close_windows_job(job)
-            job = None
-        stderr_capture = _OutputCapture(MAX_OUTPUT_BYTES)
-        stdout_sink: _OutputCapture | _FileCapture = (
-            _OutputCapture(MAX_OUTPUT_BYTES) if stdout_file is None else stdout_file
-        )
-        threads = [
-            threading.Thread(
-                target=stdout_sink.drain,
-                args=(process.stdout,),
-                daemon=True,
-            ),
-            threading.Thread(
-                target=stderr_capture.drain,
-                args=(process.stderr,),
-                daemon=True,
-            ),
-        ]
-        if stdin_data is not None:
-            threads.append(
-                threading.Thread(
-                    target=_feed_stdin,
-                    args=(process.stdin, stdin_data),
-                    daemon=True,
-                )
-            )
-        for thread in threads:
-            thread.start()
-        try:
-            returncode = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            _terminate_process_tree(process, job)
-            _wait_for_exit(process)
-            _join_capture_threads(threads, process)
-            raise
-        _join_capture_threads(threads, process)
-        if isinstance(stdout_sink, _OutputCapture):
-            stdout_text = stdout_sink.data.decode("utf-8", errors="replace")
-        else:
-            stdout_text = ""
-        return _ProcessOutput(
-            returncode=returncode,
-            stdout=stdout_text,
-            stderr=stderr_capture.data.decode("utf-8", errors="replace"),
-            truncated=stdout_sink.truncated or stderr_capture.truncated,
-            stdout_truncated=stdout_sink.truncated,
-            stderr_truncated=stderr_capture.truncated,
-        )
-    finally:
-        if stdout_file is not None:
-            stdout_file.close()
-        _close_windows_job(job)
-
-
-def _feed_stdin(stream: Any, data: bytes) -> None:
-    """Kirim data ke stdin proses, lalu tutup pipe tanpa melempar error."""
-    if stream is None:
-        return
-    try:
-        stream.write(data)
-        stream.flush()
-    except OSError, ValueError:
-        return
-    finally:
-        with suppress(OSError, ValueError):
-            stream.close()
-
-
-def _spawn_captured(command: list[str], *, feed_stdin: bool = False) -> subprocess.Popen[bytes]:
-    stdin = subprocess.PIPE if feed_stdin else subprocess.DEVNULL
-    if os.name == "nt":
-        return subprocess.Popen(
-            command,
-            stdin=stdin,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
-        )
-    return subprocess.Popen(
-        command,
-        stdin=stdin,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        start_new_session=True,
-    )
-
-
-def _join_capture_threads(
-    threads: list[threading.Thread],
-    process: subprocess.Popen[bytes],
-) -> None:
-    for thread in threads:
-        thread.join(timeout=CAPTURE_JOIN_TIMEOUT)
-    if not any(thread.is_alive() for thread in threads):
-        return
-    for stream in (process.stdout, process.stderr, getattr(process, "stdin", None)):
-        if stream is not None:
-            with suppress(OSError, ValueError):
-                stream.close()
-    for thread in threads:
-        thread.join(timeout=CAPTURE_JOIN_TIMEOUT)
-
-
-def _wait_for_exit(process: subprocess.Popen[bytes]) -> None:
-    try:
-        process.wait(timeout=TERMINATE_WAIT_TIMEOUT)
-        return
-    except subprocess.TimeoutExpired:
-        pass
-    try:
-        process.kill()
-    except OSError:
-        return
-    try:
-        process.wait(timeout=TERMINATE_WAIT_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        return
-
-
-def _terminate_process_tree(
-    process: subprocess.Popen[bytes],
-    job: int | None,
-) -> None:
-    if os.name == "nt":
-        if job is not None and _terminate_windows_job(job):
-            return
-        _taskkill_tree(process.pid)
-    else:
-        killpg = getattr(os, "killpg", None)
-        sigkill = getattr(signal, "SIGKILL", signal.SIGTERM)
-        if killpg is not None:
-            try:
-                killpg(process.pid, sigkill)
-                return
-            except ProcessLookupError:
-                return
-            except OSError:
-                pass
-    try:
-        process.kill()
-    except OSError:
-        return
-
-
-def _run_plantuml(
-    command: list[str],
-    *,
-    source: Path,
-    target: Path,
-    timeout: float,
-    uses_java: bool,
-) -> None:
-    """Jalankan PlantUML dengan sumber dari stdin dan PNG ke file target."""
-    target.unlink(missing_ok=True)
-    source_data = _read_source(source)
-    try:
-        result = _run_captured(
-            command,
-            timeout=timeout,
-            stdin_data=source_data,
-            stdout_path=target,
-        )
-    except subprocess.TimeoutExpired as error:
-        target.unlink(missing_ok=True)
-        raise PlantUmlError(
-            f"PlantUML melebihi batas waktu {timeout:g} detik untuk {target.name}.",
-            code="PLANTUML-TIMEOUT",
-        ) from error
-    except OSError as error:
-        target.unlink(missing_ok=True)
-        label = (
-            "Gagal menjalankan Java untuk PlantUML" if uses_java else "Gagal menjalankan PlantUML"
-        )
-        code = "PLANTUML-JAVA" if uses_java else "PLANTUML-RENDER"
-        raise PlantUmlError(f"{label}: {error}", code=code) from error
-    if result.truncated:
-        target.unlink(missing_ok=True)
-        stdout_truncated = getattr(result, "stdout_truncated", False)
-        stderr_truncated = getattr(result, "stderr_truncated", False)
-        limit = MAX_OUTPUT_BYTES if stderr_truncated and not stdout_truncated else MAX_RENDER_BYTES
-        raise PlantUmlError(
-            f"Output PlantUML melebihi batas output {limit} byte untuk {target.name}.",
-            code="PLANTUML-RENDER",
-        )
-    if result.returncode != 0:
-        target.unlink(missing_ok=True)
-        detail = (result.stderr or result.stdout or "").strip()
-        suffix = f": {detail[-2000:]}" if detail else ""
-        raise PlantUmlError(
-            f"PlantUML gagal (kode {result.returncode}) untuk {target.name}{suffix}",
-            code="PLANTUML-RENDER",
-        )
-
-
-def _is_png(path: Path) -> bool:
-    """True hanya bila path berisi PNG lengkap dengan IHDR/IDAT/IEND."""
-    return _png_problem(path) is None
-
-
-def _validate_png(path: Path) -> None:
-    if not path.is_file():
-        raise PlantUmlError(
-            f"PlantUML tidak menghasilkan PNG untuk {path.name}.",
-            code="PLANTUML-OUTPUT",
-        )
-    try:
-        size = path.stat().st_size
-    except OSError as error:
-        raise PlantUmlError(
-            f"PNG PlantUML tidak dapat dibaca: {path}: {error}",
-            code="PLANTUML-OUTPUT",
-        ) from error
-    if size == 0:
-        raise PlantUmlError(
-            f"PlantUML tidak menghasilkan PNG untuk {path.name}.",
-            code="PLANTUML-OUTPUT",
-        )
-    problem = _png_problem(path)
-    if problem is None:
-        return
-    if problem.startswith("tidak dapat dibaca"):
-        raise PlantUmlError(
-            f"PNG PlantUML tidak dapat dibaca: {path}: {problem}",
-            code="PLANTUML-OUTPUT",
-        )
-    raise PlantUmlError(
-        f"Output PlantUML bukan PNG valid untuk {path.name}: {problem}.",
-        code="PLANTUML-OUTPUT",
-    )
-
-
-def _png_problem(path: Path) -> str | None:
-    """Periksa struktur chunk PNG dan kembalikan alasan bila tidak lengkap."""
-    try:
-        size = path.stat().st_size
-    except OSError as error:
-        return f"tidak dapat dibaca ({error})"
-    minimum = len(PNG_SIGNATURE) + 8 + _PNG_CRC_SIZE
-    if size < minimum:
-        return "terlalu pendek"
-    try:
-        with path.open("rb") as handle:
-            if handle.read(len(PNG_SIGNATURE)) != PNG_SIGNATURE:
-                return "signature tidak valid"
-            first = True
-            seen_idat = False
-            while True:
-                header = handle.read(8)
-                if not header:
-                    return "IEND tidak ditemukan"
-                if len(header) != 8:
-                    return "chunk terpotong"
-                length = int.from_bytes(header[:4], "big")
-                chunk_type = header[4:]
-                if length > _PNG_MAX_CHUNK_LENGTH:
-                    return "panjang chunk tidak valid"
-                if len(chunk_type) != 4 or not chunk_type.isalpha():
-                    return "tipe chunk tidak valid"
-                if first and (chunk_type != b"IHDR" or length != _PNG_IHDR_SIZE):
-                    return "IHDR tidak valid"
-                if not first and chunk_type == b"IHDR":
-                    return "IHDR ganda"
-                crc = zlib.crc32(chunk_type)
-                if chunk_type == b"IHDR":
-                    payload = handle.read(length)
-                    if len(payload) != length:
-                        return "chunk terpotong"
-                    crc = zlib.crc32(payload, crc)
-                    ihdr_problem = _ihdr_problem(payload)
-                    if ihdr_problem is not None:
-                        return ihdr_problem
-                else:
-                    remaining = length
-                    while remaining:
-                        block = handle.read(min(65536, remaining))
-                        if not block:
-                            return "chunk terpotong"
-                        crc = zlib.crc32(block, crc)
-                        remaining -= len(block)
-                stored_crc = handle.read(_PNG_CRC_SIZE)
-                if len(stored_crc) != _PNG_CRC_SIZE:
-                    return "CRC terpotong"
-                if int.from_bytes(stored_crc, "big") != crc & 0xFFFFFFFF:
-                    return f"CRC chunk {chunk_type.decode('ascii', 'replace')} rusak"
-                if first:
-                    first = False
-                if chunk_type == b"IDAT":
-                    seen_idat = True
-                elif chunk_type == b"IEND":
-                    if length != 0:
-                        return "IEND tidak valid"
-                    if not seen_idat:
-                        return "IDAT tidak ditemukan"
-                    if handle.read(1):
-                        return "data setelah IEND"
-                    return None
-    except OSError as error:
-        return f"tidak dapat dibaca ({error})"
+def _png_chunks_problem(data: bytes) -> str | None:
+    """Telusuri chunk PNG dan kembalikan masalah pertama yang ditemukan."""
+    offset = len(PNG_SIGNATURE)
+    first = True
+    seen_data = False
+    while offset < len(data):
+        chunk = _read_png_chunk(data, offset)
+        if isinstance(chunk, str):
+            return chunk
+        ihdr = _png_ihdr_problem(chunk, first)
+        if ihdr is not None:
+            return ihdr
+        first = False
+        if chunk.kind == b"IDAT":
+            seen_data = True
+        if chunk.kind == b"IEND":
+            return _png_iend_problem(chunk, seen_data, len(data))
+        offset = chunk.end
+    return "IEND tidak ditemukan"
 
 
 def _ihdr_problem(payload: bytes) -> str | None:
+    """Validasi field IHDR yang memengaruhi pembacaan gambar."""
     width = int.from_bytes(payload[0:4], "big")
     height = int.from_bytes(payload[4:8], "big")
     bit_depth = payload[8]
@@ -1326,209 +445,15 @@ def _ihdr_problem(payload: bytes) -> str | None:
     return None
 
 
-def _copy_png(source: Path, target: Path, *, code: str = "PLANTUML-OUTPUT") -> None:
-    if source.resolve() == target.resolve():
-        return
-    temporary: Path | None = None
-    descriptor = -1
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, name = tempfile.mkstemp(
-            prefix=f".{target.name}.",
-            suffix=".tmp",
-            dir=target.parent,
-        )
-        temporary = Path(name)
-        with os.fdopen(descriptor, "wb") as writer:
-            descriptor = -1
-            with source.open("rb") as reader:
-                shutil.copyfileobj(reader, writer)
-            writer.flush()
-            os.fsync(writer.fileno())
-        os.replace(temporary, target)
-        temporary = None
-    except OSError as error:
-        raise PlantUmlError(f"Gagal menulis PNG PlantUML {target}: {error}", code=code) from error
-    finally:
-        if descriptor >= 0:
-            with suppress(OSError):
-                os.close(descriptor)
-        if temporary is not None:
-            with suppress(OSError):
-                temporary.unlink(missing_ok=True)
-
-
-def _write_atomic_bytes(target: Path, data: bytes) -> None:
-    temporary: Path | None = None
-    descriptor = -1
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, name = tempfile.mkstemp(
-            prefix=f".{target.name}.",
-            suffix=".tmp",
-            dir=target.parent,
-        )
-        temporary = Path(name)
-        with os.fdopen(descriptor, "wb") as writer:
-            descriptor = -1
-            writer.write(data)
-            writer.flush()
-            os.fsync(writer.fileno())
-        os.replace(temporary, target)
-        temporary = None
-    except OSError as error:
-        raise PlantUmlError(
-            f"Gagal menulis metadata cache PlantUML {target}: {error}",
-            code="PLANTUML-CACHE",
-        ) from error
-    finally:
-        if descriptor >= 0:
-            with suppress(OSError):
-                os.close(descriptor)
-        if temporary is not None:
-            with suppress(OSError):
-                temporary.unlink(missing_ok=True)
-
-
-class _JobBasicLimitInformation(ctypes.Structure):
-    _fields_ = [
-        ("per_process_user_time_limit", ctypes.c_int64),
-        ("per_job_user_time_limit", ctypes.c_int64),
-        ("limit_flags", ctypes.c_uint32),
-        ("minimum_working_set_size", ctypes.c_size_t),
-        ("maximum_working_set_size", ctypes.c_size_t),
-        ("active_process_limit", ctypes.c_uint32),
-        ("affinity", ctypes.c_size_t),
-        ("priority_class", ctypes.c_uint32),
-        ("scheduling_class", ctypes.c_uint32),
-    ]
-
-
-class _IoCounters(ctypes.Structure):
-    _fields_ = [
-        ("read_operation_count", ctypes.c_uint64),
-        ("write_operation_count", ctypes.c_uint64),
-        ("other_operation_count", ctypes.c_uint64),
-        ("read_transfer_count", ctypes.c_uint64),
-        ("write_transfer_count", ctypes.c_uint64),
-        ("other_transfer_count", ctypes.c_uint64),
-    ]
-
-
-class _JobExtendedLimitInformation(ctypes.Structure):
-    _fields_ = [
-        ("basic_limit_information", _JobBasicLimitInformation),
-        ("io_info", _IoCounters),
-        ("process_memory_limit", ctypes.c_size_t),
-        ("job_memory_limit", ctypes.c_size_t),
-        ("peak_process_memory_used", ctypes.c_size_t),
-        ("peak_job_memory_used", ctypes.c_size_t),
-    ]
-
-
-def _kernel32() -> Any:
-    return ctypes.WinDLL("kernel32", use_last_error=True)
-
-
-def _create_windows_job() -> int | None:
-    if os.name != "nt":
-        return None
-    kernel32 = _kernel32()
-    kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
-    kernel32.CreateJobObjectW.restype = ctypes.c_void_p
-    handle = kernel32.CreateJobObjectW(None, None)
-    if not handle:
-        return None
-    information = _JobExtendedLimitInformation()
-    information.basic_limit_information.limit_flags = _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-    kernel32.SetInformationJobObject.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_int,
-        ctypes.c_void_p,
-        ctypes.c_uint32,
-    ]
-    kernel32.SetInformationJobObject.restype = ctypes.c_int
-    configured = kernel32.SetInformationJobObject(
-        handle,
-        _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
-        ctypes.byref(information),
-        ctypes.sizeof(information),
-    )
-    if not configured:
-        _close_windows_handle(handle)
-        return None
-    return int(handle)
-
-
-def _assign_process_to_job(job: int, pid: int) -> bool:
-    kernel32 = _kernel32()
-    kernel32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
-    kernel32.OpenProcess.restype = ctypes.c_void_p
-    process_handle = kernel32.OpenProcess(
-        _PROCESS_SET_QUOTA | _PROCESS_TERMINATE,
-        0,
-        pid,
-    )
-    if not process_handle:
-        return False
-    try:
-        kernel32.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
-        kernel32.AssignProcessToJobObject.restype = ctypes.c_int
-        return bool(kernel32.AssignProcessToJobObject(job, process_handle))
-    finally:
-        _close_windows_handle(process_handle)
-
-
-def _terminate_windows_job(job: int) -> bool:
-    kernel32 = _kernel32()
-    kernel32.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-    kernel32.TerminateJobObject.restype = ctypes.c_int
-    return bool(kernel32.TerminateJobObject(job, 1))
-
-
-def _close_windows_job(job: int | None) -> None:
-    if job is not None:
-        _close_windows_handle(job)
-
-
-def _close_windows_handle(handle: object) -> None:
-    kernel32 = _kernel32()
-    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
-    kernel32.CloseHandle.restype = ctypes.c_int
-    kernel32.CloseHandle(handle)
-
-
-def _taskkill_tree(pid: int) -> None:
-    """Fallback Windows: kill the tree via absolute taskkill.exe, never PATH."""
-    system_root = os.environ.get("SYSTEMROOT")
-    if not system_root:
-        return
-    executable = Path(system_root) / "System32" / "taskkill.exe"
-    if not executable.is_file():
-        return
-    try:
-        subprocess.run(
-            [str(executable), "/PID", str(pid), "/T", "/F"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            timeout=TERMINATE_WAIT_TIMEOUT,
-            check=False,
-        )
-    except OSError, subprocess.SubprocessError:
-        return
-
-
 __all__ = [
     "JAVA_ENV_VAR",
-    "MIN_PLANTUML_VERSION",
+    "MAX_PNG_BYTES",
+    "MAX_SOURCE_BYTES",
     "PLANTUML_ENV_VAR",
-    "PLANTUML_INSTALL_HINT",
     "PNG_SIGNATURE",
-    "PlantUmlError",
-    "cache_digest",
-    "find_java",
-    "find_plantuml",
-    "plantuml_version",
+    "RENDER_OPTIONS",
+    "RENDER_TIMEOUT_SECONDS",
+    "CommandRunner",
+    "PlantUmlRenderer",
     "render_plantuml",
-    "resolve_plantuml_source",
 ]

@@ -64,7 +64,7 @@ sedang dikerjakan di lane engine. Karena itu:
 - `deck.v2.yaml` belum bisa dibangun dengan schema v2 di branch ini;
 - build penuh dilakukan setelah enam layout dan template baru masuk.
 
-Jangan menambal `src/autooffice/deck_next/config/schema.py` untuk menerima
+Jangan menambal `src/autooffice/deck/config/schema.py` untuk menerima
 layout baru di branch demo ini. Perubahan schema adalah milik lane engine.
 
 ### Build setelah integrasi

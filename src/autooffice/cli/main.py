@@ -1,7 +1,6 @@
 """Titik masuk CLI ``autooffice``."""
 
 import argparse
-import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -12,13 +11,8 @@ from autooffice.docx.errors import DocxNextError
 from autooffice.errors import AutoOfficeError
 
 from . import CliError
-from .build import (
-    BuildOutcome,
-    build_deck,
-    build_markdown,
-    require_google_extra,
-)
-from .check import CheckResult, check_deck, check_markdown
+from .build import BuildOutcome, build_markdown
+from .check import CheckResult, check_markdown
 from .doctor import doctor_report, render_doctor
 from .outputs import resolve_output_directory
 from .targets import (
@@ -33,8 +27,6 @@ DESCRIPTION = "Pipeline dokumen dan deck AutoOffice dari Markdown atau YAML."
 
 _THEMES = ("indigo", "hitam")
 _SYNC_MODES = ("push", "pull", "diff", "apply")
-_DECK_ENGINE_ENV = "AUTOOFFICE_DECK_ENGINE"
-_DECK_NEXT_ENGINE = "next"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -152,8 +144,8 @@ def _run_build(args: argparse.Namespace) -> int:
     keep = bool(args.keep)
     out = cast("Path | None", args.out)
 
-    if _uses_deck_next(kind):
-        return _run_build_deck_next(
+    if kind is InputKind.DECK:
+        return _run_build_deck(
             source,
             out,
             theme,
@@ -175,27 +167,13 @@ def _run_build(args: argparse.Namespace) -> int:
             code="CLI-SYNC-TARGET",
             exit_code=2,
         )
-    if "slides" in targets:
-        require_google_extra()
 
-    outcome = (
-        build_markdown(
-            source,
-            targets,
-            out,
-            keep=keep,
-            dry_run=dry_run,
-        )
-        if kind is InputKind.MARKDOWN
-        else build_deck(
-            source,
-            targets,
-            out,
-            theme,
-            dry_run,
-            False,
-            sync,
-        )
+    outcome = build_markdown(
+        source,
+        targets,
+        out,
+        keep=keep,
+        dry_run=dry_run,
     )
     _print_outcome(outcome)
     return 0
@@ -207,9 +185,10 @@ def _run_check(args: argparse.Namespace) -> int:
     theme = cast("str | None", args.theme)
     _validate_theme(theme, kind)
     raw_target = cast("str | None", args.target)
-    if _uses_deck_next(kind):
-        _next_engine_targets(raw_target, required=False, allow_slides=False)
-        from .deck_next import check_deck_command
+    if kind is InputKind.DECK:
+        if raw_target is not None:
+            parse_targets(raw_target, kind, required=False)
+        from .deck_build import check_deck_command
 
         return check_deck_command(source, theme)
     targets = (
@@ -217,11 +196,7 @@ def _run_check(args: argparse.Namespace) -> int:
         if raw_target is None
         else parse_targets(raw_target, kind, required=False)
     )
-    result = (
-        check_markdown(source, targets)
-        if kind is InputKind.MARKDOWN
-        else check_deck(source, targets, theme)
-    )
+    result = check_markdown(source, targets)
     return _print_check(result)
 
 
@@ -231,7 +206,7 @@ def _run_doctor(args: argparse.Namespace) -> int:
     return render_doctor(report, json_output=bool(args.json_output))
 
 
-def _run_build_deck_next(
+def _run_build_deck(
     source: Path,
     out: Path | None,
     theme: str | None,
@@ -241,22 +216,23 @@ def _run_build_deck_next(
     dry_run: bool,
     sync: str | None,
 ) -> int:
-    """Validasi flag build lalu jalankan engine deck v2 untuk target yang didukung."""
+    """Validasi flag build lalu jalankan engine deck untuk target yang didukung."""
     _validate_theme(theme, InputKind.DECK)
-    targets = _next_engine_targets(raw_target, required=True)
+    _validate_sync(sync, InputKind.DECK)
     if dry_run:
         raise CliError(
-            "--dry-run belum didukung oleh engine deck baru",
+            "--dry-run belum didukung oleh engine deck",
             code="CLI-ENGINE-FLAG",
             exit_code=2,
         )
     if sync is not None:
         raise CliError(
-            "--sync belum didukung oleh engine deck baru; gunakan --target pptx",
+            "--sync belum didukung oleh engine deck; gunakan --target pptx",
             code="CLI-SYNC-TARGET",
             exit_code=2,
         )
-    from .deck_next import build_deck_command, build_slides_command
+    targets = parse_targets(raw_target, InputKind.DECK, required=True)
+    from .deck_build import build_deck_command, build_slides_command
 
     if "pptx" in targets:
         code = build_deck_command(source, out, theme, keep)
@@ -265,39 +241,6 @@ def _run_build_deck_next(
     if "slides" in targets:
         return build_slides_command(source, out, theme, keep)
     return 0
-
-
-def _uses_deck_next(kind: InputKind) -> bool:
-    """True bila env memilih engine deck v2 untuk input YAML."""
-    return kind is InputKind.DECK and os.environ.get(_DECK_ENGINE_ENV) == _DECK_NEXT_ENGINE
-
-
-def _next_engine_targets(
-    raw_target: str | None,
-    *,
-    required: bool,
-    allow_slides: bool = True,
-) -> tuple[str, ...]:
-    """Parse target yang didukung engine deck v2 dan tolak target lain."""
-    hint = "--target pptx atau --target slides" if allow_slides else "--target pptx"
-    if raw_target is None:
-        if required:
-            raise CliError(
-                f"{hint} wajib untuk engine deck baru",
-                code="CLI-TARGET-MISSING",
-                exit_code=2,
-            )
-        return ()
-    targets = parse_targets(raw_target, InputKind.DECK, required=False)
-    allowed = {"pptx", "slides"} if allow_slides else {"pptx"}
-    unsupported = tuple(target for target in targets if target not in allowed)
-    if unsupported:
-        raise CliError(
-            f"target {', '.join(unsupported)} belum didukung oleh engine deck baru; gunakan {hint}",
-            code="CLI-TARGET-UNSUPPORTED",
-            exit_code=2,
-        )
-    return targets
 
 
 def _print_outcome(outcome: BuildOutcome) -> None:

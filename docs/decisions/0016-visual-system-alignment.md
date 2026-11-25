@@ -289,7 +289,7 @@ Bukti geometri chart dari rencana layout pada demo deck:
   5.785.246 EMU dan slack 463.154 EMU (48,63 px).
 - Tinggi chart tetap 3.615.213 EMU dan lebar 6.007.100 EMU pada kedua
   konfigurasi; posisi atas chart bergeser 463.153 EMU. Tidak ada overflow.
-- `tests/deck/layout/test_vertical_align.py` mengunci default top, pinning
+- `tests/deck/test_layouts_extra.py` mengunci default top, pinning
   header, centering section, row campuran `author` + caption, custom tanpa
   role, dan geometri slack chart untuk ketiga preset.
 

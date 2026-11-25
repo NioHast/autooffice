@@ -122,7 +122,7 @@ slides:
 
 ## Catatan implementasi F1-MODEL
 
-- Implementasi ada di `src/autooffice/deck/model/schema.py` dan `loader.py`.
+- Implementasi ada di `src/autooffice/deck/config/schema.py` dan `loader.py`.
   Loader memakai `ruamel.yaml` safe loader dan menolak key mapping duplikat,
   tag kustom, serta lebih dari satu dokumen YAML.
 - Field geometri (bagian 7.7) dan field style (`font_size`, `color`, `margin`,
@@ -145,18 +145,18 @@ slides:
 
 ## Acceptance
 
-Catatan F1-MODEL: test bentuk tetap di `tests/contract/**`; test perilaku ada di `tests/deck/model/**`.
+Catatan F1-MODEL: test bentuk tetap di `tests/deck/**`; test perilaku ada di `tests/deck/model/**`.
 
 | Aturan | Test kontrak |
 | --- | --- |
-| `schema` salah atau field top-level asing ditolak. | `tests/deck/model/test_loader.py`, `test_schema.py` |
-| ID slide atau block duplikat ditolak dengan kedua ID. | `tests/deck/model/test_schema.py` |
-| `blocks` dan `rows` bersamaan ditolak. | `tests/deck/model/test_schema.py` |
-| `span` pada preset atau di luar 1 sampai 12 ditolak. | `tests/deck/model/test_schema.py` |
-| Field geometri dan style inline ditolak. | `tests/deck/model/test_schema.py` |
-| Path absolut, `..`, dan URL remote ditolak. | `tests/deck/model/test_schema.py` |
-| Inline Markdown di luar daftar ditolak. | `tests/deck/model/test_markdown.py` |
-| Field `source` pada slide dan `caption` pada block ditolak dengan rujukan ADR 0017. | `tests/deck/model/test_schema.py` |
-| Contoh minimal lolos load dan compile. | `tests/deck/model/test_loader.py`, `test_compiler.py` |
+| `schema` salah atau field top-level asing ditolak. | `tests/deck/test_schema.py`, `test_schema.py` |
+| ID slide atau block duplikat ditolak dengan kedua ID. | `tests/deck/test_schema.py` |
+| `blocks` dan `rows` bersamaan ditolak. | `tests/deck/test_schema.py` |
+| `span` pada preset atau di luar 1 sampai 12 ditolak. | `tests/deck/test_schema.py` |
+| Field geometri dan style inline ditolak. | `tests/deck/test_schema.py` |
+| Path absolut, `..`, dan URL remote ditolak. | `tests/deck/test_schema.py` |
+| Inline Markdown di luar daftar ditolak. | `tests/deck/test_schema.py` |
+| Field `source` pada slide dan `caption` pada block ditolak dengan rujukan ADR 0017. | `tests/deck/test_schema.py` |
+| Contoh minimal lolos load dan compile. | `tests/deck/test_schema.py`, `test_compiler.py` |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
