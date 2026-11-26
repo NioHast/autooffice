@@ -370,7 +370,7 @@ Rule yang didukung hanya `banned_phrases`, `dash`, dan `sentence_length`.
 Nama rule lama `title_case`, `negative_parallelism`, `contrast_pattern`,
 `forced_triad`, `one_line_closer`, dan `paired_clause_label` tidak tersedia.
 Menulisnya di `rules` atau `allow.rules` membuat `copy.yaml` gagal dimuat
-dengan kode `DECK-COPY-*`.
+dengan kode `DECK-COPY-UNSUPPORTED-RULE`.
 
 Merge dilakukan per rule. `enabled: false` atau `severity: off` mematikan
 rule. `allow` wajib punya `reason`; `rules` harus nama rule yang dikenal dan

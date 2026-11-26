@@ -128,9 +128,11 @@ Identitas chart adalah `<slide_id>.<slot>`, misalnya `s09.chart1`. Identitas ini
 dipakai untuk nama tab, placeholder, diagnostik, dan state. Ini bukan key teks
 dan tidak dipakai untuk sinkronisasi dua arah.
 
-State chart menyimpan `tab`, `sheet_id`, `chart_id`, dan `data_sha256`. State
-tidak menyimpan URL, token, path absolut, atau data chart. Detail bentuk state
-ada di [google-state.md](google-state.md).
+State chart menyimpan `tab`, `sheet_id`, `chart_id`, `data_sha256`, dan
+`spec_sha256`. Hash data dipakai untuk melewati penulisan nilai yang tidak
+berubah; hash spec dipakai untuk `updateChartSpec` tanpa mengganti chart ID.
+State tidak menyimpan URL, token, path absolut, atau data chart. Detail bentuk
+state ada di [google-state.md](google-state.md).
 
 ## Invariant
 
@@ -141,7 +143,8 @@ ada di [google-state.md](google-state.md).
 - Batas seri dan kategori ditegakkan schema.
 - Satu spreadsheet per deck, satu tab per chart, satu chart object per tab.
 - Preflight gagal tidak menghapus placeholder.
-- Rerun tidak membuat linked chart duplikat untuk chart key yang sama.
+- Rerun memakai kembali chart ID untuk chart key yang sama; data hanya ditulis
+  ulang bila hash data berubah, dan spec diperbarui tanpa membuat chart baru.
 - Data chart tidak pernah ditulis balik ke YAML.
 
 ## Acceptance

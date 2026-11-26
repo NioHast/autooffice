@@ -2,7 +2,7 @@
 # Engine deck v2 hanya mendukung banned_phrases, dash, dan sentence_length.
 # Rule heuristik lama (title_case, negative_parallelism, contrast_pattern,
 # forced_triad, one_line_closer, paired_clause_label) tidak didukung dan akan
-# menggagalkan load copy.yaml dengan DECK-COPY-*.
+# menggagalkan load copy.yaml dengan DECK-COPY-UNSUPPORTED-RULE.
 schema: 1
 
 rules:

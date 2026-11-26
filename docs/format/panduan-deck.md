@@ -116,7 +116,7 @@ Math adalah isi teks, bukan block:
 
 - `copy.yaml` hanya mendukung `banned_phrases`, `dash`, dan
   `sentence_length`. Nama rule lama lain ditolak saat load dengan
-  `DECK-COPY-*`.
+  `DECK-COPY-UNSUPPORTED-RULE`.
 - `transcripts.md` opsional; bila ada, setiap slide punya satu bagian.
 - Hanya ada theme `indigo` dan `hitam`, keduanya light.
 - Theme hanya mengganti warna; geometri dan tipografi tetap.

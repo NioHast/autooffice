@@ -51,7 +51,8 @@ Bentuk state:
       "tab": "s09.chart1",
       "sheet_id": 0,
       "chart_id": 12,
-      "data_sha256": "<64 karakter heksadesimal>"
+      "data_sha256": "<64 karakter heksadesimal>",
+      "spec_sha256": "<64 karakter heksadesimal>"
     }
   }
 }
@@ -64,27 +65,33 @@ Aturan field:
 - `presentation_id` dan `spreadsheet_id` boleh `null` atau teks non-kosong
   yang bukan path absolut.
 - `charts` wajib mapping; key chart adalah `<slide_id>.<slot>`.
-- Setiap chart wajib memuat `tab`, `sheet_id`, `chart_id`, dan `data_sha256`
-  tanpa field tambahan.
+- Setiap chart wajib memuat `tab`, `sheet_id`, `chart_id`, dan `data_sha256`;
+  `spec_sha256` opsional untuk kompatibilitas state lama dan selalu ditulis
+  saat state disimpan.
+- Field tambahan selain lima field tersebut ditolak.
 - `tab` harus sama dengan key chart.
 - `sheet_id` integer minimal 0; `chart_id` integer minimal 1.
-- `data_sha256` adalah hash data chart pada saat publish.
+- `data_sha256` adalah hash data tab yang ditulis pada publish terakhir.
+- `spec_sha256` adalah hash spec chart Sheets, dipakai untuk memutuskan
+  `updateChartSpec` tanpa membuat chart baru.
 - Key dan nilai state tidak boleh berupa path absolut.
 
 State menyimpan `presentation_id`, tetapi setiap push mengunggah PPTX baru dan
-membuat presentasi baru. State tidak mengubah presentasi lama secara in-place.
-Workbook dan chart ID dari state dapat dipakai ulang selama `spreadsheet_id`
-masih sama.
+membuat presentasi baru dengan nama `meta.title`. State tidak mengubah
+presentasi lama secara in-place. Workbook dan chart ID dari state dapat dipakai
+ulang selama `spreadsheet_id` masih sama.
 
 ## Identitas remote
 
-1. Satu spreadsheet per deck; namanya `AutoOffice Charts - <meta.title>`.
-2. Satu tab per chart; nama tab adalah chart key.
-3. Satu chart object per tab.
-4. Chart key unik per deck dan dibentuk dari `<slide_id>.<slot>`.
-5. Nama tab maksimal 100 karakter dan tidak boleh memuat `'`, `[`, `]`, `:`,
+1. Presentasi hasil upload memakai nama `meta.title`. `meta.title` wajib
+   non-kosong; publisher menolak deck tanpa judul sebelum upload.
+2. Satu spreadsheet per deck; namanya `AutoOffice Charts - <meta.title>`.
+3. Satu tab per chart; nama tab adalah chart key.
+4. Satu chart object per tab.
+5. Chart key unik per deck dan dibentuk dari `<slide_id>.<slot>`.
+6. Nama tab maksimal 100 karakter dan tidak boleh memuat `'`, `[`, `]`, `:`,
    `*`, `?`, `/`, atau `\`.
-6. Presentasi dan spreadsheet adalah objek remote; tidak ada URL di state.
+7. Presentasi dan spreadsheet adalah objek remote; tidak ada URL di state.
 
 ## Layout tab
 
@@ -100,8 +107,9 @@ A3: Q2            B3: 18          C3: 29
 - Tidak ada formula atau data dua arah.
 - Chart object diletakkan di area yang tidak menutupi data, mulai baris 8.
 - Satu tab hanya berisi satu chart.
-- Data ditulis ulang dari YAML pada setiap publish; data remote tidak dibaca
-  balik.
+- Data hanya ditulis ulang bila `data_sha256` berubah; spec chart hanya
+  diperbarui bila `spec_sha256` berubah. Data remote tidak dibaca balik menjadi
+  YAML.
 
 ## Linked chart dan placeholder
 
@@ -154,6 +162,8 @@ build PPTX native
 - Field strict; field asing atau field hilang ditolak.
 - Chart key sama dengan nama tab.
 - `data_sha256` cocok dengan data yang ditulis pada publish terakhir.
+- `spec_sha256` cocok dengan spec chart Sheets terakhir; state lama tanpa field
+  ini tetap dapat dibaca dan akan diisi pada publish berikutnya.
 - State hanya ditulis setelah semua panggilan API berhasil.
 - State tidak menyimpan konten, URL, token, atau path absolut.
 - Preflight tidak menghapus placeholder bila ada placeholder yang hilang atau
@@ -165,7 +175,7 @@ build PPTX native
 | Aturan | Bukti |
 | --- | --- |
 | Bentuk state, field strict, dan path absolut. | `tests/deck/slides/test_state.py`, `src/autooffice/deck/contracts/state.py` |
-| Chart key, tab, sheet, dan hash data. | `tests/deck/slides/test_charts.py`, `tests/deck/slides/test_charts_edges.py` |
+| Chart key, tab, sheet, hash data, dan hash spec. | `tests/deck/slides/test_charts.py`, `tests/deck/slides/test_charts_edges.py`, `tests/deck/slides/test_state.py` |
 | Preflight dan urutan kegagalan. | `tests/deck/slides/test_publish.py`, `tests/deck/slides/test_publish_edges.py` |
 | Placeholder variant dan linked chart. | `tests/deck/slides/test_variant.py`, `tests/deck/slides/test_google_clients.py` |
 | State hanya ditulis setelah publish sukses. | `tests/deck/slides/test_build_slides.py`, `tests/deck/slides/test_publish.py` |

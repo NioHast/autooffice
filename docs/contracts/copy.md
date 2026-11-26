@@ -73,7 +73,7 @@ engine v2:
 `one_line_closer`, `paired_clause_label`.
 
 Menulis salah satunya di `rules` atau `allow.rules` membuat pemuatan
-`copy.yaml` gagal dengan error `DECK-COPY-*` sebelum build dimulai. Tidak ada
+`copy.yaml` gagal dengan error `DECK-COPY-UNSUPPORTED-RULE` sebelum build dimulai. Tidak ada
 fallback yang mengabaikan rule tersebut. Aturan editorial di balik nama lama
 tetap boleh dipakai sebagai checklist manusia, tetapi bukan gate mesin.
 
@@ -135,7 +135,7 @@ Aturan schema:
 - `schema` harus bilangan bulat 1.
 - `targets` hanya `slides`, `notes`, dan `transcript`, semuanya boolean.
 - Hanya `banned_phrases`, `dash`, dan `sentence_length` yang boleh muncul;
-  nama rule lain ditolak dengan `DECK-COPY-*`.
+  nama rule lain ditolak dengan `DECK-COPY-UNSUPPORTED-RULE`.
 - `extra` hanya berisi bahasa `id`/`en` dan daftar frasa literal; duplikat
   dinormalisasi.
 - `allow` berupa daftar; setiap entri hanya `key`, `rules`, dan `reason`.

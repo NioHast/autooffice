@@ -23,7 +23,7 @@ Allowlist tidak menekan error schema dan tidak menekan kegagalan transkrip.
 
 Rule `title_case`, `negative_parallelism`, `contrast_pattern`, `forced_triad`,
 `one_line_closer`, dan `paired_clause_label` tidak didukung engine v2. Menulis
-nama tersebut di `copy.yaml` gagal saat load dengan `DECK-COPY-*`. Kriteria di
+nama tersebut di `copy.yaml` gagal saat load dengan `DECK-COPY-UNSUPPORTED-RULE`. Kriteria di
 baliknya tetap bisa dipakai sebagai checklist editorial, bukan gate mesin.
 
 ## Yang tidak bisa diperiksa mesin
