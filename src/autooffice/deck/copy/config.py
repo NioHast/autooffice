@@ -3,8 +3,8 @@
 Bentuk berkas mengikuti schema ``1`` engine lama: ``schema``, ``targets``,
 ``rules``, dan ``allow``. Hanya tiga rule yang benar-benar dijalankan
 (``banned_phrases``, ``dash``, ``sentence_length``). Nama rule heuristic lama
-tetap diterima agar ``copy.yaml`` lama dapat dibaca, tetapi rule tersebut tidak
-memeriksa apa pun di engine v2 sampai port tersendiri tersedia.
+dikenali hanya untuk ditolak dengan ``DECK-COPY-UNSUPPORTED-RULE``; konfigurasi
+rule tersebut tidak pernah menjadi no-op diam-diam.
 """
 
 from collections.abc import Iterable, Mapping
@@ -16,7 +16,7 @@ from typing import Literal, Never, cast
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from ..errors import DECK_INPUT, DeckError
+from ..errors import DECK_COPY_RULE, DECK_INPUT, DeckError
 
 Severity = Literal["error", "warning"]
 SeveritySetting = Literal["error", "warning", "off"]
@@ -33,18 +33,12 @@ UNPORTED_RULE_NAMES: tuple[str, ...] = (
     "one_line_closer",
     "paired_clause_label",
 )
-ACCEPTED_RULE_NAMES: tuple[str, ...] = RULE_NAMES + UNPORTED_RULE_NAMES
+ACCEPTED_RULE_NAMES: tuple[str, ...] = RULE_NAMES
 DEFAULT_SEVERITIES: Mapping[str, Severity] = MappingProxyType(
     {
         "banned_phrases": "error",
         "dash": "error",
         "sentence_length": "warning",
-        "title_case": "error",
-        "negative_parallelism": "error",
-        "contrast_pattern": "error",
-        "forced_triad": "warning",
-        "one_line_closer": "warning",
-        "paired_clause_label": "warning",
     }
 )
 _VALID_SEVERITIES = frozenset({"error", "warning", "off"})
@@ -54,13 +48,25 @@ _EXTRA_FIELDS = ("id", "en")
 _ALLOW_FIELDS = ("key", "rules", "reason")
 
 
-class CopyConfigError(DeckError):
-    """``copy.yaml`` melanggar kontrak schema 1."""
+def _unsupported_rule_message(name: str) -> str:
+    """Pesan tunggal untuk rule lama yang tidak dijalankan engine v2."""
+    supported = ", ".join(RULE_NAMES[:-1]) + f", dan {RULE_NAMES[-1]}"
+    return f"Rule '{name}' tidak didukung engine deck v2; hanya {supported} yang didukung."
 
-    def __init__(self, message: str, *, path: str = "copy.yaml") -> None:
+
+class CopyConfigError(DeckError):
+    """``copy.yaml`` melanggar kontrak schema 1 atau memakai rule tak didukung."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        path: str = "copy.yaml",
+        code: str = DECK_INPUT,
+    ) -> None:
         self.message = message
         self.path = path
-        super().__init__(DECK_INPUT, message, path=path)
+        super().__init__(code, message, path=path)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +80,12 @@ class RuleConfig:
     extra: Mapping[Language, tuple[str, ...]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        if self.name in UNPORTED_RULE_NAMES:
+            raise CopyConfigError(
+                _unsupported_rule_message(self.name),
+                path=f"rules.{self.name}",
+                code=DECK_COPY_RULE,
+            )
         if self.name not in ACCEPTED_RULE_NAMES:
             raise CopyConfigError(f"Rule '{self.name}' tidak dikenal.")
         if self.severity not in _VALID_SEVERITIES:
@@ -129,6 +141,12 @@ class AllowEntry:
         if not self.rules:
             raise CopyConfigError(f"Allow key '{self.key}' wajib memuat minimal satu rule.")
         for rule in self.rules:
+            if rule in UNPORTED_RULE_NAMES:
+                raise CopyConfigError(
+                    f"Allow key '{self.key}': {_unsupported_rule_message(rule)}",
+                    path=f"allow.{self.key}.rules",
+                    code=DECK_COPY_RULE,
+                )
             if rule not in ACCEPTED_RULE_NAMES:
                 raise CopyConfigError(
                     f"Allow key '{self.key}' memakai rule '{rule}' yang tidak dikenal."
@@ -326,6 +344,13 @@ def _parse_rules(value: object, *, source: str) -> dict[str, RuleConfig]:
         return rules
     mapping = _require_mapping(value, path="rules", context="rules", source=source)
     for name, raw in mapping.items():
+        if isinstance(name, str) and name in UNPORTED_RULE_NAMES:
+            _fail(
+                _unsupported_rule_message(name),
+                source=source,
+                field=f"rules.{name}",
+                code=DECK_COPY_RULE,
+            )
         if not isinstance(name, str) or name not in ACCEPTED_RULE_NAMES:
             _fail(f"Rule '{name}' tidak dikenal.", source=source, field=f"rules.{name}")
         rules[name] = _parse_rule(name, raw, source=source)
@@ -516,6 +541,13 @@ def _allow_rules(
         )
     rules: list[str] = []
     for rule_index, rule in enumerate(value):
+        if isinstance(rule, str) and rule in UNPORTED_RULE_NAMES:
+            _fail(
+                _unsupported_rule_message(rule),
+                source=source,
+                field=_join_path((*path, "rules", rule_index)),
+                code=DECK_COPY_RULE,
+            )
         if not isinstance(rule, str) or rule not in ACCEPTED_RULE_NAMES:
             _fail(
                 f"Rule allow '{rule}' tidak dikenal.",
@@ -584,9 +616,15 @@ def _format_keys(keys: Iterable[str]) -> str:
     return ", ".join(f"'{key}'" for key in keys)
 
 
-def _fail(message: str, *, source: str, field: str = "") -> Never:
+def _fail(
+    message: str,
+    *,
+    source: str,
+    field: str = "",
+    code: str = DECK_INPUT,
+) -> Never:
     location = source if not field else f"{source}: {field}"
-    raise CopyConfigError(message, path=location)
+    raise CopyConfigError(message, path=location, code=code)
 
 
 __all__ = [

@@ -29,6 +29,7 @@ def _payload() -> dict[str, object]:
                 "sheet_id": 1,
                 "chart_id": 2,
                 "data_sha256": HASH_B,
+                "spec_sha256": HASH_B,
             }
         },
     }

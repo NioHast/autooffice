@@ -117,6 +117,66 @@ def test_relative_pdf_import_fails(tmp_path: Path) -> None:
     assert "autooffice.pdf" in findings[0].message
 
 
+@pytest.mark.parametrize("module", check_removed_features.REMOVED_MODULES)
+def test_removed_module_import_fails(tmp_path: Path, module: str) -> None:
+    _write(tmp_path, "src/autooffice/consumer.py", f"import {module}\n")
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["forbidden-import"]
+    assert module in findings[0].message
+    assert "sudah dihapus" in findings[0].message
+    assert check_removed_features.main([str(tmp_path)]) == 1
+
+
+@pytest.mark.parametrize("module", check_removed_features.REMOVED_MODULES)
+def test_removed_module_from_import_fails(tmp_path: Path, module: str) -> None:
+    parent, _, leaf = module.rpartition(".")
+    _write(tmp_path, "tests/test_consumer.py", f"from {parent} import {leaf}\n")
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["forbidden-import"]
+    assert module in findings[0].message
+
+
+@pytest.mark.parametrize("module", check_removed_features.REMOVED_MODULES)
+@pytest.mark.parametrize("form", ["dotted", "path"])
+def test_removed_module_in_pyproject_fails(tmp_path: Path, module: str, form: str) -> None:
+    reference = module if form == "dotted" else module.replace(".", "/")
+    _write(
+        tmp_path,
+        "pyproject.toml",
+        f'[tool.setuptools.packages.find]\nexclude = ["{reference}"]\n',
+    )
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["forbidden-package"]
+    assert module in findings[0].message
+    assert check_removed_features.main([str(tmp_path)]) == 1
+
+
+def test_import_linter_removed_module_is_detected(tmp_path: Path) -> None:
+    module = "autooffice.google.slides"
+    _write(
+        tmp_path,
+        "pyproject.toml",
+        '[tool.importlinter]\nroot_packages = ["autooffice"]\n'
+        "\n"
+        "[[tool.importlinter.contracts]]\n"
+        'name = "slide tanpa modul lama"\n'
+        'type = "forbidden"\n'
+        'source_modules = ["autooffice.deck"]\n'
+        f'forbidden_modules = ["{module}"]\n',
+    )
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["forbidden-contract"]
+    assert module in findings[0].message
+
+
 @pytest.mark.parametrize("relative", check_removed_features.FORBIDDEN_PATHS)
 def test_forbidden_path_is_detected(tmp_path: Path, relative: str) -> None:
     _make_forbidden_path(tmp_path, relative)

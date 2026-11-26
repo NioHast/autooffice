@@ -27,10 +27,10 @@ OTHER_HASH = "b" * 64
 
 class FakeDrive:
     def __init__(self) -> None:
-        self.uploads: list[Path] = []
+        self.uploads: list[tuple[Path, str]] = []
 
-    def upload(self, pptx_path: Path) -> str:
-        self.uploads.append(pptx_path)
+    def upload(self, pptx_path: Path, title: str) -> str:
+        self.uploads.append((pptx_path, title))
         return "presentation-1"
 
 
@@ -57,6 +57,14 @@ class FakeSheets:
     def add_chart(self, spreadsheet_id: str, sheet_id: int, spec: dict[str, object]) -> int:
         self.calls.append(("add_chart", spreadsheet_id, sheet_id, spec))
         return 42
+
+    def update_chart(
+        self,
+        spreadsheet_id: str,
+        chart_id: int,
+        spec: dict[str, object],
+    ) -> None:
+        self.calls.append(("update_chart", spreadsheet_id, chart_id, spec))
 
 
 class FakeSlides:
@@ -174,7 +182,7 @@ def test_publish_links_chart_and_saves_state(
     )
 
     assert result is state
-    assert drive.uploads == [pptx]
+    assert drive.uploads == [(pptx, "Grafik Uji")]
     assert state.presentation_id == "presentation-1"
     assert state.spreadsheet_id == "spreadsheet-1"
     assert set(state.charts) == {"s01.chart1"}
@@ -226,7 +234,7 @@ def test_publish_preflight_failure_keeps_state(
     assert state == _state(state_file)
     assert state_file.read_bytes() == before
     assert sheets.calls == []
-    assert drive.uploads == [pptx]
+    assert drive.uploads == [(pptx, "Grafik Uji")]
 
 
 def test_publish_api_failure_does_not_save_state(

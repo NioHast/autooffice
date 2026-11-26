@@ -67,10 +67,10 @@ class FakeDrive:
     """Drive palsu yang mencatat upload dan mengembalikan ID tetap."""
 
     def __init__(self) -> None:
-        self.uploads: list[Path] = []
+        self.uploads: list[tuple[Path, str]] = []
 
-    def upload(self, pptx_path: Path) -> str:
-        self.uploads.append(pptx_path)
+    def upload(self, pptx_path: Path, title: str) -> str:
+        self.uploads.append((pptx_path, title))
         return "presentation-1"
 
 
@@ -101,6 +101,14 @@ class FakeSheets:
     ) -> int:
         del spreadsheet_id, sheet_id, spec
         return 42
+
+    def update_chart(
+        self,
+        spreadsheet_id: str,
+        chart_id: int,
+        spec: dict[str, object],
+    ) -> None:
+        del spreadsheet_id, chart_id, spec
 
 
 class FakeSlides:
@@ -195,13 +203,20 @@ def test_build_slides_publishes_and_saves_state_with_warnings(
 ) -> None:
     state_file = tmp_path / "state.json"
     output_dir = tmp_path / "out"
+    drive = FakeDrive()
+    clients = SlidesClients(
+        drive=drive,
+        slides=FakeSlides(with_placeholder=True),
+        sheets=FakeSheets(),
+    )
 
     result = build_slides(
         math_chart_source,
         output_dir,
-        SlidesOptions(clients=_clients(), state_path=state_file),
+        SlidesOptions(clients=clients, state_path=state_file),
     )
 
+    assert drive.uploads[0][1] == "Grafik Uji"
     assert result.presentation_id == "presentation-1"
     assert result.presentation_url == ("https://docs.google.com/presentation/d/presentation-1/edit")
     assert result.url == result.presentation_url

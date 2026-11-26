@@ -1,6 +1,7 @@
 """Tes kebijakan coverage berbasis risiko AutoOffice."""
 
 import json
+from pathlib import Path
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -123,6 +124,22 @@ def test_critical_modules_include_deck_schema() -> None:
     assert "autooffice.deck.config.schema" in check_coverage.CRITICAL_MODULES
     assert "autooffice.deck.math.text" in check_coverage.CRITICAL_MODULES
     assert "autooffice.deck.model.ir" in check_coverage.CRITICAL_MODULES
+
+
+def test_critical_modules_are_exactly_the_reviewed_set() -> None:
+    assert check_coverage.CRITICAL_MODULES == (
+        "autooffice.deck.config.schema",
+        "autooffice.deck.math.text",
+        "autooffice.deck.model.ir",
+    )
+
+
+def test_critical_modules_have_source_files() -> None:
+    source = Path(check_coverage.REPO_ROOT) / "src"
+
+    for module in check_coverage.CRITICAL_MODULES:
+        path = source / Path(*module.split("."))
+        assert path.with_suffix(".py").is_file() or (path / "__init__.py").is_file(), module
 
 
 def test_critical_modules_are_deck_engine_modules() -> None:

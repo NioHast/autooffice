@@ -6,9 +6,12 @@ from typing import Any
 from autooffice.deck.model.ir import ChartIR, SeriesIR
 from autooffice.deck.slides.charts import (
     a1_range,
+    chart_values,
     data_sha256,
     ensure_chart,
     ensure_workbook,
+    sheets_chart_spec,
+    spec_sha256,
     write_chart_data,
 )
 from autooffice.deck.slides.state import ChartState, SlidesState
@@ -52,6 +55,14 @@ class FakeSheets:
         self.calls.append(("add_chart", spreadsheet_id, sheet_id, spec))
         return 42
 
+    def update_chart(
+        self,
+        spreadsheet_id: str,
+        chart_id: int,
+        spec: dict[str, object],
+    ) -> None:
+        self.calls.append(("update_chart", spreadsheet_id, chart_id, spec))
+
 
 def test_ensure_workbook_reuses_state_or_creates_once() -> None:
     sheets = FakeSheets()
@@ -86,14 +97,26 @@ def test_write_chart_data_writes_header_categories_and_values() -> None:
     assert a1_range("s06.chart1", rows=4, columns=2) == "'s06.chart1'!A1:B4"
 
 
-def test_ensure_chart_reuses_existing_chart_id() -> None:
-    sheets = FakeSheets()
-    existing = ChartState(
+def _existing(chart: ChartIR, *, chart_id: int = 42) -> ChartState:
+    values = chart_values(chart)
+    spec = sheets_chart_spec(
+        chart,
+        sheet_id=7,
+        rows=len(values),
+        columns=len(values[0]),
+    )
+    return ChartState(
         tab="s06.chart1",
         sheet_id=7,
-        chart_id=42,
-        data_sha256=data_sha256(_chart()),
+        chart_id=chart_id,
+        data_sha256=data_sha256(values),
+        spec_sha256=spec_sha256(spec),
     )
+
+
+def test_ensure_chart_reuses_existing_chart_id() -> None:
+    sheets = FakeSheets()
+    existing = _existing(_chart())
     state = SlidesState(
         deck_sha256=HASH,
         spreadsheet_id="spreadsheet-1",
@@ -109,7 +132,64 @@ def test_ensure_chart_reuses_existing_chart_id() -> None:
     )
 
     assert chart_state == existing
+    assert sheets.calls == []
+
+
+def test_ensure_chart_updates_spec_when_kind_changes() -> None:
+    sheets = FakeSheets()
+    existing = _existing(_chart())
+    changed = replace(_chart(), kind="line")
+
+    chart_state = ensure_chart(
+        sheets,
+        "spreadsheet-1",
+        "s06.chart1",
+        changed,
+        {"s06.chart1": existing},
+    )
+
+    assert chart_state.chart_id == existing.chart_id
+    assert [call[0] for call in sheets.calls] == ["update_chart"]
+    assert sheets.calls[0][1:3] == ("spreadsheet-1", existing.chart_id)
+    spec = sheets.calls[0][3]
+    assert spec["basicChart"]["chartType"] == "LINE"
+
+
+def test_ensure_chart_updates_spec_when_title_changes() -> None:
+    sheets = FakeSheets()
+    existing = _existing(_chart())
+    changed = replace(_chart(), title="Judul Baru")
+
+    chart_state = ensure_chart(
+        sheets,
+        "spreadsheet-1",
+        "s06.chart1",
+        changed,
+        {"s06.chart1": existing},
+    )
+
+    assert chart_state.chart_id == existing.chart_id
+    assert [call[0] for call in sheets.calls] == ["update_chart"]
+    assert sheets.calls[0][3]["title"] == "Judul Baru"
+
+
+def test_ensure_chart_rewrites_data_only_when_values_change() -> None:
+    sheets = FakeSheets()
+    existing = _existing(_chart())
+    changed = replace(_chart(), series=(SeriesIR("Penjualan", (10.0, 20.0, 31.0)),))
+
+    chart_state = ensure_chart(
+        sheets,
+        "spreadsheet-1",
+        "s06.chart1",
+        changed,
+        {"s06.chart1": existing},
+    )
+
+    assert chart_state.chart_id == existing.chart_id
     assert [call[0] for call in sheets.calls] == ["update_values"]
+    assert chart_state.data_sha256 != existing.data_sha256
+    assert chart_state.spec_sha256 == existing.spec_sha256
 
 
 def test_ensure_chart_creates_tab_and_chart_without_state() -> None:

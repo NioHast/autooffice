@@ -48,6 +48,23 @@ Modul adapter memakai pola:
 - `autooffice.deck.render.*`
 - `autooffice.deck.template.*`
 
+Kandidat modul kritis yang belum masuk daftar diukur dengan
+`uv run pytest --cov=autooffice.deck --cov-branch --cov-report=term-missing tests/deck -q`
+pada 2026-11-26:
+
+| Modul | Line | Branch | Gabungan | Ambang berlaku |
+| --- | ---: | ---: | ---: | --- |
+| `autooffice.deck.render.binder` | 95.90% | 86.81% | 93.83% | Adapter 85% |
+| `autooffice.deck.math.package` | 85.29% | 70.97% | 81.47% | Global 90% |
+| `autooffice.deck.math.omml` | 79.75% | 63.89% | 76.88% | Global 90% |
+
+`binder` membungkus Aspose dan `math/package.py` adalah package OMML. Ketiga
+modul di atas belum mencapai 100% line dan branch, sehingga tidak dimasukkan ke
+`CRITICAL_MODULES`: invarian modul kritis mensyaratkan 100.0%, dan ambang
+global, kritis, serta adapter tidak diturunkan untuk menutupi kekurangan ini.
+Modul baru masuk daftar kritis hanya setelah pengukuran gate menunjukkan 100%
+line dan branch tanpa exclusion baru.
+
 Target kode baru 95-99% adalah target review, bukan ambang gate terpisah.
 Perubahan yang menurunkan coverage global, kritis, atau adapter wajib
 dijelaskan di PR dan disetujui integration owner.

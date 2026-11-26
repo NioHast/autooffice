@@ -4,8 +4,10 @@ import shutil
 from importlib import resources
 from pathlib import Path
 
+from aspose.slides_foss import FontData, NullableBool
 from pptx import Presentation
 from pptx.oxml.ns import qn
+from pptx.util import Pt
 
 from autooffice.deck.render.binder import AsposeBinder
 
@@ -84,3 +86,35 @@ def test_fill_bullets_keeps_pPr_bullet_marL_and_indent(tmp_path: Path) -> None:
         assert paragraph.runs[0].font.name == original_paragraph.runs[0].font.name
         assert paragraph.runs[0].font.size == original_paragraph.runs[0].font.size
         assert paragraph.runs[0].font.bold == original_paragraph.runs[0].font.bold
+
+
+def test_add_notes_preserves_portion_format_and_paragraphs(tmp_path: Path) -> None:
+    template = _template_copy(tmp_path)
+    output = tmp_path / "out.pptx"
+
+    binder = AsposeBinder(theme="indigo")
+    binder.open(template)
+    binder.clone_layout("content")
+    binder.add_notes("Catatan awal")
+
+    notes_frame = binder._require_current().notes_slide_manager.notes_slide.notes_text_frame
+    assert notes_frame is not None
+    formatting = notes_frame.paragraphs[0].portions[0].portion_format
+    formatting.font_height = 14
+    formatting.latin_font = FontData("Georgia")
+    formatting.font_bold = NullableBool.TRUE
+
+    binder.add_notes("Baris pertama\nBaris kedua")
+    binder.save(output)
+
+    served = Presentation(str(output))
+    notes = served.slides[0].notes_slide.notes_text_frame
+    assert [paragraph.text for paragraph in notes.paragraphs] == [
+        "Baris pertama",
+        "Baris kedua",
+    ]
+    for paragraph in notes.paragraphs:
+        run = paragraph.runs[0]
+        assert run.font.size == Pt(14)
+        assert run.font.name == "Georgia"
+        assert run.font.bold is True

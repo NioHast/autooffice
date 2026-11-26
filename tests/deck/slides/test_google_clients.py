@@ -191,12 +191,12 @@ def test_drive_upload_converts_to_slides(
     staging = _pptx(tmp_path)
     service = FakeDriveService({"id": "presentation-1"})
 
-    presentation_id = GoogleDriveClient(service).upload(staging)
+    presentation_id = GoogleDriveClient(service).upload(staging, "Deck Slides")
 
     assert presentation_id == "presentation-1"
     assert len(service.calls) == 1
     call = service.calls[0]
-    assert call["body"] == {"name": "deck", "mimeType": SLIDES_MIME}
+    assert call["body"] == {"name": "Deck Slides", "mimeType": SLIDES_MIME}
     assert call["fields"] == "id"
     media = call["media_body"]
     assert isinstance(media, FakeMediaFileUpload)
@@ -212,10 +212,23 @@ def test_drive_upload_wraps_api_error(
     service = FakeDriveService(RuntimeError("quota habis"))
 
     with pytest.raises(DeckError) as caught:
-        GoogleDriveClient(service).upload(_pptx(tmp_path))
+        GoogleDriveClient(service).upload(_pptx(tmp_path), "Deck")
 
     assert caught.value.code == DECK_SLIDES
     assert "Upload PPTX" in caught.value.message
+
+
+def test_drive_upload_falls_back_to_stem_and_reports_empty_title(
+    tmp_path: Path,
+    fake_googleapiclient: None,
+) -> None:
+    staging = _pptx(tmp_path)
+    service = FakeDriveService({"id": "presentation-1"})
+
+    with pytest.warns(UserWarning, match="Judul deck kosong"):
+        GoogleDriveClient(service).upload(staging, "   ")
+
+    assert service.calls[0]["body"] == {"name": "deck", "mimeType": SLIDES_MIME}
 
 
 def test_sheets_create_spreadsheet_returns_id() -> None:
@@ -279,6 +292,18 @@ def test_sheets_add_chart_returns_chart_id() -> None:
     assert added["position"]["overlayPosition"]["anchorCell"]["sheetId"] == 7
 
 
+def test_sheets_update_chart_sends_update_chart_spec() -> None:
+    spec = {"basicChart": {"chartType": "LINE"}}
+    service = FakeSheetsService([{"replies": []}])
+
+    GoogleSheetsClient(service).update_chart("spreadsheet-1", 42, spec)
+
+    name, call = service.calls[0]
+    assert name == "batchUpdate"
+    assert call["spreadsheetId"] == "spreadsheet-1"
+    assert call["body"] == {"requests": [{"updateChartSpec": {"chartId": 42, "spec": spec}}]}
+
+
 @pytest.mark.parametrize(
     ("operation", "invoke"),
     [
@@ -295,6 +320,10 @@ def test_sheets_add_chart_returns_chart_id() -> None:
         (
             "Pembuatan chart",
             lambda client: client.add_chart("spreadsheet-1", 7, {"basicChart": {}}),
+        ),
+        (
+            "Pembaruan spec chart",
+            lambda client: client.update_chart("spreadsheet-1", 42, {"basicChart": {}}),
         ),
     ],
 )
