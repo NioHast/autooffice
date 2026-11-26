@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Pemeriksa baseline keluaran demo deck v2.
 
-Checker membaca ``docs/dev/deck-baseline.json``, membangun demo dua kali ke
-direktori sementara yang berbeda, lalu membandingkan hash, jumlah slide, tema,
-dan warning dengan baseline. Hash yang tidak deterministik atau berbeda dari
-baseline menggagalkan gate.
+Checker membaca ``docs/dev/deck-baseline.json``, menyalin direktori demo ke dua
+direktori sementara terpisah, membangun masing-masing salinan, lalu
+membandingkan hash, jumlah slide, tema, dan warning dengan baseline. Cache
+PlantUML, output, dan transkrip selalu berada di salinan temp sehingga repo
+tidak pernah ditulis dan kedua build tidak berbagi cache.
 
 Jika ``AUTOOFFICE_PLANTUML`` atau ``AUTOOFFICE_JAVA`` belum diset atau berkas
 tool tidak ditemukan, checker mencetak catatan ``[LEWATI]`` yang terlihat di
-log gate dan keluar 0. Build tidak pernah menulis ke dalam repo.
+log gate dan keluar 0. Pemeriksaan source tetap dilakukan sebelum pelewatan.
+Mode ketat opt-in aktif bila ``AUTOOFFICE_REQUIRE_CORPUS`` bernilai ``1``,
+``true``, atau ``yes`` (case-insensitive); nilai lain diperlakukan sebagai
+tidak diset. Dalam mode ketat, tool yang tidak tersedia menjadi kegagalan.
 
 Kode keluar 0 bila lulus atau dilewati, 1 bila baseline tidak valid atau build
 tidak sesuai. Skrip tidak mengakses jaringan selain tool PlantUML lokal.
@@ -32,6 +36,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = REPO_ROOT / "docs" / "dev" / "deck-baseline.json"
 PLANTUML_ENV_VAR = "AUTOOFFICE_PLANTUML"
 JAVA_ENV_VAR = "AUTOOFFICE_JAVA"
+REQUIRE_CORPUS_ENV_VAR = "AUTOOFFICE_REQUIRE_CORPUS"
+REQUIRE_CORPUS_VALUES: frozenset[str] = frozenset({"1", "true", "yes"})
 SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 
 BuildCallable = Callable[[Path, Path], BuildResult]
@@ -80,6 +86,12 @@ def _read_baseline(path: Path) -> Baseline | str:
     return Baseline(source=Path(source), sha256=sha256, slides=slides, theme=theme)
 
 
+def _require_corpus(environ: Mapping[str, str]) -> bool:
+    """True bila mode ketat diaktifkan dengan nilai yang diakui."""
+    value = environ.get(REQUIRE_CORPUS_ENV_VAR, "").strip().casefold()
+    return value in REQUIRE_CORPUS_VALUES
+
+
 def _missing_tool(environ: Mapping[str, str]) -> str | None:
     """Kembalikan catatan jika env atau berkas tool belum siap."""
     plantuml = environ.get(PLANTUML_ENV_VAR)
@@ -105,24 +117,27 @@ def _build_failure(error: Exception) -> Result:
     return Result(exit_code=1, messages=(f"[GAGAL] deck-corpus: build gagal: {error}",))
 
 
+def _copy_demo(source: Path, destination: Path) -> Path:
+    """Salin direktori demo tanpa cache ke direktori temp terpisah."""
+    shutil.copytree(
+        source.parent,
+        destination,
+        ignore=shutil.ignore_patterns(".autooffice", "__pycache__", ".pytest_cache"),
+    )
+    return destination / source.name
+
+
 def check(
-    baseline_path: Path = BASELINE_PATH,
+    baseline_path: Path | None = None,
     *,
     build: BuildCallable | None = None,
     environ: Mapping[str, str] | None = None,
 ) -> Result:
-    """Bangun demo dua kali dan bandingkan hasilnya dengan baseline."""
-    baseline = _read_baseline(Path(baseline_path))
+    """Bangun salinan demo dua kali dan bandingkan hasilnya dengan baseline."""
+    baseline_file = BASELINE_PATH if baseline_path is None else Path(baseline_path)
+    baseline = _read_baseline(baseline_file)
     if isinstance(baseline, str):
         return Result(exit_code=1, messages=(f"[GAGAL] deck-corpus: {baseline}",))
-    environment = os.environ if environ is None else environ
-    missing = _missing_tool(environment)
-    if missing is not None:
-        return Result(
-            exit_code=0,
-            messages=(f"[LEWATI] deck-corpus: {missing}",),
-            skipped=True,
-        )
     source = baseline.source
     if not source.is_absolute():
         source = REPO_ROOT / source
@@ -131,12 +146,32 @@ def check(
             exit_code=1,
             messages=(f"[GAGAL] deck-corpus: sumber tidak ditemukan: {source}",),
         )
+    environment = os.environ if environ is None else environ
+    missing = _missing_tool(environment)
+    if missing is not None:
+        if _require_corpus(environment):
+            return Result(
+                exit_code=1,
+                messages=(
+                    f"[GAGAL] deck-corpus: {PLANTUML_ENV_VAR}/{JAVA_ENV_VAR} "
+                    f"tidak tersedia tetapi {REQUIRE_CORPUS_ENV_VAR}=1; "
+                    "pasang PlantUML/Java atau hapus variabel tersebut "
+                    f"(penyebab: {missing})",
+                ),
+            )
+        return Result(
+            exit_code=0,
+            messages=(f"[LEWATI] deck-corpus: {missing}",),
+            skipped=True,
+        )
     builder = build if build is not None else build_deck
     workspace = Path(tempfile.mkdtemp(prefix="autooffice-deck-corpus-"))
     try:
         try:
-            first = builder(source, workspace / "first" / "deck.pptx")
-            second = builder(source, workspace / "second" / "deck.pptx")
+            first_source = _copy_demo(source, workspace / "first" / "demo")
+            second_source = _copy_demo(source, workspace / "second" / "demo")
+            first = builder(first_source, workspace / "first" / "out" / "deck.pptx")
+            second = builder(second_source, workspace / "second" / "out" / "deck.pptx")
             first_hash = _sha256(first.output)
             second_hash = _sha256(second.output)
         except DeckError as error:

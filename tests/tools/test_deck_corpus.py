@@ -51,13 +51,14 @@ def _baseline(
     sha256: str,
     slides: int = 26,
     theme: str = "indigo",
+    source: str = "examples/demo-deck/deck.yaml",
 ) -> Path:
     path = tmp_path / "deck-baseline.json"
     path.write_text(
         json.dumps(
             {
                 "demo": {
-                    "source": "examples/demo-deck/deck.yaml",
+                    "source": source,
                     "sha256": sha256,
                     "slides": slides,
                     "theme": theme,
@@ -107,6 +108,67 @@ def test_matching_hash_passes_and_cleans_workspace(
     assert calls[0].parent != calls[1].parent
     assert digest in result.messages[0]
     assert not workspace.exists()
+
+
+def test_builds_use_separate_temp_copies_and_leave_repo_cache_absent(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo = tmp_path / "repo"
+    demo = repo / "examples/demo-deck"
+    demo.mkdir(parents=True)
+    (demo / "deck.yaml").write_text("schema: autooffice.deck/v2\n", encoding="utf-8")
+    monkeypatch.setattr(check_deck_corpus, "REPO_ROOT", repo)
+    payload = b"deck"
+    sources: list[Path] = []
+    caches: list[Path] = []
+
+    def build(source: Path, output: Path) -> _FakeBuild:
+        sources.append(source)
+        cache = source.parent / ".autooffice" / "cache" / "plantuml"
+        cache.mkdir(parents=True)
+        (cache / "diagram.yaml").write_text("cache", encoding="utf-8")
+        caches.append(cache)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(payload)
+        return _FakeBuild(output=output)
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    assert result.exit_code == 0
+    assert len(sources) == 2
+    assert sources[0] != sources[1]
+    assert all(source != demo / "deck.yaml" for source in sources)
+    assert all(repo not in source.parents for source in sources)
+    assert caches[0] != caches[1]
+    assert not (demo / ".autooffice").exists()
+
+
+def test_second_build_uses_separate_cache_directory(tmp_path: Path) -> None:
+    payload = b"deck"
+    caches: list[Path] = []
+
+    def build(source: Path, output: Path) -> _FakeBuild:
+        cache = source.parent / ".autooffice" / "cache" / "plantuml"
+        cache.mkdir(parents=True)
+        caches.append(cache)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(payload)
+        return _FakeBuild(output=output)
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    assert result.exit_code == 0
+    assert len(caches) == 2
+    assert caches[0] != caches[1]
 
 
 def test_hash_mismatch_fails_with_both_values(tmp_path: Path) -> None:
@@ -190,6 +252,81 @@ def test_build_error_fails(tmp_path: Path) -> None:
     assert "renderer rusak" in "\n".join(result.messages)
 
 
+def test_missing_source_fails_before_skip(tmp_path: Path) -> None:
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256="0" * 64, source="tidak/ada/deck.yaml"),
+        build=None,
+        environ={},
+    )
+
+    assert result.exit_code == 1
+    assert result.skipped is False
+    assert "sumber tidak ditemukan" in result.messages[0]
+    assert "[LEWATI]" not in result.messages[0]
+
+
+@pytest.mark.parametrize(
+    ("payload", "fragment"),
+    [
+        ("{", "tidak dapat dibaca"),
+        ('{"demo": []}', "demo wajib"),
+        (
+            '{"demo": {"source": "examples/demo-deck/deck.yaml", '
+            '"sha256": "abc", "slides": 26, "theme": "indigo"}}',
+            "sha256",
+        ),
+        (
+            '{"demo": {"source": "examples/demo-deck/deck.yaml", '
+            '"sha256": "' + "0" * 64 + '", "slides": "26", "theme": "indigo"}}',
+            "slides",
+        ),
+        (
+            '{"demo": {"source": "examples/demo-deck/deck.yaml", '
+            '"sha256": "' + "0" * 64 + '", "slides": 26}}',
+            "theme",
+        ),
+    ],
+    ids=["json-rusak", "demo-bukan-mapping", "sha-bukan-hex", "slides-bukan-int", "theme-hilang"],
+)
+def test_invalid_baseline_fails(tmp_path: Path, payload: str, fragment: str) -> None:
+    path = tmp_path / "baseline.json"
+    path.write_text(payload, encoding="utf-8")
+
+    result = check_deck_corpus.check(path, build=None, environ={})
+
+    assert result.exit_code == 1
+    assert fragment in result.messages[0]
+
+
+def test_theme_mismatch_fails(tmp_path: Path) -> None:
+    payload = b"deck"
+    build, _calls = _builder((payload, payload), theme="hitam")
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    assert result.exit_code == 1
+    assert "tema" in result.messages[0]
+    assert "hitam" in result.messages[0]
+
+
+def test_default_baseline_path_is_resolved_at_call_time(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    custom = tmp_path / "custom-baseline.json"
+    custom.write_text("{", encoding="utf-8")
+    monkeypatch.setattr(check_deck_corpus, "BASELINE_PATH", custom)
+
+    result = check_deck_corpus.check(build=None, environ={})
+
+    assert result.exit_code == 1
+    assert str(custom) in result.messages[0]
+
+
 def test_missing_environment_is_skipped(tmp_path: Path) -> None:
     payload = b"deck"
     build, calls = _builder((payload, payload))
@@ -205,6 +342,70 @@ def test_missing_environment_is_skipped(tmp_path: Path) -> None:
     assert calls == []
     assert "[LEWATI]" in result.messages[0]
     assert "AUTOOFFICE_PLANTUML belum diset" in result.messages[0]
+
+
+@pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes", "Yes"])
+def test_require_corpus_enabled_values_fail_without_tools(
+    tmp_path: Path,
+    value: str,
+) -> None:
+    payload = b"deck"
+    build, calls = _builder((payload, payload))
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ={check_deck_corpus.REQUIRE_CORPUS_ENV_VAR: value},
+    )
+
+    text = "\n".join(result.messages)
+    assert result.exit_code == 1
+    assert result.skipped is False
+    assert calls == []
+    assert "AUTOOFFICE_PLANTUML" in text
+    assert "AUTOOFFICE_JAVA" in text
+    assert "AUTOOFFICE_REQUIRE_CORPUS" in text
+    assert "pasang PlantUML/Java" in text
+
+
+@pytest.mark.parametrize("value", [None, "0", "false", "no", "ya", "on", ""])
+def test_require_corpus_unset_or_unknown_value_still_skips(
+    tmp_path: Path,
+    value: str | None,
+) -> None:
+    payload = b"deck"
+    build, calls = _builder((payload, payload))
+    environ: dict[str, str] = {}
+    if value is not None:
+        environ[check_deck_corpus.REQUIRE_CORPUS_ENV_VAR] = value
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ=environ,
+    )
+
+    assert result.exit_code == 0
+    assert result.skipped is True
+    assert calls == []
+    assert "[LEWATI]" in result.messages[0]
+
+
+def test_require_corpus_true_with_tools_runs_build(tmp_path: Path) -> None:
+    payload = b"deck"
+    build, calls = _builder((payload, payload))
+    environ = _environ(tmp_path)
+    environ[check_deck_corpus.REQUIRE_CORPUS_ENV_VAR] = "true"
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ=environ,
+    )
+
+    assert result.exit_code == 0
+    assert result.skipped is False
+    assert len(calls) == 2
 
 
 def test_missing_plantuml_jar_is_skipped(tmp_path: Path) -> None:
