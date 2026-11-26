@@ -5,8 +5,28 @@ from pathlib import Path
 
 import pytest
 
-from tools.quality import check_docs, check_lane_contracts, check_tests, gate
+from tools.quality import (
+    check_docs,
+    check_lane_contracts,
+    check_no_legacy,
+    check_removed_features,
+    check_tests,
+    gate,
+)
 
+REMOVED_CUTOVER_MODULES = frozenset(
+    {
+        "autooffice.deck_next",
+        "autooffice.google.charts",
+        "autooffice.google.extract",
+        "autooffice.google.slides",
+        "autooffice.google.sync",
+        "autooffice.google.state",
+        "autooffice.google.sheets",
+        "autooffice.google.fake",
+        "autooffice.common.zip",
+    }
+)
 REGISTRY_VALID = """# Referensi
 
 | Label | URL | Dipakai untuk |
@@ -695,6 +715,14 @@ def test_repository_contracts_are_valid() -> None:
     result = check_lane_contracts.check(Path(__file__).resolve().parents[2])
 
     assert result.problems == ()
+
+
+def test_removed_module_guards_match_cutover_set() -> None:
+    assert check_removed_features.REMOVED_MODULES == check_no_legacy.REMOVED_MODULES
+    assert set(check_removed_features.REMOVED_MODULES) == REMOVED_CUTOVER_MODULES
+    assert set(check_removed_features.REMOVED_MODULE_PATHS) <= set(
+        check_removed_features.FORBIDDEN_PATHS
+    )
 
 
 def test_gate_runs_contract_checker() -> None:

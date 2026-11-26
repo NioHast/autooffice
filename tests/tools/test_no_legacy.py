@@ -178,6 +178,65 @@ def test_one_finding_per_line(tmp_path: Path) -> None:
     assert len(_violations(tmp_path)) == 1
 
 
+@pytest.mark.parametrize("module", check_no_legacy.REMOVED_MODULES)
+def test_removed_module_reference_in_code_fails(tmp_path: Path, module: str) -> None:
+    _write(tmp_path, "src/autooffice/consumer.py", f"import {module}\n")
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["removed-module"]
+    assert module in findings[0].message
+    assert check_no_legacy.main([str(tmp_path)]) == 1
+
+
+@pytest.mark.parametrize("module", check_no_legacy.REMOVED_MODULES)
+def test_removed_module_reference_in_tests_and_tools_fails(
+    tmp_path: Path,
+    module: str,
+) -> None:
+    _write(tmp_path, "tests/test_consumer.py", f"import {module}\n")
+    _write(tmp_path, "tools/consumer.py", f"import {module}\n")
+
+    findings = _violations(tmp_path)
+
+    assert {item.file for item in findings} == {"tests/test_consumer.py", "tools/consumer.py"}
+    assert {item.rule for item in findings} == {"removed-module"}
+
+
+def test_removed_module_reference_in_pyproject_fails(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "pyproject.toml",
+        '[tool.setuptools.packages.find]\nexclude = ["autooffice/google/slides"]\n',
+    )
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["removed-module"]
+    assert "autooffice.google.slides" in findings[0].message
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "docs/user/note.md",
+        "AUTO_OFFICE_PLAN.md",
+        "AUTO_OFFICE_EXECUTION_LOG.md",
+    ],
+)
+def test_removed_module_reference_in_documents_passes(tmp_path: Path, relative: str) -> None:
+    _write(tmp_path, relative, "Modul `autooffice.google.slides` sudah dihapus.\n")
+
+    assert _violations(tmp_path) == ()
+
+
+def test_repository_is_clean() -> None:
+    result = check_no_legacy.check()
+
+    assert result.file_count > 0
+    assert result.violations == ()
+
+
 def test_list_prints_all_targets(capsys: pytest.CaptureFixture[str]) -> None:
     code = check_no_legacy.main(["--list"])
 
@@ -195,6 +254,8 @@ def test_list_prints_all_targets(capsys: pytest.CaptureFixture[str]) -> None:
         "Reveal",
     ):
         assert target in output
+    for module in check_no_legacy.REMOVED_MODULES:
+        assert module in output
 
 
 def test_missing_root_returns_two(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
