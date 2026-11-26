@@ -5,7 +5,9 @@ Checker memindai pohon kerja secara read-only dan deterministik. Pelanggaran
 aktif adalah keberadaan path terlarang, import atau entry point package lama,
 rujukan teknologi renderer yang sudah dihapus, dan rujukan modul
 ``autooffice.deck_next``, ``autooffice.google.*`` lama, atau
-``autooffice.common.zip``. Rujukan modul terakhir hanya diperiksa pada ``src/``,
+``autooffice.common.zip``. Path terlarang hanya dilaporkan bila memuat berkas
+sumber/konfigurasi atau dilacak git; direktori yang hanya berisi artefak cache
+tidak dilaporkan. Rujukan modul terakhir hanya diperiksa pada ``src/``,
 ``tests/``, ``tools/``, dan ``pyproject.toml``; dokumen, plan, execution log,
 arsip, ADR, kontrak, fixture golden, dan guard negatif diizinkan secara
 eksplisit lewat allowlist.
@@ -21,6 +23,7 @@ tidak ditemukan. Skrip tidak mengakses jaringan dan tidak menulis berkas.
 import argparse
 import os
 import re
+import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -40,6 +43,40 @@ REMOVED_MODULES: tuple[str, ...] = (
 )
 CODE_SCOPE_PREFIXES: tuple[str, ...] = ("src/", "tests/", "tools/")
 CODE_SCOPE_FILES: frozenset[str] = frozenset({"pyproject.toml"})
+EVIDENCE_SUFFIXES: frozenset[str] = frozenset(
+    {
+        ".cfg",
+        ".conf",
+        ".css",
+        ".htm",
+        ".html",
+        ".ini",
+        ".js",
+        ".jsx",
+        ".json",
+        ".md",
+        ".otf",
+        ".ps1",
+        ".pxd",
+        ".py",
+        ".pyi",
+        ".pyx",
+        ".rst",
+        ".sh",
+        ".toml",
+        ".ts",
+        ".tsx",
+        ".ttf",
+        ".txt",
+        ".woff",
+        ".woff2",
+        ".yaml",
+        ".yml",
+    }
+)
+CACHE_DIRECTORIES: frozenset[str] = frozenset(
+    {".hypothesis", ".mypy_cache", ".pytest_cache", ".ruff_cache", "__pycache__"}
+)
 
 
 def _module_pattern(module: str) -> re.Pattern[str]:
@@ -238,6 +275,55 @@ def _in_code_scope(relative: str) -> bool:
     return relative in CODE_SCOPE_FILES or relative.startswith(CODE_SCOPE_PREFIXES)
 
 
+def _is_cache_directory(name: str) -> bool:
+    """True untuk direktori cache Python atau test."""
+    return name.casefold() in CACHE_DIRECTORIES
+
+
+def _is_evidence_file(name: str) -> bool:
+    """True untuk berkas sumber, konfigurasi, atau aset yang relevan."""
+    return Path(name).suffix.casefold() in EVIDENCE_SUFFIXES
+
+
+def _tracked_files(root: Path) -> frozenset[str]:
+    """Kumpulkan path yang dilacak git pada akar repo."""
+    if not (root / ".git").exists():
+        return frozenset()
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z"],
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return frozenset()
+    if completed.returncode != 0:
+        return frozenset()
+    return frozenset(
+        item.decode("utf-8", "surrogateescape") for item in completed.stdout.split(b"\0") if item
+    )
+
+
+def _has_guard_evidence(path: Path, relative: str, tracked: frozenset[str]) -> bool:
+    """True bila path memuat sumber/konfigurasi atau dilacak git.
+
+    Direktori yang hanya memuat artefak cache tidak dianggap bukti, sehingga
+    sisa ``__pycache__`` dari build lama tidak membuat gate gagal.
+    """
+    prefix = f"{relative.rstrip('/')}/"
+    if any(item == relative or item.startswith(prefix) for item in tracked):
+        return True
+    if path.is_file() or path.is_symlink():
+        return True
+    if not path.is_dir():
+        return True
+    for _root, directories, names in os.walk(path):
+        directories[:] = [name for name in directories if not _is_cache_directory(name)]
+        if any(_is_evidence_file(name) for name in names):
+            return True
+    return False
+
+
 def _mask_literals(line: str, literals: tuple[str, ...]) -> str:
     """Ganti literal historis dengan spasi agar tidak memicu aturan."""
     for item in literals:
@@ -263,31 +349,35 @@ def _scan_tree(root: Path) -> tuple[list[Path], list[Violation]]:
     """Kumpulkan berkas teks dan pelanggaran berbasis keberadaan path."""
     files: list[Path] = []
     violations: list[Violation] = []
+    tracked = _tracked_files(root)
     for directory, directory_names, file_names in os.walk(root):
         location = Path(directory)
         directory_names.sort()
         for name in list(directory_names):
-            relative = (location / name).relative_to(root).as_posix()
+            path = location / name
+            relative = path.relative_to(root).as_posix()
             if name.casefold() == "node_modules":
-                violations.append(
-                    Violation(
-                        relative,
-                        0,
-                        "node-modules",
-                        "direktori dependency Node legacy tidak boleh ada",
+                if _has_guard_evidence(path, relative, tracked):
+                    violations.append(
+                        Violation(
+                            relative,
+                            0,
+                            "node-modules",
+                            "direktori dependency Node legacy tidak boleh ada",
+                        )
                     )
-                )
                 directory_names.remove(name)
             elif relative in {"src/docgen", "src/autooffice/legacy"}:
-                rule = "src-docgen" if relative == "src/docgen" else "src-autooffice-legacy"
-                violations.append(
-                    Violation(
-                        relative,
-                        0,
-                        rule,
-                        "path legacy tidak boleh ada",
+                if _has_guard_evidence(path, relative, tracked):
+                    rule = "src-docgen" if relative == "src/docgen" else "src-autooffice-legacy"
+                    violations.append(
+                        Violation(
+                            relative,
+                            0,
+                            rule,
+                            "path legacy tidak boleh ada",
+                        )
                     )
-                )
                 directory_names.remove(name)
             elif _is_skipped_directory(name):
                 directory_names.remove(name)

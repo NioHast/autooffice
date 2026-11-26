@@ -1,6 +1,8 @@
 """Tes pemeriksa fitur PDF, COM, Mermaid, dan aset font yang sudah dihapus AutoOffice."""
 
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -46,6 +48,7 @@ def _make_forbidden_path(root: Path, relative: str) -> None:
         path.write_text("", encoding="utf-8")
     else:
         path.mkdir()
+        (path / "sisa.py").write_text("", encoding="utf-8")
 
 
 def test_clean_tree_passes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -190,6 +193,87 @@ def test_forbidden_path_fails_the_cli(tmp_path: Path) -> None:
     _make_forbidden_path(tmp_path, check_removed_features.FORBIDDEN_PATHS[0])
 
     assert check_removed_features.main([str(tmp_path)]) == 1
+
+
+@pytest.mark.parametrize(
+    ("cache_directory", "artifact"),
+    [
+        ("__pycache__", "x.cpython-315.pyc"),
+        (".pytest_cache", "CACHEDIR.TAG"),
+    ],
+)
+def test_forbidden_directory_with_only_cache_passes(
+    tmp_path: Path,
+    cache_directory: str,
+    artifact: str,
+) -> None:
+    path = tmp_path / "src/autooffice/deck_next" / cache_directory
+    path.mkdir(parents=True)
+    (path / artifact).write_bytes(b"cache")
+
+    assert _violations(tmp_path) == ()
+    assert check_removed_features.main([str(tmp_path)]) == 0
+
+
+def test_forbidden_directory_with_source_file_fails(tmp_path: Path) -> None:
+    path = tmp_path / "src/autooffice/deck_next"
+    path.mkdir(parents=True)
+    (path / "x.py").write_text("", encoding="utf-8")
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["forbidden-path"]
+    assert findings[0].file == "src/autooffice/deck_next"
+
+
+def test_forbidden_directory_without_source_or_config_passes(tmp_path: Path) -> None:
+    path = tmp_path / "src/autooffice/deck_next"
+    path.mkdir(parents=True)
+    (path / "notes.bin").write_bytes(b"biner")
+
+    assert _violations(tmp_path) == ()
+
+
+def test_forbidden_path_tracked_by_git_fails_with_cache_only(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = tmp_path / "src/autooffice/deck_next" / "__pycache__"
+    path.mkdir(parents=True)
+    (path / "x.cpython-315.pyc").write_bytes(b"cache")
+    monkeypatch.setattr(
+        check_removed_features,
+        "_tracked_files",
+        lambda root: frozenset({"src/autooffice/deck_next/__pycache__/x.cpython-315.pyc"}),
+    )
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["forbidden-path"]
+    assert findings[0].file == "src/autooffice/deck_next"
+
+
+def test_tracked_cache_path_is_read_from_git_index(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git tidak tersedia")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    cache = tmp_path / "src/autooffice/deck_next/__pycache__"
+    cache.mkdir(parents=True)
+    artifact = cache / "x.cpython-315.pyc"
+    artifact.write_bytes(b"cache")
+    subprocess.run(
+        ["git", "add", "-f", artifact.relative_to(tmp_path).as_posix()],
+        cwd=tmp_path,
+        check=True,
+    )
+
+    findings = _violations(tmp_path)
+
+    assert "src/autooffice/deck_next/__pycache__/x.cpython-315.pyc" in (
+        check_removed_features._tracked_files(tmp_path)
+    )
+    assert [item.rule for item in findings] == ["forbidden-path"]
+    assert findings[0].file == "src/autooffice/deck_next"
 
 
 def test_forbidden_font_directory_is_reported_once(tmp_path: Path) -> None:
