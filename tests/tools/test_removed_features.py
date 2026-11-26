@@ -307,8 +307,11 @@ def test_git_timeout_is_violation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     (tmp_path / ".git").mkdir()
+    recorded: dict[str, object] = {}
+    monkeypatch.setattr(check_removed_features.shutil, "which", lambda name: "git")
 
     def timeout(*args: object, **kwargs: object) -> None:
+        recorded.update(kwargs)
         raise subprocess.TimeoutExpired(["git"], 1.0)
 
     monkeypatch.setattr(check_removed_features.subprocess, "run", timeout)
@@ -317,6 +320,7 @@ def test_git_timeout_is_violation(
 
     assert [item.rule for item in findings] == ["git-index"]
     assert "batas waktu" in findings[0].message
+    assert recorded["timeout"] == check_removed_features.GIT_TIMEOUT_SECONDS
 
 
 def test_git_failure_reports_stderr_cause(

@@ -214,8 +214,11 @@ def test_git_timeout_is_violation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     (tmp_path / ".git").mkdir()
+    recorded: dict[str, object] = {}
+    monkeypatch.setattr(check_no_legacy.shutil, "which", lambda name: "git")
 
     def timeout(*args: object, **kwargs: object) -> None:
+        recorded.update(kwargs)
         raise subprocess.TimeoutExpired(["git"], 1.0)
 
     monkeypatch.setattr(check_no_legacy.subprocess, "run", timeout)
@@ -224,6 +227,7 @@ def test_git_timeout_is_violation(
 
     assert [item.rule for item in findings] == ["git-index"]
     assert "batas waktu" in findings[0].message
+    assert recorded["timeout"] == check_no_legacy.GIT_TIMEOUT_SECONDS
 
 
 def test_git_failure_reports_stderr_cause(
@@ -246,6 +250,77 @@ def test_git_failure_reports_stderr_cause(
 
     assert [item.rule for item in findings] == ["git-index"]
     assert "dubious ownership" in findings[0].message
+
+
+@pytest.mark.parametrize(
+    "relative",
+    ["vendor/src/docgen", "foo/src/autooffice/legacy"],
+)
+def test_path_rule_matches_agree_for_directory_and_file(relative: str) -> None:
+    directory_matches = check_no_legacy._path_rule_matches(relative, directory=True)
+    file_matches = check_no_legacy._path_rule_matches(
+        f"{relative}/old.py",
+        directory=False,
+    )
+
+    assert directory_matches == file_matches
+
+
+@pytest.mark.parametrize(
+    ("relative", "rule"),
+    [
+        ("vendor/src/docgen", "src-docgen"),
+        ("foo/src/autooffice/legacy", "src-autooffice-legacy"),
+    ],
+)
+def test_nested_legacy_directory_in_worktree_fails(
+    tmp_path: Path,
+    relative: str,
+    rule: str,
+) -> None:
+    path = tmp_path / relative
+    path.mkdir(parents=True)
+    (path / "old.py").write_text("", encoding="utf-8")
+
+    findings = _violations(tmp_path)
+
+    matches = [item for item in findings if item.file == relative]
+    assert len(matches) == 1
+    assert matches[0].rule == rule
+
+
+@pytest.mark.parametrize(
+    ("relative", "rule"),
+    [
+        ("vendor/src/docgen", "src-docgen"),
+        ("foo/src/autooffice/legacy", "src-autooffice-legacy"),
+    ],
+)
+def test_nested_legacy_directory_tracked_then_deleted_fails(
+    tmp_path: Path,
+    relative: str,
+    rule: str,
+) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git tidak tersedia")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    path = tmp_path / relative / "old.py"
+    path.parent.mkdir(parents=True)
+    path.write_text("", encoding="utf-8")
+    subprocess.run(
+        ["git", "add", "-f", path.relative_to(tmp_path).as_posix()],
+        cwd=tmp_path,
+        check=True,
+    )
+    path.unlink()
+    path.parent.rmdir()
+
+    findings = _violations(tmp_path)
+
+    matches = [item for item in findings if item.file == relative]
+    assert len(matches) == 1
+    assert matches[0].rule == rule
+    assert "masih dilacak git" in matches[0].message
 
 
 def test_tracked_deleted_nested_package_json_fails(tmp_path: Path) -> None:
