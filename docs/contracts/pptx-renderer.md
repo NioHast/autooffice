@@ -57,9 +57,11 @@ Output:
 ## Alur render
 
 1. `load_deck` memvalidasi YAML dan membentuk `DeckIR`.
-2. `assert_template(theme)` memeriksa jumlah layout, placeholder, dan aksen
-   judul.
-3. Copy checker dan parser transkrip berjalan; error menghentikan build.
+2. `require_valid_deck` menjalankan validasi input dengan urutan tetap:
+   kontrak template, copy checker, transcript, lalu aset. Aset yang hilang
+   menggagalkan build sebelum direktori output/workspace dibuat.
+3. Setelah validasi lolos, `build_deck` membuat direktori output dan workspace
+   `.<stem>-*`.
 4. `AsposeBinder.open` membuka template dan memetakan 16 slide layout.
 5. Untuk setiap slide, binder meng-clone layout, menghapus placeholder yang
    tidak dipakai, mengisi slot, mengganti objek media, dan menambahkan notes.

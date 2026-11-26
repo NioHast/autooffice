@@ -405,7 +405,9 @@ uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --theme hi
 - `--target` wajib untuk build. Target deck hanya `pptx` dan `slides`, dan
   keduanya boleh digabung dengan koma.
 - `pptx` adalah jalur offline. `slides` memerlukan extra `google` serta
-  kredensial OAuth; lihat [google-oauth.md](google-oauth.md).
+  kredensial OAuth; lihat [google-oauth.md](google-oauth.md). Urutan `slides`:
+  validasi output/state → validasi deck dan aset → kredensial Google →
+  build/publish. Deck invalid tidak memuat kredensial atau menyimpan token.
 - `--theme indigo|hitam` menimpa `theme.name`. `--out DIR` memindahkan artefak
   final dan manifest. `--keep` didukung untuk deck dan mempertahankan workspace
   `.<stem>-*` (target `pptx`) atau `.<stem>-slides-*` (target `slides`) sambil
