@@ -101,12 +101,14 @@ def docx_output_path(source: Path, report_name: str, out: Path | None = None) ->
     return resolve_output_directory(source, out) / f"{name}.docx"
 
 
-def deck_outputs(source: Path, out: Path | None = None) -> DeckOutputs:
-    """Bangun path deck final dan state.
+def validate_deck_outputs(source: Path, out: Path | None = None) -> DeckOutputs:
+    """Validasi path output dan state deck tanpa membuat apa pun.
 
-    State selalu berada di samping YAML agar ``--out`` tidak mengubah
-    identitas state. Direktori output divalidasi tanpa dibuat; engine yang
-    membuatnya saat build.
+    Satu-satunya jalur validasi output deck: build memakai hasilnya untuk
+    menulis, dry-run memanggilnya lalu membuang hasil. Pemeriksaan mencakup
+    stem input, direktori output (termasuk leluhur yang dapat ditulisi), dan
+    identitas ``.autooffice`` di samping YAML. State selalu berada di samping
+    YAML agar ``--out`` tidak mengubah identitas state.
     """
     stem = _input_stem(source)
     _validate_output_stem(stem, source, code="CLI-INPUT-NAME", label="nama berkas input")
@@ -327,9 +329,9 @@ def _safe_state_root(document_dir: Path, source: Path) -> Path:
 
 __all__ = [
     "DeckOutputs",
-    "deck_outputs",
     "docx_output_path",
     "ensure_directory",
     "resolve_output_directory",
+    "validate_deck_outputs",
     "validate_output_directory",
 ]

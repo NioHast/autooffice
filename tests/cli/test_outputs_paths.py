@@ -6,8 +6,8 @@ import pytest
 
 from autooffice.cli import CliError
 from autooffice.cli.outputs import (
-    deck_outputs,
     ensure_directory,
+    validate_deck_outputs,
     validate_output_directory,
 )
 
@@ -21,7 +21,7 @@ def _symlink_dir_or_skip(link: Path, target: Path) -> None:
 
 def test_deck_outputs_rejects_source_without_stem() -> None:
     with pytest.raises(CliError, match="tidak memiliki stem") as error:
-        deck_outputs(Path("."))
+        validate_deck_outputs(Path("."))
 
     assert error.value.code == "CLI-INPUT-NAME"
     assert error.value.exit_code == 2
@@ -40,7 +40,7 @@ def test_deck_outputs_rejects_state_symlink_outside_deck(
     source.write_text("schema: autooffice.deck/v1\n", encoding="utf-8")
 
     with pytest.raises(CliError, match="keluar dari direktori deck") as error:
-        deck_outputs(source)
+        validate_deck_outputs(source)
 
     assert error.value.code == "CLI-STATE-PATH"
     assert list(outside.iterdir()) == []
@@ -61,7 +61,7 @@ def test_deck_outputs_rejects_cache_subdir_symlink_outside_deck(
     source.write_text("schema: autooffice.deck/v1\n", encoding="utf-8")
 
     with pytest.raises(CliError, match="keluar dari direktori deck") as error:
-        deck_outputs(source)
+        validate_deck_outputs(source)
 
     assert error.value.code == "CLI-STATE-PATH"
     assert list(outside.iterdir()) == []
@@ -142,7 +142,7 @@ def test_deck_outputs_validates_blocked_output_directory(tmp_path: Path) -> None
     source.write_text("schema: autooffice.deck/v2\n", encoding="utf-8")
 
     with pytest.raises(CliError) as error:
-        deck_outputs(source, blocker / "out")
+        validate_deck_outputs(source, blocker / "out")
 
     assert error.value.code == "CLI-OUT-NOT-DIR"
     assert not (blocker / "out").exists()
