@@ -859,7 +859,7 @@ class AsposeBinder:
         placeholder.name = new_name
 
     def add_notes(self, text: str) -> None:
-        """Tambahkan notes slide pada slide aktif dengan teks persis."""
+        """Tambahkan notes slide pada slide aktif lewat portion tanpa reset format."""
         notes_slide = self._require_current().notes_slide_manager.add_notes_slide()
         notes_frame = notes_slide.notes_text_frame
         if notes_frame is None:
@@ -868,7 +868,7 @@ class AsposeBinder:
                 "notes slide tidak memiliki text frame",
                 path="notes",
             )
-        notes_frame.text = text
+        self._replace_paragraphs(notes_frame, _lines(text), "notes")
 
     def save(self, path: Path) -> None:
         """Simpan PPTX final tanpa slide template asli."""

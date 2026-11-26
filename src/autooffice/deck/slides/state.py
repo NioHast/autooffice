@@ -30,7 +30,8 @@ _TOP_LEVEL_FIELDS = frozenset(
         "charts",
     }
 )
-_CHART_FIELDS = frozenset({"tab", "sheet_id", "chart_id", "data_sha256"})
+_CHART_FIELDS = frozenset({"tab", "sheet_id", "chart_id", "data_sha256", "spec_sha256"})
+_REQUIRED_CHART_FIELDS = _CHART_FIELDS - {"spec_sha256"}
 
 
 def _is_absolute_path(value: str) -> bool:
@@ -73,12 +74,18 @@ def _require_mapping(value: object, *, field_name: str) -> Mapping[object, objec
 
 @dataclass(frozen=True, slots=True)
 class ChartState:
-    """Status remote satu chart: tab, sheet, chart object, dan hash data."""
+    """Status remote satu chart: tab, sheet, chart object, hash data, dan hash spec.
+
+    ``data_sha256`` dibaca untuk melewati penulisan ulang nilai yang tidak
+    berubah. ``spec_sha256`` dibaca untuk memutuskan ``updateChartSpec``;
+    nilainya ``None`` hanya untuk state lama sebelum field ini ada.
+    """
 
     tab: str
     sheet_id: int
     chart_id: int
     data_sha256: str
+    spec_sha256: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "tab", _require_text(self.tab, field_name="tab"))
@@ -97,6 +104,12 @@ class ChartState:
             "data_sha256",
             _require_sha256(self.data_sha256, field_name="data_sha256"),
         )
+        if self.spec_sha256 is not None:
+            object.__setattr__(
+                self,
+                "spec_sha256",
+                _require_sha256(self.spec_sha256, field_name="spec_sha256"),
+            )
 
     def to_dict(self) -> dict[str, object]:
         """Bentuk JSON deterministik untuk satu chart."""
@@ -105,6 +118,7 @@ class ChartState:
             "sheet_id": self.sheet_id,
             "chart_id": self.chart_id,
             "data_sha256": self.data_sha256,
+            "spec_sha256": self.spec_sha256,
         }
 
     @classmethod
@@ -116,11 +130,12 @@ class ChartState:
             raise SlidesError(
                 f"State chart '{chart_key}' memuat field tidak dikenal: " + ", ".join(unknown) + "."
             )
-        missing = sorted(_CHART_FIELDS - set(mapping))
+        missing = sorted(_REQUIRED_CHART_FIELDS - set(mapping))
         if missing:
             raise SlidesError(
                 f"State chart '{chart_key}' kehilangan field: " + ", ".join(missing) + "."
             )
+        spec_sha256 = mapping.get("spec_sha256")
         return cls(
             tab=_require_text(mapping["tab"], field_name=f"charts.{chart_key}.tab"),
             sheet_id=_require_int(
@@ -136,6 +151,14 @@ class ChartState:
             data_sha256=_require_sha256(
                 mapping["data_sha256"],
                 field_name=f"charts.{chart_key}.data_sha256",
+            ),
+            spec_sha256=(
+                None
+                if spec_sha256 is None
+                else _require_sha256(
+                    spec_sha256,
+                    field_name=f"charts.{chart_key}.spec_sha256",
+                )
             ),
         )
 

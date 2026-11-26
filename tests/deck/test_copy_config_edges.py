@@ -14,6 +14,7 @@ from autooffice.deck.copy import (
     loads_copy_config,
     normalize_language,
 )
+from autooffice.deck.errors import DECK_COPY_RULE
 
 
 def _load_error(text: str) -> CopyConfigError:
@@ -88,13 +89,32 @@ def test_duplicate_extra_phrases_are_folded_and_keep_first_spelling() -> None:
     assert config.rule("banned_phrases").extra_for("fr") == ()  # type: ignore[arg-type]
 
 
-def test_unported_rule_can_be_disabled_without_running() -> None:
-    config = loads_copy_config("rules:\n  title_case:\n    severity: off\n")
+def test_unported_rule_is_rejected_even_when_disabled() -> None:
+    with pytest.raises(CopyConfigError) as caught:
+        loads_copy_config("rules:\n  title_case:\n    severity: off\n")
 
-    rule = config.rule("title_case")
-    assert rule.active is False
-    assert rule.diagnostic_severity is None
-    assert config.active_rule("title_case") is None
+    assert caught.value.code == DECK_COPY_RULE
+    assert "rules.title_case" in caught.value.path
+    assert "title_case" in caught.value.message
+
+
+def test_unported_rule_in_allowlist_is_rejected() -> None:
+    with pytest.raises(CopyConfigError) as caught:
+        loads_copy_config(
+            "allow:\n  - key: s01.title\n    rules: [dash, forced_triad]\n    reason: uji\n"
+        )
+
+    assert caught.value.code == DECK_COPY_RULE
+    assert "allow[0].rules[1]" in caught.value.path
+    assert "forced_triad" in caught.value.message
+
+
+def test_rule_config_rejects_unported_rule_directly() -> None:
+    with pytest.raises(CopyConfigError) as caught:
+        RuleConfig(name="contrast_pattern", severity="error")
+
+    assert caught.value.code == DECK_COPY_RULE
+    assert "contrast_pattern" in caught.value.message
 
 
 def test_allow_defaults_to_all_ported_rules_and_matches_pair() -> None:

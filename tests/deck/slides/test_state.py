@@ -55,6 +55,7 @@ def test_state_roundtrip_has_exact_schema(tmp_path: Path) -> None:
                 "sheet_id": 1,
                 "chart_id": 2,
                 "data_sha256": HASH_B,
+                "spec_sha256": None,
             }
         },
     }
@@ -66,6 +67,25 @@ def test_state_roundtrip_has_exact_schema(tmp_path: Path) -> None:
         "spreadsheet_id",
         "charts",
     ]
+
+
+def test_state_reads_legacy_chart_without_spec_hash() -> None:
+    payload = _state().to_dict()
+    del payload["charts"]["s06.chart1"]["spec_sha256"]
+
+    loaded = SlidesState.from_dict(payload)
+
+    assert loaded.charts["s06.chart1"].spec_sha256 is None
+
+
+def test_state_rejects_invalid_spec_hash() -> None:
+    payload = _state().to_dict()
+    payload["charts"]["s06.chart1"]["spec_sha256"] = "short"
+
+    with pytest.raises(DeckError) as caught:
+        SlidesState.from_dict(payload)
+
+    assert "spec_sha256" in caught.value.message
 
 
 def test_state_rejects_unknown_field() -> None:

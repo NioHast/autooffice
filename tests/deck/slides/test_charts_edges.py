@@ -61,6 +61,9 @@ class FakeSheets:
         self.calls.append(("chart", spreadsheet_id, sheet_id, spec))
         return self.chart_id  # type: ignore[return-value]
 
+    def update_chart(self, spreadsheet_id: str, chart_id: int, spec: object) -> None:
+        self.calls.append(("update_chart", spreadsheet_id, chart_id, spec))
+
 
 @pytest.mark.parametrize(
     "overrides",
@@ -85,7 +88,7 @@ def test_chart_data_rejects_invalid_fields(overrides: dict[str, object]) -> None
         chart_data(_chart(**overrides))
 
 
-def test_chart_data_accepts_ir_object_and_truncates_donut() -> None:
+def test_chart_data_rejects_multi_series_donut_instead_of_truncating() -> None:
     chart = ChartIR(
         kind="donut",
         title="Donut",
@@ -100,9 +103,25 @@ def test_chart_data_accepts_ir_object_and_truncates_donut() -> None:
         legend=("L1", "L2"),
     )
 
+    with pytest.raises(DeckError, match="satu series"):
+        chart_data(chart)
+
+
+def test_chart_data_accepts_single_series_donut_ir_object() -> None:
+    chart = ChartIR(
+        kind="donut",
+        title="Donut",
+        alt="Alt",
+        categories=("A", "B"),
+        series=(SeriesIR(name="S1", values=(1.0, 2.0)),),
+        unit="unit",
+        orientation="horizontal",
+        legend=("L1", "L2"),
+    )
+
     data = chart_data(chart)
 
-    assert len(data.series) == 1
+    assert data.series == (("S1", (1.0, 2.0)),)
     assert data.unit == "unit"
     assert data.legend == ("L1", "L2")
 

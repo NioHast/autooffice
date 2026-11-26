@@ -13,7 +13,6 @@ from autooffice.deck.slides.publish import (
     PublishClients,
     Rect,
     SlideSnapshot,
-    _block_kind,
     _coerce_deck,
     _coerce_state,
     _resolve_clients,
@@ -248,19 +247,6 @@ def test_chart_requirements_rejects_missing_chart_and_duplicate_key() -> None:
     )
     with pytest.raises(DeckError, match="duplikat"):
         chart_requirements(duplicate)
-
-
-def test_block_kind_falls_back_to_legacy_attribute() -> None:
-    assert _block_kind(BlockIR(slot="t", kind="text", payload={})) == "text"
-
-    class Legacy:
-        block_type = "table"
-
-    class Unknown:
-        pass
-
-    assert _block_kind(Legacy()) == "table"  # type: ignore[arg-type]
-    assert _block_kind(Unknown()) == ""  # type: ignore[arg-type]
 
 
 def test_resolve_clients_accepts_mapping_and_sequence() -> None:

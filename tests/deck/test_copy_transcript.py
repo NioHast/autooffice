@@ -14,7 +14,7 @@ from autooffice.deck.copy import (
     load_copy_config,
     loads_copy_config,
 )
-from autooffice.deck.errors import DECK_INPUT, DeckError
+from autooffice.deck.errors import DECK_COPY_RULE, DECK_INPUT, DeckError
 from autooffice.deck.model.ir import BlockIR, DeckIR, SlideIR
 from autooffice.deck.render.build import build_deck
 from autooffice.deck.transcript import parse_transcript, transcript_path
@@ -170,25 +170,27 @@ def test_targets_can_disable_notes_and_transcript() -> None:
     assert check_copy(deck, config, transcript=transcript) == ()
 
 
-def test_legacy_rule_configuration_is_accepted_but_not_enforced() -> None:
-    config = loads_copy_config(
-        "\n".join(
-            [
-                "schema: 1",
-                "rules:",
-                "  title_case:",
-                "    severity: error",
-                "  sentence_length:",
-                "    max_words: 4",
-                "",
-            ]
+def test_legacy_rule_configuration_is_rejected_hard() -> None:
+    with pytest.raises(CopyConfigError) as caught:
+        loads_copy_config(
+            "\n".join(
+                [
+                    "schema: 1",
+                    "rules:",
+                    "  title_case:",
+                    "    severity: error",
+                    "  sentence_length:",
+                    "    max_words: 4",
+                    "",
+                ]
+            )
         )
-    )
 
-    diagnostics = check_copy(_deck("Judul dengan lima kata tambahan"), config)
-
-    assert not any(item.rule == "title_case" for item in diagnostics)
-    assert any(item.rule == "sentence_length" for item in diagnostics)
+    error = caught.value
+    assert error.code == DECK_COPY_RULE
+    assert error.path.endswith("rules.title_case")
+    assert "title_case" in error.message
+    assert "banned_phrases, dash, dan sentence_length" in error.message
 
 
 def test_transcript_valid_maps_by_slide_id_and_duration() -> None:

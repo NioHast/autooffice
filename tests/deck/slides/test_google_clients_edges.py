@@ -62,6 +62,19 @@ def test_sheets_client_rejects_invalid_chart_arguments() -> None:
         client.add_chart("spreadsheet-1", 1, {})
 
 
+def test_sheets_client_rejects_invalid_update_chart_arguments() -> None:
+    client = GoogleSheetsClient(object())
+
+    with pytest.raises(DeckError, match="spreadsheetId"):
+        client.update_chart(" ", 1, {"a": 1})
+    with pytest.raises(DeckError, match="chartId"):
+        client.update_chart("spreadsheet-1", 0, {"a": 1})
+    with pytest.raises(DeckError, match="chartId"):
+        client.update_chart("spreadsheet-1", True, {"a": 1})
+    with pytest.raises(DeckError, match="spec"):
+        client.update_chart("spreadsheet-1", 1, {})
+
+
 @pytest.mark.parametrize("suffix", [".txt", ".pptx.txt", ""])
 def test_validated_pptx_rejects_non_pptx_suffix(tmp_path: Path, suffix: str) -> None:
     path = tmp_path / f"deck{suffix}"
