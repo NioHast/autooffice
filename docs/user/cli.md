@@ -72,6 +72,9 @@ autooffice --help
   `<stem>.transcript.md` bila `transcripts.md` ada.
 - Target `slides` menulis state `.autooffice/state/<stem>.json` di samping YAML.
   PPTX dibangun di workspace sementara; tanpa `--keep`, workspace dihapus.
+- Workspace intermediate deck memakai prefix `.deck-*` acak di direktori output.
+  `--keep` mempertahankannya dan mencetak
+  `[INFO] intermediate dipertahankan: <path>`.
 - Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
 - `--out DIR` hanya memindahkan artefak final dan workspace sementara. State
   dan cache tetap di samping YAML.
@@ -87,23 +90,19 @@ autooffice --help
 | `build` | `--out OUT` | Direktori output final. |
 | `build` | `--theme THEME` | Theme deck: indigo atau hitam (hanya .yaml). |
 | `build` | `--dry-run` | Validasi dan cetak rencana tanpa menulis output atau memanggil Google. |
-| `build` | `--keep` | Pertahankan intermediate DOCX (hanya .md). |
-| `build` | `--sync SYNC` | Mode Google Slides: push (default), pull, diff, atau apply (hanya target slides). |
+| `build` | `--keep` | Pertahankan intermediate: DOCX/workspace .md atau workspace deck .yaml. |
+| `build` | `--sync SYNC` | Mode sinkronisasi lama; tidak didukung deck v2 dan selalu ditolak. |
 | `check` | `--target TARGET` | Target opsional; bawaannya semua target valid untuk input. |
 | `check` | `--theme THEME` | Theme deck: indigo atau hitam (hanya .yaml). |
 | `doctor` | `--target TARGET` | Target opsional: docx,pptx,slides. |
 | `doctor` | `--json` | Cetak hasil sebagai JSON deterministik. |
 <!-- /generated -->
 
-> Tabel di atas dihasilkan dari parser saat ini. Semantik deck yang akan
-> berlaku: `--dry-run` didukung untuk `.yaml`, `--keep` didukung untuk
-> `.yaml`, dan `--sync` tidak didukung. Lane CLI menyelaraskan teks bantuan
-> parser dengan semantik ini.
-
 `--out` harus menunjuk direktori, bukan berkas. `--theme` menimpa
 `theme.name`. `--theme` untuk `.md` ditolak. `--keep` didukung untuk `.md` dan
-`.yaml`; pada deck flag ini mempertahankan workspace render sementara.
-`--sync` untuk deck selalu ditolak dengan kode keluar 2.
+`.yaml`; pada deck flag ini mempertahankan workspace `.deck-*`. `--sync` untuk
+deck selalu ditolak dengan kode keluar 2 dan pesan
+`--sync tidak didukung untuk input deck`.
 
 ## Dry-run
 
@@ -115,7 +114,15 @@ atau state.
 
 Untuk `.yaml`, dry-run memvalidasi schema v2, kontrak template, copy,
 transkrip, serta keberadaan aset tanpa merender PlantUML/math dan tanpa
-menulis output.
+menulis output. Keluaran sukses memuat:
+
+```text
+[OK] dry-run deck.yaml: valid
+[INFO] slide: 26
+[INFO] target: pptx
+```
+
+Dry-run tidak membuat direktori output, state, atau workspace.
 
 ## Check dan doctor
 
@@ -124,7 +131,12 @@ menulis output.
 - `.md`: skema front matter, caption tabel dan alt text gambar, serta urutan
   heading body. `check` tidak memeriksa keberadaan gambar atau bibliografi.
 - `.yaml`: schema v2, kontrak template, copy checker, transkrip, serta
-  keberadaan gambar dan `.puml`. `check` tidak merender PlantUML atau math.
+  keberadaan gambar dan `.puml`. Aset yang hilang atau keluar dari direktori
+  deck dilaporkan sebagai `DECK-INPUT` dengan slide, slot, path relatif, dan
+  path hasil resolve. `check` tidak merender PlantUML atau math.
+
+`build` menjalankan validasi aset yang sama sebelum render, sehingga build
+dapat gagal lebih awal dengan `DECK-INPUT`.
 
 `autooffice doctor` memeriksa Python, Pandoc, PlantUML, integritas aset font
 pengukuran Liberation Sans, extra Google, kredensial OAuth lokal, dan izin
@@ -134,9 +146,10 @@ Google dilaporkan belum terpasang dan pemeriksaan lain tetap dijalankan.
 Target `slides` mewajibkan token Google. Tidak ada pemeriksaan Word,
 PowerPoint, COM, atau `pywin32`.
 
-Pemeriksaan `plantuml` melaporkan path dan versi engine. Diagram memerlukan
-Java 21 dan PlantUML; versi 1.2026.10 adalah acuan dokumentasi, bukan
-pemeriksaan runtime. Deck memakai `AUTOOFFICE_PLANTUML` dan
+Pemeriksaan `plantuml` melaporkan path jar dan Java dari environment, tanpa
+memanggil engine atau memeriksa versi. Diagram memerlukan Java 21 dan
+PlantUML; versi 1.2026.10 adalah acuan dokumentasi, bukan pemeriksaan runtime.
+Deck memakai `AUTOOFFICE_PLANTUML` dan
 `AUTOOFFICE_JAVA`. Rinciannya ada di [plantuml.md](plantuml.md).
 
 ## Glosarium

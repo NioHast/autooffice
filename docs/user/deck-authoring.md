@@ -394,24 +394,26 @@ uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --theme hi
 ```
 
 - `check` memvalidasi schema, kontrak template, copy checker, transkrip, serta
-  keberadaan gambar dan `.puml` yang dirujuk. `check` tidak merender diagram
-  atau math.
+  keberadaan gambar dan `.puml` yang dirujuk. Aset yang hilang dilaporkan
+  sebagai `DECK-INPUT` dengan slide, slot, dan path. `check` tidak merender
+  diagram atau math.
 - `--target` wajib untuk build. Target deck hanya `pptx` dan `slides`, dan
   keduanya boleh digabung dengan koma.
 - `pptx` adalah jalur offline. `slides` memerlukan extra `google` serta
   kredensial OAuth; lihat [google-oauth.md](google-oauth.md).
 - `--theme indigo|hitam` menimpa `theme.name`. `--out DIR` memindahkan artefak
   final dan manifest. `--keep` didukung untuk deck dan mempertahankan workspace
-  sementara.
-- `--dry-run` memvalidasi input deck dan aset tanpa menulis output. `--sync`
-  tidak didukung untuk deck dan ditolak dengan kode keluar 2. Tidak ada `pull`,
-  `diff`, atau `apply`.
+  `.deck-*` sambil mencetak `[INFO] intermediate dipertahankan: <path>`.
+- `--dry-run` memvalidasi input deck dan aset tanpa menulis output, lalu
+  mencetak `[OK] dry-run ...: valid`, `[INFO] slide: N`, dan `[INFO] target:`.
+  `--sync` tidak didukung untuk deck dan ditolak dengan kode keluar 2. Tidak
+  ada `pull`, `diff`, atau `apply`.
 - Untuk `examples/<nama>/`, output final ditulis ke `examples/<nama>/out/`.
   Target `pptx` menghasilkan `<stem>.pptx`, `build.json`, dan
   `<stem>.transcript.md` bila transkrip ada.
-- Target `slides` membangun PPTX di workspace sementara, membentuk variant
-  Slides, lalu publish satu arah. Hasil yang selalu ditulis adalah state
-  `.autooffice/state/<stem>.json` di samping YAML. Tanpa `--keep`, PPTX
+- Target `slides` membangun PPTX di workspace `.deck-*` sementara, membentuk
+  variant Slides, lalu publish satu arah. Hasil yang selalu ditulis adalah
+  state `.autooffice/state/<stem>.json` di samping YAML. Tanpa `--keep`, PPTX
   sementara dihapus.
 - Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
 - PDF tidak dibangun. Setelah review, ekspor PDF manual dari PowerPoint; lihat

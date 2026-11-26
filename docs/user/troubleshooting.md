@@ -239,15 +239,15 @@ Build tidak membutuhkan Office desktop dan tidak memiliki jalur PDF tersembunyi.
 - Bibliografi mengikuti path di front matter; nilai relatif dicari di direktori
   dokumen lalu direktori format, sedangkan nilai absolut dipakai langsung.
 - Bungkus path berspasi dengan tanda kutip di shell.
-- Jalankan `check` untuk front matter dan caption; keberadaan berkas baru diuji
-  saat build.
+- Untuk DOCX, `check` memeriksa front matter dan caption; keberadaan berkas
+  gambar baru diuji saat build.
 
 Untuk DOCX, pipeline tidak memeriksa path gambar. Bila berkas tidak ditemukan,
 Pandoc menulis peringatan `Could not fetch resource ...` dan mengganti gambar
 dengan alt text; build tetap berjalan. Untuk deck, schema menolak path absolut,
-URL, dan `..`. Build menolak gambar atau diagram yang keluar dari direktori
-deck dan berkas yang tidak ditemukan dengan `DECK-INPUT`; pesan menyebut path
-relatif yang bermasalah.
+URL, dan `..`. `check` dan `build` menolak gambar atau diagram yang keluar dari
+direktori deck dan berkas yang tidak ditemukan dengan `DECK-INPUT`; pesan
+menyebut slide, slot, path relatif, dan path hasil resolve.
 
 ## Output terkunci atau gagal ditulis
 

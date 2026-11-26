@@ -57,6 +57,10 @@ autooffice-pandoc-filter
 
 - `slides` memerlukan extra `google` dan kredensial OAuth.
 - `pptx` adalah jalur offline untuk deck.
+- `check` dan `build` deck memvalidasi aset `image`/`diagram` dari
+  `block.payload["source"]`. Aset yang hilang atau keluar dari direktori deck
+  ditolak dengan `DECK-INPUT` yang menyebut slide, slot, path relatif, dan path
+  hasil resolve.
 - DOCX memakai field native yang tidak diisi otomatis. Pengguna membuka DOCX
   di Word, menekan Ctrl+A lalu F9, sebelum review atau ekspor PDF.
 - PDF diekspor manual dari Word atau PowerPoint; tidak ada target PDF.
@@ -69,7 +73,7 @@ autooffice-pandoc-filter
 | `--theme NAME` | `build`, `check` | `indigo` atau `hitam`; hanya input `.yaml`; error untuk `.md`. |
 | `--dry-run` | `build` | Didukung untuk `.md` dan `.yaml`; memvalidasi input dan mencetak rencana tanpa menulis output, state, atau remote. |
 | `--keep` | `build` | Mendukung `.md` dan `.yaml`; mempertahankan intermediate atau workspace sementara. |
-| `--sync MODE` | `build` | Tidak didukung untuk `.yaml`; semua nilai ditolak dengan exit 2 dan kode `CLI-SYNC-TARGET`. |
+| `--sync MODE` | `build` | Tidak didukung untuk `.yaml`; mode valid ditolak dengan exit 2, kode `CLI-SYNC-TARGET`, dan pesan `--sync tidak didukung untuk input deck`; mode asing memakai `CLI-SYNC-MODE`. |
 
 `check` dan `doctor` tidak menerima `--out` atau `--dry-run`; `check` tidak
 pernah menulis output dan `doctor` hanya memeriksa environment. `check` pada
@@ -103,8 +107,9 @@ Input `.yaml`:
 - Target `slides` membangun PPTX di workspace sementara, meng-upload, dan
   menulis state `.autooffice/state/<stem>.json` di samping YAML. Tanpa
   `--keep`, PPTX sementara tidak ditinggalkan.
-- Workspace render sementara berada di direktori output. `--keep`
-  mempertahankannya dan mencetak path-nya.
+- Workspace render sementara berprefix `.deck-*` acak di direktori output.
+  `--keep` mempertahankannya dan mencetak
+  `[INFO] intermediate dipertahankan: <path>`.
 - Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
 - `--out DIR` mengubah direktori artefak final. State dan cache tetap berada
   di samping YAML.
@@ -120,7 +125,9 @@ caption, heading body, dan aset tidak divalidasi pada tahap ini. Untuk
 keberadaan aset, tetapi tidak merender PlantUML/math.
 
 Dry-run tidak menulis output, state, atau workspace dan tidak memanggil
-Google. Untuk deck, rencana yang dicetak mengikuti target yang diminta.
+Google. Untuk deck, keluaran sukses memuat `[OK] dry-run <input>: valid`,
+`[INFO] slide: N`, dan `[INFO] target: <targets>`; peringatan copy dicetak
+tanpa mengubah exit code, sedangkan error copy atau aset mengembalikan 1.
 
 File final ditulis atomik. Output yang sudah selesai tidak dihapus saat target
 lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
@@ -158,16 +165,18 @@ tidak ada fallback diam-diam.
 ## Contoh
 
 ```bash
+autooffice build examples/demo-deck/deck.v2.yaml --target pptx --dry-run
 autooffice build examples/demo-deck/deck.v2.yaml --target pptx --out out
 autooffice build examples/demo-deck/deck.v2.yaml --target slides
 autooffice build examples/thesis-single/document.md --target docx --keep
 autooffice check examples/thesis-single/document.md
 ```
 
-Perintah pertama menulis `out/deck.v2.pptx` dan `out/build.json` tanpa
-memanggil Google. Perintah kedua membangun dan mem-push presentasi baru, lalu
-menulis state di samping YAML. Perintah ketiga menulis DOCX dan `build.json`
-serta mempertahankan intermediate dan workspace.
+Perintah pertama hanya memvalidasi dan mencetak slide/target. Perintah kedua
+menulis `out/deck.v2.pptx` dan `out/build.json` tanpa memanggil Google.
+Perintah ketiga membangun dan mem-push presentasi baru, lalu menulis state di
+samping YAML. Perintah keempat menulis DOCX dan `build.json` serta
+mempertahankan intermediate dan workspace.
 
 ## Pemetaan acceptance
 
