@@ -148,3 +148,152 @@ def test_deck_check_reports_domain_error(
     captured = capsys.readouterr()
     assert "DECK-" in captured.err
     assert "Traceback" not in captured.err
+
+
+def test_deck_build_keep_retains_intermediate(
+    deck_v2: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    out = tmp_path / "out"
+
+    assert main(["build", str(deck_v2), "--target", "pptx", "--out", str(out), "--keep"]) == 0
+
+    retained = sorted(out.glob(".deck-*"))
+    assert len(retained) == 1
+    assert any(retained[0].iterdir())
+    assert "intermediate dipertahankan" in capsys.readouterr().out
+
+
+def test_deck_build_without_keep_removes_intermediate(
+    deck_v2: Path,
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "out"
+
+    assert main(["build", str(deck_v2), "--target", "pptx", "--out", str(out)]) == 0
+    assert list(out.glob(".deck-*")) == []
+
+
+def test_deck_dry_run_writes_nothing(
+    deck_v2: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    out = tmp_path / "out"
+    before = sorted(path.relative_to(tmp_path) for path in tmp_path.rglob("*"))
+
+    assert main(["build", str(deck_v2), "--target", "pptx", "--out", str(out), "--dry-run"]) == 0
+
+    after = sorted(path.relative_to(tmp_path) for path in tmp_path.rglob("*"))
+    captured = capsys.readouterr()
+    assert before == after
+    assert not out.exists()
+    assert not (tmp_path / ".autooffice").exists()
+    assert "[OK] dry-run" in captured.out
+    assert "[INFO] slide: 2" in captured.out
+    assert "[INFO] target: pptx" in captured.out
+
+
+def test_deck_dry_run_reports_copy_warning_on_stdout(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = tmp_path / "warning.yaml"
+    source.write_text(
+        """\
+schema: autooffice.deck/v2
+meta:
+  title: Deck Peringatan
+  author: Tim AutoOffice
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: prose
+    title: Peringatan
+    body: >-
+      Kalimat ini sengaja dibuat sangat panjang agar melewati batas jumlah kata
+      yang ditetapkan oleh copy checker bawaan deck v2 untuk peringatan sehingga
+      pengguna melihat peringatan di stdout tanpa menulis berkas
+""",
+        encoding="utf-8",
+    )
+
+    assert main(["build", str(source), "--target", "pptx", "--dry-run"]) == 0
+
+    captured = capsys.readouterr()
+    assert "[PERINGATAN]" in captured.out
+    assert "sentence_length" in captured.out
+    assert captured.err == ""
+
+
+def test_deck_dry_run_slides_does_not_require_google(
+    deck_v2: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
+    monkeypatch.setenv("AUTOOFFICE_GOOGLE_TOKEN", str(deck_v2.parent / "missing-token.json"))
+
+    assert main(["build", str(deck_v2), "--target", "slides", "--dry-run"]) == 0
+
+    captured = capsys.readouterr()
+    assert "[INFO] target: slides" in captured.out
+    assert not (deck_v2.parent / ".autooffice").exists()
+
+
+def test_deck_dry_run_invalid_yaml_returns_domain_error(
+    invalid_deck: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    out = tmp_path / "out"
+
+    assert (
+        main(["build", str(invalid_deck), "--target", "pptx", "--out", str(out), "--dry-run"]) == 1
+    )
+
+    captured = capsys.readouterr()
+    assert "DECK-" in captured.err
+    assert "Traceback" not in captured.err
+    assert not out.exists()
+
+
+def test_deck_dry_run_validates_transcript(
+    deck_v2: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (deck_v2.parent / "transcripts.md").write_text(
+        """\
+# Transkrip
+
+## s01. Cover
+**Perkiraan durasi:** 10 detik
+
+### Indonesia
+Pembuka deck ini menjelaskan isi presentasi secara singkat.
+""",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+
+    assert main(["build", str(deck_v2), "--target", "pptx", "--out", str(out), "--dry-run"]) == 1
+
+    captured = capsys.readouterr()
+    assert "DECK-INPUT" in captured.err
+    assert "s02" in captured.err
+    assert not out.exists()
+
+
+def test_deck_sync_rejection_does_not_advertise_slides(
+    deck_v2: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["build", str(deck_v2), "--target", "slides", "--sync", "diff"]) == 2
+
+    error = capsys.readouterr().err
+    assert "--sync tidak didukung untuk input deck" in error
+    assert "slides" not in error
