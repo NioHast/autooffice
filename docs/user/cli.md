@@ -101,9 +101,10 @@ autooffice --help
 
 `--out` harus menunjuk direktori, bukan berkas. `--theme` menimpa
 `theme.name`. `--theme` untuk `.md` ditolak. `--keep` didukung untuk `.md` dan
-`.yaml`; pada deck flag ini mempertahankan workspace `.deck-*`. `--sync` untuk
-deck selalu ditolak dengan kode keluar 2 dan pesan
-`--sync tidak didukung untuk input deck`.
+`.yaml`; pada deck flag ini mempertahankan workspace `.<stem>-*` untuk `pptx`
+atau `.<stem>-slides-*` untuk `slides` (mis. `laporan.yaml` menjadi
+`.laporan-*`). `--sync` untuk deck selalu ditolak dengan kode keluar 2 dan
+pesan `--sync tidak didukung untuk input deck`.
 
 ## Dry-run
 
