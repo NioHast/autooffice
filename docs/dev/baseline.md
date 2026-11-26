@@ -5,6 +5,9 @@ serta baseline byte PPTX untuk dua deck v2. Baseline dipakai sebagai pembanding
 saat mengubah engine, filter, `reference.docx`, template deck, atau isi contoh;
 angka di sini bukan jaminan kualitas visual.
 
+Baseline deck v2 terakhir mengacu pada commit final `8cae8d8`; hash deck
+diverifikasi ulang pada commit tersebut dan tidak berubah dari `bc14f4e`.
+
 ## Daftar Isi
 
 - [Apa yang diukur](#apa-yang-diukur)
@@ -125,9 +128,12 @@ sudah masuk setelah baseline lama:
 Demo berubah karena kedua sebab di atas; metpen berubah karena jalur notes yang
 sama. Template tidak berubah.
 
+Hash demo dan metpen diverifikasi ulang pada commit final `8cae8d8` (bukan hanya
+diukur sekali di `bc14f4e`); hasilnya sama dan template tidak berubah.
+
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-26; commit `bc14f4e` (`chore/deck-baseline2`).
+- Tanggal 2026-11-26; pengukuran awal `bc14f4e`, verifikasi ulang pada commit final `8cae8d8`.
 - AutoOffice 4.0.0, PlantUML 1.2026.10 (jar lokal), Java 21.0.13 Temurin.
 - `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` menunjuk instalasi lokal.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.
