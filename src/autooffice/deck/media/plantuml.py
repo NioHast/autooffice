@@ -17,8 +17,10 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..cache import CACHE_ROOT, PLANTUML_SUBDIR, cache_dir
 from ..errors import DECK_INPUT, DECK_RENDER, DECK_TOOL, DeckError
 
+PLANTUML_CACHE_DIR = CACHE_ROOT / PLANTUML_SUBDIR
 PLANTUML_ENV_VAR = "AUTOOFFICE_PLANTUML"
 JAVA_ENV_VAR = "AUTOOFFICE_JAVA"
 CACHE_FORMAT = 1
@@ -48,6 +50,11 @@ _PNG_BIT_DEPTHS = {
     4: frozenset({8, 16}),
     6: frozenset({8, 16}),
 }
+
+
+def plantuml_cache_dir(deck_root: str | Path) -> Path:
+    """Path cache PlantUML untuk satu root deck."""
+    return cache_dir(deck_root, PLANTUML_SUBDIR)
 
 
 def render_plantuml(
@@ -449,11 +456,13 @@ __all__ = [
     "JAVA_ENV_VAR",
     "MAX_PNG_BYTES",
     "MAX_SOURCE_BYTES",
+    "PLANTUML_CACHE_DIR",
     "PLANTUML_ENV_VAR",
     "PNG_SIGNATURE",
     "RENDER_OPTIONS",
     "RENDER_TIMEOUT_SECONDS",
     "CommandRunner",
     "PlantUmlRenderer",
+    "plantuml_cache_dir",
     "render_plantuml",
 ]

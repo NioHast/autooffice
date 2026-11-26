@@ -14,7 +14,7 @@ import autooffice.deck.math.omml as omml_module
 import autooffice.deck.render.build as build_module
 from autooffice.deck.config.loader import load_deck
 from autooffice.deck.errors import DECK_OUTPUT, DECK_RENDER, DECK_SCHEMA, DeckError
-from autooffice.deck.math.omml import PandocOmml
+from autooffice.deck.math.omml import PandocOmml, omml_cache_dir
 from autooffice.deck.math.package import inject_math
 from autooffice.deck.math.plan import math_shapes
 from autooffice.deck.math.text import Segment, split_math
@@ -318,6 +318,7 @@ def test_two_builds_are_byte_identical_and_reuse_pandoc_cache(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[tuple[str, ...]] = []
+    cache_dirs: list[Path] = []
     real_runner = omml_module._run_command
 
     def counting_runner(
@@ -329,6 +330,7 @@ def test_two_builds_are_byte_identical_and_reuse_pandoc_cache(
         return real_runner(command, data, timeout)
 
     def factory(cache_dir: Path) -> PandocOmml:
+        cache_dirs.append(cache_dir)
         return PandocOmml(cache_dir, runner=counting_runner)
 
     monkeypatch.setattr(build_module, "_create_math_converter", factory)
@@ -341,6 +343,7 @@ def test_two_builds_are_byte_identical_and_reuse_pandoc_cache(
 
     assert first.output.read_bytes() == second.output.read_bytes()
     assert len(calls) == 1
+    assert cache_dirs == [omml_cache_dir(source.parent), omml_cache_dir(source.parent)]
 
 
 @pytest.mark.integration
