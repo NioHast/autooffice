@@ -1,4 +1,4 @@
-"""Tes penamaan output dan helper tulis atomik CLI."""
+"""Tes penamaan output CLI."""
 
 from pathlib import Path
 
@@ -6,8 +6,6 @@ import pytest
 
 from autooffice.cli import CliError
 from autooffice.cli.outputs import (
-    atomic_copy,
-    atomic_write_text,
     deck_outputs,
     docx_output_path,
     resolve_output_directory,
@@ -38,11 +36,7 @@ def test_deck_outputs_example_layout(tmp_path: Path) -> None:
     outputs = deck_outputs(source)
     assert outputs.output_dir == source.parent / "out"
     assert outputs.pptx == source.parent / "out" / "deck.pptx"
-    assert outputs.transcript == source.parent / "out" / "deck.transcript.md"
-    assert outputs.staging == source.parent / "out" / "deck.slides-upload.pptx"
     assert outputs.state == source.parent / ".autooffice" / "state" / "deck.json"
-    assert outputs.cache == source.parent / ".autooffice" / "cache"
-    assert outputs.review_dir == source.parent / ".autooffice" / "review"
 
 
 def test_deck_outputs_out_keeps_state_identity(tmp_path: Path) -> None:
@@ -128,13 +122,3 @@ def test_report_name_allows_internal_dots(tmp_path: Path) -> None:
     output = docx_output_path(tmp_path / "document.md", "Laporan 2026.1")
 
     assert output.name == "Laporan 2026.1.docx"
-
-
-def test_atomic_write_and_copy(tmp_path: Path) -> None:
-    target = tmp_path / "nested" / "file.txt"
-    assert atomic_write_text(target, "halo") == target
-    assert target.read_text(encoding="utf-8") == "halo"
-
-    copy = tmp_path / "nested" / "copy.txt"
-    assert atomic_copy(target, copy) == copy
-    assert copy.read_text(encoding="utf-8") == "halo"

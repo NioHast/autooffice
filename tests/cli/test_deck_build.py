@@ -195,6 +195,55 @@ def test_deck_dry_run_writes_nothing(
     assert "[INFO] target: pptx" in captured.out
 
 
+def test_deck_dry_run_rejects_out_blocked_by_file(
+    deck_v2: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    out = blocker / "out"
+
+    assert main(["build", str(deck_v2), "--target", "pptx", "--out", str(out), "--dry-run"]) == 2
+
+    error = capsys.readouterr().err
+    assert "CLI-OUT-NOT-DIR" in error
+    assert blocker.is_file()
+    assert not out.exists()
+
+
+def test_deck_dry_run_rejects_unwritable_output_parent(
+    deck_v2: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr("autooffice.cli.outputs.os.access", lambda *_args: False)
+    out = tmp_path / "out"
+
+    assert main(["build", str(deck_v2), "--target", "pptx", "--out", str(out), "--dry-run"]) == 2
+
+    assert "CLI-OUT-CREATE" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_deck_build_rejects_out_blocked_by_file(
+    deck_v2: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    out = blocker / "out"
+
+    assert main(["build", str(deck_v2), "--target", "pptx", "--out", str(out)]) == 2
+
+    error = capsys.readouterr().err
+    assert "CLI-OUT-NOT-DIR" in error
+    assert blocker.is_file()
+    assert not out.exists()
+
+
 def test_deck_dry_run_reports_copy_warning_on_stdout(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
