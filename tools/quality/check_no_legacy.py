@@ -398,13 +398,41 @@ def _read_text(path: Path) -> str | None:
         return None
 
 
-def _legacy_directory_rule(relative: str) -> str | None:
-    """Kembalikan rule bila path direktori cocok dengan urutan legacy."""
+def _path_rule_matches(
+    relative: str,
+    *,
+    directory: bool,
+) -> tuple[tuple[str, str, str], ...]:
+    """Cocokkan nama file, komponen direktori, dan prefix legacy pada satu path.
+
+    Fungsi yang sama dipakai pemindaian worktree dan pemindaian index. Path
+    direktori hanya memakai aturan direktori; path file juga memakai aturan
+    nama file.
+    """
     parts = relative.split("/")
-    for sequence, rule, _description in LEGACY_DIRECTORY_RULES:
-        if len(parts) >= len(sequence) and tuple(parts[-len(sequence) :]) == sequence:
-            return rule
-    return None
+    matches: list[tuple[str, str, str]] = []
+    if not directory and parts[-1].casefold() == "package.json":
+        matches.append((relative, "package-json", "manifest Node legacy tidak boleh ada"))
+    if not directory:
+        for path, rule, description in LEGACY_FILE_RULES:
+            if relative == path:
+                matches.append((relative, rule, description))
+    for start, component in enumerate(parts):
+        if component.casefold() == "node_modules":
+            matches.append(
+                (
+                    "/".join(parts[: start + 1]),
+                    "node-modules",
+                    "direktori dependency Node legacy tidak boleh ada",
+                )
+            )
+        for sequence, rule, description in LEGACY_DIRECTORY_RULES:
+            if tuple(parts[start : start + len(sequence)]) == sequence:
+                matches.append(("/".join(parts[: start + len(sequence)]), rule, description))
+    ordered: dict[tuple[str, str, str], None] = {}
+    for match in matches:
+        ordered.setdefault(match, None)
+    return tuple(ordered)
 
 
 def _scan_tree(
@@ -420,47 +448,47 @@ def _scan_tree(
         for name in list(directory_names):
             path = location / name
             relative = path.relative_to(root).as_posix()
-            if name.casefold() == "node_modules":
-                if _has_guard_evidence(path, relative, tracked):
-                    suffix = "; masih dilacak git" if _matches_tracked(relative, tracked) else ""
-                    violations.append(
-                        Violation(
-                            relative,
-                            0,
-                            "node-modules",
-                            f"direktori dependency Node legacy tidak boleh ada{suffix}",
-                        )
-                    )
-                directory_names.remove(name)
-            else:
-                rule = _legacy_directory_rule(relative)
-                if rule is not None:
-                    if _has_guard_evidence(path, relative, tracked):
+            matches = _path_rule_matches(relative, directory=True)
+            if matches:
+                for match_relative, rule, description in matches:
+                    candidate = root / match_relative
+                    if _has_guard_evidence(candidate, match_relative, tracked):
                         suffix = (
-                            "; masih dilacak git" if _matches_tracked(relative, tracked) else ""
+                            "; masih dilacak git"
+                            if _matches_tracked(match_relative, tracked)
+                            else ""
                         )
                         violations.append(
                             Violation(
-                                relative,
+                                match_relative,
                                 0,
                                 rule,
-                                f"path legacy tidak boleh ada{suffix}",
+                                f"{description}{suffix}",
                             )
                         )
-                    directory_names.remove(name)
-                elif _is_skipped_directory(name):
-                    directory_names.remove(name)
+                directory_names.remove(name)
+            elif _is_skipped_directory(name):
+                directory_names.remove(name)
         for name in sorted(file_names):
             path = location / name
             relative = path.relative_to(root).as_posix()
-            if name.casefold() == "package.json":
-                violations.append(
-                    Violation(relative, 0, "package-json", "manifest Node legacy tidak boleh ada")
-                )
-            if relative == "scripts/word.ps1":
-                violations.append(
-                    Violation(relative, 0, "word-ps1", "adapter PowerShell legacy tidak boleh ada")
-                )
+            for match_relative, rule, description in _path_rule_matches(
+                relative,
+                directory=False,
+            ):
+                candidate = root / match_relative
+                if _has_guard_evidence(candidate, match_relative, tracked):
+                    suffix = (
+                        "; masih dilacak git" if _matches_tracked(match_relative, tracked) else ""
+                    )
+                    violations.append(
+                        Violation(
+                            match_relative,
+                            0,
+                            rule,
+                            f"{description}{suffix}",
+                        )
+                    )
             files.append(path)
     return files, violations
 
@@ -478,24 +506,8 @@ def _tracked_path_violations(root: Path, tracked: frozenset[str]) -> list[Violat
         )
 
     for item in sorted(tracked):
-        parts = item.split("/")
-        for index, part in enumerate(parts[:-1]):
-            if part.casefold() == "node_modules":
-                add(
-                    "/".join(parts[: index + 1]),
-                    "node-modules",
-                    "direktori dependency Node legacy tidak boleh ada",
-                )
-        if parts[-1].casefold() == "package.json":
-            add(item, "package-json", "manifest Node legacy tidak boleh ada")
-        for relative, rule, description in LEGACY_FILE_RULES:
-            if item == relative:
-                add(item, rule, description)
-        for sequence, rule, description in LEGACY_DIRECTORY_RULES:
-            limit = len(parts) - len(sequence) + 1
-            for start in range(limit):
-                if tuple(parts[start : start + len(sequence)]) == sequence:
-                    add("/".join(parts[: start + len(sequence)]), rule, description)
+        for relative, rule, description in _path_rule_matches(item, directory=False):
+            add(relative, rule, description)
     return list(findings.values())
 
 

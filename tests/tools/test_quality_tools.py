@@ -723,10 +723,31 @@ def test_index_helpers_agree_on_repository() -> None:
     removed = check_removed_features._read_tracked_index(root)
     legacy = check_no_legacy._read_tracked_index(root)
 
+    assert check_removed_features.GIT_TIMEOUT_SECONDS == check_no_legacy.GIT_TIMEOUT_SECONDS
     assert removed.files == legacy.files
     assert removed.error == legacy.error
     assert removed.skipped == legacy.skipped
     assert removed.files
+
+
+def test_index_helpers_share_skip_and_failure_behavior(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    removed = check_removed_features._read_tracked_index(tmp_path)
+    legacy = check_no_legacy._read_tracked_index(tmp_path)
+
+    assert removed.skipped is legacy.skipped is True
+    assert removed.error is None
+    assert legacy.error is None
+
+    (tmp_path / ".git").mkdir()
+    monkeypatch.setattr(check_removed_features.shutil, "which", lambda name: None)
+    removed_failure = check_removed_features._read_tracked_index(tmp_path)
+    legacy_failure = check_no_legacy._read_tracked_index(tmp_path)
+
+    assert removed_failure.files == legacy_failure.files == frozenset()
+    assert removed_failure.error == legacy_failure.error == "git tidak ditemukan"
 
 
 def test_removed_module_guards_match_cutover_set() -> None:
