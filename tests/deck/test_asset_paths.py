@@ -6,10 +6,11 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from autooffice.cli.deck_assets import missing_deck_assets
 from autooffice.deck import load_deck
-from autooffice.deck.errors import DECK_SCHEMA, DeckError
+from autooffice.deck.assets import missing_deck_assets
+from autooffice.deck.errors import DECK_INPUT, DECK_SCHEMA, DeckError
 from autooffice.deck.render.build import build_deck
+from autooffice.deck.slides.build_slides import SlidesClients, SlidesOptions, build_slides
 
 
 def _deck_text(source: str) -> str:
@@ -88,12 +89,16 @@ def test_build_and_check_find_real_asset_in_both_separator_forms(
     ("source", "message"),
     [
         (r"..\foto.png", "'..'"),
+        (r".\..\x.png", "'..'"),
         ("../foto.png", "'..'"),
         (r"C:\foto.png", "path relatif"),
         ("C:/foto.png", "path relatif"),
-        (r"\\server\share\foto.png", "path relatif"),
+        (r"\\server\share\x.png", "path relatif"),
         (r"\foto.png", "path relatif"),
         ("/foto.png", "path relatif"),
+        ("//[x]/foto.png", "path relatif"),
+        ("//server/share/x.png", "path relatif"),
+        ("http://[x/foto.png", "path relatif"),
     ],
 )
 def test_asset_source_rejects_traversal_and_absolute_paths(
@@ -109,6 +114,44 @@ def test_asset_source_rejects_traversal_and_absolute_paths(
     assert caught.value.code == DECK_SCHEMA
     assert caught.value.path == "slides[0].image1.source"
     assert message in caught.value.message
+
+
+class _UnusedClient:
+    """Client yang tidak boleh dipanggil saat validasi aset sudah gagal."""
+
+
+def test_build_deck_rejects_missing_asset_before_creating_output(tmp_path: Path) -> None:
+    deck_path = _write_deck(tmp_path, "assets/hilang.png")
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(deck_path, output)
+
+    error = caught.value
+    assert error.code == DECK_INPUT
+    assert error.path == str(deck_path)
+    assert "slide 's01', block 'image1' (image)" in error.message
+    assert "aset tidak ditemukan" in error.message
+    assert "assets/hilang.png" in error.message
+    assert not output.parent.exists()
+
+
+def test_build_slides_rejects_missing_asset_without_creating_workspace(tmp_path: Path) -> None:
+    deck_path = _write_deck(tmp_path, "assets/hilang.png")
+    output = tmp_path / "out"
+    clients = SlidesClients(
+        drive=_UnusedClient(),
+        slides=_UnusedClient(),
+        sheets=_UnusedClient(),
+    )
+
+    with pytest.raises(DeckError) as caught:
+        build_slides(deck_path, output, SlidesOptions(clients=clients))
+
+    assert caught.value.code == DECK_INPUT
+    assert "slide 's01', block 'image1' (image)" in caught.value.message
+    assert not output.exists()
+    assert not (tmp_path / ".autooffice").exists()
 
 
 def test_diagram_source_is_normalized_too(tmp_path: Path) -> None:

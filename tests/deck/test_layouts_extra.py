@@ -258,8 +258,10 @@ def test_missing_image_source_fails_with_deck_input(tmp_path: Path) -> None:
         build_deck(source, tmp_path / "out" / "deck.pptx")
 
     assert caught.value.code == DECK_INPUT
-    assert caught.value.path == "assets/hilang.png"
-    assert "tidak ditemukan" in caught.value.message
+    assert caught.value.path == str(source)
+    assert "slide 's01', block 'image1' (image)" in caught.value.message
+    assert "aset tidak ditemukan" in caught.value.message
+    assert "assets/hilang.png" in caught.value.message
 
 
 def test_verify_output_requires_exact_image_alt(tmp_path: Path) -> None:

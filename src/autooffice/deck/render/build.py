@@ -16,6 +16,7 @@ from pathlib import Path
 
 from lxml import etree
 
+from ..assets import require_deck_assets
 from ..config.loader import load_deck
 from ..copy import Diagnostic, check_copy, has_errors, load_copy_config_for_deck
 from ..copy.config import copy_config_path
@@ -528,6 +529,7 @@ def build_deck(
     source_path = Path(source)
     output_path = Path(output)
     deck = load_deck(source_path)
+    require_deck_assets(deck, source_path)
     selected_theme = theme if theme is not None else deck.theme_name
     assert_template(selected_theme)
     warnings: list[str] = []
