@@ -41,9 +41,9 @@ def resolve_output_directory(source: Path, out: Path | None) -> Path:
     """
     if out is not None:
         expanded = out.expanduser()
-        if expanded.exists() and not expanded.is_dir():
+        if _lexists(expanded) and not expanded.is_dir():
             raise CliError(
-                f"--out harus direktori, bukan berkas: {expanded}",
+                f"--out harus direktori, bukan berkas atau symlink rusak: {expanded}",
                 code="CLI-OUT-NOT-DIR",
                 exit_code=2,
             )
@@ -64,19 +64,17 @@ def validate_output_directory(path: Path) -> Path:
     muncul saat ``mkdir`` di build. Fungsi ini tidak menulis apa pun.
     """
     expanded = path.expanduser()
-    if expanded.exists():
+    if _lexists(expanded):
         if not expanded.is_dir():
             raise CliError(
-                f"--out harus direktori, bukan berkas: {expanded}",
+                f"--out harus direktori, bukan berkas atau symlink rusak: {expanded}",
                 code="CLI-OUT-NOT-DIR",
                 exit_code=2,
                 path=str(expanded),
             )
         ancestor = expanded
     else:
-        ancestor = expanded.parent
-        while not ancestor.exists() and ancestor != ancestor.parent:
-            ancestor = ancestor.parent
+        ancestor = _nearest_existing_path(expanded.parent)
         if not ancestor.is_dir():
             raise CliError(
                 f"direktori output tidak dapat dibuat karena {ancestor} bukan direktori: "
@@ -102,15 +100,16 @@ def docx_output_path(source: Path, report_name: str, out: Path | None = None) ->
 
 
 def validate_deck_input(source: Path) -> None:
-    """Validasi nama input dan identitas ``.autooffice`` tanpa membuat apa pun.
+    """Validasi nama input, identitas ``.autooffice``, dan berkas state.
 
     Bagian baca-saja dari validasi output deck, dipakai ``check`` sebagai
     preflight agar penamaan input dan guard state konsisten dengan build dan
     dry-run. Direktori output tidak diperiksa di sini karena ``check`` tidak
     menulis output.
     """
-    _deck_stem(source)
-    _safe_state_root(source.parent, source)
+    stem = _deck_stem(source)
+    state_root = _safe_state_root(source.parent, source)
+    _validated_state_file(state_root / "state", stem, source)
 
 
 def validate_deck_outputs(
@@ -123,24 +122,28 @@ def validate_deck_outputs(
 
     Satu-satunya jalur validasi output deck: build memakai hasilnya untuk
     menulis, dry-run memanggilnya lalu membuang hasil. Pemeriksaan mencakup
-    stem input, direktori output (termasuk leluhur yang dapat ditulisi), dan
-    identitas ``.autooffice`` di samping YAML. State selalu berada di samping
-    YAML agar ``--out`` tidak mengubah identitas state.
+    stem input, direktori output (termasuk leluhur yang dapat ditulisi),
+    identitas ``.autooffice``, dan berkas state ``state/<stem>.json``. State
+    selalu berada di samping YAML agar ``--out`` tidak mengubah identitas
+    state.
 
     ``require_writable_state`` dipakai target ``slides`` karena publish baru
-    menulis state setelah presentasi remote berhasil; direktori state yang
-    tidak dapat ditulis harus ditolak sebelum kredensial dan publish.
+    menulis state setelah presentasi remote berhasil; direktori atau berkas
+    state yang tidak dapat ditulis harus ditolak sebelum kredensial dan
+    publish.
     """
     stem = _deck_stem(source)
     output_dir = validate_output_directory(resolve_output_directory(source, out))
     state_root = _safe_state_root(source.parent, source)
+    state_dir = state_root / "state"
+    state_file = _validated_state_file(state_dir, stem, source)
     if require_writable_state:
-        _require_writable_state(state_root, source)
+        _require_writable_state(state_dir, state_file, source)
     return DeckOutputs(
         source=source,
         output_dir=output_dir,
         pptx=output_dir / f"{stem}.pptx",
-        state=state_root / "state" / f"{stem}.json",
+        state=state_file,
     )
 
 
@@ -165,6 +168,14 @@ def ensure_directory(path: Path) -> Path:
     return path
 
 
+def _lexists(path: Path) -> bool:
+    """True bila path ada di filesystem, termasuk symlink yang targetnya hilang."""
+    try:
+        return os.path.lexists(path)
+    except OSError:
+        return False
+
+
 def _is_writable_directory(path: Path) -> bool:
     """True bila direktori ada dan dapat ditulisi tanpa menulis apa pun."""
     try:
@@ -176,14 +187,67 @@ def _is_writable_directory(path: Path) -> bool:
 def _nearest_existing_path(path: Path) -> Path:
     """Kembalikan ``path`` bila ada, atau leluhur terdekat yang ada."""
     current = path
-    while not current.exists() and current != current.parent:
+    while not _lexists(current) and current != current.parent:
         current = current.parent
     return current
 
 
-def _require_writable_state(state_root: Path, source: Path) -> None:
-    """Pastikan direktori state dapat ditulis tanpa membuat apa pun."""
-    state_dir = state_root / "state"
+def _validated_state_file(state_dir: Path, stem: str, source: Path) -> Path:
+    """Validasi berkas state yang sudah ada sebelum dibaca atau ditimpa.
+
+    Berkas state harus regular file langsung di ``.autooffice/state`` dan tidak
+    boleh symlink/junction. Path yang belum ada dikembalikan apa adanya agar
+    pemanggil dapat memeriksa direktori induknya.
+    """
+    state_file = state_dir / f"{stem}.json"
+    if not _lexists(state_file):
+        return state_file
+    if _is_link(state_file):
+        raise CliError(
+            f"berkas state tidak boleh symlink/junction: {state_file}",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        )
+    try:
+        resolved = state_file.resolve(strict=True)
+        expected_dir = state_dir.resolve()
+    except (OSError, RuntimeError) as exc:
+        raise CliError(
+            f"berkas state tidak dapat di-resolve: {state_file}: {exc}",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        ) from exc
+    if resolved.parent != expected_dir or not resolved.is_file():
+        raise CliError(
+            f"berkas state bukan regular file di direktori state: {state_file}",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        )
+    return resolved
+
+
+def _require_writable_state(state_dir: Path, state_file: Path, source: Path) -> None:
+    """Pastikan berkas state atau direktori induknya dapat ditulis tanpa menulis."""
+    if _lexists(state_file):
+        try:
+            writable = (
+                state_file.is_file()
+                and os.access(state_file, os.W_OK)
+                and _is_writable_directory(state_dir)
+            )
+        except OSError:
+            writable = False
+        if not writable:
+            raise CliError(
+                f"berkas state tidak dapat ditimpa: {state_file}",
+                code="CLI-STATE-PATH",
+                exit_code=2,
+                path=str(source),
+            )
+        return
     if not _is_writable_directory(_nearest_existing_path(state_dir)):
         raise CliError(
             f"direktori state tidak dapat ditulis: {state_dir}",
@@ -376,7 +440,6 @@ def _safe_state_root(document_dir: Path, source: Path) -> Path:
         ("cache",),
         ("cache", "plantuml"),
         ("cache", "omml"),
-        ("review",),
     ):
         expected = resolved_state.joinpath(*parts)
         _require_exact_internal_path(

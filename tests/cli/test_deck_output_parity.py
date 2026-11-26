@@ -170,6 +170,26 @@ def test_check_matches_build_for_state_root_file(
     assert not out.exists()
 
 
+def test_dry_run_matches_build_when_out_is_dangling_symlink(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _write_deck(tmp_path)
+    out = tmp_path / "out"
+    target = tmp_path / "missing-target"
+    try:
+        out.symlink_to(target, target_is_directory=True)
+    except OSError as exc:  # pragma: no cover - izin symlink Windows
+        pytest.skip(f"symlink direktori tidak tersedia: {exc}")
+
+    (dry_code, dry_stderr), (build_code, build_stderr) = _failing_commands(capsys, source, out)
+
+    assert dry_code == build_code == 2
+    assert "CLI-OUT-NOT-DIR" in dry_stderr
+    assert dry_stderr == build_stderr
+    assert not target.exists()
+
+
 def test_dry_run_matches_build_when_out_points_to_file(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

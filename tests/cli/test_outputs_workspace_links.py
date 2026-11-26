@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from autooffice.cli import CliError
-from autooffice.cli.outputs import validate_deck_outputs
+from autooffice.cli.outputs import validate_deck_input, validate_deck_outputs
 
 _SENTINEL = "jangan hilang"
 _OUTSIDE = "sentinel luar"
@@ -44,6 +44,14 @@ def _remove_dir_link(link: Path) -> None:
         link.unlink()
     except OSError:  # pragma: no cover - junction Windows lama
         link.rmdir()
+
+
+def _file_link_or_skip(link: Path, target: Path) -> None:
+    """Buat symlink berkas atau lewati tes bila tidak tersedia."""
+    try:
+        link.symlink_to(target)
+    except OSError as exc:  # pragma: no cover - izin symlink Windows
+        pytest.skip(f"symlink berkas tidak tersedia: {exc}")
 
 
 def _source_with_sentinel(tmp_path: Path, name: str = "document.md") -> tuple[Path, Path]:
@@ -88,7 +96,7 @@ def test_deck_outputs_rejects_state_root_link_to_internal_target(
         _remove_dir_link(link)
 
 
-@pytest.mark.parametrize("child", ["state", "cache", "review"])
+@pytest.mark.parametrize("child", ["state", "cache"])
 def test_deck_outputs_rejects_state_child_link_to_git(tmp_path: Path, child: str) -> None:
     source, outside = _source_with_sentinel(tmp_path, "deck.yaml")
     document = source.parent
@@ -206,3 +214,76 @@ def test_normal_state_directories_are_accepted(tmp_path: Path) -> None:
     (document / ".autooffice" / "state").mkdir(parents=True)
 
     assert validate_deck_outputs(source).state == document / ".autooffice" / "state" / "deck.json"
+
+
+def test_deck_outputs_rejects_state_file_symlink_outside(tmp_path: Path) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    state_dir = source.parent / ".autooffice" / "state"
+    state_dir.mkdir(parents=True)
+    target = tmp_path / "outside-state.json"
+    target.write_text("{}", encoding="utf-8")
+    link = state_dir / "deck.json"
+    _file_link_or_skip(link, target)
+    try:
+        with pytest.raises(CliError, match="symlink") as error:
+            validate_deck_outputs(source)
+
+        assert error.value.code == "CLI-STATE-PATH"
+        assert target.read_text(encoding="utf-8") == "{}"
+    finally:
+        link.unlink(missing_ok=True)
+
+
+def test_deck_input_rejects_state_file_symlink_outside(tmp_path: Path) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    state_dir = source.parent / ".autooffice" / "state"
+    state_dir.mkdir(parents=True)
+    target = tmp_path / "outside-state.json"
+    target.write_text("{}", encoding="utf-8")
+    link = state_dir / "deck.json"
+    _file_link_or_skip(link, target)
+    try:
+        with pytest.raises(CliError, match="symlink") as error:
+            validate_deck_input(source)
+
+        assert error.value.code == "CLI-STATE-PATH"
+    finally:
+        link.unlink(missing_ok=True)
+
+
+def test_deck_outputs_rejects_read_only_state_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    state_dir = source.parent / ".autooffice" / "state"
+    state_dir.mkdir(parents=True)
+    state_file = state_dir / "deck.json"
+    state_file.write_text("{}", encoding="utf-8")
+    real_access = os.access
+
+    def access(path: str | Path, mode: int) -> bool:
+        if Path(path) == state_file and mode & os.W_OK:
+            return False
+        return real_access(path, mode)
+
+    monkeypatch.setattr("autooffice.cli.outputs.os.access", access)
+
+    assert validate_deck_outputs(source).state == state_file
+    with pytest.raises(CliError, match="berkas state tidak dapat ditimpa") as error:
+        validate_deck_outputs(source, require_writable_state=True)
+
+    assert error.value.code == "CLI-STATE-PATH"
+    assert state_file.read_text(encoding="utf-8") == "{}"
+
+
+def test_deck_outputs_accepts_regular_review_file(tmp_path: Path) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    autooffice = source.parent / ".autooffice"
+    autooffice.mkdir()
+    (autooffice / "review").write_text("bukan direktori", encoding="utf-8")
+
+    outputs = validate_deck_outputs(source)
+
+    assert outputs.state == autooffice / "state" / "deck.json"
+    assert (autooffice / "review").is_file()
