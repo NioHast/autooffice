@@ -24,8 +24,8 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - [11. Jangan menambah fallback senyap untuk input wajib](#11-jangan-menambah-fallback-senyap-untuk-input-wajib)
 - [12. Setiap perbaikan bug wajib punya test regresi](#12-setiap-perbaikan-bug-wajib-punya-test-regresi)
 - [13. Verifikasi artefak final, bukan metadata build](#13-verifikasi-artefak-final-bukan-metadata-build)
-- [14. Sinkronkan pengukuran layout dengan renderer](#14-sinkronkan-pengukuran-layout-dengan-renderer)
-- [15. Validasi input tidak tepercaya dengan byte aktual](#15-validasi-input-tidak-tepercaya-dengan-byte-aktual)
+- [14. Sinkronkan spec, token, dan template](#14-sinkronkan-spec-token-dan-template)
+- [15. Validasi input tidak tepercaya pada batas yang benar-benar ada](#15-validasi-input-tidak-tepercaya-pada-batas-yang-benar-benar-ada)
 - [16. Build gagal tidak boleh merusak sumber atau output lama](#16-build-gagal-tidak-boleh-merusak-sumber-atau-output-lama)
 - [17. Jalankan gate penuh, bukan test subset](#17-jalankan-gate-penuh-bukan-test-subset)
 - [18. Kontrak lane ditulis sebelum kode](#18-kontrak-lane-ditulis-sebelum-kode)
@@ -156,13 +156,13 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Aturan:** Input wajib yang hilang, kosong, atau tidak valid harus melempar
   error domain. Jangan menambah nilai default atau jalur alternatif tersembunyi
   agar build tetap jalan.
-- **Alasan:** Registry layout kosong, slide custom tanpa `rows`, `ctx.output_dir`
-  hilang, environment Pandoc invalid, dan sync Google tanpa hasil eksplisit
-  sempat diterima sebagai sukses.
-- **Ditegakkan oleh:** `tests/deck/test_layouts_extra.py`,
-  `tests/deck/test_layouts_extra.py`, `tests/docx/test_front_matter_corpus.py`, dan
-  `tests/deck/test_copy_transcript.py`; setiap penghapusan fallback dicatat di
-  `AUTO_OFFICE_EXECUTION_LOG.md`.
+- **Alasan:** Template hash yang tidak cocok, slot wajib hilang, aset yang
+  tidak ditemukan, environment Pandoc/PlantUML invalid, dan kredensial Google
+  yang tidak lengkap harus gagal dengan pesan domain, bukan menghasilkan
+  output setengah jadi.
+- **Ditegakkan oleh:** `tests/deck/test_schema.py`,
+  `tests/deck/test_build.py`, `tests/deck/test_plantuml.py`,
+  `tests/deck/slides/test_publish.py`, dan `tests/docx/test_front_matter_corpus.py`.
 
 ## 12. Setiap perbaikan bug wajib punya test regresi
 
@@ -177,38 +177,38 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 
 ## 13. Verifikasi artefak final, bukan metadata build
 
-- **Aturan:** Coverage, caption, tabel, chart, dan teks harus diverifikasi dari
-  DOCX atau PPTX final. Metadata, notes, YAML, model internal, dan state
-  renderer bukan bukti.
-- **Alasan:** Caption chart dibuang tetapi tetap dihitung coverage lewat
-  metadata; key yang hanya ada di metadata harus ditolak.
-- **Ditegakkan oleh:** `tests/deck/test_schema.py` dan suite
-  kontrak di `tests/deck/`.
+- **Aturan:** Placeholder, tabel, chart, picture, alt, notes, dan math harus
+  diverifikasi dari DOCX atau PPTX final. Metadata build, manifest, YAML, dan
+  state bukan bukti bahwa output benar.
+- **Alasan:** Placeholder yang tersisa atau teks contoh di template bisa lolos
+  dari pemeriksaan model; verifier harus membaca shape dan XML nyata.
+- **Ditegakkan oleh:** `tests/deck/test_verify_output_edges.py`,
+  `tests/deck/test_build.py`, dan `src/autooffice/deck/verify/output.py`.
 
-## 14. Sinkronkan pengukuran layout dengan renderer
+## 14. Sinkronkan spec, token, dan template
 
-- **Aturan:** Saat ukuran, margin, gutter, line-height, atau bobot font berubah
-  di renderer, perbarui `measure.py`, test pengukuran, dan golden visual pada
-  perubahan yang sama.
-- **Alasan:** Pengukuran code tidak menghitung filename, gap, dan gutter nomor
-  baris; pengukuran tabel tidak memakai bobot kolom emphasis; notes memakai
-  `a:spcPct` sementara renderer lain memakai `a:spcPts`.
-- **Ditegakkan oleh:** `tests/deck/test_layouts_extra.py`,
-  `tests/deck/test_build.py`, dan
-  `tests/deck/test_build.py`.
+- **Aturan:** Saat layout, slot, span, ukuran, warna, atau tipografi berubah,
+  perbarui `template-spec.yaml` atau token, jalankan generator template, lalu
+  perbarui hash dan test. Jangan mengedit PPTX template manual.
+- **Alasan:** Template yang menyimpang dari spec membuat binder mengisi
+  placeholder yang salah atau checker hash gagal; geometri runtime tidak
+  dihitung ulang.
+- **Ditegakkan oleh:** `tools/deck_template/build.py --check`,
+  `tools/quality/check_deck_template.py`, dan
+  `tests/deck/test_template_contract.py`.
 
-## 15. Validasi input tidak tepercaya dengan byte aktual
+## 15. Validasi input tidak tepercaya pada batas yang benar-benar ada
 
-- **Aturan:** Batasi input tidak tepercaya berdasarkan byte yang benar-benar
-  dibaca, bukan ukuran yang diklaim metadata. Baca lewat stream dengan batas
-  per entry dan total.
-- **Alasan:** `ZipInfo.file_size` dan `compress_size` dipercaya; central
-  directory dengan `file_size = 0` melewati batas. Loader YAML memakai `stat()`
-  lalu `read_bytes()` sehingga file dapat membesar di antara kedua operasi.
-- **Ditegakkan oleh:** `tests/docx/test_package_roundtrip.py`
-  (`test_read_zip_rejects_understated_file_size_bomb`,
-  `test_read_zip_rejects_actual_compression_ratio`) dan
-  `tests/deck/test_schema.py::test_load_deck_reads_at_most_limit_plus_one`.
+- **Aturan:** Jangan mengklaim batas keamanan yang tidak ditegakkan kode.
+  Dokumen harus menyebut batas ukuran, kedalaman, timeout, dan validasi format
+  yang benar-benar diperiksa.
+- **Alasan:** Cutover deck menghapus helper ZIP bersama; beberapa dokumen lama
+  masih mengklaim batas entry dan rasio kompresi yang tidak lagi ada. Loader
+  deck sekarang memakai batas ukuran 1 MiB dan kedalaman 20, sedangkan
+  PlantUML memakai batas sumber/PNG sendiri.
+- **Ditegakkan oleh:** `tests/deck/test_schema.py`,
+  `tests/deck/test_plantuml.py`, `src/autooffice/deck/config/loader.py`, dan
+  `src/autooffice/deck/media/plantuml.py`.
 
 ## 16. Build gagal tidak boleh merusak sumber atau output lama
 

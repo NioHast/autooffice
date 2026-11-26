@@ -7,8 +7,8 @@ dibuat akan dimiliki akun Google yang memberi izin.
 
 Semua perintah dijalankan dari akar repo AutoOffice di PowerShell. Setelah
 selesai, token tersimpan di luar repo, `autooffice doctor --target slides`
-siap, dan deck demo dapat di-push, di-diff, di-pull, serta di-apply ke Google
-Slides.
+siap, dan deck demo dapat di-push satu arah ke Google Slides. Tidak ada pull,
+diff, atau apply.
 
 ## Daftar isi
 
@@ -275,77 +275,48 @@ test berikut.
 ## 9. Live smoke test Slides
 
 Smoke test ini membuat file nyata di Google Drive akun Anda. Gunakan akun uji,
-bukan akun produksi.
+bukan akun produksi. Langkah ini manual; repo belum menjalankan Google live di
+gate otomatis dan tidak boleh mengklaim hasilnya sudah terverifikasi.
 
-Salin deck demo ke folder sementara, hapus artefak build yang terbawa, lalu
+Salin deck demo v2 ke folder sementara, hapus artefak build yang terbawa, lalu
 periksa sumbernya:
 
 ```powershell
 $smoke = Join-Path $env:TEMP "autooffice-slides-smoke"
 Remove-Item -Recurse -Force $smoke -ErrorAction SilentlyContinue
 Copy-Item -Recurse -Force examples\demo-deck $smoke
-Remove-Item -Recurse -Force "$smoke\out", "$smoke\.autooffice", "$smoke\.autooffice-build" -ErrorAction SilentlyContinue
-uv run autooffice check "$smoke\deck.yaml"
+Remove-Item -Recurse -Force "$smoke\out", "$smoke\.autooffice" -ErrorAction SilentlyContinue
+uv run autooffice check "$smoke\deck.v2.yaml"
 ```
 
-Push pertama membuat spreadsheet, linked chart, presentasi Slides, dan state
-lokal:
+Push membuat presentasi Slides baru, satu spreadsheet chart, linked chart, dan
+state lokal. CLI mencetak URL presentasi:
 
 ```powershell
-uv run autooffice build "$smoke\deck.yaml" --target slides --sync push
+uv run autooffice build "$smoke\deck.v2.yaml" --target slides
 ```
 
-Baca URL presentasi dan spreadsheet dari state, lalu buka presentasi:
+Buka URL yang dicetak. State di `.autooffice/state/deck.v2.json` hanya memuat
+ID dan metadata chart, bukan URL atau token:
 
 ```powershell
-$state = Get-Content "$smoke\.autooffice\state\deck.json" -Raw | ConvertFrom-Json
-$state.presentation_url
-$state.spreadsheet_url
-Start-Process $state.presentation_url
+$state = Get-Content "$smoke\.autooffice\state\deck.v2.json" -Raw | ConvertFrom-Json
+$state.presentation_id
+$state.spreadsheet_id
+$state.charts.PSObject.Properties.Name
 ```
 
-Ubah satu teks ber-key di Google Slides, misalnya judul slide pertama dengan key
-`s01.title.text`, lalu simpan. Setelah itu jalankan ketiga mode review:
-
-```powershell
-uv run autooffice build "$smoke\deck.yaml" --target slides --sync diff
-uv run autooffice build "$smoke\deck.yaml" --target slides --sync pull
-uv run autooffice build "$smoke\deck.yaml" --target slides --sync apply
-```
-
-Hasilnya berada di `.autooffice/review/` di samping `deck.yaml`:
-
-| Mode | Output | Isi |
-| --- | --- | --- |
-| `diff` | `deck.diff.json` | Report perubahan teks remote terhadap YAML. |
-| `pull` | `deck.pulled.yaml` | Salinan YAML baru dengan teks remote yang berubah. |
-| `apply` | `deck.applied.yaml` | Salinan YAML baru hasil penerapan diff. |
-
-Periksa berkas review:
-
-```powershell
-Get-ChildItem "$smoke\.autooffice\review"
-Get-Content "$smoke\.autooffice\review\deck.diff.json" -Raw
-```
-
-Mode `diff`, `pull`, dan `apply` tidak merender ulang dan tidak pernah mengubah
-`$smoke\deck.yaml`. Selain berkas review, ketiga mode memperbarui state dengan
-revision ID remote; `pull` dan `apply` tidak menulis YAML sumber. Mode tersebut
-memerlukan state dari push pertama; tanpa state, CLI akan meminta Anda
-menjalankan push lebih dulu.
-
-> **Catatan target:** target `all` sudah dihapus dari CLI dan kini ditolak
-> sebagai target tidak valid dengan kode keluar 2. Tulis target eksplisit;
-> untuk alur ini gunakan `--target slides`. Flag `--sync` hanya valid bila
-> target berisi `slides`, jadi jangan menggabungkannya dengan target lain pada
-> alur ini.
-
-Setelah selesai, hapus presentasi dan spreadsheet lewat URL di atas, lalu hapus
-folder sementara:
+Periksa bahwa presentasi memiliki slide, chart tampil sebagai linked chart, dan
+data chart ada di spreadsheet. Setelah selesai, hapus presentasi dan spreadsheet
+lewat Google Drive, lalu hapus folder sementara:
 
 ```powershell
 Remove-Item -Recurse -Force $smoke
 ```
+
+> **Catatan target:** target `all` dan `pdf` tidak ada. Gunakan `--target
+> slides` untuk push. `--sync` tidak didukung untuk deck dan ditolak dengan
+> kode keluar 2.
 
 ## 10. Troubleshooting
 
@@ -369,9 +340,9 @@ Remove-Item -Recurse -Force $smoke
 - Token memuat refresh token dan client secret. Jangan mencetak isi token,
   melampirkannya ke issue, atau mengirimkannya lewat chat. Cukup cetak path dan
   daftar scope seperti pada langkah verifikasi.
-- State `.autooffice/state/<stem>.json` menyimpan ID/URL presentasi dan
-  spreadsheet serta metadata sinkronisasi, bukan token. Meskipun begitu, jangan
-  commit direktori `.autooffice/` karena itu artefak lokal.
+- State `.autooffice/state/<stem>.json` menyimpan ID presentasi, ID
+  spreadsheet, dan metadata chart, bukan token atau URL. Meskipun begitu,
+  jangan commit direktori `.autooffice/` karena itu artefak lokal.
 - Untuk mencabut akses, buka setelan Keamanan akun Google Anda, pilih
   **Third-party apps & services** (di UI lama: **Apps with account access**),
   lalu hapus akses AutoOffice. Setelah itu hapus token lokal:
@@ -419,7 +390,7 @@ didukung.
 
 ## Referensi
 
-- [CLI AutoOffice](cli.md) untuk target, flag `--sync`, dan kode keluar.
+- [CLI AutoOffice](cli.md) untuk target, flag, dan kode keluar.
 - [Authoring deck](deck-authoring.md) untuk struktur `deck.yaml` dan alur build.
 - [Kontrak state Google](../contracts/google-state.md) untuk isi state dan
   kepemilikan file.

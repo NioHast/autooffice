@@ -22,7 +22,7 @@ environment proyek.
 | Build backend | `setuptools.build_meta` |
 | Entry point | `autooffice = "autooffice.cli.main:main"` |
 | Package discovery | `src` |
-| Package data | `autooffice = ["assets/**/*", "design/data/**/*", "docx/data/**/*"]` |
+| Package data | `assets/**/*`, `deck/data/**/*`, `design/data/**/*`, `docx/data/**/*` |
 
 Nama distribusi dan entry point resmi adalah `autooffice`.
 
@@ -30,9 +30,9 @@ Nama distribusi dan entry point resmi adalah `autooffice`.
 
 | Jenis | Paket | Alasan |
 | --- | --- | --- |
-| Runtime | `lxml`, `markdown-it-py`, `pillow`, `python-pptx`, `ruamel.yaml` | Parser DOCX/XML, tokenizer Markdown untuk validasi fence dan ekstraksi PlantUML, pengukuran font layout deck, renderer PPTX, dan parser YAML. |
-| Dev | `pytest`, `python-docx`, `mypy`, `ruff`, `pytest-cov`, `hypothesis`, `import-linter`, `cosmic-ray` | Tes dan tooling pengembangan. |
-| Google | `google-api-python-client`, `google-auth-oauthlib` | Target `slides` dan sinkronisasi Google. |
+| Runtime | `aspose-slides-foss`, `lxml`, `markdown-it-py`, `matplotlib`, `pillow`, `python-pptx`, `ruamel.yaml` | Binder PPTX, parser DOCX/XML, tokenizer Markdown, render math PNG, pengukuran font tabel, verifier/template PPTX, dan parser YAML. |
+| Dev | `pytest`, `python-docx`, `mypy`, `ruff`, `pytest-cov`, `hypothesis`, `import-linter`, `cosmic-ray`, `openpyxl` | Tes dan tooling pengembangan. |
+| Google | `google-api-python-client`, `google-auth-oauthlib` | Target `slides` push satu arah. |
 
 `python-docx` hanya dependensi dev. Paket itu dipakai tes untuk membuat
 fixture DOCX dan memeriksa hasil build, bukan oleh pipeline produksi. Tidak ada
@@ -41,9 +41,11 @@ extra `windows`, `pywin32`, atau dependensi PDF.
 `src/autooffice/docx/data/` wajib ikut sebagai package data karena berisi
 `reference.docx`, logo, dan CSL format. Data dibaca lewat
 `src/autooffice/docx/config/resolve.py`; tidak ada fallback ke direktori kerja.
-Data design berada di `src/autooffice/design/data/`. Aset font yang dibawa hanya
-Liberation Sans (Regular dan Bold) untuk pengukuran layout; font itu tidak
-ditanam ke PPTX dan bukan family tampilan.
+Data design berada di `src/autooffice/design/data/`. Data deck berada di
+`src/autooffice/deck/data/`: `template-spec.yaml`, dua template PPTX, dan
+`templates.sha256`. Aset font yang dibawa hanya Liberation Sans (Regular dan
+Bold) untuk pengukuran tabel; font itu tidak ditanam ke PPTX dan bukan family
+tampilan.
 
 ## Environment pengembangan
 

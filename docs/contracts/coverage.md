@@ -116,21 +116,15 @@ baik dialokasikan ke modul kritis, mutation testing, dan test perilaku.
 14. Angka 100% tanpa assertion perilaku tetap dianggap gagal oleh test-quality
     checker.
 15. Data branch wajib ada; checker menolak `.coverage` tanpa arc branch.
-16. Field block `caption` dan field slide `source` dihapus oleh ADR 0017;
-    keduanya tidak lagi menghasilkan key, shape, atau temuan coverage.
+16. Tidak ada key teks atau coverage plan di deck v2. `check_coverage.py`
+    mengukur modul kritis dan adapter berdasarkan eksekusi test, bukan daftar
+    key.
 
 ## Exclusion terdaftar
 
-Setiap exclusion tambahan wajib mengisi tabel:
-
-| File | Baris/fungsi | Alasan | Approver | Tanggal |
-| --- | --- | --- | --- | --- |
-| `src/autooffice/deck/copy/rules` | `parse_closer_key`, baris 171-172 | `_ONE_LINE_CLOSER_KEY` menjamin `index` memuat minimal satu digit, sehingga `numeric is None` tidak dapat terjadi. | integration owner | 2026-11-14 |
-| `src/autooffice/deck/transcript/parser.py` | `_start_language`, baris 242-248 | `### English` mensyaratkan `builder.indonesian` sudah ada; `### Indonesia` berikutnya selalu ditangkap cabang duplikat Indonesia di baris 235. | integration owner | 2026-11-14 |
-| `src/autooffice/deck/transcript/parser.py` | `_buffer_for`, baris 370-371 | `_buffer_for` hanya dipanggil setelah `_start_language` membuat buffer Indonesia; fallback `builder.indonesian is None` tidak dapat dijangkau lewat parser publik. | integration owner | 2026-11-14 |
-| `src/autooffice/deck/transcript/parser.py` | `_buffer_for`, baris 373-374 | `_buffer_for` hanya dipanggil setelah `_start_language` membuat buffer English; fallback `builder.english is None` tidak dapat dijangkau lewat parser publik. | integration owner | 2026-11-14 |
-
-Menghapus entri yang masih dipakai berarti gate harus dijalankan ulang.
+Tidak ada exclusion tambahan saat ini. Bila exclusion ditambahkan, setiap
+entri wajib menyebut file, baris/fungsi, alasan, approver, dan tanggal, lalu
+gate harus dijalankan ulang.
 
 ## Perintah gate
 
@@ -161,9 +155,8 @@ sukses, bukan karena file di-omit.
 
 ## Pemetaan acceptance
 
-Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan
-`tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini
-dijadwalkan di lane implementasi terkait.
+Test bentuk schema ada di `tests/deck/test_schema.py`; test perilaku ada di
+suite per modul yang dicakup.
 
 | Invarian | Bukti |
 | --- | --- |
@@ -171,7 +164,7 @@ dijadwalkan di lane implementasi terkait.
 | Gate memakai ambang 90% | Step `tests` di `tools/quality/gate.py`. |
 | Tidak ada omit global | Review `pyproject.toml` dan coverage config. |
 | Exclusion tertulis | Tabel di halaman ini; review integration owner. |
-| Fake Google | `tests/google/**`. |
+| Fake Google | `tests/deck/slides/**`, `tests/google/**`. |
 | Tidak ada whole-file exclusion | Review gate dan tabel exclusion. |
 | Report dihasilkan | `htmlcov/` dan terminal report pada gate final. |
 | Kebijakan berbasis risiko | [ADR 0010](../decisions/0010-risk-based-coverage.md). |

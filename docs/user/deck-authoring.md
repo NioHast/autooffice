@@ -1,9 +1,9 @@
 # Menulis Deck YAML
 
-Halaman ini adalah panduan authoring `deck.yaml` untuk AutoOffice. Contoh
-berjalan di seluruh halaman adalah [demo deck](../../examples/demo-deck/README.md):
-24 slide, 19 layout preset, satu `custom`, dan 11 block type. Kontrak
-normatifnya ada di [skema deck](../contracts/deck-schema.md),
+Halaman ini adalah panduan authoring `deck.yaml` schema v2. Contoh utamanya
+adalah [demo deck v2](../../examples/demo-deck/README.md): 26 slide, seluruh
+16 layout, dan empat tampilan chart. Kontrak normatifnya ada di
+[skema deck](../contracts/deck-schema.md),
 [spesifikasi block](../contracts/block-spec.md),
 [spesifikasi layout](../contracts/layout-spec.md),
 [kontrak chart](../contracts/chart-contract.md),
@@ -11,19 +11,23 @@ normatifnya ada di [skema deck](../contracts/deck-schema.md),
 [kontrak copy](../contracts/copy.md), dan
 [kontrak transcript](../contracts/transcript.md).
 
+Sumber kebenaran daftar layout dan slot adalah
+[`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml);
+sumber kebenaran field dan batas nilai adalah
+[`schema.py`](../../src/autooffice/deck/config/schema.py). Dokumen ini tidak
+menyalin seluruh tabelnya agar tidak basi.
+
 ## Daftar Isi
 
 - [Berkas dan struktur](#berkas-dan-struktur)
-- [meta, theme, dan defaults](#meta-theme-dan-defaults)
-- [Slide](#slide)
-- [Katalog layout preset](#katalog-layout-preset)
-- [Komposisi vertikal](#komposisi-vertikal)
-- [Custom rows dan span](#custom-rows-dan-span)
-- [Tipe block](#tipe-block)
+- [meta dan theme](#meta-dan-theme)
+- [Slide dan slot](#slide-dan-slot)
+- [Katalog layout](#katalog-layout)
+- [Bentuk slot khusus](#bentuk-slot-khusus)
+- [Teks, bullet, dan math](#teks-bullet-dan-math)
 - [Chart](#chart)
 - [Tabel](#tabel)
-- [Gambar](#gambar)
-- [Diagram](#diagram)
+- [Gambar dan diagram](#gambar-dan-diagram)
 - [notes](#notes)
 - [Aset](#aset)
 - [Transkrip pembicara](#transkrip-pembicara)
@@ -48,7 +52,7 @@ contoh-deck/
 Bentuk minimal:
 
 ```yaml
-schema: autooffice.deck/v1
+schema: autooffice.deck/v2
 
 meta:
   title: "Demo Design System AutoOffice"
@@ -57,239 +61,177 @@ meta:
 theme:
   name: indigo
 
-defaults:
-  layout: content
-  image_fit: contain
-  code_language: text
-
 slides:
   - id: s01
     layout: content
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Kanvas Terang"
-      - id: points
-        type: bullets
-        items:
-          - "Latar netral dan kartu putih."
+    title: "Kanvas Terang"
+    points:
+      - "Latar netral dan kartu putih."
 ```
 
 Aturan umum:
 
 - YAML harus UTF-8 dan dibaca dengan safe loader. Tag kustom, lebih dari satu
-  dokumen YAML, dan key mapping duplikat ditolak.
-- Key asing ditolak di semua level. Tidak ada `extra` atau `metadata` bebas.
-- Nilai yang tampil adalah string setelah inline Markdown; nilai chart adalah
-  angka.
-- YAML tidak boleh memuat warna, font, ukuran, margin, padding, atau koordinat.
+  dokumen YAML, alias melingkar, kedalaman lebih dari 20, dan key mapping
+  duplikat ditolak.
+- Hanya `schema`, `meta`, `theme`, dan `slides` yang boleh ada di top level.
+  Key asing ditolak di semua level; tidak ada `extra` atau `metadata` bebas.
+- `schema` wajib `autooffice.deck/v2`. `meta`, `theme`, dan minimal satu slide
+  wajib ada.
+- Tidak ada `defaults`, `blocks`, `rows`, `span`, `id` block, atau `layout:
+  custom`. Semua field visual dan geometri adalah milik template dan design
+  token.
 - Semua path aset relatif terhadap direktori `deck.yaml`.
-- `slides` minimal satu. Urutan array adalah urutan presentasi.
+- Urutan array `slides` adalah urutan presentasi.
 
-## meta, theme, dan defaults
+## meta dan theme
 
-| Field | Wajib | Aturan |
-| --- | --- | --- |
-| `meta.title` | ya | Judul deck dan nama presentasi. |
-| `meta.author` | ya | Nama penulis atau tim. |
-| `meta.subtitle` | tidak | Subjudul deck. |
-| `meta.organization` | tidak | Organisasi. |
-| `meta.date` | tidak | Tanggal atau tahun tampilan. |
-| `meta.language` | tidak | `id-ID` atau `en-US`; dinormalisasi ke `id` atau `en`. Default `id`. |
-| `meta.description` | tidak | Deskripsi internal, tidak dirender. |
-| `theme.name` | tidak | `indigo` (default) atau `hitam`. |
-| `defaults.layout` | tidak | Default `content` bila slide tidak menulis `layout`. |
-| `defaults.image_fit` | tidak | `contain` (default) atau `cover`. |
-| `defaults.code_language` | tidak | Default `text` untuk block `code`. |
+`meta.title` dan `meta.author` wajib berupa teks tidak kosong. `meta.subtitle`,
+`meta.organization`, `meta.date`, `meta.language`, dan `meta.description`
+opsional. `meta.language` tidak divalidasi sebagai kode bahasa; copy checker
+memakai bahasa Inggris bila nilainya diawali `en` (tidak peka huruf besar),
+selain itu Indonesia. `meta.description` tidak dirender.
 
-`meta` tidak menyimpan token, path output, ID Google, atau state build. Theme
-hanya memilih nama; warna dan ukuran hidup di design system. Lihat
-[Design System AutoOffice](../learn/design-system.md).
+`theme` wajib berisi `name`; nilainya `indigo` atau `hitam`. Theme hanya
+mengganti warna. Tidak ada default theme di schema, jadi `theme.name` harus
+ditulis. Tidak ada token, path output, ID Google, atau state build di `meta`.
 
-## Slide
+## Slide dan slot
 
-| Field | Wajib | Aturan |
-| --- | --- | --- |
-| `id` | ya | Pola `^s[0-9]{2,}$`, unik, dan tidak berubah saat reorder. |
-| `layout` | tidak | Nama layout preset atau `custom`; default dari `defaults.layout`. |
-| `blocks` | kondisional | Wajib untuk preset, terlarang untuk `custom`. |
-| `rows` | kondisional | Wajib untuk `custom`, terlarang untuk preset. |
-| `notes` | tidak | Catatan pembicara, plain text. |
+Setiap slide wajib punya `id` berpola `^s[0-9]{2,}$` dan unik. Field `layout`
+wajib dan harus salah satu dari 16 nama layout. Field `notes` opsional. Setelah
+field slide, key mapping adalah nama slot layout tersebut.
 
-`blocks` dan `rows` saling eksklusif. Layout yang tidak ada di katalog ditolak;
-tidak ada fallback. Setiap slide yang punya tampilan juga harus punya key yang
-valid, dan key dibentuk dari ID slide serta ID block.
+Author tidak menulis `blocks`, `id` block, `type` block, `role`, `span`, atau
+koordinat. Nama slot sudah menentukan tipe isi dan format teksnya. Contohnya
+`title` selalu teks, `points` selalu bullet, `chart1` selalu chart, dan
+`table1` selalu tabel pada layout yang menyediakannya.
 
-## Katalog layout preset
+Slot wajib harus ada. Slot opsional boleh dihilangkan. `toc` wajib punya
+minimal satu dari `group1` sampai `group3`; `kpi` wajib punya minimal satu dari
+`kpi1` sampai `kpi4`. Daftar lengkap slot wajib dan opsional per layout ada di
+[`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml) dan
+divalidasi oleh `LAYOUT_RULES` di
+[`schema.py`](../../src/autooffice/deck/config/schema.py).
 
-Ada 19 preset. Author hanya mengisi block dengan ID slot; geometri milik
-layout. Block di luar slot ditolak, slot wajib harus ada, dan `span` dilarang
-di preset.
+## Katalog layout
 
-| Layout | Fungsi | Slot wajib | Slot opsional |
-| --- | --- | --- | --- |
-| `cover` | Pembuka deck | `title`, `author` | `kicker`, `subtitle`, `role`, `summary` (`metric`) |
-| `toc` | Daftar isi 1 sampai 3 kelompok | `title`, salah satu `group1` sampai `group3` (`bullets`) | `lead` |
-| `content` | Narasi dengan daftar poin | `title`, `points` (`bullets`) | `lead`, `note` |
-| `section` | Pembatas bab | `title` | `number`, `subtitle` |
-| `closing` | Penutup dan kontak | `title`, `contact` | `lead`, `note` |
-| `kpi` | Sampai empat metric utama | `title`, salah satu `kpi1` sampai `kpi4` (`metric`) | `lead`, `note` |
-| `bars` | Chart batang native | `title`, `chart1` (`chart`) | `lead`, `note` |
-| `line` | Chart garis native | `title`, `chart1` (`chart`) | `lead`, `note` |
-| `donut` | Chart donat native | `title`, `chart1` (`chart`) | `lead`, `legend` (`bullets`), `note` |
-| `table` | Tabel native | `title`, `table1` (`table`) | `lead`, `note` |
-| `comparison` | Tabel dengan kolom disorot | `title`, `table1` (`table` dengan `emphasis_column`) | `lead`, `note` |
-| `matrix` | Tabel kuadran dan legenda | `title`, `matrix1` (`table`) | `lead`, `legend` (`bullets`), `note` |
-| `background` | Konteks atau latar keputusan | `title`, `point1` sampai `point3` (`text`) | `kicker`, `lead` |
-| `flow` | Empat langkah proses | `title`, `step1` sampai `step4` (`text`; `heading` untuk nomor langkah) | `lead` |
-| `code` | Contoh kode dan catatan | `title`, `code1` (`code`) | `lead`, `note` |
-| `diagram` | Diagram PlantUML | `title`, `diagram1` (`diagram`) | `subtitle` |
-| `image-split` | Gambar di samping teks | `title`, `body` (`text`), `image1` (`image`) | `lead` |
-| `image-full` | Gambar besar dengan teks pendukung | `title`, `image1` (`image`) | `subtitle`, `credit` |
-| `image-grid` | Tiga gambar dalam grid | `title`, `image1` sampai `image3` (`image`) | `lead` |
+Schema v2 mengenal 16 layout:
 
-Nama slot adalah ID block yang harus dipakai, misalnya `kpi1`, bukan `kpi_1`.
-Semua slot `text` menuntut `role` yang sama dengan role slot: `title`, `lead`,
-`caption`, `body`, `kicker`, `label`, atau `display`. Slot `summary` menerima
-`metric`, bukan `text`. Contoh lengkap per layout ada di
-[deck demo](../../examples/demo-deck/deck.yaml): `s06` untuk `bars`, `s11`
-untuk `matrix`, dan `s16` untuk `image-split`.
+`cover`, `toc`, `content`, `background`, `flow`, `kpi`, `table`, `chart`,
+`diagram`, `closing`, `prose`, `image-full`, `image-split`, `chart-split`,
+`comparison`, dan `matrix`.
 
-Slot `chart1` pada `bars`, `line`, dan `donut` mengikat block `chart` ke kind
-yang sama dengan nama preset: `bars` wajib `kind: bar`, `line` wajib
-`kind: line`, dan `donut` wajib `kind: donut`. Chart dengan kind berbeda
-ditolak saat `autooffice check` atau build dengan `LayoutSpecError` yang
-menyebut slide, block, dan slot. Layout `custom` tidak memakai slot preset,
-sehingga kind chart di sana tidak dibatasi oleh nama layout.
+Ringkasan pemakaian:
 
-## Komposisi vertikal
+- `cover` membuka deck; `title` dan `author` wajib.
+- `toc`, `content`, `background`, `flow`, `kpi`, `table`, `chart`, `diagram`,
+  `closing`, `prose`, `image-full`, `image-split`, `chart-split`, `comparison`,
+  dan `matrix` adalah layout isi, penutup, atau media.
+- `background` memakai tiga objek `point`; `flow` memakai empat objek `step`;
+  `matrix` memakai empat objek kuadran.
+- Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, `code`,
+  `quote`, atau `custom` di v2.
 
-Semua preset bawaan memakai `vertical_align: "center"`. Nilai ini bukan field
-YAML author; ia milik `LayoutSpec` preset. Arti `center`:
+Nama layout dan slot adalah kontrak. Layout asing atau slot di luar layout
+ditolak dengan `DECK-SCHEMA`/`DECK-UNKNOWN-KEY` yang menyebut path field.
 
-- Row header pembuka tetap di atas. Row header adalah row yang punya minimal
-  satu slot ber-role `title`, `lead`, `kicker`, `label`, atau `display`;
-  caption boleh menemani header dalam row yang sama.
-- Row konten setelah header bergeser ke tengah sisa ruang. Jika seluruh row
-  adalah header, seperti slide `section`, seluruh stack yang ditengahkan.
-- Jika stack sudah menyentuh batas bawah area konten, tidak ada pergeseran.
-  Overflow tetap dihitung sebelum komposisi dan tidak disembunyikan.
+## Bentuk slot khusus
 
-Layout `custom` juga memakai `center` saat deck dibangun dengan
-`plan_deck`. Perbedaannya, custom tidak punya role slot yang memaksa judul
-menjadi header. Teks custom tanpa `role` dianggap body, sehingga judul ikut
-bergeser bersama konten.
+Beberapa slot menerima objek, bukan skalar:
 
 ```yaml
-- id: title
-  type: text
-  role: title   # wajib agar judul custom dipin di atas
-  text: "Judul Slide"
-  span: 12
+point1:
+  heading: "Fokus"
+  text: "Satu slide membawa satu pesan utama."
+
+step1:
+  heading: "01"
+  text: "Ajukan formulir dan lampiran."
+
+q1:
+  heading: "Prioritas"
+  text: "Dampak tinggi, upaya rendah. Kerjakan sekarang."
 ```
 
-Catatan migrasi: deck custom lama tetap valid, tetapi judul yang belum menulis
-`role: title` akan tampil lebih rendah setelah aturan centering aktif.
-Tambahkan `role: title` pada block judul; tidak ada perubahan schema wajib
-selain itu. Dasar keputusan ada di
-[ADR 0016](../decisions/0016-visual-system-alignment.md).
+`point` dan `step` menerima `heading` opsional dan `text` wajib. `q1` sampai
+`q4` menerima `heading` dan `text`, keduanya wajib. Semua nilai teks tersebut
+boleh memakai math seperti field teks lain.
 
-## Custom rows dan span
+## Teks, bullet, dan math
 
-`layout: custom` adalah satu-satunya layout yang memakai `rows` author. Setiap
-block wajib menulis `span` 1 sampai 12. Block ditempatkan kiri ke kanan sesuai
-urutan, jumlah `span` per row maksimal 12, dan tinggi row mengikuti block
-tertinggi.
+Field `title`, `lead`, `subtitle`, `body`, `note`, `credit`, `contact`, dan teks
+pada `point`/`step` menerima satu string. Field `items` pada `bullets` menerima
+daftar string minimal satu item.
 
-```yaml
-- id: s19
-  layout: custom
-  rows:
-    - blocks:
-        - id: title
-          type: text
-          role: title
-          text: "Kutipan dan Catatan"
-          span: 12
-    - blocks:
-        - id: quote1
-          type: quote
-          text: "Rapat yang baik berakhir dengan keputusan."
-          span: 8
-        - id: insight
-          type: text
-          heading: "Catatan"
-          text: "Kutipan menutup satu bagian."
-          span: 4
-```
+Teks disimpan dan dirender literal oleh binder; tidak ada parser inline
+Markdown di engine v2. Jangan menulis `**bold**`, link Markdown, HTML, atau
+sintaks Markdown lain dan berharap format khusus. Karakter `$...$` dan
+`$$...$$` adalah penanda math, bukan teks biasa; dolar literal ditulis `\$`.
 
-Tidak ada nested row, nested column, offset, `col_start`, `align`, atau tinggi
-absolut. Sisa kolom di kanan row boleh kosong. `divider` dan `spacer` hanya
-boleh dipakai di `custom`; contohnya ada di `s19` dan `s20`. Penjelasan konsep
-ada di [Sistem Layout](../learn/layout-system.md).
+Math adalah isi teks, bukan block:
 
-## Tipe block
-
-Tepat 11 block type. Tidak ada `callout`. Field `caption` pada `image`,
-`table`, `chart`, `diagram`, dan `metric` sudah dihapus (ADR 0017); tulis
-keterangan sebagai block `text` terpisah dengan `role: caption`.
-
-| Type | Field wajib | Field opsional | Key |
-| --- | --- | --- | --- |
-| `text` | `text` | `heading`, `role` | `.text`, `.heading` |
-| `bullets` | `items` | `ordered` | `.itemN.text` |
-| `image` | `path`, `alt` | `fit` | tidak ada |
-| `table` | `columns`, `rows` | `emphasis_column` | `.hN`, `.rN.cM` |
-| `chart` | `kind`, `title`, `alt`, `categories`, `series` | `orientation`, `unit` | `.title`, `.catN`, `.seriesN.name`, `.seriesN.valueN` |
-| `code` | `code` | `language`, `filename`, `line_numbers` | `.code`, `.filename` |
-| `quote` | `text` | `attribution` | `.text`, `.attribution` |
-| `diagram` | `source`, `alt` | tidak ada | tidak ada |
-| `divider` | tidak ada | tidak ada | tidak ada |
-| `spacer` | tidak ada | `size` (`sm`, `md`, `lg`) | tidak ada |
-| `metric` | `label`, `value` | `status` | `.label`, `.value` |
-
-`role` hanya untuk block `text`: `display`, `title`, `lead`, `body`, `caption`,
-`label`, atau `kicker`. `metric.status` hanya `neutral`, `success`, `warning`,
-atau `danger`. `image.alt` dan `diagram.alt` wajib diisi. Inline Markdown hanya
-`**bold**`, `` `inline code` ``, link `https`, `http`, atau `mailto`, dan escape
-`\*`, `\_`, `` \` ``, `\[`, `\]`. Italic, heading Markdown, list Markdown,
-gambar Markdown, tabel Markdown, HTML, dan em dash atau en dash ditolak.
+- `$...$` untuk inline dan `$$...$$` untuk display.
+- Sintaks hanya diproses pada teks, bullet, metric, dan `point`/`step`, bukan
+  pada sel tabel, judul chart, kategori, atau legend.
+- PPTX mengonversi LaTeX ke OMML lewat Pandoc. Pandoc harus tersedia saat
+  build dan hanya dipanggil bila ada math.
+- Slides merender math menjadi PNG lewat matplotlib. Bila render gagal, build
+  Slides memberi warning dan memakai teks polos sebagai fallback.
+- Engine tidak menjamin seluruh LaTeX didukung. Ekspresi yang tidak dipahami
+  Pandoc atau matplotlib dapat menggagalkan build PPTX atau memicu fallback
+  PNG di Slides.
 
 ## Chart
 
+Chart adalah slot `chart1` pada layout `chart` atau `chart-split`. Field wajib:
+`kind`, `title`, `alt`, `categories`, dan `series`. Field opsional:
+`orientation` dan `unit`, serta `legend` berupa daftar string.
+
 ```yaml
-- id: chart1
-  type: chart
+chart1:
   kind: bar
-  title: "Kunjungan per kanal"
-  alt: "Diagram batang kunjungan per kanal"
-  categories: ["Organik", "Referral", "Sosial", "Langsung"]
+  orientation: horizontal
+  title: "Waktu proses per tahap"
+  alt: "Diagram batang horizontal waktu proses: Formulir 12 jam, Verifikasi 18 jam, Tinjauan 24 jam, Keputusan 8 jam"
+  categories: ["Formulir", "Verifikasi", "Tinjauan", "Keputusan"]
   series:
-    - name: "Kunjungan"
-      values: [420, 260, 180, 120]
-  unit: "kunjungan"
+    - name: "Jam"
+      values: [12, 18, 24, 8]
+  unit: "jam"
+  legend:
+    - "Formulir 12 jam"
+    - "Verifikasi 18 jam"
 ```
 
-- `kind` hanya `bar`, `line`, atau `donut`. `orientation` hanya untuk `bar`.
+- `kind` hanya `bar`, `line`, atau `donut`.
+- `orientation` hanya `vertical` atau `horizontal`; hanya `bar` yang
+  membedakan kedua orientasi. `line` dan `donut` mengabaikannya.
 - `bar` dan `line` menerima 1 sampai 4 seri. `donut` menerima tepat satu seri
   dan 2 sampai 4 kategori berwarna.
-- Jumlah `values` setiap seri harus sama dengan jumlah `categories`.
-- `title`, `categories`, `series[].name`, `unit`, dan `alt` adalah plain text;
-  Markdown ditolak atau diperlakukan literal.
+- Setiap seri harus punya jumlah `values` yang sama dengan `categories`; semua
+  nilai harus angka finite.
+- `categories` minimal dua untuk semua kind.
+- `title`, `categories`, `series[].name`, `unit`, dan `legend` adalah plain
+  text. Markdown dan math tidak diproses di field chart.
 - `unit` pada `bar` dan `line` menjadi judul sumbu nilai; `donut` tidak memakai
   axis.
-- Chart wajib native di PPTX dan linked Sheets chart di Google Slides. Chart
-  tidak pernah menjadi gambar.
-- Palet chart hanya punya empat slot warna. Bila butuh lebih dari empat,
-  pecah menjadi beberapa chart atau sajikan sebagai tabel.
-- Contoh demo: `s06` (`bar`), `s07` (`line`), dan `s08` (`donut`).
+- `legend` mengisi placeholder legend bila layout chart menyediakannya. Isi
+  `legend` tidak dihitung otomatis dari seri atau kategori.
+- Chart wajib native di PPTX dan linked Sheets chart di Slides; chart tidak
+  pernah menjadi gambar.
+- Chart PPTX memakai tipe native yang dipilih dari `kind` dan `orientation`.
+  Binder tidak menetapkan warna per seri; warna mengikuti color scheme theme
+  yang dihasilkan dari token. Pemetaan warna final belum diverifikasi visual.
+
+Empat tampilan chart yang dicakup demo deck adalah bar vertikal, bar
+horizontal, line, dan donut. Contohnya ada di `s09` sampai `s12` pada
+[`deck.v2.yaml`](../../examples/demo-deck/deck.v2.yaml).
 
 ## Tabel
 
 ```yaml
-- id: table1
-  type: table
+table1:
   columns: ["Modul", "Status", "Progres"]
   rows:
     - ["Onboarding", "Selesai", "100%"]
@@ -297,41 +239,43 @@ gambar Markdown, tabel Markdown, HTML, dan em dash atau en dash ditolak.
 ```
 
 Jumlah sel setiap baris harus sama dengan jumlah kolom. Tidak ada merged cell,
-nested table, rowspan, atau colspan. `emphasis_column` memakai indeks 1-based
-dan hanya valid pada layout `comparison`. Tabel wajib menjadi table native yang
-editable, bukan gambar. Contoh demo: `s09`, `s10`, dan `s11`.
+nested table, rowspan, atau colspan. Batas schema adalah 12 kolom dan 30 baris
+data; tabel di atas batas ditolak. Baris pertama `columns` selalu menjadi header
+native dan `first_row` pada tabel PPTX.
 
-## Gambar
+`emphasis_column` opsional, berupa indeks 1-based, dan menyorot satu kolom.
+Field ini diterima di layout tabel mana pun, bukan hanya `comparison`. Tabel
+wajib menjadi table native yang editable, bukan gambar. Bila estimasi tinggi
+tabel melebihi placeholder, build memberi warning dan tetap menghasilkan
+output; isi tabel tidak diperkecil otomatis.
+
+## Gambar dan diagram
 
 ```yaml
-- id: image1
-  type: image
-  path: "assets/workspace.jpg"
+image1:
+  source: "assets/workspace.jpg"
   alt: "Meja kerja dengan laptop dan kopi"
-  fit: contain
 ```
 
-Format yang diterima hanya `.png`, `.jpg`, `.jpeg`, dan `.webp`. SVG dan URL
-remote ditolak. `alt` wajib dan bukan key. `contain`
-menampilkan gambar utuh tanpa distorsi, sedangkan `cover` memenuhi frame dengan
-crop proporsional, bukan regangan. `image-full` memakai satu block `image`
-besar dengan title serta credit dari slot, bukan koordinat author. Contoh demo:
-`s16`, `s17`, dan `s18`.
-
-## Diagram
+`image` wajib punya `source` dan `alt`; tidak ada field `path`, `fit`, atau
+`caption`. Format yang diterima hanya `.png`, `.jpg`, `.jpeg`, dan `.webp`. WebP
+dikonversi ke PNG saat dipasang. Gambar selalu memakai contain tanpa crop dan
+tanpa regangan.
 
 ```yaml
-- id: diagram1
-  type: diagram
+diagram1:
   source: "diagrams/01-flowchart.puml"
   alt: "Diagram alur pengajuan cuti"
 ```
 
-Satu block menunjuk tepat satu berkas `.puml`. Diagram dirender oleh PlantUML
-menjadi PNG; tidak ada node atau edge native di PPTX maupun Google Slides.
-`check` memvalidasi path, ekstensi, dan alt tanpa menjalankan PlantUML; `build`
-memerlukan PlantUML 1.2026.10 dengan Java 21 dari `AUTOOFFICE_PLANTUML`. Lihat
-juga [Panduan PlantUML](plantuml.md). Contoh demo: `s15` dan `s21`.
+`diagram` wajib punya `source` dan `alt`, dan `source` harus satu berkas
+`.puml`. Diagram dirender PlantUML menjadi PNG; tidak ada node atau edge native
+di PPTX maupun Google Slides. `check` hanya memvalidasi bentuk path, ekstensi,
+dan `alt`; keberadaan berkas dan render baru diperiksa saat `build`.
+
+PlantUML memerlukan `AUTOOFFICE_PLANTUML` yang menunjuk `plantuml.jar` dan
+`AUTOOFFICE_JAVA` yang menunjuk executable Java. Keduanya wajib dan tidak
+memakai fallback `PATH`. Lihat juga [Panduan PlantUML](plantuml.md).
 
 ## notes
 
@@ -340,37 +284,25 @@ juga [Panduan PlantUML](plantuml.md). Contoh demo: `s15` dan `s21`.
   layout: content
   notes: |
     Tekankan bahwa satu model isi dipakai untuk semua target.
-  blocks:
-    - id: title
-      type: text
-      role: title
-      text: "Kanvas Terang"
-    - id: points
-      type: bullets
-      items:
-        - "Latar netral dan kartu putih."
+  title: "Kanvas Terang"
+  points:
+    - "Latar netral dan kartu putih."
 ```
 
-Field slide `source` sudah dihapus oleh ADR 0017; deck lama yang masih memakai
-`source:` ditolak dengan pesan field tidak dikenal.
-
-`notes` adalah plain text, boleh multiline, menjadi key `sNN.notes`, dan
-disimpan sebagai speaker notes. Notes tidak tampil di kanvas slide, tetapi ikut
-push, pull, diff, dan apply teks. Notes bukan transkrip. Contoh demo: `s03` dan
-`s05`.
+`notes` adalah plain text, boleh multiline, dan menjadi speaker notes di PPTX.
+Notes tidak tampil di kanvas slide dan bukan transkrip. Saat build, notes
+ditulis ke notes slide dan diverifikasi terhadap IR.
 
 ## Aset
 
 - Path relatif terhadap direktori YAML dan memakai `/`, bukan `\`.
-- Path absolut, UNC, drive letter, `..`, dan URL remote ditolak. Symlink yang
-  keluar dari root deck juga ditolak.
-- Berkas harus ada saat `check` dan `build`.
-- Gambar `.webp` dikonversi ke PNG di cache build.
-- Semua gambar dan diagram wajib punya `alt`.
-- Berkas yang tidak dipakai bukan error, tetapi dapat ditandai sebagai aset
-  yatim oleh pemeriksa.
-- Font tidak boleh diambil dari path pengguna; font berasal dari theme
-  (`Arial`) dan pengukuran layout memakai Liberation Sans.
+- Path absolut, UNC, drive letter, `..`, dan URL remote ditolak oleh schema.
+- `check` memastikan gambar dan `.puml` yang dirujuk ada dan berada di dalam
+  direktori deck. `build` meresolusi serta membacanya saat render.
+- Gambar dan diagram wajib punya `alt` non-kosong.
+- Berkas yang tidak dipakai bukan error; tidak ada pemeriksaan aset yatim.
+- Font tidak diambil dari path pengguna. Template memakai Arial dan tidak
+  menanam font; Liberation Sans hanya dipakai untuk pengukuran tabel.
 
 ## Transkrip pembicara
 
@@ -391,22 +323,22 @@ Cover ini membuka deck dengan judul Komponen Presentasi AutoOffice.
 This cover opens the deck with the title Komponen Presentasi AutoOffice.
 ```
 
-- Heading bagian wajib `## <slide_id>. <judul slide>`, memakai titik setelah
-  ID.
-- `### Indonesia` wajib. `### English` opsional dan diperiksa dengan rule pack
-  Inggris.
+- Heading bagian wajib `## <slide_id>. <judul>`, memakai titik setelah ID.
+  Judul tidak dicocokkan dengan `meta.title` atau judul slide.
+- `### Indonesia` wajib dan tidak boleh kosong. `### English` opsional dan
+  harus muncul setelah Indonesia.
 - `**Perkiraan durasi:** <detik> detik` opsional dan harus bilangan bulat
   positif.
 - Transkrip bukan notes, tidak masuk PPTX notes, dan tidak disinkronkan ke
   Google Slides.
-- Output berupa `<stem>.transcript.md` di direktori output yang sama dengan
-  PPTX.
+- Bila build PPTX berhasil dan transkrip ada, berkas disalin byte demi byte ke
+  `<stem>.transcript.md` di direktori output.
 
 ## Konfigurasi copy checker
 
 `copy.yaml` opsional dan harus berada di folder deck yang sama. Tanpa berkas
-ini, semua rule default berlaku. [copy.yaml demo deck](../../examples/demo-deck/copy.yaml)
-hanya menulis `schema: 1`.
+ini, semua rule default aktif. Schema-nya tetap `schema: 1`. Contoh:
+[copy.yaml demo deck](../../examples/demo-deck/copy.yaml).
 
 ```yaml
 schema: 1
@@ -434,10 +366,18 @@ allow:
     reason: "Label chart pendek"
 ```
 
+Rule yang didukung hanya `banned_phrases`, `dash`, dan `sentence_length`.
+Nama rule lama `title_case`, `negative_parallelism`, `contrast_pattern`,
+`forced_triad`, `one_line_closer`, dan `paired_clause_label` tidak tersedia.
+Menulisnya di `rules` atau `allow.rules` membuat `copy.yaml` gagal dimuat
+dengan kode `DECK-COPY-UNSUPPORTED-RULE`.
+
 Merge dilakukan per rule. `enabled: false` atau `severity: off` mematikan
-rule. `allow` wajib punya `reason`; key harus ada dan `rules` harus nama rule
-yang dikenal. `extra` berisi frasa literal per bahasa, bukan regex. Error
-menghentikan build sebelum layout; warning dicetak dan build tetap jalan.
+rule. `allow` wajib punya `reason`; `rules` harus nama rule yang dikenal dan
+bila tidak diisi berlaku untuk semua rule aktif. `allow.key` adalah locator
+diagnostik, misalnya `s06.chart1.title`; nilainya tidak dicocokkan dengan daftar
+key yang ada. `extra` berisi frasa literal per bahasa, bukan regex. Error
+menghentikan build sebelum render; warning dicetak dan build tetap jalan.
 Tidak ada flag untuk melewati checker. Latar belakang aturan ada di
 [Humanizer AutoOffice](../learn/humanizer.md).
 
@@ -446,26 +386,36 @@ Tidak ada flag untuk melewati checker. Latar belakang aturan ada di
 Jalankan dari akar repo:
 
 ```bash
-uv run autooffice check examples/demo-deck/deck.yaml
-uv run autooffice build examples/demo-deck/deck.yaml --target pptx --dry-run
-uv run autooffice build examples/demo-deck/deck.yaml --target pptx
-uv run autooffice build examples/demo-deck/deck.yaml --target slides --sync diff
-uv run autooffice build examples/demo-deck/deck.yaml --target pptx --theme hitam
+uv run autooffice check examples/demo-deck/deck.v2.yaml
+uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --dry-run
+uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx
+uv run autooffice build examples/demo-deck/deck.v2.yaml --target slides
+uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --theme hitam
 ```
 
-- `check` memvalidasi schema, coverage, layout, copy, dan transkrip tanpa
-  menulis output.
-- `--dry-run` mencetak rencana file dan target tanpa menulis file atau state.
+- `check` memvalidasi schema, kontrak template, copy checker, transkrip, serta
+  keberadaan gambar dan `.puml` yang dirujuk. Aset yang hilang dilaporkan
+  sebagai `DECK-INPUT` dengan slide, slot, dan path. `check` tidak merender
+  diagram atau math.
+- `--target` wajib untuk build. Target deck hanya `pptx` dan `slides`, dan
+  keduanya boleh digabung dengan koma.
 - `pptx` adalah jalur offline. `slides` memerlukan extra `google` serta
-  kredensial OAuth; tutorial ada di [google-oauth.md](google-oauth.md).
-- `--theme hitam` menimpa `theme.name`. `--out DIR` memindahkan artefak final.
-- `--sync push` adalah default; `pull`, `diff`, dan `apply` memerlukan state
-  presentasi.
-- Untuk `examples/<nama>/`, output final ditulis ke `examples/<nama>/out/`:
-  `deck.pptx` dan `deck.transcript.md` bila transkrip ada.
-- State berada di `.autooffice/state/<stem>.json`; cache dan review berada di
-  `.autooffice/cache/` dan `.autooffice/review/`, semuanya di samping YAML.
-- Intermediate berada di `.autooffice-build/<stem>/` di samping YAML.
+  kredensial OAuth; lihat [google-oauth.md](google-oauth.md).
+- `--theme indigo|hitam` menimpa `theme.name`. `--out DIR` memindahkan artefak
+  final dan manifest. `--keep` didukung untuk deck dan mempertahankan workspace
+  `.deck-*` sambil mencetak `[INFO] intermediate dipertahankan: <path>`.
+- `--dry-run` memvalidasi input deck dan aset tanpa menulis output, lalu
+  mencetak `[OK] dry-run ...: valid`, `[INFO] slide: N`, dan `[INFO] target:`.
+  `--sync` tidak didukung untuk deck dan ditolak dengan kode keluar 2. Tidak
+  ada `pull`, `diff`, atau `apply`.
+- Untuk `examples/<nama>/`, output final ditulis ke `examples/<nama>/out/`.
+  Target `pptx` menghasilkan `<stem>.pptx`, `build.json`, dan
+  `<stem>.transcript.md` bila transkrip ada.
+- Target `slides` membangun PPTX di workspace `.deck-*` sementara, membentuk
+  variant Slides, lalu publish satu arah. Hasil yang selalu ditulis adalah
+  state `.autooffice/state/<stem>.json` di samping YAML. Tanpa `--keep`, PPTX
+  sementara dihapus.
+- Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
 - PDF tidak dibangun. Setelah review, ekspor PDF manual dari PowerPoint; lihat
   [pdf-export.md](pdf-export.md).
 
@@ -475,19 +425,17 @@ Rincian target, flag, dan kode keluar ada di [CLI AutoOffice](cli.md).
 
 | Gejala | Sebab | Tindakan |
 | --- | --- | --- |
-| Key asing atau field tidak dikenal | Schema strict | Hapus field; jangan menambah `extra`. |
-| Block di luar slot | ID block bukan nama slot preset | Pakai ID slot yang ada di tabel layout. |
-| Role tidak cocok | Slot meminta role lain | Samakan `role` block `text` dengan role slot. |
-| Span ditolak di preset | Geometri preset milik layout | Hapus `span` atau pindah ke `layout: custom`. |
-| Jumlah span lebih dari 12 | Row custom terlalu lebar | Pecah row atau kurangi `span`. |
-| Aset tidak ditemukan | Path salah atau keluar folder | Pakai path relatif dengan `/` dan pastikan berkas ada. |
-| Overflow | Teks, tabel, code, atau row tidak muat | Pendekkan isi atau pecah slide. Tidak ada shrink otomatis. |
+| Field `defaults`, `blocks`, `rows`, atau `span` ditolak | Sisa schema v1 | Hapus field; tulis isi langsung pada nama slot. |
+| Layout atau slot tidak dikenal | Nama layout/slot di luar schema v2 | Pakai nama dari 16 layout dan spec template. |
+| Slot wajib hilang | Layout mewajibkan slot yang belum diisi | Isi slot wajib; cek pesan path field. |
 | Chart ditolak | Seri atau kategori melewati batas | `bar`/`line` maksimal 4 seri; `donut` 1 seri dan 2 sampai 4 kategori. |
-| Baris tabel ditolak | Jumlah sel tidak sama dengan kolom | Samakan panjang setiap baris. |
+| Baris tabel ditolak | Jumlah sel tidak sama dengan kolom | Samakan panjang setiap baris; maksimal 12 kolom dan 30 baris data. |
+| Gambar atau diagram gagal saat build | Berkas hilang, path keluar folder, atau format salah | Pakai path relatif dengan `/`; gambar `.png/.jpg/.jpeg/.webp`, diagram `.puml`. |
+| Math gagal di PPTX | Pandoc tidak tersedia atau LaTeX tidak didukung | Pasang Pandoc; sederhanakan ekspresi. |
+| PlantUML gagal | Environment atau render error | Set `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA`; lihat [troubleshooting](troubleshooting.md). |
 | Transkrip gagal | Slide hilang, duplikat, atau asing | Tulis tepat satu bagian per slide dengan ID yang cocok. |
 | Copy checker error | Rule error atau frasa terlarang | Perbaiki naskah atau tambahkan `allow` dengan alasan. |
-| PlantUML gagal | Engine tidak ada, versi lama, atau render error | Jalankan `autooffice doctor`, periksa `AUTOOFFICE_PLANTUML` dan Java 21; lihat [troubleshooting](troubleshooting.md). |
 
-Bila `check` dan `build` berbeda hasilnya, jalankan `--dry-run` untuk melihat
-tahap yang gagal. Jangan mengakali gate dengan menghapus `alt`, memakai gambar
-chart, atau menulis koordinat.
+Bila `check` dan `build` berbeda hasilnya, ingat bahwa `check` memvalidasi aset
+tetapi tidak merender PlantUML atau math. Perbaiki input, jangan mengakali gate
+dengan menghapus `alt`, memakai gambar chart, atau menambah field visual.

@@ -189,10 +189,11 @@ baris kosong.
 
 Kontrak import-linter menjaga arah dependensi antarpaket. `autooffice.design`
 dan `autooffice.common` tidak boleh mengimpor domain deck, DOCX, Google, atau
-CLI. `autooffice.deck.model`, `layout`, `charts`, `copy`, dan `transcript`
-tidak boleh mengimpor renderer, Google, DOCX, atau CLI. `autooffice.google`
-tidak boleh mengimpor renderer PPTX, DOCX, atau CLI. `autooffice.docx` tidak
-boleh mengimpor deck, Google, atau CLI. Domain tidak boleh mengimpor CLI.
+CLI. `autooffice.deck.model`, `copy`, dan `transcript` tidak boleh mengimpor
+renderer, Google, DOCX, atau CLI; `autooffice.deck.render` tidak boleh
+mengimpor Google, DOCX, atau CLI. `autooffice.google` tidak boleh mengimpor
+renderer deck, DOCX, atau CLI. `autooffice.docx` tidak boleh mengimpor deck,
+Google, atau CLI. Domain tidak boleh mengimpor CLI.
 Pengecualian sempit ada untuk harness kontrak `autooffice.docx.contracts.cli`
 yang sengaja memanggil permukaan CLI. Daftar kontrak lengkap ada di
 `[tool.importlinter]`; jalankan `uv run lint-imports` setelah mengubah import
@@ -200,9 +201,11 @@ antarpaket.
 
 ## Error
 
-- Semua error domain mewarisi `DocxNextError`. Error yang lebih spesifik
-  memakai subclass yang sudah ada, misalnya `ConfigError`, `PackageError`,
-  `FilterError`, atau `ValidationError`.
+- Error DOCX memakai hierarki `DocxNextError` dengan subclass seperti
+  `ConfigError`, `PipelineError`, dan `FilterError`. Error deck memakai
+  `DeckError` dengan kode `DECK-*`; error Slides memakai `SlidesError`; error
+  OAuth/Drive memakai `GoogleError`. CLI menangkap `DocxNextError` dan
+  `AutoOfficeError` dan memetakannya ke exit code yang berlaku.
 - Jangan menelan error menjadi warning kecuali kontrak filter atau package
   menyatakan bahwa kegagalan tersebut memang dapat dipulihkan.
 - Jangan memakai `except Exception: pass` atau `except:` tanpa re-raise.

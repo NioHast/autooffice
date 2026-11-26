@@ -1,56 +1,52 @@
 # Kontrak Deck IR
 
-Kontrak ini membekukan model antara compiler dan renderer. Compiler
-mentransformasi YAML tervalidasi menjadi `DeckIR` dan `KeyManifest`; layout
-engine menambahkan `LayoutPlan`. Renderer hanya boleh menerima objek ini
-beserta `Theme`, bukan path YAML atau file token.
+Kontrak ini membekukan model antara loader/schema dan renderer. `load_deck`
+memvalidasi YAML lalu mengembalikan `DeckIR`; binder, copy checker, transkrip,
+dan verifier menerima objek ini. Tidak ada `KeyManifest`, `LayoutPlan`, atau
+binding teks.
 
-Status: F0 contract, version 1, diamendemen ADR 0009 untuk `SlideIR.rows` dan
-[ADR 0017](../decisions/0017-remove-caption-and-source.md) untuk penghapusan
-`SlideIR.source`.
-Sumber: AUTO_OFFICE_PLAN.md bagian 3.4, 5.1, dan 8.1;
-[docs/decisions/0009-explicit-custom-rows.md](../decisions/0009-explicit-custom-rows.md).
+Status: aktif, schema `autooffice.deck/v2`.
+Sumber: [`src/autooffice/deck/model/ir.py`](../../src/autooffice/deck/model/ir.py),
+`config/schema.py`, dan `config/loader.py`.
 
-## Input dan output
+## Daftar Isi
 
-- Input: objek schema tervalidasi dari compiler.
-- Output: satu `DeckIR` immutable dan satu `KeyManifest` per build deck.
-- Konsumen: layout engine, copy checker, renderer PPTX, dan sinkronisasi Slides.
-- `LayoutPlan` adalah output layout engine, bukan bagian dari `DeckIR`.
+- [Bentuk data](#bentuk-data)
+- [Invariant](#invariant)
+- [Alur pemakaian](#alur-pemakaian)
+- [Acceptance](#acceptance)
 
 ## Bentuk data
 
 ```python
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
 
 
 @dataclass(frozen=True, slots=True)
-class KeyBinding:
-    key: str
-    slide_id: str
-    block_id: str | None
-    leaf: str
-    kind: Literal["text", "data", "notes"]
-    sync: bool
-    yaml_path: tuple[str | int, ...]
-    value: str | int | float
-    plain_text: str
+class SeriesIR:
+    name: str
+    values: tuple[float, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class KeyManifest:
-    bindings: tuple[KeyBinding, ...]
+class ChartIR:
+    kind: str
+    title: str
+    alt: str
+    categories: tuple[str, ...]
+    series: tuple[SeriesIR, ...]
+    unit: str | None = None
+    orientation: str | None = None
+    legend: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class BlockIR:
-    block_id: str
-    block_type: str
-    span: int | None
-    role: str | None
-    fields: Mapping[str, object]
+    slot: str
+    kind: str
+    payload: Mapping[str, object]
+    chart: ChartIR | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,8 +55,7 @@ class SlideIR:
     layout: str
     order: int
     blocks: tuple[BlockIR, ...]
-    notes: str | None
-    rows: tuple[tuple[str, ...], ...] = ()
+    notes: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,65 +64,56 @@ class DeckIR:
     meta: Mapping[str, str]
     theme_name: str
     slides: tuple[SlideIR, ...]
-    keys: KeyManifest
 ```
 
-`rows` menyimpan block ID per row untuk slide `layout: custom`. Compiler
-mengisi `rows` dari authoring dan mempertahankan urutan block row-major, sehingga
-urutan ID di `rows` sama dengan urutan `blocks`. Slide preset memakai default
-`rows=()`. Bila `rows` terisi, setiap ID wajib ada di `blocks`, tidak boleh
-duplikat, dan setiap row minimal satu ID; slide custom wajib memuat setiap
-block tepat satu kali, sedangkan slide non-custom boleh memuat sebagian block.
-`rows` kosong berarti IR tidak membawa batas row eksplisit dan hanya dipakai
-oleh IR yang dibuat manual; hasil compiler untuk slide custom selalu terisi.
-
-`kind` hanya bernilai `text`, `data`, atau `notes`. `text` untuk teks tampil,
-`data` untuk angka chart, dan `notes` untuk catatan pembicara.
-
-`order` sama dengan indeks nol-based slide di `DeckIR.slides`; validator
-menolak nilai yang tidak cocok. Mapping `meta` dan `fields` dibungkus read-only
-saat konstruksi, misalnya dengan `MappingProxyType`.
-Contoh ini menunjukkan bentuk kontrak, bukan kode final.
+`payload` adalah mapping immutable berisi field spesifik slot. `chart` hanya
+diisi untuk block chart. `TableIR` juga tersedia sebagai bentuk tabel native
+yang dipakai binder.
 
 ## Invariant
 
-- `DeckIR`, `SlideIR`, `BlockIR`, `KeyBinding`, dan `KeyManifest` immutable.
-- Koleksi memakai tuple atau mapping read-only; tidak ada list mutable bersama.
-- Tidak ada import dari `autooffice.deck.render`, `autooffice.google`,
-  `python-pptx`, atau Office COM di modul model.
-- `DeckIR` tidak memuat `LayoutPlan`, path output, ID Google, atau state build.
-- Satu `DeckIR` dan satu `KeyManifest` per build deck.
-- Satu `KeyBinding` per key; key duplikat ditolak sebelum IR dibuat.
-- Semua teks tampil punya binding; teks tanpa key hanya chrome terdaftar.
-- `order` sama dengan indeks nol-based slide di `DeckIR.slides`; ID slide
-  tetap stabil dan tidak dihitung dari posisi.
-- `SlideIR` tidak memiliki field `source`; catatan sumber slide dihapus oleh
-  ADR 0017.
-- `rows` hanya berisi block ID yang ada di `blocks`, tanpa duplikat, dan
-  menutup seluruh block untuk `layout: custom`; slide preset memakai `rows=()`.
-- `fields` hanya berisi field yang lolos `BlockSpec`, tanpa field geometri.
-- Mapping `meta` dan `fields` read-only setelah konstruksi.
-- `plain_text` sudah dinormalisasi sesuai mode teks atau preserve newline.
-- `value` menyimpan nilai sumber; `plain_text` menyimpan nilai tampilan.
-- Asset path sudah tervalidasi dan relatif terhadap root deck, tanpa file handle.
-- Kompilasi deterministik: input sama menghasilkan urutan binding dan field sama.
-- Renderer tidak boleh memutasi IR; bila butuh nilai turunan, renderer membuat
-  salinan lokal sendiri.
+- `DeckIR` dan turunannya immutable; mapping dan tuple dibekukan saat dibuat.
+- `schema` selalu `autooffice.deck/v2`.
+- `slides` mempertahankan urutan YAML; `order` adalah indeks 0-based.
+- `slide_id` unik dan `layout` sudah divalidasi terhadap 16 layout.
+- `BlockIR.slot` adalah nama slot layout, bukan ID block author.
+- `BlockIR.kind` hanya tipe renderer yang dikenal: text, bullets, metric,
+  table, chart, diagram, image.
+- `ChartIR` menyimpan data chart tanpa warna, font, atau posisi.
+- `DeckIR` tidak memuat path output, ID Google, state build, atau template
+  path.
+- `DeckIR` tidak memuat objek remote, callable, atau data yang bergantung pada
+  waktu dan locale.
+
+## Alur pemakaian
+
+```text
+deck.yaml
+  -> load_deck
+  -> validate_deck
+  -> DeckIR
+     |-> copy checker
+     |-> transcript checker
+     |-> math plan
+     |-> Aspose binder
+     `-> Slides variant/publisher
+```
+
+- Loader membaca UTF-8, memeriksa batas ukuran/kedalaman, lalu memanggil
+  `validate_deck`.
+- Copy checker memakai locator `slide_id` dan slot; tidak ada key datar.
+- Binder tidak membaca YAML atau nama theme; ia menerima `DeckIR` dan `Theme`
+  yang sudah di-resolve.
+- Verifier membandingkan output PPTX dengan IR yang sama.
+- Slides publisher memakai chart key `<slide_id>.<slot>` untuk state dan tab,
+  bukan untuk sinkronisasi teks.
 
 ## Acceptance
 
-Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini ada di suite terkait.
-
-| Aturan | Test kontrak |
+| Aturan | Bukti |
 | --- | --- |
-| Mutasi dataclass IR memunculkan `FrozenInstanceError`. | `tests/deck/test_schema.py::test_frozen_instance_rejects_assignment` |
-| Import model tidak menarik renderer, Google, pptx, atau COM. | `tests/test_import_contracts.py` |
-| Compile dua kali menghasilkan manifest yang identik. | `tests/deck/test_schema.py::test_compile_is_deterministic` |
-| Rows custom tersimpan eksplisit dan menutup seluruh block. | `tests/deck/test_schema.py`, `tests/deck/test_schema.py` |
-| Setiap teks tampil punya binding dan setiap binding punya key. | `tests/deck/test_schema.py` |
-| Key duplikat ditolak sebelum `DeckIR` dibuat. | `tests/deck/test_schema.py::test_key_registry_rejects_duplicate_key_and_names_both_paths` |
-| IR tidak memuat path output, state Google, atau `LayoutPlan`. | `tests/deck/test_schema.py::test_dataclass_fields_match_contract` |
-| `yaml_path` tersedia untuk apply dan tidak dihitung ulang dari key. | `tests/deck/test_schema.py::test_yaml_path_points_to_source_value` |
-| Field block divalidasi terhadap `BlockSpec` sebelum masuk IR. | `tests/deck/test_schema.py` |
-
-[Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
+| IR immutable dan mapping beku. | `tests/deck/test_schema.py`, `src/autooffice/deck/contracts/schema.py` |
+| Field lama seperti `keys`, `rows`, `span`, atau `source` tidak ada. | `src/autooffice/deck/contracts/schema.py`, `tests/deck/test_schema.py` |
+| Loader deterministik untuk YAML yang sama. | `tests/deck/test_schema.py` |
+| Chart IR memuat data tanpa warna. | `tests/deck/test_schema.py`, `tests/deck/test_chart.py` |
+| Verifier membandingkan output dengan IR. | `tests/deck/test_verify_output_edges.py`, `tests/deck/test_build.py` |

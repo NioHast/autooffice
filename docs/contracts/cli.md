@@ -57,6 +57,10 @@ autooffice-pandoc-filter
 
 - `slides` memerlukan extra `google` dan kredensial OAuth.
 - `pptx` adalah jalur offline untuk deck.
+- `check` dan `build` deck memvalidasi aset `image`/`diagram` dari
+  `block.payload["source"]`. Aset yang hilang atau keluar dari direktori deck
+  ditolak dengan `DECK-INPUT` yang menyebut slide, slot, path relatif, dan path
+  hasil resolve.
 - DOCX memakai field native yang tidak diisi otomatis. Pengguna membuka DOCX
   di Word, menekan Ctrl+A lalu F9, sebelum review atau ekspor PDF.
 - PDF diekspor manual dari Word atau PowerPoint; tidak ada target PDF.
@@ -67,15 +71,17 @@ autooffice-pandoc-filter
 | --- | --- | --- |
 | `--out DIR` | `build` | Direktori output, dibuat bila belum ada; tidak boleh menunjuk berkas. |
 | `--theme NAME` | `build`, `check` | `indigo` atau `hitam`; hanya input `.yaml`; error untuk `.md`. |
-| `--dry-run` | `build` | Validasi dan cetak rencana; untuk `.md` hanya baca dokumen, front matter, dan `report_name`; untuk `.yaml` validasi deck penuh. Tidak menulis output, state, atau remote. |
-| `--keep` | `build` | Mempertahankan intermediate `<stem>.pandoc.docx` dan workspace `<stem>.build`; hanya input `.md`; error untuk `.yaml`. |
-| `--sync MODE` | `build` | Hanya input `.yaml` dengan target `slides`: `push` (default), `pull`, `diff`, `apply`. |
+| `--dry-run` | `build` | Didukung untuk `.md` dan `.yaml`; memvalidasi input dan mencetak rencana tanpa menulis output, state, atau remote. |
+| `--keep` | `build` | Mendukung `.md` dan `.yaml`; mempertahankan intermediate atau workspace sementara. |
+| `--sync MODE` | `build` | Tidak didukung untuk `.yaml`; mode valid ditolak dengan exit 2, kode `CLI-SYNC-TARGET`, dan pesan `--sync tidak didukung untuk input deck`; mode asing memakai `CLI-SYNC-MODE`. |
 
 `check` dan `doctor` tidak menerima `--out` atau `--dry-run`; `check` tidak
-pernah menulis output dan `doctor` hanya memeriksa environment.
+pernah menulis output dan `doctor` hanya memeriksa environment. `check` pada
+`.yaml` menerima `--target` dan `--theme`, tetapi `--target` hanya divalidasi
+dan tidak mempersempit pemeriksaan.
 
-`--sync` hanya valid bila target berisi `slides`. `pull`, `diff`, dan `apply`
-memerlukan state dengan `presentation_id`.
+Tidak ada mode sync deck. Target `slides` selalu push satu arah; `pull`,
+`diff`, dan `apply` tidak tersedia.
 
 ## Penamaan output
 
@@ -96,23 +102,32 @@ Input `.yaml`:
 
 - Output default di samping YAML, kecuali `examples/<name>/` memakai
   `examples/<name>/out/`.
-- `<stem>.pptx` dan `<stem>.transcript.md` bila `transcripts.md` ada.
-- Staging internal `<stem>.slides-upload.pptx`, bukan deliverable.
-- State `.autooffice/state/<stem>.json`, cache `.autooffice/cache/`,
-  intermediate `.autooffice-build/<stem>/`, dan review `.autooffice/review/`.
-- `--out DIR` mengubah direktori artefak final saja. State, cache,
-  intermediate, dan review tetap berada di samping YAML.
+- Target `pptx` menulis `<stem>.pptx`, `build.json`, dan `<stem>.transcript.md`
+  bila `transcripts.md` ada.
+- Target `slides` membangun PPTX di workspace sementara, meng-upload, dan
+  menulis state `.autooffice/state/<stem>.json` di samping YAML. Tanpa
+  `--keep`, PPTX sementara tidak ditinggalkan.
+- Workspace render sementara berprefix `.deck-*` acak di direktori output.
+  `--keep` mempertahankannya dan mencetak
+  `[INFO] intermediate dipertahankan: <path>`.
+- Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
+- `--out DIR` mengubah direktori artefak final. State dan cache tetap berada
+  di samping YAML.
+
+Tidak ada `.autooffice-build/` atau `.autooffice/review/` pada alur deck v2.
 
 ## Dry-run dan penulisan
 
-`--dry-run` hanya tersedia pada `build`. Untuk input `.md`, dry-run membaca
+`--dry-run` tersedia untuk `.md` dan `.yaml`. Untuk `.md`, dry-run membaca
 `document.md`, memvalidasi skema front matter, lalu memeriksa `report_name`;
-caption, heading body, dan aset tidak divalidasi pada tahap ini. Untuk input
-`.yaml`, dry-run memvalidasi schema deck dan aset, menjalankan copy checker dan
-transcript validation, menyusun compiler, layout measurement, dan coverage
-plan, serta memvalidasi API lane yang diperlukan tanpa memanggil Office atau
-jaringan. Dry-run mencetak file, target, aksi Google, dan rencana diff. Dry-run
-tidak menulis file atau state dan tidak menulis ke Drive, Sheets, atau Slides.
+caption, heading body, dan aset tidak divalidasi pada tahap ini. Untuk
+`.yaml`, dry-run memvalidasi schema v2, kontrak template, copy, transkrip, dan
+keberadaan aset, tetapi tidak merender PlantUML/math.
+
+Dry-run tidak menulis output, state, atau workspace dan tidak memanggil
+Google. Untuk deck, keluaran sukses memuat `[OK] dry-run <input>: valid`,
+`[INFO] slide: N`, dan `[INFO] target: <targets>`; peringatan copy dicetak
+tanpa mengubah exit code, sedangkan error copy atau aset mengembalikan 1.
 
 File final ditulis atomik. Output yang sudah selesai tidak dihapus saat target
 lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
@@ -121,7 +136,7 @@ lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
 
 | Kode | Arti |
 | --- | --- |
-| 0 | Sukses; `diff` dengan perbedaan tetap 0 karena operasi diff berhasil. |
+| 0 | Sukses. |
 | 1 | Validasi, build, coverage, dependency, Google, atau temuan check. |
 | 2 | Argumen CLI salah (termasuk argparse), target tidak valid, kombinasi flag salah, atau `report_name` kosong (`CLI-REPORT-NAME`). |
 | 130 | Dibatalkan oleh pengguna (Ctrl+C). |
@@ -142,23 +157,25 @@ lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
 `--version` diselesaikan argparse dengan status 0; argumen yang tidak valid
 keluar dengan status 2 sebelum perintah dijalankan.
 
-Error validasi menyebut input, slide, block, key, dan field. Error aset
-menyebut path relatif dan path absolut hasil resolusi. Error Google menyebut
-operasi, file, dan langkah. Tidak ada traceback panjang kecuali environment
-debug eksplisit dan tidak ada fallback diam-diam.
+Error validasi menyebut input, slide, slot, dan field. Error aset menyebut path
+relatif dan path absolut hasil resolusi. Error Google menyebut operasi dan
+langkah. Tidak ada traceback panjang kecuali environment debug eksplisit dan
+tidak ada fallback diam-diam.
 
 ## Contoh
 
 ```bash
-autooffice build examples/demo-deck/deck.yaml --target pptx --out out
-autooffice build examples/demo-deck/deck.yaml --target slides --sync diff
+autooffice build examples/demo-deck/deck.v2.yaml --target pptx --dry-run
+autooffice build examples/demo-deck/deck.v2.yaml --target pptx --out out
+autooffice build examples/demo-deck/deck.v2.yaml --target slides
 autooffice build examples/thesis-single/document.md --target docx --keep
 autooffice check examples/thesis-single/document.md
 ```
 
-Perintah pertama menulis `out/deck.pptx` tanpa memanggil Google. Perintah kedua
-hanya membaca remote dan menulis laporan diff di `.autooffice/review/`.
-Perintah ketiga menulis DOCX dan `build.json` di direktori output serta
+Perintah pertama hanya memvalidasi dan mencetak slide/target. Perintah kedua
+menulis `out/deck.v2.pptx` dan `out/build.json` tanpa memanggil Google.
+Perintah ketiga membangun dan mem-push presentasi baru, lalu menulis state di
+samping YAML. Perintah keempat menulis DOCX dan `build.json` serta
 mempertahankan intermediate dan workspace.
 
 ## Pemetaan acceptance
@@ -170,4 +187,4 @@ mempertahankan intermediate dan workspace.
 | Matriks target dan normalisasi | `tests/cli/test_targets.py`. |
 | Flag, penamaan output, dan `--out` | `tests/cli/test_outputs.py`; `tests/cli/test_build_docx.py`. |
 | Exit code dan error | `tests/cli/test_cli.py`; `tests/cli/test_build_docx.py`; `tests/cli/test_deck_build.py`. |
-| Dry-run tanpa efek samping | `tests/cli/test_deck_build.py`; fake Google. |
+| Dry-run DOCX/deck dan penolakan sync deck | `tests/cli/test_build_docx.py`, `tests/cli/test_deck_build.py`, `tests/cli/test_cli.py`. |

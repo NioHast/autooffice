@@ -59,8 +59,8 @@ pengguna saat ekspor.
 
 - PPTX dari AutoOffice memakai family `Arial` dan tidak membawa font
   tertanam. AutoOffice hanya menulis nama family ke presentasi.
-- Layout diukur dengan Liberation Sans, font metrik-kompatibel Arial. Ukuran
-  dan posisi yang dihitung layout engine karena itu konsisten dengan Arial.
+- Geometri teks berasal dari template. Liberation Sans, font
+  metrik-kompatibel Arial, hanya dipakai untuk mengukur tinggi tabel.
 - Di Windows dan macOS, Arial umumnya sudah tersedia. Di Android, Linux, atau
   lingkungan tanpa Arial, aplikasi dapat mengganti Arial dengan Liberation
   Sans atau font substitusi lain. Tata letak umumnya tetap sama karena

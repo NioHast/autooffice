@@ -29,7 +29,7 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | --- | --- |
 | [dev/README.md](dev/README.md) | Indeks lengkap dokumentasi developer. |
 | [dev/architecture.md](dev/architecture.md) | Lapisan konten, pipeline DOCX dan deck, serta invariant. |
-| [dev/deck-v2-plan.md](dev/deck-v2-plan.md) | Rencana teknis engine deck v2: keputusan, lapisan, kontrak, test, fase, dan risiko. |
+| [dev/deck-v2-plan.md](dev/deck-v2-plan.md) | Status akhir engine deck v2: arsitektur, fase yang selesai, dan verifikasi yang belum tertutup. |
 | [dev/docx-engine.md](dev/docx-engine.md) | Alur build DOCX, filter, peran section, reference, numbering, dan manifest. |
 | [dev/testing.md](dev/testing.md) | Suite tes, prinsip test, harness konformasi, korpus parity, dan perintah verifikasi. |
 | [dev/quality-gates.md](dev/quality-gates.md) | Gate lokal dan checker deterministik. |
@@ -51,7 +51,7 @@ aturan deck v2. Isinya bukan kontrak.
 | [format/README.md](format/README.md) | Indeks bahan format: teks panduan, ringkasan aturan, dan katalog reference. |
 | [format/panduan-teks.md](format/panduan-teks.md) | Ekstraksi mentah teks panduan tahun 2022 edisi 9. |
 | [format/panduan.md](format/panduan.md) | Ringkasan aturan per topik dengan ID aturan dan rujukan halaman. |
-| [format/panduan-deck.md](format/panduan-deck.md) | Draf oracle aturan deck v2: layout, block, chart, math, overflow, dan tema. |
+| [format/panduan-deck.md](format/panduan-deck.md) | Prinsip visual deck v2: layout, chart, math, overflow, dan tema. |
 | [format/reference-catalog.md](format/reference-catalog.md) | Katalog style, numbering, halaman, dan footer `reference.docx`. |
 
 ## Konsep deck
@@ -59,8 +59,8 @@ aturan deck v2. Isinya bukan kontrak.
 | Dokumen | Isi |
 | --- | --- |
 | [learn/README.md](learn/README.md) | Indeks materi belajar AutoOffice untuk deck. |
-| [learn/deck-pipeline.md](learn/deck-pipeline.md) | Alur YAML sampai PPTX/Slides, DeckIR, key, dan invariant. |
-| [learn/layout-system.md](learn/layout-system.md) | Grid 12 kolom, preset vs custom, span slot, dan overflow. |
+| [learn/deck-pipeline.md](learn/deck-pipeline.md) | Alur YAML sampai PPTX/Slides, DeckIR, template, dan invariant. |
+| [learn/layout-system.md](learn/layout-system.md) | Grid 12 kolom, template placeholder, span slot, dan overflow tabel. |
 | [learn/design-system.md](learn/design-system.md) | Token, theme, font, dan kontras. |
 | [learn/humanizer.md](learn/humanizer.md) | Copy checker dan batas editorial. |
 

@@ -14,14 +14,14 @@ mengekspor slide ke PNG lewat PowerPoint COM.
 
 Verifikasi visual dilakukan manual:
 
-1. Build PPTX dengan `uv run autooffice build deck.yaml --target pptx`.
+1. Build PPTX dengan `uv run autooffice build deck.v2.yaml --target pptx`.
 2. Buka PPTX di PowerPoint, Google Slides, atau LibreOffice.
 3. Periksa layout, overflow, chart, tabel, dan gambar.
 4. Bila perlu, ekspor PDF manual dan review hasilnya. Lihat
    [Ekspor PDF Manual](../user/pdf-export.md).
 
 Verifikasi otomatis yang tersedia adalah invariant struktur PPTX di
-`tests/deck/` dan golden part, bukan screenshot atau pixel diff.
+`tests/deck/`, bukan golden visual, screenshot, atau pixel diff.
 Font PPTX adalah Arial tanpa embedding; di lingkungan tanpa Arial, aplikasi
 dapat melakukan substitusi. Karena itu pixel diff lintas mesin tidak menjadi
 target gate.

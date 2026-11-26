@@ -2,168 +2,158 @@
 
 Kontrak ini membekukan hubungan antara chart di YAML, chart native di PPTX,
 dan linked chart di Google Slides. Chart adalah objek data, bukan gambar.
-Data mengalir satu arah dari YAML ke Sheets; tidak ada pull data chart.
+Data mengalir satu arah dari YAML ke PPTX/Sheets; tidak ada pull data chart.
 
-Status: F0 contract, version 1
-Sumber: AUTO_OFFICE_PLAN.md bagian 8.3, 8.4, dan 9.1 sampai 9.5.
+Status: aktif, schema `autooffice.deck/v2`.
+Sumber: `src/autooffice/deck/config/schema.py`,
+`src/autooffice/deck/render/binder.py`,
+`src/autooffice/deck/slides/charts.py`,
+`src/autooffice/deck/slides/variant.py`, dan
+`src/autooffice/deck/verify/output.py`.
 
 ## Daftar Isi
 
 - [Bentuk data](#bentuk-data)
-- [Aturan native dan linked](#aturan-native-dan-linked)
-- [Batas slot warna](#batas-slot-warna)
-- [Klarifikasi implementasi F2-CHARTS](#klarifikasi-implementasi-f2-charts)
-- [Sheets dan preflight](#sheets-dan-preflight)
+- [Empat tampilan chart](#empat-tampilan-chart)
+- [Batas data](#batas-data)
+- [Render PPTX](#render-pptx)
+- [Render dan linked chart Slides](#render-dan-linked-chart-slides)
+- [State dan identitas](#state-dan-identitas)
 - [Invariant](#invariant)
-- [Contoh minimal](#contoh-minimal)
 - [Acceptance](#acceptance)
 
 ## Bentuk data
 
-- `chart_id` logis: `<slide_id>.<block_id>`, misalnya `s04.chart1`; unik per deck.
-- Field spec: `kind`, `orientation`, `title`, `alt`, `categories`, `series`,
-  dan `unit`. Field `caption` dihapus oleh ADR 0017.
+Chart hanya mengisi slot `chart1` pada layout `chart` atau `chart-split`.
+Field wajib: `kind`, `title`, `alt`, `categories`, dan `series`. Field
+opsional: `orientation`, `unit`, dan `legend`.
+
 - `kind`: `bar`, `line`, atau `donut`.
-- `orientation`: `vertical` atau `horizontal`, hanya untuk `bar`.
-- `series[].name` plain text dan `series[].values` adalah angka.
-- `categories` minimal dua label; panjang setiap `values` sama dengan
-  panjang `categories`.
-- `chartSeries` adalah token warna chart dengan tepat empat slot per theme.
+- `orientation`: `vertical` atau `horizontal`; hanya `bar` yang membedakan
+  hasilnya.
+- `title` dan `alt`: teks tidak kosong. `alt` adalah deskripsi manusia, bukan
+  pengulangan judul atau nama placeholder.
+- `categories`: minimal dua string.
+- `series`: minimal satu; setiap item punya `name` dan `values`.
+- `values`: angka finite; panjangnya sama dengan `categories`.
+- `unit`: teks opsional; menjadi judul sumbu nilai untuk `bar` dan `line`.
+- `legend`: daftar string opsional; mengisi shape `ph_legend` bila layout
+  menyediakannya.
 
-Placeholder staging memakai nama dan alt `autooffice:chart:<chart_id>`.
-State menyimpan `chart_id`, `tab_name`, `sheet_id`, dan `embedded_chart_id`.
+Chart tidak memuat warna, ukuran font, posisi, atau caption. Field `caption`
+dan `source` tidak ada.
 
-## Aturan native dan linked
+## Empat tampilan chart
 
-- PPTX: `bar` menjadi bar atau column chart native, `line` menjadi line chart
-  native dengan marker, `donut` menjadi doughnut chart native.
-- Google Slides: setiap chart block menjadi linked Sheets chart.
-- Chart tidak boleh menjadi gambar, screenshot, atau kumpulan shape.
-- Chart tidak boleh diubah menjadi gambar.
-- Warna seri dan kategori donut berasal dari `chartSeries` yang lolos kontras 3:1.
-- Legend, gridline, axis, title, dan font berasal dari token.
-- Chart title native; alt manusia di `descr` dan key chart di metadata.
-- Chart tidak boleh menutupi teks atau keluar dari slot chart.
+Demo deck memakai empat tampilan:
 
-## Batas slot warna
+- `bar` dengan `orientation: vertical`;
+- `bar` dengan `orientation: horizontal`;
+- `line`;
+- `donut`.
 
-- Maksimal empat slot warna per chart pada semua theme.
-- `bar` dan `line`: jumlah slot adalah jumlah seri, 1 sampai 4.
-- `donut`: tepat satu seri dan 2 sampai 4 kategori berwarna.
-- Lima seri atau lima kategori donut ditolak schema, bukan dipotong.
-- Palet `indigo`: `#4F46E5`, `#0F766E`, `#B45309`, `#BE123C`.
-- Palet `hitam`: `#111827`, `#374151`, `#4B5563`, `#6B7280`.
-- Batas ini menjaga validitas deck saat theme berganti.
+Ketiganya adalah `kind` yang sah. "Empat varian" mengacu pada tampilan demo,
+bukan empat nilai `kind`.
 
-## Klarifikasi implementasi F2-CHARTS
+`line` memakai marker. `donut` adalah doughnut chart dengan satu seri. Chart
+tidak pernah dirender sebagai gambar, screenshot, atau kumpulan shape.
 
-Bagian ini hanya memperjelas kontrak yang sudah ada; tidak menambah field YAML
-atau perilaku baru.
+## Batas data
 
-- `ChartSpec` memuat `chart_id`, `kind`, `categories`, `series`,
-  `orientation`, `title`, `alt`, dan `unit`. `chart_id` dibentuk dari
-  `<slide_id>.<block_id>`.
-- `orientation` default `vertical` untuk `bar`; `line` dan `donut` tidak
-  membawa orientation.
-- Warna `bar` dan `line` memakai slot `chartSeries` berurutan sesuai jumlah
-  seri. Donut memakai slot berurutan sesuai jumlah kategori. Kode chart tidak
-  memuat warna literal.
-- Legend donut selalu tampil; legend `bar` dan `line` tampil bila jumlah seri
-  lebih dari satu. Gridline value axis memakai `chart.grid` dengan lebar 1 pt;
-  garis axis dan tick label memakai `chart.axis`; legend memakai `chart.legend`;
-  title memakai `chart.title`; family font memakai `typography.family`.
-- Data label native (`c:dLbls`) aktif untuk `bar`, `line`, dan `donut` dengan
-  `show_value`. Font label memakai `minimum_pt`.
-  - `bar`: warna `chart.axis`, `c:dLblPos val="outEnd"`.
-  - `line`: hanya titik terakhir tiap seri yang diberi label. Label seri
-    pertama memakai `c:dLblPos val="t"`, seri kedua `val="b"`, sehingga label
-    tidak bertumpuk. Warna label `chart.axis`.
-  - `donut`: **tidak menulis `c:dLblPos`** karena elemen itu tidak didukung
-    untuk doughnut dan membuat PowerPoint menolak berkas. Label memakai posisi
-    default di dalam slice dengan warna `accent_ink` (putih). Putih lolos
-    kontras minimal 4,5:1 terhadap seluruh warna slice theme. `c:showLeaderLines
-    val="1"` tetap ditulis, tetapi label di tengah slice tidak memerlukan
-    leader line.
-- Marker chart line memakai 6 pt sebagai konstanta renderer yang disengaja,
-  bukan token theme, karena hanya varian line yang memakai marker.
-- `unit` dirender sebagai title value axis untuk `bar` dan `line`; `donut`
-  tidak memiliki value axis sehingga `unit` diabaikan.
-- Chart native memakai nama shape `autooffice:chart:<chart_id>`, metadata
-  `title` berisi `<chart_id>`, dan `descr` berisi alt manusia.
-- Placeholder memakai nama shape dan `title` `autooffice:chart:<chart_id>`
-  pada box block; `descr` berisi alt manusia. Placeholder tidak memuat chart
-  object.
-- Batas divalidasi sebelum render: `bar` dan `line` 1 sampai 4 seri; `donut`
-  tepat satu seri dan 2 sampai 4 kategori; panjang `values` sama dengan
-  `categories`; setiap nilai harus angka finite.
+- `bar` dan `line`: 1 sampai 4 seri, minimal 2 kategori.
+- `donut`: tepat 1 seri dan 2 sampai 4 kategori.
+- Lima seri pada `bar`/`line` atau lima kategori pada `donut` ditolak schema,
+  bukan dipotong.
+- `categories` tidak dibatasi maksimum untuk `bar`/`line` oleh schema, tetapi
+  tampilan dapat menjadi padat dan tidak dijamin terbaca.
+- Nilai boolean, string, NaN, atau infinity ditolak.
 
-## Sheets dan preflight
+Batas ini hanya menjaga bentuk data. Engine tidak memotong seri, kategori,
+atau nilai agar muat.
 
-- Satu spreadsheet per deck; satu tab per chart; satu chart object per tab.
-- Nama spreadsheet: `AutoOffice Charts - <meta.title>`.
-- Tab memakai `chart_id`; bila lebih dari 100 karakter, potong dan tambah hash
-  8 karakter.
-- Baris 1 header; kolom A kategori; kolom B dan seterusnya seri.
-- Tidak ada formula dan tidak ada data dua arah.
-- Chart object diletakkan di area yang tidak menutupi data.
-- Preflight table berjalan sebelum placeholder chart dihapus.
-- Preflight memverifikasi semua placeholder lengkap sebelum menghapus satu pun.
-- Placeholder tidak ditemukan atau ganda berarti push gagal.
-- Linked chart dibuat dengan `createSheetsChart` dan `linkingMode: LINKED`.
-- Posisi dan ukuran linked chart diambil dari placeholder.
-- Bila linked chart untuk `chart_id` sudah ada, jangan buat duplikat.
-- Rerun harus idempoten; kegagalan di tengah dicatat di state.
-- Bila preflight gagal, tidak ada placeholder dihapus dan tidak ada linked
-  chart dibuat. Progress workbook, chart Sheets, dan presentasi yang sudah
-  disiapkan boleh tersimpan di state; `last_pushed_at` tidak dimajukan dan
-  tetap pada nilai sebelum push sampai replacement dan push teks berhasil.
-  `deck_sha256` hanya maju setelah presentasi baru berhasil di-upload.
+## Render PPTX
+
+Binder memilih tipe native Aspose dari `kind` dan `orientation`:
+
+- `bar` vertikal menjadi clustered column;
+- `bar` horizontal menjadi clustered bar;
+- `line` menjadi line with markers;
+- `donut` menjadi doughnut.
+
+Data kategori, nama seri, dan nilai ditulis ke chart data workbook yang
+ditanam Aspose. Alt chart ditulis ke `descr` shape chart. Judul chart native
+memakai `title`. `unit` ditulis sebagai judul value axis untuk `bar` dan
+`line`.
+
+Bila `legend` diisi, binder mengisi shape teks `ph_legend` dan menyembunyikan
+legend native. Bila `legend` kosong, legend native dibiarkan tampil. Isi
+`legend` tidak dihitung dari seri.
+
+Binder tidak menetapkan warna per seri. Chart memakai color scheme theme
+bawaan PowerPoint/Aspose; generator template mem-patch scheme itu dari token,
+termasuk `chart.series` di `src/autooffice/design/data/themes.yaml`. Pemetaan
+seri ke warna akhir belum diverifikasi secara visual dan bukan bagian gate.
+
+## Render dan linked chart Slides
+
+Variant Slides mengganti setiap chart native dengan rectangle transparan pada
+rect yang sama:
+
+- Nama shape: `autooffice-chart:<slide_id>.<slot>`.
+- Alt shape: `chart.alt`.
+- Part chart dan workbook tertanam dilepas dari staging agar tidak ikut upload.
+
+Publisher lalu:
+
+1. Meng-upload PPTX dan mengonversinya menjadi Google Slides.
+2. Mengambil snapshot dan mem-preflight semua placeholder sebelum menghapus
+   satu pun.
+3. Membuat atau memakai satu spreadsheet per deck; nama spreadsheet
+   `AutoOffice Charts - <meta.title>`.
+4. Menulis data ke satu tab per chart. Nama tab adalah chart key
+   `<slide_id>.<slot>`, maksimal 100 karakter dan tanpa karakter terlarang.
+5. Membuat chart Sheets dan linked chart `LINKED` pada rect placeholder.
+6. Menghapus placeholder setelah linked chart berhasil.
+
+Baris 1 tab adalah header. Kolom A berisi kategori; kolom B dan seterusnya
+berisi seri. Untuk donut, kolom A berisi label dan kolom B berisi nilai.
+Tidak ada formula atau data dua arah. Chart object diletakkan di bawah tabel
+data agar tidak menutupi data.
+
+Tidak ada pull, diff, atau apply untuk chart atau teks.
+
+## State dan identitas
+
+Identitas chart adalah `<slide_id>.<slot>`, misalnya `s09.chart1`. Identitas ini
+dipakai untuk nama tab, placeholder, diagnostik, dan state. Ini bukan key teks
+dan tidak dipakai untuk sinkronisasi dua arah.
+
+State chart menyimpan `tab`, `sheet_id`, `chart_id`, `data_sha256`, dan
+`spec_sha256`. Hash data dipakai untuk melewati penulisan nilai yang tidak
+berubah; hash spec dipakai untuk `updateChartSpec` tanpa mengganti chart ID.
+State tidak menyimpan URL, token, path absolut, atau data chart. Detail bentuk
+state ada di [google-state.md](google-state.md).
 
 ## Invariant
 
-- Satu chart native PPTX per chart block.
-- Satu linked chart Slides per chart block.
-- Chart data, title, dan label tidak ikut pull, diff, atau apply teks.
-- Tidak ada edit chart dari Slides ke YAML.
-- Tidak ada formula, data dua arah, atau chart image.
-- Jumlah nilai setiap seri sama dengan jumlah kategori.
-- Jumlah slot warna tidak lebih dari empat.
-- `chart_id` stabil dan tidak berubah saat reorder.
-- Warna chart tidak boleh ditulis di YAML.
-- Spreadsheet kedua tidak dibuat bila state masih valid.
-- Spreadsheet dan presentasi user tidak dihapus otomatis.
-
-## Contoh minimal
-
-```yaml
-- id: chart1
-  type: chart
-  kind: line
-  title: "Adopsi per kuartal"
-  alt: "Grafik garis adopsi 2025 dan 2026 naik setiap kuartal"
-  categories: ["Q1", "Q2", "Q3", "Q4"]
-  series:
-    - name: "2025"
-      values: [12, 18, 27, 35]
-    - name: "2026"
-      values: [20, 29, 41, 52]
-  unit: "persen"
-```
+- Chart wajib native di PPTX dan linked chart di Slides.
+- Chart tidak boleh menjadi gambar.
+- `alt` wajib non-kosong dan sama dengan `descr` objek.
+- Jumlah kategori, seri, nama, dan nilai di output sama dengan IR.
+- Batas seri dan kategori ditegakkan schema.
+- Satu spreadsheet per deck, satu tab per chart, satu chart object per tab.
+- Preflight gagal tidak menghapus placeholder.
+- Rerun memakai kembali chart ID untuk chart key yang sama; data hanya ditulis
+  ulang bila hash data berubah, dan spec diperbarui tanpa membuat chart baru.
+- Data chart tidak pernah ditulis balik ke YAML.
 
 ## Acceptance
 
-Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
-
-| Aturan | Test kontrak |
+| Aturan | Bukti |
 | --- | --- |
-| Chart PPTX terdeteksi native dan bukan gambar. | `tests/deck/test_chart.py` |
-| Data chart XML sama dengan nilai YAML. | `tests/deck/test_chart.py` |
-| Lima seri `bar` atau `line` ditolak. | `tests/deck/test_schema.py` |
-| Donut dengan dua seri atau lima kategori ditolak. | `tests/deck/test_schema.py` |
-| `chartSeries` lolos kontras 3:1 di indigo dan hitam. | `tests/deck/test_chart.py`; `tests/design/test_contrast.py` |
-| Placeholder memakai marker `autooffice:chart:<chart_id>`. | `tests/deck/test_chart.py` |
-| Preflight gagal tidak menghapus placeholder dan tidak memajukan `last_pushed_at`; progress state yang sudah tersimpan tetap ada. | `tests/deck/slides/test_publish.py::test_push_deck_table_preflight_failure_persists_workbook_and_presentation` |
-| Satu tab per chart dan satu chart object per tab. | `tests/deck/slides/test_charts.py` |
-| Rerun tidak membuat linked chart duplikat. | `tests/deck/slides/test_charts.py` |
-
-[Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
+| Batas kind, seri, kategori, dan panjang nilai. | `tests/deck/test_schema.py`, `src/autooffice/deck/contracts/chart.py` |
+| Chart native dan alt pada PPTX. | `tests/deck/test_build.py`, `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |
+| Placeholder Slides dan linked chart. | `tests/deck/slides/test_variant.py`, `tests/deck/slides/test_publish.py` |
+| Data tab, nama tab, dan hash data. | `tests/deck/slides/test_charts.py` |
+| State chart strict. | `tests/deck/slides/test_state.py`, `src/autooffice/deck/contracts/state.py` |
+| Adapter Google memakai linked mode. | `tests/deck/slides/test_google_clients.py` |

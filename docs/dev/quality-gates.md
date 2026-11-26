@@ -28,9 +28,9 @@ offline-nya. Wrapper lama `scripts/check.ps1` sudah dihapus;
   global line+branch minimal 90%, modul kritis 100%, adapter minimal 85%,
   sesuai [kontrak coverage](../contracts/coverage.md).
 - Gate lokal tidak menjalankan render PlantUML nyata; test renderer memakai
-  fake. Gate final yang membangun contoh berdiagram memerlukan PlantUML
-  1.2026.10 atau lebih baru dan Java 21, tanpa Node.js, Chromium, atau
-  Graphviz.
+  fake. Gate final yang membangun contoh berdiagram memerlukan PlantUML dan
+  Java 21, tanpa Node.js, Chromium, atau Graphviz. Deck memakai
+  `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA` tanpa fallback `PATH`.
 
 ## Perintah
 
@@ -207,8 +207,8 @@ Gate final menambahkan langkah yang tidak dijalankan gate lokal harian:
 ```bash
 uv build
 uv run autooffice doctor
-uv run autooffice check examples/demo-deck/deck.yaml
-uv run autooffice build examples/demo-deck/deck.yaml --target pptx --out <tmp>
+uv run autooffice check examples/demo-deck/deck.v2.yaml
+uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --out <tmp>
 uv run autooffice build examples/thesis-single/document.md --target docx --out <tmp>
 ```
 

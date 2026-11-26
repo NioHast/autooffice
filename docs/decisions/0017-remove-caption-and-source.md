@@ -101,7 +101,7 @@ di selisih.
 | `src/autooffice/deck/render` | 784 | 720 | -64 |
 | `src/autooffice/deck/render` | 328 | 319 | -9 |
 | `src/autooffice/deck/copy/checker.py` | 514 | 501 | -13 |
-| `examples/demo-deck/deck.yaml` | 748 | 691 | -57 |
+| deck demo v1 `deck.yaml` | 748 | 691 | -57 |
 
 Ringkasan:
 

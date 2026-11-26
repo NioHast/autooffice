@@ -47,10 +47,10 @@ jalankan `uv run python tools/quality/check_tests.py`.
 | `tests/docx/test_numbering_modes.py` | Mode `bab_roman` dan `arabic_dotted`. |
 | `tests/formats/` | Harness konformasi keluaran per fixture format. |
 | `tests/cli/` | Parser, target, output, build Markdown/deck, doctor, filter entry point. |
-| `tests/deck/`, `tests/design/` | Model, layout, chart, copy, transkrip, renderer PPTX, token. |
-| `tests/google/` | Auth, Drive, Sheets, Slides, state, dan fake contract. |
-| `tests/` | Deck besar dengan marker `slow`. |
-| `tests/` | Property test schema, key, layout, dan chart. |
+| `tests/deck/`, `tests/design/` | Schema, IR, template, binder, verifier, copy, transkrip, math, media, dan token. |
+| `tests/deck/slides/` | Variant, Sheets, linked chart, publish, state, dan fake Google client. |
+| `tests/google/` | Auth dan helper Drive. |
+| `tests/packaging/` | Isi wheel dan entry point. |
 | `tests/tools/` | Checker quality dan builder reference. |
 
 Perintah yang sering dipakai:
@@ -387,11 +387,12 @@ ada di [quality-gates.md](quality-gates.md).
 | Lokasi | Kegunaan |
 | --- | --- |
 | `tests/conftest.py` | Konfigurasi pytest bersama. |
-| `tests/cli/test_cli.py` | Deck contoh, fake Google, dan aset CLI. |
+| `tests/cli/test_cli.py` | Deck contoh dan aset CLI. |
 | `tests/_helpers/paths.py` | Path repo yang tidak bergantung cwd. |
 | `tests/fixtures/golden/` | Fixture DOCX untuk pemeriksaan struktur. |
 | `tests/formats/fixtures/` | `document.md`, `reference.docx`, `terms.txt`, CSL, dan bibliografi per format. |
-| `autooffice.google.fake` | Fake Google Services tanpa transport HTTP. |
+| `tests/deck/slides/` | Fake Drive, Slides, dan Sheets tanpa transport HTTP. |
+| `tests/fixtures/google/` | Deck fixture untuk pengujian Google. |
 
 Aturan yang ditegakkan checker dan review: tidak ada network atau panggilan
 Google live di unit test; setiap test punya assertion perilaku, bukan
@@ -402,8 +403,9 @@ memeriksa tipe dan pesan kunci, bukan seluruh teks.
 
 Test renderer PlantUML PPTX di `tests/deck/test_plantuml.py` memakai
 executable `plantuml` palsu untuk menguji `-pipe`, validasi PNG, dan cache.
-Test integrasi memakai engine nyata bila PlantUML tersedia lewat
-`AUTOOFFICE_PLANTUML` atau `PATH`.
+Test integrasi deck memakai engine nyata hanya bila `AUTOOFFICE_PLANTUML` dan
+`AUTOOFFICE_JAVA` diset; deck tidak memakai fallback `PATH`. DOCX dapat memakai
+`AUTOOFFICE_PLANTUML` atau `PATH` sesuai kontraknya.
 
 ## Marker
 
@@ -416,5 +418,6 @@ Word, Windows, atau COM.
 - Tidak ada Word, PowerPoint, COM, `pywin32`, atau konversi PDF.
 - Field DOCX tidak dihitung otomatis; pengguna memperbaruinya di Word dengan
   Ctrl+A lalu F9.
-- PlantUML membutuhkan Java 21 dan PlantUML 1.2026.10 atau lebih baru. Tanpa
-  itu, tes integrasi terkait di-skip dengan alasan, bukan dianggap lulus.
+- PlantUML membutuhkan Java 21 dan PlantUML; versi 1.2026.10 adalah acuan
+  dokumentasi, bukan pemeriksaan runtime. Tanpa engine, tes integrasi terkait
+  di-skip dengan alasan, bukan dianggap lulus.
