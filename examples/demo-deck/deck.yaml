@@ -1,4 +1,4 @@
-schema: autooffice.deck/v1
+schema: autooffice.deck/v2
 
 meta:
   title: "Demo Design System AutoOffice"
@@ -7,17 +7,10 @@ meta:
   organization: "AutoOffice"
   date: "2026"
   language: "id-ID"
-  description: "Deck demo penerimaan AutoOffice yang diporting dari demo deck-studio."
+  description: "Deck demo v2 yang memakai seluruh 16 layout AutoOffice."
 
-# Deck ini juga dibangun dengan --theme hitam.
-# Token warna, font, dan jarak tetap berasal dari design system.
 theme:
   name: indigo
-
-defaults:
-  layout: content
-  image_fit: contain
-  code_language: text
 
 slides:
   - id: s01
@@ -25,667 +18,392 @@ slides:
     notes: |
       Buka dengan alasan konsolidasi. Satu model isi dipakai untuk semua target.
       Deck ini menjadi bukti penerimaan AutoOffice.
-    blocks:
-      - id: kicker
-        type: text
-        role: kicker
-        text: "DEMO AUTOOFFICE 2026"
-      - id: title
-        type: text
-        role: title
-        text: "Komponen Presentasi AutoOffice"
-      - id: subtitle
-        type: text
-        role: lead
-        text: "Dari angka sampai diagram, semua blok tampil dalam satu deck."
-      - id: author
-        type: text
-        role: label
-        text: "Tim AutoOffice"
-      - id: role
-        type: text
-        role: caption
-        text: "Disusun sebagai bukti penerimaan"
-      - id: summary
-        type: metric
-        label: "Block type"
-        value: "11"
+    kicker: "DEMO AUTOOFFICE 2026"
+    title: "Komponen Presentasi AutoOffice"
+    subtitle: "Dari angka sampai diagram, semua layout tampil dalam satu deck."
+    author: "Tim AutoOffice"
+    role: "Disusun sebagai bukti penerimaan"
+    summary:
+      value: "16"
+      label: "Layout"
 
   - id: s02
+    layout: cover
+    notes: |
+      Cover minimal hanya membutuhkan judul dan penulis.
+      Varian ini dipakai saat deck perlu dibuka tanpa metadata tambahan.
+    title: "Demo Deck v2"
+    author: "Tim AutoOffice"
+
+  - id: s03
     layout: toc
     notes: |
       Peta ini menghubungkan tiga kelompok dengan nomor slide.
       Gunakan daftar sebagai navigasi saat presentasi.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Peta Tiga Bagian"
-      - id: lead
-        type: text
-        role: lead
-        text: "Pilih kelompok untuk melihat komponen yang dibutuhkan."
-      - id: group1
-        type: bullets
-        items:
-          - "Data dan angka: KPI; batang; garis; donat; tabel."
-      - id: group2
-        type: bullets
-        items:
-          - "Struktur dan perbandingan: perbandingan; matriks; alur."
-      - id: group3
-        type: bullets
-        items:
-          - "Proses dan teks: kode; kutipan; diagram; gambar."
+    title: "Peta Tiga Bagian"
+    lead: "Pilih kelompok untuk melihat layout yang dibutuhkan."
+    group1:
+      - "Data dan angka: KPI; tabel; chart."
+    group2:
+      - "Struktur dan perbandingan: comparison; matrix; flow."
+    group3:
+      - "Proses dan media: diagram; gambar; prose."
 
-  - id: s03
+  - id: s04
     layout: content
     notes: |
       Kanvas terang menjadi dasar semua layout.
       Aksen hanya menandai titik yang perlu dibaca lebih dulu.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Kanvas Terang"
-      - id: lead
-        type: text
-        role: lead
-        text: "Latar netral dan kartu putih dengan aksen tipis."
-      - id: points
-        type: bullets
-        items:
-          - "Latar #FAFAFA membuat teks tetap tenang."
-          - "Kartu putih memisahkan isi dari bidang latar."
-          - "Aksen muncul di eyebrow dan angka utama."
-          - "Tidak ada pola besar di belakang konten."
-      - id: note
-        type: text
-        role: caption
-        text: "Batas aksen: beberapa titik penting saja."
-
-  - id: s04
-    layout: section
-    notes: |
-      Bagian ini membuka kelompok data dan angka.
-      Setiap layout berikut memakai slot yang sudah ditetapkan.
-    blocks:
-      - id: number
-        type: text
-        role: display
-        text: "01"
-      - id: title
-        type: text
-        role: title
-        text: "Data dan Angka"
-      - id: subtitle
-        type: text
-        role: lead
-        text: "Lima layout untuk angka dan tabel."
+    title: "Satu Model Isi untuk Semua Target"
+    lead: "Schema v2 memisahkan isi dari tampilan."
+    points:
+      - "Satu YAML menjadi sumber untuk PPTX native dan slide review."
+      - "Setiap layout mengisi slot yang sudah ditetapkan."
+      - "Tidak ada warna, font, atau ukuran yang ditulis di deck."
+      - "Aset gambar dan diagram tetap berada di folder deck."
+    note: "Isi berubah tanpa menyentuh token desain."
 
   - id: s05
-    layout: kpi
-    notes: |
-      Tekankan bahwa angka hanya contoh. Setiap metrik punya label dan satuan.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Ringkasan Angka Kunci"
-      - id: lead
-        type: text
-        role: lead
-        text: "Empat metrik utama dari deck demo."
-      - id: kpi1
-        type: metric
-        label: "Pengguna aktif"
-        value: "1.248"
-      - id: kpi2
-        type: metric
-        label: "Penyelesaian"
-        value: "87%"
-      - id: kpi3
-        type: metric
-        label: "Rata-rata proses"
-        value: "12"
-      - id: kpi4
-        type: metric
-        label: "Kepuasan"
-        value: "4,8"
-      - id: note
-        type: text
-        role: caption
-        text: "Semua angka adalah data contoh."
-
-  - id: s06
-    layout: bars
-    notes: |
-      Semua batang memakai satu sumbu dari 0 sampai 450.
-      Nilai tertinggi tetap menjadi batang terkuat.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Kanal dan Ritme Bulanan"
-      - id: lead
-        type: text
-        role: lead
-        text: "Kunjungan per kanal pada satu sumbu."
-      - id: chart1
-        type: chart
-        kind: bar
-        title: "Kunjungan per kanal"
-        alt: "Diagram batang kunjungan per kanal: Organik 420, Referral 260, Sosial 180, Langsung 120"
-        categories: ["Organik", "Referral", "Sosial", "Langsung"]
-        series:
-          - name: "Kunjungan"
-            values: [420, 260, 180, 120]
-        unit: "kunjungan"
-      - id: note
-        type: text
-        role: caption
-        text: "Nilai tertinggi tetap menjadi batang terkuat."
-
-  - id: s07
-    layout: line
-    notes: |
-      Grafik ini menunjukkan tren delapan bulan.
-      Penurunan kecil di Maret dan Juni tetap terlihat.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Tren yang Terbaca Tanpa Alat Bantu"
-      - id: lead
-        type: text
-        role: lead
-        text: "Delapan bulan penyelesaian tiket."
-      - id: chart1
-        type: chart
-        kind: line
-        title: "Penyelesaian tiket per bulan"
-        alt: "Grafik garis penyelesaian tiket 2025 dan 2026 dari Januari sampai Agustus"
-        categories: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu"]
-        series:
-          - name: "2025"
-            values: [62, 74, 70, 88, 96, 91, 108, 118]
-          - name: "2026"
-            values: [70, 82, 79, 96, 104, 99, 116, 126]
-        unit: "tiket"
-      - id: note
-        type: text
-        role: caption
-        text: "Tren naik dengan dua penurunan kecil."
-
-  - id: s08
-    layout: donut
-    notes: |
-      Donat memakai satu seri dan empat kategori berwarna.
-      Angka di tengah menegaskan total 100 persen.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Komposisi Anggaran"
-      - id: lead
-        type: text
-        role: lead
-        text: "Empat pos dengan total 100 persen."
-      - id: chart1
-        type: chart
-        kind: donut
-        title: "Komposisi anggaran"
-        alt: "Diagram donat komposisi anggaran: Operasional 45 persen, SDM 30 persen, Teknologi 15 persen, Lainnya 10 persen"
-        categories: ["Operasional", "SDM", "Teknologi", "Lainnya"]
-        series:
-          - name: "Porsi"
-            values: [45, 30, 15, 10]
-        unit: "persen"
-      - id: legend
-        type: bullets
-        items:
-          - "Operasional 45 persen"
-          - "SDM 30 persen"
-          - "Teknologi 15 persen"
-          - "Lainnya 10 persen untuk dana cadangan"
-  - id: s09
-    layout: table
-    notes: |
-      Status dan angka harus dibaca bersama.
-      Empat modul belum selesai pada contoh ini.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Progres Lima Modul"
-      - id: lead
-        type: text
-        role: lead
-        text: "Status dan progres tiap modul."
-      - id: table1
-        type: table
-        columns: ["No", "Modul", "Pemilik", "Status", "Progres"]
-        rows:
-          - ["01", "Onboarding", "Tim Produk", "Selesai", "100%"]
-          - ["02", "Dashboard", "Tim Data", "Berjalan", "72%"]
-          - ["03", "Notifikasi", "Tim Platform", "Berjalan", "45%"]
-          - ["04", "Laporan", "Tim Analitik", "Rencana", "20%"]
-          - ["05", "Pengaturan", "Tim Operasi", "Rencana", "0%"]
-      - id: note
-        type: text
-        role: caption
-        text: "Empat modul belum selesai."
-
-  - id: s10
-    layout: comparison
-    notes: |
-      Kolom Tumbuh menjadi titik tengah yang sering dipilih.
-      Semua nilai pada tabel adalah contoh.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Perbandingan Tiga Opsi"
-      - id: lead
-        type: text
-        role: lead
-        text: "Tiga opsi pada kriteria yang sama."
-      - id: table1
-        type: table
-        columns: ["Kriteria", "Dasar", "Tumbuh", "Penuh"]
-        rows:
-          - ["Cakupan", "Modul inti", "Inti dan analitik", "Semua modul"]
-          - ["Biaya", "Rendah", "Sedang", "Tinggi"]
-          - ["Waktu", "6 minggu", "10 minggu", "16 minggu"]
-          - ["Tim", "2 orang", "4 orang", "6 orang"]
-          - ["Risiko", "Rendah", "Sedang", "Tinggi"]
-        emphasis_column: 3
-      - id: note
-        type: text
-        role: caption
-        text: "Pilih opsi sesuai kapasitas tim."
-
-  - id: s11
-    layout: matrix
-    notes: |
-      Matriks memetakan dampak dan upaya.
-      Checklist rilis memakai badge empat dari lima.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Prioritas Fitur dan Kesiapan Rilis"
-      - id: lead
-        type: text
-        role: lead
-        text: "Kuadran dampak dan upaya untuk empat fitur."
-      - id: matrix1
-        type: table
-        columns: ["Kuadran", "Dampak", "Upaya", "Tindakan"]
-        rows:
-          - ["Prioritas", "Tinggi", "Rendah", "Kerjakan sekarang"]
-          - ["Rencana", "Tinggi", "Tinggi", "Jadwalkan"]
-          - ["Rutin", "Rendah", "Rendah", "Otomatiskan"]
-          - ["Tunda", "Rendah", "Tinggi", "Tinjau ulang"]
-      - id: legend
-        type: bullets
-        items:
-          - "Prioritas: dampak tinggi dan upaya rendah."
-          - "Rencana: dampak tinggi dan upaya tinggi."
-          - "Rutin: dampak rendah dan upaya rendah."
-          - "Tunda: dampak rendah dan upaya tinggi."
-      - id: note
-        type: text
-        role: caption
-        text: "Posisi kuadran adalah contoh."
-
-  - id: s12
     layout: background
     notes: |
       Tiga poin ini menjadi dasar keputusan desain.
       Semua nilai visual berasal dari token.
-    blocks:
-      - id: kicker
-        type: text
-        role: kicker
-        text: "LATAR"
-      - id: title
-        type: text
-        role: title
-        text: "Konteks Keputusan"
-      - id: lead
-        type: text
-        role: lead
-        text: "Tiga hal yang membentuk keputusan desain."
-      - id: point1
-        type: text
-        role: body
-        heading: "Fokus"
-        text: "Satu slide membawa satu pesan utama."
-      - id: point2
-        type: text
-        role: body
-        heading: "Kontras"
-        text: "Teks harus terbaca dari jarak proyektor."
-      - id: point3
-        type: text
-        role: body
-        heading: "Ritme"
-        text: "Jarak dan tinggi baris menjaga tempo baca tetap tenang."
+    kicker: "LATAR"
+    title: "Konteks Keputusan"
+    lead: "Tiga hal yang membentuk keputusan desain."
+    point1:
+      heading: "Fokus"
+      text: "Satu slide membawa satu pesan utama."
+    point2:
+      heading: "Kontras"
+      text: "Teks harus terbaca dari jarak proyektor."
+    point3:
+      heading: "Ritme"
+      text: "Jarak dan tinggi baris menjaga tempo baca tetap tenang."
 
-  - id: s13
+  - id: s06
     layout: flow
     notes: |
       Alur ini berhenti pada satu keputusan akhir.
       Setiap langkah memakai slot step yang terpisah.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Dari Pengajuan ke Keputusan"
-      - id: lead
-        type: text
-        role: lead
-        text: "Empat langkah dengan satu keputusan akhir."
-      - id: step1
-        type: text
-        role: body
-        heading: "01"
-        text: "Ajukan formulir dan lampiran."
-      - id: step2
-        type: text
-        role: body
-        heading: "02"
-        text: "Verifikasi kelengkapan berkas."
-      - id: step3
-        type: text
-        role: body
-        heading: "03"
-        text: "Tinjau substansi dan dampak."
-      - id: step4
-        type: text
-        role: body
-        heading: "04"
-        text: "Setujui lalu terbitkan keputusan resmi hari ini."
+    title: "Dari Pengajuan ke Keputusan"
+    lead: "Empat langkah dengan satu keputusan akhir."
+    step1:
+      heading: "01"
+      text: "Ajukan formulir dan lampiran."
+    step2:
+      heading: "02"
+      text: "Verifikasi kelengkapan berkas."
+    step3:
+      heading: "03"
+      text: "Tinjau substansi dan dampak."
+    step4:
+      heading: "04"
+      text: "Setujui lalu terbitkan keputusan resmi."
 
-  - id: s14
-    layout: code
+  - id: s07
+    layout: kpi
     notes: |
-      Kode memakai bahasa SQL dan nomor baris.
-      Kutipan lengkap ada di slide custom berikutnya.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Blok Kode dan Kutipan"
-      - id: lead
-        type: text
-        role: lead
-        text: "Contoh query dan kutipan tim."
-      - id: code1
-        type: code
-        language: sql
-        filename: "proyek_aktif.sql"
-        line_numbers: true
-        code: |
-          -- Proyek aktif terbaru
-          SELECT nama, status, tanggal, COUNT(*) AS jumlah
-          FROM proyek
-          WHERE status = 'aktif'
-            AND pemilik IS NOT NULL
-          GROUP BY nama, status, tanggal
-          ORDER BY tanggal DESC
-          LIMIT 10;
-      - id: note
-        type: text
-        role: caption
-        text: "Kode dan kutipan adalah contoh penggunaan."
+      Tekankan bahwa angka hanya contoh. Setiap metrik punya label dan satuan.
+    title: "Ringkasan Angka Kunci"
+    lead: "Empat metrik utama dari deck demo."
+    kpi1:
+      value: "1.248"
+      label: "Pengguna aktif"
+    kpi2:
+      value: "87%"
+      label: "Penyelesaian"
+      status: "success"
+    kpi3:
+      value: "12"
+      label: "Rata-rata proses"
+    kpi4:
+      value: "4,8"
+      label: "Kepuasan"
+    note: "Semua angka adalah data contoh."
 
-  - id: s15
+  - id: s08
+    layout: table
+    notes: |
+      Tabel dua kolom dipakai untuk ringkasan status yang cepat dibaca.
+      Status dan modul harus dibaca bersama.
+    title: "Status Dua Modul"
+    lead: "Tabel dua kolom dengan status ringkas."
+    table1:
+      columns: ["Modul", "Status"]
+      rows:
+        - ["Onboarding", "Selesai"]
+        - ["Dashboard", "Berjalan"]
+        - ["Notifikasi", "Berjalan"]
+        - ["Laporan", "Rencana"]
+        - ["Pengaturan", "Rencana"]
+    note: "Status dibaca dari kolom kedua."
+
+  - id: s09
+    layout: chart
+    notes: |
+      Semua batang memakai satu sumbu dari nol.
+      Nilai tertinggi tetap menjadi batang terkuat.
+    title: "Kanal dan Ritme Bulanan"
+    lead: "Kunjungan per kanal pada satu sumbu."
+    chart1:
+      kind: bar
+      title: "Kunjungan per kanal"
+      alt: "Diagram batang kunjungan per kanal: Organik 420, Referral 260, Sosial 180, Langsung 120"
+      categories: ["Organik", "Referral", "Sosial", "Langsung"]
+      series:
+        - name: "Kunjungan"
+          values: [420, 260, 180, 120]
+      unit: "kunjungan"
+    note: "Nilai tertinggi tetap menjadi batang terkuat."
+
+  - id: s10
+    layout: chart-split
+    notes: |
+      Grafik batang horizontal memberi ruang lebih untuk label kategori.
+      Teks pendamping menjelaskan tahap yang paling lama.
+    title: "Waktu Proses per Tahap"
+    lead: "Grafik horizontal dengan teks pendamping."
+    chart1:
+      kind: bar
+      orientation: horizontal
+      title: "Waktu proses per tahap"
+      alt: "Diagram batang horizontal waktu proses: Formulir 12 jam, Verifikasi 18 jam, Tinjauan 24 jam, Keputusan 8 jam"
+      categories: ["Formulir", "Verifikasi", "Tinjauan", "Keputusan"]
+      series:
+        - name: "Jam"
+          values: [12, 18, 24, 8]
+      unit: "jam"
+    text1: "Tinjauan memakan waktu paling lama. Formulir dan keputusan relatif singkat, sehingga perbaikan diarahkan ke verifikasi dan tinjauan."
+    note: "Semua nilai adalah contoh."
+
+  - id: s11
+    layout: chart
+    notes: |
+      Grafik garis menunjukkan tren dua periode.
+      Enam bulan cukup untuk membaca arah tanpa memadatkan slide.
+    title: "Tren Penyelesaian Tiket"
+    lead: "Dua seri dan enam bulan pada satu sumbu."
+    chart1:
+      kind: line
+      title: "Penyelesaian tiket per bulan"
+      alt: "Grafik garis penyelesaian tiket 2025 dan 2026 dari Januari sampai Juni"
+      categories: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun"]
+      series:
+        - name: "2025"
+          values: [62, 74, 70, 88, 96, 91]
+        - name: "2026"
+          values: [70, 82, 79, 96, 104, 99]
+      unit: "tiket"
+    note: "Tren naik dengan dua penurunan kecil."
+
+  - id: s12
+    layout: chart
+    notes: |
+      Donat memakai satu seri dan empat kategori.
+      Legend empat item mengisi slot di samping chart.
+    title: "Komposisi Anggaran"
+    lead: "Empat pos dengan total 100 persen."
+    chart1:
+      kind: donut
+      title: "Komposisi anggaran"
+      alt: "Diagram donat komposisi anggaran: Operasional 45 persen, SDM 30 persen, Teknologi 15 persen, Lainnya 10 persen"
+      categories: ["Operasional", "SDM", "Teknologi", "Lainnya"]
+      series:
+        - name: "Porsi"
+          values: [45, 30, 15, 10]
+      unit: "persen"
+      legend:
+        - "Operasional 45 persen"
+        - "SDM 30 persen"
+        - "Teknologi 15 persen"
+        - "Lainnya 10 persen"
+    note: "Empat pos dengan total 100 persen."
+
+  - id: s13
     layout: diagram
     notes: |
       Flowchart memakai notasi standar.
       Hanya ada satu jalur mundur ke formulir.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Alur Pengajuan Cuti"
-      - id: subtitle
-        type: text
-        role: lead
-        text: "Alur cuti dari formulir sampai keputusan atasan."
-      - id: diagram1
-        type: diagram
-        source: "diagrams/01-flowchart.puml"
-        alt: "Diagram alur pengajuan cuti dari mulai sampai selesai"
+    title: "Alur Pengajuan Cuti"
+    subtitle: "Alur cuti dari formulir sampai keputusan atasan."
+    diagram1:
+      source: "diagrams/01-flowchart.puml"
+      alt: "Diagram alur pengajuan cuti dari mulai sampai selesai"
+
+  - id: s14
+    layout: prose
+    notes: |
+      Prosa dipakai saat satu argumen perlu dibaca sebagai paragraf, bukan daftar.
+      Lead memberi konteks sebelum pembaca masuk ke isi.
+    title: "Kutipan dan Catatan"
+    lead: "Paragraf prosa dengan lead dan catatan."
+    body: |
+      Rapat yang baik berakhir dengan keputusan. Catatan tim AutoOffice menegaskan bahwa setiap diskusi harus menghasilkan satu langkah berikutnya yang jelas, pemilik, dan tenggat.
+    note: "Prosa memakai satu paragraf, bukan daftar."
+
+  - id: s15
+    layout: image-full
+    notes: |
+      Satu kalimat menjadi inti halaman ini.
+      Gambar memenuhi sisa area konten.
+    title: "Satu Pesan Besar"
+    subtitle: "Gambar memenuhi area konten dan menyisakan ruang untuk satu kalimat."
+    image1:
+      source: "assets/nature.jpg"
+      alt: "Danau dan hutan hijau di bawah langit cerah"
+    credit: "Foto: Unsplash via Lorem Picsum"
 
   - id: s16
     layout: image-split
     notes: |
       Gambar memberi jeda visual pada tempo presentasi.
       Teks tetap pendek dan terbaca.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Ruang Kerja yang Tenang"
-      - id: lead
-        type: text
-        role: lead
-        text: "Satu ruang rapi membantu perhatian tetap pada satu pekerjaan."
-      - id: body
-        type: text
-        role: body
-        text: "Meja kerja rapi dengan cahaya alami."
-      - id: image1
-        type: image
-        path: "assets/workspace.jpg"
-        alt: "Meja kerja dengan laptop, ponsel, buku catatan, dan kopi"
+    title: "Ruang Kerja yang Tenang"
+    lead: "Satu ruang rapi membantu perhatian tetap pada satu pekerjaan."
+    body: "Meja kerja rapi dengan cahaya alami. Gambar memberi jeda visual tanpa mengalihkan pesan."
+    image1:
+      source: "assets/workspace.jpg"
+      alt: "Meja kerja dengan laptop, ponsel, buku catatan, dan kopi"
 
   - id: s17
-    layout: image-full
+    layout: comparison
     notes: |
-      Satu kalimat menjadi inti halaman ini.
-      Gambar memenuhi sisa area konten.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Satu Pesan Besar"
-      - id: image1
-        type: image
-        path: "assets/nature.jpg"
-        alt: "Danau dan hutan hijau di bawah langit cerah"
+      Dua panel membandingkan cakupan dan biaya tanpa tabel.
+      Kolom Tumbuh menjadi titik tengah yang sering dipilih.
+    title: "Perbandingan Tiga Opsi"
+    lead: "Dua panel untuk membandingkan cakupan dan biaya."
+    left_heading: "Dasar"
+    left_points:
+      - "Modul inti"
+      - "Biaya rendah"
+      - "Tim 2 orang"
+    right_heading: "Tumbuh"
+    right_points:
+      - "Modul inti dan analitik"
+      - "Biaya sedang"
+      - "Tim 4 orang"
+    note: "Pilih opsi sesuai kapasitas tim."
 
   - id: s18
-    layout: image-grid
+    layout: matrix
     notes: |
-      Tiga gambar memakai rasio dan jarak yang sama.
-      Caption pendek menjaga konteks tiap gambar.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Tiga Sudut Pandang"
-      - id: lead
-        type: text
-        role: lead
-        text: "Tiga gambar dengan irama grid yang seimbang."
-      - id: image1
-        type: image
-        path: "assets/workspace.jpg"
-        alt: "Meja kerja dengan laptop dan kopi"
-      - id: image2
-        type: image
-        path: "assets/nature.jpg"
-        alt: "Danau dan hutan hijau"
-      - id: image3
-        type: image
-        path: "assets/city.jpg"
-        alt: "Rumah putih di lereng bukit"
+      Matriks memetakan dampak dan upaya.
+      Checklist rilis memakai badge empat dari lima.
+    title: "Prioritas Fitur dan Kesiapan Rilis"
+    lead: "Empat kuadran dampak dan upaya."
+    q1:
+      heading: "Prioritas"
+      text: "Dampak tinggi, upaya rendah. Kerjakan sekarang."
+    q2:
+      heading: "Rencana"
+      text: "Dampak tinggi, upaya tinggi. Jadwalkan."
+    q3:
+      heading: "Rutin"
+      text: "Dampak rendah, upaya rendah. Otomatiskan."
+    q4:
+      heading: "Tunda"
+      text: "Dampak rendah, upaya tinggi. Tinjau ulang."
+    note: "Posisi kuadran adalah contoh."
 
   - id: s19
-    layout: custom
-    notes: |
-      Bagian ini menunjukkan quote dan divider.
-      Spacer juga muncul di sini.
-    rows:
-      - blocks:
-          - id: title
-            type: text
-            role: title
-            text: "Kutipan dan Catatan"
-            span: 12
-      - blocks:
-          - id: quote1
-            type: quote
-            text: "Rapat yang baik berakhir dengan keputusan."
-            attribution: "Catatan tim AutoOffice"
-            span: 8
-          - id: insight
-            type: text
-            heading: "Catatan"
-            text: "Kutipan menutup satu bagian dengan satu pesan."
-            span: 4
-      - blocks:
-          - id: divider1
-            type: divider
-            span: 12
-      - blocks:
-          - id: spacer1
-            type: spacer
-            size: md
-            span: 12
-
-  - id: s20
-    layout: custom
-    notes: |
-      Grid ini mencampur metrik dan teks.
-      Semua block memakai span.
-    rows:
-      - blocks:
-          - id: title
-            type: text
-            role: title
-            text: "Bukti Cakupan Blok"
-            span: 12
-      - blocks:
-          - id: metric1
-            type: metric
-            label: "Block type"
-            value: "11"
-            span: 4
-          - id: metric2
-            type: metric
-            label: "Layout"
-            value: "20"
-            span: 4
-          - id: metric3
-            type: metric
-            label: "Slide"
-            value: "24"
-            span: 4
-      - blocks:
-          - id: coverage
-            type: text
-            heading: "Cakupan"
-            text: "Deck ini memakai semua block type resmi."
-            span: 7
-          - id: facts
-            type: bullets
-            items:
-              - "Chart native untuk bar dan line."
-              - "Donut juga native. Tabel tetap editable."
-            span: 5
-
-  - id: s21
-    layout: diagram
-    notes: |
-      Sequence membaca pesan dari atas ke bawah.
-      Dua jalur login perlu diuji.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Sequence Login Pengguna"
-      - id: subtitle
-        type: text
-        role: lead
-        text: "Percakapan antarkomponen saat pengguna masuk."
-      - id: diagram1
-        type: diagram
-        source: "diagrams/05-sequence.puml"
-        alt: "Diagram sequence login pengguna dengan cabang berhasil dan gagal"
-
-  - id: s22
-    layout: image-split
-    notes: |
-      Gambar arsitektur dipakai sebagai jeda visual.
-      Pesan tetap satu kalimat.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Arsitektur yang Terbaca"
-      - id: lead
-        type: text
-        role: lead
-        text: "Satu gambar dapat menggantikan paragraf panjang."
-      - id: body
-        type: text
-        role: body
-        text: "Gambar arsitektur dipakai sebagai jeda visual."
-      - id: image1
-        type: image
-        path: "assets/architecture.jpg"
-        alt: "Istana di atas lembah hutan"
-
-  - id: s23
     layout: content
     notes: |
-      Sebutkan bukti check yang sudah lulus untuk lane custom dan diagram.
-      Tutup dengan known gap: PDF diekspor manual.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Bukti Penerimaan"
-      - id: lead
-        type: text
-        role: lead
-        text: "Ringkasan hasil check yang diharapkan."
-      - id: points
-        type: bullets
-        items:
-          - "Schema dan key lolos loader serta compiler."
-          - "Layout preset lolos plan tanpa overflow."
-          - "Chart memakai batas seri dan kategori."
-          - "Copy checker dan transkrip harus bersih."
-      - id: note
-        type: text
-        role: caption
-        text: "Known gap: PDF diekspor manual dari PowerPoint."
+      Slide ini sengaja tanpa lead dan note.
+      Poin langsung menjadi isi utama setelah judul.
+    title: "Bukti Penerimaan"
+    points:
+      - "Schema v2 lolos loader dan validasi slot."
+      - "Template memakai seluruh 16 layout."
+      - "Chart memakai batas seri dan kategori."
+      - "Copy checker dan transkrip harus bersih."
+
+  - id: s20
+    layout: table
+    notes: |
+      Tabel enam kolom menguji lebar kolom dan header.
+      Kolom status disorot agar kesiapan modul mudah dibaca.
+    title: "Progres Enam Modul"
+    table1:
+      columns: ["No", "Modul", "Pemilik", "Status", "Progres", "Catatan"]
+      rows:
+        - ["01", "Onboarding", "Tim Produk", "Selesai", "100%", "Rilis"]
+        - ["02", "Dashboard", "Tim Data", "Berjalan", "72%", "Uji"]
+        - ["03", "Notifikasi", "Tim Platform", "Berjalan", "45%", "Desain"]
+        - ["04", "Laporan", "Tim Analitik", "Rencana", "20%", "Spesifikasi"]
+        - ["05", "Pengaturan", "Tim Operasi", "Rencana", "0%", "Belum"]
+        - ["06", "Integrasi", "Tim Platform", "Berjalan", "60%", "API"]
+      emphasis_column: 4
+    note: "Kolom status disorot untuk membaca kesiapan."
+
+  - id: s21
+    layout: kpi
+    notes: |
+      Satu metrik cukup saat slide hanya perlu menegaskan hasil akhir.
+      Status success memberi penanda visual pada angka.
+    title: "Satu Metrik Kunci"
+    kpi1:
+      value: "87%"
+      label: "Penyelesaian"
+      status: "success"
+    note: "Satu metrik dengan status berhasil."
+
+  - id: s22
+    layout: image-full
+    notes: |
+      Varian ini tidak memakai credit.
+      Subtitle tetap menjelaskan konteks gambar.
+    title: "Arsitektur yang Terbaca"
+    subtitle: "Satu gambar dapat menggantikan paragraf panjang."
+    image1:
+      source: "assets/architecture.jpg"
+      alt: "Istana di atas lembah hutan"
+
+  - id: s23
+    layout: comparison
+    notes: |
+      Perbandingan tanpa note mengandalkan dua daftar pendek.
+      Pembaca melihat konsekuensi tiap jalur rilis.
+    title: "Rilis Sekarang atau Bertahap"
+    lead: "Dua jalur rilis dengan risiko yang berbeda."
+    left_heading: "Sekarang"
+    left_points:
+      - "Semua modul inti"
+      - "Risiko perubahan tinggi"
+      - "Umpan balik cepat"
+    right_heading: "Bertahap"
+    right_points:
+      - "Modul inti lebih dulu"
+      - "Risiko perubahan rendah"
+      - "Umpan balik per gelombang"
 
   - id: s24
+    layout: prose
+    notes: |
+      Prosa tanpa lead membuka langsung dengan isi.
+      Note tetap memberi keterangan sumber.
+    title: "Catatan Penutup"
+    body: |
+      Deck demo ini tidak sekadar contoh tampilan. Setiap layout diuji dengan isi nyata, alt text, dan catatan pembicara agar jalur render yang sama dipakai di deck tugas akhir.
+    note: "Prosa tanpa lead tetap terbaca sebagai satu pesan."
+
+  - id: s25
+    layout: toc
+    notes: |
+      Toc satu grup dipakai sebagai peta ringkas sebelum penutup.
+      Daftar ini mengulang tiga kelompok utama tanpa lead.
+    title: "Peta Ringkas"
+    group1:
+      - "Data dan angka"
+      - "Struktur dan perbandingan"
+      - "Proses dan media"
+
+  - id: s26
     layout: closing
     notes: |
       Tutup dengan tiga langkah pakai ulang.
       Semua komponen tetap memakai token yang sama.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Pakai Ulang Komponen yang Ada"
-      - id: lead
-        type: text
-        role: lead
-        text: "Setiap blok dapat disalin ke deck lain tanpa mengubah token."
-      - id: contact
-        type: text
-        role: body
-        text: "Tim AutoOffice 2026"
-      - id: note
-        type: text
-        role: caption
-        text: "Demo deck dan diagram tersedia offline."
+    title: "Pakai Ulang Komponen yang Ada"
+    lead: "Setiap layout dapat disalin ke deck lain tanpa mengubah token."
+    contact: "Tim AutoOffice 2026"
+    note: "Demo deck dan diagram tersedia offline."

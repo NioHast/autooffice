@@ -1,0 +1,289 @@
+"""Tes spec dan generator template deck v2."""
+
+import shutil
+import subprocess
+import sys
+import zipfile
+from importlib import resources
+from pathlib import Path
+
+import pytest
+from pptx import Presentation
+from pptx.enum.text import PP_ALIGN
+from ruamel.yaml import YAML
+
+from autooffice.design.theme import resolve_theme
+
+ROOT = Path(__file__).resolve().parents[2]
+BUILD_SCRIPT = ROOT / "tools" / "deck_template" / "build.py"
+SPEC_PATH = resources.files("autooffice.deck").joinpath("data", "template-spec.yaml")
+TEMPLATE_DIR = ROOT / "src" / "autooffice" / "deck" / "data" / "templates"
+THEME_NAMES = ("indigo", "hitam")
+LAYOUT_ORDER = (
+    "cover",
+    "toc",
+    "content",
+    "background",
+    "flow",
+    "kpi",
+    "table",
+    "chart",
+    "diagram",
+    "closing",
+    "prose",
+    "image-full",
+    "image-split",
+    "chart-split",
+    "comparison",
+    "matrix",
+)
+REQUIRED_SLOTS = {
+    "cover": ("title", "author"),
+    "toc": ("title",),
+    "content": ("title", "points"),
+    "background": ("title", "point1", "point2", "point3"),
+    "flow": ("title", "step1", "step2", "step3", "step4"),
+    "kpi": ("title",),
+    "table": ("title", "table1"),
+    "chart": ("title", "chart1"),
+    "diagram": ("title", "diagram1"),
+    "closing": ("title", "contact"),
+    "prose": ("title", "body"),
+    "image-full": ("title", "image1"),
+    "image-split": ("title", "body", "image1"),
+    "chart-split": ("title", "chart1", "text1"),
+    "comparison": (
+        "title",
+        "left_heading",
+        "right_heading",
+        "left_points",
+        "right_points",
+    ),
+    "matrix": (
+        "title",
+        "q1_heading",
+        "q2_heading",
+        "q3_heading",
+        "q4_heading",
+        "q1_text",
+        "q2_text",
+        "q3_text",
+        "q4_text",
+    ),
+}
+NEW_LAYOUTS = ("prose", "image-full", "image-split", "chart-split", "comparison", "matrix")
+MIN_ONE_OF = {
+    "toc": ("group1", "group2", "group3"),
+    "kpi": ("kpi1", "kpi2", "kpi3", "kpi4"),
+}
+
+
+def _run(*arguments: Path | str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(BUILD_SCRIPT), *(str(item) for item in arguments)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+def _load_spec() -> dict[str, object]:
+    loader = YAML(typ="safe", pure=True)
+    data = loader.load(SPEC_PATH.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
+
+
+def _slot_ids(spec: dict[str, object], layout_id: str) -> tuple[str, ...]:
+    layouts = spec["layouts"]
+    assert isinstance(layouts, dict)
+    layout = layouts[layout_id]
+    assert isinstance(layout, dict)
+    rows = layout["rows"]
+    assert isinstance(rows, list)
+    result: list[str] = []
+    for row in rows:
+        assert isinstance(row, dict)
+        slots = row["slots"]
+        assert isinstance(slots, list)
+        result.extend(str(slot_id) for slot_id in slots)
+    return tuple(result)
+
+
+def _expected_shapes(spec: dict[str, object]) -> dict[str, dict[str, str]]:
+    slots = spec["slots"]
+    assert isinstance(slots, dict)
+    expected: dict[str, dict[str, str]] = {}
+    for layout_id in LAYOUT_ORDER:
+        shapes: dict[str, str] = {}
+        for slot_id in _slot_ids(spec, layout_id):
+            slot = slots[slot_id]
+            assert isinstance(slot, dict)
+            if slot["type"] == "metric":
+                shapes[f"ph_{slot_id}_value"] = str(slot["sample"])
+                shapes[f"ph_{slot_id}_label"] = str(slot["sample_label"])
+            else:
+                shapes[f"ph_{slot_id}"] = str(slot["sample"])
+        expected[layout_id] = shapes
+    return expected
+
+
+def _shape_names(slide: object) -> list[str]:
+    return [
+        shape.name
+        for shape in slide.shapes  # type: ignore[attr-defined]
+        if shape.name.startswith("ph_")
+    ]
+
+
+def _shapes_by_name(slide: object) -> dict[str, object]:
+    return {shape.name: shape for shape in slide.shapes}  # type: ignore[attr-defined]
+
+
+def _alignments(shape: object) -> tuple[PP_ALIGN | None, ...]:
+    return tuple(
+        paragraph.alignment
+        for paragraph in shape.text_frame.paragraphs  # type: ignore[attr-defined]
+    )
+
+
+def test_build_twice_is_byte_identical(tmp_path: Path) -> None:
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first_run = _run("--out-dir", first)
+    second_run = _run("--out-dir", second)
+
+    assert first_run.returncode == 0, first_run.stderr
+    assert second_run.returncode == 0, second_run.stderr
+    for theme in THEME_NAMES:
+        name = f"template-{theme}.pptx"
+        assert (first / name).read_bytes() == (second / name).read_bytes()
+
+    with zipfile.ZipFile(first / "template-indigo.pptx") as archive:
+        entries = [info.filename for info in archive.infolist()]
+        assert entries == sorted(entries)
+        assert len({info.date_time for info in archive.infolist()}) == 1
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_template_layouts_and_shapes_match_spec(theme: str) -> None:
+    expected = _expected_shapes(_load_spec())
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+
+    assert len(presentation.slides) == len(LAYOUT_ORDER)
+    for slide, layout_id in zip(presentation.slides, LAYOUT_ORDER, strict=True):
+        names = _shape_names(slide)
+        assert len(names) == len(set(names))
+        assert set(names) == set(expected[layout_id])
+
+
+def test_template_catalog_contains_sixteen_layouts() -> None:
+    spec = _load_spec()
+
+    assert tuple(spec["layouts"]) == LAYOUT_ORDER
+    assert len(LAYOUT_ORDER) == 16
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_new_layouts_place_text_left(theme: str) -> None:
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+    slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
+
+    for layout_id in NEW_LAYOUTS:
+        for name, shape in _shapes_by_name(slides[layout_id]).items():
+            if name in {"ph_image1", "ph_chart1"}:
+                continue
+            alignments = _alignments(shape)
+            assert alignments
+            assert all(alignment == PP_ALIGN.LEFT for alignment in alignments), (
+                layout_id,
+                name,
+            )
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_template_samples_match_spec(theme: str) -> None:
+    expected = _expected_shapes(_load_spec())
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+
+    for slide, layout_id in zip(presentation.slides, LAYOUT_ORDER, strict=True):
+        by_name = {shape.name: shape for shape in slide.shapes}
+        for name, text in expected[layout_id].items():
+            shape = by_name[name]
+            assert shape.text_frame.text == text
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_cover_and_closing_text_is_centered(theme: str) -> None:
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+    slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
+    cover = _shapes_by_name(slides["cover"])
+    closing = _shapes_by_name(slides["closing"])
+    content = _shapes_by_name(slides["content"])
+
+    assert _alignments(cover["ph_title"]) == (PP_ALIGN.CENTER,)
+    assert _alignments(closing["ph_title"]) == (PP_ALIGN.CENTER,)
+    assert _alignments(cover["ph_summary_value"]) == (PP_ALIGN.CENTER,)
+    assert _alignments(cover["ph_summary_label"]) == (PP_ALIGN.CENTER,)
+    assert _alignments(closing["ph_note"]) == (PP_ALIGN.CENTER,)
+
+    points = _alignments(content["ph_points"])
+    assert points
+    assert all(alignment == PP_ALIGN.LEFT for alignment in points)
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_titles_use_theme_accent_and_body_stays_ink(theme: str) -> None:
+    colors = resolve_theme(theme).colors
+    accent = colors.accent.lstrip("#").upper()
+    ink = colors.ink.lstrip("#").upper()
+    assert accent != ink
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+    slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
+
+    for layout_id in LAYOUT_ORDER:
+        title = _shapes_by_name(slides[layout_id])["ph_title"]
+        run = title.text_frame.paragraphs[0].runs[0]  # type: ignore[attr-defined]
+        assert str(run.font.color.rgb) == accent, layout_id
+
+    points = _shapes_by_name(slides["content"])["ph_points"]
+    points_run = points.text_frame.paragraphs[0].runs[0]  # type: ignore[attr-defined]
+    assert str(points_run.font.color.rgb) == ink
+
+
+@pytest.mark.parametrize("theme", THEME_NAMES)
+def test_required_placeholders_are_present(theme: str) -> None:
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
+
+    for slide, layout_id in zip(presentation.slides, LAYOUT_ORDER, strict=True):
+        names = set(_shape_names(slide))
+        for slot_id in REQUIRED_SLOTS[layout_id]:
+            assert f"ph_{slot_id}" in names
+        group = MIN_ONE_OF.get(layout_id, ())
+        if group:
+            assert any(
+                f"ph_{slot_id}" in names or f"ph_{slot_id}_value" in names for slot_id in group
+            )
+
+
+def test_check_accepts_repository_templates() -> None:
+    result = _run("--check")
+
+    assert result.returncode == 0, result.stderr
+    assert "cocok" in result.stdout
+
+
+def test_check_rejects_changed_template(tmp_path: Path) -> None:
+    for theme in THEME_NAMES:
+        name = f"template-{theme}.pptx"
+        shutil.copy2(TEMPLATE_DIR / name, tmp_path / name)
+    shutil.copy2(TEMPLATE_DIR / "templates.sha256", tmp_path / "templates.sha256")
+
+    changed = tmp_path / "template-indigo.pptx"
+    changed.write_bytes(changed.read_bytes() + b"\0")
+    result = _run("--check", "--out-dir", tmp_path)
+
+    assert result.returncode == 1
+    assert "BEDA" in result.stderr

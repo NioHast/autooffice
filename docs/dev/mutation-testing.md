@@ -1,117 +1,84 @@
 # Mutation Testing
 
-Mutation testing manual untuk lima modul pure-logic AutoOffice. Dokumen ini
-mencatat tool, scope, perintah, runtime, dan cara membaca mutant yang bertahan.
-Mutation testing bukan bagian gate default.
+Mutation testing manual bukan bagian gate default. Halaman ini mencatat status
+tooling dan batasnya setelah cutover engine deck. Konfigurasi yang ada sekarang
+masih historis dan belum menjadi scope aktif engine v2.
 
-## Tool dan kompatibilitas
+## Status saat ini
 
-Tool yang dipakai: **cosmic-ray 8.9.0**, dipin di `[project.optional-dependencies].dev`.
-Mutmut dicoba lebih dulu karena konfigurasinya lebih ringkas, tetapi gagal
-dipasang pada Python 3.15.2 Windows. Rantai dependensinya `mutmut -> libcst ->
-pyyaml`; PyYAML 6.0.3 tidak menyediakan wheel `cp315-win_amd64`, sehingga uv
-membangun dari sdist dan berhenti dengan:
+`tools/mutation/cosmic-ray.toml` dan
+`tools/mutation/cosmic-ray-title-case.toml` masih menunjuk modul deck lama
+seperti `model/keys.py`, `model/bindings.py`, `layout/spec.py`, dan
+`copy/rules/title_case.py`. Modul tersebut tidak ada lagi di engine deck v2.
 
-```text
-error: Microsoft Visual C++ 14.0 or greater is required. Get it with
-"Microsoft C++ Build Tools": https://visualstudio.microsoft.com/visual-cpp-build-tools/
-```
+Karena itu:
 
-Environment ini tidak memiliki compiler MSVC, jadi mutmut tidak dipaksakan.
-Cosmic-ray 8.9.0 dan dependensinya terpasang dari wheel pada Python 3.15.2.
+- jangan menjalankan konfigurasi itu dan menganggap hasilnya mewakili engine
+  sekarang;
+- jangan mengutip mutation score lama sebagai bukti kualitas deck v2;
+- mutation testing deck v2 belum memiliki sesi resmi;
+- perbarui konfigurasi ke modul yang ada dan test yang relevan sebelum
+  menjalankan sesi baru.
 
-## Scope
+## Tool
 
-Target penuh ada di `tools/mutation/cosmic-ray.toml` dan mencakup lima modul
-pure-logic (1.248 mutant saat dokumen ini ditulis):
+Tool yang dipakai pada catatan historis adalah cosmic-ray 8.9.0, dipin di
+`[project.optional-dependencies].dev`. Mutmut tidak dipakai karena rantai
+dependensinya membutuhkan build native pada Python 3.15 Windows.
 
-- `autooffice.deck.model.keys`
-- `autooffice.deck.model.bindings`
-- `autooffice.deck.layout.spec`
-- `autooffice.deck.copy.rules.title_case`
-- `autooffice.deck.charts.spec`
+Cosmic-ray hanya berguna bila `module-path` dan `test-command` menunjuk kode
+yang benar-benar ada. Konfigurasi yang menunjuk modul hilang akan gagal sebelum
+mutasi dijalankan.
 
-Scope ini lebih sempit daripada sembilan modul kritis yang diperiksa
-`tools/quality/check_coverage.py`. Empat modul kritis belum dimutasi:
-`autooffice.deck.layout.grid`, `autooffice.deck.copy.rules.patterns`,
-`autooffice.deck.transcript.parser`, dan `autooffice.deck.media.plantuml`.
+## Kandidat scope deck v2
 
-Untuk iterasi cepat ada scope kecil `tools/mutation/cosmic-ray-title-case.toml`
-(81 mutant) yang menjalankan test Title Case saja. Scope kecil dipakai untuk
-smoke run pertama; scope penuh dijalankan berkala karena jauh lebih mahal.
+Bila mutation testing diaktifkan lagi, kandidat yang masuk akal adalah modul
+pure-logic yang menjadi kontrak:
 
-## Perintah
+- `src/autooffice/deck/config/schema.py`
+- `src/autooffice/deck/math/text.py`
+- `src/autooffice/deck/model/ir.py`
+- `src/autooffice/deck/copy/rules/*.py`
+- `src/autooffice/deck/slides/state.py`
+- `src/autooffice/deck/verify/output.py`
+
+Modul renderer dan adapter Google lebih mahal dan lebih cocok diuji lewat
+contract test dan verifier output, bukan mutasi seluruh file.
+
+## Perintah setelah konfigurasi diperbarui
 
 ```bash
 uv sync --extra dev
 mkdir -p .autooffice-build/mutation
-
-# Scope penuh.
 uv run --no-sync cosmic-ray init tools/mutation/cosmic-ray.toml \
     .autooffice-build/mutation/critical.sqlite
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --no-sync cosmic-ray exec \
     tools/mutation/cosmic-ray.toml .autooffice-build/mutation/critical.sqlite
-
-# Scope kecil Title Case.
-uv run --no-sync cosmic-ray init tools/mutation/cosmic-ray-title-case.toml \
-    .autooffice-build/mutation/title-case.sqlite
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --no-sync cosmic-ray exec \
-    tools/mutation/cosmic-ray-title-case.toml .autooffice-build/mutation/title-case.sqlite
 ```
 
-Baseline sebelum sesi mutasi:
+Baseline dan dump:
 
 ```bash
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --no-sync cosmic-ray baseline \
-    tools/mutation/cosmic-ray-title-case.toml
-```
-
-Dump hasil sesi (satu baris JSON per mutant):
-
-```bash
+    tools/mutation/cosmic-ray.toml
 uv run --no-sync cosmic-ray dump \
-    .autooffice-build/mutation/title-case.sqlite > results.jsonl
+    .autooffice-build/mutation/critical.sqlite > results.jsonl
 ```
-
-`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` hanya mematikan autoload plugin pytest yang
-tidak dipakai test ini (coverage dan hypothesis). Tanpa itu, setiap mutant
-membayar import plugin dan runtime naik sekitar dua kali.
-
-## Hasil awal 2026-11-14
-
-- Environment: Windows, Python 3.15.2, cosmic-ray 8.9.0.
-- Scope: `deck/copy/rules/title_case.py`, 81 mutant.
-- Runtime: 4 menit 22 detik wall clock.
-- Hasil: 59 killed, 22 survived, 0 incompetent.
-- Mutation score: **72,8%** (59/81).
 
 ## Membaca survivor
 
-Mutation score adalah diagnostik, bukan target. Baca diff tiap survivor dan
-klasifikasikan sebelum mengubah test:
+Mutation score adalah diagnostik, bukan target. Klasifikasikan survivor:
 
-- **Equivalent mutant**: perilaku tidak benar-benar berubah. Contoh pada run
-  ini: `*` pada signature berubah menjadi `/` oleh operator binary, atau
-  `index == len(tokens) - 1` menjadi `>=` yang ekuivalen untuk indeks
-  non-negatif. Tidak perlu dikejar.
-- **Assertion gap**: test hanya memeriksa pesan, bukan `offset`. Sebelas
-  mutant `offset=len(text.rstrip()) - 1` bertahan karena offset tidak pernah
-  di-assert.
-- **Boundary gap**: `first`/`last` dan `max(position, 0)` tidak diuji pada
-  batas token; mutan `== 0` menjadi `<= 0` dan perubahan konstanta bertahan.
-- **Control-flow gap**: `continue` yang berubah menjadi `break` bertahan karena
-  belum ada judul dengan token tanda baca saja atau kata invalid setelah kata
-  fungsi di tengah.
+- **Equivalent mutant**: perilaku tidak berubah.
+- **Assertion gap**: test tidak memeriksa nilai atau offset penting.
+- **Boundary gap**: batas indeks, angka, atau durasi tidak diuji.
+- **Control-flow gap**: cabang `continue`/`break` atau fallback tidak diuji.
 
-Survivor adalah pertanyaan: assertion apa yang hilang, atau apakah mutannya
-ekuivalen? Jangan mengubah production code atau test hanya untuk menaikkan
-skor; catat survivor dan serahkan keputusan ke owner modul. Lihat juga
-[testing.md](testing.md).
+Jangan mengubah production code atau test hanya untuk menaikkan skor. Catat
+survivor dan serahkan keputusan ke owner modul.
 
 ## Kenapa bukan gate default
 
-Satu modul kecil butuh lebih dari empat menit; scope penuh jauh lebih lama dan
-tidak sebanding dengan feedback loop gate. Mutation testing dijalankan manual
-saat menyentuh modul kritis atau sebagai audit berkala, bukan pada setiap
-perubahan. Gate default tetap memakai coverage berbasis risiko dan checker
-deterministik; lihat [quality-gates.md](quality-gates.md).
+Satu modul kecil dapat memakan beberapa menit; scope penuh jauh lebih lama.
+Gate default memakai coverage berbasis risiko dan checker deterministik; lihat
+[quality-gates.md](quality-gates.md) dan [testing.md](testing.md).

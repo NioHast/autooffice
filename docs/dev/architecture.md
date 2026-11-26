@@ -3,7 +3,7 @@
 AutoOffice memisahkan naskah, tampilan visual, dan orkestrasi menjadi dua
 pipeline: DOCX dari Markdown dan PPTX/Slides dari YAML. Satu `document.md` atau
 satu `deck.yaml` adalah sumber konten. Tampilan DOCX berasal dari
-`reference.docx`; layout dan theme deck berasal dari data paket.
+`reference.docx`; tampilan deck berasal dari spec template dan design token.
 
 ## Lapisan
 
@@ -12,8 +12,10 @@ satu `deck.yaml` adalah sumber konten. Tampilan DOCX berasal dari
 | Konten DOCX | `document.md`, `references.bib`, `terms.txt`, `gambar/` | Teks, sitasi, glosarium, dan aset | Margin, font, field Word |
 | Visual DOCX | `src/autooffice/docx/data/formats/undip-msi/reference.docx` | Style, numbering, ukuran halaman, margin, footer | Teks naskah, urutan bab |
 | Engine DOCX | `src/autooffice/docx/` | Validasi, PlantUML, filter AST, package pass, manifest | Teks naskah, nilai visual duplikat |
-| Konten deck | `deck.yaml`, `transcripts.md`, `assets/`, `diagrams/` | Meta, slide, block, aset, transkrip | Token warna, preset layout, kode renderer |
-| Pipeline deck | `src/autooffice/deck/`, `src/autooffice/design/` | Compiler DeckIR, layout, copy checker, renderer, chart, media PlantUML, transkrip | Teks naskah DOCX, aturan format Word |
+| Konten deck | `deck.yaml`, `copy.yaml`, `transcripts.md`, `assets/`, `diagrams/` | Meta, slide, slot, aset, transkrip | Token warna, geometri, kode renderer |
+| Template deck | `src/autooffice/deck/data/`, `src/autooffice/deck/template/` | Spec 16 layout, template PPTX, hash, kontrak placeholder | Teks naskah DOCX |
+| Engine deck | `src/autooffice/deck/` | Schema, IR, copy checker, binder Aspose, verifier, media, Slides, transkrip | Teks naskah DOCX, aturan format Word |
+| Design deck | `src/autooffice/design/`, `tools/deck_template/` | Token, theme, kontras, generator template | Isi deck, data bisnis |
 | Permukaan CLI | `src/autooffice/cli/` | Target, output, check, doctor, orkestrasi domain | Logika XML atau renderer |
 
 ## Alur DOCX
@@ -39,28 +41,35 @@ document.md
 Tidak ada Word, COM, atau aplikasi Office pada build. Field `TOC`, `TC`, dan
 `PAGE` ditulis sebagai field native beserta instruksinya, tetapi hasilnya diisi
 Word saat pengguna menekan Ctrl+A lalu F9. PDF diekspor manual.
-Rincian pipeline ada di [docx-engine.md](docx-engine.md).
 
 ## Alur deck
 
 ```text
-deck.yaml + transcripts.md
+deck.yaml + copy.yaml + transcripts.md + assets/ + diagrams/
   |
-  +-- compile              schema, key, DeckIR, coverage plan
-  +-- design               theme, token Arial, kontras
-  +-- layout               preset atau custom rows, overflow, grid 12 kolom
-  +-- copy checker         aturan prosa dan diagnosis
-  +-- media                berkas .puml menjadi PNG PlantUML
-  +-- render PPTX          native shape, table, chart, image, notes
-  +-- slides               sinkronisasi Google Slides
+  +-- schema v2           loader strict, slot, batas chart/tabel, math
+  +-- DeckIR              IR immutable tanpa key teks
+  +-- copy + transcript   error menghentikan sebelum render
+  +-- template contract   16 layout, placeholder, hash, dua theme
+  +-- Aspose binder       clone layout, isi slot, objek native
+  +-- media + math        PlantUML PNG, OMML lewat Pandoc
+  +-- verifier            struktur PPTX terhadap DeckIR
+  |
+  +-- PPTX + build.json
+  |
+  +-- Slides variant      chart placeholder + math PNG
+        +-- upload, preflight, Sheets linked chart, state
 ```
 
-Renderer menulis family `Arial` tanpa embedding font. Layout diukur dengan
-Liberation Sans yang metrik-kompatibel Arial. Target `pptx` adalah jalur
-offline yang berjalan di semua platform. Target `slides` memerlukan extra
-`google` dan kredensial OAuth; mode sync `pull`, `diff`, dan `apply` juga
-memerlukan state yang valid. Kontrak renderer dan Google ada di
-[contracts/README.md](../contracts/README.md).
+Tidak ada layout engine runtime, `LayoutPlan`, `KeyManifest`, atau sinkronisasi
+dua arah. Geometri berasal dari template; binder mempertahankan rect
+placeholder. Binder menulis PPTX dengan Aspose.Slides FOSS; verifier membaca
+output dengan `python-pptx` dan `lxml`.
+
+Target `pptx` adalah jalur offline. Target `slides` memerlukan extra `google`
+dan kredensial OAuth, lalu melakukan push satu arah. Tidak ada `pull`, `diff`,
+atau `apply`. Google live belum diverifikasi di gate repo; test memakai fake
+client.
 
 ## Invariant utama
 
@@ -69,22 +78,22 @@ memerlukan state yang valid. Kontrak renderer dan Google ada di
    hasil ekspor manual pengguna, bukan artefak build.
 2. **Satu sumber visual DOCX.** `reference.docx` dibangun oleh
    `tools/reference/build.py`; kode tidak menyalin nilai style ke filter.
-3. **Satu load dan satu save DOCX.** `DocumentPackage` dimuat sekali setelah
+3. **Satu sumber visual deck.** Template dihasilkan dari `template-spec.yaml`
+   dan token; tidak ada editing template manual.
+4. **Satu load dan satu save DOCX.** `DocumentPackage` dimuat sekali setelah
    Pandoc dan disimpan sekali secara atomik.
-4. **Filter murni.** Transformasi AST tidak membuka berkas, tidak menulis
+5. **Filter murni.** Transformasi AST tidak membuka berkas, tidak menulis
    berkas, dan hanya menulis satu dokumen JSON ke stdout.
-5. **Part non-target byte-identik.** Package pass hanya menulis part yang
+6. **Part non-target byte-identik.** Package pass hanya menulis part yang
    dimutasi; part lain dipertahankan apa adanya.
-6. **Output default di samping input; `--out` menimpa direktori final.**
+7. **Output default di samping input; `--out` menimpa direktori final.**
    Tanpa `--out`, output pengguna ditulis di samping `document.md` atau
-   `deck.yaml`; contoh repo memakai `out/`. `--out DIR` mengganti direktori
-   output final lewat `resolve_output_directory` di
-   `src/autooffice/cli/outputs.py`, sedangkan state, cache, dan workspace build
-   deck tetap di samping input.
-7. **Manifest deterministik.** `build.json` memuat path relatif, sha256 nyata,
-   versi Pandoc, durasi, dan warnings, tanpa timestamp atau jumlah halaman.
-8. **Data paket mandiri.** `reference.docx` dan aset format dibaca dari
-   `src/autooffice/docx/data/`; tidak ada fallback ke direktori kerja.
+   `deck.yaml`; contoh repo memakai `out/`. State dan cache deck tetap di
+   samping input.
+8. **Manifest deterministik.** `build.json` memuat hash input/output/template,
+   theme, warning, dan durasi, tanpa timestamp absolut atau path checkout.
+9. **Data paket mandiri.** `reference.docx`, template deck, token, dan theme
+   dibaca dari package data; tidak ada fallback ke direktori kerja.
 
 ## Package DOCX
 
@@ -120,8 +129,9 @@ Entry point filter dipanggil Pandoc, bukan pengguna. Kontrak CLI ada di
 | Linux/macOS | ya | ya | ya dengan Google OAuth |
 | Android atau viewer tanpa Arial | ya | ya, dengan substitusi font | ya dengan Google OAuth |
 
-Tidak ada dependensi Office, COM, `pywin32`, atau Windows-only. PlantUML
-1.2026.10 atau lebih baru dari `AUTOOFFICE_PLANTUML` (jar atau executable)
-memerlukan Java 21; `AUTOOFFICE_JAVA` opsional. Tidak ada kebutuhan Node.js,
-Chromium, atau Graphviz. Arial umumnya tersedia di Windows dan macOS;
-lingkungan tanpa Arial dapat memakai Liberation Sans atau font substitusi lain.
+Tidak ada dependensi Office, COM, atau `pywin32`. Deck memerlukan
+`AUTOOFFICE_PLANTUML` (jar) dan Java 21 dari `AUTOOFFICE_JAVA` tanpa fallback
+`PATH` untuk diagram; DOCX punya fallback sesuai kontraknya. Tidak ada
+kebutuhan Node.js, Chromium, atau Graphviz. Arial umumnya tersedia di Windows
+dan macOS; lingkungan tanpa Arial dapat memakai Liberation Sans atau font
+substitusi lain.

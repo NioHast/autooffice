@@ -673,36 +673,6 @@ def test_load_credentials_wraps_refresh_failure(
     assert store.load() == {"access_token": "old", "refresh_token": "refresh"}
 
 
-def test_create_google_services_does_not_require_client_environment(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    import autooffice.google.sync as sync_module
-
-    received: list[object] = []
-
-    def fake_load_credentials(settings: object, store: object) -> object:
-        received.append(settings)
-        return object()
-
-    def fake_build(name: str, version: str, **kwargs: object) -> object:
-        return SimpleNamespace(name=name, version=version)
-
-    discovery = ModuleType("googleapiclient.discovery")
-    discovery.build = fake_build  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "googleapiclient", _package("googleapiclient"))
-    monkeypatch.setitem(sys.modules, "googleapiclient.discovery", discovery)
-    monkeypatch.setattr(sync_module, "load_credentials", fake_load_credentials)
-    store = TokenStore(tmp_path / "token.json")
-
-    services = sync_module.create_google_services(token_store=store)
-
-    assert received == [None]
-    assert services.drive is not None
-    assert services.sheets is not None
-    assert services.slides is not None
-
-
 def test_run_interactive_authorization_saves_token(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

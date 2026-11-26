@@ -140,8 +140,8 @@ serta urutan heading body. Perintah ini tidak memanggil Pandoc atau PlantUML
 dan tidak menulis berkas. `report_name` yang kosong baru ditolak saat build.
 Aturan prosa ada di [writing-rules.md](writing-rules.md). Jalankan
 `uv run autooffice doctor` untuk memeriksa perkakas build. Untuk diagram,
-pasang Java 21 dan PlantUML 1.2026.10, lalu set
-`AUTOOFFICE_PLANTUML`. Rinciannya ada di [plantuml.md](plantuml.md).
+pasang Java 21 dan PlantUML, lalu set `AUTOOFFICE_PLANTUML` (dan
+`AUTOOFFICE_JAVA` untuk deck). Rinciannya ada di [plantuml.md](plantuml.md).
 
 ## 5. Build
 
@@ -179,12 +179,12 @@ di `out/build.json` dan DOCX di `out/Tugas.docx`.
 
 ## 7. Quickstart deck
 
-Deck memakai satu `deck.yaml` sebagai sumber. Salin contoh demo, lalu hapus
-artefak build yang terbawa:
+Deck memakai satu `deck.yaml` schema v2 sebagai sumber. Salin contoh demo,
+lalu hapus artefak build yang terbawa:
 
 ```bash
 cp -r examples/demo-deck deck-saya
-rm -rf deck-saya/out deck-saya/.autooffice deck-saya/.autooffice-build
+rm -rf deck-saya/out deck-saya/.autooffice
 ```
 
 Edit `deck.yaml`, lalu sesuaikan `copy.yaml`, `transcripts.md`, `assets/`, dan
@@ -196,9 +196,9 @@ uv run autooffice build deck-saya/deck.yaml --target pptx
 ```
 
 `check` dan build `pptx` berjalan di Linux, macOS, dan Windows tanpa Office,
-COM, atau `pywin32`. PPTX memakai Arial tanpa embedding font; layout diukur
-dengan Liberation Sans. Sinkronkan ke Google Slides setelah
-`uv sync --extra google` dan kredensial OAuth siap:
+COM, atau `pywin32`. PPTX memakai Arial tanpa embedding font; geometri berasal
+dari template dan Liberation Sans dipakai untuk mengukur tabel. Sinkronkan ke
+Google Slides setelah `uv sync --extra google` dan kredensial OAuth siap:
 
 ```bash
 uv run autooffice build deck-saya/deck.yaml --target slides
@@ -222,8 +222,10 @@ ada di [deck-authoring.md](deck-authoring.md), target dan flag di
 
 ### Deck
 
-- `check` deck memeriksa aset yang dirujuk (`assets/`, `diagrams/`), coverage,
-  layout, copy, dan transkrip.
+- `check` deck memeriksa schema v2, kontrak template, copy, transkrip, serta
+  keberadaan aset gambar dan `.puml`. Ia tidak merender PlantUML atau math.
+- `build` deck juga memeriksa aset saat render. Diagram memerlukan
+  `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA`; math PPTX memerlukan Pandoc.
 - PDF deck diekspor manual dari PowerPoint; tidak ada target `pdf` atau `all`.
 
 ## Contoh

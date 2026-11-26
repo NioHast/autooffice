@@ -1,163 +1,105 @@
 # Kontrak Copy
 
-Status: F0 contract, version 1
-Sumber: `AUTO_OFFICE_PLAN.md` bagian 4.16, 8.7, 12.13, dan keputusan L23-L25.
-Pemilik kontrak: copy owner.
+Kontrak ini membekukan copy checker deterministik untuk deck dan transkrip.
+Checker tidak memanggil LLM, jaringan, atau Office. Rule yang tidak dapat
+diperiksa secara mekanis tetap menjadi checklist editorial di
+[humanizer.md](../learn/humanizer.md), bukan gate.
+
+Status: aktif, schema `copy.yaml` versi 1.
+Sumber: `src/autooffice/deck/copy/config.py`,
+`src/autooffice/deck/copy/checker.py`, dan
+`src/autooffice/deck/copy/diagnostics.py`.
 
 ## Daftar Isi
 
 - [Tujuan](#tujuan)
-- [Invarian](#invarian)
-- [Tabel rule](#tabel-rule)
-- [Teks tampil](#teks-tampil)
-- [Detail heuristik](#detail-heuristik)
-- [Diagnostic](#diagnostic)
-- [Contoh copy.yaml](#contoh-copyyaml)
-- [Pemetaan acceptance](#pemetaan-acceptance)
+- [Target dan urutan](#target-dan-urutan)
+- [Rule aktif](#rule-aktif)
+- [Rule yang tidak didukung](#rule-yang-tidak-didukung)
+- [Diagnostic dan allow](#diagnostic-dan-allow)
+- [Bentuk copy.yaml](#bentuk-copyyaml)
+- [Invariant](#invariant)
+- [Acceptance](#acceptance)
 
 ## Tujuan
 
-Kontrak ini membekukan copy checker deterministik sebagai stage first-class
-untuk deck. Checker tidak memanggil LLM, layanan network, atau Office. Aturan
-yang tidak bisa diperiksa secara mekanis tetap menjadi checklist editorial di
-[humanizer.md](../learn/humanizer.md), bukan gate.
+Copy checker membaca `DeckIR`, transkrip opsional, dan `copy.yaml`. Output
+berupa daftar `Diagnostic` dengan `rule`, `severity`, `slide_id`, `block_id`
+opsional, dan pesan. Checker tidak mengubah IR dan tidak menulis berkas.
 
-## Invarian
+## Target dan urutan
 
-1. Copy checker berjalan sebelum layout. Input: Deck IR, Transcript IR, dan
-   `copy.yaml`. Output: daftar diagnostic. Rule memeriksa teks tampil, bukan
-   Markdown mentah: label link dipertahankan; tujuan link, autolink, URL
-   telanjang, penanda daftar, emphasis, dan backtick dibuang. Catatan sumber
-   slide tidak lagi ada (ADR 0017), jadi tidak ada jalur prosa khusus untuknya.
-2. Checker deterministik dan tidak bergantung pada waktu, urutan dictionary,
-   locale, atau network.
-3. Target default: `slides: true`, `notes: true`, `transcript: true`. Bila
-   blok `targets` tidak ditulis, ketiganya berlaku.
-4. `targets.transcript: true` tanpa `transcripts.md` tidak menghasilkan
-   error. Transkrip tetap opsional. Allow entry ber-key transkrip tetap valid
-   tetapi inert bila transkrip tidak ada atau `targets.transcript: false`;
-   kondisi itu bukan stale key.
-5. DOCX tidak memakai humanizer, tidak membaca `copy.yaml`, dan memakai
-   glosarium dari `glossary` di front matter `document.md`.
-6. `meta.language` dinormalisasi menjadi `id` atau `en`: lowercase dan ambil
-   subtag utama (`id-ID` menjadi `id`, `en-US` menjadi `en`). Bahasa lain
-   ditolak sebagai error schema tanpa fallback diam-diam.
-7. Teks slide dan notes memakai rule pack bahasa utama:
-   - `id`: semua rule.
-   - `en`: `banned_phrases` versi Inggris, `dash`, `sentence_length`, dan
-     `negative_parallelism`.
-   - `title_case` hanya berlaku untuk slide title berbahasa Inggris, bukan
-     prosa Inggris.
-8. Transkrip memilih rule pack dari heading `### Indonesia` atau
-   `### English`, bukan dari `meta.language`.
-9. Error menghentikan build sebelum layout. Warning dicetak dan build tetap
-   jalan. Tidak ada flag untuk melewati checker; escape hatch hanya
-   `copy.yaml`.
-10. Path `copy.yaml` di-resolve sebelum dibaca. `..` boleh dipakai selama
-    berkas hasil resolve tetap berada di dalam folder deck; path yang resolve
-    ke luar deck ditolak. `load_copy_config` mandiri tanpa `deck_dir` hanya
-    me-resolve path dan tidak dapat menegakkan containment deck.
-11. Merge dilakukan per rule. Key yang tidak ditulis memakai default.
-    `enabled: false` atau `severity: off` mematikan rule. `allow` wajib punya
-    `reason`, `key` harus ada, dan `rules` harus nama rule yang dikenal.
-    `allow` hanya menekan diagnostic yang cocok, bukan error schema atau
-    kegagalan transcript.
-12. `extra` adalah map per bahasa (`id`, `en`) berisi frasa literal, bukan
-    regex. Frasa `id` hanya diperiksa pada teks Indonesia; frasa `en` hanya
-    pada teks Inggris.
-13. Atribusi: aturan diadaptasi dari deck-studio. Arsip verbatim tidak
-    menjadi runtime dan tidak disalin ke repo.
+- `targets.slides` default `true`: teks tampil pada slide dan block.
+- `targets.notes` default `true`: speaker notes.
+- `targets.transcript` default `true`: transkrip bila ada.
+- Checker berjalan sebelum render. Error menghentikan build; warning dicetak
+  dan build tetap jalan.
+- `check` menjalankan checker yang sama dan keluar 1 bila ada error.
+- Tidak ada flag untuk melewati checker. Pengecualian hanya `copy.yaml`.
 
-## Tabel rule
+Teks yang diperiksa pada slide: field teks, heading/text `point`/`step`,
+`items` bullet, `value`/`label` metric, sel tabel, serta `title`, `unit`,
+`categories`, dan `legend` chart. `alt` gambar dan diagram tidak diperiksa oleh
+copy checker.
 
-| Rule | Severity default | Cakupan | Perilaku |
-| --- | --- | --- | --- |
-| `banned_phrases` | error | semua prosa | Frasa literal dari daftar Indonesia/Inggris; apostrof tipografis dinormalisasi dan varian infleksi yang terdaftar eksplisit ikut diperiksa. |
-| `title_case` | error | slide title | Title Case per bahasa; skrip tanpa kapitalisasi diterima; tanpa titik akhir, tanpa koma. |
-| `dash` | error | semua prosa | Menolak U+2014 dan U+2013. |
-| `negative_parallelism` | error | semua prosa | Menolak `bukan hanya ... tetapi juga`, `tidak hanya ... tetapi juga`, `bukan hanya ... tapi juga`, `tidak hanya ... tapi juga`, `bukan hanya ... melainkan juga`, `tidak hanya ... melainkan juga` dalam jarak 200 karakter. |
-| `contrast_pattern` | error | semua prosa | Menolak pola `, bukan `. |
-| `sentence_length` | warning | semua prosa | Kalimat lebih dari `max_words` (default 25); penanda daftar tidak dihitung dan kutip penutup dikenali sebagai batas kalimat. |
-| `forced_triad` | warning | semua prosa | Regex `[^\s,.;:!?][^,.;:!?]*,\s*[^,.;:!?]+,\s*dan\s+[^,.;:!?]+` dalam satu kalimat. |
-| `one_line_closer` | warning | body/text keys | Grup minimal 3 item; item berindeks tertinggi dianggap closer bila kurang dari 6 kata. |
-| `paired_clause_label` | warning | teks tampil | Dua fragmen dipisah satu koma, masing-masing tanpa verba dan total maksimal 8 kata. |
+## Rule aktif
 
-`forced_triad`, `one_line_closer`, dan `paired_clause_label` adalah warning
-dan tidak menghentikan build.
+Hanya tiga rule yang benar-benar dijalankan:
 
-## Teks tampil
+- `banned_phrases` (default severity `error`): frasa literal dari daftar
+  bawaan Indonesia/Inggris dan dari `rules.banned_phrases.extra`. Pencocokan
+  tidak memakai regex. Apostrof tipografis dinormalisasi dan varian infleksi
+  yang terdaftar eksplisit ikut diperiksa.
+- `dash` (default `error`): menolak setiap em dash U+2014 atau en dash U+2013.
+  Rule ini juga menangkap dash di judul, tabel, chart, notes, dan transkrip.
+- `sentence_length` (default `warning`): kalimat lebih dari `max_words`
+  (default 25) kata. Pemisahan kalimat memakai `.`, `!`, atau `?` yang diikuti
+  whitespace; teks tanpa akhir kalimat dianggap satu kalimat.
 
-Semua rule memeriksa hasil `render_visible_text`, bukan Markdown mentah.
+`enabled: false` atau `severity: off` mematikan rule. `severity` boleh
+`error`, `warning`, atau `off`. `max_words` hanya berlaku untuk
+`sentence_length`; `extra` hanya berlaku untuk `banned_phrases`.
 
-- Label link inline `[label](tujuan)` dipertahankan; tujuan link dibuang.
-- Autolink `<https://...>` dan URL telanjang `https://...` atau `www....`
-  dibuang.
-- Penanda daftar di awal baris (`- `, `* `, `+ `, `1. `, `1) `), penanda
-  emphasis (`*`, `_`, `~`), dan backtick kode dibuang. Underscore di dalam
-  kata dipertahankan.
-- Peta offset menjaga nomor baris diagnostic tetap menunjuk teks asal.
+Bahasa deck diambil dari `meta.language`: nilai yang diawali `en` memakai rule
+pack Inggris, selain itu Indonesia. Transkrip memilih bahasa per bagian
+(`### Indonesia`/`### English`), bukan dari `meta.language`.
 
-## Detail heuristik
+## Rule yang tidak didukung
 
-`banned_phrases`:
+Hanya tiga rule di atas yang didukung. Nama rule berikut tidak tersedia di
+engine v2:
 
-- Pencocokan case-insensitive dengan batas kata.
-- Apostrof tipografis U+2018 dan U+2019 dinormalisasi menjadi `'` pada teks
-  dan frasa; `in today’s` cocok dengan `in today's`.
-- Daftar default memuat varian infleksi eksplisit, misalnya `align with`,
-  `aligns with`, `aligned with`, `aligning with`, serta `delve`, `delved`,
-  `delves`, dan `delving`.
-- `extra` menambah frasa literal, bukan regex.
+`title_case`, `negative_parallelism`, `contrast_pattern`, `forced_triad`,
+`one_line_closer`, `paired_clause_label`.
 
-`title_case`:
+Menulis salah satunya di `rules` atau `allow.rules` membuat pemuatan
+`copy.yaml` gagal dengan error `DECK-COPY-UNSUPPORTED-RULE` sebelum build dimulai. Tidak ada
+fallback yang mengabaikan rule tersebut. Aturan editorial di balik nama lama
+tetap boleh dipakai sebagai checklist manusia, tetapi bukan gate mesin.
 
-- Tokenisasi per whitespace; strip tanda baca di tepi token.
-- Kata pertama dan terakhir selalu kapital.
-- Kata fungsi di tengah lowercase. Daftar `id` memakai `LOWERCASE_WORDS`
-  deck-studio. Daftar `en`: a, an, and, as, at, but, by, for, from, in, nor,
-  of, on, or, per, the, to, via, vs.
-- Kata lain kapital; akronim dan istilah teknis yang seluruhnya kapital
-  dipertahankan; angka diizinkan.
-- Skrip tanpa huruf besar/kecil (misalnya CJK, Arab, Ibrani, Thai) diterima
-  tanpa kapitalisasi paksa.
-- Tidak boleh ada titik akhir atau koma.
-- Tidak berlaku untuk notes atau transkrip.
+## Diagnostic dan allow
 
-`sentence_length`:
+Diagnostic memakai locator stabil:
 
-- Kalimat dipisah pada `.`, `!`, atau `?` yang diikuti whitespace, termasuk
-  bila ada kutip penutup `”`, `"`, `’`, atau `'` sebelum whitespace.
-- Teks tanpa tanda akhir dianggap satu kalimat.
-- Penanda daftar `-`, `*`, `+`, `1.`, dan `1)` di awal baris tidak dihitung
-  sebagai kata.
-- Kalimat yang melebihi `max_words` (default 25) dilaporkan.
+```text
+s01.title [banned_phrases]: ...
+s03.notes [sentence_length]: ...
+s04.points.item2.text [dash]: ...
+```
 
-`one_line_closer` memakai key yang valid, misalnya `s07.points.item3.text`.
-Regex `^(.*)\.((?:[A-Za-z]+)?\d+)\.(body|text)$` tidak boleh salah membaca
-`item3` sebagai angka tanpa awalan. Rule ini hanya berlaku untuk grup key
-block `body`/`text`; notes dan transkrip tidak memakai rule ini.
+`block_id` kosong untuk notes atau transkrip. `allow` dapat memakai:
 
-`paired_clause_label`:
+- `slide_id` saja, misalnya `s03`;
+- locator slide dan block, misalnya `s03.chart1`;
+- locator field, misalnya `s03.title.text`;
+- locator transkrip, misalnya `s03.transcript.id`.
 
-- Tepat satu koma.
-- Tidak diakhiri titik, tanda tanya, tanda seru, titik dua, titik koma, atau
-  newline.
-- Maksimal 8 kata.
-- Setiap fragmen memuat kata minimal 3 huruf.
-- Tidak ada verba di kedua fragmen.
-- Verba dideteksi dari `KNOWN_VERBS` dan awalan `me`, `men`, `mem`, `meng`,
-  `meny`, `menge`, `di`, `ber`, `ter` yang diikuti minimal dua huruf.
+`allow.rules` wajib daftar nama rule yang dikenal; bila tidak diisi, entri
+berlaku untuk semua rule aktif. `allow.reason` wajib. `allow.key` tidak
+dicocokkan dengan daftar key yang ada; ia hanya dibandingkan dengan locator
+diagnostic saat checker berjalan. Entri yang tidak pernah cocok bukan error.
 
-## Diagnostic
-
-Setiap diagnostic wajib memuat `rule`, `severity`, `key`, `file`, `line` bila
-tersedia, `message`, dan `hint`. Key slide memakai `sNN.title`, `sNN.notes`,
-atau key block. Key transkrip memakai `sNN.transcript.id` atau
-`sNN.transcript.en`. Diagnostic error menghentikan build sebelum layout.
-`copy.yaml` yang kosong, hanya berisi komentar, atau berisi dokumen YAML
-`null` dilaporkan sebagai error `tidak boleh kosong`.
-
-## Contoh `copy.yaml`
+## Bentuk copy.yaml
 
 ```yaml
 schema: 1
@@ -168,46 +110,57 @@ targets:
   transcript: true
 
 rules:
-  banned_phrases:
-    severity: error
-    extra:
-      id: ["frasa yang dilarang"]
-      en: ["phrase to ban"]
-  title_case:
-    severity: error
-  dash:
-    severity: error
   sentence_length:
     severity: warning
     max_words: 25
-  negative_parallelism:
+  dash:
     severity: error
-  contrast_pattern:
+  banned_phrases:
     severity: error
-  forced_triad:
-    severity: warning
-  one_line_closer:
-    severity: warning
-  paired_clause_label:
-    severity: warning
+    extra:
+      id:
+        - "frasa yang dilarang"
+      en:
+        - "phrase to avoid"
 
 allow:
-  - key: "s05.chart.title"
+  - key: "s03.chart1.title"
     rules: [sentence_length]
     reason: "Label chart pendek"
 ```
 
-## Pemetaan acceptance
+Aturan schema:
 
-| Invarian | Bukti |
+- Top level hanya `schema`, `targets`, `rules`, dan `allow`.
+- `schema` harus bilangan bulat 1.
+- `targets` hanya `slides`, `notes`, dan `transcript`, semuanya boolean.
+- Hanya `banned_phrases`, `dash`, dan `sentence_length` yang boleh muncul;
+  nama rule lain ditolak dengan `DECK-COPY-UNSUPPORTED-RULE`.
+- `extra` hanya berisi bahasa `id`/`en` dan daftar frasa literal; duplikat
+  dinormalisasi.
+- `allow` berupa daftar; setiap entri hanya `key`, `rules`, dan `reason`.
+- Path `copy.yaml` harus berada di folder deck yang sama. Tanpa berkas,
+  default dipakai.
+
+## Invariant
+
+- Checker deterministik dan tidak bergantung pada waktu, locale, atau jaringan.
+- Teks yang tidak tampil tidak diperiksa; Markdown tidak diurai oleh checker.
+- Hanya tiga rule aktif di atas yang dapat menghasilkan diagnostic. Nama rule
+  lain ditolak saat memuat `copy.yaml`.
+- Error menghentikan build sebelum render.
+- Allow hanya menekan diagnostic yang cocok; bukan error schema atau
+  kegagalan transkrip.
+- Tidak ada flag bypass.
+- DOCX tidak membaca `copy.yaml` dan tidak memakai copy checker deck.
+
+## Acceptance
+
+| Aturan | Bukti |
 | --- | --- |
-| Teks tampil | `tests/deck/copy/test_copy_correctness.py`. |
-| Rule positif, negatif, batas | `tests/deck/copy/test_rules.py`; bagian 12.13. |
-| Merge config, severity, dan path | `tests/deck/copy/test_copy_config.py`; `test_copy_correctness.py`. |
-| Rule pack bilingual | `tests/deck/copy/test_language.py`. |
-| Transcript mapping dan allow inert | `tests/deck/copy/test_transcript.py`; `test_copy_correctness.py`. |
-| Golden diagnostic | Belum ada golden; fixture di `tests/fixtures/copy/`. |
-| Build gagal pada error | Integration `tests/cli/test_deck_build.py::test_build_deck_copy_error_stops_before_render`. |
-| Tanpa network atau LLM | `tests/deck/copy/test_checker.py`; bagian 8.7. |
-
-[Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
+| Tiga rule aktif, severity default, dan `off`. | `tests/deck/test_copy_config_edges.py`, `tests/deck/test_copy_transcript.py` |
+| Frasa terlarang, dash, dan panjang kalimat. | `tests/deck/test_copy_transcript.py` |
+| `extra` per bahasa dan normalisasi. | `tests/deck/test_copy_config_edges.py` |
+| `allow` dengan locator dan reason. | `tests/deck/test_copy_transcript.py` |
+| Rule tidak didukung ditolak saat load. | `tests/deck/test_copy_config_edges.py` |
+| Error menghentikan build, warning tetap jalan. | `tests/deck/test_build.py`, `tests/deck/test_build_edges.py` |

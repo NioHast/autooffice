@@ -189,10 +189,11 @@ baris kosong.
 
 Kontrak import-linter menjaga arah dependensi antarpaket. `autooffice.design`
 dan `autooffice.common` tidak boleh mengimpor domain deck, DOCX, Google, atau
-CLI. `autooffice.deck.model`, `layout`, `charts`, `copy`, dan `transcript`
-tidak boleh mengimpor renderer, Google, DOCX, atau CLI. `autooffice.google`
-tidak boleh mengimpor renderer PPTX, DOCX, atau CLI. `autooffice.docx` tidak
-boleh mengimpor deck, Google, atau CLI. Domain tidak boleh mengimpor CLI.
+CLI. `autooffice.deck.model`, `copy`, dan `transcript` tidak boleh mengimpor
+renderer, Google, DOCX, atau CLI; `autooffice.deck.render` tidak boleh
+mengimpor Google, DOCX, atau CLI. `autooffice.google` tidak boleh mengimpor
+renderer deck, DOCX, atau CLI. `autooffice.docx` tidak boleh mengimpor deck,
+Google, atau CLI. Domain tidak boleh mengimpor CLI.
 Pengecualian sempit ada untuk harness kontrak `autooffice.docx.contracts.cli`
 yang sengaja memanggil permukaan CLI. Daftar kontrak lengkap ada di
 `[tool.importlinter]`; jalankan `uv run lint-imports` setelah mengubah import
@@ -200,9 +201,11 @@ antarpaket.
 
 ## Error
 
-- Semua error domain mewarisi `DocxNextError`. Error yang lebih spesifik
-  memakai subclass yang sudah ada, misalnya `ConfigError`, `PackageError`,
-  `FilterError`, atau `ValidationError`.
+- Error DOCX memakai hierarki `DocxNextError` dengan subclass seperti
+  `ConfigError`, `PipelineError`, dan `FilterError`. Error deck memakai
+  `DeckError` dengan kode `DECK-*`; error Slides memakai `SlidesError`; error
+  OAuth/Drive memakai `GoogleError`. CLI menangkap `DocxNextError` dan
+  `AutoOfficeError` dan memetakannya ke exit code yang berlaku.
 - Jangan menelan error menjadi warning kecuali kontrak filter atau package
   menyatakan bahwa kegagalan tersebut memang dapat dipulihkan.
 - Jangan memakai `except Exception: pass` atau `except:` tanpa re-raise.
@@ -244,7 +247,8 @@ adalah adapter non-Mapping, tulis `# noqa: SIM118` dengan alasan.
 ## Kompleksitas
 
 `tools/quality/check_complexity.py` secara default mengukur
-`src/autooffice/docx/**/*.py`. Path lain harus diberikan eksplisit, misalnya
+`src/autooffice/docx/**/*.py` dan `src/autooffice/deck/**/*.py`. Path lain
+dapat ditambahkan eksplisit, misalnya
 `uv run python tools/quality/check_complexity.py src/autooffice/deck`.
 Ambangnya dipilih agar fungsi tetap dapat ditinjau, diuji per perilaku, dan
 tidak menumpuk jalur error.
@@ -420,8 +424,8 @@ Fitur berikut sudah dipakai dan menjadi gaya default:
 - Anotasi lazy PEP 649/749. Tidak ada future import dan forward reference
   ditulis tanpa tanda kutip.
 - Sintaks parameter tipe PEP 695 untuk alias dan generic baru. Alias memakai
-  `type Nama = ...`, misalnya `type ZipSource = str | os.PathLike[str] | BinaryIO`
-  di `src/autooffice/common/zip.py`. Jangan memakai `TypeVar` atau `Generic`
+  `type Nama = ...`, misalnya `type JsonDocument = dict[str, Any]`
+  di `src/autooffice/docx/filter/__init__.py`. Jangan memakai `TypeVar` atau `Generic`
   eksplisit untuk kode baru.
 - Builtin generik dan `X | None` untuk semua anotasi baru.
 - PEP 758 mengizinkan `except` tanpa tanda kurung untuk beberapa tipe

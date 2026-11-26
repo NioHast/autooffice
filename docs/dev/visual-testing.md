@@ -21,7 +21,7 @@ Verifikasi visual dilakukan manual:
    [Ekspor PDF Manual](../user/pdf-export.md).
 
 Verifikasi otomatis yang tersedia adalah invariant struktur PPTX di
-`tests/deck/render/pptx/` dan golden part, bukan screenshot atau pixel diff.
+`tests/deck/`, bukan golden visual, screenshot, atau pixel diff.
 Font PPTX adalah Arial tanpa embedding; di lingkungan tanpa Arial, aplikasi
 dapat melakukan substitusi. Karena itu pixel diff lintas mesin tidak menjadi
 target gate.

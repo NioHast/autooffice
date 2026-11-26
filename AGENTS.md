@@ -9,13 +9,14 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 
 - Produk hanya DOCX dan PPTX/Slides. Tidak ada target `pdf` atau `all`; PDF
   diekspor manual dari Word atau PowerPoint.
-- Diagram memakai PlantUML 1.2026.10 dengan Java 21, bukan Mermaid. Sumber deck
-  `.puml`, fence DOCX `{.plantuml ...}`, dan output PNG.
+- Diagram memakai PlantUML dengan Java 21, bukan Mermaid. Sumber deck `.puml`,
+  fence DOCX `{.plantuml ...}`, dan output PNG. Deck mewajibkan
+  `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`; DOCX boleh memakai fallback `PATH`.
 - Tidak ada COM, `pywin32`, `pypdf`, PowerShell, atau dependensi Windows-only.
-- Theme PPTX memakai `Arial` tanpa embedding. Pengukuran layout memakai
+- Theme PPTX memakai `Arial` tanpa embedding. Geometri berasal dari template;
   `Liberation Sans` bundled di
-  `src/autooffice/assets/fonts/liberation-sans/`; jangan menambah font lain
-  atau meng-embed font.
+  `src/autooffice/assets/fonts/liberation-sans/` hanya untuk mengukur tabel;
+  jangan menambah font lain atau meng-embed font.
 - Semua perubahan wajib lolos `uv run python tools/quality/gate.py`. Jangan
   commit atau push bila gate gagal.
 - Gate dijalankan tanpa pipe; yang dibaca exit code, bukan potongan output.
@@ -76,15 +77,17 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 - Satu deck adalah satu `deck.yaml`; tidak ada include, partial, atau file slide
   terpisah.
 - Jangan memakai absolute positioning atau koordinat. Geometri berasal dari
-  layout preset atau `layout: custom` dengan `rows` dan `span` pada grid 12
-  kolom.
-- Jangan memakai `callout`. Block type resmi tepat 11: `text`, `bullets`,
-  `image`, `table`, `chart`, `code`, `quote`, `diagram`, `divider`, `spacer`,
-  dan `metric`.
+  template dan `template-spec.yaml`; tidak ada `layout: custom`, `rows`, atau
+  `span` author di schema v2.
+- Jangan memakai `callout`, `code`, `quote`, `divider`, atau `spacer`. Slot
+  author memakai tujuh tipe block: `text`, `bullets`, `image`, `table`,
+  `chart`, `diagram`, dan `metric`; `point`, `step`, dan kuadran `matrix`
+  adalah payload khusus.
 - Tabel dan chart wajib native di PPTX dan Google Slides, bukan gambar. Chart
   hanya `bar`, `line`, atau `donut`; tabel tidak boleh memakai merged cell.
 - ID slide wajib stabil, unik, dan berpola `^s[0-9]{2,}$`. Jangan mengubah ID
-  saat reorder; key dibentuk dari ID slide dan ID block.
+  saat reorder. Tidak ada key teks; identitas chart memakai
+  `<slide_id>.<slot>`.
 - Transkrip dan copy adalah konfigurasi sumber: `transcripts.md` memuat tepat
   satu bagian per slide, dan `copy.yaml` mengatur rule checker. Error copy atau
   transkrip menghentikan build.
@@ -112,14 +115,16 @@ uv run autooffice doctor
 
 Tidak ada target `pdf` atau `all`. `slides` memerlukan extra `google` dan
 kredensial OAuth. Gunakan `--dry-run` untuk validasi tanpa output dan `--keep`
-untuk menyimpan intermediate DOCX.
+untuk menyimpan intermediate/workspace build.
 
 ## Prasyarat diagram
 
-- Java 21 dan PlantUML 1.2026.10, berupa `plantuml.jar` atau executable
-  `plantuml`.
-- `AUTOOFFICE_PLANTUML` menunjuk path jar atau executable. Bila memakai jar dan
-  `java` tidak ada di `PATH`, set `AUTOOFFICE_JAVA`.
+- Java 21 dan PlantUML. Versi 1.2026.10 adalah acuan dokumentasi, bukan
+  pemeriksaan runtime.
+- Deck: `AUTOOFFICE_PLANTUML` harus menunjuk `plantuml.jar` dan
+  `AUTOOFFICE_JAVA` harus menunjuk executable Java; tidak ada fallback `PATH`.
+- DOCX: `AUTOOFFICE_PLANTUML` menerima jar/executable/skrip; Java dapat
+  memakai `AUTOOFFICE_JAVA`, `JAVA_HOME`, atau `PATH`.
 - Tidak ada Node.js, Chromium, browser headless, atau Graphviz.
 
 DOCX memakai field native yang tidak diisi otomatis. Sebelum review atau

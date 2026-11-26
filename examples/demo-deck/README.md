@@ -1,149 +1,95 @@
 # Demo Deck AutoOffice
 
-Deck demo penerimaan AutoOffice yang diporting dari demo `deck-studio`. Deck
-ini menjadi contoh authoring lengkap untuk schema `autooffice.deck/v1`: 24
-slide, 20 layout, 11 block type, chart native, tabel, gambar, diagram PlantUML,
-kutipan, divider, dan spacer.
-
-`theme.name` di `deck.yaml` adalah `indigo`. Deck yang sama juga dibangun
-dengan `--theme hitam`; tidak ada token, warna, atau font yang ditulis di YAML.
-
-## Cakupan
-
-### Layout
-
-| Layout | Slide | Catatan |
-| --- | --- | --- |
-| `cover` | s01 | Pembuka dengan metric ringkasan |
-| `toc` | s02 | Tiga kelompok bullet |
-| `content` | s03, s23 | Narasi dan bukti penerimaan |
-| `section` | s04 | Pembatas kelompok data |
-| `kpi` | s05 | Empat metric |
-| `bars` | s06 | Chart batang native |
-| `line` | s07 | Chart garis native |
-| `donut` | s08 | Chart donat native dan legenda |
-| `table` | s09 | Tabel native lima kolom |
-| `comparison` | s10 | Tabel dengan `emphasis_column` |
-| `matrix` | s11 | Tabel kuadran dan legenda |
-| `background` | s12 | Tiga poin konteks |
-| `flow` | s13 | Empat langkah proses |
-| `code` | s14 | Blok kode SQL |
-| `diagram` | s15, s21 | Diagram PlantUML dari berkas `.puml` |
-| `image-split` | s16, s22 | Teks dan gambar |
-| `image-full` | s17 | Gambar penuh dengan caption |
-| `image-grid` | s18 | Tiga gambar |
-| `closing` | s24 | Penutup dan kontak |
-| `custom` | s19, s20 | Grid 12 kolom dengan `rows` dan `span` |
-
-### Block
-
-| Block | Slide | Catatan |
-| --- | --- | --- |
-| `text` | semua | Termasuk `role` display, title, lead, body, caption, label, kicker |
-| `bullets` | s02, s03, s08, s11, s20, s23 | Beberapa layout memakai bullet sebagai legenda |
-| `image` | s16, s17, s18, s22 | Empat gambar JPG |
-| `table` | s09, s10, s11 | Jumlah kolom konsisten dan tanpa merged cell |
-| `chart` | s06, s07, s08 | Bar, line, dan donut |
-| `code` | s14 | SQL dengan nomor baris |
-| `quote` | s19 | Hanya di layout `custom` |
-| `diagram` | s15, s21 | Dua berkas `.puml` |
-| `divider` | s19 | Hanya di layout `custom` |
-| `spacer` | s19 | Hanya di layout `custom` |
-| `metric` | s01, s05, s20 | Status metric memakai token |
-
-Tidak ada block di luar 11 tipe resmi. Tidak ada posisi absolut: preset memakai
-slot, dan `custom` hanya memakai `rows` dan `span`.
-
-Batas chart yang dipakai:
-
-- `bars` s06: satu seri, empat kategori.
-- `line` s07: dua seri, delapan kategori.
-- `donut` s08: tepat satu seri, empat kategori berwarna.
-
-## Berkas pendamping
-
-- `copy.yaml` memakai default copy checker. Tidak ada allowlist karena tidak ada
-  label chart atau judul pendek yang memicu warning.
-- `transcripts.md` memetakan seluruh 24 slide dengan heading
-  `## sNN. Judul`. Setiap bagian punya `### Indonesia`; `### English` disertakan
-  sebagai versi opsional.
-
-## Build
-
-Jalankan dari akar repo. Semua perintah memakai Python dan dependency yang
-sudah dikunci di `uv.lock`.
-
-Check schema, layout, copy, dan transkrip:
+`deck.yaml` adalah satu-satunya contoh deck yang didukung. Berkas ini memakai
+schema `autooffice.deck/v2`, berisi 26 slide, dan menampilkan seluruh 16 layout
+serta empat tampilan chart. Deck v1 sudah dihapus; riwayatnya tersedia di Git.
 
 ```bash
 uv run autooffice check examples/demo-deck/deck.yaml
-```
-
-Rencana build PPTX tanpa menulis artefak:
-
-```bash
-uv run autooffice build examples/demo-deck/deck.yaml --target pptx --dry-run
-```
-
-Build PPTX native:
-
-```bash
 uv run autooffice build examples/demo-deck/deck.yaml --target pptx
+uv run autooffice build examples/demo-deck/deck.yaml --target slides
 ```
 
-Build staging PPTX dan push ke Google Slides:
+Output PPTX dan manifest ditulis ke `examples/demo-deck/out/`. Target `slides`
+memerlukan extra Google dan kredensial OAuth; lihat
+[docs/user/google-oauth.md](../../docs/user/google-oauth.md). Google live belum
+diverifikasi di gate repo; test Slides memakai fake client.
 
-```bash
-uv run autooffice build examples/demo-deck/deck.yaml --target slides --sync push
-```
+## Isi
 
-Target `slides` memerlukan dependency Google dan state OAuth. Tutorial OAuth
-ada di [docs/user/google-oauth.md](../../docs/user/google-oauth.md). Mode
-review `--sync pull`, `--sync diff`, dan `--sync apply` menulis berkas di
-`.autooffice/review/`.
+Setiap slide memakai satu layout dan mengisi slotnya langsung, tanpa `blocks`,
+`rows`, `span`, koordinat, warna, atau ukuran font. Tema tetap `indigo`; nilai
+visual berasal dari token dan template.
 
-Uji theme kedua:
+| Slide | Layout | Varian |
+|---|---|---|
+| s01 | `cover` | Lengkap: kicker, subtitle, role, summary |
+| s02 | `cover` | Minimal: title dan author |
+| s03 | `toc` | Tiga grup dan lead |
+| s04 | `content` | Lead dan note |
+| s05 | `background` | Kicker, lead, tiga poin ber-heading |
+| s06 | `flow` | Empat langkah ber-heading |
+| s07 | `kpi` | Empat metrik, satu `status: success` |
+| s08 | `table` | Dua kolom |
+| s09 | `chart` | Bar vertikal |
+| s10 | `chart-split` | Bar horizontal dan `text1` |
+| s11 | `chart` | Line, 2 seri, 6 kategori, `unit` |
+| s12 | `chart` | Donut, 1 seri, 4 kategori, `legend` 4 item |
+| s13 | `diagram` | PlantUML `01-flowchart.puml` |
+| s14 | `prose` | Lead dan note |
+| s15 | `image-full` | Subtitle dan credit |
+| s16 | `image-split` | Body dan gambar |
+| s17 | `comparison` | Dua panel dan note |
+| s18 | `matrix` | Empat kuadran |
+| s19 | `content` | Tanpa lead dan tanpa note |
+| s20 | `table` | Enam kolom dan `emphasis_column` |
+| s21 | `kpi` | Satu metrik `status: success` |
+| s22 | `image-full` | Subtitle tanpa credit |
+| s23 | `comparison` | Dua panel tanpa note |
+| s24 | `prose` | Tanpa lead |
+| s25 | `toc` | Satu grup, tanpa lead |
+| s26 | `closing` | Lead, contact, dan note |
 
-```bash
-uv run autooffice build examples/demo-deck/deck.yaml --target pptx --theme hitam
-```
+Seluruh layout muncul minimal satu kali: `cover`, `toc`, `content`,
+`background`, `flow`, `kpi`, `table`, `chart`, `diagram`, `closing`, `prose`,
+`image-full`, `image-split`, `chart-split`, `comparison`, dan `matrix`.
 
-Output final ditulis ke `examples/demo-deck/out/`:
+Setiap slide memiliki `notes`; total 26 catatan. `transcripts.md` juga memuat 26
+bagian dengan ID yang sama.
 
-- `deck.pptx`
-- `deck.transcript.md`
-- `deck.slides-upload.pptx` untuk staging Google Slides
+## Varian yang ditampilkan
 
-Tidak ada target `pdf` atau `all`. PPTX memakai Arial tanpa embedding font;
-layout diukur dengan Liberation Sans yang metrik-kompatibel Arial. PDF
-diekspor manual dari PowerPoint setelah review; lihat
-[docs/user/pdf-export.md](../../docs/user/pdf-export.md).
+- Cover minimal dan cover lengkap.
+- Toc satu grup dan toc tiga grup.
+- KPI satu metrik dan KPI empat metrik; `status: success` muncul di dua slide.
+- Content dengan lead dan note, serta content tanpa keduanya.
+- Tabel dua kolom dan tabel enam kolom dengan `emphasis_column`.
+- Empat tampilan chart: bar vertikal, bar horizontal, line, dan donut. Bar
+  horizontal memakai `chart-split` dengan teks pendamping; donut memakai
+  `legend` empat item.
+- Image-full dengan credit dan tanpa credit, serta image-split.
+- Comparison dengan note dan tanpa note.
+- Matrix empat kuadran.
+- Prose dengan lead dan tanpa lead.
 
 ## Aset
 
-Gambar di `assets/` berasal dari demo `deck-studio` dan memakai foto Unsplash
-melalui Lorem Picsum. Hanya gambar yang dipakai di deck yang disalin.
-
 | Berkas | Subjek | Sumber |
-| --- | --- | --- |
+|---|---|---|
 | `assets/workspace.jpg` | Meja kerja dengan laptop dan kopi | Unsplash via Lorem Picsum, id 0 |
 | `assets/nature.jpg` | Danau dan hutan hijau | Unsplash via Lorem Picsum, id 10 |
-| `assets/city.jpg` | Rumah putih di lereng bukit | Unsplash via Lorem Picsum, id 49 |
 | `assets/architecture.jpg` | Istana di atas lembah hutan | Unsplash via Lorem Picsum, id 1040 |
 
-Diagram di `diagrams/` berasal dari demo `deck-studio`:
+| Diagram | Slide |
+|---|---|---|
+| `diagrams/01-flowchart.puml` | s13 |
 
-| Berkas | Slide |
-| --- | --- |
-| `diagrams/01-flowchart.puml` | s15 |
-| `diagrams/05-sequence.puml` | s21 |
+PlantUML tidak ditulis inline di YAML. Setiap diagram hanya menunjuk berkas
+`.puml` dan menyertakan alt text.
 
-PlantUML tidak ditulis inline di YAML. Setiap block `diagram` hanya menunjuk
-berkas `.puml` dan menyertakan alt text.
+## Catatan
 
-## Status
-
-Deck ini mencakup 24 slide, termasuk dua slide `custom` (s19 dan s20) serta dua
-slide `diagram` (s15 dan s21). Custom grid, render PlantUML, dan penyalinan aset
-ke workspace build sudah tersedia; tidak ada slide yang ditunda. Validasi
-schema, layout, copy, dan transkrip berlaku untuk seluruh 24 slide.
+- Deck ini tidak memakai `section`, `code`, `quote`, `image-grid`, atau
+  `custom`; layout tersebut berada di luar katalog 16 layout.
+- Tidak ada target `pdf` atau `all`. PDF diekspor manual dari PowerPoint;
+  lihat [docs/user/pdf-export.md](../../docs/user/pdf-export.md).

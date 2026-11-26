@@ -30,26 +30,42 @@ assertion memeriksa perilaku yang benar.
 | --- | ---: | --- |
 | Global line+branch | >= 90.0% | Sinyal kesehatan suite; menahan regresi luas. |
 | Modul kritis | 100.0% | Jalur kontrak dan keputusan yang mahal bila salah. |
-| Modul adapter | >= 85.0% | Boundary Google, CLI, dan DOCX sulit diuji penuh. |
+| Modul adapter | >= 85.0% | Boundary Google, CLI, DOCX, dan render deck sulit diuji penuh. |
 | Kode baru per commit | 95-99% | Mendorong test untuk perubahan tanpa menuntut angka sempurna. |
 
 Modul kritis (sumber: `CRITICAL_MODULES` di `tools/quality/check_coverage.py`):
 
-- `autooffice.deck.model.keys`
-- `autooffice.deck.model.bindings`
-- `autooffice.deck.layout.grid`
-- `autooffice.deck.layout.spec`
-- `autooffice.deck.copy.rules.title_case`
-- `autooffice.deck.copy.rules.patterns`
-- `autooffice.deck.charts.spec`
-- `autooffice.deck.transcript.parser`
-- `autooffice.deck.media.plantuml`
+- `autooffice.deck.config.schema`
+- `autooffice.deck.math.text`
+- `autooffice.deck.model.ir`
 
 Modul adapter memakai pola:
 
 - `autooffice.google.*`
 - `autooffice.cli.*`
 - `autooffice.docx.*`
+- `autooffice.deck.math.*`
+- `autooffice.deck.media.*`
+- `autooffice.deck.render.*`
+- `autooffice.deck.slides.*`
+- `autooffice.deck.template.*`
+
+Modul math dan slides kini memakai ambang adapter 85.0%. Angka gate penuh
+2026-11-26 untuk modul paling berisiko cutover:
+
+| Modul | Line | Branch | Gabungan | Ambang berlaku |
+| --- | ---: | ---: | ---: | --- |
+| `autooffice.deck.render.binder` | 95.90% | 86.81% | 93.83% | Adapter render 85% |
+| `autooffice.deck.math.package` | 100.00% | 100.00% | 100.00% | Adapter math 85% |
+| `autooffice.deck.math.omml` | 100.00% | 100.00% | 100.00% | Adapter math 85% |
+
+`binder` membungkus Aspose dan tetap berada di adapter 85%; angkanya belum
+mencapai 100% line dan branch sehingga tidak dimasukkan ke `CRITICAL_MODULES`.
+`math/package.py` (package OMML) dan `math/omml.py` (konversi OMML) mencapai
+100% setelah test menutup cabang package, cache, runner gagal, escaping XML,
+dan injeksi idempoten. Keduanya tetap diukur pada adapter 85% dalam perubahan
+ini; promosi ke daftar kritis 100% adalah keputusan kebijakan terpisah.
+Ambang global, kritis, dan adapter tidak diturunkan.
 
 Target kode baru 95-99% adalah target review, bukan ambang gate terpisah.
 Perubahan yang menurunkan coverage global, kritis, atau adapter wajib
@@ -100,21 +116,15 @@ baik dialokasikan ke modul kritis, mutation testing, dan test perilaku.
 14. Angka 100% tanpa assertion perilaku tetap dianggap gagal oleh test-quality
     checker.
 15. Data branch wajib ada; checker menolak `.coverage` tanpa arc branch.
-16. Field block `caption` dan field slide `source` dihapus oleh ADR 0017;
-    keduanya tidak lagi menghasilkan key, shape, atau temuan coverage.
+16. Tidak ada key teks atau coverage plan di deck v2. `check_coverage.py`
+    mengukur modul kritis dan adapter berdasarkan eksekusi test, bukan daftar
+    key.
 
 ## Exclusion terdaftar
 
-Setiap exclusion tambahan wajib mengisi tabel:
-
-| File | Baris/fungsi | Alasan | Approver | Tanggal |
-| --- | --- | --- | --- | --- |
-| `src/autooffice/deck/copy/rules/patterns.py` | `parse_closer_key`, baris 171-172 | `_ONE_LINE_CLOSER_KEY` menjamin `index` memuat minimal satu digit, sehingga `numeric is None` tidak dapat terjadi. | integration owner | 2026-11-14 |
-| `src/autooffice/deck/transcript/parser.py` | `_start_language`, baris 242-248 | `### English` mensyaratkan `builder.indonesian` sudah ada; `### Indonesia` berikutnya selalu ditangkap cabang duplikat Indonesia di baris 235. | integration owner | 2026-11-14 |
-| `src/autooffice/deck/transcript/parser.py` | `_buffer_for`, baris 370-371 | `_buffer_for` hanya dipanggil setelah `_start_language` membuat buffer Indonesia; fallback `builder.indonesian is None` tidak dapat dijangkau lewat parser publik. | integration owner | 2026-11-14 |
-| `src/autooffice/deck/transcript/parser.py` | `_buffer_for`, baris 373-374 | `_buffer_for` hanya dipanggil setelah `_start_language` membuat buffer English; fallback `builder.english is None` tidak dapat dijangkau lewat parser publik. | integration owner | 2026-11-14 |
-
-Menghapus entri yang masih dipakai berarti gate harus dijalankan ulang.
+Tidak ada exclusion tambahan saat ini. Bila exclusion ditambahkan, setiap
+entri wajib menyebut file, baris/fungsi, alasan, approver, dan tanggal, lalu
+gate harus dijalankan ulang.
 
 ## Perintah gate
 
@@ -135,8 +145,8 @@ Git.
 ```text
 coverage policy: FAIL
 PASS global: 92.40% (minimum 90.00%; line 94.10%, branch 88.20%)
-FAIL critical autooffice.deck.model.keys: 90.00% (minimum 100.00%; line 90.00%, branch 100.00%)
-  autooffice.deck.model.keys: missing lines 4
+FAIL critical autooffice.deck.config.schema: 90.00% (minimum 100.00%; line 90.00%, branch 100.00%)
+  autooffice.deck.config.schema: missing lines 4
 PASS adapter autooffice.google.*: 86.00% (minimum 85.00%; line 87.00%, branch 82.00%)
 ```
 
@@ -145,9 +155,8 @@ sukses, bukan karena file di-omit.
 
 ## Pemetaan acceptance
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan
-`tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini
-dijadwalkan di lane implementasi terkait.
+Test bentuk schema ada di `tests/deck/test_schema.py`; test perilaku ada di
+suite per modul yang dicakup.
 
 | Invarian | Bukti |
 | --- | --- |
@@ -155,7 +164,7 @@ dijadwalkan di lane implementasi terkait.
 | Gate memakai ambang 90% | Step `tests` di `tools/quality/gate.py`. |
 | Tidak ada omit global | Review `pyproject.toml` dan coverage config. |
 | Exclusion tertulis | Tabel di halaman ini; review integration owner. |
-| Fake Google | `tests/google/**`. |
+| Fake Google | `tests/deck/slides/**`, `tests/google/**`. |
 | Tidak ada whole-file exclusion | Review gate dan tabel exclusion. |
 | Report dihasilkan | `htmlcov/` dan terminal report pada gate final. |
 | Kebijakan berbasis risiko | [ADR 0010](../decisions/0010-risk-based-coverage.md). |

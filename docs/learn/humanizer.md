@@ -14,18 +14,17 @@ Yang membutuhkan konteks, angka, atau sumber tetap menjadi checklist editorial.
 | Rule | Yang ditolak | Sifat |
 | --- | --- | --- |
 | `banned_phrases` | Frasa stok Indonesia dan Inggris | error |
-| `title_case` | Judul yang bukan Title Case, berakhir titik, atau memuat koma | error |
 | `dash` | Em dash U+2014 dan en dash U+2013 | error |
-| `negative_parallelism` | `bukan hanya ... tetapi juga` dan padanannya | error |
-| `contrast_pattern` | Pola `, bukan ` | error |
 | `sentence_length` | Kalimat lebih dari 25 kata (dapat dikonfigurasi) | warning |
-| `forced_triad` | Tiga frasa `A, B, dan C` yang dipaksakan | warning |
-| `one_line_closer` | Item terakhir grup body/text yang kurang dari enam kata | warning |
-| `paired_clause_label` | Label dua fragmen tanpa verba, maksimal delapan kata | warning |
 
 Error menghentikan build sebelum layout. Warning dicetak dan build tetap jalan.
 Escape hatch hanya `copy.yaml`: severity, disable, atau allowlist dengan alasan.
 Allowlist tidak menekan error schema dan tidak menekan kegagalan transkrip.
+
+Rule `title_case`, `negative_parallelism`, `contrast_pattern`, `forced_triad`,
+`one_line_closer`, dan `paired_clause_label` tidak didukung engine v2. Menulis
+nama tersebut di `copy.yaml` gagal saat load dengan `DECK-COPY-UNSUPPORTED-RULE`. Kriteria di
+baliknya tetap bisa dipakai sebagai checklist editorial, bukan gate mesin.
 
 ## Yang tidak bisa diperiksa mesin
 

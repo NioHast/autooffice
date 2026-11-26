@@ -28,9 +28,9 @@ offline-nya. Wrapper lama `scripts/check.ps1` sudah dihapus;
   global line+branch minimal 90%, modul kritis 100%, adapter minimal 85%,
   sesuai [kontrak coverage](../contracts/coverage.md).
 - Gate lokal tidak menjalankan render PlantUML nyata; test renderer memakai
-  fake. Gate final yang membangun contoh berdiagram memerlukan PlantUML
-  1.2026.10 atau lebih baru dan Java 21, tanpa Node.js, Chromium, atau
-  Graphviz.
+  fake. Gate final yang membangun contoh berdiagram memerlukan PlantUML dan
+  Java 21, tanpa Node.js, Chromium, atau Graphviz. Deck memakai
+  `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA` tanpa fallback `PATH`.
 
 ## Perintah
 
@@ -58,6 +58,8 @@ tanpa menjalankannya. Nama langkah yang tidak dikenal ditolak dengan exit 2.
 | `gen-docs` | `uv run python tools/quality/gen_docs.py --check` | Pemeriksa blok tabel dokumentasi hasil generator |
 | `doc-refs` | `uv run python tools/quality/check_doc_refs.py` | Pemeriksa path repo dan kode error pada dokumentasi |
 | `removed-features` | `uv run python tools/quality/check_removed_features.py` | Pemeriksa import, path, istilah dokumen, dan konfigurasi fitur yang dihapus |
+| `deck-template` | `uv run python tools/quality/check_deck_template.py` | Pemeriksa spec dan kedua template PPTX deck v2 tanpa pytest |
+| `deck-corpus` | `uv run python tools/quality/check_deck_corpus.py` | Build demo dua kali dan bandingkan hash dengan baseline |
 | `tests` | `uv run pytest -q --cov=autooffice --cov-branch --cov-fail-under=90` | Pytest dengan coverage line dan branch |
 | `coverage-policy` | `uv run python tools/quality/check_coverage.py` | Kebijakan coverage berbasis risiko: global 90, kritis 100, adapter 85 |
 | `lock` | `uv lock --check` | Pastikan uv.lock mutakhir tanpa menulis |
@@ -79,6 +81,22 @@ Blok tabel `cli-flags`, `config-keys`, dan `gate-steps` dihasilkan oleh
 `tools/quality/gen_docs.py` dari parser CLI, skema konfigurasi, dan daftar
 langkah gate. `uv run python tools/quality/gen_docs.py` menulis ulang blok;
 mode `--check` hanya memeriksa dan gagal bila salah satu blok tidak sinkron.
+
+Langkah `deck-corpus` menyalin direktori demo ke dua direktori temp terpisah
+tanpa `.autooffice`, membangun masing-masing salinan, lalu membandingkan hash,
+jumlah slide, serta tema dengan `docs/dev/deck-baseline.json`; checker juga
+mewajibkan kedua build tidak menghasilkan warning. Cache, output, dan transkrip
+berada di salinan temp sehingga tidak ada cache bersama dan repo tidak berubah.
+
+Bila `AUTOOFFICE_PLANTUML` atau `AUTOOFFICE_JAVA` tidak tersedia:
+
+- tanpa mode ketat: checker mencetak `[LEWATI] deck-corpus: ...` dan keluar 0,
+  tetapi output demo **tidak diperiksa** meskipun gate exit 0;
+- dengan `AUTOOFFICE_REQUIRE_CORPUS` bernilai `1`, `true`, atau `yes`
+  (case-insensitive): checker gagal dengan exit 1.
+
+Untuk verifikasi rilis, set `AUTOOFFICE_REQUIRE_CORPUS=1` agar corpus tidak
+dilewati diam-diam.
 
 Langkah `coverage-policy` membaca `.coverage` hasil langkah `tests` tanpa
 menjalankan ulang suite. Checker mencetak baris dan branch yang hilang untuk
@@ -140,9 +158,10 @@ wajib berasal dari front matter atau metadata, sehingga checker harus tetap
 nol temuan.
 
 Langkah `complexity` bersifat blocking dan mengukur setiap fungsi serta method
-pada target default `src/autooffice/docx/**/*.py`: statements maksimal 50
-dengan plafon keras 80, effective lines 80, branches 10 dengan plafon keras 12,
-depth 4, dan params 5.
+pada target default `src/autooffice/docx/**/*.py` dan
+`src/autooffice/deck/**/*.py`: statements maksimal 50 dengan plafon keras
+80, effective lines 80, branches 10 dengan plafon keras 12, depth 4, dan params
+5.
 
 Langkah `filter-contract` bersifat blocking dan memeriksa AST
 `src/autooffice/docx/filter`: penulisan ke stdout (kecuali `__main__.py`),

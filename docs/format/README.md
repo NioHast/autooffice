@@ -1,8 +1,9 @@
 # Format Panduan
 
-Direktori ini menyimpan bahan acuan format tesis Program Studi Magister Sistem
-Informasi UNDIP untuk implementasi DOCX. Isinya bukan kontrak produksi;
-kontrak tetap berada di [kontrak DOCX](../contracts/docx.md) dan
+Direktori ini menyimpan bahan acuan format: tesis Program Studi Magister
+Sistem Informasi UNDIP untuk implementasi DOCX dan ringkasan prinsip visual
+deck v2. Isinya bukan kontrak produksi; kontrak tetap berada di
+[indeks kontrak](../contracts/README.md) dan
 [kontrak dokumentasi](../contracts/documentation.md).
 
 ## Berkas
@@ -11,6 +12,7 @@ kontrak tetap berada di [kontrak DOCX](../contracts/docx.md) dan
 | --- | --- | --- |
 | [panduan-teks.md](panduan-teks.md) | Ekstraksi mentah teks PDF panduan tahun 2022 edisi 9, 33 halaman, tanpa perubahan kata atau ejaan. | sumber |
 | [panduan.md](panduan.md) | Ringkasan aturan per topik dengan ID aturan dan rujukan `hal. N`. | turunan |
+| [panduan-deck.md](panduan-deck.md) | Prinsip visual deck v2: kanvas, tipografi, layout, chart, math, overflow, dan tema. | acuan desain |
 | [reference-catalog.md](reference-catalog.md) | Katalog isi `reference.docx`: style, numbering, footer, geometri halaman, dan font tema. Dihasilkan `tools/reference/catalog.py`. | turunan |
 
 ## Hubungan antarberkas

@@ -11,15 +11,10 @@ from autooffice.docx.errors import DocxNextError
 from autooffice.errors import AutoOfficeError
 
 from . import CliError
-from .build import (
-    BuildOutcome,
-    build_deck,
-    build_markdown,
-    require_google_extra,
-)
-from .check import CheckResult, check_deck, check_markdown
+from .build import BuildOutcome, build_markdown
+from .check import CheckResult, check_markdown
 from .doctor import doctor_report, render_doctor
-from .outputs import resolve_output_directory
+from .outputs import resolve_output_directory, validate_deck_outputs
 from .targets import (
     InputKind,
     default_check_targets,
@@ -66,11 +61,11 @@ def build_parser() -> argparse.ArgumentParser:
     build_parser_.add_argument(
         "--keep",
         action="store_true",
-        help="Pertahankan intermediate DOCX (hanya .md).",
+        help="Pertahankan intermediate: DOCX/workspace .md atau workspace deck .yaml.",
     )
     build_parser_.add_argument(
         "--sync",
-        help="Mode Google Slides: push (default), pull, diff, atau apply (hanya target slides).",
+        help="Mode sinkronisasi lama; tidak didukung deck v2 dan selalu ditolak.",
     )
 
     check_parser = subparsers.add_parser(
@@ -149,7 +144,17 @@ def _run_build(args: argparse.Namespace) -> int:
     keep = bool(args.keep)
     out = cast("Path | None", args.out)
 
-    _validate_keep(keep, kind)
+    if kind is InputKind.DECK:
+        return _run_build_deck(
+            source,
+            out,
+            theme,
+            keep,
+            raw_target=cast("str | None", args.target),
+            dry_run=dry_run,
+            sync=sync,
+        )
+
     _validate_theme(theme, kind)
     _validate_sync(sync, kind)
     if out is not None:
@@ -161,27 +166,13 @@ def _run_build(args: argparse.Namespace) -> int:
             code="CLI-SYNC-TARGET",
             exit_code=2,
         )
-    if "slides" in targets:
-        require_google_extra()
 
-    outcome = (
-        build_markdown(
-            source,
-            targets,
-            out,
-            keep=keep,
-            dry_run=dry_run,
-        )
-        if kind is InputKind.MARKDOWN
-        else build_deck(
-            source,
-            targets,
-            out,
-            theme,
-            dry_run,
-            False,
-            sync,
-        )
+    outcome = build_markdown(
+        source,
+        targets,
+        out,
+        keep=keep,
+        dry_run=dry_run,
     )
     _print_outcome(outcome)
     return 0
@@ -193,16 +184,18 @@ def _run_check(args: argparse.Namespace) -> int:
     theme = cast("str | None", args.theme)
     _validate_theme(theme, kind)
     raw_target = cast("str | None", args.target)
+    if kind is InputKind.DECK:
+        if raw_target is not None:
+            parse_targets(raw_target, kind, required=False)
+        from .deck_build import check_deck_command
+
+        return check_deck_command(source, theme)
     targets = (
         default_check_targets(kind)
         if raw_target is None
         else parse_targets(raw_target, kind, required=False)
     )
-    result = (
-        check_markdown(source, targets)
-        if kind is InputKind.MARKDOWN
-        else check_deck(source, targets, theme)
-    )
+    result = check_markdown(source, targets)
     return _print_check(result)
 
 
@@ -210,6 +203,40 @@ def _run_doctor(args: argparse.Namespace) -> int:
     targets = parse_doctor_targets(cast("str | None", args.target))
     report = doctor_report(targets)
     return render_doctor(report, json_output=bool(args.json_output))
+
+
+def _run_build_deck(
+    source: Path,
+    out: Path | None,
+    theme: str | None,
+    keep: bool,
+    *,
+    raw_target: str | None,
+    dry_run: bool,
+    sync: str | None,
+) -> int:
+    """Validasi flag build lalu jalankan engine deck untuk target yang didukung."""
+    _validate_theme(theme, InputKind.DECK)
+    _validate_sync(sync, InputKind.DECK)
+    targets = parse_targets(raw_target, InputKind.DECK, required=True)
+    from .deck_build import build_deck_command, build_slides_command, dry_run_deck_command
+
+    if dry_run:
+        return dry_run_deck_command(source, out, theme, targets)
+    # Preflight semua target sebelum menulis apa pun agar --target pptx,slides
+    # tidak menulis PPTX lalu gagal pada state Slides.
+    validate_deck_outputs(
+        source,
+        out,
+        require_writable_state="slides" in targets,
+    )
+    if "pptx" in targets:
+        code = build_deck_command(source, out, theme, keep)
+        if code != 0:
+            return code
+    if "slides" in targets:
+        return build_slides_command(source, out, theme, keep)
+    return 0
 
 
 def _print_outcome(outcome: BuildOutcome) -> None:
@@ -264,16 +291,6 @@ def _require_input(path: Path) -> Path:
     return source
 
 
-def _validate_keep(keep: bool, kind: InputKind) -> None:
-    """Tolak ``--keep`` untuk input yang tidak memiliki intermediate DOCX."""
-    if keep and kind is not InputKind.MARKDOWN:
-        raise CliError(
-            "--keep hanya berlaku untuk input .md",
-            code="CLI-FLAG",
-            exit_code=2,
-        )
-
-
 def _validate_theme(theme: str | None, kind: InputKind) -> None:
     if theme is None:
         return
@@ -292,20 +309,21 @@ def _validate_theme(theme: str | None, kind: InputKind) -> None:
 
 
 def _validate_sync(sync: str | None, kind: InputKind) -> None:
+    """Tolak ``--sync`` karena permukaan CLI tidak memiliki jalur sinkronisasi."""
     if sync is None:
         return
-    if kind is not InputKind.DECK:
-        raise CliError(
-            "--sync hanya valid untuk input .yaml dengan target slides",
-            code="CLI-SYNC-TARGET",
-            exit_code=2,
-        )
     if sync not in _SYNC_MODES:
         raise CliError(
             f"mode sync tidak valid: {sync}; pilihan: {', '.join(_SYNC_MODES)}",
             code="CLI-SYNC-MODE",
             exit_code=2,
         )
+    target = "deck" if kind is InputKind.DECK else "Markdown"
+    raise CliError(
+        f"--sync tidak didukung untuk input {target}",
+        code="CLI-SYNC-TARGET",
+        exit_code=2,
+    )
 
 
 if __name__ == "__main__":

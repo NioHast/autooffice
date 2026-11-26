@@ -61,6 +61,10 @@ _FONT_DIR = fonts.FONT_DIR.resolve().relative_to(_PACKAGE_ROOT).as_posix()
 _FONT_FILES = tuple(f"autooffice/{_FONT_DIR}/{name}" for name in fonts.ASSET_FILES)
 
 _PACKAGE_DATA_FILES = (
+    "autooffice/deck/data/template-spec.yaml",
+    "autooffice/deck/data/templates/template-hitam.pptx",
+    "autooffice/deck/data/templates/template-indigo.pptx",
+    "autooffice/deck/data/templates/templates.sha256",
     "autooffice/design/data/themes.yaml",
     "autooffice/design/data/tokens.yaml",
     "autooffice/docx/data/formats/undip-msi/citation.csl",

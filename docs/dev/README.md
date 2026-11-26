@@ -20,6 +20,13 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | [docx-engine.md](docx-engine.md) | Dokumentasi utama engine: pipeline, filter, package pass, urutan commit output, staging aset sitasi, verifikasi path, dan manifest. |
 | [docx/terms.md](docx/terms.md) | Glosarium istilah asing dan style `ForeignTerm`. |
 
+## Deck v2
+
+| Dokumen | Isi |
+| --- | --- |
+| [deck-v2-plan.md](deck-v2-plan.md) | Status akhir engine deck v2: arsitektur template + binder + verifier, fase selesai, dan verifikasi yang belum tertutup. |
+| [../format/panduan-deck.md](../format/panduan-deck.md) | Ringkasan prinsip visual deck v2; kontrak dan spec tetap menjadi sumber aturan. |
+
 ## Kontrak
 
 | Dokumen | Isi |
@@ -35,7 +42,7 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | [contributing.md](contributing.md) | Alur kontribusi, tes, dan aturan perubahan. |
 | [agent-rules.md](agent-rules.md) | Checklist aturan agent dan mekanisme penegakannya. |
 | [prevention.md](prevention.md) | Prinsip mencegah, register pola, dan pertanyaan review. |
-| [baseline.md](baseline.md) | Baseline sha256 dan halaman tiga contoh DOCX, kondisi, dan cara verifikasi. |
+| [baseline.md](baseline.md) | Baseline sha256 dan halaman tiga contoh DOCX, baseline deck v2 yang merujuk [`deck-baseline.json`](deck-baseline.json), kondisi, dan cara verifikasi. |
 | [coding.md](coding.md) | Aturan menulis kode: konfigurasi, nama, docstring, tipe, error, kompleksitas, dan Python 3.15. |
 | [testing.md](testing.md) | Suite tes, prinsip dan anti-pola test, coverage, harness konformasi, dan korpus parity. |
 | [quality-gates.md](quality-gates.md) | Gate lokal, checker, dan urutan verifikasi. |

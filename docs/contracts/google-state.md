@@ -1,236 +1,181 @@
 # Kontrak State Google
 
-Status: F0 contract, version 1
-Sumber: `AUTO_OFFICE_PLAN.md` bagian 9 (9.1-9.8), 8.4, dan keputusan L09,
-L11, L22, A15, dan A22.
-Pemilik kontrak: Google owner.
+Kontrak ini membekukan state lokal adapter Google Slides dan hubungannya
+dengan workbook, tab, linked chart, serta presentasi remote. State bukan
+sumber kebenaran konten; ia hanya mencatat objek remote yang dimiliki satu
+deck.
+
+Status: aktif, schema `autooffice.deck-slides-state/v1`.
+Sumber: [`src/autooffice/deck/slides/state.py`](../../src/autooffice/deck/slides/state.py),
+`src/autooffice/deck/slides/charts.py`,
+`src/autooffice/deck/slides/publish.py`, dan
+`src/autooffice/deck/slides/variant.py`.
 
 ## Daftar Isi
 
 - [Tujuan](#tujuan)
-- [Identitas](#identitas)
+- [Lokasi dan bentuk state](#lokasi-dan-bentuk-state)
+- [Identitas remote](#identitas-remote)
 - [Layout tab](#layout-tab)
 - [Linked chart dan placeholder](#linked-chart-dan-placeholder)
-- [State JSON](#state-json)
-- [Ownership dan OAuth](#ownership-dan-oauth)
-- [Preflight table native](#preflight-table-native)
-- [Urutan kegagalan](#urutan-kegagalan)
-- [Pemetaan acceptance](#pemetaan-acceptance)
+- [Urutan publish dan kegagalan](#urutan-publish-dan-kegagalan)
+- [Keamanan](#keamanan)
+- [Invariant](#invariant)
+- [Acceptance](#acceptance)
 
 ## Tujuan
 
-Kontrak ini membekukan identitas spreadsheet, tab, chart, bentuk state JSON,
-linked chart, dan preflight table native. State bukan sumber kebenaran
-konten; ia hanya mencatat objek remote yang dimiliki satu deck.
+State menyimpan ID presentasi, ID spreadsheet, dan status chart remote untuk
+satu deck. State tidak menyimpan token OAuth, URL, data chart, atau path
+absolut. State ditulis hanya setelah seluruh operasi publish berhasil.
 
-## Identitas
+Tidak ada state teks, key teks, pull, diff, atau apply. Target Slides adalah
+push satu arah.
 
-1. Satu spreadsheet per deck, satu tab per chart, satu chart object per tab.
-2. `chart_id` logis adalah `<slide_id>.<block_id>`, misalnya `s04.chart1`.
-   `chart_id` unik per deck.
-3. `tab_name` adalah `chart_id` bila aman dan tidak bentrok. Bila lebih dari
-   100 karakter, potong dan tambah hash 8 karakter.
-4. Nama spreadsheet adalah `AutoOffice Charts - <meta.title>`.
-5. Nama tab stabil. Rename tab tidak boleh mengubah `chart_id`.
-6. State menyimpan `chart_id`, `tab_name`, `sheet_id`, dan
-   `embedded_chart_id` per chart.
+## Lokasi dan bentuk state
 
-## Layout tab
+Path default: `.autooffice/state/<stem>.json` di samping `deck.yaml`. State
+dibaca dan ditulis dengan JSON UTF-8, field strict, dan penulisan atomik
+(`fsync` lalu `os.replace`).
 
-```text
-A1: Category      B1: Seri 1      C1: Seri 2
-A2: Q1            B2: 12          C2: 20
-A3: Q2            B3: 18          C3: 29
-A4: Q3            B4: 27          C4: 41
-A5: Q4            B5: 35          C5: 52
-```
-
-Untuk donut:
-
-```text
-A1: Label         B1: Nilai
-A2: Langsung      B2: 42
-A3: Referral      B3: 28
-```
-
-- Baris 1 adalah header. Kolom A adalah kategori. Kolom B dan seterusnya
-  adalah seri.
-- Tidak ada formula dan tidak ada data dua arah.
-- Chart object diletakkan di area yang tidak menutupi data, misalnya mulai
-  baris 8. Satu tab hanya berisi satu chart.
-- Warna dan font chart berasal dari token theme.
-
-## Linked chart dan placeholder
-
-1. Staging PPTX memakai placeholder di posisi chart, bukan native chart yang
-   diganti. Nama dan alt placeholder deterministik:
-   `autooffice:chart:<chart_id>`.
-2. Preflight semua placeholder sebelum menghapus satu pun. Placeholder yang
-   hilang atau ganda menggagalkan push.
-3. Hapus placeholder dengan `deleteObject`. Buat linked chart dengan
-   `createSheetsChart`, `spreadsheetId`, `chartId`, dan
-   `linkingMode: LINKED`.
-4. Posisi dan ukuran linked chart diambil dari placeholder.
-5. Bila sudah ada linked chart untuk `chart_id` pada slide yang diharapkan,
-   jangan membuat duplikat. Verifikasi link dan update data saja. Linked chart
-   dengan pasangan `(spreadsheetId, chartId)` yang sama tetapi berada di slide
-   lain ditolak atau dibuat ulang, bukan dipertahankan sebagai chart tersebut.
-6. Bila ada linked chart dengan `chart_id` lain di posisi yang sama, gagal.
-7. Bila spec berubah, gunakan update chart spec agar `embedded_chart_id`
-   tetap dan link Slides tidak putus. Bila tab atau chart hilang, buat ulang
-   dan tandai link lama rusak; jangan menebak.
-8. Bila replacement gagal di tengah, state mencatat progress dan rerun harus
-   idempoten.
-
-## State JSON
-
-Lokasi: `.autooffice/state/<stem>.json` di samping YAML. `--out` tidak
-mengubah identitas state.
+Bentuk state:
 
 ```json
 {
-  "schema": "autooffice.state/v1",
-  "deck_path": "deck.yaml",
-  "deck_sha256": "...",
-  "presentation_id": "...",
-  "presentation_url": "...",
-  "spreadsheet_id": "...",
-  "spreadsheet_url": "...",
-  "last_pulled_revision_id": "...",
-  "last_pushed_at": "2026-11-14T00:00:00Z",
+  "schema": "autooffice.deck-slides-state/v1",
+  "deck_sha256": "<64 karakter heksadesimal>",
+  "presentation_id": "<id atau null>",
+  "spreadsheet_id": "<id atau null>",
   "charts": {
-    "s04.chart1": {
-      "tab_name": "s04.chart1",
-      "sheet_id": 123,
-      "embedded_chart_id": 456,
-      "last_data_sha256": "..."
+    "s09.chart1": {
+      "tab": "s09.chart1",
+      "sheet_id": 0,
+      "chart_id": 12,
+      "data_sha256": "<64 karakter heksadesimal>",
+      "spec_sha256": "<64 karakter heksadesimal>"
     }
   }
 }
 ```
 
-Aturan state:
+Aturan field:
 
-- State bukan source of truth konten.
-- State tidak boleh menyimpan token OAuth.
-- State boleh dihapus; push berikutnya membuat ulang spreadsheet dan
-  presentasi.
-- State ditulis atomik, dan tidak boleh masuk Git. `.autooffice/**` dan
-  `.autooffice-build/**` di-ignore.
-- State diperiksa terhadap `deck_sha256`; perbedaan bukan error, hanya memicu
-  perencanaan sync. `deck_sha256` hanya maju saat presentasi baru berhasil
-  di-upload, termasuk bila preflight, replacement, atau push teks sesudah
-  upload itu gagal; digest tidak dikembalikan ke nilai lama. Path review-only
-  (`pull`/`diff`/`apply`) tidak mengubah digest, sehingga presentasi staging
-  lama tidak pernah dianggap cocok dengan deck baru.
-- `last_pushed_at` hanya disimpan setelah replacement linked chart dan push
-  teks berhasil. Bila salah satu gagal, nilai lama dipertahankan; progress
-  workbook, presentasi, dan chart yang sudah tersimpan tidak dibatalkan.
-  Kegagalan preflight juga tidak memajukan `last_pushed_at`.
-- State tanpa `presentation_id` membuat `pull`, `diff`, dan `apply` gagal
-  dengan pesan agar push dilakukan lebih dulu.
+- `schema` wajib persis `autooffice.deck-slides-state/v1`.
+- `deck_sha256` wajib SHA-256 heksadesimal lowercase dari isi `deck.yaml`.
+- `presentation_id` dan `spreadsheet_id` boleh `null` atau teks non-kosong
+  yang bukan path absolut.
+- `charts` wajib mapping; key chart adalah `<slide_id>.<slot>`.
+- Setiap chart wajib memuat `tab`, `sheet_id`, `chart_id`, dan `data_sha256`;
+  `spec_sha256` opsional untuk kompatibilitas state lama dan selalu ditulis
+  saat state disimpan.
+- Field tambahan selain lima field tersebut ditolak.
+- `tab` harus sama dengan key chart.
+- `sheet_id` integer minimal 0; `chart_id` integer minimal 1.
+- `data_sha256` adalah hash data tab yang ditulis pada publish terakhir.
+- `spec_sha256` adalah hash spec chart Sheets, dipakai untuk memutuskan
+  `updateChartSpec` tanpa membuat chart baru.
+- Key dan nilai state tidak boleh berupa path absolut.
 
-## Ownership dan OAuth
+State menyimpan `presentation_id`, tetapi setiap push mengunggah PPTX baru dan
+membuat presentasi baru dengan nama `meta.title`. State tidak mengubah
+presentasi lama secara in-place. Workbook dan chart ID dari state dapat dipakai
+ulang selama `spreadsheet_id` masih sama.
 
-- OAuth user flow, bukan service account. File dimiliki akun yang memberi
-  consent.
-- Scope: `drive.file`, `presentations`, dan `spreadsheets` (URL lengkap sesuai
-  bagian 9.7).
-- Client secret tidak boleh ada di repo. Token cache berada di direktori
-  user, bukan repo.
-- Bila lookup spreadsheet atau presentasi mengembalikan 404, objek dianggap
-  tidak ada; push boleh membuat spreadsheet baru atau meng-upload presentasi
-  baru. Bila spreadsheet dibuat ulang, chart dan `presentation_id` lama
-  dilepas karena workbook baru tidak memiliki chart lama. 401, 403, dan 5xx
-  tidak boleh diperlakukan sebagai 404: push gagal dengan pesan yang meminta
-  memeriksa akun OAuth atau mereset state.
-- Push tidak selalu membuat presentasi baru. Presentasi staging dipakai ulang
-  dengan `presentation_id` yang sama bila `deck_sha256` state sama dengan
-  digest deck saat ini dan masih ada placeholder chart yang tertunda. Bila
-  digest berbeda, placeholder sudah tidak tersisa, atau lookup presentasi
-  menghasilkan 404, push meng-upload presentasi baru dan menyimpan ID aktif.
-  Presentasi lama tidak dihapus otomatis.
+## Identitas remote
 
-## Preflight table native
+1. Presentasi hasil upload memakai nama `meta.title`. `meta.title` wajib
+   non-kosong; publisher menolak deck tanpa judul sebelum upload.
+2. Satu spreadsheet per deck; namanya `AutoOffice Charts - <meta.title>`.
+3. Satu tab per chart; nama tab adalah chart key.
+4. Satu chart object per tab.
+5. Chart key unik per deck dan dibentuk dari `<slide_id>.<slot>`.
+6. Nama tab maksimal 100 karakter dan tidak boleh memuat `'`, `[`, `]`, `:`,
+   `*`, `?`, `/`, atau `\`.
+7. Presentasi dan spreadsheet adalah objek remote; tidak ada URL di state.
 
-1. Staging PPTX memuat table native untuk setiap block table.
-2. Sebelum placeholder chart dihapus, preflight memastikan setiap block table
-   menjadi page element `table` native dengan jumlah baris dan kolom yang
-   benar.
-3. Elemen `image`, shape group, atau table dengan dimensi berbeda menggagalkan
-   push dengan menyebut slide ID dan block ID.
-4. Kegagalan preflight berarti tidak ada placeholder dihapus dan tidak ada
-   linked chart dibuat. State boleh sudah mencatat progress workbook,
-   presentasi, dan chart yang berhasil disiapkan, tetapi `last_pushed_at`
-   tidak dimajukan dan tetap pada nilai sebelum push. Replacement dan push
-   teks tidak dijalankan pada push yang gagal preflight. `deck_sha256` hanya
-   berubah bila presentasi baru sudah di-upload sebelum preflight; presentasi
-   yang dipakai ulang tidak mengubah digest.
-5. `CreateTableRequest` tersedia sebagai fallback masa depan, tetapi tidak
-   dipakai otomatis di v1.
+## Layout tab
 
-## Urutan kegagalan
+Baris 1 adalah header. Kolom A berisi kategori. Kolom B dan seterusnya berisi
+seri. Untuk donut, kolom A berisi label dan kolom B berisi nilai.
 
-- Spreadsheet gagal dibuat: tidak ada upload presentasi.
-- Tab gagal dibuat: state tidak mencatat chart.
-- Data gagal ditulis: chart tidak boleh di-link.
-- Chart object gagal dibuat: tidak ada replacement.
-- Placeholder tidak lengkap: tidak ada placeholder dihapus atau linked chart
-  dibuat; state progress yang sudah tersimpan dipertahankan.
-- Table preflight gagal: tidak ada placeholder dihapus atau linked chart
-  dibuat; state progress yang sudah tersimpan dipertahankan.
-- Replacement gagal: state mencatat chart yang sudah siap; rerun melanjutkan.
-- Kuota API: retry terbatas dengan backoff, lalu gagal.
-- Jangan menghapus spreadsheet atau presentasi user secara otomatis.
-- Jangan membuat spreadsheet kedua bila state masih valid. Bila spreadsheet
-  dihapus user, buat ulang dan tandai presentasi lama tidak sinkron.
+```text
+A1: Category      B1: Seri 1      C1: Seri 2
+A2: Q1            B2: 12          C2: 20
+A3: Q2            B3: 18          C3: 29
+```
 
-## Klarifikasi implementasi F2-GOOGLE
+- Tidak ada formula atau data dua arah.
+- Chart object diletakkan di area yang tidak menutupi data, mulai baris 8.
+- Satu tab hanya berisi satu chart.
+- Data hanya ditulis ulang bila `data_sha256` berubah; spec chart hanya
+  diperbarui bila `spec_sha256` berubah. Data remote tidak dibaca balik menjadi
+  YAML.
 
-Bagian ini hanya memperjelas kontrak yang sudah ada; tidak menambah field
-YAML, target CLI, atau perilaku produk baru.
+## Linked chart dan placeholder
 
-- OAuth memakai user flow dengan scope `drive.file`, `presentations`, dan
-  `spreadsheets`. Client id/secret dibaca dari environment dan token default
-  berada di direktori pengguna (`LOCALAPPDATA`/`APPDATA` di Windows,
-  `XDG_CONFIG_HOME` atau `~/.config` di POSIX), bukan di repo.
-- `GoogleState` strict: field tidak dikenal dan field bernama token, secret,
-  credential, refresh, atau client_id ditolak. Penulisan memakai file sementara
-  di direktori state, `fsync`, lalu `os.replace`; file sementara dibersihkan
-  bila gagal. `.autooffice/` sudah di-ignore Git.
-- `ChartState` menyimpan tepat `tab_name`, `sheet_id`, `embedded_chart_id`,
-  dan `last_data_sha256`. `spreadsheet_id` dan `spreadsheet_url` berada di
-  level state, bukan per chart.
-- Nama tab adalah `chart_id` selama tidak lebih dari 100 karakter; bila lebih,
-  potong menjadi 100 karakter dengan akhiran `-` dan hash SHA-256 8 karakter.
-- Preflight table mencari title namespace `sNN.block` (atau marker
-  `autooffice:table:sNN.block`), lalu memastikan page element bertipe `table`,
-  bukan `image` atau shape group (`elementGroup`), dan jumlah baris/kolom sama.
-  `CreateTableRequest` tidak dikirim; fake mencatat request itu sebagai error.
-- Placeholder chart dicari dari title persis `autooffice:chart:<chart_id>`.
-  Linked chart diverifikasi dari pasangan `spreadsheetId` dan `chartId` pada
-  slide yang diharapkan. Bila pasangan itu ada di slide yang benar, placeholder
-  sisa dihapus tanpa membuat chart baru. Bila pasangan itu ada di slide lain,
-  chart ditolak atau dibuat ulang, bukan dipertahankan sebagai milik
-  `chart_id` tersebut.
-- Identitas teks mengikuti title shape: key datar untuk shape, namespace
-  `sNN.block` untuk tabel native, dan `sNN.notes` untuk notes page. Baris
-  header tabel dipetakan ke key `hN`; baris data ke `rN.cM`.
-- Fake in-memory berada di `src/autooffice/google/fake.py` dan memakai protokol
-  `DriveApi`, `SheetsApi`, serta `SlidesApi`. Test lane Google hanya memakai
-  fake dan tidak melakukan panggilan jaringan.
+1. Variant Slides mengganti chart native dengan rectangle pada rect yang sama.
+   Nama shape `autooffice-chart:<slide_id>.<slot>`, alt dari `chart.alt`.
+2. Publisher mengambil snapshot dan mem-preflight semua placeholder sebelum
+   menghapus satu pun. Placeholder hilang, ganda, atau berada di slide index
+   yang salah menggagalkan push.
+3. Publisher membuat atau memakai spreadsheet, menulis data tab, lalu membuat
+   chart Sheets.
+4. Linked chart dibuat dengan `createSheetsChart` dan `linkingMode: LINKED`
+   pada rect placeholder.
+5. Placeholder dihapus setelah linked chart berhasil. Adapter Google mencatat
+   shape yang sudah ikut terhapus agar pemanggilan delete berikutnya tidak
+   gagal.
+6. Bila salah satu langkah gagal, state tidak ditulis.
 
-## Pemetaan acceptance
+## Urutan publish dan kegagalan
 
-Catatan F0: test bentuk ada di `tests/contract/test_contract_shapes.py` dan `tests/contract/test_f0_scaffold.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
+```text
+build PPTX native
+  -> variant Slides
+  -> upload Drive
+  -> snapshot presentasi
+  -> preflight placeholder
+  -> spreadsheet + tab + nilai + chart Sheets
+  -> linked chart di Slides
+  -> hapus placeholder
+  -> tulis state atomik
+```
 
-| Invarian | Bukti |
+- Kegagalan upload, snapshot, preflight, Sheets, atau Slides tidak menulis
+  state baru.
+- State lama tetap berlaku bila publish gagal.
+- Tidak ada rollback presentasi remote yang sudah terlanjur dibuat.
+- Pengguna dapat menghapus presentasi/spreadsheet manual lewat Google Drive.
+- Tidak ada mode pull, diff, atau apply untuk memulihkan state.
+
+## Keamanan
+
+- State tidak memuat token, client secret, atau refresh token.
+- State tidak boleh memuat path absolut.
+- Jangan commit `.autooffice/`; direktori tersebut berisi state lokal.
+- ID presentasi dan spreadsheet bukan rahasia, tetapi tetap perlakukan sebagai
+  metadata internal.
+
+## Invariant
+
+- Satu state per deck di `.autooffice/state/<stem>.json`.
+- Field strict; field asing atau field hilang ditolak.
+- Chart key sama dengan nama tab.
+- `data_sha256` cocok dengan data yang ditulis pada publish terakhir.
+- `spec_sha256` cocok dengan spec chart Sheets terakhir; state lama tanpa field
+  ini tetap dapat dibaca dan akan diisi pada publish berikutnya.
+- State hanya ditulis setelah semua panggilan API berhasil.
+- State tidak menyimpan konten, URL, token, atau path absolut.
+- Preflight tidak menghapus placeholder bila ada placeholder yang hilang atau
+  ganda.
+- Tidak ada sinkronisasi dua arah.
+
+## Acceptance
+
+| Aturan | Bukti |
 | --- | --- |
-| Satu spreadsheet dan tab per chart | `tests/google/test_sheets.py`; F2-GOOGLE. |
-| State JSON dan atomic write | `tests/google/test_state.py`. |
-| Linked chart replacement | Fake `createSheetsChart`; `tests/google/test_replacement.py`. |
-| Tanpa duplikat chart | Idempotency rerun di `tests/google/test_replacement.py`; bagian 9.5. |
-| Preflight table native | Fake page element; `tests/google/test_preflight.py`. |
-| Ownership dan scope | `tests/google/test_auth.py`; live smoke akun bersih masih pending bagian 9.7 dan 18.5. |
-
-[Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
+| Bentuk state, field strict, dan path absolut. | `tests/deck/slides/test_state.py`, `src/autooffice/deck/contracts/state.py` |
+| Chart key, tab, sheet, hash data, dan hash spec. | `tests/deck/slides/test_charts.py`, `tests/deck/slides/test_charts_edges.py`, `tests/deck/slides/test_state.py` |
+| Preflight dan urutan kegagalan. | `tests/deck/slides/test_publish.py`, `tests/deck/slides/test_publish_edges.py` |
+| Placeholder variant dan linked chart. | `tests/deck/slides/test_variant.py`, `tests/deck/slides/test_google_clients.py` |
+| State hanya ditulis setelah publish sukses. | `tests/deck/slides/test_build_slides.py`, `tests/deck/slides/test_publish.py` |

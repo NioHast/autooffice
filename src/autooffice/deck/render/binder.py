@@ -1,0 +1,946 @@
+"""Binder PPTX v2 yang mempertahankan format template dan geometri placeholder."""
+
+import copy
+import io
+import zipfile
+from collections.abc import Sequence
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Protocol, runtime_checkable
+
+from aspose.slides_foss import (
+    FillType,
+    FontData,
+    Images,
+    LineStyle,
+    NullableBool,
+    Portion,
+    Presentation,
+    ShapeType,
+    TableStylePreset,
+    TextAlignment,
+    TextAnchorType,
+)
+from aspose.slides_foss.charts import Chart, ChartType
+from aspose.slides_foss.drawing import Color
+from aspose.slides_foss.export import SaveFormat
+from lxml import etree
+from PIL import Image, ImageFont
+
+from autooffice.design.fonts import font_path
+from autooffice.design.theme import Theme, resolve_theme
+
+from ..errors import DECK_INPUT, DECK_TEMPLATE, DeckError
+from ..model.ir import ChartIR, TableIR
+from ..template.contract import LAYOUT_NAMES
+
+A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
+XML_NS = "http://www.w3.org/XML/1998/namespace"
+EMU_PER_POINT = 12700
+FONT_MEASURE_SIZE = 128
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+TABLE_BORDER_PT = 1.0
+
+
+def _a(tag: str) -> str:
+    """Tag DrawingML dengan namespace utama."""
+    return f"{{{A_NS}}}{tag}"
+
+
+@dataclass(frozen=True, slots=True)
+class TableFit:
+    """Hasil pengukuran tinggi tabel terhadap rect placeholder."""
+
+    required_height_pt: float
+    available_height_pt: float
+
+    @property
+    def overflows(self) -> bool:
+        """True bila tinggi isi melebihi rect placeholder."""
+        return self.required_height_pt > self.available_height_pt
+
+
+@dataclass(frozen=True, slots=True)
+class _Rect:
+    """Rect shape dalam point."""
+
+    left: float
+    top: float
+    width: float
+    height: float
+
+
+@dataclass(frozen=True, slots=True)
+class _PictureSpec:
+    """Aturan format dan label untuk satu sumber picture."""
+
+    require_png: bool
+    label: str
+
+
+@dataclass(frozen=True, slots=True)
+class _CellRole:
+    """Peran satu sel tabel terhadap style header, emphasis, dan striping."""
+
+    header: bool = False
+    emphasis: bool = False
+    striped: bool = False
+
+
+@runtime_checkable
+class TemplateBinder(Protocol):
+    """Antarmuka minimal binder template PPTX."""
+
+    def open(self, template: Path) -> None:
+        """Buka template dan siapkan koleksi layout."""
+        ...
+
+    def clone_layout(self, layout: str) -> None:
+        """Clone slide perwakilan satu layout sebagai slide aktif."""
+        ...
+
+    def fill_text(self, shape_name: str, text: str) -> None:
+        """Isi teks satu shape tanpa mengubah format run."""
+        ...
+
+    def fill_bullets(self, shape_name: str, items: Sequence[str]) -> None:
+        """Isi paragraf berbutir dari prototipe paragraf pertama."""
+        ...
+
+    def fill_metric(self, shape_name: str, value: str, label: str) -> None:
+        """Isi pasangan placeholder nilai dan label metric."""
+        ...
+
+    def replace_table(self, shape_name: str, table: TableIR) -> TableFit:
+        """Ganti placeholder dengan tabel native pada rect yang sama."""
+        ...
+
+    def replace_chart(self, shape_name: str, chart: ChartIR) -> None:
+        """Ganti placeholder dengan chart native pada rect yang sama."""
+        ...
+
+    def fill_legend(self, shape_name: str, items: Sequence[str]) -> None:
+        """Isi placeholder legend dengan item teks persis."""
+        ...
+
+    def replace_picture(self, shape_name: str, path: Path, alt: str) -> None:
+        """Ganti placeholder dengan picture dan alt text wajib."""
+        ...
+
+    def replace_image(self, shape_name: str, path: Path, alt: str) -> None:
+        """Ganti placeholder gambar dengan picture ber-alt tanpa PlantUML."""
+        ...
+
+    def save(self, path: Path) -> None:
+        """Simpan presentasi sebagai PPTX."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class _TableStyle:
+    """Gaya tabel yang diresolusi dari token theme."""
+
+    family: str
+    header_pt: float
+    body_pt: float
+    header_bold: bool
+    body_bold: bool
+    header_fill: str
+    header_color: str
+    body_fill: str
+    body_alt_fill: str
+    body_color: str
+    emphasis_fill: str
+    emphasis_color: str
+    border_color: str
+    padding_pt: float
+    line_height: float
+
+
+def _color(value: str) -> Color:
+    """Ubah warna heksadesimal menjadi Color Aspose."""
+    digits = value.lstrip("#")
+    return Color(255, int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16))
+
+
+def _geometry(shape: Any) -> _Rect:
+    """Baca rect shape dalam point."""
+    return _Rect(
+        left=float(shape.x),
+        top=float(shape.y),
+        width=float(shape.width),
+        height=float(shape.height),
+    )
+
+
+def _read_picture(path: Path, label: str) -> bytes:
+    """Baca byte gambar dengan error domain input."""
+    try:
+        return path.read_bytes()
+    except OSError as error:
+        raise DeckError(
+            DECK_INPUT,
+            f"{label} tidak dapat dibaca: {error}",
+            path=str(path),
+        ) from error
+
+
+def _require_picture_format(image_format: str, spec: _PictureSpec, path: Path) -> None:
+    """Tolak format gambar yang tidak diizinkan oleh spesifikasi picture."""
+    if spec.require_png and image_format != "PNG":
+        raise DeckError(DECK_INPUT, f"{spec.label} wajib berformat PNG", path=str(path))
+    if not spec.require_png and image_format not in {"PNG", "JPEG", "WEBP"}:
+        raise DeckError(
+            DECK_INPUT,
+            f"{spec.label} wajib berformat PNG, JPEG, atau WebP",
+            path=str(path),
+        )
+
+
+def _require_picture_size(width: int, height: int, spec: _PictureSpec, path: Path) -> None:
+    """Tolak gambar tanpa dimensi positif."""
+    if width <= 0 or height <= 0:
+        raise DeckError(
+            DECK_INPUT,
+            f"{spec.label} memiliki ukuran tidak valid: {width}x{height}",
+            path=str(path),
+        )
+
+
+def _webp_as_png(image: Any) -> bytes:
+    """Konversi gambar WebP menjadi byte PNG."""
+    converted = image.convert("RGBA" if "A" in image.getbands() else "RGB")
+    buffer = io.BytesIO()
+    converted.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _normalized_picture(
+    image: Any,
+    data: bytes,
+    path: Path,
+    spec: _PictureSpec,
+) -> tuple[bytes, int, int]:
+    """Validasi satu gambar terbuka dan normalisasi WebP menjadi PNG."""
+    image_format = image.format or ""
+    width, height = image.size
+    _require_picture_format(image_format, spec, path)
+    _require_picture_size(width, height, spec, path)
+    if not spec.require_png and image_format == "WEBP":
+        data = _webp_as_png(image)
+    return data, width, height
+
+
+def _decode_picture(
+    data: bytes,
+    path: Path,
+    spec: _PictureSpec,
+) -> tuple[bytes, int, int]:
+    """Validasi format gambar dan konversi WebP bila format lain diizinkan."""
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            return _normalized_picture(image, data, path, spec)
+    except (OSError, ValueError) as error:
+        raise DeckError(
+            DECK_INPUT,
+            f"{spec.label} tidak dapat dibaca: {error}",
+            path=str(path),
+        ) from error
+
+
+def _picture_bytes(
+    path: Path,
+    spec: _PictureSpec,
+) -> tuple[bytes, int, int]:
+    """Baca gambar, validasi format, dan kembalikan byte siap semat."""
+    data = _read_picture(path, spec.label)
+    if spec.require_png and data[:8] != PNG_SIGNATURE:
+        raise DeckError(DECK_INPUT, f"{spec.label} wajib berformat PNG", path=str(path))
+    return _decode_picture(data, path, spec)
+
+
+def _contain_rect(
+    rect: _Rect,
+    image_width: int,
+    image_height: int,
+) -> tuple[float, float, float, float]:
+    """Skala gambar agar muat penuh di rect tanpa crop dan tanpa stretch."""
+    width = rect.width
+    height = rect.height
+    if image_width / image_height >= width / height:
+        picture_width = width
+        picture_height = width * image_height / image_width
+    else:
+        picture_height = height
+        picture_width = height * image_width / image_height
+    return (
+        rect.left + (width - picture_width) / 2,
+        rect.top + (height - picture_height) / 2,
+        picture_width,
+        picture_height,
+    )
+
+
+def _chart_type(chart: ChartIR) -> ChartType:
+    """Pilih tipe chart Aspose dari kind dan orientation IR."""
+    if chart.kind == "line":
+        return ChartType.LINE_WITH_MARKERS
+    if chart.kind == "donut":
+        return ChartType.DOUGHNUT
+    if chart.orientation == "horizontal":
+        return ChartType.CLUSTERED_BAR
+    return ChartType.CLUSTERED_COLUMN
+
+
+def _data_point_adder(series: Any, kind: str) -> Any:
+    """Pilih metode penambahan data point sesuai tipe chart."""
+    if kind == "line":
+        return series.data_points.add_data_point_for_line_series
+    if kind == "donut":
+        return series.data_points.add_data_point_for_doughnut_series
+    return series.data_points.add_data_point_for_bar_series
+
+
+def _set_value_axis_title(native: Any, chart: ChartIR) -> None:
+    """Pakai unit sebagai title sumbu nilai untuk bar dan line."""
+    if chart.unit is None or chart.kind == "donut":
+        return
+    axis = native.axes.vertical_axis
+    if axis is None:
+        return
+    axis.has_title = True
+    axis.title.add_text_frame_for_overriding(chart.unit)
+
+
+def _hide_chart_legends(path: Path, hidden: set[tuple[int, str]]) -> None:
+    """Tegakkan legend chart yang disembunyikan setelah seluruh part ditulis."""
+    presentation = Presentation(str(path))
+    try:
+        for index, slide in enumerate(presentation.slides):
+            names = {name for slide_index, name in hidden if slide_index == index}
+            if not names:
+                continue
+            for shape in slide.shapes:
+                if isinstance(shape, Chart) and shape.name in names:
+                    shape.chart.has_legend = False
+        presentation.save(str(path), SaveFormat.PPTX)
+    finally:
+        presentation.dispose()
+
+
+def _text_frame(shape: Any, shape_name: str) -> Any:
+    """Ambil text frame shape atau lempar error template."""
+    text_frame = getattr(shape, "text_frame", None)
+    if text_frame is None:
+        raise DeckError(
+            DECK_TEMPLATE,
+            f"shape {shape_name!r} tidak memiliki text frame",
+            path=shape_name,
+        )
+    return text_frame
+
+
+def _txbody(text_frame: Any, shape_name: str) -> etree._Element:
+    """Ambil elemen txBody dari text frame Aspose."""
+    element = getattr(text_frame, "_txbody_element", None)
+    if element is None:
+        raise DeckError(
+            DECK_TEMPLATE,
+            f"shape {shape_name!r} tidak memiliki txBody",
+            path=shape_name,
+        )
+    return element
+
+
+def _paragraph_element(paragraph: Any, shape_name: str) -> etree._Element:
+    """Ambil elemen a:p dari paragraph Aspose."""
+    element = getattr(paragraph, "_p_element", None)
+    if element is None:
+        raise DeckError(
+            DECK_TEMPLATE,
+            f"shape {shape_name!r} memiliki paragraf tanpa elemen a:p",
+            path=shape_name,
+        )
+    return element
+
+
+def _run_properties(paragraph: etree._Element) -> etree._Element | None:
+    """Salin rPr prototipe, atau turunkan dari endParaRPr."""
+    first_run = paragraph.find(_a("r"))
+    if first_run is not None:
+        properties = first_run.find(_a("rPr"))
+        if properties is not None:
+            return copy.deepcopy(properties)
+    end_properties = paragraph.find(_a("endParaRPr"))
+    if end_properties is None:
+        return None
+    cloned = copy.deepcopy(end_properties)
+    cloned.tag = _a("rPr")
+    return cloned
+
+
+def _set_element_text(paragraph: etree._Element, text: str) -> None:
+    """Ganti isi a:t tanpa mengubah pPr atau rPr prototipe."""
+    runs = paragraph.findall(_a("r"))
+    if runs:
+        first_run = runs[0]
+        for extra in runs[1:]:
+            paragraph.remove(extra)
+    else:
+        first_run = etree.Element(_a("r"))
+        properties = _run_properties(paragraph)
+        if properties is not None:
+            first_run.append(properties)
+        end_properties = paragraph.find(_a("endParaRPr"))
+        if end_properties is not None:
+            end_properties.addprevious(first_run)
+        else:
+            paragraph.append(first_run)
+
+    text_element = first_run.find(_a("t"))
+    if text_element is None:
+        text_element = etree.SubElement(first_run, _a("t"))
+    text_element.text = text
+    if text != text.strip():
+        text_element.set(f"{{{XML_NS}}}space", "preserve")
+
+
+def _new_paragraph(prototype: etree._Element) -> etree._Element:
+    """Clone prototipe paragraf dengan satu run kosong siap diisi."""
+    paragraph = copy.deepcopy(prototype)
+    _set_element_text(paragraph, "")
+    return paragraph
+
+
+def _lines(text: str) -> tuple[str, ...]:
+    """Pisahkan teks menjadi paragraf tanpa mengubah baris kosong."""
+    return tuple(text.replace("\r\n", "\n").replace("\r", "\n").split("\n"))
+
+
+@lru_cache(maxsize=4)
+def _measure_font(bold: bool) -> ImageFont.FreeTypeFont:
+    """Muat font Liberation Sans untuk pengukuran tabel."""
+    file_name = "LiberationSans-Bold.ttf" if bold else "LiberationSans-Regular.ttf"
+    return ImageFont.truetype(str(font_path(file_name)), FONT_MEASURE_SIZE)
+
+
+def _text_width_pt(text: str, size_pt: float, *, bold: bool) -> float:
+    """Ukur lebar teks dalam point memakai metrik Liberation Sans."""
+    if not text:
+        return 0.0
+    return _measure_font(bold).getlength(text) * size_pt / FONT_MEASURE_SIZE
+
+
+def _table_style(theme: Theme) -> _TableStyle:
+    """Resolusi gaya tabel dari token theme."""
+    return _TableStyle(
+        family=theme.typography.family,
+        header_pt=theme.typography.table_pt,
+        body_pt=theme.typography.table_pt,
+        header_bold=theme.typography.weights[1] >= 600,
+        body_bold=theme.typography.weights[0] >= 600,
+        header_fill=theme.colors.accent,
+        header_color=theme.colors.accent_ink,
+        body_fill=theme.colors.surface,
+        body_alt_fill=theme.colors.surface_alt,
+        body_color=theme.colors.ink,
+        emphasis_fill=theme.colors.accent_soft,
+        emphasis_color=theme.colors.accent_deep,
+        border_color=theme.colors.border,
+        padding_pt=theme.spacing.sm_emu / EMU_PER_POINT,
+        line_height=theme.typography.line_height,
+    )
+
+
+def _column_widths(
+    table: TableIR,
+    total_width_pt: float,
+    style: _TableStyle,
+) -> tuple[float, ...]:
+    """Bagi lebar tabel proporsional terhadap lebar alami tiap kolom."""
+    count = len(table.columns)
+    if count == 0:
+        return ()
+    total = max(1, round(total_width_pt * EMU_PER_POINT))
+    natural: list[int] = []
+    for index in range(count):
+        widths = [_text_width_pt(table.columns[index], style.header_pt, bold=style.header_bold)]
+        for row in table.rows:
+            if index < len(row):
+                bold = style.body_bold or table.emphasis_column == index + 1
+                widths.append(_text_width_pt(row[index], style.body_pt, bold=bold))
+        padding = 2 * style.padding_pt
+        natural.append(max(1, round((max(widths, default=0.0) + padding) * 100)))
+    weights = sum(natural)
+    allocated = [max(1, total * weight // weights) for weight in natural]
+    remainder = total - sum(allocated)
+    position = 0
+    while remainder > 0:
+        allocated[position % count] += 1
+        position += 1
+        remainder -= 1
+    return tuple(width / EMU_PER_POINT for width in allocated)
+
+
+def _row_heights(table: TableIR, total_height_pt: float) -> tuple[float, ...]:
+    """Bagi tinggi tabel rata ke baris header dan data dengan jumlah presisi."""
+    count = 1 + len(table.rows)
+    total = max(1, round(total_height_pt * EMU_PER_POINT))
+    base = total // count
+    heights = [base] * count
+    for index in range(total - base * count):
+        heights[index] += 1
+    return tuple(height / EMU_PER_POINT for height in heights)
+
+
+def _wrapped_line_count(text: str, width_pt: float, size_pt: float, *, bold: bool) -> int:
+    """Hitung jumlah baris hasil wrap teks pada lebar sel."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    line_count = 0
+    for raw_line in normalized.split("\n"):
+        if not raw_line:
+            line_count += 1
+            continue
+        current = ""
+        wrapped = 1
+        for word in raw_line.split(" "):
+            candidate = word if not current else f"{current} {word}"
+            if _text_width_pt(candidate, size_pt, bold=bold) <= width_pt:
+                current = candidate
+                continue
+            if current:
+                wrapped += 1
+            current = word
+        line_count += wrapped
+    return max(1, line_count)
+
+
+def _row_required_height_pt(
+    values: Sequence[str],
+    column_widths_pt: Sequence[float],
+    style: _TableStyle,
+    *,
+    header: bool,
+    emphasis_column: int | None = None,
+) -> float:
+    """Ukur tinggi satu baris dari nilai sel dan lebar kolom yang dialokasikan."""
+    size_pt = style.header_pt if header else style.body_pt
+    padding = 2 * style.padding_pt
+    row_height = 0.0
+    for column_index, value in enumerate(values):
+        if column_index >= len(column_widths_pt):
+            continue
+        emphasis = not header and emphasis_column == column_index + 1
+        bold = style.header_bold if header else style.body_bold or emphasis
+        available = max(1.0, column_widths_pt[column_index] - 2 * style.padding_pt)
+        lines = _wrapped_line_count(value, available, size_pt, bold=bold)
+        row_height = max(row_height, lines * size_pt * style.line_height + padding)
+    return row_height if row_height else size_pt * style.line_height + padding
+
+
+def _required_table_height_pt(
+    table: TableIR,
+    column_widths_pt: Sequence[float],
+    style: _TableStyle,
+) -> float:
+    """Ukur tinggi header dan seluruh baris data memakai lebar kolom teralokasi."""
+    total = _row_required_height_pt(
+        table.columns,
+        column_widths_pt,
+        style,
+        header=True,
+    )
+    for row in table.rows:
+        total += _row_required_height_pt(
+            row,
+            column_widths_pt,
+            style,
+            header=False,
+            emphasis_column=table.emphasis_column,
+        )
+    return total
+
+
+def _style_border(border: Any, color: Color) -> None:
+    """Terapkan garis tipis solid pada satu sisi sel."""
+    border.fill_format.fill_type = FillType.SOLID
+    border.fill_format.solid_fill_color.color = color
+    border.style = LineStyle.SINGLE
+    border.width = TABLE_BORDER_PT
+
+
+def _fill_cell(
+    cell: Any,
+    text: str,
+    style: _TableStyle,
+    role: _CellRole,
+) -> None:
+    """Isi satu sel native beserta font, warna, dan align dari token."""
+    if role.header:
+        fill = style.header_fill
+    elif role.emphasis:
+        fill = style.emphasis_fill
+    elif role.striped:
+        fill = style.body_alt_fill
+    else:
+        fill = style.body_fill
+    text_color = (
+        style.header_color
+        if role.header
+        else style.emphasis_color
+        if role.emphasis
+        else style.body_color
+    )
+    size_pt = style.header_pt if role.header else style.body_pt
+    bold = style.header_bold if role.header else style.body_bold or role.emphasis
+    border_color = _color(style.border_color)
+
+    cell.cell_format.fill_format.fill_type = FillType.SOLID
+    cell.cell_format.fill_format.solid_fill_color.color = _color(fill)
+    for border in (
+        cell.cell_format.border_left,
+        cell.cell_format.border_top,
+        cell.cell_format.border_right,
+        cell.cell_format.border_bottom,
+    ):
+        _style_border(border, border_color)
+    cell.margin_left = style.padding_pt
+    cell.margin_right = style.padding_pt
+    cell.margin_top = style.padding_pt
+    cell.margin_bottom = style.padding_pt
+    cell.text_anchor_type = TextAnchorType.CENTER
+
+    paragraph = cell.text_frame.paragraphs[0]
+    paragraph.portions.clear()
+    paragraph.portions.add(Portion())
+    portion = paragraph.portions[0]
+    portion.text = text
+    properties = portion.portion_format
+    properties.font_height = size_pt
+    properties.font_bold = NullableBool.TRUE if bold else NullableBool.FALSE
+    properties.latin_font = FontData(style.family)
+    properties.fill_format.fill_type = FillType.SOLID
+    properties.fill_format.solid_fill_color.color = _color(text_color)
+    paragraph.paragraph_format.alignment = TextAlignment.LEFT
+    paragraph.paragraph_format.space_before = 0.0
+    paragraph.paragraph_format.space_after = 0.0
+
+
+class AsposeBinder:
+    """Binder Aspose.Slides FOSS untuk template deck v2."""
+
+    def __init__(self, theme: Theme | str | None = None) -> None:
+        if isinstance(theme, str):
+            theme = resolve_theme(theme)
+        self._theme = theme if theme is not None else resolve_theme("indigo")
+        self._presentation: Presentation | None = None
+        self._template_slides: list[Any] = []
+        self._layout_sources: dict[str, Any] = {}
+        self._current: Any = None
+        self._slide_index = -1
+        self._hidden_legends: set[tuple[int, str]] = set()
+
+    def __enter__(self) -> AsposeBinder:
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        self.close()
+
+    def open(self, template: Path) -> None:
+        """Buka template dan petakan slide perwakilan ke nama layout."""
+        self.close()
+        try:
+            presentation = Presentation(str(template))
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            RuntimeError,
+            zipfile.BadZipFile,
+            etree.LxmlError,
+        ) as error:
+            raise DeckError(
+                DECK_TEMPLATE,
+                f"template tidak dapat dibuka: {error}",
+                path=str(template),
+            ) from error
+        slides = list(presentation.slides)
+        if len(slides) != len(LAYOUT_NAMES):
+            presentation.dispose()
+            raise DeckError(
+                DECK_TEMPLATE,
+                f"template memuat {len(slides)} slide, wajib {len(LAYOUT_NAMES)} layout",
+                path=str(template),
+            )
+        self._presentation = presentation
+        self._template_slides = slides
+        self._layout_sources = dict(zip(LAYOUT_NAMES, slides, strict=True))
+
+    def clone_layout(self, layout: str) -> None:
+        """Clone slide layout lalu jadikan slide aktif."""
+        presentation = self._require_presentation()
+        source = self._layout_sources.get(layout)
+        if source is None:
+            raise DeckError(DECK_TEMPLATE, f"layout {layout!r} tidak dikenal", path=layout)
+        self._current = presentation.slides.add_clone(source)
+        self._slide_index += 1
+
+    def fill_text(self, shape_name: str, text: str) -> None:
+        """Isi teks lewat portion pertama pada paragraf prototipe."""
+        shape = self._shape(shape_name)
+        text_frame = _text_frame(shape, shape_name)
+        self._replace_paragraphs(text_frame, _lines(text), shape_name)
+
+    def fill_bullets(self, shape_name: str, items: Sequence[str]) -> None:
+        """Isi bullets memakai deepcopy paragraf pertama sebagai prototipe."""
+        shape = self._shape(shape_name)
+        text_frame = _text_frame(shape, shape_name)
+        lines = tuple(
+            item.replace("\r\n", " ").replace("\r", " ").replace("\n", " ") for item in items
+        )
+        self._replace_paragraphs(text_frame, lines or ("",), shape_name)
+
+    def fill_metric(self, shape_name: str, value: str, label: str) -> None:
+        """Isi placeholder nilai dan label metric."""
+        base = shape_name.removesuffix("_value").removesuffix("_label")
+        self.fill_text(f"{base}_value", value)
+        self.fill_text(f"{base}_label", label)
+
+    def replace_table(self, shape_name: str, table: TableIR) -> TableFit:
+        """Tambahkan tabel native pada rect placeholder lalu hapus placeholder."""
+        placeholder = self._shape(shape_name)
+        rect = _geometry(placeholder)
+        style = _table_style(self._theme)
+        column_widths = _column_widths(table, rect.width, style)
+        required_height = _required_table_height_pt(table, column_widths, style)
+        row_heights = _row_heights(table, rect.height)
+        shapes = self._require_current().shapes
+        native = shapes.add_table(
+            rect.left,
+            rect.top,
+            list(column_widths),
+            list(row_heights),
+        )
+        native.name = shape_name.removeprefix("ph_")
+        native.style_preset = TableStylePreset.NO_STYLE_NO_GRID
+        native.first_row = True
+        native.horizontal_banding = False
+        for column_index, value in enumerate(table.columns):
+            _fill_cell(
+                native.rows[0][column_index],
+                value,
+                style,
+                _CellRole(header=True),
+            )
+        for row_index, row in enumerate(table.rows, start=1):
+            for column_index, value in enumerate(row):
+                if column_index >= len(table.columns):
+                    continue
+                _fill_cell(
+                    native.rows[row_index][column_index],
+                    value,
+                    style,
+                    _CellRole(
+                        emphasis=table.emphasis_column == column_index + 1,
+                        striped=row_index % 2 == 0,
+                    ),
+                )
+        shapes.remove(placeholder)
+        return TableFit(required_height_pt=required_height, available_height_pt=rect.height)
+
+    def replace_chart(self, shape_name: str, chart: ChartIR) -> None:
+        """Tambahkan chart native pada rect placeholder lalu hapus placeholder.
+
+        Warna seri tidak ditetapkan secara eksplisit karena API FOSS belum
+        menyediakan format warna per seri; chart memakai theme bawaan PowerPoint.
+        """
+        placeholder = self._shape(shape_name)
+        rect = _geometry(placeholder)
+        chart_type = _chart_type(chart)
+        shapes = self._require_current().shapes
+        native = shapes.add_chart(
+            chart_type,
+            rect.left,
+            rect.top,
+            rect.width,
+            rect.height,
+            False,
+        )
+        native.name = shape_name.removeprefix("ph_")
+        if chart.legend:
+            self._hidden_legends.add((self._slide_index, native.name))
+        data = native.chart_data
+        workbook = data.chart_data_workbook
+        for index, category in enumerate(chart.categories):
+            data.categories.add(workbook.get_cell(0, index + 1, 0, category))
+        for series_index, series in enumerate(chart.series):
+            add_point = _data_point_adder(
+                data.series.add(
+                    workbook.get_cell(0, 0, series_index + 1, series.name),
+                    chart_type,
+                ),
+                chart.kind,
+            )
+            for value_index, value in enumerate(series.values):
+                workbook.get_cell(0, value_index + 1, series_index + 1, value)
+                add_point(value)
+        native.has_title = True
+        native.chart_title.add_text_frame_for_overriding(chart.title)
+        _set_value_axis_title(native, chart)
+        native.has_legend = not chart.legend
+        native.alternative_text = chart.alt
+        shapes.remove(placeholder)
+
+    def fill_legend(self, shape_name: str, items: Sequence[str]) -> None:
+        """Isi placeholder legend dengan item teks persis."""
+        self.fill_text(shape_name, "\n".join(items))
+
+    def replace_picture(self, shape_name: str, path: Path, alt: str) -> None:
+        """Ganti placeholder diagram dengan picture PNG pada rect yang sama."""
+        self._place_picture(
+            shape_name,
+            path,
+            alt,
+            _PictureSpec(require_png=True, label="gambar diagram"),
+        )
+
+    def replace_image(self, shape_name: str, path: Path, alt: str) -> None:
+        """Ganti placeholder gambar dengan picture pada rect yang sama."""
+        self._place_picture(
+            shape_name,
+            path,
+            alt,
+            _PictureSpec(require_png=False, label="gambar"),
+        )
+
+    def _place_picture(
+        self,
+        shape_name: str,
+        path: Path,
+        alt: str,
+        spec: _PictureSpec,
+    ) -> None:
+        """Pasang picture dengan contain, nama slot, dan alt text persis."""
+        if not alt.strip():
+            raise DeckError(DECK_INPUT, f"alt {spec.label} wajib non-kosong", path=str(path))
+        data, image_width, image_height = _picture_bytes(path, spec)
+        placeholder = self._shape(shape_name)
+        rect = _geometry(placeholder)
+        left, top, width, height = _contain_rect(rect, image_width, image_height)
+        presentation = self._require_presentation()
+        image = presentation.images.add_image(Images.from_stream(io.BytesIO(data)))
+        shapes = self._require_current().shapes
+        picture = shapes.add_picture_frame(
+            ShapeType.RECTANGLE,
+            left,
+            top,
+            width,
+            height,
+            image,
+        )
+        picture.name = shape_name.removeprefix("ph_")
+        picture.alternative_text = alt
+        shapes.remove(placeholder)
+
+    def placeholder_names(self) -> tuple[str, ...]:
+        """Nama shape placeholder yang masih ada pada slide aktif."""
+        shapes = self._require_current().shapes
+        return tuple(shape.name for shape in shapes if shape.name.startswith("ph_"))
+
+    def remove_placeholder(self, shape_name: str) -> None:
+        """Hapus satu placeholder dari slide aktif."""
+        placeholder = self._shape(shape_name)
+        self._require_current().shapes.remove(placeholder)
+
+    def rename_placeholder(self, shape_name: str, new_name: str) -> None:
+        """Ganti nama placeholder yang sudah terisi agar tidak memakai prefix internal."""
+        placeholder = self._shape(shape_name)
+        placeholder.name = new_name
+
+    def add_notes(self, text: str) -> None:
+        """Tambahkan notes slide pada slide aktif lewat portion tanpa reset format."""
+        notes_slide = self._require_current().notes_slide_manager.add_notes_slide()
+        notes_frame = notes_slide.notes_text_frame
+        if notes_frame is None:
+            raise DeckError(
+                DECK_TEMPLATE,
+                "notes slide tidak memiliki text frame",
+                path="notes",
+            )
+        self._replace_paragraphs(notes_frame, _lines(text), "notes")
+
+    def save(self, path: Path) -> None:
+        """Simpan PPTX final tanpa slide template asli."""
+        presentation = self._require_presentation()
+        for template_slide in self._template_slides:
+            presentation.slides.remove(template_slide)
+        self._template_slides = []
+        hidden_legends = set(self._hidden_legends)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            presentation.save(str(path), SaveFormat.PPTX)
+        finally:
+            self.close()
+        if hidden_legends:
+            _hide_chart_legends(path, hidden_legends)
+
+    def close(self) -> None:
+        """Lepas presentasi Aspose yang sedang terbuka."""
+        if self._presentation is not None:
+            self._presentation.dispose()
+        self._presentation = None
+        self._template_slides = []
+        self._layout_sources = {}
+        self._current = None
+        self._slide_index = -1
+        self._hidden_legends = set()
+
+    def _replace_paragraphs(
+        self,
+        text_frame: Any,
+        lines: Sequence[str],
+        shape_name: str,
+    ) -> None:
+        """Ganti seluruh paragraf dengan clone prototipe pertama."""
+        paragraphs = list(text_frame.paragraphs)
+        if not paragraphs:
+            raise DeckError(
+                DECK_TEMPLATE,
+                f"shape {shape_name!r} tidak memiliki paragraf prototipe",
+                path=shape_name,
+            )
+        prototype = copy.deepcopy(_paragraph_element(paragraphs[0], shape_name))
+        body = _txbody(text_frame, shape_name)
+        for existing in body.findall(_a("p")):
+            body.remove(existing)
+        for _ in lines:
+            body.append(_new_paragraph(prototype))
+        for paragraph, line in zip(list(text_frame.paragraphs), lines, strict=True):
+            paragraph.portions[0].text = line
+
+    def _shape(self, shape_name: str) -> Any:
+        """Cari shape berdasarkan nama pada slide aktif."""
+        for shape in self._require_current().shapes:
+            if shape.name == shape_name:
+                return shape
+        raise DeckError(
+            DECK_TEMPLATE,
+            f"placeholder {shape_name!r} tidak ditemukan pada slide",
+            path=shape_name,
+        )
+
+    def _require_presentation(self) -> Presentation:
+        """Pastikan binder sudah membuka template."""
+        if self._presentation is None:
+            raise DeckError(DECK_TEMPLATE, "binder belum membuka template", path="$")
+        return self._presentation
+
+    def _require_current(self) -> Any:
+        """Pastikan ada slide aktif hasil clone."""
+        if self._current is None:
+            raise DeckError(DECK_TEMPLATE, "belum ada layout yang di-clone", path="$")
+        return self._current
+
+
+__all__ = ["AsposeBinder", "TableFit", "TableIR", "TemplateBinder"]

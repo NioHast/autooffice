@@ -103,19 +103,21 @@ build.
 Gejala:
 
 ```text
-PlantUML tidak ditemukan di PATH. (PLANTUML-TOOL)
-Java tidak ditemukan untuk menjalankan PlantUML plantuml.jar. (PLANTUML-JAVA)
-PlantUML 1.2025.9 terlalu lama; butuh PlantUML 1.2026.10 atau lebih baru. (PLANTUML-VERSION)
+[DECK-TOOL] AUTOOFFICE_PLANTUML: PlantUML membutuhkan environment ...
+[PLANTUML-EXEC] PlantUML tidak ditemukan ...
+[PLANTUML-JAVA] Java tidak ditemukan untuk menjalankan plantuml.jar ...
 ```
 
 Tindakan:
 
 1. Pasang Java 21 dan pastikan `java -version` berhasil dari shell yang sama.
-2. Unduh `plantuml-1.2026.10.jar`, atau pasang executable `plantuml`.
-3. Set `AUTOOFFICE_PLANTUML` ke path jar atau executable. Bila memakai jar dan
-   `java` tidak ada di `PATH`, set `AUTOOFFICE_JAVA`.
-4. Jalankan `uv run autooffice doctor` dan periksa baris `plantuml`.
-5. Build ulang.
+2. Unduh `plantuml.jar` atau pasang executable `plantuml`.
+3. Deck: set `AUTOOFFICE_PLANTUML` ke `plantuml.jar` dan `AUTOOFFICE_JAVA` ke
+   executable Java. Tidak ada fallback `PATH` untuk deck.
+4. DOCX: set `AUTOOFFICE_PLANTUML` ke jar/executable; Java dapat memakai
+   `AUTOOFFICE_JAVA`, `JAVA_HOME`, atau `PATH`.
+5. Jalankan `uv run autooffice doctor` dan periksa baris `plantuml`.
+6. Build ulang.
 
 AutoOffice tidak membutuhkan Node.js, `npm`, Chromium, atau Graphviz. Jangan
 memasang salah satu dari itu untuk memperbaiki render. Bila error
@@ -227,22 +229,26 @@ Build tidak membutuhkan Office desktop dan tidak memiliki jalur PDF tersembunyi.
   workspace dengan nama tetap `citation.csl` dan `references.bib`. Di DOCX,
   `custom.xml` membawa nama `csl`; properti `bibliography` di sana tercatat
   kosong.
-- Path aset gambar tidak divalidasi oleh engine. Penulis bertanggung jawab
-  memakai path relatif yang benar dan memastikan berkasnya ada, biasanya di
-  `gambar/`.
-- Sumber diagram deck harus berupa `.puml` dan berada di dalam direktori
-  `deck.yaml`.
+- Path aset gambar pada `document.md` tidak divalidasi oleh engine. Penulis
+  bertanggung jawab memakai path relatif yang benar dan memastikan berkasnya
+  ada, biasanya di `gambar/`.
+- Sumber diagram deck harus berupa `.puml` relatif yang berada di dalam
+  direktori `deck.yaml`.
+- `check` deck memeriksa keberadaan gambar dan `.puml` yang dirujuk, tanpa
+  merender. `build` kemudian membaca dan merender aset tersebut.
 - Bibliografi mengikuti path di front matter; nilai relatif dicari di direktori
   dokumen lalu direktori format, sedangkan nilai absolut dipakai langsung.
 - Bungkus path berspasi dengan tanda kutip di shell.
-- Jalankan `check` untuk front matter dan caption; keberadaan berkas baru diuji
-  saat build.
+- Untuk DOCX, `check` memeriksa front matter dan caption; keberadaan berkas
+  gambar baru diuji saat build.
 
 Untuk DOCX, pipeline tidak memeriksa path gambar. Bila berkas tidak ditemukan,
 Pandoc menulis peringatan `Could not fetch resource ...` dan mengganti gambar
-dengan alt text; build tetap berjalan. Deck memakai validator aset sendiri:
-path di luar direktori deck dilaporkan sebagai `path aset keluar dari direktori
-deck`, dan berkas yang hilang sebagai `aset tidak ditemukan`.
+dengan alt text; build tetap berjalan. Untuk deck, schema menolak path absolut,
+URL, dan `..`. `check`, `build`, dan `--dry-run` menolak gambar atau diagram
+yang keluar dari direktori deck dan berkas yang tidak ditemukan dengan
+`[ERROR] DECK-INPUT`; pesan menyebut slide, slot, path relatif, dan path hasil
+resolve.
 
 ## Output terkunci atau gagal ditulis
 

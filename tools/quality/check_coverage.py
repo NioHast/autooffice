@@ -38,21 +38,20 @@ CRITICAL_SCOPE = "critical"
 ADAPTER_SCOPE = "adapter"
 
 CRITICAL_MODULES: tuple[str, ...] = (
-    "autooffice.deck.model.keys",
-    "autooffice.deck.model.bindings",
-    "autooffice.deck.layout.grid",
-    "autooffice.deck.layout.spec",
-    "autooffice.deck.copy.rules.title_case",
-    "autooffice.deck.copy.rules.patterns",
-    "autooffice.deck.charts.spec",
-    "autooffice.deck.transcript.parser",
-    "autooffice.deck.media.plantuml",
+    "autooffice.deck.config.schema",
+    "autooffice.deck.math.text",
+    "autooffice.deck.model.ir",
 )
 
 ADAPTER_PATTERNS: tuple[str, ...] = (
     "autooffice.google.*",
     "autooffice.cli.*",
     "autooffice.docx.*",
+    "autooffice.deck.math.*",
+    "autooffice.deck.media.*",
+    "autooffice.deck.render.*",
+    "autooffice.deck.slides.*",
+    "autooffice.deck.template.*",
 )
 
 

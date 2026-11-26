@@ -1,5 +1,8 @@
 # Indeks Kontrak Kerja
-Tidak ada lane aktif; lane baru memakai [`_template.md`](_template.md) dan kontrak selesai diarsipkan di [archive/lanes/](../archive/lanes/).
+Satu lane aktif, `deck-v2`, memakai kontrak [`deck-v2.md`](deck-v2.md); lane
+baru memakai [`_template.md`](_template.md) dan kontrak selesai diarsipkan di
+[archive/lanes/](../archive/lanes/). ID lane aktif tercatat di
+[register audit](../audit-register.md).
 
 ## Cara menambah lane
 
@@ -26,3 +29,4 @@ merge. Contoh:
 | 2.3 filter lists | main @ `6eb2c0b` | selesai |
 | 2.4 filter equations | main @ `e2daee6` | selesai |
 | 2.5 filter terms | main @ `639cc20` | selesai |
+| deck-v2 | `deck-v2.md` | aktif |

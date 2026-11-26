@@ -1,8 +1,8 @@
-"""Model IR transkrip AutoOffice v1.
+"""Model IR transkrip deck v2.
 
 Transkrip adalah naskah pembicara, bukan teks slide dan bukan notes. Setiap
-bagian terikat ke satu ``slide_id``. Urutan bagian dalam berkas bebas; mapping
-selalu memakai ID, bukan posisi.
+bagian terikat ke satu ``slide_id``; urutan bagian bebas dan mapping selalu
+memakai ID.
 """
 
 from collections.abc import Iterator, Mapping
@@ -91,3 +91,6 @@ class TranscriptIR:
             if section.english is not None:
                 keys.append(section.en_key)
         return tuple(keys)
+
+
+__all__ = ["TranscriptIR", "TranscriptProse", "TranscriptSection"]

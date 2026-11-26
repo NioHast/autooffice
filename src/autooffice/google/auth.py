@@ -10,7 +10,7 @@ import json
 import os
 import secrets
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -31,6 +31,19 @@ TOKEN_DIRECTORY = Path("autooffice") / "google"
 TOKEN_FILENAME = "token.json"
 _AUTH_URI = "https://accounts.google.com/o/oauth2/auth"
 _TOKEN_URI = "https://oauth2.googleapis.com/token"
+
+
+class _UserCredentials(Protocol):
+    """Bagian kredensial google-auth yang dipakai modul ini."""
+
+    def refresh(self, request: object) -> None:
+        """Perbarui access token memakai request google-auth."""
+
+
+# google-auth tidak menganotasi factory dan method refresh; cast lokal menjaga
+# signature tetap bertipe tanpa `# type: ignore` yang hanya valid saat extra
+# google terpasang.
+_FromAuthorizedUserInfo = Callable[..., _UserCredentials]
 
 
 class OAuthFlow(Protocol):
@@ -365,9 +378,8 @@ def load_credentials(
         raise GoogleAuthError(
             "Extra 'google' belum terpasang; jalankan uv sync --extra google."
         ) from error
-    credentials = Credentials.from_authorized_user_info(  # type: ignore[no-untyped-call]
-        tokens, scopes=list(scopes)
-    )
+    from_user_info = cast("_FromAuthorizedUserInfo", Credentials.from_authorized_user_info)
+    credentials = from_user_info(tokens, scopes=list(scopes))
     if getattr(credentials, "expired", False):
         if not tokens.get("refresh_token"):
             raise GoogleAuthError(

@@ -110,6 +110,7 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         title_pt=30.0,
         lead_pt=18.0,
         body_pt=16.5,
+        table_pt=15.0,
         metric_pt=42.0,
         caption_pt=12.5,
         label_pt=14.0,
@@ -185,6 +186,7 @@ def test_typography_and_code_tiers_resolve_from_tokens() -> None:
     assert theme.typography.title_pt == 30.0
     assert theme.typography.lead_pt == 18.0
     assert theme.typography.body_pt == 16.5
+    assert theme.typography.table_pt == 15.0
     assert theme.typography.metric_pt == 42.0
     assert theme.typography.caption_pt == 12.5
     assert theme.typography.label_pt == 14.0
