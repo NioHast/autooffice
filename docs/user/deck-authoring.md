@@ -295,7 +295,8 @@ ditulis ke notes slide dan diverifikasi terhadap IR.
 
 ## Aset
 
-- Path relatif terhadap direktori YAML dan memakai `/`, bukan `\`.
+- Path relatif terhadap direktori YAML; pemisah `\` dan `/` diterima dan
+  dinormalisasi ke `/`.
 - Path absolut, UNC, drive letter, `..`, dan URL remote ditolak oleh schema.
 - `check` memastikan gambar dan `.puml` yang dirujuk ada dan berada di dalam
   direktori deck. `build` meresolusi serta membacanya saat render.
@@ -395,15 +396,18 @@ uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --theme hi
 
 - `check` memvalidasi schema, kontrak template, copy checker, transkrip, serta
   keberadaan gambar dan `.puml` yang dirujuk. Aset yang hilang dilaporkan
-  sebagai `DECK-INPUT` dengan slide, slot, dan path. `check` tidak merender
-  diagram atau math.
+  sebagai `[ERROR] DECK-INPUT` dengan slide, slot, dan path. `check` tidak
+  merender diagram atau math.
+- `build` dan `--dry-run` memakai validasi aset yang sama; error `DECK-INPUT`
+  muncul sebelum render atau sebelum dry-run dinyatakan valid.
 - `--target` wajib untuk build. Target deck hanya `pptx` dan `slides`, dan
   keduanya boleh digabung dengan koma.
 - `pptx` adalah jalur offline. `slides` memerlukan extra `google` serta
   kredensial OAuth; lihat [google-oauth.md](google-oauth.md).
 - `--theme indigo|hitam` menimpa `theme.name`. `--out DIR` memindahkan artefak
   final dan manifest. `--keep` didukung untuk deck dan mempertahankan workspace
-  `.deck-*` sambil mencetak `[INFO] intermediate dipertahankan: <path>`.
+  `.<stem>-*` (target `pptx`) atau `.<stem>-slides-*` (target `slides`) sambil
+  mencetak `[INFO] intermediate dipertahankan: <path>`.
 - `--dry-run` memvalidasi input deck dan aset tanpa menulis output, lalu
   mencetak `[OK] dry-run ...: valid`, `[INFO] slide: N`, dan `[INFO] target:`.
   `--sync` tidak didukung untuk deck dan ditolak dengan kode keluar 2. Tidak
@@ -411,10 +415,10 @@ uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --theme hi
 - Untuk `examples/<nama>/`, output final ditulis ke `examples/<nama>/out/`.
   Target `pptx` menghasilkan `<stem>.pptx`, `build.json`, dan
   `<stem>.transcript.md` bila transkrip ada.
-- Target `slides` membangun PPTX di workspace `.deck-*` sementara, membentuk
-  variant Slides, lalu publish satu arah. Hasil yang selalu ditulis adalah
-  state `.autooffice/state/<stem>.json` di samping YAML. Tanpa `--keep`, PPTX
-  sementara dihapus.
+- Target `slides` membangun PPTX di workspace `.<stem>-slides-*` sementara,
+  membentuk variant Slides, lalu publish satu arah. Hasil yang selalu ditulis
+  adalah state `.autooffice/state/<stem>.json` di samping YAML. Tanpa
+  `--keep`, PPTX sementara dihapus.
 - Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
 - PDF tidak dibangun. Setelah review, ekspor PDF manual dari PowerPoint; lihat
   [pdf-export.md](pdf-export.md).

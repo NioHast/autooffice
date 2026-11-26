@@ -85,9 +85,10 @@ PPTX native
   -> tulis state
 ```
 
-`check` berhenti sebelum render. Ia memvalidasi schema, kontrak template, copy
-checker, transkrip, serta keberadaan gambar dan `.puml`. Ia tidak menjalankan
-PlantUML atau Pandoc.
+`check` dan `--dry-run` berhenti sebelum render. Keduanya memvalidasi schema,
+kontrak template, copy checker, transkrip, serta keberadaan gambar dan `.puml`;
+`build` memakai validasi aset yang sama. Aset yang hilang menjadi
+`DECK-INPUT`. Tidak ada PlantUML atau Pandoc yang dijalankan.
 
 ## Fase yang selesai
 

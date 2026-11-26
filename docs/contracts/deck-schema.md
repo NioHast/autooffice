@@ -100,13 +100,15 @@ Sebagian slot menerima mapping, bukan string:
 
 ## Path dan aset
 
-- `source` gambar dan diagram harus path relatif, memakai `/` atau `\` yang
-  dinormalisasi, tanpa skema URL, drive letter, path absolut, atau segmen
-  `..`.
+- `source` gambar dan diagram menerima pemisah `\` maupun `/`; keduanya
+  dinormalisasi ke `/`. Path absolut, UNC, drive letter, URL, dan segmen `..`
+  ditolak.
 - Gambar hanya `.png`, `.jpg`, `.jpeg`, atau `.webp`.
 - Diagram hanya `.puml`.
 - Schema memvalidasi bentuk path. Keberadaan gambar dan `.puml` diperiksa saat
-  `check` dan `build`; pembacaan/render nyata terjadi saat build.
+  `check`, `build`, dan `--dry-run`; aset yang hilang ditolak dengan
+  `[ERROR] DECK-INPUT` yang menyebut slide, slot, dan path. Pembacaan/render
+  nyata tetap terjadi saat build.
 - Gambar WebP dinormalisasi menjadi PNG oleh binder.
 
 ## Invariant

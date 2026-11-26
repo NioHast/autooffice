@@ -72,9 +72,10 @@ autooffice --help
   `<stem>.transcript.md` bila `transcripts.md` ada.
 - Target `slides` menulis state `.autooffice/state/<stem>.json` di samping YAML.
   PPTX dibangun di workspace sementara; tanpa `--keep`, workspace dihapus.
-- Workspace intermediate deck memakai prefix `.deck-*` acak di direktori output.
-  `--keep` mempertahankannya dan mencetak
-  `[INFO] intermediate dipertahankan: <path>`.
+- Workspace intermediate deck memakai `.<stem>-*` untuk target `pptx` dan
+  `.<stem>-slides-*` untuk target `slides`. Contoh untuk `deck.v2.yaml`:
+  `.deck.v2-*` dan `.deck.v2-slides-*`. `--keep` mempertahankannya dan
+  mencetak `[INFO] intermediate dipertahankan: <path>`.
 - Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
 - `--out DIR` hanya memindahkan artefak final dan workspace sementara. State
   dan cache tetap di samping YAML.
@@ -135,8 +136,9 @@ Dry-run tidak membuat direktori output, state, atau workspace.
   deck dilaporkan sebagai `DECK-INPUT` dengan slide, slot, path relatif, dan
   path hasil resolve. `check` tidak merender PlantUML atau math.
 
-`build` menjalankan validasi aset yang sama sebelum render, sehingga build
-dapat gagal lebih awal dengan `DECK-INPUT`.
+`build` dan `--dry-run` menjalankan validasi aset yang sama; aset yang hilang
+dilaporkan sebagai `[ERROR] DECK-INPUT` sebelum render atau sebelum dry-run
+dinyatakan valid.
 
 `autooffice doctor` memeriksa Python, Pandoc, PlantUML, integritas aset font
 pengukuran Liberation Sans, extra Google, kredensial OAuth lokal, dan izin

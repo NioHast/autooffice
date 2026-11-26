@@ -155,8 +155,8 @@ cache, build gagal dengan kode `PLANTUML-*`.
 Aturan deck:
 
 - slot `diagram1` wajib `source` dan `alt`;
-- `source` relatif terhadap direktori `deck.yaml`, memakai `/`, dan tidak boleh
-  keluar dari root deck;
+- `source` relatif terhadap direktori `deck.yaml`; pemisah `\` dan `/` diterima
+  dan dinormalisasi ke `/`, serta tidak boleh keluar dari root deck;
 - hanya `.puml` yang diterima;
 - PlantUML tidak ditulis inline di YAML;
 - `check` memvalidasi schema, path, ekstensi, dan alt tanpa merender;

@@ -116,8 +116,8 @@ Artefak berikut ditulis di samping input atau di `examples/<name>/`:
 - intermediate DOCX: `<report_name>.pandoc.docx` saat `--keep`;
 - workspace DOCX: `<report_name>.build` saat `--keep`;
 - cache PlantUML DOCX: `.laporan/cache/plantuml/`;
-- deck: `<stem>.pptx`, `<stem>.transcript.md`, dan workspace `.deck-*` saat
-  `--keep`;
+- deck: `<stem>.pptx`, `<stem>.transcript.md`, dan workspace `.<stem>-*`
+  (target `pptx`) atau `.<stem>-slides-*` (target `slides`) saat `--keep`;
 - state deck: `.autooffice/state/<stem>.json`;
 - cache deck: `.autooffice/cache/plantuml/`, `.autooffice/cache/omml/`;
 - output contoh: `examples/<name>/out/`.
