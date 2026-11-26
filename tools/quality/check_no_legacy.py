@@ -3,9 +3,12 @@
 
 Checker memindai pohon kerja secara read-only dan deterministik. Pelanggaran
 aktif adalah keberadaan path terlarang, import atau entry point package lama,
-dan rujukan teknologi renderer yang sudah dihapus. Riwayat migrasi pada plan,
-execution log, arsip, ADR, kontrak, fixture golden, dan guard negatif
-diizinkan secara eksplisit lewat allowlist.
+rujukan teknologi renderer yang sudah dihapus, dan rujukan modul
+``autooffice.deck_next``, ``autooffice.google.*`` lama, atau
+``autooffice.common.zip``. Rujukan modul terakhir hanya diperiksa pada ``src/``,
+``tests/``, ``tools/``, dan ``pyproject.toml``; dokumen, plan, execution log,
+arsip, ADR, kontrak, fixture golden, dan guard negatif diizinkan secara
+eksplisit lewat allowlist.
 
 Pemakaian:
     python tools/quality/check_no_legacy.py [akar-repo]
@@ -24,6 +27,25 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+REMOVED_MODULES: tuple[str, ...] = (
+    "autooffice.deck_next",
+    "autooffice.google.charts",
+    "autooffice.google.extract",
+    "autooffice.google.slides",
+    "autooffice.google.sync",
+    "autooffice.google.state",
+    "autooffice.google.sheets",
+    "autooffice.google.fake",
+    "autooffice.common.zip",
+)
+CODE_SCOPE_PREFIXES: tuple[str, ...] = ("src/", "tests/", "tools/")
+CODE_SCOPE_FILES: frozenset[str] = frozenset({"pyproject.toml"})
+
+
+def _module_pattern(module: str) -> re.Pattern[str]:
+    """Bangun pola rujukan modul dalam bentuk bertitik maupun path."""
+    body = r"[.\\/]".join(re.escape(part) for part in module.split("."))
+    return re.compile(rf"(?<![A-Za-z0-9_])(?:src[\\/])?{body}(?![A-Za-z0-9_])")
 
 
 @dataclass(frozen=True)
@@ -34,7 +56,19 @@ class Rule:
     target: str
     description: str
     pattern: re.Pattern[str]
+    code_only: bool = False
 
+
+REMOVED_MODULE_RULES: tuple[Rule, ...] = tuple(
+    Rule(
+        "removed-module",
+        module,
+        f"modul {module} sudah dihapus",
+        _module_pattern(module),
+        code_only=True,
+    )
+    for module in REMOVED_MODULES
+)
 
 RULES: tuple[Rule, ...] = (
     Rule(
@@ -100,6 +134,7 @@ RULES: tuple[Rule, ...] = (
         "renderer HTML legacy",
         re.compile(r"\bReveal(?:\.js)?\b|\breveal\.js\b"),
     ),
+    *REMOVED_MODULE_RULES,
 )
 
 ALLOWED_FILES: frozenset[str] = frozenset(
@@ -112,7 +147,9 @@ ALLOWED_FILES: frozenset[str] = frozenset(
         "tests/packaging/test_wheel_contents.py",
         "tests/tools/test_no_legacy.py",
         "tests/tools/test_quality_tools.py",
+        "tests/tools/test_removed_features.py",
         "tools/quality/check_no_legacy.py",
+        "tools/quality/check_removed_features.py",
     }
 )
 
@@ -196,6 +233,11 @@ def _is_skipped_directory(name: str) -> bool:
     return folded in SKIPPED_DIRECTORIES or folded.endswith(".egg-info")
 
 
+def _in_code_scope(relative: str) -> bool:
+    """True untuk kode sumber, test, tools, dan pyproject.toml."""
+    return relative in CODE_SCOPE_FILES or relative.startswith(CODE_SCOPE_PREFIXES)
+
+
 def _mask_literals(line: str, literals: tuple[str, ...]) -> str:
     """Ganti literal historis dengan spasi agar tidak memicu aturan."""
     for item in literals:
@@ -275,6 +317,8 @@ def _scan_text(path: Path, relative: str) -> list[Violation]:
         if literals:
             line = _mask_literals(line, literals)
         for rule in RULES:
+            if rule.code_only and not _in_code_scope(relative):
+                continue
             if rule.pattern.search(line):
                 result.append(Violation(relative, line_number, rule.name, rule.description))
                 break

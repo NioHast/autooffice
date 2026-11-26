@@ -4,8 +4,10 @@
 Checker memakai AST untuk mendeteksi import nyata pada ``src/``, ``tests/``, dan
 ``tools/``, memeriksa keberadaan path terlarang, menelusuri worktree untuk berkas
 sumber Mermaid (``.mmd``), memeriksa isi direktori aset font terhadap allowlist,
-lalu membaca ``pyproject.toml`` untuk dependency, extra, dan kontrak
-import-linter. Dokumen aktif ``AGENTS.md``, ``README.md`` akar, dan
+lalu membaca ``pyproject.toml`` untuk dependency, extra, kontrak import-linter,
+dan rujukan paket yang sudah dihapus. Modul lama ``autooffice.deck_next``,
+``autooffice.google.{charts,extract,slides,sync,state,sheets,fake}``, dan
+``autooffice.common.zip`` ikut ditolak. Dokumen aktif ``AGENTS.md``, ``README.md`` akar, dan
 ``docs/**/*.md`` juga dipindai untuk istilah lama yang sudah dihapus: flag
 ``--terms`` dan ``--keep-intermediate``, berkas ``format.yaml`` dan
 ``structure.yaml``, package ``docx_next`` dan ``adeu``, serta manifest
@@ -39,7 +41,38 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCAN_DIRECTORIES: tuple[str, ...] = ("src", "tests", "tools")
-FORBIDDEN_IMPORT_ROOTS: tuple[str, ...] = ("autooffice.pdf", "win32com", "pythoncom", "pywin32")
+
+
+def _package_pattern(module: str) -> re.Pattern[str]:
+    """Bangun pola rujukan modul dalam bentuk bertitik maupun path."""
+    body = r"[.\\/]".join(re.escape(part) for part in module.split("."))
+    return re.compile(rf"(?<![A-Za-z0-9_])(?:src[\\/])?{body}(?![A-Za-z0-9_])")
+
+
+REMOVED_MODULES: tuple[str, ...] = (
+    "autooffice.deck_next",
+    "autooffice.google.charts",
+    "autooffice.google.extract",
+    "autooffice.google.slides",
+    "autooffice.google.sync",
+    "autooffice.google.state",
+    "autooffice.google.sheets",
+    "autooffice.google.fake",
+    "autooffice.common.zip",
+)
+FORBIDDEN_IMPORT_ROOTS: tuple[str, ...] = (
+    "autooffice.pdf",
+    "win32com",
+    "pythoncom",
+    "pywin32",
+    *REMOVED_MODULES,
+)
+REMOVED_MODULE_PATHS: tuple[str, ...] = tuple(
+    path
+    for module in REMOVED_MODULES
+    for base in (module.replace(".", "/"),)
+    for path in (f"src/{base}", f"src/{base}.py")
+)
 FORBIDDEN_PATHS: tuple[str, ...] = (
     "src/autooffice/pdf",
     "src/autooffice/deck/media/mermaid.py",
@@ -56,6 +89,7 @@ FORBIDDEN_PATHS: tuple[str, ...] = (
     "docs/contracts/mermaid.md",
     "tools/visual",
     "tools/install_fonts.py",
+    *REMOVED_MODULE_PATHS,
 )
 MERMAID_SOURCE_SUFFIX = ".mmd"
 FONT_ASSETS_DIRECTORY = "src/autooffice/assets/fonts"
@@ -63,8 +97,10 @@ ALLOWED_FONT_DIRECTORIES: frozenset[str] = frozenset({"liberation-sans"})
 FORBIDDEN_DEPENDENCIES: tuple[str, ...] = ("pywin32", "pypdf")
 FORBIDDEN_EXTRAS: tuple[str, ...] = ("windows",)
 FORBIDDEN_CONTRACT_MODULE = "autooffice.pdf"
-
-CONTRACT_MENTION = re.compile(r"(?<![A-Za-z0-9_])autooffice\.pdf(?![A-Za-z0-9_])")
+FORBIDDEN_PACKAGE_MENTIONS: tuple[str, ...] = (*REMOVED_MODULES, FORBIDDEN_CONTRACT_MODULE)
+PACKAGE_MENTIONS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (module, _package_pattern(module)) for module in FORBIDDEN_PACKAGE_MENTIONS
+)
 DEPENDENCY_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 MARKDOWN_ROOT_DOCUMENTS: tuple[Path, ...] = (Path("AGENTS.md"), Path("README.md"))
@@ -345,7 +381,7 @@ def _import_violations(
                         display,
                         node.lineno,
                         "forbidden-import",
-                        f"import {root} dilarang; fitur PDF/COM sudah dihapus",
+                        f"import {root} dilarang; modul {root} sudah dihapus",
                     )
                 )
         return findings
@@ -363,7 +399,7 @@ def _import_violations(
                     display,
                     node.lineno,
                     "forbidden-import",
-                    f"import {candidate} dilarang; fitur PDF/COM sudah dihapus",
+                    f"import {candidate} dilarang; modul {candidate} sudah dihapus",
                 )
             ]
     return []
@@ -401,7 +437,7 @@ def _path_violations(root: Path) -> list[Violation]:
                     relative,
                     0,
                     "forbidden-path",
-                    f"path {relative} dilarang; fitur PDF/COM/Mermaid sudah dihapus",
+                    f"path {relative} dilarang; modul atau path sudah dihapus",
                 )
             )
     return findings
@@ -494,19 +530,44 @@ def _dependency_sections(config: dict[object, object]) -> list[tuple[str, list[o
 
 
 def _iter_strings(value: object) -> Iterator[str]:
-    """Hasilkan semua string pada struktur TOML secara rekursif."""
+    """Hasilkan semua string dan kunci pada struktur TOML secara rekursif."""
     if isinstance(value, str):
         yield value
     elif isinstance(value, dict):
-        for item in value.values():
+        for key, item in value.items():
+            if isinstance(key, str):
+                yield key
             yield from _iter_strings(item)
     elif isinstance(value, list):
         for item in value:
             yield from _iter_strings(item)
 
 
+def _without_importlinter(config: dict[object, object]) -> dict[object, object]:
+    """Salin konfigurasi tanpa tabel import-linter agar tidak diperiksa dua kali."""
+    clone = dict(config)
+    tool = dict(_as_mapping(clone.get("tool")))
+    tool.pop("importlinter", None)
+    clone["tool"] = tool
+    return clone
+
+
+def _package_mentions(
+    config: dict[object, object],
+    rule: str,
+    message: str,
+) -> list[Violation]:
+    """Laporkan setiap string konfigurasi yang merujuk paket yang dihapus."""
+    findings: list[Violation] = []
+    for text in _iter_strings(config):
+        for module, pattern in PACKAGE_MENTIONS:
+            if pattern.search(text):
+                findings.append(Violation("pyproject.toml", 0, rule, f"{message} {module}"))
+    return findings
+
+
 def _config_violations(config: dict[object, object]) -> list[Violation]:
-    """Periksa dependency, extra, dan kontrak import-linter."""
+    """Periksa dependency, extra, kontrak, dan rujukan paket import-linter."""
     findings: list[Violation] = []
     optional = _as_mapping(_as_mapping(config.get("project")).get("optional-dependencies"))
     for extra in optional:
@@ -533,17 +594,25 @@ def _config_violations(config: dict[object, object]) -> list[Violation]:
                         f"dependency {name} dilarang di {section}",
                     )
                 )
+    findings.extend(
+        _package_mentions(
+            _without_importlinter(config),
+            "forbidden-package",
+            "pyproject.toml memuat rujukan paket yang sudah dihapus:",
+        )
+    )
     importlinter = _as_mapping(_as_mapping(config.get("tool")).get("importlinter"))
     for text in _iter_strings(importlinter):
-        if CONTRACT_MENTION.search(text):
-            findings.append(
-                Violation(
-                    "pyproject.toml",
-                    0,
-                    "forbidden-contract",
-                    f"kontrak import-linter menyebut {text}",
+        for module, pattern in PACKAGE_MENTIONS:
+            if pattern.search(text):
+                findings.append(
+                    Violation(
+                        "pyproject.toml",
+                        0,
+                        "forbidden-contract",
+                        f"kontrak import-linter menyebut {module}",
+                    )
                 )
-            )
     return findings
 
 
@@ -591,6 +660,7 @@ def format_targets() -> str:
     lines.append(f"{'font-dir':10} {FONT_ASSETS_DIRECTORY}: hanya {allowed_fonts}")
     lines.extend(f"{'dependency':10} {name}" for name in FORBIDDEN_DEPENDENCIES)
     lines.extend(f"{'extra':10} {name}" for name in FORBIDDEN_EXTRAS)
+    lines.extend(f"{'package':10} {name}" for name in REMOVED_MODULES)
     lines.append(f"{'contract':10} {FORBIDDEN_CONTRACT_MODULE}")
     lines.extend(f"{'term':10} {rule.term}" for rule in MARKDOWN_RULES)
     historical = ", ".join(path.as_posix() for path in MARKDOWN_HISTORICAL_DIRECTORIES)
