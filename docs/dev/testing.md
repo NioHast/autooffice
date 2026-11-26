@@ -34,6 +34,14 @@ berhenti pada kegagalan pertama dan tidak memanggil Word, PowerPoint, Google
 live, atau jaringan. Untuk membaca temuan test quality tanpa menjalankan gate,
 jalankan `uv run python tools/quality/check_tests.py`.
 
+Langkah `deck-corpus` membangun demo dari dua salinan temp terpisah,
+membandingkan hash, jumlah slide, dan tema dengan baseline, serta mewajibkan
+kedua build tidak menghasilkan warning. Bila
+`AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA` tidak tersedia, langkah ini mencetak
+`[LEWATI] deck-corpus: ...` dan gate tetap exit 0, tetapi output demo tidak
+diperiksa. Untuk verifikasi rilis, set `AUTOOFFICE_REQUIRE_CORPUS=1` agar tool
+yang tidak tersedia menggagalkan gate (nilai lain yang diakui: `true`, `yes`).
+
 ## Peta suite
 
 | Path | Isi |
