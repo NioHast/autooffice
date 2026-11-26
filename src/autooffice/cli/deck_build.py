@@ -11,7 +11,7 @@ from autooffice.deck.errors import DeckError
 from autooffice.deck.model.ir import DeckIR
 
 from . import CliError
-from .outputs import validate_deck_outputs
+from .outputs import validate_deck_input, validate_deck_outputs
 
 __all__ = [
     "DeckValidation",
@@ -116,11 +116,12 @@ def build_slides_command(
     from autooffice.google import GoogleError
 
     try:
-        # Validasi output dan state lebih dulu agar error penggunaan sama dengan
-        # dry-run; kredensial baru diperiksa setelah path build pasti valid.
-        outputs = validate_deck_outputs(input, out)
-        selected = _google_clients() if clients is None else clients
+        # Urutan: output/state → deck+aset → kredensial Google → build. Deck
+        # yang tidak valid tidak boleh memicu load_credentials atau menulis
+        # token, dan state harus dapat ditulis sebelum publish Slides.
+        outputs = validate_deck_outputs(input, out, require_writable_state=True)
         _require_assets(input)
+        selected = _google_clients() if clients is None else clients
         result = build_slides(
             input,
             outputs.output_dir,
@@ -154,6 +155,7 @@ def build_slides_command(
 
 def check_deck_command(input: Path, theme: str | None) -> int:
     """Validasi deck v2, template, copy, transkrip, dan aset tanpa menulis output."""
+    validate_deck_input(input)
     try:
         validation = validate_deck(input, theme)
     except DeckError as exc:
@@ -184,7 +186,11 @@ def dry_run_deck_command(
     stdout agar pengguna melihat rencana tanpa efek samping.
     """
     try:
-        validate_deck_outputs(input, out)
+        validate_deck_outputs(
+            input,
+            out,
+            require_writable_state="slides" in targets,
+        )
         validation = validate_deck(input, theme)
     except DeckError as exc:
         _print_deck_error(exc)

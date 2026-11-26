@@ -133,6 +133,43 @@ def test_dry_run_matches_build_for_slides_trailing_dot_stem(
     assert not out.exists()
 
 
+def test_check_matches_build_for_trailing_dot_stem(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _write_deck(tmp_path, "foo..yaml")
+    out = tmp_path / "out"
+
+    check_code = main(["check", str(source)])
+    check_stderr = capsys.readouterr().err
+    build_code = main(["build", str(source), "--target", "pptx", "--out", str(out)])
+    build_stderr = capsys.readouterr().err
+
+    assert check_code == build_code == 2
+    assert "CLI-INPUT-NAME" in check_stderr
+    assert check_stderr == build_stderr
+    assert not out.exists()
+
+
+def test_check_matches_build_for_state_root_file(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _write_deck(tmp_path)
+    (tmp_path / ".autooffice").write_text("bukan direktori", encoding="utf-8")
+    out = tmp_path / "out"
+
+    check_code = main(["check", str(source)])
+    check_stderr = capsys.readouterr().err
+    build_code = main(["build", str(source), "--target", "pptx", "--out", str(out)])
+    build_stderr = capsys.readouterr().err
+
+    assert check_code == build_code == 2
+    assert "CLI-STATE-PATH" in check_stderr
+    assert check_stderr == build_stderr
+    assert not out.exists()
+
+
 def test_dry_run_matches_build_when_out_points_to_file(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
