@@ -32,8 +32,8 @@ slides:
 
 
 class FakeDrive:
-    def upload(self, pptx_path: Path) -> str:
-        del pptx_path
+    def upload(self, pptx_path: Path, title: str) -> str:
+        del pptx_path, title
         return "presentation-1"
 
 
@@ -62,6 +62,14 @@ class FakeSheets:
     ) -> int:
         del spreadsheet_id, sheet_id, spec
         return 42
+
+    def update_chart(
+        self,
+        spreadsheet_id: str,
+        chart_id: int,
+        spec: dict[str, object],
+    ) -> None:
+        del spreadsheet_id, chart_id, spec
 
 
 class FakeSlides:

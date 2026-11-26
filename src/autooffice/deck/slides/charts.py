@@ -40,6 +40,14 @@ class SheetsClient(Protocol):
     def add_chart(self, spreadsheet_id: str, sheet_id: int, spec: Mapping[str, object]) -> int:
         """Buat chart Sheets dan kembalikan chart ID."""
 
+    def update_chart(
+        self,
+        spreadsheet_id: str,
+        chart_id: int,
+        spec: Mapping[str, object],
+    ) -> None:
+        """Ganti spec chart yang sudah ada tanpa mengubah chart ID."""
+
 
 @dataclass(frozen=True, slots=True)
 class ChartData:
@@ -69,7 +77,7 @@ def _number(value: object, *, path: str) -> float:
 def _chart_fields(
     chart: ChartIR | Mapping[str, object],
 ) -> tuple[Mapping[str, object] | None, object, object, object, object]:
-    """Ambil field chart dari mapping atau objek IR tanpa normalisasi."""
+    """Ambil field chart dari mapping atau ``ChartIR`` tanpa normalisasi."""
     if isinstance(chart, Mapping):
         return (
             chart,
@@ -78,13 +86,7 @@ def _chart_fields(
             chart.get("categories"),
             chart.get("series"),
         )
-    return (
-        None,
-        getattr(chart, "kind", None),
-        getattr(chart, "title", None),
-        getattr(chart, "categories", None),
-        getattr(chart, "series", None),
-    )
+    return (None, chart.kind, chart.title, chart.categories, chart.series)
 
 
 def _chart_kind(value: object) -> str:
@@ -105,7 +107,7 @@ def _chart_categories(value: object) -> tuple[str, ...]:
 
 
 def _series_fields(raw_series: object, index: int) -> tuple[str, object]:
-    """Ambil nama dan nilai mentah satu seri dari IR, mapping, atau objek lain."""
+    """Ambil nama dan nilai mentah satu seri dari ``SeriesIR`` atau mapping."""
     if isinstance(raw_series, SeriesIR):
         return (
             _text(raw_series.name, path=f"chart.series[{index}].name"),
@@ -120,12 +122,9 @@ def _series_fields(raw_series: object, index: int) -> tuple[str, object]:
             ),
             series_mapping.get("values"),
         )
-    return (
-        _text(
-            getattr(raw_series, "name", None),
-            path=f"chart.series[{index}].name",
-        ),
-        getattr(raw_series, "values", None),
+    raise SlidesError(
+        f"Chart series[{index}] wajib SeriesIR atau mapping dengan name dan values.",
+        path=f"chart.series[{index}]",
     )
 
 
@@ -170,10 +169,10 @@ def _optional_chart_value(
     raw: Mapping[str, object] | None,
     key: str,
 ) -> object:
-    """Ambil field opsional chart dari mapping atau objek IR."""
+    """Ambil field opsional chart dari mapping atau ``ChartIR``."""
     if raw is not None:
         return raw.get(key)
-    return getattr(chart, key, None)
+    return getattr(chart, key)
 
 
 def _optional_chart_text(
@@ -206,8 +205,11 @@ def chart_data(chart: ChartIR | Mapping[str, object]) -> ChartData:
     title = _text(title_value, path="chart.title")
     categories = _chart_categories(categories_value)
     series = _chart_series(series_value, categories)
-    if kind == "donut":
-        series = series[:1]
+    if kind == "donut" and len(series) > 1:
+        raise SlidesError(
+            f"Chart donut hanya mendukung satu series; ditemukan {len(series)} series.",
+            path="chart.series",
+        )
     return ChartData(
         kind=kind,
         title=title,
@@ -235,6 +237,12 @@ def chart_values(chart: ChartIR | Mapping[str, object]) -> tuple[tuple[CellValue
     return tuple(rows)
 
 
+def _sha256(payload: object) -> str:
+    """SHA-256 kanonik untuk payload JSON deterministik."""
+    canonical = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def data_sha256(chart: ChartIR | Mapping[str, object] | Sequence[Sequence[CellValue]]) -> str:
     """Hash deterministik data chart untuk mendeteksi perubahan.
 
@@ -242,10 +250,10 @@ def data_sha256(chart: ChartIR | Mapping[str, object] | Sequence[Sequence[CellVa
     benar-benar ditulis tanpa membentuk ``ChartIR`` lagi.
     """
     if isinstance(chart, Sequence) and not isinstance(chart, bytes | str | Mapping):
-        payload: object = [list(row) for row in chart]
-    else:
-        data = chart_data(cast("ChartIR | Mapping[str, object]", chart))
-        payload = {
+        return _sha256([list(row) for row in chart])
+    data = chart_data(cast("ChartIR | Mapping[str, object]", chart))
+    return _sha256(
+        {
             "kind": data.kind,
             "title": data.title,
             "categories": list(data.categories),
@@ -254,8 +262,12 @@ def data_sha256(chart: ChartIR | Mapping[str, object] | Sequence[Sequence[CellVa
             "orientation": data.orientation,
             "legend": None if data.legend is None else list(data.legend),
         }
-    canonical = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    )
+
+
+def spec_sha256(spec: Mapping[str, object]) -> str:
+    """Hash deterministik spec chart Sheets untuk mendeteksi perubahan spec."""
+    return _sha256(spec)
 
 
 def tab_name_for(chart_key: str) -> str:
@@ -321,7 +333,12 @@ def ensure_chart(
     chart: ChartIR | Mapping[str, object],
     state: SlidesState | Mapping[str, ChartState] | None,
 ) -> ChartState:
-    """Pastikan tab, data, dan chart object ada; pertahankan chart ID saat update."""
+    """Pastikan tab, data, dan chart object ada; pertahankan chart ID saat update.
+
+    Data hanya ditulis ulang bila ``data_sha256`` berubah. Spec chart
+    dibandingkan lewat ``spec_sha256`` agar perubahan ``kind``/``title`` tetap
+    terkirim tanpa membuat chart baru dan memutus link Slides.
+    """
     tab = tab_name_for(chart_key)
     charts = _charts_from_state(state)
     existing = charts.get(chart_key)
@@ -333,39 +350,47 @@ def ensure_chart(
         else _checked_sheet_id(client.add_sheet(spreadsheet_id, tab), tab=tab)
     )
     values = chart_values(chart)
-    try:
-        client.update_values(
-            spreadsheet_id,
-            a1_range(tab, rows=len(values), columns=len(values[0])),
-            values,
-        )
-    except SlidesError:
-        raise
-    except Exception as error:
-        raise SlidesError(
-            f"Penulisan data tab '{tab}' pada spreadsheet '{spreadsheet_id}' gagal: {error}"
-        ) from error
-    chart_id = (
-        existing.chart_id
-        if existing is not None
-        else _checked_chart_id(
-            client.add_chart(
+    data_hash = data_sha256(values)
+    if existing is None or existing.data_sha256 != data_hash:
+        try:
+            client.update_values(
                 spreadsheet_id,
-                sheet_id,
-                sheets_chart_spec(
-                    chart,
-                    sheet_id=sheet_id,
-                    rows=len(values),
-                    columns=len(values[0]),
-                ),
+                a1_range(tab, rows=len(values), columns=len(values[0])),
+                values,
             )
-        )
+        except SlidesError:
+            raise
+        except Exception as error:
+            raise SlidesError(
+                f"Penulisan data tab '{tab}' pada spreadsheet '{spreadsheet_id}' gagal: {error}"
+            ) from error
+    spec = sheets_chart_spec(
+        chart,
+        sheet_id=sheet_id,
+        rows=len(values),
+        columns=len(values[0]),
     )
+    spec_hash = spec_sha256(spec)
+    if existing is None:
+        chart_id = _checked_chart_id(client.add_chart(spreadsheet_id, sheet_id, spec))
+    else:
+        chart_id = existing.chart_id
+        if existing.spec_sha256 != spec_hash:
+            try:
+                client.update_chart(spreadsheet_id, chart_id, spec)
+            except SlidesError:
+                raise
+            except Exception as error:
+                raise SlidesError(
+                    f"Pembaruan spec chart '{chart_key}' pada spreadsheet "
+                    f"'{spreadsheet_id}' gagal: {error}"
+                ) from error
     return ChartState(
         tab=tab,
         sheet_id=sheet_id,
         chart_id=chart_id,
-        data_sha256=data_sha256(chart),
+        data_sha256=data_hash,
+        spec_sha256=spec_hash,
     )
 
 
@@ -494,6 +519,7 @@ __all__ = [
     "ensure_chart",
     "ensure_workbook",
     "sheets_chart_spec",
+    "spec_sha256",
     "spreadsheet_title",
     "tab_name_for",
     "write_chart_data",

@@ -12,7 +12,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Protocol, cast, runtime_checkable
 
-from ..model.ir import BlockIR, ChartIR, DeckIR
+from ..model.ir import ChartIR, DeckIR
 from .charts import (
     SheetsClient,
     ensure_chart,
@@ -112,8 +112,8 @@ class ChartRequirement:
 class DriveClient(Protocol):
     """Kontrak upload Drive yang dipakai publisher."""
 
-    def upload(self, pptx_path: Path) -> str:
-        """Upload PPTX, konversi ke Slides, dan kembalikan presentation ID."""
+    def upload(self, pptx_path: Path, title: str) -> str:
+        """Upload PPTX sebagai presentasi bernama ``title`` dan kembalikan ID."""
 
 
 @runtime_checkable
@@ -150,7 +150,7 @@ def chart_requirements(deck: DeckIR) -> tuple[ChartRequirement, ...]:
     seen: set[str] = set()
     for slide_index, slide in enumerate(deck.slides):
         for block in slide.blocks:
-            if _block_kind(block) != "chart":
+            if block.kind != "chart":
                 continue
             chart = block.chart
             if chart is None:
@@ -312,9 +312,12 @@ def publish(
     deck_ir = _coerce_deck(deck)
     state_obj = _coerce_state(state, source)
     resolved = _resolve_clients(clients)
+    deck_title = str(deck_ir.meta.get("title", ""))
+    if not deck_title.strip():
+        raise SlidesError("Deck tidak memiliki meta.title untuk nama presentasi dan spreadsheet.")
     presentation_id = _api_call(
         "Upload dan konversi PPTX",
-        lambda: resolved.drive.upload(source),
+        lambda: resolved.drive.upload(source, deck_title),
     )
     if not isinstance(presentation_id, str) or not presentation_id.strip():
         raise SlidesError("Drive tidak mengembalikan presentation ID.")
@@ -326,9 +329,6 @@ def publish(
     )
     requirements = chart_requirements(deck_ir)
     placements = preflight(snapshot, requirements)
-    deck_title = str(deck_ir.meta.get("title", ""))
-    if not deck_title.strip():
-        raise SlidesError("Deck tidak memiliki meta.title untuk nama spreadsheet.")
     spreadsheet_id = _api_call(
         "Siapkan workbook chart",
         lambda: ensure_workbook(
@@ -359,14 +359,6 @@ def publish(
     if destination is not None:
         save_state(state_obj, destination)
     return state_obj
-
-
-def _block_kind(block: BlockIR) -> str:
-    kind = getattr(block, "kind", None)
-    if isinstance(kind, str):
-        return kind
-    legacy = getattr(block, "block_type", None)
-    return legacy if isinstance(legacy, str) else ""
 
 
 def _coerce_deck(deck: DeckIR | str | Path) -> DeckIR:

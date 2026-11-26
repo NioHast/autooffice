@@ -10,6 +10,7 @@ Kredensial OAuth tidak pernah dibaca, ditulis, atau direpr di modul ini;
 satunya sumber token pengguna.
 """
 
+import warnings
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
@@ -34,9 +35,22 @@ class GoogleDriveClient:
     def __init__(self, service: Any) -> None:
         self._service = service
 
-    def upload(self, pptx_path: Path) -> str:
-        """Upload satu PPTX sebagai presentasi Google Slides dan kembalikan ID."""
+    def upload(self, pptx_path: Path, title: str) -> str:
+        """Upload satu PPTX sebagai presentasi Google Slides dan kembalikan ID.
+
+        Nama presentasi memakai ``title`` dari ``meta.title`` deck. Bila judul
+        kosong, adapter kembali ke nama berkas dan melaporkan fallback tersebut
+        lewat ``UserWarning``.
+        """
         source = _validated_pptx(pptx_path)
+        name = title.strip() if isinstance(title, str) else ""
+        if not name:
+            name = source.stem
+            warnings.warn(
+                f"Judul deck kosong; nama presentasi memakai nama berkas '{source.stem}'.",
+                UserWarning,
+                stacklevel=2,
+            )
         media = _media_upload(source)
         operation = f"Upload PPTX '{source.name}' ke Google Drive"
 
@@ -44,7 +58,7 @@ class GoogleDriveClient:
             payload = (
                 self._service.files()
                 .create(
-                    body={"name": source.stem, "mimeType": SLIDES_MIME_TYPE},
+                    body={"name": name, "mimeType": SLIDES_MIME_TYPE},
                     media_body=media,
                     fields="id",
                 )
@@ -185,6 +199,45 @@ class GoogleSheetsClient:
             return chart_id
 
         return _call(operation, add)
+
+    def update_chart(
+        self,
+        spreadsheet_id: str,
+        chart_id: int,
+        spec: Mapping[str, object],
+    ) -> None:
+        """Ganti spec chart yang sudah ada tanpa mengubah ``chartId``."""
+        _require_identifier(
+            spreadsheet_id,
+            field="spreadsheetId",
+            operation="Pembaruan spec chart",
+        )
+        if isinstance(chart_id, bool) or not isinstance(chart_id, int) or chart_id <= 0:
+            raise SlidesError("Pembaruan spec chart memerlukan chartId integer positif.")
+        if not spec:
+            raise SlidesError("Pembaruan spec chart memerlukan spec tidak kosong.")
+        operation = f"Pembaruan spec chart {chart_id} pada spreadsheet '{spreadsheet_id}'"
+
+        def update() -> None:
+            (
+                self._service.spreadsheets()
+                .batchUpdate(
+                    spreadsheetId=spreadsheet_id,
+                    body={
+                        "requests": [
+                            {
+                                "updateChartSpec": {
+                                    "chartId": chart_id,
+                                    "spec": dict(spec),
+                                }
+                            }
+                        ]
+                    },
+                )
+                .execute()
+            )
+
+        _call(operation, update)
 
 
 class GoogleSlidesClient:
