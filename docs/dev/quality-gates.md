@@ -82,6 +82,11 @@ Blok tabel `cli-flags`, `config-keys`, dan `gate-steps` dihasilkan oleh
 langkah gate. `uv run python tools/quality/gen_docs.py` menulis ulang blok;
 mode `--check` hanya memeriksa dan gagal bila salah satu blok tidak sinkron.
 
+Langkah `deck-corpus` membangun demo dua kali dan membandingkan hash, jumlah
+slide, tema, dan warning dengan `docs/dev/deck-baseline.json`. Bila
+`AUTOOFFICE_PLANTUML` atau `AUTOOFFICE_JAVA` tidak tersedia, langkah ini
+mencetak `[LEWATI] deck-corpus: ...` dan gate tidak memeriksa output demo.
+
 Langkah `coverage-policy` membaca `.coverage` hasil langkah `tests` tanpa
 menjalankan ulang suite. Checker mencetak baris dan branch yang hilang untuk
 setiap pemeriksaan yang gagal.
