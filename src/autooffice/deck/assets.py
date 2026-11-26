@@ -77,7 +77,7 @@ def missing_deck_assets(deck: DeckIR, deck_root: Path) -> tuple[MissingAsset, ..
         candidate = root / reference.relative_path
         try:
             resolved = candidate.resolve()
-        except OSError, RuntimeError:
+        except OSError, RuntimeError, ValueError:
             missing.append(
                 MissingAsset(
                     reference=reference,
@@ -104,6 +104,30 @@ def missing_deck_assets(deck: DeckIR, deck_root: Path) -> tuple[MissingAsset, ..
                 )
             )
     return tuple(missing)
+
+
+def resolve_deck_asset(source: str | Path, deck_root: str | Path) -> Path:
+    """Resolve aset relatif, pastikan berada di bawah deck, dan berupa berkas.
+
+    Dipakai jalur gambar dan diagram agar containment serta keberadaan berkas
+    tidak punya dua perilaku berbeda.
+    """
+    relative = str(source)
+    root = Path(deck_root).resolve()
+    candidate = root / Path(relative)
+    try:
+        resolved = candidate.resolve()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise DeckError(
+            DECK_INPUT,
+            f"path aset tidak dapat di-resolve: {error}",
+            path=relative,
+        ) from error
+    if not resolved.is_relative_to(root):
+        raise DeckError(DECK_INPUT, "sumber aset keluar dari folder deck", path=relative)
+    if not resolved.is_file():
+        raise DeckError(DECK_INPUT, "berkas aset tidak ditemukan", path=relative)
+    return resolved
 
 
 def format_missing_assets(missing: Sequence[MissingAsset]) -> str:
@@ -136,4 +160,5 @@ __all__ = [
     "format_missing_assets",
     "missing_deck_assets",
     "require_deck_assets",
+    "resolve_deck_asset",
 ]
