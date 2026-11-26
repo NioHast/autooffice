@@ -24,8 +24,8 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 
 | Dokumen | Isi |
 | --- | --- |
-| [deck-v2-plan.md](deck-v2-plan.md) | Rencana teknis engine deck v2: keputusan terkunci, lapisan, kontrak, test, fase, risiko, dan mitigasi. |
-| [../format/panduan-deck.md](../format/panduan-deck.md) | Draf oracle aturan deck v2 untuk authoring, layout, chart, math, overflow, dan tema. |
+| [deck-v2-plan.md](deck-v2-plan.md) | Status akhir engine deck v2: arsitektur template + binder + verifier, fase selesai, dan verifikasi yang belum tertutup. |
+| [../format/panduan-deck.md](../format/panduan-deck.md) | Ringkasan prinsip visual deck v2; kontrak dan spec tetap menjadi sumber aturan. |
 
 ## Kontrak
 

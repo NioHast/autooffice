@@ -313,8 +313,8 @@ slides:
       Poin langsung menjadi isi utama setelah judul.
     title: "Bukti Penerimaan"
     points:
-      - "Schema dan key lolos loader serta compiler."
-      - "Layout preset lolos plan tanpa overflow."
+      - "Schema v2 lolos loader dan validasi slot."
+      - "Template memakai seluruh 16 layout."
       - "Chart memakai batas seri dan kategori."
       - "Copy checker dan transkrip harus bersih."
 

@@ -166,10 +166,10 @@ This matrix plots impact and effort. Priority holds high impact and low effort. 
 **Perkiraan durasi:** 30 detik
 
 ### Indonesia
-Slide ini merangkum bukti penerimaan. Schema dan key lolos loader serta compiler. Layout preset lolos plan tanpa overflow. Chart memakai batas seri dan kategori. Copy checker dan transkrip harus bersih. Empat poin ini menjadi syarat sebelum build dianggap selesai.
+Slide ini merangkum bukti penerimaan. Schema v2 lolos loader dan validasi slot. Template memakai seluruh 16 layout. Chart memakai batas seri dan kategori. Copy checker dan transkrip harus bersih. Empat poin ini menjadi syarat sebelum build dianggap selesai.
 
 ### English
-This slide summarizes the acceptance evidence. Schema and keys pass the loader and compiler. Preset layouts pass the plan without overflow. Charts respect the series and category limits. The copy checker and transcript must be clean. These four points are required before a build is complete.
+This slide summarizes the acceptance evidence. Schema v2 passes the loader and slot validation. The template uses all 16 layouts. Charts respect the series and category limits. The copy checker and transcript must be clean. These four points are required before a build is complete.
 
 ## s20. Progres Enam Modul
 **Perkiraan durasi:** 35 detik

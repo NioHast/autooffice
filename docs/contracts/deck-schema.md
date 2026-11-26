@@ -1,94 +1,133 @@
 # Kontrak Skema Deck
 
-Kontrak ini membekukan bentuk berkas `deck.yaml` sebagai satu-satunya input
-authoring deck. Ia menetapkan top-level, `meta`, `theme`, `defaults`, slide,
-block, path aset, `notes`, dan inline Markdown. Tabel field lengkap
-tidak diulang di sini; rujukan utamanya adalah plan bagian 4.3 sampai 4.12.
+Kontrak ini membekukan bentuk `deck.yaml` schema v2 sebagai satu-satunya input
+authoring deck. Daftar field dan batas nilai yang mengikat adalah
+[`src/autooffice/deck/config/schema.py`](../../src/autooffice/deck/config/schema.py);
+daftar slot per layout adalah
+[`src/autooffice/deck/data/template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml).
+Dokumen ini menjelaskan invariant, bukan menyalin tabel field yang dapat basi.
 
-Status: F0 contract, version 1; diamendemen [ADR 0017](../decisions/0017-remove-caption-and-source.md).
-Sumber: AUTO_OFFICE_PLAN.md bagian 4 (4.1 sampai 4.12 dan 4.14).
+Status: aktif, schema `autooffice.deck/v2`.
+Sumber: `SCHEMA_ID`, `LAYOUT_RULES`, `MIN_ONE_OF`, dan validator di
+`config/schema.py`; loader di `config/loader.py`.
 
 ## Daftar Isi
 
 - [Input dan output](#input-dan-output)
 - [Bentuk top-level](#bentuk-top-level)
-- [Slide dan block](#slide-dan-block)
-- [Path dan teks](#path-dan-teks)
+- [Slide dan slot](#slide-dan-slot)
+- [Bentuk payload khusus](#bentuk-payload-khusus)
+- [Teks dan math](#teks-dan-math)
+- [Path dan aset](#path-dan-aset)
 - [Invariant](#invariant)
 - [Contoh minimal](#contoh-minimal)
-- [Catatan implementasi F1-MODEL](#catatan-implementasi-f1-model)
 - [Acceptance](#acceptance)
 
 ## Input dan output
 
-- Input: satu berkas `deck.yaml`, UTF-8, dibaca dengan safe loader.
-- Output: objek schema tervalidasi yang diserahkan ke compiler, bukan DeckIR.
+- Input: satu berkas `.yaml`, UTF-8, dan dibaca dengan `ruamel.yaml` safe mode.
+- Output: `DeckIR` immutable dari `validate_deck`, bukan mapping YAML mentah.
 - Tidak ada include, partial, atau file slide terpisah.
-- Error wajib menyebut path, slide ID, block ID, dan key bila relevan.
+- Error domain memakai kode `DECK-SCHEMA`, `DECK-UNKNOWN-KEY`, `DECK-YAML`, atau
+  `DECK-INPUT` dan menyertakan path field.
+- Loader menolak key duplikat, tag/perangkat YAML yang tidak aman, alias
+  melingkar, kedalaman lebih dari 20, dan berkas lebih dari 1 MiB.
 
 ## Bentuk top-level
 
-| Field | Wajib | Ringkas |
-| --- | --- | --- |
-| `schema` | ya | Harus `autooffice.deck/v1`. |
-| `meta` | ya | `title` dan `author` wajib; `subtitle`, `organization`, `date`, `language`, `description` opsional. |
-| `theme` | tidak | Hanya `name`, nilainya `indigo` atau `hitam`. Default `indigo`. |
-| `defaults` | tidak | `layout`, `image_fit`, `code_language`; tanpa nilai visual. |
-| `slides` | ya | Minimal satu; urutan array adalah urutan presentasi. |
+Top level hanya boleh memuat `schema`, `meta`, `theme`, dan `slides`.
+`defaults` dan field top-level lain ditolak.
 
-Tidak ada field top-level lain. `meta` tidak boleh memuat token, path output,
-ID Google, atau state build.
+- `schema` wajib `autooffice.deck/v2`.
+- `meta` wajib; `title` dan `author` wajib teks tidak kosong. Field opsional:
+  `subtitle`, `organization`, `date`, `language`, dan `description`.
+- `theme` wajib dan hanya boleh memuat `name`; nilainya `indigo` atau `hitam`.
+  Tidak ada default theme di schema.
+- `slides` wajib berisi minimal satu slide; urutan array adalah urutan
+  presentasi.
 
-## Slide dan block
+`meta` tidak memuat token, path output, ID Google, atau state build. `language`
+tidak dinormalisasi atau divalidasi sebagai kode bahasa; copy checker memakai
+bahasa Inggris bila nilai diawali `en`, selain itu Indonesia.
 
-- Slide memakai `id` berpola `^s[0-9]{2,}$`, eksplisit, unik, dan tidak
-  di-renumber saat reorder.
-- Field slide: `layout`, `notes`, dan tepat salah satu dari `blocks` atau
-  `rows`. `layout: custom` wajib memakai `rows`; preset wajib memakai
-  `blocks`.
-- `layout` default `content` dari `defaults.layout`.
-- Block memakai `id` berpola `^[a-z][a-z0-9_]*$`, maksimal 32 karakter, dan
-  unik per slide.
-- `span` hanya untuk `layout: custom`, bilangan bulat 1 sampai 12.
-- Field slide `source` sudah dihapus (ADR 0017) dan ditolak dengan pesan
-  eksplisit. Catatan sumber tidak lagi menjadi bagian schema.
-- `notes` adalah plain text, bukan bagian visual, tetapi tetap key dan ikut
-  sinkronisasi teks.
+## Slide dan slot
 
-## Path dan teks
+Setiap slide adalah mapping dengan field `id`, `layout`, dan `notes` opsional,
+ditambah nama slot layout. Field `blocks`, `rows`, `span`, `defaults`, dan `id`
+block tidak ada di v2.
 
-- Path relatif terhadap direktori YAML, memakai `/`, tanpa absolut, UNC,
-  drive letter, `..`, atau URL remote.
-- Gambar hanya `.png`, `.jpg`, `.jpeg`, `.webp`; diagram hanya `.puml`.
-- Inline Markdown hanya `**bold**`, `` `inline code` ``, link `https`, `http`,
-  atau `mailto`, dan escape `\*`, `\_`, `` \` ``, `\[`, `\]`.
-- Italic, heading Markdown, list Markdown, gambar Markdown, table Markdown,
-  blockquote Markdown, HTML, footnote, dan link relatif ditolak.
-- Teks yang tampil tidak boleh kosong dan tidak boleh memakai em dash atau en
-  dash.
+- `id` wajib cocok `^s[0-9]{2,}$` dan unik.
+- `layout` wajib salah satu dari 16 nama di `LAYOUT_RULES`.
+- `notes` opsional, teks tidak kosong, boleh multiline.
+- Key selain field slide harus nama slot layout. Slot asing ditolak.
+- Slot wajib harus ada. Slot opsional boleh dihilangkan.
+- `toc` wajib punya minimal satu dari `group1`, `group2`, `group3`.
+- `kpi` wajib punya minimal satu dari `kpi1`, `kpi2`, `kpi3`, `kpi4`.
+- `summary` pada `cover` menerima metric tanpa `status`; `kpi1` sampai `kpi4`
+  menerima metric dengan `status` opsional.
+- Tidak ada field `role`, `type`, `id` block, `span`, atau geometri. Format
+  ditentukan slot dan template.
+
+Daftar slot dan tipenya tidak diulang di sini. Sumbernya adalah
+`LAYOUT_RULES` di schema dan `layouts`/`slots` di `template-spec.yaml`. Keduanya
+diperiksa konsisten oleh `tools/quality/check_deck_template.py`.
+
+## Bentuk payload khusus
+
+Sebagian slot menerima mapping, bukan string:
+
+- `point1` sampai `point3` pada `background`: `text` wajib, `heading` opsional.
+- `step1` sampai `step4` pada `flow`: `text` wajib, `heading` opsional.
+- `q1` sampai `q4` pada `matrix`: `heading` dan `text` wajib.
+- `summary` dan `kpi1` sampai `kpi4`: `value` dan `label` wajib; `status`
+  opsional hanya pada KPI. Nilai status: `neutral`, `success`, `warning`,
+  `danger`.
+- `table1`: `columns` dan `rows` wajib; `emphasis_column` opsional.
+- `chart1`: `kind`, `title`, `alt`, `categories`, dan `series` wajib;
+  `orientation`, `unit`, dan `legend` opsional.
+- `image1`: `source` dan `alt` wajib.
+- `diagram1`: `source` dan `alt` wajib.
+
+## Teks dan math
+
+- Semua teks wajib string tidak kosong setelah `strip`.
+- Teks tidak diurai sebagai inline Markdown oleh engine v2.
+- `$...$` dan `$$...$$` adalah sintaks math. Dolar literal memakai `\$`.
+- Math diproses pada teks, bullet, metric, dan `point`/`step`; tidak pada sel
+  tabel, field chart, `notes`, atau transkrip.
+- Dolar yang tidak berpasangan ditolak dengan `DECK-SCHEMA`.
+- Diagram dan gambar wajib `alt` non-kosong.
+
+## Path dan aset
+
+- `source` gambar dan diagram harus path relatif, memakai `/` atau `\` yang
+  dinormalisasi, tanpa skema URL, drive letter, path absolut, atau segmen
+  `..`.
+- Gambar hanya `.png`, `.jpg`, `.jpeg`, atau `.webp`.
+- Diagram hanya `.puml`.
+- Schema memvalidasi bentuk path. Keberadaan gambar dan `.puml` diperiksa saat
+  `check` dan `build`; pembacaan/render nyata terjadi saat build.
+- Gambar WebP dinormalisasi menjadi PNG oleh binder.
 
 ## Invariant
 
 - Satu berkas YAML per deck; tidak ada sumber kedua.
-- Key asing ditolak; tidak ada `extra` atau `metadata` bebas.
-- YAML tidak mendefinisikan warna, font, ukuran, margin, padding, atau koordinat.
-- Semua ID stabil dan unik sesuai lingkupnya.
-- `blocks` dan `rows` saling eksklusif.
-- Hanya 11 block type yang diterima; daftarnya di [block-spec.md](block-spec.md).
-- Field `caption` pada block sudah dihapus (ADR 0017) dan ditolak dengan pesan
-  eksplisit.
-- `span` dilarang pada preset dan wajib pada custom.
-- Semua nilai tampil adalah string setelah inline Markdown; nilai chart adalah angka.
-- Semua path aset harus ada saat `check` dan `build`.
-- Semua gambar, diagram, dan chart wajib punya `alt` non-kosong.
-- Tidak ada `font_size`, `color`, `margin`, `padding`, `x`, `y`, `width`,
-  `height`, atau `position` di authoring.
-- Perubahan nama field adalah perubahan kontrak dan memerlukan ADR.
+- YAML tidak mendefinisikan warna, font, ukuran, margin, padding, koordinat,
+  atau layout custom.
+- Semua ID slide unik dan urutannya deterministik.
+- Field asing ditolak; tidak ada `extra` atau `metadata` bebas.
+- Slot wajib dan `min_one_of` divalidasi sebelum render.
+- Chart `bar`/`line` menerima 1 sampai 4 seri; `donut` menerima tepat 1 seri
+  dan 2 sampai 4 kategori.
+- Tabel maksimum 12 kolom dan 30 baris data; setiap baris harus selebar
+  `columns`.
+- Semua angka chart finite; panjang `values` sama dengan `categories`.
+- `DeckIR` tidak memuat path output, state Google, atau objek remote.
 
 ## Contoh minimal
 
 ```yaml
-schema: autooffice.deck/v1
+schema: autooffice.deck/v2
 
 meta:
   title: "Kontrak Deck"
@@ -98,65 +137,26 @@ meta:
 theme:
   name: indigo
 
-defaults:
-  layout: content
-  image_fit: contain
-  code_language: text
-
 slides:
   - id: s01
     layout: content
     notes: |
       Catatan pembicara untuk slide pertama.
-    blocks:
-      - id: title
-        type: text
-        role: title
-        text: "Satu skema untuk semua target"
-      - id: points
-        type: bullets
-        items:
-          - "Satu berkas YAML per deck."
-          - "Key datar dan stabil."
+    title: "Satu skema untuk semua target"
+    points:
+      - "Satu berkas YAML per deck."
+      - "Isi ditulis pada slot layout."
 ```
-
-## Catatan implementasi F1-MODEL
-
-- Implementasi ada di `src/autooffice/deck/config/schema.py` dan `loader.py`.
-  Loader memakai `ruamel.yaml` safe loader dan menolak key mapping duplikat,
-  tag kustom, serta lebih dari satu dokumen YAML.
-- Field geometri (bagian 7.7) dan field style (`font_size`, `color`, `margin`,
-  `padding`, dan sejenisnya) ditolak di semua objek. Ini penegasan invariant
-  yang sudah dibekukan, bukan field baru.
-- Path aset harus relatif, memakai `/`, tanpa segmen kosong, `.`, `..`,
-  backslash, drive letter, UNC, atau URL remote.
-- `meta.language` dinormalisasi ke `id` atau `en`; nilai lain ditolak.
-- `notes` dan `code` memakai mode preserve-newline; field inline memakai
-  normalisasi inline. `code` tidak diparse sebagai Markdown.
-- Batas chart: `bar`/`line` 1-4 seri; `donut` tepat 1 seri dengan 2-4
-  kategori. `orientation` hanya untuk `bar`.
-- `span` custom wajib 1-12 dan total per row maksimal 12; `span` preset
-  ditolak. Contoh plan 4.13 yang menjumlahkan lebih dari 12 dalam satu row
-  bersifat ilustratif; aturan 7.2 dan layout-spec menang.
-- `divider` dan `spacer` hanya untuk custom. `role` hanya untuk block `text`;
-  kecocokan dengan slot preset ditegakkan lane layout.
-- Keberadaan file aset diperiksa saat check/build; model memvalidasi bentuk
-  path dan symlink escape.
 
 ## Acceptance
 
-Catatan F1-MODEL: test bentuk tetap di `tests/deck/**`; test perilaku ada di `tests/deck/model/**`.
-
-| Aturan | Test kontrak |
+| Aturan | Bukti |
 | --- | --- |
-| `schema` salah atau field top-level asing ditolak. | `tests/deck/test_schema.py`, `test_schema.py` |
-| ID slide atau block duplikat ditolak dengan kedua ID. | `tests/deck/test_schema.py` |
-| `blocks` dan `rows` bersamaan ditolak. | `tests/deck/test_schema.py` |
-| `span` pada preset atau di luar 1 sampai 12 ditolak. | `tests/deck/test_schema.py` |
-| Field geometri dan style inline ditolak. | `tests/deck/test_schema.py` |
-| Path absolut, `..`, dan URL remote ditolak. | `tests/deck/test_schema.py` |
-| Inline Markdown di luar daftar ditolak. | `tests/deck/test_schema.py` |
-| Field `source` pada slide dan `caption` pada block ditolak dengan rujukan ADR 0017. | `tests/deck/test_schema.py` |
-| Contoh minimal lolos load dan compile. | `tests/deck/test_schema.py`, `test_compiler.py` |
-
-[Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
+| Schema salah, field top-level asing, dan `defaults` ditolak. | `tests/deck/test_schema.py` |
+| ID slide duplikat atau pola salah ditolak. | `tests/deck/test_schema.py` |
+| Layout asing dan slot asing ditolak. | `tests/deck/test_schema.py` |
+| Slot wajib hilang dan `min_one_of` kosong ditolak. | `tests/deck/test_schema.py` |
+| Batas chart dan panjang nilai divalidasi. | `tests/deck/test_schema.py`, `src/autooffice/deck/contracts/chart.py` |
+| Batas tabel, bentuk persegi, dan `emphasis_column` divalidasi. | `tests/deck/test_schema.py` |
+| Path absolut, URL, `..`, dan ekstensi salah ditolak. | `tests/deck/test_schema.py` |
+| Math tidak berpasangan ditolak; teks tetap literal. | `tests/deck/test_schema.py`, `tests/deck/test_math.py` |

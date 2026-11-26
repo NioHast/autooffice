@@ -3,9 +3,9 @@
 ## Tujuan
 
 Folder ini memverifikasi perilaku `autooffice` pada beberapa tingkat: domain,
-contract, CLI, Google, acceptance deck, packaging, performa, dan properti. Tes
-menjadi bukti kontrak dan invariant output; fixture golden membekukan perilaku
-DOCX. Jalankan pytest dari akar repo dengan `uv run --project . pytest`.
+contract, CLI, Google, packaging, dan render deck. Tes menjadi bukti kontrak
+dan invariant output; fixture golden membekukan perilaku DOCX. Jalankan pytest
+dari akar repo dengan `uv run --project . pytest`.
 
 ## Ownership
 
@@ -24,28 +24,25 @@ DOCX. Jalankan pytest dari akar repo dengan `uv run --project . pytest`.
 
 | Path | Isi dan kapan dipakai |
 | --- | --- |
-| `acceptance/` | Build PPTX demo deck nyata dengan font Arial tanpa embedding dan render diagram PlantUML; marker `integration` dan `slow`. |
 | `cli/` | Parser, target, output, doctor, build Markdown/deck, dan entry point. |
-| `contract/` | Bentuk API dan scaffold kontrak. |
-| `deck/` | Model, layout, chart, copy, transcript, renderer PPTX, dan PlantUML. |
+| `deck/` | Schema, IR, template, binder, verifier, chart, copy, transkrip, math, media, dan PlantUML. |
+| `deck/slides/` | Variant, Sheets, linked chart, publish, state, dan fake Google client. |
 | `design/` | Token, theme, Arial, Liberation Sans, dan kontras. |
-| `docx/` | Pipeline DOCX, package, stage, terms, dan golden part. |
-| `google/` | Auth, Drive, Sheets, Slides, state, dan fake contract. |
+| `docx/` | Pipeline DOCX, package, filter, terms, dan golden part. |
+| `google/` | Auth dan helper Drive. |
 | `packaging/` | Metadata package, entry point `autooffice`, dan package data. |
-| `performance/` | Deck besar dengan marker `slow`. |
-| `property/` | Property test schema, key, layout, dan chart. |
 | `tools/` | Checker quality dan mutation tooling. |
-| `fixtures/` | Baseline golden, fixture DOCX, chart, copy, deck dengan diagram PlantUML, dan reconcile. |
+| `formats/` | Harness konformasi per format DOCX. |
+| `fixtures/` | Baseline golden, fixture DOCX, chart, copy, deck, dan reconcile. |
 | `_helpers/` | Helper path dan utilitas bersama yang tidak bergantung cwd. |
 
 ## Prasyarat PlantUML
 
-Tes acceptance demo deck merender diagram PlantUML dari
-`examples/demo-deck/diagrams/*.puml`. Pasang PlantUML 1.2026.10 atau lebih baru
-dan Java 21. Bila executable belum ada di `PATH`, set `AUTOOFFICE_PLANTUML` ke
-path executable `plantuml` atau berkas `.jar`, lalu set `AUTOOFFICE_JAVA` ke
-path `java` bila Java juga tidak ada di `PATH`. Tanpa prasyarat itu tes
-acceptance di-skip, bukan dianggap lulus.
+Tes integrasi PlantUML deck memakai engine nyata bila `AUTOOFFICE_PLANTUML`
+menunjuk `plantuml.jar` dan `AUTOOFFICE_JAVA` menunjuk executable Java. Deck
+tidak memakai fallback `PATH`; tanpa kedua environment itu tes integrasi
+di-skip, bukan dianggap lulus. Versi 1.2026.10 adalah acuan dokumentasi, bukan
+pemeriksaan runtime.
 
 ## Tanpa Word, PowerPoint, dan COM
 
@@ -56,8 +53,8 @@ acceptance di-skip, bukan dianggap lulus.
 - Word, PowerPoint, LibreOffice, dan aplikasi Office lain tidak boleh dipanggil
   dari tes. Jangan menambah marker atau skip yang bergantung pada aplikasi
   Office.
-- Font PPTX ditulis sebagai family Arial dan tidak ditanam. Layout diukur
-  dengan metrik Liberation Sans yang metrik-kompatibel Arial.
+- Font PPTX ditulis sebagai family Arial dan tidak ditanam. Geometri berasal
+  dari template; Liberation Sans dipakai untuk mengukur tabel.
 
 ## Larangan
 

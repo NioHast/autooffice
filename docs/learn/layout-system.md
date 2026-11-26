@@ -1,163 +1,93 @@
 # Sistem Layout Deck
 
-Halaman ini menjelaskan cara AutoOffice menempatkan block tanpa koordinat
+Halaman ini menjelaskan cara AutoOffice menempatkan isi tanpa koordinat
 authoring. Kontrak normatifnya ada di
-[spesifikasi layout](../contracts/layout-spec.md), dengan amandemen
-[ADR 0007](../decisions/0007-slot-span.md),
-[ADR 0008](../decisions/0008-min-one-of.md),
-[ADR 0009](../decisions/0009-explicit-custom-rows.md),
-[ADR 0012](../decisions/0012-chart-kind-preset.md), dan
-[ADR 0016](../decisions/0016-visual-system-alignment.md). Cara memilih layout
-saat menulis YAML ada di [deck-authoring.md](../user/deck-authoring.md).
-
-## Daftar Isi
-
-- [Kanvas dan grid](#kanvas-dan-grid)
-- [Preset dan custom](#preset-dan-custom)
-- [Komposisi vertikal](#komposisi-vertikal)
-- [Kind chart pada slot](#kind-chart-pada-slot)
-- [Span slot dan span block](#span-slot-dan-span-block)
-- [min_one_of](#min_one_of)
-- [Tinggi dan overflow](#tinggi-dan-overflow)
-- [Tanpa absolute positioning](#tanpa-absolute-positioning)
-- [Invariant](#invariant)
+[spesifikasi layout](../contracts/layout-spec.md); daftar slot dan row yang
+mengikat ada di
+[`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml).
+Cara memilih layout saat menulis YAML ada di
+[deck-authoring.md](../user/deck-authoring.md).
 
 ## Kanvas dan grid
 
-Kanvas 16:9 berukuran 13,333 x 7,5 inci, setara 1280 x 720 px atau 960 x 540
-pt. Semua posisi dihitung dari grid 12 kolom:
+Template memakai kanvas 16:9 dengan grid 12 kolom. Nilai margin, gutter, row
+gap, lebar slide, dan tinggi baris adalah token design system, bukan angka
+author. Generator template menghitung posisi shape dari:
 
 ```text
-content_width  = slide_width - margin_left - margin_right
-column_width   = (content_width - 11 * gutter) / 12
-span_width(n)  = n * column_width + (n - 1) * gutter
+content_width = slide_width - margin_left - margin_right
+column_width  = (content_width - 11 * gutter) / 12
+span_width(n) = n * column_width + (n - 1) * gutter
 ```
 
-Margin, gutter, row gap, padding, dan tinggi baris adalah token design system,
-bukan angka author. Author tidak menulis angka geometri sama sekali.
+Rumus itu hidup di generator dan spec, bukan di YAML. Build tidak menghitung
+ulang posisi.
 
-## Preset dan custom
+## Template sebagai sumber geometri
 
-| Aspek | Preset | `layout: custom` |
-| --- | --- | --- |
-| Geometri | Milik `LayoutSpec` | Dihitung dari `rows` author |
-| Konten | `blocks` dengan ID slot | `rows` berisi block dengan `span` |
-| `span` | Dilarang; slot punya `span` sendiri | Wajib 1 sampai 12 |
-| Row | Internal, tidak ditulis author | Ditulis author, minimal satu |
-| Block asing | Ditolak | ID bebas, unik per slide |
-| `divider` dan `spacer` | Ditolak | Boleh |
+Ada satu slide template per layout dan theme. Setiap slot menjadi shape
+`ph_<slot>`; slot metric menjadi `ph_<slot>_value` dan `ph_<slot>_label`.
+Binder meng-clone slide layout lalu mengisi shape tersebut.
 
-Preset memakai slot sebagai kontrak. `slot_id` harus sama dengan ID block,
-tipe block harus diterima slot, dan `role` block `text` harus sama dengan role
-slot. Slot opsional yang tidak hadir tidak memakan kolom dan tidak membagi
-ulang span slot lain. Custom tidak memakai `SlotSpec`, `required`, role slot,
-atau `min_one_of`.
+- Posisi dan ukuran berasal dari template.
+- Binder mempertahankan rect placeholder saat mengganti tabel, chart, gambar,
+  atau diagram.
+- Placeholder yang tidak dipakai dihapus.
+- Nama shape final tidak memakai prefix `ph_`.
+- Tidak ada layout engine runtime atau `LayoutPlan`.
 
-## Komposisi vertikal
+## Slot, row, dan span
 
-Semua preset bawaan memakai `LayoutSpec.vertical_align = "center"`. Row header
-pembuka dipin di atas, lalu row konten bergeser setengah slack ke tengah.
-Klasifikasi header dilakukan per slot: minimal satu role `title`, `lead`,
-`kicker`, `label`, atau `display`, dan slot lain hanya `caption` pendamping.
-Bila seluruh row adalah header, seluruh stack ditengahkan. Bila stack sudah
-overflow, tidak ada pergeseran.
+Spec layout menyimpan row berurutan. Setiap row punya `weight` relatif dan
+daftar slot. `spans` dapat menimpa span global untuk layout tertentu,
+misalnya 7+5 pada `image-split`.
 
-Layout `custom` memakai `center` saat deck dibangun, tetapi klasifikasi header
-mengandalkan `role` block. Teks tanpa `role` adalah body; judul custom yang
-harus dipin wajib menulis `role: title`. Detail dan migration note ada di
-[panduan authoring](../user/deck-authoring.md#komposisi-vertikal).
-
-Keputusan kontrak dan nilai token ada di
-[ADR 0016](../decisions/0016-visual-system-alignment.md).
-
-## Kind chart pada slot
-
-`SlotSpec.chart_kind` mengikat slot chart preset ke satu kind chart. Nilainya
-`bar`, `line`, `donut`, atau `None` (default). `None` berarti slot tidak
-membatasi kind chart; nilai lain ditolak saat `LayoutSpec` dibuat.
-Pemeriksaan hanya berlaku bila block yang mengisi slot bertipe `chart`,
-sehingga block non-chart tidak dibandingkan. Ketidakcocokan menggagalkan
-validasi slide dengan `LayoutSpecError` yang menyebut slide, block, slot, kind
-aktual, dan kind yang disyaratkan.
-
-Preset `bars`, `line`, dan `donut` menetapkan `chart_kind` berturut-turut
-`bar`, `line`, dan `donut` pada slot `chart1`. Layout `custom` tidak memakai
-`SlotSpec`, sehingga tidak terkena aturan ini. Perubahan bentuk atau semantik
-field ini memerlukan ADR baru; lihat
-[ADR 0012](../decisions/0012-chart-kind-preset.md).
-
-## Span slot dan span block
-
-Ada dua kontrak span yang terpisah dan tidak boleh dicampur:
-
-- `SlotSpec.span` menentukan lebar slot preset. Nilainya ditetapkan layout,
-  bukan author.
-- `BlockIR.span` menentukan lebar block custom. Nilainya ditulis author di
-  `deck.yaml`.
-
-Keduanya bilangan bulat 1 sampai 12. Jumlah span dalam satu row maksimal 12;
-sisa kolom di kanan row dibiarkan kosong. Block ditempatkan kiri ke kanan
-sesuai urutan array. Contoh row 7+5 pada `image-split` memakai lebar 7 kolom
-dan 5 kolom, bukan pembagian rata.
+Author hanya menulis nama slot. Author tidak menulis `span`, `row`, `type`,
+`role`, atau koordinat. Slot opsional yang tidak hadir tidak menggeser slot
+lain karena posisi sudah tetap di template.
 
 ## min_one_of
 
-`required` menyatakan satu slot tertentu wajib hadir. `min_one_of` menyatakan
-minimal satu anggota dari beberapa slot alternatif harus hadir, tanpa memaksa
-slot tertentu.
+Sebagian layout membutuhkan minimal satu slot dari grup:
 
-- `toc` memakai grup `group1`, `group2`, `group3`.
-- `kpi` memakai grup `kpi1`, `kpi2`, `kpi3`, `kpi4`.
+- `toc`: `group1`, `group2`, atau `group3`;
+- `kpi`: `kpi1`, `kpi2`, `kpi3`, atau `kpi4`.
 
-Anggota grup tidak otomatis `required`. Bila tidak satu pun anggota hadir,
-validasi slide gagal. `min_one_of` tidak mengubah row, span, atau urutan
-penempatan.
+Slot lain ditandai wajib atau opsional di `LAYOUT_RULES`. Schema menolak
+slide yang kehilangan slot wajib atau grup minimal satu.
 
-## Tinggi dan overflow
+## Alignment dan komposisi
 
-Tinggi row mengikuti block tertinggi di row itu. Tidak ada fixed height dan
-tidak ada block yang boleh memaksa tinggi absolut.
+Alignment teks dan tinggi row ditetapkan saat template dibuat. `cover` dan
+`closing` memakai teks rata tengah; layout lain rata kiri. Tidak ada
+`vertical_align`, offset, atau centering runtime.
 
-Kebijakan v1 adalah fail atau flag, bukan shrink:
+Bila isi lebih panjang dari rect, teks dapat meluber. Engine tidak menggeser
+row, memperkecil font, atau memotong teks.
 
-- Teks diukur dengan metrik Liberation Sans yang metrik-kompatibel Arial,
-  lebar slot, padding, dan line-height token.
-- Teks, tabel, code, dan row custom yang melewati area konten menghasilkan
-  error dan build gagal.
-- Tidak ada autofit, shrink, ellipsis otomatis, atau pemotongan tanpa
-  peringatan.
-- Pesan error menyebut slide, block, key, dan perkiraan overflow.
-- Pengukuran deterministik dan tidak memakai browser, Office COM, atau
-  Google Slides. Metrik Liberation Sans dipakai sebagai proksi Arial.
+## Overflow
 
-Media memakai tinggi area yang tersedia. Gambar default `contain`, sedangkan
-`cover` memenuhi frame dengan crop proporsional, bukan regangan. Chart dan
-tabel tidak boleh menutupi teks atau keluar dari slot.
+- Tidak ada pengukuran teks runtime untuk shape umum.
+- Hanya tinggi tabel yang diukur memakai metrik Liberation Sans.
+- Tabel yang melebihi tinggi rect menghasilkan warning dan build tetap jalan.
+- Tabel di atas 12 kolom atau 30 baris data adalah error schema.
+- Tidak ada autofit, shrink, ellipsis, atau crop teks otomatis.
+- Gambar dan diagram memakai contain; tidak ada regangan.
 
 ## Tanpa absolute positioning
 
-Schema menolak field geometri berikut di semua objek authoring:
-
-```text
-x, y, left, top, right, bottom, width, height,
-position, absolute, anchor, translate, rotate, z, z_index
-```
-
-Schema juga menolak field style seperti `font_size`, `color`, `margin`, dan
-`padding`. Renderer baru boleh menulis koordinat ke PPTX setelah layout engine
-menghitung `LayoutPlan`. Larangan absolute berlaku pada authoring, bukan pada
-XML output.
+Schema menolak field geometri dan style di authoring, termasuk `x`, `y`,
+`left`, `top`, `width`, `height`, `span`, `position`, `font_size`, `color`,
+`margin`, dan `padding`. Larangan ini berlaku pada YAML, bukan pada XML output.
+Binder boleh menulis koordinat ke PPTX karena ia memakai rect template.
 
 ## Invariant
 
-- Satu `LayoutPlan` per build berisi satu `SlideLayout` per slide.
-- Geometri hanya berasal dari layout preset atau `rows` dan `span` custom.
-- `SlotSpec.span` dan `BlockIR.span` tidak pernah tercampur dalam satu slide.
-- Batas row custom berasal dari `SlideIR.rows` hasil compiler, bukan heuristik
-  span atau key.
-- Slot wajib harus ada; block di luar slot preset ditolak.
-- Layout di luar katalog ditolak; tidak ada fallback.
-- Layout tidak bercabang menurut nama deck, path input, atau theme.
-- Semua spacing, radius, ukuran font, dan line-height berasal dari token.
-- `spacer.size` hanya memilih token `sm`, `md`, atau `lg`.
+- Satu template per theme; 16 layout per template.
+- Geometri hanya berasal dari spec/token/template.
+- Slot wajib dan `min_one_of` ditegakkan schema.
+- Placeholder unik dan cocok dengan spec.
+- Dua theme hanya berbeda warna.
+- Tidak ada `rows` author atau layout custom.
+- Semua spacing, ukuran font, dan line-height berasal dari token/template.
 - Hasil layout deterministik untuk input yang sama.

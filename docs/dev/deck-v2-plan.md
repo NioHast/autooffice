@@ -1,263 +1,160 @@
 # Rencana Teknis Deck v2
 
-Status: rencana. Dokumen ini menerjemahkan
-[Panduan Deck v2](../format/panduan-deck.md) menjadi lapisan, kontrak,
-checker, test, dan urutan implementasi. Tidak ada kode v2 di repo sampai
-pekerjaan ini dimulai. Nama checker dan modul di bawah adalah rencana, bukan
-permukaan yang sudah tersedia. Engine deck lama tetap berlaku sampai v2
-menggantikannya.
+Status: **selesai untuk implementasi engine**. Dokumen ini bukan lagi rencana
+kerja. Isinya merangkum arsitektur final, fase yang benar-benar selesai, dan
+batas verifikasi yang masih terbuka. Panduan authoring ada di
+[deck-authoring.md](../user/deck-authoring.md); kontrak normatif ada di
+[kontrak deck](../contracts/README.md).
 
 ## Daftar Isi
 
-- [1. Keputusan yang sudah dikunci](#1-keputusan-yang-sudah-dikunci)
-- [2. Arsitektur lapisan](#2-arsitektur-lapisan)
-- [3. Kontrak dan checker](#3-kontrak-dan-checker)
-- [4. Strategi test](#4-strategi-test)
-- [5. Fase 0 sampai 6](#5-fase-0-sampai-6)
-- [6. Non-goals](#6-non-goals)
-- [7. Kesalahan docx dan pencegahan](#7-kesalahan-docx-dan-pencegahan)
-- [8. Risiko dan mitigasi](#8-risiko-dan-mitigasi)
+- [Hasil akhir](#hasil-akhir)
+- [Arsitektur final](#arsitektur-final)
+- [Alur build](#alur-build)
+- [Fase yang selesai](#fase-yang-selesai)
+- [Penyimpangan dari rencana awal](#penyimpangan-dari-rencana-awal)
+- [Yang belum terverifikasi](#yang-belum-terverifikasi)
+- [Non-goals](#non-goals)
 
-## 1. Keputusan yang sudah dikunci
+## Hasil akhir
 
-- **Target:** PPTX native dan Google Slides push satu arah. PDF, HTML, dan
-  DOCX dari YAML bukan target.
-- **YAML v2:** satu `deck.yaml` dengan `schema: autooffice.deck/v2`, strict,
-  tanpa include dan tanpa partial. `meta`, `theme`, `slides`, dan block
-  adalah satu-satunya sumber konten.
-- **16 layout:** `cover`, `toc`, `content`, `background`, `flow`, `kpi`,
-  `table`, `chart`, `diagram`, `closing`, `prose`, `image-full`,
-  `image-split`, `chart-split`, `comparison`, dan `matrix`.
-- **7 block:** `text`, `bullets`, `table`, `chart`, `diagram`, `metric`, dan
-  `image`.
-- **Chart:** native `bar`, `line`, dan `donut` di PPTX; linked Sheets chart di
-  Google Slides; maksimal empat slot warna, satu workbook per deck, satu tab
-  per chart. `ph_legend` tersedia untuk semua kind dengan span 5; `ph_note`
-  tetap caption. Batas seri dan kategori tetap: `bar`/`line` 1 sampai 4 seri
-  dengan minimal 2 kategori, `donut` tepat 1 seri dengan 2 sampai 4 kategori.
-- **Tabel:** native di PPTX dan Slides, tanpa merged cell. `emphasis_column`
-  opsional dan menyorot satu kolom. Maksimum 12 kolom x 30 baris; di atas itu
-  schema error. Estimasi tinggi melebihi kotak menjadi warning, dan `check`
-  tetap exit 0 bila hanya warning.
-- **Math:** sintaks `$...$` inline dan `$$...$$` display di dalam teks YAML;
-  tanda dolar literal di-escape. Subset yang dijamin: pecahan,
-  pangkat/subscript, akar, sigma/integral, huruf Yunani, operator dasar,
-  delimiter, dan aksen. Di luar subset (mis. `align`, `cases`, matriks
-  kompleks, `\text`) menjadi warning, bukan gagal build. PPTX memakai Pandoc
-  sebagai subprocess ke OMML dan memverifikasi `a14:m`/`m:oMath`; Slides
-  memakai PNG matplotlib mathtext resolusi 2x, dengan warning + teks
-  alternatif LaTeX ternormalisasi bila render gagal. Alt gambar math wajib.
-- **Overflow:** peringatan, bukan kegagalan build; tanpa autofit, shrink, atau
-  ellipsis.
-- **Tema dan template:** `indigo` dan `hitam`, keduanya light, satu template
-  per tema. Theme hanya mengganti warna. Template digenerate oleh
-  tools/deck_template/build.py dari
-  src/autooffice/deck/data/template-spec.yaml; hasil
-  `template-indigo.pptx` dan `template-hitam.pptx` di-commit dan hash keduanya
-  diverifikasi checker. Tidak ada editing manual template; perubahan desain
-  lewat spec.
-- **Migrasi:** demo-deck menjadi 22 slide; `s04` (`section`) dihapus, slide
-  bergambar memakai `image-full` atau `image-split`, dan transkrip diperbarui
-  mengikuti slide yang tersisa. Deck metpen dimigrasikan 1:1 dengan 15 slide.
-- **Tanpa key:** tidak ada `KeyManifest`, key teks, pull, diff, apply, atau
-  sinkronisasi dua arah. Identitas slide dan block tetap stabil untuk chart,
-  gambar, dan pesan diagnostik.
+- Satu `deck.yaml` schema `autooffice.deck/v2` adalah sumber konten.
+- Ada 16 layout dan 7 tipe block author: `text`, `bullets`, `table`, `chart`,
+  `diagram`, `metric`, dan `image`. Slot `point`, `step`, dan kuadran `matrix`
+  adalah bentuk payload khusus, bukan tipe block tambahan.
+- Template PPTX dihasilkan dari spec dan token; binder mengisi placeholder
+  pada template. Tidak ada layout engine runtime, `LayoutPlan`, `rows` author,
+  atau `layout: custom`.
+- PPTX memakai Aspose.Slides FOSS untuk menulis teks, tabel, chart, gambar,
+  diagram, dan notes. Verifier membaca output dengan `python-pptx` dan `lxml`.
+- Google Slides adalah push satu arah. Chart native PPTX diganti linked chart
+  Sheets; math menjadi PNG. Tidak ada key teks, pull, diff, apply, atau
+  sinkronisasi dua arah.
+- Demo deck v2 berisi 26 slide dan memakai seluruh 16 layout serta empat
+  tampilan chart. Deck v1 sudah dihapus dari working tree; riwayatnya tetap
+  tersedia di Git.
 
-## 2. Arsitektur lapisan
+## Arsitektur final
 
-| Lapisan | Tanggung jawab | Larangan |
+| Lapisan | Modul atau data | Tanggung jawab |
 | --- | --- | --- |
-| Authoring | `deck.yaml`, aset, diagram, transkrip | Include, partial, koordinat, warna, font, ukuran |
-| Schema | Parsing YAML strict, validasi field, tipe, path, dan ID | Default tersembunyi, field asing, fallback tipe |
-| Normalisasi | Slot, placeholder `ph_*`, urutan block, dan identitas slide | Menebak layout, menciptakan block, key teks |
-| Design | Resolve token, theme, kontras, dan template | Nilai visual di renderer atau YAML |
-| Layout | Grid 12 kolom, row, span, ukur teks, dan warning overflow | Absolute positioning, shrink, tinggi tetap |
-| Konten | Adapter chart, math, diagram, dan tabel native | Mengubah data, membuat teks, memotong data |
-| Render | PPTX native dan staging Google Slides | Patch setelah serialisasi, fallback screenshot |
-| Verifikasi | Struktur PPTX, staging Slides, determinisme, docs | Verifikasi yang tidak membaca output nyata |
+| Schema | `src/autooffice/deck/config/schema.py`, `config/loader.py` | YAML strict, field slot, batas chart/tabel, path, math, dan `DeckIR`. |
+| IR | `src/autooffice/deck/model/ir.py` | `DeckIR`, `SlideIR`, `BlockIR`, `ChartIR`, `SeriesIR`, `TableIR` immutable. |
+| Template | `src/autooffice/deck/data/template-spec.yaml`, `template/contract.py` | Spec 16 layout, row/weight, slot, placeholder `ph_*`, dua theme, dan pemeriksaan template. |
+| Desain | `src/autooffice/design/` , `tools/deck_template/build.py` | Token, theme, kontras, generator template, dan hash template. |
+| Binder | `src/autooffice/deck/render/binder.py` | Clone layout, isi placeholder, tabel native, chart native, gambar, diagram, notes. |
+| Build | `src/autooffice/deck/render/build.py` | Copy checker, transkrip, PlantUML, math OMML, normalisasi paket, manifest. |
+| Verifier | `src/autooffice/deck/verify/output.py` | Struktur slide, tabel, chart, picture alt, notes, math, dan part chart/workbook. |
+| Slides | `src/autooffice/deck/slides/` | Variant staging, preflight, workbook Sheets, linked chart, state, publish. |
 
-Alur data:
+Template adalah sumber geometri. `template-spec.yaml` hanya menyimpan urutan
+row, bobot relatif, slot, dan span; nilai warna, font, margin, gutter, dan
+radius berasal dari `tokens.yaml` serta `themes.yaml`. Generator menulis satu
+slide per layout dengan shape `ph_<slot>`; slot metric memakai
+`ph_<slot>_value` dan `ph_<slot>_label`.
+
+Binder tidak menghitung ulang posisi. Ia membuka template, meng-clone slide
+layout, mengisi shape yang sudah ada, mengganti placeholder tabel/chart/gambar
+dengan objek native pada rect yang sama, lalu menghapus slide template.
+Setelah render, `verify_output` memastikan tidak ada placeholder `ph_*` atau
+teks contoh yang tersisa.
+
+## Alur build
 
 ```text
-deck.yaml + aset + transcript
-  -> schema strict
-  -> IR v2 (tanpa key)
-  -> design (theme + token + template)
-  -> layout plan (slot, placeholder, row, overflow warning)
-  -> render plan (teks, tabel, chart, math, diagram)
-  -> PPTX native / staging Slides + workbook
-  -> verifikasi struktur + parity
+deck.yaml + copy.yaml + transcripts.md + assets/ + diagrams/
+  -> loader dan schema strict
+  -> DeckIR
+  -> cek kontrak template theme
+  -> copy checker dan parser transkrip
+  -> Aspose binder: clone layout dan isi slot
+  -> PlantUML untuk diagram, Pandoc untuk OMML
+  -> normalisasi paket dan verify_output
+  -> PPTX + build.json + salinan transkrip
 ```
 
-IR v2 immutable dan tidak memuat path output, state, atau objek remote.
-Renderer tidak membaca YAML dan tidak menghitung ulang layout. Satu keputusan
-hanya dihitung di satu lapisan, lalu dipakai lapisan berikutnya.
+Untuk target `slides`, langkahnya berlanjut:
 
-## 3. Kontrak dan checker
+```text
+PPTX native
+  -> variant: chart native menjadi placeholder, math menjadi PNG
+  -> upload/conversi ke Google Slides
+  -> preflight semua placeholder
+  -> workbook Sheets + linked chart
+  -> hapus placeholder
+  -> tulis state
+```
 
-| Kontrak | Isi | Checker atau test |
-| --- | --- | --- |
-| `deck-schema-v2` | Top-level, meta, theme, slide, 7 block, ID, path, inline Markdown | `schema-v2`; corpus valid dan invalid |
-| `layout-catalog-v2` | 16 layout, slot, placeholder, `ph_*`, row, `min_one_of` | `layout-v2`; contract per layout |
-| `block-spec-v2` | Field dan batas setiap block, native table/chart, `emphasis_column`, maksimum 12 kolom x 30 baris | `schema-v2`; `pptx-verify` |
-| `chart-v2` | Kind, seri, kategori, warna, label, `ph_legend` semua kind, workbook, linked chart | `chart-v2`; `pptx-verify`; `slides-verify` |
-| `math-v2` | Sintaks `$...$`/`$$...$$`, subset dijamin, warning di luar subset, OMML Pandoc, PNG matplotlib 2x, alt | `math-v2`; corpus ekspresi |
-| `theme-v2` | Dua theme, spec dan generator template, hash template, kontras, chart series | `theme-verify`; golden per theme |
-| `overflow-v2` | Bentuk finding, severity warning, batas tabel versus schema error, `check` exit 0 | `layout-v2`; test overflow |
-| `accessibility-v2` | Alt chart/diagram/math, header tabel, kontras, notes | `coverage-v2`; `pptx-verify` |
-| `pptx-verify-v2` | Table/chart native, placeholder, alt, tanpa timing | `pptx-verify` |
-| `slides-verify-v2` | Preflight, linked chart, posisi, idempotensi | `slides-verify`; fake API |
+`check` berhenti sebelum render. Ia memvalidasi schema, kontrak template, copy
+checker, transkrip, serta keberadaan gambar dan `.puml`. Ia tidak menjalankan
+PlantUML atau Pandoc.
 
-Setiap aturan di panduan wajib punya ID stabil, minimal satu test yang gagal
-bila aturan dilanggar, dan nama checker yang jelas. Checker baru tidak boleh
-menjadi satu-satunya bukti: test kontrak harus memanggil boundary output yang
-nyata, bukan helper internal. Aturan yang hanya berupa anjuran tidak diberi
-checker dan tidak boleh ditulis sebagai "wajib".
+## Fase yang selesai
 
-## 4. Strategi test
-
-- **Unit:** aritmetika grid, lebar span, pemetaan slot ke placeholder, batas
-  chart, parser math, path aset, dan aturan copy. Unit tidak memanggil
-  PowerPoint, Google, atau PlantUML nyata.
-- **Contract:** satu test per aturan panduan. Test memeriksa pesan error,
-  field yang ditolak, dan bentuk finding overflow. Contract test memakai
-  fixture YAML kecil, bukan deck demo besar.
-- **Golden:** 16 layout x 2 theme menghasilkan golden geometri JSON dan
-  golden struktur PPTX (nama shape, posisi, ukuran, tipe objek, alt). Golden
-  tidak bergantung pada timestamp atau path checkout.
-- **Failure:** corpus negatif untuk YAML rusak, field asing, slot hilang,
-  placeholder duplikat, chart melewati batas, tabel tidak persegi, tabel di
-  atas 12 kolom x 30 baris, alt kosong, aset hilang, dan transcript tidak
-  lengkap.
-- **Warning:** corpus untuk math di luar subset, render PNG math gagal, dan
-  overflow tabel; build tetap exit 0, warning terlihat di ringkasan, dan teks
-  alternatif math dipakai bila PNG gagal.
-- **Determinisme:** input yang sama dibangun dua kali menghasilkan layout
-  plan identik dan PPTX identik setelah timestamp dinormalisasi. Urutan map,
-  set, dan file diurutkan eksplisit.
-- **Parity:** staging Slides dibandingkan dengan PPTX untuk jumlah objek,
-  posisi, teks, alt, dan data chart. Data chart dibandingkan dengan YAML dan
-  workbook. Math OMML dan PNG dibandingkan dengan sumber LaTeX.
-
-Visual raster bukan gate otomatis pada v1 karena tidak ada renderer PPTX
-independen di lingkungan build. Golden struktur dan pemeriksaan manual
-menggantikan pixel diff. Bila harness visual ditambahkan, ia harus
-deterministik dan tidak menambah dependensi Office.
-
-## 5. Fase 0 sampai 6
-
-### Fase 0: Kontrak dan oracle
-
-Bekukan panduan, ID aturan, bentuk error, dan fixture minimal. Tambahkan spec
-template di src/autooffice/deck/data/template-spec.yaml, generator
-template, dan review visual kedua theme. Buat kerangka checker serta daftar
-test yang memetakan
-setiap aturan ke penegak. Kriteria terima: semua aturan punya ID dan penegak
-atau label anjuran; contoh YAML valid dan invalid tersedia; spec dan generator
-template ada; review visual kedua theme disetujui; `check_docs.py` dan
-`check_doc_refs.py` bersih.
-
-### Fase 1: Schema, loader, dan IR
-
-Implementasikan parser strict `autooffice.deck/v2`, 16 layout, 7 block, path
-relatif, inline Markdown, dan IR tanpa key. Kriteria terima: corpus valid
-lolos; seluruh field asing, geometri, style, `caption`, `source`, `rows`, dan
-layout asing ditolak dengan pesan yang menyebut slide dan block; IR
-deterministik dan immutable.
-
-### Fase 2: Design, theme, dan template
-
-Resolve token dan dua theme, lalu generate satu template per theme dari spec.
-Tidak ada editing manual template. Kriteria terima: tidak ada nilai warna,
-font, ukuran, margin, atau radius di renderer; `theme-verify` menolak theme
-asing, palet chart yang gagal kontras, dan hash template yang tidak cocok;
-regenerasi dari spec deterministik; golden geometri sama untuk kedua theme
-kecuali warna.
-
-### Fase 3: Layout dan overflow
-
-Implementasikan grid, slot, row, placeholder `ph_*`, pengukuran teks, dan
-finding overflow. Kriteria terima: 16 layout menempatkan slot sesuai kontrak;
-duplikat placeholder dan slot wajib hilang gagal; tabel di atas 12 kolom x 30
-baris ditolak schema; tabel di dalam batas yang estimasi tingginya melebihi
-kotak menghasilkan warning; `check` exit 0 bila hanya warning; overflow
-menghasilkan warning tanpa exception, tanpa shrink, dan tanpa perubahan tinggi
-absolut.
-
-### Fase 4: Render PPTX
-
-Render teks, tabel native, chart native, diagram PNG, math OMML, alt, dan
-notes. Kriteria terima: `pptx-verify` menemukan table dan chart native, tidak
-ada gambar chart, semua `ph_*` terpakai tepat sekali, math OMML memuat
-`a14:m`/`m:oMath` dan dapat disunting, math di luar subset hanya warning, alt
-math ada, dan PPTX terbuka tanpa repair.
-
-### Fase 5: Google Slides satu arah
-
-Bangun staging, preflight placeholder, workbook, linked chart, dan math PNG
-resolusi 2x. Kriteria terima: push tidak membuat duplikat chart; posisi dan
-ukuran diambil dari placeholder; preflight gagal tidak menghapus placeholder;
-PNG math punya alt; render PNG gagal menghasilkan warning + teks alternatif,
-bukan kegagalan build; tidak ada pull, diff, apply, atau state teks; fake API
-menguji urutan kegagalan.
-
-### Fase 6: Hardening dan parity
-
-Lengkapi golden 16 x 2 theme, corpus failure dan warning, determinisme 20 run,
-parity PPTX/Slides, performance deck besar, dan dokumentasi. Kriteria terima:
-gate penuh lulus, tidak ada dead code atau fallback tersembunyi, docs checker
-bersih, dan semua risiko tinggi punya test atau mitigasi tertulis.
-
-### Kriteria terima lintas fase
-
-| Kriteria | Bukti |
+| Fase | Hasil |
 | --- | --- |
-| Math di luar subset hanya warning | corpus `math-v2`; build tetap exit 0 |
-| `ph_legend` tersedia untuk semua kind | contract chart `bar`/`line`/`donut`; `chart-v2` |
-| `emphasis_column` dipertahankan | schema dan golden tabel |
-| Batas tabel 12 kolom x 30 baris; overflow warning | `schema-v2`, `layout-v2`; `check` exit 0 |
-| Hash template per theme | `theme-verify`; hash `template-indigo.pptx` dan `template-hitam.pptx` |
+| 0. Kontrak dan oracle | Spec template, generator dua theme, hash template, kontrak schema/chart/state/template, dan fixture valid/invalid. |
+| 1. Schema, loader, IR | Schema v2 strict, 16 layout, 7 block author, path relatif, math parser, IR immutable, dan pesan error ber-path. |
+| 2. Desain dan template | Dua theme light, token, kontras, generator template deterministik, dan checker `deck-template`. |
+| 3. Penempatan | Template placeholder menggantikan layout engine runtime; span, row, dan alignment hidup di spec template. |
+| 4. Render PPTX | Teks, bullet, metric, tabel native, chart native, gambar, diagram PNG, OMML, alt, notes, dan verifier output. |
+| 5. Slides | Variant staging, preflight, workbook/tab/chart Sheets, linked chart, state atomik, dan adapter Google. Diuji dengan fake API. |
+| 6. Hardening | Test skema, binder, build, verifier, math, PlantUML, state, publish, docs checker, dan template checker. Google live belum dijalankan. |
 
-## 6. Non-goals
+## Penyimpangan dari rencana awal
+
+- Rencana awal memakai compiler, cover key, `KeyManifest`, `LayoutPlan`, dan
+  layout engine runtime. Implementasi final tidak memakai semuanya. Geometri
+  berasal dari template; identitas chart cukup `<slide_id>.<slot>`.
+- Rencana awal menyebut `ph_legend` untuk semua kind. Di schema final, legend
+  adalah field opsional pada block chart, bukan slot YAML. Binder mengisi
+  shape `ph_legend` bila layout chart menyediakannya.
+- Rencana awal menyebut overflow teks sebagai warning. Implementasi final
+  hanya mengukur tinggi tabel dan memberi warning bila melebihi rect. Tidak ada
+  deteksi overflow teks, autofit, shrink, atau ellipsis.
+- Rencana awal menyebut `check` memeriksa aset. Semantik final juga memeriksa
+  keberadaan dan bentuk path aset saat check; render tetap hanya saat build.
+- `--dry-run` dan `--keep` didukung untuk deck. Mode sync pull/diff/apply tidak
+  didukung; `--sync` ditolak dan target `slides` selalu push.
+- Rencana awal menyebut warna chart dari `chartSeries`. Generator template
+  mem-patch color scheme theme dari token, tetapi binder tidak menetapkan
+  warna per seri dan hasil akhirnya belum diverifikasi visual.
+- Rencana awal menyebut 22 slide demo. Demo final berisi 26 slide.
+
+## Yang belum terverifikasi
+
+- **Google Slides live.** Semua test Slides memakai fake client. Upload Drive,
+  konversi, linked chart, dan preflight belum dijalankan terhadap akun Google
+  nyata di gate ini. Dokumen tidak boleh menyebut Google Slides sudah teruji
+  live.
+- **Buka PowerPoint manual.** Verifier membuka PPTX dengan `python-pptx` dan
+  memeriksa XML, tetapi pemeriksaan mata dan uji repair di PowerPoint bukan
+  bagian gate otomatis.
+- **Visual raster.** Tidak ada golden visual atau pixel diff. Posisi dan
+  ukuran diverifikasi secara struktural, bukan secara visual.
+- **Warna chart.** Binder tidak menetapkan warna per seri; color scheme theme
+  berasal dari token, tetapi pemetaan warna final belum diverifikasi visual.
+- **Overflow teks.** Tidak ada pengukuran teks pada shape umum; hanya tabel
+  yang diukur terhadap rect.
+- **Font di lingkungan tanpa Arial.** Template memakai Arial tanpa embedding;
+  substitusi font di aplikasi lain tidak diuji visual.
+- **Path absolut di paket.** `verify_output` tidak memeriksa path absolut di
+  seluruh part PPTX. Yang diperiksa adalah struktur slide, placeholder/teks
+  contoh, tabel, picture alt, chart, notes, timing/transition, math, serta
+  jumlah part chart/workbook.
+- **Patch pasca-render.** Build memang melakukan beberapa operasi setelah
+  draft: `inject_math`, penyembunyian legend chart, normalisasi paket, lalu
+  verifikasi. Tidak ada klaim bahwa output ditulis sekali tanpa patch; yang
+  dijaga adalah patch tersebut terbatas dan output akhir diverifikasi.
+
+## Non-goals
 
 - Tidak ada PDF, HTML, atau DOCX dari `deck.yaml`.
-- Tidak ada layout `custom`, `rows` author, absolute positioning, atau
-  koordinat dalam bentuk apa pun.
-- Tidak ada block `code`, `quote`, `divider`, `spacer`, atau `callout` di v2.
+- Tidak ada layout `custom`, `rows` author, koordinat, atau styling inline.
+- Tidak ada block `code`, `quote`, `divider`, `spacer`, atau `callout`.
 - Tidak ada key teks, `KeyManifest`, pull, diff, apply, atau sinkronisasi dua
   arah.
 - Tidak ada animasi, transisi, SmartArt, video, atau audio.
 - Tidak ada merged cell, nested table, atau chart gambar.
-- Tidak ada theme kustom, warna per slide, font di luar theme, atau gradient
-  dekoratif selain cover.
+- Tidak ada theme kustom, warna per slide, atau font di luar theme.
 - Tidak ada editing manual template; template hanya hasil generator dari spec.
-- Tidak ada jaminan LaTeX di luar subset, fallback math gambar di PPTX, atau
-  render math lewat browser dan jaringan.
-
-## 7. Kesalahan docx dan pencegahan
-
-| Kesalahan yang pernah muncul di jalur DOCX | Pencegahan di deck v2 |
-| --- | --- |
-| Menambal output setelah serialisasi | Tidak ada patch pasca-render; verifier menolak ketidakcocokan dan sumber diperbaiki. |
-| Warning yang mudah diabaikan | Warning overflow, math, dan copy masuk ringkasan build; test memastikan semuanya terlihat. |
-| Satu keputusan dihitung di dua tempat | Layout plan menjadi satu sumber posisi; renderer tidak mengukur ulang. |
-| Test menguji helper, bukan output | Contract test memanggil parser, layout, dan PPTX nyata, bukan helper internal. |
-| Verifier buta terhadap part yang rusak | `pptx-verify` membaca XML table, chart, placeholder, dan math, bukan hanya membuka file. |
-| Path absolut bocor ke metadata | Aset distage dengan nama relatif; verifier menolak path absolut di paket. |
-| Output tidak deterministik | Timestamp dinormalisasi, iterasi diurutkan, dan dua build dibandingkan hash-nya. |
-| Dokumen atau tabel generated melenceng | `gen_docs.py --check`, `check_docs.py`, dan `check_doc_refs.py` masuk gate. |
-| Fallback senyap saat input hilang | Semua input wajib gagal keras; satu-satunya fallback adalah teks alternatif math yang diwajibkan dan diberi warning. |
-
-## 8. Risiko dan mitigasi
-
-| Risiko | Dampak | Mitigasi |
-| --- | --- | --- |
-| 16 layout mengurangi ekspresi deck lama | Slide lama tidak dapat dipetakan | Demo 24 slide dipetakan ke 22 slide v2 dan metpen 15 slide dipetakan 1:1; petakan per slide; pecah slide daripada menambah layout diam-diam. |
-| Konversi LaTeX ke OMML tidak setia | Persamaan rusak atau tidak dapat disunting | Corpus ekspresi, subset ketat, verifikasi `a14:m`/`m:oMath`, uji buka PowerPoint, dan warning di luar subset. |
-| Placeholder bertabrakan atau hilang | Chart atau teks salah posisi | Validasi `ph_*` per slide dan `pptx-verify` sebelum output final. |
-| Overflow diabaikan karena hanya warning | Slide penuh atau tumpang tindih | Warning masuk ringkasan dan artefak CI; golden overflow dan review visual. |
-| Google Slides berubah atau quota habis | Push gagal di tengah | Fake API untuk kontrak, preflight sebelum hapus, retry terbatas, dan state yang idempoten. |
-| Font Arial tidak tersedia | Bentuk glyph berbeda | Ukur dengan Liberation Sans, tampilkan Arial, dan uji toleransi layout. |
-| Template hasil generate melenceng dari spec | Tampilan beda antar build | Generator deterministik, hash template di-commit, `theme-verify`, dan review visual fase 0. |
-| XML math atau chart membuat PPTX repair | Deliverable tidak dapat dibuka | Validasi skema XML, uji buka ulang, dan larangan menulis XML mentah di luar adapter. |
-| Tanpa key menghilangkan sinkronisasi teks | Tidak ada pull, diff, atau apply | Terima sebagai non-goal v1; push selalu membangun ulang dari YAML. |

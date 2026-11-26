@@ -1,70 +1,82 @@
-# Performance
+# Performance dan Cache
 
-Halaman ini menjelaskan tes performa deck di `tests/` dan cache
-PlantUML DOCX. Benchmark waktu bukan bagian suite default; suite default hanya
-menjaga perilaku deterministik.
+Repo ini tidak memiliki suite benchmark deck atau marker `slow` khusus untuk
+deck besar. Gate default menjaga determinisme dan correctness, bukan angka
+waktu absolut. Dokumen ini mencatat cache yang ada dan cara membaca performa
+build tanpa mengklaim benchmark yang tidak dijalankan.
 
-## Deck besar
+## Yang memengaruhi waktu build
 
-`test_large_deck.py` membangun deck YAML sintetis di `tmp_path`. Setiap slide
-memakai layout custom dengan campuran teks, bullets, tabel, chart, gambar PNG
-kecil, dan notes. Test default melakukan kompilasi ke DeckIR dan KeyManifest,
-lalu membangun LayoutPlan untuk seluruh slide.
+- Jumlah slide dan jumlah shape template per slide.
+- Jumlah gambar yang dibaca dan dinormalisasi; WebP dikonversi ke PNG.
+- Jumlah diagram PlantUML yang belum ada di cache.
+- Jumlah ekspresi math yang belum ada di cache OMML.
+- Waktu Aspose menyimpan PPTX dan verifier membaca seluruh slide.
+- Jumlah chart native dan workbook tertanam.
+- Target `slides`: upload, snapshot, preflight, Sheets, dan linked chart.
 
-Assertion utama:
+Tidak ada pengukuran teks runtime untuk shape umum. Satu-satunya pengukuran
+tambahan adalah tinggi tabel.
 
-- compile dan plan selesai di bawah batas waktu pada mesin pengembangan;
-- jumlah key kira-kira linear terhadap jumlah slide;
-- tidak ada key duplikat;
-- dua run compile dan plan menghasilkan output yang identik.
+## Cache PlantUML deck
 
-Test default tidak merender PPTX. Render 10 slide dan kompilasi 500 slide
-memakai marker `slow`.
+- Lokasi: `.autooffice/cache/plantuml/` di samping `deck.yaml`.
+- Nama entri: SHA-256 dari isi sumber dan opsi render.
+- Isi: PNG tervalidasi.
+- Entri rusak atau symlink tidak dipakai dan dibuat ulang.
+- Cache tidak mengubah output; ia hanya menghindari render ulang.
+- Sumber di atas 1.000.000 byte ditolak sebelum render.
 
-## Marker slow
+## Cache math OMML
 
-`@pytest.mark.slow` dipakai untuk beban berat:
-
-| Test | Beban |
-| --- | --- |
-| `test_large_deck_compile_and_plan_stays_within_wall_clock_budget` | Compile dan plan 100 slide. |
-| `test_500_slide_deck_compiles_within_budget` | Kompilasi 500 slide tanpa plan atau render. |
-| `test_ten_slide_deck_renders_to_pptx` | Render 10 slide ke PPTX dan cek coverage. |
-
-`pytest.ini` memakai `addopts = -m "not slow"`, sehingga test berat dilewati
-secara otomatis pada run default.
-
-## Menjalankan
-
-```bash
-uv run pytest tests -q
-uv run pytest tests -q -m slow
-uv run pytest tests/test_large_deck.py -q -k deterministic
-```
+- Lokasi: `.autooffice/cache/omml/` di samping `deck.yaml`.
+- Nama entri: SHA-256 dari format cache, jenis math, dan LaTeX.
+- Isi: elemen XML math yang sudah divalidasi.
+- Cache ditulis atomik dengan timestamp tetap.
+- Cache hanya dipakai bila XML masih memuat bentuk `a14:m`/`m:oMath` yang
+  diharapkan.
+- Kegagalan Pandoc tidak di-cache sebagai hasil sukses.
 
 ## Cache PlantUML DOCX
 
-Cache persisten berada di `.laporan/cache/plantuml/` di samping
-`document.md`. Kunci cache memuat hash render, opsi render, fingerprint
-executable, dan `SOURCE_DATE_EPOCH`; PNG divalidasi sebelum dipakai. Symlink,
-entri rusak, dan metadata yang tidak cocok ditolak, sehingga render lama tidak
-dipakai secara keliru. Detail kontrak ada di
-[contracts/plantuml.md](../contracts/plantuml.md#cache).
+Cache DOCX memakai mekanisme terpisah dengan sidecar metadata dan fingerprint
+executable. Detailnya ada di
+[kontrak PlantUML](../contracts/plantuml.md#cache). Cache deck dan cache DOCX
+tidak saling bergantung.
 
-Cache hanya menghindari render ulang. Cache tidak mengubah hasil dan tidak
-menggantikan verifikasi PNG oleh pipeline.
+## Determinisme
+
+- Input, template, dan theme yang sama harus menghasilkan struktur dan isi
+  yang sama.
+- Urutan map dan set diurutkan eksplisit di bagian yang memengaruhi output.
+- ZIP PPTX dan workbook tertanam memakai timestamp tetap.
+- Manifest tidak memuat durasi sebagai penentu identitas output.
+- Dua build dapat berbeda durasi, tetapi hash output harus sama bila input dan
+  environment sama.
+
+## Menjalankan verifikasi
+
+```bash
+uv run pytest tests/deck -q
+uv run pytest tests/deck/slides -q
+uv run python tools/quality/gate.py
+```
+
+Tidak ada perintah benchmark resmi. Bila benchmark ditambahkan, ia harus
+memakai fixture tetap, tidak memanggil Google, dan tidak menjadi gate blocking
+sampai ambangnya stabil.
 
 ## Interpretasi
 
-- Ambang waktu sengaja longgar dan bergantung mesin; yang dijaga adalah skala
-  dan determinisme, bukan angka absolut.
-- Kegagalan determinisme biasanya berasal dari iterasi `set`, path kerja, atau
-  state global. Perbaiki sumbernya, bukan menaikkan toleransi.
-- Tes tidak memakai jaringan atau Office. Render PPTX memakai `python-pptx`
-  murni.
+- Jangan menyimpulkan performa dari satu mesin pengembangan.
+- Perbedaan hash biasanya berasal dari timestamp, urutan iterasi, path kerja,
+  atau environment, bukan dari kecepatan.
+- Cache tidak menggantikan verifier. Output tetap diverifikasi setelah render.
+- Tes tidak memakai jaringan atau Office. Target `slides` memakai fake client
+  di test.
 
 ## Terkait
 
-- [testing.md](testing.md): cara menjalankan tes, prinsip, anti-pola, dan cara
-  memeriksa kasus test.
+- [testing.md](testing.md): cara menjalankan tes dan prinsip test.
 - [quality-gates.md](quality-gates.md): urutan gate lokal.
+- [contracts/plantuml.md](../contracts/plantuml.md): cache dan batas PlantUML.

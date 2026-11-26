@@ -1,125 +1,119 @@
 # Kontrak Spesifikasi Block
 
-Kontrak ini membekukan 11 block type yang boleh muncul di `deck.yaml`, field
-wajib dan opsionalnya, serta aturan render native untuk table dan chart. Block
-adalah unit konten terkecil; block tidak memiliki geometri, style inline, atau
-teks yang diciptakan renderer.
+Kontrak ini membekukan konten yang boleh muncul pada slot `deck.yaml` schema
+v2. Ada tujuh tipe block author: `text`, `bullets`, `table`, `chart`,
+`diagram`, `metric`, dan `image`. Slot `point`, `step`, dan kuadran `matrix`
+adalah payload khusus yang dipetakan ke block teks, bukan tipe block tambahan.
+Block tidak memiliki geometri, style inline, atau teks yang diciptakan
+renderer.
 
-Status: F0 contract, version 1; diamendemen [ADR 0017](../decisions/0017-remove-caption-and-source.md).
-Sumber: AUTO_OFFICE_PLAN.md bagian 4.7, 4.8, dan 4.14.
+Status: aktif, schema `autooffice.deck/v2`.
+Sumber: `BLOCK_KINDS`, `LAYOUT_RULES`, dan validator payload di
+[`src/autooffice/deck/config/schema.py`](../../src/autooffice/deck/config/schema.py);
+renderer di `src/autooffice/deck/render/binder.py`.
 
 ## Bentuk data
 
 ```python
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
-class BlockSpec:
-    block_type: str
-    required: tuple[str, ...]
-    optional: tuple[str, ...]
-    key_leaves: tuple[str, ...]
-    allowed_in_preset: bool
-
-
-TABLE_SPEC = BlockSpec(
-    block_type="table",
-    required=("columns", "rows"),
-    optional=("emphasis_column",),
-    key_leaves=("hN", "rN.cM"),
-    allowed_in_preset=True,
-)
-
-DIVIDER_SPEC = BlockSpec(
-    block_type="divider",
-    required=(),
-    optional=(),
-    key_leaves=(),
-    allowed_in_preset=False,
-)
+class BlockIR:
+    slot: str
+    kind: str
+    payload: Mapping[str, object]
+    chart: ChartIR | None = None
 ```
 
-`allowed_in_preset` hanya `false` untuk `divider` dan `spacer`; validator
-menolak kedua tipe itu di layout preset. Sembilan tipe lain boleh dipakai di
-preset.
+`BlockIR.slot` adalah nama slot layout, bukan ID block author. `kind` adalah
+tipe renderer. Payload dibekukan menjadi mapping immutable. `chart` hanya diisi
+untuk block chart.
 
-## Daftar block
+## Tipe block author
 
-| Type | Wajib | Opsional | Key | Preset |
-| --- | --- | --- | --- | --- |
-| `text` | `text` | `heading`, `role` | `.text`, `.heading` | ya |
-| `bullets` | `items` | `ordered` | `.itemN.text` | ya |
-| `image` | `path`, `alt` | `fit` | tidak ada | ya |
-| `table` | `columns`, `rows` | `emphasis_column` | `.hN`, `.rN.cM` | ya |
-| `chart` | `kind`, `title`, `alt`, `categories`, `series` | `orientation`, `unit` | `.title`, `.catN`, `.seriesN.name`, `.seriesN.valueN` | ya |
-| `code` | `code` | `language`, `filename`, `line_numbers` | `.code`, `.filename` | ya |
-| `quote` | `text` | `attribution` | `.text`, `.attribution` | ya |
-| `diagram` | `source`, `alt` | tidak ada | tidak ada | ya |
-| `divider` | tidak ada | tidak ada | tidak ada | tidak |
-| `spacer` | tidak ada | `size` | tidak ada | tidak |
-| `metric` | `label`, `value` | `status` | `.label`, `.value` | ya |
+- `text`: field `text` wajib. Dipakai slot teks seperti `title`, `lead`,
+  `subtitle`, `body`, `note`, `credit`, dan `contact`.
+- `bullets`: field `items` wajib, berisi minimal satu string. Tidak ada field
+  `ordered`.
+- `table`: `columns` dan `rows` wajib; `emphasis_column` opsional.
+- `chart`: `kind`, `title`, `alt`, `categories`, dan `series` wajib;
+  `orientation`, `unit`, dan `legend` opsional.
+- `diagram`: `source` dan `alt` wajib.
+- `metric`: `value` dan `label` wajib; `status` hanya diterima pada slot KPI.
+- `image`: `source` dan `alt` wajib.
 
-Tidak ada block `callout`. Tipe di luar tabel ini ditolak validator. Field
-`caption` pada `image`, `table`, `chart`, `diagram`, dan `metric` sudah
-dihapus (ADR 0017) dan ditolak dengan pesan eksplisit.
+Tidak ada block `code`, `quote`, `divider`, `spacer`, atau `callout`. Field
+`caption`, `path`, `fit`, `role`, dan `id` block juga tidak ada.
+
+## Payload slot khusus
+
+- `point1` sampai `point3`: mapping `heading` opsional dan `text` wajib.
+- `step1` sampai `step4`: mapping `heading` opsional dan `text` wajib.
+- `q1` sampai `q4`: mapping `heading` dan `text`, keduanya wajib.
+- `summary`: metric `value` dan `label`; `status` tidak diterima.
+- `kpi1` sampai `kpi4`: metric `value`, `label`, dan `status` opsional.
+
+Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
+`DECK-UNKNOWN-KEY`.
 
 ## Aturan per tipe
 
-- `text`: `heading` dan `text` adalah inline Markdown; `role` salah satu dari
-  `display`, `title`, `lead`, `body`, `caption`, `label`, `kicker`.
-- `bullets`: minimal satu item; setiap item satu paragraf inline Markdown;
-  `ordered` boolean dengan default `false`.
-- `image`: path relatif, format `.png`, `.jpg`, `.jpeg`, atau `.webp`; `alt`
-  wajib non-kosong dan bukan key; `fit` hanya `contain` atau `cover`. Keterangan
-  gambar ditulis sebagai block `text` terpisah dengan `role: caption`.
-- `table`: jumlah sel setiap baris sama dengan jumlah kolom; tanpa merged cell,
-  nested table, rowspan, atau colspan; `emphasis_column` 1-based dan hanya
-  valid untuk layout `comparison`.
-- `chart`: `bar`, `line`, atau `donut`; detail slot warna di
-  [chart-contract.md](chart-contract.md).
-- `code`: literal plain text, tidak diparse sebagai Markdown; nomor baris
-  adalah chrome; code tidak boleh di-shrink.
-- `quote`: `text` inline Markdown; `attribution` satu baris.
-- `diagram`: `source` adalah path file `.puml`, dirender oleh PlantUML menjadi
-  gambar; `source` di sini bukan catatan sumber slide.
-- `divider`: ketebalan dan warna dari token, tanpa field teks.
-- `spacer`: `size` hanya `sm`, `md`, atau `lg`; bukan tinggi absolut.
-- `metric`: `status` hanya `neutral`, `success`, `warning`, atau `danger`.
+- `text`: string tidak kosong. Tidak ada parsing inline Markdown. Math
+  `$...$`/`$$...$$` diproses oleh renderer.
+- `bullets`: minimal satu item; setiap item string tidak kosong. Item
+  dirender sebagai paragraf terpisah pada placeholder bullet.
+- `table`: jumlah sel setiap baris sama dengan jumlah kolom; minimal satu
+  kolom dan satu baris data; maksimum 12 kolom dan 30 baris data. Header adalah
+  `columns`, bukan baris pertama `rows`. Tanpa merged cell, nested table,
+  rowspan, atau colspan.
+- `chart`: `bar`, `line`, atau `donut`; batas seri dan kategori ada di
+  [chart-contract.md](chart-contract.md). Chart native di PPTX dan linked
+  chart di Slides, bukan gambar.
+- `diagram`: `source` menunjuk satu berkas `.puml` relatif; dirender PlantUML
+  menjadi PNG. Diagram tetap gambar di Slides.
+- `metric`: `value` dan `label` teks tidak kosong; `status` hanya `neutral`,
+  `success`, `warning`, atau `danger`. Status tidak boleh menjadi satu-satunya
+  pembeda; label tetap wajib.
+- `image`: path relatif `.png`, `.jpg`, `.jpeg`, atau `.webp`; `alt` wajib
+  non-kosong. Gambar selalu contain tanpa crop dan tanpa regangan.
+
+## Statistik dan isi turunan
+
+- Tabel memakai `columns` sebagai header native dan `firstRow="1"`.
+- `emphasis_column` adalah indeks 1-based; nilainya harus di dalam jumlah
+  kolom. Field ini menyorot satu kolom dan diterima di tabel mana pun.
+- Chart `legend` adalah daftar teks manual. Bila ada, binder mengisi shape
+  `ph_legend` pada layout chart. Legend tidak dihitung otomatis.
+- `unit` menjadi judul sumbu nilai untuk `bar` dan `line`; `donut` tidak
+  memakai axis.
+- `alt` chart, diagram, dan image disimpan sebagai alt/deskripsi pada objek
+  native dan diverifikasi terhadap IR.
 
 ## Invariant
 
-- Tepat 11 block type; tidak ada tipe tambahan implisit.
-- `id`, `type`, dan aturan `span` mengikuti [deck-schema.md](deck-schema.md).
-- Block tidak memiliki `x`, `y`, `left`, `top`, `width`, `height`, `z`, atau
-  `position`.
-- Block tidak memiliki `font_size`, `color`, `margin`, `padding`, atau style inline.
+- Tepat tujuh tipe block author.
+- Slot hanya boleh memakai tipe yang ditetapkan layout.
+- Block tidak memiliki `x`, `y`, `left`, `top`, `width`, `height`, `z`,
+  `position`, `span`, `role`, atau style inline.
 - Field wajib tidak boleh kosong atau hanya spasi.
-- `role` hanya ada pada `text`; pada preset nilainya harus sama dengan role slot.
 - `image.alt` dan `diagram.alt` wajib non-kosong; `chart.alt` wajib non-kosong.
-- Table wajib native di PPTX dan Google Slides, bukan gambar atau kumpulan shape.
-- Table di PPTX memakai `shapes.add_table`; header adalah baris pertama.
+- Tabel wajib native di PPTX dan Google Slides, bukan gambar atau kumpulan
+  shape.
 - Chart wajib native di PPTX dan linked Sheets chart di Google Slides.
-- Chart tidak boleh menjadi gambar.
-- `divider` dan `spacer` tidak punya key, bukan konten teks, dan
-  `allowed_in_preset` bernilai false.
-- `notes` adalah field slide, bukan block. `source` pada block `diagram` adalah
-  path file `.puml`; field slide `source` sudah dihapus (ADR 0017).
-- Renderer tidak menciptakan teks, label, atau angka untuk block.
+- Renderer tidak menciptakan teks, label, angka, atau caption untuk block.
+- `notes` adalah field slide, bukan block. `source` adalah path media, bukan
+  catatan sumber.
 
 ## Acceptance
 
-Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini ada di suite terkait.
-
-| Aturan | Test kontrak |
+| Aturan | Bukti |
 | --- | --- |
-| Block `callout` dan tipe asing ditolak. | `tests/deck/test_schema.py::test_unknown_block_type_rejected` |
+| Tipe block asing dan field lama ditolak. | `tests/deck/test_schema.py` |
 | Field wajib hilang atau kosong ditolak per tipe. | `tests/deck/test_schema.py` |
-| Field geometri dan style inline ditolak. | `tests/deck/test_schema.py::test_geometry_field_rejected`, `tests/deck/test_schema.py::test_style_field_rejected` |
-| `image.alt` kosong dan format SVG ditolak. | `tests/deck/test_schema.py::test_image_alt_must_not_be_empty`, `tests/deck/test_schema.py::test_image_extension_must_be_supported` |
-| Table dengan jumlah sel tidak konsisten ditolak. | `tests/deck/test_schema.py::test_table_row_must_match_columns` |
-| Chart dengan jumlah nilai tidak sama dengan kategori ditolak. | `tests/deck/test_schema.py::test_chart_values_length_must_match_categories` |
-| Table native terdeteksi sebagai `table`, bukan gambar. | `tests/deck/test_build.py` |
-| Chart native terdeteksi sebagai chart part, bukan gambar. | `tests/deck/test_chart.py` |
-
-[Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
+| Field geometri, style, `role`, dan `caption` ditolak. | `tests/deck/test_schema.py` |
+| `image.alt` kosong dan format SVG ditolak. | `tests/deck/test_schema.py` |
+| Tabel tidak persegi dan melewati batas ditolak. | `tests/deck/test_schema.py` |
+| Chart dengan nilai tidak sama panjang ditolak. | `tests/deck/test_schema.py` |
+| Tabel native dan chart native terdeteksi pada output. | `tests/deck/test_build.py`, `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |

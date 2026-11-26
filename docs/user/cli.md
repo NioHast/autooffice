@@ -68,15 +68,15 @@ autooffice --help
 
 ### Input `.yaml`
 
-- `<stem>.pptx` dan `<stem>.transcript.md` bila `transcripts.md` ada.
-- Staging internal `<stem>.slides-upload.pptx`.
-- State `.autooffice/state/<stem>.json`, cache `.autooffice/cache/`, review
-  `.autooffice/review/`, dan intermediate `.autooffice-build/<stem>/`.
-- `--out DIR` hanya memindahkan artefak final. State, cache, intermediate,
-  dan review tetap di samping YAML agar pembersihan workspace aman.
-- Mode `--sync diff|pull|apply` tidak merender dan tidak membuat workspace;
-  mode tersebut juga tidak menghapus `.autooffice-build/<stem>/` yang sudah
-  ada.
+- Target `pptx` menulis `<stem>.pptx`, `build.json`, dan
+  `<stem>.transcript.md` bila `transcripts.md` ada.
+- Target `slides` menulis state `.autooffice/state/<stem>.json` di samping YAML.
+  PPTX dibangun di workspace sementara; tanpa `--keep`, workspace dihapus.
+- Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
+- `--out DIR` hanya memindahkan artefak final dan workspace sementara. State
+  dan cache tetap di samping YAML.
+- Tidak ada `.autooffice-build/` atau `.autooffice/review/` pada alur deck v2.
+- Tidak ada mode `--sync diff|pull|apply`.
 
 ## Flag
 
@@ -95,20 +95,27 @@ autooffice --help
 | `doctor` | `--json` | Cetak hasil sebagai JSON deterministik. |
 <!-- /generated -->
 
+> Tabel di atas dihasilkan dari parser saat ini. Semantik deck yang akan
+> berlaku: `--dry-run` didukung untuk `.yaml`, `--keep` didukung untuk
+> `.yaml`, dan `--sync` tidak didukung. Lane CLI menyelaraskan teks bantuan
+> parser dengan semantik ini.
+
 `--out` harus menunjuk direktori, bukan berkas. `--theme` menimpa
-`theme.name`. `--theme` untuk `.md`, `--keep` untuk `.yaml`, dan `--sync`
-tanpa target `slides` ditolak dengan kode keluar 2.
+`theme.name`. `--theme` untuk `.md` ditolak. `--keep` didukung untuk `.md` dan
+`.yaml`; pada deck flag ini mempertahankan workspace render sementara.
+`--sync` untuk deck selalu ditolak dengan kode keluar 2.
 
 ## Dry-run
 
-`--dry-run` hanya tersedia pada `build`. Untuk `.md`, dry-run membaca dokumen,
-memvalidasi skema front matter, lalu memeriksa `report_name`; caption, heading,
-dan aset tidak diperiksa pada tahap ini. Untuk `.yaml`, dry-run memvalidasi
-schema deck, aset deck, copy checker, transkrip, compiler, layout, dan coverage
-plan. Dry-run mencetak target yang dijalankan serta file yang akan ditulis,
-tetapi tidak menulis file atau state dan tidak menulis ke Drive, Sheets, atau
-Slides. Overflow, key hilang, atau dependency wajib yang tidak tersedia
-menghasilkan kode keluar nonzero.
+`--dry-run` didukung untuk input `.md` dan `.yaml`. Untuk `.md`, dry-run
+membaca dokumen, memvalidasi skema front matter, lalu memeriksa `report_name`;
+caption, heading, dan aset tidak diperiksa pada tahap ini. Dry-run mencetak
+target yang dijalankan serta file yang akan ditulis, tetapi tidak menulis file
+atau state.
+
+Untuk `.yaml`, dry-run memvalidasi schema v2, kontrak template, copy,
+transkrip, serta keberadaan aset tanpa merender PlantUML/math dan tanpa
+menulis output.
 
 ## Check dan doctor
 
@@ -116,8 +123,8 @@ menghasilkan kode keluar nonzero.
 
 - `.md`: skema front matter, caption tabel dan alt text gambar, serta urutan
   heading body. `check` tidak memeriksa keberadaan gambar atau bibliografi.
-- `.yaml`: schema, compiler, coverage plan, layout/overflow, copy checker, dan
-  transcript validation bila modul dan berkasnya tersedia.
+- `.yaml`: schema v2, kontrak template, copy checker, transkrip, serta
+  keberadaan gambar dan `.puml`. `check` tidak merender PlantUML atau math.
 
 `autooffice doctor` memeriksa Python, Pandoc, PlantUML, integritas aset font
 pengukuran Liberation Sans, extra Google, kredensial OAuth lokal, dan izin
@@ -128,8 +135,9 @@ Target `slides` mewajibkan token Google. Tidak ada pemeriksaan Word,
 PowerPoint, COM, atau `pywin32`.
 
 Pemeriksaan `plantuml` melaporkan path dan versi engine. Diagram memerlukan
-Java 21 dan PlantUML 1.2026.10 atau lebih baru; rinciannya ada di
-[plantuml.md](plantuml.md).
+Java 21 dan PlantUML; versi 1.2026.10 adalah acuan dokumentasi, bukan
+pemeriksaan runtime. Deck memakai `AUTOOFFICE_PLANTUML` dan
+`AUTOOFFICE_JAVA`. Rinciannya ada di [plantuml.md](plantuml.md).
 
 ## Glosarium
 
@@ -142,9 +150,9 @@ ada, build gagal dengan `TERMS-GLOSSARY`. Istilah duplikat ditolak dengan
 ## Font PPTX
 
 Target `pptx` memakai family `Arial`. AutoOffice tidak menanam font ke PPTX
-dan tidak memerlukan font terpasang di mesin build. Layout diukur dengan
-Liberation Sans, font metrik-kompatibel Arial, sehingga ukuran dan posisi
-konsisten dengan Arial.
+dan tidak memerlukan font terpasang di mesin build. Geometri teks berasal dari
+template; Liberation Sans, font metrik-kompatibel Arial, dipakai untuk
+mengukur tinggi tabel.
 
 Di Android, Linux, atau lingkungan tanpa Arial, aplikasi dapat mengganti
 Arial dengan Liberation Sans atau font substitusi lain. Tata letak umumnya
@@ -167,9 +175,9 @@ dari Word atau PowerPoint. AutoOffice tidak menyediakan installer font.
 autooffice build document.md --target docx
 autooffice build document.md --target docx --keep
 autooffice build document.md --target docx --out out
-autooffice build deck.yaml --target pptx
 autooffice build deck.yaml --target pptx --dry-run
-autooffice build deck.yaml --target slides --sync diff
+autooffice build deck.yaml --target pptx
+autooffice build deck.yaml --target slides
 autooffice check document.md
 autooffice check deck.yaml --target pptx
 autooffice doctor --json

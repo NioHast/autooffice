@@ -7,7 +7,7 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 
 - [Pohon ringkas](#pohon-ringkas)
 - [Berkas dan tanggung jawab](#berkas-dan-tanggung-jawab)
-- [Data paket DOCX](#data-paket-docx)
+- [Data paket](#data-paket)
 - [Artefak yang tidak dilacak](#artefak-yang-tidak-dilacak)
 
 ## Pohon ringkas
@@ -21,8 +21,9 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 |-- src/
 |   `-- autooffice/
 |       |-- cli/                 # entry point, target, output, check, doctor
-|       |-- common/              # helper ZIP lintas domain
-|       |-- deck/                # model, layout, render, chart, copy, media
+|       |-- common/              # utilitas umum lintas domain
+|       |-- deck/                # schema, IR, template, render, verify, slides
+|       |   `-- data/            # template-spec.yaml dan dua template PPTX
 |       |-- docx/
 |       |   |-- config/          # schema front matter dan resolusi reference
 |       |   |-- contracts/       # kontrak kode dan kasus
@@ -35,9 +36,9 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 |       |   |-- document.py      # pembaca document.md
 |       |   |-- numbering.py     # mode heading_numbering dan numId
 |       |   `-- errors.py
-|       |-- google/              # Drive, Sheets, Slides, state, OAuth
-|       |-- assets/fonts/        # Liberation Sans untuk pengukuran layout
-|       `-- design/              # token, theme Arial, pengukuran
+|       |-- google/              # OAuth dan helper Drive
+|       |-- assets/fonts/        # Liberation Sans untuk pengukuran tabel
+|       `-- design/              # token, theme Arial, kontras
 |-- examples/
 |-- docs/
 |-- tools/
@@ -49,10 +50,11 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 | Path | Tanggung jawab |
 | --- | --- |
 | `src/autooffice/cli/main.py` | Parser `autooffice` dan handler `check`, `build`, `doctor`. |
-| `src/autooffice/cli/build.py` | Orkestrasi build Markdown dan deck, preflight renderer dan Google. |
+| `src/autooffice/cli/build.py` | Orkestrasi build Markdown. |
+| `src/autooffice/cli/deck_build.py` | Jembatan CLI ke build PPTX, check deck, dan publish Slides. |
 | `src/autooffice/cli/docx_build.py` | Jembatan CLI ke pipeline DOCX dan `DocumentPackageAdapter`. |
 | `src/autooffice/cli/targets.py` | Matriks target, parsing target, deteksi input. |
-| `src/autooffice/cli/outputs.py` | Path output, intermediate, state, cache, dan tulis atomik. |
+| `src/autooffice/cli/outputs.py` | Path output, state, cache, workspace, dan tulis atomik. |
 | `src/autooffice/docx/paths.py` | Nama path intermediate Pandoc yang dipakai engine dan CLI. |
 | `src/autooffice/docx/engine/pipeline.py` | Urutan build DOCX, peran section, Pandoc, manifest. |
 | `src/autooffice/docx/engine/metadata.py` | Kurasi metadata Pandoc. |
@@ -65,17 +67,26 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 | `src/autooffice/docx/plantuml/` | Render PNG, cache persisten, materialisasi Markdown. |
 | `src/autooffice/docx/validate/` | Validasi caption, alt text, marker, urutan heading. |
 | `src/autooffice/docx/contracts/` | Kontrak kode dan kasus yang diperiksa gate. |
-| `src/autooffice/deck/` | Compiler DeckIR, layout, copy checker, renderer, chart, media. |
+| `src/autooffice/deck/config/` | Loader dan schema v2. |
+| `src/autooffice/deck/model/` | `DeckIR`, `SlideIR`, `BlockIR`, `ChartIR`. |
+| `src/autooffice/deck/template/` | Kontrak spec dan template PPTX. |
+| `src/autooffice/deck/render/` | Aspose binder dan build PPTX. |
+| `src/autooffice/deck/verify/` | Verifier output PPTX. |
+| `src/autooffice/deck/slides/` | Variant, Sheets, linked chart, publish, state. |
+| `src/autooffice/deck/copy/` | Copy checker dan config. |
+| `src/autooffice/deck/transcript/` | Parser dan writer transkrip. |
+| `src/autooffice/deck/math/` | Parser math, OMML, dan PNG Slides. |
+| `src/autooffice/deck/data/` | `template-spec.yaml`, template PPTX, dan hash. |
 | `src/autooffice/design/` | Token, theme, warna, dan kontras. |
-| `src/autooffice/google/` | Autentikasi, Drive, Sheets, Slides, state, dan diff. |
+| `src/autooffice/google/` | Autentikasi OAuth dan helper Drive. |
 | `examples/<name>/` | `document.md` atau `deck.yaml` beserta aset dan `out/`. |
 | `docs/user/` | Panduan pengguna dan penulis. |
 | `docs/dev/` | Arsitektur engine, tes, gate, dan panduan kontribusi. |
 | `tools/quality/` | Gate dan checker deterministik. |
 | `tools/reference/` | Builder, checker, dan katalog `reference.docx`. |
-| `tests/` | Suite CLI, DOCX, deck, design, Google, performa, dan properti. |
+| `tests/` | Suite CLI, DOCX, deck, design, Google, dan packaging. |
 
-## Data paket DOCX
+## Data paket
 
 `src/autooffice/docx/data/` adalah bagian paket, bukan direktori kerja pengguna.
 Jangan menaruh output build di sana.
@@ -91,6 +102,11 @@ docx/data/
 
 Format dipilih dari kunci `format` di front matter. Default `undip-msi`.
 
+Data template deck berada di `src/autooffice/deck/data/`:
+`template-spec.yaml`, `templates/template-indigo.pptx`,
+`templates/template-hitam.pptx`, dan `templates/templates.sha256`. Semuanya
+dibaca dari package data, bukan dari working directory pengguna.
+
 ## Artefak yang tidak dilacak
 
 Artefak berikut ditulis di samping input atau di `examples/<name>/`:
@@ -100,10 +116,9 @@ Artefak berikut ditulis di samping input atau di `examples/<name>/`:
 - intermediate DOCX: `<report_name>.pandoc.docx` saat `--keep`;
 - workspace DOCX: `<report_name>.build` saat `--keep`;
 - cache PlantUML DOCX: `.laporan/cache/plantuml/`;
-- deck: `<stem>.pptx`, `<stem>.transcript.md`, `<stem>.slides-upload.pptx`;
-- state deck: `.autooffice/state/`, `.autooffice/cache/`,
-  `.autooffice/review/`;
-- workspace deck: `.autooffice-build/<stem>/`;
+- deck: `<stem>.pptx`, `<stem>.transcript.md`, dan workspace sementara;
+- state deck: `.autooffice/state/<stem>.json`;
+- cache deck: `.autooffice/cache/plantuml/`, `.autooffice/cache/omml/`;
 - output contoh: `examples/<name>/out/`.
 
 Semua di-ignore Git. Jangan menyunting artefak ini sebagai sumber.

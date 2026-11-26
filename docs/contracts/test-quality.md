@@ -46,8 +46,8 @@ bermakna. Test adalah kontrak yang dapat dieksekusi, bukan pelengkap gate.
     Fixture besar wajib punya alasan dan tidak menggantikan assertion
     semantik.
 13. Baseline DOCX dibuat dari pipeline DOCX legacy sebelum kode lama dihapus.
-    Fake Google berada di `src/autooffice/google` atau
-    `tests/fixtures/google/` dengan kontrak yang jelas.
+    Fake Google berada di `tests/deck/slides/` atau `tests/fixtures/google/`
+    dengan kontrak protokol yang jelas; tidak ada fake di `src/`.
 14. Visual test tidak memakai Office atau COM. Verifikasi visual PPTX dilakukan
     manual; perbedaan font atau aplikasi pelihat dilaporkan, bukan diabaikan.
 15. `tools/quality/check_tests.py` memeriksa tidak ada test tanpa assertion,
@@ -59,18 +59,22 @@ bermakna. Test adalah kontrak yang dapat dieksekusi, bukan pelengkap gate.
 ```python
 import pytest
 
-from autooffice.deck.charts import ChartSpecError, build_chart_spec
+from autooffice.deck.config.schema import validate_deck
+from autooffice.deck.errors import DeckError
 
 
-def test_chart_rejects_five_series(deck_factory):
-    deck = deck_factory(series=5)
+def test_chart_rejects_five_series(deck_payload):
+    payload = deck_payload(series=5)
 
-    with pytest.raises(ChartSpecError, match="maksimal 4 seri"):
-        build_chart_spec(deck.slides[0].blocks[0])
+    with pytest.raises(DeckError) as caught:
+        validate_deck(payload)
+
+    assert caught.value.code == "DECK-SCHEMA"
+    assert caught.value.path == "slides[0].chart1.series"
 ```
 
 Test ini deterministik, tidak memakai network, tidak menulis file, dan
-menguji batas kontrak chart. Fixture `deck_factory` hanya membangun data di
+menguji batas kontrak chart. Fixture `deck_payload` hanya membangun mapping di
 memori.
 
 ## Aturan fixture
@@ -86,15 +90,14 @@ memori.
 
 ## Pemetaan acceptance
 
-Catatan F0: test bentuk ada di `tests/deck/test_schema.py` dan `tests/deck/test_layouts_extra.py`. Test perilaku yang disebut di tabel ini dijadwalkan di lane implementasi terkait.
+Test bentuk deck ada di `tests/deck/test_schema.py`; test perilaku tersebar di
+suite per modul.
 
 | Invarian | Bukti |
 | --- | --- |
-| Tidak ada network dan sleep | `tools/quality/check_tests.py` (planned); review `tests/**`. |
+| Tidak ada network dan sleep | `tools/quality/check_tests.py` dan review `tests/**`. |
 | Assertion perilaku | Checker AST dan review test. |
-| Determinisme golden | `tests/golden/**` (planned); golden update flag. |
-| Fake Google | `tests/google/**`. |
+| Determinisme output | Test build dan packaging deck/DOCX. |
+| Fake Google | `tests/deck/slides/**`, `tests/google/**`. |
 | Isolasi `tmp_path` | Checker dan review fixture. |
-| Verifikasi visual manual | Review PPTX dan PDF ekspor manual. |
-
-[Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
+| Verifikasi visual manual | Review PPTX dan PDF ekspor manual; tidak ada gate pixel. |
