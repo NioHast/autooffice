@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from autooffice.cli import CliError
-from autooffice.cli.outputs import deck_outputs
+from autooffice.cli.outputs import validate_deck_outputs
 
 _SENTINEL = "jangan hilang"
 _OUTSIDE = "sentinel luar"
@@ -78,7 +78,7 @@ def test_deck_outputs_rejects_state_root_link_to_internal_target(
     _dir_link_or_skip(link, target)
     try:
         with pytest.raises(CliError) as error:
-            deck_outputs(source)
+            validate_deck_outputs(source)
 
         assert error.value.code == "CLI-STATE-PATH"
         assert source.read_text(encoding="utf-8") == "sumber"
@@ -99,7 +99,7 @@ def test_deck_outputs_rejects_state_child_link_to_git(tmp_path: Path, child: str
     _dir_link_or_skip(link, target)
     try:
         with pytest.raises(CliError) as error:
-            deck_outputs(source)
+            validate_deck_outputs(source)
 
         assert error.value.code == "CLI-STATE-PATH"
         assert source.read_text(encoding="utf-8") == "sumber"
@@ -114,4 +114,4 @@ def test_normal_state_directories_are_accepted(tmp_path: Path) -> None:
     document = source.parent
     (document / ".autooffice" / "state").mkdir(parents=True)
 
-    assert deck_outputs(source).state == document / ".autooffice" / "state" / "deck.json"
+    assert validate_deck_outputs(source).state == document / ".autooffice" / "state" / "deck.json"

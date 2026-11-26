@@ -6,9 +6,9 @@ import pytest
 
 from autooffice.cli import CliError
 from autooffice.cli.outputs import (
-    deck_outputs,
     docx_output_path,
     resolve_output_directory,
+    validate_deck_outputs,
 )
 
 
@@ -33,7 +33,7 @@ def test_docx_output_path_out_overrides_final_artifact(tmp_path: Path) -> None:
 
 def test_deck_outputs_example_layout(tmp_path: Path) -> None:
     source = tmp_path / "examples" / "demo" / "deck.yaml"
-    outputs = deck_outputs(source)
+    outputs = validate_deck_outputs(source)
     assert outputs.output_dir == source.parent / "out"
     assert outputs.pptx == source.parent / "out" / "deck.pptx"
     assert outputs.state == source.parent / ".autooffice" / "state" / "deck.json"
@@ -42,7 +42,7 @@ def test_deck_outputs_example_layout(tmp_path: Path) -> None:
 def test_deck_outputs_out_keeps_state_identity(tmp_path: Path) -> None:
     source = tmp_path / "deck.yaml"
     out = tmp_path / "out"
-    outputs = deck_outputs(source, out)
+    outputs = validate_deck_outputs(source, out)
     assert outputs.pptx == out / "deck.pptx"
     assert outputs.state == tmp_path / ".autooffice" / "state" / "deck.json"
 
@@ -71,7 +71,7 @@ def test_deck_outputs_rejects_dot_only_stems_without_deleting_files(
     sentinel.write_text("jangan hilang", encoding="utf-8")
 
     with pytest.raises(CliError) as error:
-        deck_outputs(source)
+        validate_deck_outputs(source)
 
     assert error.value.code == "CLI-INPUT-NAME"
     assert error.value.exit_code == 2
@@ -98,7 +98,7 @@ def test_deck_outputs_rejects_windows_reserved_device_name(tmp_path: Path) -> No
     source.write_text("schema: autooffice.deck/v1\n", encoding="utf-8")
 
     with pytest.raises(CliError, match="perangkat Windows") as error:
-        deck_outputs(source)
+        validate_deck_outputs(source)
 
     assert error.value.code == "CLI-INPUT-NAME"
 
@@ -114,7 +114,7 @@ def test_output_names_reject_excessive_length(tmp_path: Path) -> None:
     source = tmp_path / f"{long_name}.yaml"
     source.write_text("schema: autooffice.deck/v1\n", encoding="utf-8")
     with pytest.raises(CliError, match="terlalu panjang") as deck_error:
-        deck_outputs(source)
+        validate_deck_outputs(source)
     assert deck_error.value.code == "CLI-INPUT-NAME"
 
 

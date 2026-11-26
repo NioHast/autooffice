@@ -11,7 +11,7 @@ from autooffice.deck.model.ir import DeckIR
 
 from . import CliError
 from .deck_assets import MissingAsset, format_missing_assets, missing_deck_assets
-from .outputs import deck_outputs, resolve_output_directory, validate_output_directory
+from .outputs import validate_deck_outputs
 
 __all__ = [
     "DeckValidation",
@@ -81,7 +81,7 @@ def build_deck_command(
     from autooffice.deck import build_deck
 
     try:
-        outputs = deck_outputs(input, out)
+        outputs = validate_deck_outputs(input, out)
         _require_assets(input)
         result = build_deck(input, outputs.pptx, theme=theme, keep=keep)
     except DeckError as exc:
@@ -116,10 +116,10 @@ def build_slides_command(
     from autooffice.google import GoogleError
 
     try:
-        # Kredensial diperiksa lebih dulu agar pengguna melihat akar masalah
-        # autentikasi sebelum validasi deck yang lebih mahal.
+        # Validasi output dan state lebih dulu agar error penggunaan sama dengan
+        # dry-run; kredensial baru diperiksa setelah path build pasti valid.
+        outputs = validate_deck_outputs(input, out)
         selected = _google_clients() if clients is None else clients
-        outputs = deck_outputs(input, out)
         _require_assets(input)
         result = build_slides(
             input,
@@ -178,12 +178,13 @@ def dry_run_deck_command(
 ) -> int:
     """Validasi penuh deck tanpa menulis output atau memanggil Google.
 
-    ``--out`` divalidasi seperti build (termasuk leluhur yang dapat ditulisi)
+    Validasi output dan state memakai fungsi yang sama dengan build, sehingga
+    stem, direktori output, dan identitas ``.autooffice`` diperiksa identik
     tanpa membuat direktori. Warning copy dan jumlah slide dilaporkan ke
     stdout agar pengguna melihat rencana tanpa efek samping.
     """
     try:
-        validate_output_directory(resolve_output_directory(input, out))
+        validate_deck_outputs(input, out)
         validation = validate_deck(input, theme)
     except DeckError as exc:
         _print_deck_error(exc)
