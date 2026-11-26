@@ -14,7 +14,7 @@ mengekspor slide ke PNG lewat PowerPoint COM.
 
 Verifikasi visual dilakukan manual:
 
-1. Build PPTX dengan `uv run autooffice build deck.v2.yaml --target pptx`.
+1. Build PPTX dengan `uv run autooffice build deck.yaml --target pptx`.
 2. Buka PPTX di PowerPoint, Google Slides, atau LibreOffice.
 3. Periksa layout, overflow, chart, tabel, dan gambar.
 4. Bila perlu, ekspor PDF manual dan review hasilnya. Lihat

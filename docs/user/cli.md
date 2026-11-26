@@ -78,8 +78,8 @@ autooffice --help
   dry-run atau build target `slides` menolak sebelum publish, sehingga tidak
   ada panggilan Google yang terlanjur berjalan.
 - Workspace intermediate deck memakai `.<stem>-*` untuk target `pptx` dan
-  `.<stem>-slides-*` untuk target `slides`. Contoh untuk `deck.v2.yaml`:
-  `.deck.v2-*` dan `.deck.v2-slides-*`. `--keep` mempertahankannya dan
+  `.<stem>-slides-*` untuk target `slides`. Contoh untuk `deck.yaml`:
+  `.deck-*` dan `.deck-slides-*`. `--keep` mempertahankannya dan
   mencetak `[INFO] intermediate dipertahankan: <path>`.
 - Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
 - `--out DIR` hanya memindahkan artefak final dan workspace sementara. State

@@ -110,8 +110,8 @@ menunjuk berkas `.puml` di `diagrams/`, misalnya
 `diagrams/01-flowchart.puml`; PlantUML merender PNG saat build.
 
 ```bash
-uv run autooffice check examples/demo-deck/deck.v2.yaml
-uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx
+uv run autooffice check examples/demo-deck/deck.yaml
+uv run autooffice build examples/demo-deck/deck.yaml --target pptx
 ```
 
 Hasil ditulis ke `examples/demo-deck/out/`. Target `slides` memerlukan extra

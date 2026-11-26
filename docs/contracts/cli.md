@@ -111,8 +111,8 @@ Input `.yaml`:
   menulis state `.autooffice/state/<stem>.json` di samping YAML. Tanpa
   `--keep`, PPTX sementara tidak ditinggalkan.
 - Workspace target `pptx` memakai pola `.<stem>-*`; target `slides` memakai
-  `.<stem>-slides-*`. Untuk `deck.v2.yaml`, contohnya `.deck.v2-*` dan
-  `.deck.v2-slides-*`. `--keep` mempertahankannya dan mencetak
+  `.<stem>-slides-*`. Untuk `deck.yaml`, contohnya `.deck-*` dan
+  `.deck-slides-*`. `--keep` mempertahankannya dan mencetak
   `[INFO] intermediate dipertahankan: <path>`.
 - Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
 - `--out DIR` mengubah direktori artefak final. State dan cache tetap berada
@@ -193,15 +193,15 @@ keluar dengan status 2 sebelum perintah dijalankan.
 ## Contoh
 
 ```bash
-autooffice build examples/demo-deck/deck.v2.yaml --target pptx --dry-run
-autooffice build examples/demo-deck/deck.v2.yaml --target pptx --out out
-autooffice build examples/demo-deck/deck.v2.yaml --target slides
+autooffice build examples/demo-deck/deck.yaml --target pptx --dry-run
+autooffice build examples/demo-deck/deck.yaml --target pptx --out out
+autooffice build examples/demo-deck/deck.yaml --target slides
 autooffice build examples/thesis-single/document.md --target docx --keep
 autooffice check examples/thesis-single/document.md
 ```
 
 Perintah pertama hanya memvalidasi dan mencetak slide/target. Perintah kedua
-menulis `out/deck.v2.pptx` dan `out/build.json` tanpa memanggil Google.
+menulis `out/deck.pptx` dan `out/build.json` tanpa memanggil Google.
 Perintah ketiga membangun dan mem-push presentasi baru, lalu menulis state di
 samping YAML. Perintah keempat menulis DOCX dan `build.json` serta
 mempertahankan intermediate dan workspace.

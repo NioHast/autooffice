@@ -1,13 +1,13 @@
 # Demo Deck AutoOffice
 
-`deck.v2.yaml` adalah satu-satunya contoh deck yang didukung. Berkas ini memakai
+`deck.yaml` adalah satu-satunya contoh deck yang didukung. Berkas ini memakai
 schema `autooffice.deck/v2`, berisi 26 slide, dan menampilkan seluruh 16 layout
 serta empat tampilan chart. Deck v1 sudah dihapus; riwayatnya tersedia di Git.
 
 ```bash
-uv run autooffice check examples/demo-deck/deck.v2.yaml
-uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx
-uv run autooffice build examples/demo-deck/deck.v2.yaml --target slides
+uv run autooffice check examples/demo-deck/deck.yaml
+uv run autooffice build examples/demo-deck/deck.yaml --target pptx
+uv run autooffice build examples/demo-deck/deck.yaml --target slides
 ```
 
 Output PPTX dan manifest ditulis ke `examples/demo-deck/out/`. Target `slides`

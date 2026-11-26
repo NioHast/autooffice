@@ -105,12 +105,14 @@ dan lolos `sha256sum -c templates.sha256` dari direktori template.
 
 | Artefak | sha256 | Slide | Warning |
 | --- | --- | ---: | ---: |
-| `examples/demo-deck/deck.v2.yaml` (indigo) | `b64b2808409f43bc84f51594cda4b5be1e9bd49aa17838d58aba957677fdfc12` | 26 | 0 |
+| `examples/demo-deck/deck.yaml` (indigo) | `b64b2808409f43bc84f51594cda4b5be1e9bd49aa17838d58aba957677fdfc12` | 26 | 0 |
 | `C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo) | `90bf697576149f91db38ae81910fdc00218e53992b851bffefd352dcbdd37bf3` | 15 | 0 |
 
 Demo v2: 26 slide, 4 chart, 2 tabel, 4 picture, 26 notes.
 Metpen v2: 15 slide, 0 chart, 3 tabel, 3 picture, 15 notes.
 Warning dibaca dari array `warnings` di `build.json`; keduanya kosong.
+Rename berkas demo tidak mengubah hash karena nama berkas input tidak masuk
+byte output.
 
 ### Re-baseline `bc14f4e`
 
@@ -158,10 +160,10 @@ angka DOCX tidak diubah.
 export AUTOOFFICE_PLANTUML=C:/Users/nioha/AppData/Local/Programs/autooffice-plantuml/plantuml.jar
 export AUTOOFFICE_JAVA=C:/Users/nioha/AppData/Local/Programs/autooffice-plantuml/jre/bin/java.exe
 a=$(mktemp -d); b=$(mktemp -d)
-uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --out "$a"
-uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --out "$b"
-sha256sum "$a/deck.v2.pptx" "$b/deck.v2.pptx"
-cmp "$a/deck.v2.pptx" "$b/deck.v2.pptx"
+uv run autooffice build examples/demo-deck/deck.yaml --target pptx --out "$a"
+uv run autooffice build examples/demo-deck/deck.yaml --target pptx --out "$b"
+sha256sum "$a/deck.pptx" "$b/deck.pptx"
+cmp "$a/deck.pptx" "$b/deck.pptx"
 ```
 
 Ulangi dua build terakhir dengan `C:/dev/apps/metpen/deck/deck.v2.yaml` untuk

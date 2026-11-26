@@ -108,8 +108,8 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 ```bash
 uv run autooffice check document.md
 uv run autooffice build document.md --target docx
-uv run autooffice check examples/demo-deck/deck.v2.yaml
-uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx
+uv run autooffice check examples/demo-deck/deck.yaml
+uv run autooffice build examples/demo-deck/deck.yaml --target pptx
 uv run autooffice doctor
 ```
 
