@@ -81,6 +81,16 @@ def _environ(tmp_path: Path) -> dict[str, str]:
     }
 
 
+def _clear_corpus_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pastikan test skip tidak mewarisi env ambient mesin."""
+    for name in (
+        check_deck_corpus.PLANTUML_ENV_VAR,
+        check_deck_corpus.JAVA_ENV_VAR,
+        check_deck_corpus.REQUIRE_CORPUS_ENV_VAR,
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
 def test_matching_hash_passes_and_cleans_workspace(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -327,7 +337,11 @@ def test_default_baseline_path_is_resolved_at_call_time(
     assert str(custom) in result.messages[0]
 
 
-def test_missing_environment_is_skipped(tmp_path: Path) -> None:
+def test_missing_environment_is_skipped(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _clear_corpus_environment(monkeypatch)
     payload = b"deck"
     build, calls = _builder((payload, payload))
 
@@ -371,8 +385,10 @@ def test_require_corpus_enabled_values_fail_without_tools(
 @pytest.mark.parametrize("value", [None, "0", "false", "no", "ya", "on", ""])
 def test_require_corpus_unset_or_unknown_value_still_skips(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
     value: str | None,
 ) -> None:
+    _clear_corpus_environment(monkeypatch)
     payload = b"deck"
     build, calls = _builder((payload, payload))
     environ: dict[str, str] = {}
@@ -408,7 +424,11 @@ def test_require_corpus_true_with_tools_runs_build(tmp_path: Path) -> None:
     assert len(calls) == 2
 
 
-def test_missing_plantuml_jar_is_skipped(tmp_path: Path) -> None:
+def test_missing_plantuml_jar_is_skipped(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _clear_corpus_environment(monkeypatch)
     payload = b"deck"
     build, calls = _builder((payload, payload))
     environ = _environ(tmp_path)
@@ -426,22 +446,48 @@ def test_missing_plantuml_jar_is_skipped(tmp_path: Path) -> None:
     assert "tidak ditemukan" in result.messages[0]
 
 
-def test_main_prints_skip_note(
+def test_main_without_require_prints_skip_note(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    _clear_corpus_environment(monkeypatch)
     baseline = _baseline(tmp_path, sha256="0" * 64)
     monkeypatch.setattr(check_deck_corpus, "BASELINE_PATH", baseline)
-    monkeypatch.delenv(check_deck_corpus.PLANTUML_ENV_VAR, raising=False)
-    monkeypatch.delenv(check_deck_corpus.JAVA_ENV_VAR, raising=False)
 
     code = check_deck_corpus.main()
     output = capsys.readouterr().out
 
     assert code == 0
     assert "[LEWATI]" in output
-    assert "dilewati" not in output
+
+
+def test_main_strict_ambient_without_tools_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _clear_corpus_environment(monkeypatch)
+    monkeypatch.setenv(check_deck_corpus.REQUIRE_CORPUS_ENV_VAR, "1")
+    baseline = _baseline(tmp_path, sha256="0" * 64)
+    monkeypatch.setattr(check_deck_corpus, "BASELINE_PATH", baseline)
+
+    code = check_deck_corpus.main()
+    error = capsys.readouterr().err
+
+    assert code == 1
+    assert "[GAGAL]" in error
+    assert "AUTOOFFICE_PLANTUML" in error
+    assert "AUTOOFFICE_JAVA" in error
+
+
+def test_main_accepts_injected_environ(capsys: pytest.CaptureFixture[str]) -> None:
+    code = check_deck_corpus.main(environ={check_deck_corpus.REQUIRE_CORPUS_ENV_VAR: "1"})
+    error = capsys.readouterr().err
+
+    assert code == 1
+    assert "AUTOOFFICE_PLANTUML" in error
+    assert "AUTOOFFICE_JAVA" in error
 
 
 def test_repository_baseline_is_valid_and_source_exists() -> None:
