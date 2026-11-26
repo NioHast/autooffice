@@ -141,6 +141,64 @@ def test_deck_outputs_rejects_nested_cache_link_to_git(
         _remove_dir_link(link)
 
 
+def test_deck_outputs_rejects_unregistered_cache_subpath_link(tmp_path: Path) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    document = source.parent
+    cache_root = document / ".autooffice" / "cache"
+    cache_root.mkdir(parents=True)
+    target, sentinel = _target_with_sentinel(document, ".git")
+    link = cache_root / "anything"
+    _dir_link_or_skip(link, target)
+    try:
+        with pytest.raises(CliError) as error:
+            validate_deck_outputs(source)
+
+        assert error.value.code == "CLI-STATE-PATH"
+        assert ".autooffice/cache/anything" in str(error.value)
+        assert sentinel.read_text(encoding="utf-8") == _SENTINEL
+    finally:
+        _remove_dir_link(link)
+
+
+def test_deck_outputs_rejects_link_at_depth_two(tmp_path: Path) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    document = source.parent
+    cache_root = document / ".autooffice" / "cache" / "a"
+    cache_root.mkdir(parents=True)
+    target, sentinel = _target_with_sentinel(document, ".git")
+    link = cache_root / "b"
+    _dir_link_or_skip(link, target)
+    try:
+        with pytest.raises(CliError) as error:
+            validate_deck_outputs(source)
+
+        assert error.value.code == "CLI-STATE-PATH"
+        assert ".autooffice/cache/a/b" in str(error.value)
+        assert sentinel.read_text(encoding="utf-8") == _SENTINEL
+    finally:
+        _remove_dir_link(link)
+
+
+def test_deck_outputs_accepts_regular_files_inside_state(tmp_path: Path) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    autooffice = source.parent / ".autooffice"
+    state_dir = autooffice / "state"
+    cache_dir = autooffice / "cache" / "plantuml"
+    state_dir.mkdir(parents=True)
+    cache_dir.mkdir(parents=True)
+    state_file = state_dir / "deck.json"
+    state_file.write_text("{}", encoding="utf-8")
+    (cache_dir / "hash.png").write_bytes(b"png")
+    (autooffice / "newdir").mkdir()
+    (autooffice / "newdir" / "note.txt").write_text("catatan", encoding="utf-8")
+
+    outputs = validate_deck_outputs(source)
+
+    assert outputs.state == state_file
+    assert state_file.read_text(encoding="utf-8") == "{}"
+    assert (cache_dir / "hash.png").read_bytes() == b"png"
+
+
 @pytest.mark.parametrize(
     "relative",
     [Path(".autooffice"), Path(".autooffice/state"), Path(".autooffice/cache")],

@@ -367,60 +367,78 @@ def _resolve_document_directory(
         ) from exc
 
 
-def _require_exact_internal_path(
-    path: Path,
-    expected: Path,
-    *,
-    document_dir: Path,
-    code: str,
-    source: Path,
-) -> Path:
-    """Resolve ``path`` dan wajibkan identitasnya tepat sama dengan ``expected``.
-
-    Root internal (``.autooffice`` dan subdirektorinya) boleh berupa
-    symlink/junction hanya bila target hasil resolve memiliki parent dan nama
-    yang persis sama dengan path yang diharapkan. Junction ke ``.git``,
-    ``assets``, direktori dokumen, atau nama lain ditolak agar state tidak
-    ditulis di luar identitas workspace.
-    """
-
-    is_link = _is_link(path)
+def _state_label(path: Path, state_root: Path) -> str:
+    """Label relatif stabil untuk pesan error invariant ``.autooffice``."""
+    if path == state_root:
+        return ".autooffice"
     try:
-        resolved = path.resolve(strict=True) if is_link else path.resolve()
+        relative = path.relative_to(state_root).as_posix()
+    except ValueError:
+        return str(path)
+    return f".autooffice/{relative}"
+
+
+def _require_real_state_entry(path: Path, state_root: Path, source: Path) -> None:
+    """Pastikan satu entri ``.autooffice`` bukan symlink/junction dan di dalam root."""
+    label = _state_label(path, state_root)
+    try:
+        resolved = path.resolve()
     except (OSError, RuntimeError) as exc:
         raise CliError(
-            f"path internal tidak dapat di-resolve: {path}: {exc}",
-            code=code,
+            f"{label} tidak dapat di-resolve: {exc}",
+            code="CLI-STATE-PATH",
             exit_code=2,
             path=str(source),
         ) from exc
-    if resolved == expected:
-        if resolved.exists() and not resolved.is_dir():
+    if _is_link(path) or resolved != path:
+        if resolved.is_relative_to(state_root):
             raise CliError(
-                f"path internal bukan direktori: {path}",
-                code=code,
+                f"{label} tidak boleh symlink/junction: {path} -> {resolved}",
+                code="CLI-STATE-PATH",
                 exit_code=2,
                 path=str(source),
             )
-        return resolved
-    if resolved == document_dir or not resolved.is_relative_to(document_dir):
         raise CliError(
-            f"symlink/junction keluar dari direktori deck: {path} -> {resolved}",
-            code=code,
+            f"{label} tidak boleh symlink/junction; keluar dari direktori deck: "
+            f"{path} -> {resolved}",
+            code="CLI-STATE-PATH",
             exit_code=2,
             path=str(source),
         )
-    raise CliError(
-        f"symlink/junction tidak menunjuk ke path internal yang diharapkan: "
-        f"{path} -> {resolved} (diharapkan {expected})",
-        code=code,
-        exit_code=2,
-        path=str(source),
-    )
+    if not resolved.is_relative_to(state_root):
+        raise CliError(
+            f"{label} keluar dari .autooffice",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        )
+
+
+def _validate_state_entries(path: Path, state_root: Path, source: Path) -> None:
+    """Telusuri seluruh isi ``.autooffice`` tanpa mengikuti symlink/junction."""
+    try:
+        entries = sorted(path.iterdir())
+    except OSError as exc:
+        raise CliError(
+            f"{_state_label(path, state_root)} tidak dapat dibaca: {exc}",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        ) from exc
+    for entry in entries:
+        _require_real_state_entry(entry, state_root, source)
+        if entry.is_dir():
+            _validate_state_entries(entry, state_root, source)
 
 
 def _safe_state_root(document_dir: Path, source: Path) -> Path:
-    """Resolve ``.autooffice`` dan subdir state dengan identitas yang tetap."""
+    """Validasi invariant ``.autooffice`` milik deck tanpa daftar subpath.
+
+    Aturannya: ``.autooffice`` harus direktori nyata, dan setiap entri di
+    bawahnya (rekursif, kedalaman berapa pun) bukan symlink/junction serta
+    resolve di dalam ``.autooffice`` yang sama. Dengan begitu cache baru atau
+    subdirektori masa depan otomatis tercakup tanpa allowlist.
+    """
 
     resolved_document = _resolve_document_directory(
         document_dir,
@@ -428,28 +446,54 @@ def _safe_state_root(document_dir: Path, source: Path) -> Path:
         source=source,
     )
     state_root = resolved_document / ".autooffice"
-    resolved_state = _require_exact_internal_path(
-        state_root,
-        state_root,
-        document_dir=resolved_document,
-        code="CLI-STATE-PATH",
-        source=source,
-    )
-    for parts in (
-        ("state",),
-        ("cache",),
-        ("cache", "plantuml"),
-        ("cache", "omml"),
-    ):
-        expected = resolved_state.joinpath(*parts)
-        _require_exact_internal_path(
-            expected,
-            expected,
-            document_dir=resolved_document,
+    if not _lexists(state_root):
+        return state_root
+    if _is_link(state_root):
+        try:
+            link_target = state_root.resolve()
+        except OSError, RuntimeError:
+            link_target = None
+        if link_target is not None and not link_target.is_relative_to(resolved_document):
+            raise CliError(
+                f".autooffice tidak boleh symlink/junction; keluar dari direktori deck: "
+                f"{state_root} -> {link_target}",
+                code="CLI-STATE-PATH",
+                exit_code=2,
+                path=str(source),
+            )
+        raise CliError(
+            f".autooffice tidak boleh symlink/junction: {state_root}",
             code="CLI-STATE-PATH",
-            source=source,
+            exit_code=2,
+            path=str(source),
         )
-    return resolved_state
+    try:
+        resolved_root = state_root.resolve()
+    except (OSError, RuntimeError) as exc:
+        raise CliError(
+            f".autooffice tidak dapat di-resolve: {state_root}: {exc}",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        ) from exc
+    if resolved_root != state_root or not state_root.is_dir():
+        raise CliError(
+            f".autooffice bukan direktori nyata: {state_root}",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        )
+    _validate_state_entries(state_root, state_root, source)
+    for name in ("state", "cache"):
+        candidate = state_root / name
+        if _lexists(candidate) and not candidate.is_dir():
+            raise CliError(
+                f".autooffice/{name} bukan direktori: {candidate}",
+                code="CLI-STATE-PATH",
+                exit_code=2,
+                path=str(source),
+            )
+    return state_root
 
 
 __all__ = [
