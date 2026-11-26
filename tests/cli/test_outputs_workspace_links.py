@@ -141,7 +141,7 @@ def test_deck_outputs_rejects_nested_cache_link_to_git(
         _remove_dir_link(link)
 
 
-def test_deck_outputs_rejects_unregistered_cache_subpath_link(tmp_path: Path) -> None:
+def test_deck_outputs_rejects_link_in_any_cache_subpath(tmp_path: Path) -> None:
     source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
     document = source.parent
     cache_root = document / ".autooffice" / "cache"
@@ -197,6 +197,49 @@ def test_deck_outputs_accepts_regular_files_inside_state(tmp_path: Path) -> None
     assert outputs.state == state_file
     assert state_file.read_text(encoding="utf-8") == "{}"
     assert (cache_dir / "hash.png").read_bytes() == b"png"
+
+
+@pytest.mark.parametrize("name", ["plantuml", "omml"])
+def test_deck_outputs_rejects_file_at_required_cache_dir(
+    tmp_path: Path,
+    name: str,
+) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    cache_dir = source.parent / ".autooffice" / "cache"
+    cache_dir.mkdir(parents=True)
+    blocker = cache_dir / name
+    blocker.write_text("bukan direktori", encoding="utf-8")
+
+    with pytest.raises(CliError, match=f"cache/{name}") as error:
+        validate_deck_outputs(source)
+
+    assert error.value.code == "CLI-STATE-PATH"
+    assert blocker.is_file()
+
+
+def test_deck_outputs_accepts_required_cache_directories(tmp_path: Path) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    cache_dir = source.parent / ".autooffice" / "cache"
+    (cache_dir / "plantuml").mkdir(parents=True)
+    (cache_dir / "omml").mkdir()
+
+    assert (
+        validate_deck_outputs(source).state == source.parent / ".autooffice" / "state" / "deck.json"
+    )
+
+
+def test_deck_outputs_rejects_excessively_deep_state_tree(tmp_path: Path) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    current = source.parent / ".autooffice" / "cache" / "deep"
+    current.mkdir(parents=True)
+    for _ in range(40):
+        current = current / "a"
+        current.mkdir()
+
+    with pytest.raises(CliError, match="kedalaman") as error:
+        validate_deck_outputs(source)
+
+    assert error.value.code == "CLI-STATE-PATH"
 
 
 @pytest.mark.parametrize(

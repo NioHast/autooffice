@@ -367,6 +367,9 @@ def _resolve_document_directory(
         ) from exc
 
 
+_MAX_STATE_DEPTH = 32
+
+
 def _state_label(path: Path, state_root: Path) -> str:
     """Label relatif stabil untuk pesan error invariant ``.autooffice``."""
     if path == state_root:
@@ -414,13 +417,47 @@ def _require_real_state_entry(path: Path, state_root: Path, source: Path) -> Non
         )
 
 
-def _validate_state_entries(path: Path, state_root: Path, source: Path) -> None:
-    """Telusuri seluruh isi ``.autooffice`` tanpa mengikuti symlink/junction."""
+def _validate_state_entries(
+    path: Path,
+    state_root: Path,
+    source: Path,
+    *,
+    depth: int = 0,
+    seen: set[object] | None = None,
+) -> None:
+    """Telusuri isi ``.autooffice`` dengan batas kedalaman dan penjaga loop."""
+    label = _state_label(path, state_root)
+    if depth > _MAX_STATE_DEPTH:
+        raise CliError(
+            f"{label} melebihi batas kedalaman {_MAX_STATE_DEPTH}",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        )
+    try:
+        stat = path.stat()
+    except OSError as exc:
+        raise CliError(
+            f"{label} tidak dapat dibaca: {exc}",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        ) from exc
+    identity: object = (stat.st_dev, stat.st_ino) if stat.st_ino else str(path)
+    tracked = seen if seen is not None else set()
+    if identity in tracked:
+        raise CliError(
+            f"{label} membentuk loop direktori",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        )
+    tracked.add(identity)
     try:
         entries = sorted(path.iterdir())
     except OSError as exc:
         raise CliError(
-            f"{_state_label(path, state_root)} tidak dapat dibaca: {exc}",
+            f"{label} tidak dapat dibaca: {exc}",
             code="CLI-STATE-PATH",
             exit_code=2,
             path=str(source),
@@ -428,7 +465,28 @@ def _validate_state_entries(path: Path, state_root: Path, source: Path) -> None:
     for entry in entries:
         _require_real_state_entry(entry, state_root, source)
         if entry.is_dir():
-            _validate_state_entries(entry, state_root, source)
+            _validate_state_entries(
+                entry,
+                state_root,
+                source,
+                depth=depth + 1,
+                seen=tracked,
+            )
+
+
+def _require_required_cache_directories(state_root: Path, source: Path) -> None:
+    """Pastikan setiap direktori cache wajib engine berupa direktori nyata."""
+    from autooffice.deck import REQUIRED_CACHE_DIRS
+
+    for name in REQUIRED_CACHE_DIRS:
+        candidate = state_root / "cache" / name
+        if _lexists(candidate) and (_is_link(candidate) or not candidate.is_dir()):
+            raise CliError(
+                f"{_state_label(candidate, state_root)} bukan direktori: {candidate}",
+                code="CLI-STATE-PATH",
+                exit_code=2,
+                path=str(source),
+            )
 
 
 def _safe_state_root(document_dir: Path, source: Path) -> Path:
@@ -493,6 +551,7 @@ def _safe_state_root(document_dir: Path, source: Path) -> Path:
                 exit_code=2,
                 path=str(source),
             )
+    _require_required_cache_directories(state_root, source)
     return state_root
 
 

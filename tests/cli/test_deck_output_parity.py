@@ -170,6 +170,23 @@ def test_check_matches_build_for_state_root_file(
     assert not out.exists()
 
 
+@pytest.mark.parametrize("name", ["plantuml", "omml"])
+def test_dry_run_matches_build_for_cache_path_file(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    name: str,
+) -> None:
+    source = _write_deck(tmp_path)
+    cache_dir = tmp_path / ".autooffice" / "cache"
+    cache_dir.mkdir(parents=True)
+    blocker = cache_dir / name
+    blocker.write_text("bukan direktori", encoding="utf-8")
+
+    _assert_parity(capsys, source, tmp_path / "out", "CLI-STATE-PATH")
+
+    assert blocker.is_file()
+
+
 def test_dry_run_matches_build_when_out_is_dangling_symlink(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
