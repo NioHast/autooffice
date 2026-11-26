@@ -209,9 +209,9 @@ def check(
         shutil.rmtree(workspace, ignore_errors=True)
 
 
-def main() -> int:
-    """Jalankan checker dan cetak seluruh pesan hasil."""
-    result = check()
+def main(environ: Mapping[str, str] | None = None) -> int:
+    """Jalankan checker dengan env opsional dan cetak seluruh pesan hasil."""
+    result = check(environ=environ)
     for message in result.messages:
         print(message, file=sys.stderr if result.exit_code else sys.stdout)
     return result.exit_code
