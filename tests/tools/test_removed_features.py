@@ -243,8 +243,10 @@ def test_forbidden_path_tracked_by_git_fails_with_cache_only(
     (path / "x.cpython-315.pyc").write_bytes(b"cache")
     monkeypatch.setattr(
         check_removed_features,
-        "_tracked_files",
-        lambda root: frozenset({"src/autooffice/deck_next/__pycache__/x.cpython-315.pyc"}),
+        "_read_tracked_index",
+        lambda root: check_removed_features.TrackedIndex(
+            files=frozenset({"src/autooffice/deck_next/__pycache__/x.cpython-315.pyc"})
+        ),
     )
 
     findings = _violations(tmp_path)
@@ -256,6 +258,87 @@ def test_forbidden_path_tracked_by_git_fails_with_cache_only(
 def test_forbidden_path_absent_everywhere_passes(tmp_path: Path) -> None:
     assert _violations(tmp_path) == ()
     assert check_removed_features.main([str(tmp_path)]) == 0
+
+
+def test_missing_git_index_is_reported_as_note(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    result = check_removed_features.check(tmp_path)
+    code = check_removed_features.main([str(tmp_path)])
+    output = capsys.readouterr().out
+
+    assert result.violations == ()
+    assert len(result.notes) == 1
+    assert "dilewati" in result.notes[0]
+    assert code == 0
+    assert "Catatan:" in output
+    assert "dilewati" in output
+
+
+def test_missing_git_index_is_reported_in_json(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code = check_removed_features.main(["--format", "json", str(tmp_path)])
+    payload = json.loads(capsys.readouterr().out)
+
+    assert code == 0
+    assert payload["notes"]
+    assert "dilewati" in payload["notes"][0]
+
+
+def test_git_missing_with_git_directory_is_violation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".git").mkdir()
+    monkeypatch.setattr(check_removed_features.shutil, "which", lambda name: None)
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["git-index"]
+    assert "git tidak ditemukan" in findings[0].message
+    assert check_removed_features.main([str(tmp_path)]) == 1
+
+
+def test_git_timeout_is_violation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".git").mkdir()
+
+    def timeout(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 1.0)
+
+    monkeypatch.setattr(check_removed_features.subprocess, "run", timeout)
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["git-index"]
+    assert "batas waktu" in findings[0].message
+
+
+def test_git_failure_reports_stderr_cause(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".git").mkdir()
+
+    def failed(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(
+            ["git"],
+            128,
+            stdout=b"",
+            stderr=b"fatal: detected dubious ownership",
+        )
+
+    monkeypatch.setattr(check_removed_features.subprocess, "run", failed)
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["git-index"]
+    assert "dubious ownership" in findings[0].message
 
 
 def test_tracked_deleted_forbidden_file_fails(tmp_path: Path) -> None:
@@ -365,6 +448,10 @@ def test_mermaid_source_file_fails(tmp_path: Path, suffix: str) -> None:
 
 @pytest.mark.parametrize("directory", [".git", ".venv", "dist"])
 def test_mermaid_source_in_skipped_directory_passes(tmp_path: Path, directory: str) -> None:
+    if directory == ".git":
+        if shutil.which("git") is None:
+            pytest.skip("git tidak tersedia")
+        subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     name = f"diagram{check_removed_features.MERMAID_SOURCE_SUFFIX}"
     _write(tmp_path, f"{directory}/history/{name}", "flowchart LR\n")
 

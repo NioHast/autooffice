@@ -19,7 +19,9 @@ tidak boleh ditulis ulang; indeks aktif ``docs/decisions/README.md`` tetap
 dipindai. Kalimat yang menegaskan ketiadaan istilah lama, termasuk negasi
 postfix seperti ``tidak lagi didukung``, tidak dilaporkan. Literal string,
 assertion negatif, dan penyebutan ``.mmd`` sebagai teks tidak dipindai.
-Pemeriksaan bersifat read-only, deterministik, dan tanpa jaringan.
+Index git dibaca lewat ``git ls-files`` dengan timeout. Kegagalan git menjadi
+pelanggaran eksplisit; tanpa ``.git`` pemindaian index dilewati dengan satu
+catatan. Pemeriksaan bersifat read-only, deterministik, dan tanpa jaringan.
 
 Pemakaian:
     python tools/quality/check_removed_features.py
@@ -35,6 +37,7 @@ import ast
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -43,6 +46,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+GIT_EXECUTABLE = "git"
+GIT_TIMEOUT_SECONDS = 30.0
 SCAN_DIRECTORIES: tuple[str, ...] = ("src", "tests", "tools")
 
 
@@ -265,11 +270,21 @@ class Violation:
 
 
 @dataclass(frozen=True, slots=True)
+class TrackedIndex:
+    """Isi index git atau alasan index tidak dapat dibaca."""
+
+    files: frozenset[str] = frozenset()
+    error: str | None = None
+    skipped: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Result:
     """Ringkasan hasil pemindaian."""
 
     file_count: int = 0
     violations: tuple[Violation, ...] = ()
+    notes: tuple[str, ...] = ()
 
 
 def _is_skipped_directory(name: str) -> bool:
@@ -474,23 +489,47 @@ def _is_evidence_file(name: str) -> bool:
     return Path(name).suffix.casefold() in EVIDENCE_SUFFIXES
 
 
-def _tracked_files(root: Path) -> frozenset[str]:
-    """Kumpulkan path yang dilacak git pada akar repo."""
+def _decode_git_stderr(value: bytes | str | None) -> str:
+    """Dekode stderr git secara toleran untuk pesan kegagalan."""
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace").strip()
+    return value.strip()
+
+
+def _read_tracked_index(root: Path) -> TrackedIndex:
+    """Baca index git, termasuk alasan kegagalan atau pelewatan."""
     if not (root / ".git").exists():
-        return frozenset()
+        return TrackedIndex(skipped=True)
+    if shutil.which(GIT_EXECUTABLE) is None:
+        return TrackedIndex(error="git tidak ditemukan")
     try:
         completed = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z"],
+            [GIT_EXECUTABLE, "-C", str(root), "ls-files", "-z"],
             capture_output=True,
             check=False,
+            timeout=GIT_TIMEOUT_SECONDS,
         )
-    except OSError:
-        return frozenset()
+    except subprocess.TimeoutExpired:
+        return TrackedIndex(
+            error=f"git ls-files melewati batas waktu {GIT_TIMEOUT_SECONDS:g} detik"
+        )
+    except OSError as error:
+        return TrackedIndex(error=f"git tidak dapat dijalankan: {error}")
     if completed.returncode != 0:
-        return frozenset()
-    return frozenset(
+        detail = _decode_git_stderr(completed.stderr)[-1000:]
+        suffix = f": {detail}" if detail else ""
+        return TrackedIndex(error=f"git ls-files gagal (kode {completed.returncode}){suffix}")
+    files = frozenset(
         item.decode("utf-8", "surrogateescape") for item in completed.stdout.split(b"\0") if item
     )
+    return TrackedIndex(files=files)
+
+
+def _tracked_files(root: Path) -> frozenset[str]:
+    """Kumpulkan path yang dilacak git pada akar repo."""
+    return _read_tracked_index(root).files
 
 
 def _matches_tracked(relative: str, tracked: frozenset[str]) -> bool:
@@ -518,10 +557,9 @@ def _has_guard_evidence(path: Path, relative: str, tracked: frozenset[str]) -> b
     return False
 
 
-def _path_violations(root: Path) -> list[Violation]:
+def _path_violations(root: Path, tracked: frozenset[str]) -> list[Violation]:
     """Laporkan path terlarang yang ada di worktree atau masih dilacak git."""
     findings: list[Violation] = []
-    tracked = _tracked_files(root)
     for relative in FORBIDDEN_PATHS:
         path = root / relative
         tracked_match = _matches_tracked(relative, tracked)
@@ -726,7 +764,17 @@ def check(root: Path = REPO_ROOT) -> Result:
     root = root.resolve()
     files = _python_files(root)
     documents = _markdown_files(root)
-    violations = _path_violations(root)
+    index = _read_tracked_index(root)
+    violations = _path_violations(root, index.files)
+    if index.error is not None:
+        violations.append(
+            Violation(
+                ".git",
+                0,
+                "git-index",
+                f"index git tidak dapat dibaca: {index.error}",
+            )
+        )
     violations.extend(_mermaid_source_violations(root))
     violations.extend(_font_directory_violations(root))
     for path in files:
@@ -742,7 +790,10 @@ def check(root: Path = REPO_ROOT) -> Result:
     ordered = tuple(
         sorted(unique.values(), key=lambda item: (item.file, item.line, item.rule, item.message))
     )
-    return Result(file_count=len(files) + len(documents), violations=ordered)
+    notes: tuple[str, ...] = ()
+    if index.skipped:
+        notes = ("pemindaian index git dilewati: .git tidak ditemukan",)
+    return Result(file_count=len(files) + len(documents), violations=ordered, notes=notes)
 
 
 def format_targets() -> str:
@@ -768,6 +819,7 @@ def _report_payload(result: Result) -> dict[str, object]:
         "files": result.file_count,
         "total": len(result.violations),
         "passed": not result.violations,
+        "notes": list(result.notes),
         "violations": [
             {
                 "file": item.file,
@@ -826,6 +878,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         print(f"Berkas diperiksa: {result.file_count}")
         print(f"Pelanggaran aktif: {len(result.violations)}")
+        for note in result.notes:
+            print(f"Catatan: {note}")
         for item in result.violations:
             print(f"- {item}")
     return 1 if result.violations else 0

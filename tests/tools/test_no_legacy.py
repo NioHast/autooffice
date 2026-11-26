@@ -154,8 +154,10 @@ def test_forbidden_legacy_path_tracked_by_git_fails_with_cache_only(
     (cache / "x.cpython-315.pyc").write_bytes(b"cache")
     monkeypatch.setattr(
         check_no_legacy,
-        "_tracked_files",
-        lambda root: frozenset({"src/autooffice/legacy/__pycache__/x.cpython-315.pyc"}),
+        "_read_tracked_index",
+        lambda root: check_no_legacy.TrackedIndex(
+            files=frozenset({"src/autooffice/legacy/__pycache__/x.cpython-315.pyc"})
+        ),
     )
 
     findings = _violations(tmp_path)
@@ -175,6 +177,128 @@ def test_node_modules_with_only_cache_passes(tmp_path: Path) -> None:
 def test_absent_legacy_path_passes(tmp_path: Path) -> None:
     assert _violations(tmp_path) == ()
     assert check_no_legacy.main([str(tmp_path)]) == 0
+
+
+def test_missing_git_index_is_reported_as_note(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    result = check_no_legacy.check(tmp_path)
+    code = check_no_legacy.main([str(tmp_path)])
+    output = capsys.readouterr().out
+
+    assert result.violations == ()
+    assert len(result.notes) == 1
+    assert "dilewati" in result.notes[0]
+    assert code == 0
+    assert "Catatan:" in output
+    assert "dilewati" in output
+
+
+def test_git_missing_with_git_directory_is_violation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".git").mkdir()
+    monkeypatch.setattr(check_no_legacy.shutil, "which", lambda name: None)
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["git-index"]
+    assert "git tidak ditemukan" in findings[0].message
+    assert check_no_legacy.main([str(tmp_path)]) == 1
+
+
+def test_git_timeout_is_violation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".git").mkdir()
+
+    def timeout(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 1.0)
+
+    monkeypatch.setattr(check_no_legacy.subprocess, "run", timeout)
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["git-index"]
+    assert "batas waktu" in findings[0].message
+
+
+def test_git_failure_reports_stderr_cause(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".git").mkdir()
+
+    def failed(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(
+            ["git"],
+            128,
+            stdout=b"",
+            stderr=b"fatal: detected dubious ownership",
+        )
+
+    monkeypatch.setattr(check_no_legacy.subprocess, "run", failed)
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["git-index"]
+    assert "dubious ownership" in findings[0].message
+
+
+def test_tracked_deleted_nested_package_json_fails(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git tidak tersedia")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    path = tmp_path / "docs/site/package.json"
+    path.parent.mkdir(parents=True)
+    path.write_text("{}\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "add", "-f", "docs/site/package.json"],
+        cwd=tmp_path,
+        check=True,
+    )
+    path.unlink()
+
+    findings = _violations(tmp_path)
+
+    matches = [
+        item
+        for item in findings
+        if item.rule == "package-json" and item.file == "docs/site/package.json"
+    ]
+    assert len(matches) == 1
+    assert "masih dilacak git" in matches[0].message
+
+
+def test_tracked_deleted_nested_node_modules_fails(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git tidak tersedia")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    path = tmp_path / "vendor/node_modules/x.js"
+    path.parent.mkdir(parents=True)
+    path.write_text("module.exports = {};\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "add", "-f", "vendor/node_modules/x.js"],
+        cwd=tmp_path,
+        check=True,
+    )
+    path.unlink()
+    path.parent.rmdir()
+
+    findings = _violations(tmp_path)
+
+    matches = [item for item in findings if item.rule == "node-modules"]
+    assert len(matches) == 1
+    assert matches[0].file == "vendor/node_modules"
+    assert "masih dilacak git" in matches[0].message
+
+
+def test_similar_absent_paths_pass(tmp_path: Path) -> None:
+    rules = {item.rule for item in _violations(tmp_path)}
+    assert not rules & {"package-json", "node-modules"}
 
 
 def test_tracked_deleted_legacy_file_fails(tmp_path: Path) -> None:
