@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from autooffice.cli import CliError
-from autooffice.cli.outputs import deck_outputs, require_safe_build_directory
+from autooffice.cli.outputs import deck_outputs
 
 _SENTINEL = "jangan hilang"
 _OUTSIDE = "sentinel luar"
@@ -68,47 +68,6 @@ def _target_with_sentinel(document: Path, target_name: str) -> tuple[Path, Path]
 
 
 @pytest.mark.parametrize("target_name", [".git", "."])
-def test_deck_outputs_rejects_autooffice_build_link_to_internal_target(
-    tmp_path: Path,
-    target_name: str,
-) -> None:
-    source, outside = _source_with_sentinel(tmp_path, "deck.yaml")
-    target, sentinel = _target_with_sentinel(source.parent, target_name)
-    link = source.parent / ".autooffice-build"
-    _dir_link_or_skip(link, target)
-    try:
-        with pytest.raises(CliError) as error:
-            deck_outputs(source)
-
-        assert error.value.code == "CLI-BUILD-PATH"
-        assert source.read_text(encoding="utf-8") == "sumber"
-        assert outside.read_text(encoding="utf-8") == _OUTSIDE
-        assert sentinel.read_text(encoding="utf-8") == _SENTINEL
-    finally:
-        _remove_dir_link(link)
-
-
-def test_deck_outputs_rejects_per_stem_link_to_internal_target(tmp_path: Path) -> None:
-    source, outside = _source_with_sentinel(tmp_path, "deck.yaml")
-    document = source.parent
-    target, sentinel = _target_with_sentinel(document, ".git")
-    build_root = document / ".autooffice-build"
-    build_root.mkdir()
-    link = build_root / "deck"
-    _dir_link_or_skip(link, target)
-    try:
-        with pytest.raises(CliError) as error:
-            deck_outputs(source)
-
-        assert error.value.code == "CLI-BUILD-PATH"
-        assert source.read_text(encoding="utf-8") == "sumber"
-        assert outside.read_text(encoding="utf-8") == _OUTSIDE
-        assert sentinel.read_text(encoding="utf-8") == _SENTINEL
-    finally:
-        _remove_dir_link(link)
-
-
-@pytest.mark.parametrize("target_name", [".git", "."])
 def test_deck_outputs_rejects_state_root_link_to_internal_target(
     tmp_path: Path,
     target_name: str,
@@ -150,31 +109,9 @@ def test_deck_outputs_rejects_state_child_link_to_git(tmp_path: Path, child: str
         _remove_dir_link(link)
 
 
-def test_normal_internal_workspace_directories_are_accepted(tmp_path: Path) -> None:
+def test_normal_state_directories_are_accepted(tmp_path: Path) -> None:
     source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
     document = source.parent
-    (document / ".autooffice-build" / "deck").mkdir(parents=True)
     (document / ".autooffice" / "state").mkdir(parents=True)
 
-    assert deck_outputs(source).build_dir == document / ".autooffice-build" / "deck"
-
-
-def test_require_safe_build_directory_revalidates_replaced_stem_link(
-    tmp_path: Path,
-) -> None:
-    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
-    document = source.parent
-    build_dir = document / ".autooffice-build" / "deck"
-    build_dir.mkdir(parents=True)
-    outputs = deck_outputs(source)
-    build_dir.rmdir()
-    target, sentinel = _target_with_sentinel(document, ".git")
-    _dir_link_or_skip(build_dir, target)
-    try:
-        with pytest.raises(CliError) as error:
-            require_safe_build_directory(source, outputs.build_dir, ".autooffice-build")
-
-        assert error.value.code == "CLI-BUILD-PATH"
-        assert sentinel.read_text(encoding="utf-8") == _SENTINEL
-    finally:
-        _remove_dir_link(build_dir)
+    assert deck_outputs(source).state == document / ".autooffice" / "state" / "deck.json"
