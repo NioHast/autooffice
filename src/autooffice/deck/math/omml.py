@@ -15,7 +15,10 @@ from typing import Literal, Never
 
 from lxml import etree
 
+from ..cache import CACHE_ROOT, OMML_SUBDIR, cache_dir
 from ..errors import DECK_RENDER, DeckError
+
+OMML_CACHE_DIR = CACHE_ROOT / OMML_SUBDIR
 
 MathKind = Literal["inline", "display"]
 
@@ -244,6 +247,11 @@ def _run_pandoc(
             _fail(path, f"PPTX Pandoc tidak memuat {SLIDE_PART}: {error}")
 
 
+def omml_cache_dir(deck_root: str | Path) -> Path:
+    """Path cache OMML untuk satu root deck."""
+    return cache_dir(deck_root, OMML_SUBDIR)
+
+
 class PandocOmml:
     """Konverter LaTeX ke elemen OMML dengan cache disk dan memo proses."""
 
@@ -304,9 +312,11 @@ __all__ = [
     "M_NS",
     "M_OMATH",
     "M_OMATH_PARA",
+    "OMML_CACHE_DIR",
     "PANDOC_TIMEOUT_SECONDS",
     "CommandRunner",
     "MathKind",
     "PandocOmml",
     "convert_latex",
+    "omml_cache_dir",
 ]

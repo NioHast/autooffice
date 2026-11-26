@@ -12,10 +12,12 @@ from autooffice.deck.media.plantuml import (
     JAVA_ENV_VAR,
     MAX_PNG_BYTES,
     MAX_SOURCE_BYTES,
+    PLANTUML_CACHE_DIR,
     PLANTUML_ENV_VAR,
     PNG_SIGNATURE,
     RENDER_TIMEOUT_SECONDS,
     PlantUmlRenderer,
+    plantuml_cache_dir,
     render_plantuml,
 )
 from autooffice.deck.render.build import build_deck
@@ -437,6 +439,7 @@ def test_build_reuses_diagram_cache_and_stays_byte_identical(
     (root / "deck.yaml").write_text(DIAGRAM_DECK, encoding="utf-8")
     environment = _tools(tmp_path)
     calls: list[bytes] = []
+    cache_dirs: list[Path] = []
 
     def runner(
         command: object,
@@ -447,6 +450,7 @@ def test_build_reuses_diagram_cache_and_stays_byte_identical(
         return _completed(stdout=PNG_1X1)
 
     def factory(cache_dir: Path) -> PlantUmlRenderer:
+        cache_dirs.append(cache_dir)
         return PlantUmlRenderer(cache_dir, environment=environment, runner=runner)
 
     monkeypatch.setattr(build_module, "_create_renderer", factory)
@@ -455,4 +459,5 @@ def test_build_reuses_diagram_cache_and_stays_byte_identical(
 
     assert len(calls) == 1
     assert first.output.read_bytes() == second.output.read_bytes()
-    assert len(list((root / ".autooffice" / "cache" / "plantuml").iterdir())) == 1
+    assert cache_dirs == [plantuml_cache_dir(root), plantuml_cache_dir(root)]
+    assert len(list((root / PLANTUML_CACHE_DIR).iterdir())) == 1

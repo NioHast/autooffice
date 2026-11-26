@@ -20,10 +20,10 @@ from ..assets import resolve_deck_asset
 from ..config.loader import load_deck
 from ..copy import Diagnostic
 from ..errors import DECK_INPUT, DECK_OUTPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
-from ..math.omml import PandocOmml
+from ..math.omml import PandocOmml, omml_cache_dir
 from ..math.package import inject_math
 from ..math.plan import math_shapes
-from ..media.plantuml import PlantUmlRenderer
+from ..media.plantuml import PlantUmlRenderer, plantuml_cache_dir
 from ..model.ir import BlockIR, DeckIR
 from ..template.contract import DATA_PACKAGE, TEMPLATE_RESOURCE_DIR
 from ..transcript import write_transcript_copy
@@ -456,7 +456,7 @@ def _render_draft(
         template = Path(template_path)
         template_sha256 = _sha256(template)
         binder = AsposeBinder(theme=theme)
-        renderer = _create_renderer(source_path.parent / ".autooffice" / "cache" / "plantuml")
+        renderer = _create_renderer(plantuml_cache_dir(source_path.parent))
         context = _RenderContext(source_path.parent, renderer, draft.parent)
         try:
             binder.open(template)
@@ -506,9 +506,7 @@ def build_deck(
         )
 
         if math_shapes(deck):
-            converter = _create_math_converter(
-                source_path.parent / ".autooffice" / "cache" / "omml"
-            )
+            converter = _create_math_converter(omml_cache_dir(source_path.parent))
             inject_math(draft, deck, converter)
 
         data = normalize_package(
