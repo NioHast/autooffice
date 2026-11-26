@@ -1,0 +1,132 @@
+"""Tes normalisasi path aset deck lintas platform."""
+
+import textwrap
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from autooffice.cli.deck_assets import missing_deck_assets
+from autooffice.deck import load_deck
+from autooffice.deck.errors import DECK_SCHEMA, DeckError
+from autooffice.deck.render.build import build_deck
+
+
+def _deck_text(source: str) -> str:
+    """Deck image-full dengan satu sumber aset yang dikutip literal."""
+    return textwrap.dedent(
+        f"""\
+        schema: autooffice.deck/v2
+        meta:
+          title: Deck Aset
+          author: Penulis
+        theme:
+          name: indigo
+        slides:
+          - id: s01
+            layout: image-full
+            title: Gambar
+            image1: {{source: '{source}', alt: Foto}}
+        """
+    )
+
+
+def _write_deck(root: Path, source: str) -> Path:
+    """Tulis deck dan aset nyata untuk satu bentuk path sumber."""
+    assets = root / "assets"
+    assets.mkdir(parents=True)
+    Image.new("RGB", (64, 64), "white").save(assets / "foto.png", format="PNG")
+    deck = root / "deck.yaml"
+    deck.write_text(_deck_text(source), encoding="utf-8")
+    return deck
+
+
+def _sources(deck_path: Path) -> list[object]:
+    """Kumpulkan payload source dari IR hasil load."""
+    deck = load_deck(deck_path)
+    return [
+        block.payload.get("source")
+        for slide in deck.slides
+        for block in slide.blocks
+        if "source" in block.payload
+    ]
+
+
+@pytest.mark.parametrize("source", ["assets/foto.png", r"assets\foto.png"])
+def test_schema_normalizes_asset_source_to_forward_slash(
+    tmp_path: Path,
+    source: str,
+) -> None:
+    deck_path = _write_deck(tmp_path, source)
+
+    assert _sources(deck_path) == ["assets/foto.png"]
+
+
+def test_backslash_and_slash_sources_produce_same_reference(tmp_path: Path) -> None:
+    slash = _write_deck(tmp_path / "slash", "assets/foto.png")
+    backslash = _write_deck(tmp_path / "backslash", r"assets\foto.png")
+
+    assert _sources(slash) == _sources(backslash) == ["assets/foto.png"]
+
+
+@pytest.mark.parametrize("source", ["assets/foto.png", r"assets\foto.png"])
+def test_build_and_check_find_real_asset_in_both_separator_forms(
+    tmp_path: Path,
+    source: str,
+) -> None:
+    deck_path = _write_deck(tmp_path, source)
+    output = tmp_path / "out" / "deck.pptx"
+
+    result = build_deck(deck_path, output)
+
+    assert result.warnings == ()
+    assert output.is_file()
+    assert missing_deck_assets(load_deck(deck_path), deck_path.parent) == ()
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        (r"..\foto.png", "'..'"),
+        ("../foto.png", "'..'"),
+        (r"C:\foto.png", "path relatif"),
+        ("C:/foto.png", "path relatif"),
+        (r"\\server\share\foto.png", "path relatif"),
+        (r"\foto.png", "path relatif"),
+        ("/foto.png", "path relatif"),
+    ],
+)
+def test_asset_source_rejects_traversal_and_absolute_paths(
+    tmp_path: Path,
+    source: str,
+    message: str,
+) -> None:
+    deck_path = _write_deck(tmp_path, source)
+
+    with pytest.raises(DeckError) as caught:
+        load_deck(deck_path)
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].image1.source"
+    assert message in caught.value.message
+
+
+def test_diagram_source_is_normalized_too(tmp_path: Path) -> None:
+    deck_path = tmp_path / "deck.yaml"
+    deck_path.write_text(
+        r"""schema: autooffice.deck/v2
+meta:
+  title: Deck Diagram
+  author: Penulis
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: diagram
+    title: Diagram
+    diagram1: {source: 'diagrams\alur.puml', alt: Diagram alur}
+""",
+        encoding="utf-8",
+    )
+
+    assert _sources(deck_path) == ["diagrams/alur.puml"]
