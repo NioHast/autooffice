@@ -103,6 +103,8 @@ Sebagian slot menerima mapping, bukan string:
 - `source` gambar dan diagram menerima pemisah `\` maupun `/`; keduanya
   dinormalisasi ke `/`. Path absolut, UNC, drive letter, URL, dan segmen `..`
   ditolak.
+- Spasi dan karakter kontrol di tepi path di-strip lebih dulu; karakter
+  kontrol (kategori Unicode `Cc`) di dalam path ditolak `DECK-SCHEMA`.
 - Gambar hanya `.png`, `.jpg`, `.jpeg`, atau `.webp`.
 - Diagram hanya `.puml`.
 - Schema memvalidasi bentuk path. Keberadaan gambar dan `.puml` diperiksa saat

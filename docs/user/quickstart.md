@@ -185,7 +185,6 @@ lalu hapus artefak build yang terbawa:
 ```bash
 cp -r examples/demo-deck deck-saya
 rm -rf deck-saya/out deck-saya/.autooffice
-mv deck-saya/deck.v2.yaml deck-saya/deck.yaml
 ```
 
 Edit `deck.yaml`, lalu sesuaikan `copy.yaml`, `transcripts.md`, `assets/`, dan

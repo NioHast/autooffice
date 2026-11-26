@@ -226,7 +226,7 @@ chart1:
 
 Empat tampilan chart yang dicakup demo deck adalah bar vertikal, bar
 horizontal, line, dan donut. Contohnya ada di `s09` sampai `s12` pada
-[`deck.v2.yaml`](../../examples/demo-deck/deck.v2.yaml).
+[`deck.yaml`](../../examples/demo-deck/deck.yaml).
 
 ## Tabel
 
@@ -389,11 +389,11 @@ Tidak ada flag untuk melewati checker. Latar belakang aturan ada di
 Jalankan dari akar repo:
 
 ```bash
-uv run autooffice check examples/demo-deck/deck.v2.yaml
-uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --dry-run
-uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx
-uv run autooffice build examples/demo-deck/deck.v2.yaml --target slides
-uv run autooffice build examples/demo-deck/deck.v2.yaml --target pptx --theme hitam
+uv run autooffice check examples/demo-deck/deck.yaml
+uv run autooffice build examples/demo-deck/deck.yaml --target pptx --dry-run
+uv run autooffice build examples/demo-deck/deck.yaml --target pptx
+uv run autooffice build examples/demo-deck/deck.yaml --target slides
+uv run autooffice build examples/demo-deck/deck.yaml --target pptx --theme hitam
 ```
 
 - `check` memvalidasi schema, kontrak template, copy checker, transkrip, serta

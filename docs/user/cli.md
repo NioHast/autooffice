@@ -73,9 +73,13 @@ autooffice --help
   `<stem>.transcript.md` bila `transcripts.md` ada.
 - Target `slides` menulis state `.autooffice/state/<stem>.json` di samping YAML.
   PPTX dibangun di workspace sementara; tanpa `--keep`, workspace dihapus.
+- State harus berupa berkas regular di dalam direktori deck; symlink/junction
+  yang keluar deck ditolak `CLI-STATE-PATH`. Berkas state read-only membuat
+  dry-run atau build target `slides` menolak sebelum publish, sehingga tidak
+  ada panggilan Google yang terlanjur berjalan.
 - Workspace intermediate deck memakai `.<stem>-*` untuk target `pptx` dan
-  `.<stem>-slides-*` untuk target `slides`. Contoh untuk `deck.v2.yaml`:
-  `.deck.v2-*` dan `.deck.v2-slides-*`. `--keep` mempertahankannya dan
+  `.<stem>-slides-*` untuk target `slides`. Contoh untuk `deck.yaml`:
+  `.deck-*` dan `.deck-slides-*`. `--keep` mempertahankannya dan
   mencetak `[INFO] intermediate dipertahankan: <path>`.
 - Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
 - `--out DIR` hanya memindahkan artefak final dan workspace sementara. State

@@ -286,21 +286,21 @@ $smoke = Join-Path $env:TEMP "autooffice-slides-smoke"
 Remove-Item -Recurse -Force $smoke -ErrorAction SilentlyContinue
 Copy-Item -Recurse -Force examples\demo-deck $smoke
 Remove-Item -Recurse -Force "$smoke\out", "$smoke\.autooffice" -ErrorAction SilentlyContinue
-uv run autooffice check "$smoke\deck.v2.yaml"
+uv run autooffice check "$smoke\deck.yaml"
 ```
 
 Push membuat presentasi Slides baru, satu spreadsheet chart, linked chart, dan
 state lokal. CLI mencetak URL presentasi:
 
 ```powershell
-uv run autooffice build "$smoke\deck.v2.yaml" --target slides
+uv run autooffice build "$smoke\deck.yaml" --target slides
 ```
 
-Buka URL yang dicetak. State di `.autooffice/state/deck.v2.json` hanya memuat
+Buka URL yang dicetak. State di `.autooffice/state/deck.json` hanya memuat
 ID dan metadata chart, bukan URL atau token:
 
 ```powershell
-$state = Get-Content "$smoke\.autooffice\state\deck.v2.json" -Raw | ConvertFrom-Json
+$state = Get-Content "$smoke\.autooffice\state\deck.json" -Raw | ConvertFrom-Json
 $state.presentation_id
 $state.spreadsheet_id
 $state.charts.PSObject.Properties.Name
