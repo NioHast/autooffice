@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from autooffice.cli import CliError
-from autooffice.cli.outputs import deck_outputs
+from autooffice.cli.outputs import validate_deck_outputs
 
 _SENTINEL = "jangan hilang"
 _OUTSIDE = "sentinel luar"
@@ -78,7 +78,7 @@ def test_deck_outputs_rejects_state_root_link_to_internal_target(
     _dir_link_or_skip(link, target)
     try:
         with pytest.raises(CliError) as error:
-            deck_outputs(source)
+            validate_deck_outputs(source)
 
         assert error.value.code == "CLI-STATE-PATH"
         assert source.read_text(encoding="utf-8") == "sumber"
@@ -99,7 +99,7 @@ def test_deck_outputs_rejects_state_child_link_to_git(tmp_path: Path, child: str
     _dir_link_or_skip(link, target)
     try:
         with pytest.raises(CliError) as error:
-            deck_outputs(source)
+            validate_deck_outputs(source)
 
         assert error.value.code == "CLI-STATE-PATH"
         assert source.read_text(encoding="utf-8") == "sumber"
@@ -109,9 +109,100 @@ def test_deck_outputs_rejects_state_child_link_to_git(tmp_path: Path, child: str
         _remove_dir_link(link)
 
 
+@pytest.mark.parametrize("child", [("cache", "plantuml"), ("cache", "omml")])
+def test_deck_outputs_rejects_nested_cache_link_to_git(
+    tmp_path: Path,
+    child: tuple[str, ...],
+) -> None:
+    source, outside = _source_with_sentinel(tmp_path, "deck.yaml")
+    document = source.parent
+    cache_root = document / ".autooffice" / "cache"
+    cache_root.mkdir(parents=True)
+    target, sentinel = _target_with_sentinel(document, ".git")
+    link = cache_root / child[1]
+    _dir_link_or_skip(link, target)
+    try:
+        with pytest.raises(CliError) as error:
+            validate_deck_outputs(source)
+
+        assert error.value.code == "CLI-STATE-PATH"
+        assert source.read_text(encoding="utf-8") == "sumber"
+        assert outside.read_text(encoding="utf-8") == _OUTSIDE
+        assert sentinel.read_text(encoding="utf-8") == _SENTINEL
+    finally:
+        _remove_dir_link(link)
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [Path(".autooffice"), Path(".autooffice/state"), Path(".autooffice/cache")],
+)
+def test_deck_outputs_rejects_state_path_file(
+    tmp_path: Path,
+    relative: Path,
+) -> None:
+    source, outside = _source_with_sentinel(tmp_path, "deck.yaml")
+    blocker = source.parent / relative
+    blocker.parent.mkdir(parents=True, exist_ok=True)
+    blocker.write_text("bukan direktori", encoding="utf-8")
+
+    with pytest.raises(CliError, match="bukan direktori") as error:
+        validate_deck_outputs(source)
+
+    assert error.value.code == "CLI-STATE-PATH"
+    assert blocker.is_file()
+    assert outside.read_text(encoding="utf-8") == _OUTSIDE
+
+
+def test_deck_outputs_rejects_unwritable_state_dir(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    state_dir = source.parent / ".autooffice" / "state"
+    state_dir.mkdir(parents=True)
+    real_access = os.access
+
+    def access(path: str | Path, mode: int) -> bool:
+        if Path(path) == state_dir:
+            return False
+        return real_access(path, mode)
+
+    monkeypatch.setattr("autooffice.cli.outputs.os.access", access)
+
+    assert validate_deck_outputs(source).state == state_dir / "deck.json"
+    with pytest.raises(CliError, match="state tidak dapat ditulis") as error:
+        validate_deck_outputs(source, require_writable_state=True)
+
+    assert error.value.code == "CLI-STATE-PATH"
+    assert not (state_dir / "deck.json").exists()
+
+
+def test_deck_outputs_rejects_unwritable_state_even_with_writable_out(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
+    out = tmp_path / "out"
+    real_access = os.access
+
+    def access(path: str | Path, mode: int) -> bool:
+        if Path(path) == source.parent:
+            return False
+        return real_access(path, mode)
+
+    monkeypatch.setattr("autooffice.cli.outputs.os.access", access)
+
+    with pytest.raises(CliError, match="state tidak dapat ditulis") as error:
+        validate_deck_outputs(source, out, require_writable_state=True)
+
+    assert error.value.code == "CLI-STATE-PATH"
+    assert not out.exists()
+
+
 def test_normal_state_directories_are_accepted(tmp_path: Path) -> None:
     source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
     document = source.parent
     (document / ".autooffice" / "state").mkdir(parents=True)
 
-    assert deck_outputs(source).state == document / ".autooffice" / "state" / "deck.json"
+    assert validate_deck_outputs(source).state == document / ".autooffice" / "state" / "deck.json"

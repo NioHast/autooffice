@@ -16,18 +16,18 @@ from pathlib import Path
 
 from lxml import etree
 
+from ..assets import resolve_deck_asset
 from ..config.loader import load_deck
-from ..copy import Diagnostic, check_copy, has_errors, load_copy_config_for_deck
-from ..copy.config import copy_config_path
+from ..copy import Diagnostic
 from ..errors import DECK_INPUT, DECK_OUTPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
 from ..math.omml import PandocOmml
 from ..math.package import inject_math
 from ..math.plan import math_shapes
 from ..media.plantuml import PlantUmlRenderer
 from ..model.ir import BlockIR, DeckIR
-from ..template.contract import DATA_PACKAGE, TEMPLATE_RESOURCE_DIR, assert_template
-from ..transcript import load_transcript, write_transcript_copy
-from ..transcript.parser import transcript_path as transcript_source_path
+from ..template.contract import DATA_PACKAGE, TEMPLATE_RESOURCE_DIR
+from ..transcript import write_transcript_copy
+from ..validation import require_valid_deck
 from ..verify.output import verify_output
 from .binder import AsposeBinder, TableFit, TableIR
 
@@ -149,31 +149,13 @@ def _create_math_converter(cache_dir: Path) -> PandocOmml:
 
 
 def _diagram_source(source_dir: Path, relative: str) -> Path:
-    """Resolusi sumber .puml relatif dan pastikan tetap di bawah folder deck."""
-    root = source_dir.resolve()
-    source = (root / Path(relative)).resolve()
-    try:
-        source.relative_to(root)
-    except ValueError as error:
-        raise DeckError(
-            DECK_INPUT, "sumber diagram keluar dari folder deck", path=relative
-        ) from error
-    return source
+    """Resolusi sumber .puml relatif lewat helper aset engine."""
+    return resolve_deck_asset(relative, source_dir)
 
 
 def _image_source(source_dir: Path, relative: str) -> Path:
-    """Resolusi gambar relatif dan pastikan berkas tetap di bawah folder deck."""
-    root = source_dir.resolve()
-    source = (root / Path(relative)).resolve()
-    try:
-        source.relative_to(root)
-    except ValueError as error:
-        raise DeckError(
-            DECK_INPUT, "sumber gambar keluar dari folder deck", path=relative
-        ) from error
-    if not source.is_file():
-        raise DeckError(DECK_INPUT, "berkas gambar tidak ditemukan", path=relative)
-    return source
+    """Resolusi gambar relatif lewat helper aset engine."""
+    return resolve_deck_asset(relative, source_dir)
 
 
 def _diagram_png(
@@ -485,37 +467,6 @@ def _render_draft(
     return template_sha256
 
 
-def _content_checks(
-    deck: DeckIR,
-    source_path: Path,
-    warnings: list[str],
-) -> tuple[tuple[Diagnostic, ...], Path | None]:
-    """Jalankan copy checker dan parser transkrip sebelum render."""
-    copy_config = load_copy_config_for_deck(source_path)
-    transcript_file = transcript_source_path(source_path)
-    transcript = None
-    if transcript_file.exists():
-        transcript = load_transcript(
-            transcript_file,
-            [slide.slide_id for slide in deck.slides],
-        )
-    diagnostics = check_copy(deck, copy_config, transcript=transcript)
-    if has_errors(diagnostics):
-        errors = "; ".join(
-            diagnostic.format() for diagnostic in diagnostics if diagnostic.severity == "error"
-        )
-        copy_file = copy_config_path(source_path)
-        raise DeckError(
-            DECK_INPUT,
-            f"copy checker menemukan error: {errors}",
-            path=str(copy_file if copy_file.exists() else source_path),
-        )
-    for diagnostic in diagnostics:
-        if diagnostic.severity == "warning":
-            warnings.append(f"copy {diagnostic.format()}")
-    return diagnostics, transcript_file if transcript is not None else None
-
-
 def build_deck(
     source: Path,
     output: Path,
@@ -529,9 +480,10 @@ def build_deck(
     output_path = Path(output)
     deck = load_deck(source_path)
     selected_theme = theme if theme is not None else deck.theme_name
-    assert_template(selected_theme)
-    warnings: list[str] = []
-    diagnostics, transcript_source = _content_checks(deck, source_path, warnings)
+    validation = require_valid_deck(deck, source_path, theme=selected_theme)
+    warnings = list(validation.warnings)
+    diagnostics = validation.diagnostics
+    transcript_source = validation.transcript_file
 
     input_sha256 = _sha256(source_path)
     template_sha256 = ""

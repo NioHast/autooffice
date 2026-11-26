@@ -101,17 +101,41 @@ def docx_output_path(source: Path, report_name: str, out: Path | None = None) ->
     return resolve_output_directory(source, out) / f"{name}.docx"
 
 
-def deck_outputs(source: Path, out: Path | None = None) -> DeckOutputs:
-    """Bangun path deck final dan state.
+def validate_deck_input(source: Path) -> None:
+    """Validasi nama input dan identitas ``.autooffice`` tanpa membuat apa pun.
 
-    State selalu berada di samping YAML agar ``--out`` tidak mengubah
-    identitas state. Direktori output divalidasi tanpa dibuat; engine yang
-    membuatnya saat build.
+    Bagian baca-saja dari validasi output deck, dipakai ``check`` sebagai
+    preflight agar penamaan input dan guard state konsisten dengan build dan
+    dry-run. Direktori output tidak diperiksa di sini karena ``check`` tidak
+    menulis output.
     """
-    stem = _input_stem(source)
-    _validate_output_stem(stem, source, code="CLI-INPUT-NAME", label="nama berkas input")
+    _deck_stem(source)
+    _safe_state_root(source.parent, source)
+
+
+def validate_deck_outputs(
+    source: Path,
+    out: Path | None = None,
+    *,
+    require_writable_state: bool = False,
+) -> DeckOutputs:
+    """Validasi path output dan state deck tanpa membuat apa pun.
+
+    Satu-satunya jalur validasi output deck: build memakai hasilnya untuk
+    menulis, dry-run memanggilnya lalu membuang hasil. Pemeriksaan mencakup
+    stem input, direktori output (termasuk leluhur yang dapat ditulisi), dan
+    identitas ``.autooffice`` di samping YAML. State selalu berada di samping
+    YAML agar ``--out`` tidak mengubah identitas state.
+
+    ``require_writable_state`` dipakai target ``slides`` karena publish baru
+    menulis state setelah presentasi remote berhasil; direktori state yang
+    tidak dapat ditulis harus ditolak sebelum kredensial dan publish.
+    """
+    stem = _deck_stem(source)
     output_dir = validate_output_directory(resolve_output_directory(source, out))
     state_root = _safe_state_root(source.parent, source)
+    if require_writable_state:
+        _require_writable_state(state_root, source)
     return DeckOutputs(
         source=source,
         output_dir=output_dir,
@@ -149,6 +173,26 @@ def _is_writable_directory(path: Path) -> bool:
         return False
 
 
+def _nearest_existing_path(path: Path) -> Path:
+    """Kembalikan ``path`` bila ada, atau leluhur terdekat yang ada."""
+    current = path
+    while not current.exists() and current != current.parent:
+        current = current.parent
+    return current
+
+
+def _require_writable_state(state_root: Path, source: Path) -> None:
+    """Pastikan direktori state dapat ditulis tanpa membuat apa pun."""
+    state_dir = state_root / "state"
+    if not _is_writable_directory(_nearest_existing_path(state_dir)):
+        raise CliError(
+            f"direktori state tidak dapat ditulis: {state_dir}",
+            code="CLI-STATE-PATH",
+            exit_code=2,
+            path=str(source),
+        )
+
+
 def _safe_report_name(report_name: str, source: Path) -> str:
     text = report_name.strip()
     if not text:
@@ -167,6 +211,13 @@ def _safe_report_name(report_name: str, source: Path) -> str:
         )
     _validate_output_stem(text, source, code="CLI-REPORT-NAME", label="report_name")
     return text
+
+
+def _deck_stem(source: Path) -> str:
+    """Ambil dan validasi stem input deck sebelum path apa pun dibentuk."""
+    stem = _input_stem(source)
+    _validate_output_stem(stem, source, code="CLI-INPUT-NAME", label="nama berkas input")
+    return stem
 
 
 def _input_stem(source: Path) -> str:
@@ -280,6 +331,13 @@ def _require_exact_internal_path(
             path=str(source),
         ) from exc
     if resolved == expected:
+        if resolved.exists() and not resolved.is_dir():
+            raise CliError(
+                f"path internal bukan direktori: {path}",
+                code=code,
+                exit_code=2,
+                path=str(source),
+            )
         return resolved
     if resolved == document_dir or not resolved.is_relative_to(document_dir):
         raise CliError(
@@ -313,7 +371,13 @@ def _safe_state_root(document_dir: Path, source: Path) -> Path:
         code="CLI-STATE-PATH",
         source=source,
     )
-    for parts in (("state",), ("cache",), ("review",), ("cache", "plantuml")):
+    for parts in (
+        ("state",),
+        ("cache",),
+        ("cache", "plantuml"),
+        ("cache", "omml"),
+        ("review",),
+    ):
         expected = resolved_state.joinpath(*parts)
         _require_exact_internal_path(
             expected,
@@ -327,9 +391,10 @@ def _safe_state_root(document_dir: Path, source: Path) -> Path:
 
 __all__ = [
     "DeckOutputs",
-    "deck_outputs",
     "docx_output_path",
     "ensure_directory",
     "resolve_output_directory",
+    "validate_deck_input",
+    "validate_deck_outputs",
     "validate_output_directory",
 ]

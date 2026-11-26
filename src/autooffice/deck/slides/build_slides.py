@@ -16,6 +16,7 @@ from typing import cast
 
 from ..config.loader import load_deck
 from ..render.build import build_deck
+from ..validation import require_valid_deck
 from .charts import SheetsClient
 from .errors import SlidesError
 from .publish import (
@@ -166,6 +167,8 @@ def build_slides(
     started = time.perf_counter()
     source_path = Path(source)
     output = Path(output_dir)
+    deck = load_deck(source_path)
+    require_valid_deck(deck, source_path, theme=resolved.theme)
     state, destination = _prepare_state(source_path, resolved.state_path)
     workspace = _workspace(output, source_path.stem)
     try:
@@ -175,7 +178,6 @@ def build_slides(
             theme=resolved.theme,
             keep=True,
         )
-        deck = load_deck(source_path)
         variant = build_slides_variant_result(
             native.output,
             workspace / f"{source_path.stem}{DEFAULT_VARIANT_SUFFIX}",

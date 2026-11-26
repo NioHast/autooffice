@@ -61,6 +61,9 @@ autooffice-pandoc-filter
   `block.payload["source"]`. Aset yang hilang atau keluar dari direktori deck
   ditolak dengan `[ERROR] DECK-INPUT` yang menyebut slide, slot, path relatif,
   dan path hasil resolve.
+- Target `slides` menjalankan urutan: validasi output/state (termasuk state
+  yang dapat ditulis) → validasi deck dan aset → kredensial Google →
+  build/publish. Deck invalid tidak memuat kredensial atau menyimpan token.
 - DOCX memakai field native yang tidak diisi otomatis. Pengguna membuka DOCX
   di Word, menekan Ctrl+A lalu F9, sebelum review atau ekspor PDF.
 - PDF diekspor manual dari Word atau PowerPoint; tidak ada target PDF.
@@ -139,7 +142,7 @@ lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
 | --- | --- |
 | 0 | Sukses. |
 | 1 | Validasi, build, coverage, dependency, Google, atau temuan check. |
-| 2 | Argumen CLI salah (termasuk argparse), target tidak valid, kombinasi flag salah, atau `report_name` kosong (`CLI-REPORT-NAME`). |
+| 2 | Argumen CLI salah (termasuk argparse), target tidak valid, kombinasi flag salah, input/output tidak sah, atau `report_name` kosong (`CLI-REPORT-NAME`). |
 | 130 | Dibatalkan oleh pengguna (Ctrl+C). |
 
 ### Semantik exit code
@@ -153,15 +156,39 @@ lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
   termasuk `CLI-REPORT-NAME` saat `report_name` kosong.
 - `130` — `KeyboardInterrupt` ditangkap `main` dan dikembalikan sebagai 130.
 
+### Kode exit 2 khusus deck
+
+- `CLI-INPUT-NAME` — stem input tidak sah: kosong, berakhir titik/spasi,
+  reserved Windows, atau terlalu panjang.
+- `CLI-STATE-PATH` — `.autooffice`, `state`, `cache`, atau subdirektorinya bukan
+  direktori, junction/symlink keluar dari direktori deck, atau direktori state
+  tidak dapat ditulis untuk target `slides`.
+- `CLI-OUT-NOT-DIR` — `--out` menunjuk berkas, atau leluhur direktori output
+  bukan direktori.
+- `CLI-OUT-CREATE` — direktori output tidak dapat dibuat/diakses karena izin.
+
+`check` menjalankan validasi baca-saja untuk nama input dan identitas
+`.autooffice`; ia tidak membuat direktori atau state. Karena itu `check
+foo..yaml` dan `build foo..yaml` sama-sama gagal dengan `CLI-INPUT-NAME`.
+`build` dan `--dry-run` memakai validasi output/state yang sama sebelum menulis
+atau membuat workspace.
+
+Issue validasi deck dicetak dengan format:
+
+```text
+[ERROR] <KODE>: <path>: <pesan>
+```
+
+Ini berlaku untuk `DECK-INPUT` (termasuk aset), `DECK-SCHEMA`,
+`DECK-TEMPLATE`, error copy, dan error transkrip. Error aset menyebut slide,
+slot, path relatif, dan path absolut hasil resolusi. Error Google menyebut
+operasi dan langkah. Tidak ada traceback panjang kecuali environment debug
+eksplisit dan tidak ada fallback diam-diam.
+
 `src/autooffice/cli/main.py` memetakan `DocxNextError`, `AutoOfficeError`, dan
 `OSError` ke 1, lalu meneruskan `exit_code` milik `CliError`. `--help` dan
 `--version` diselesaikan argparse dengan status 0; argumen yang tidak valid
 keluar dengan status 2 sebelum perintah dijalankan.
-
-Error validasi menyebut input, slide, slot, dan field. Error aset menyebut path
-relatif dan path absolut hasil resolusi. Error Google menyebut operasi dan
-langkah. Tidak ada traceback panjang kecuali environment debug eksplisit dan
-tidak ada fallback diam-diam.
 
 ## Contoh
 

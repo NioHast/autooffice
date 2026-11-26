@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from autooffice.deck.copy import Diagnostic, has_errors
-from autooffice.deck.errors import DECK_INPUT, DeckError
+from autooffice.deck.copy import Diagnostic
+from autooffice.deck.errors import DeckError
 from autooffice.deck.model.ir import DeckIR
+from autooffice.deck.validation import ValidationIssue, validate_deck_inputs
 
 from . import CliError
-from .deck_assets import MissingAsset, format_missing_assets, missing_deck_assets
-from .outputs import deck_outputs, resolve_output_directory, validate_output_directory
+from .outputs import validate_deck_input, validate_deck_outputs
 
 __all__ = [
     "DeckValidation",
@@ -29,45 +29,36 @@ class DeckValidation:
 
     deck: DeckIR
     theme: str
+    issues: tuple[ValidationIssue, ...]
     diagnostics: tuple[Diagnostic, ...]
+    warnings: tuple[str, ...]
     transcript_file: Path | None
-    missing_assets: tuple[MissingAsset, ...]
 
     @property
     def has_errors(self) -> bool:
-        """True bila copy checker atau deteksi aset menemukan error."""
-        return bool(self.missing_assets) or has_errors(self.diagnostics)
+        """True bila engine menemukan minimal satu issue error."""
+        return any(issue.severity == "error" for issue in self.issues)
 
 
 def validate_deck(input: Path, theme: str | None) -> DeckValidation:
-    """Muat deck v2 dan validasi template, copy, transkrip, serta aset.
+    """Muat deck v2 lalu validasi input lewat satu jalur engine.
 
-    Semua langkah bersifat baca saja: tidak ada direktori, state, atau berkas
-    output yang dibuat. Error domain dilempar sebagai ``DeckError`` agar build,
-    dry-run, dan check memakai kode error yang sama.
+    ``load_deck`` tetap dilakukan di CLI karena ``validate_deck_inputs``
+    menerima IR, bukan path. Sisanya (template, copy, transkrip, aset) memakai
+    ``autooffice.deck.validation`` sehingga urutan issue identik dengan build.
+    Tidak ada direktori, state, atau berkas output yang dibuat.
     """
-    from autooffice.deck import assert_template, load_deck
-    from autooffice.deck.copy import check_copy, load_copy_config_for_deck
-    from autooffice.deck.transcript import load_transcript, transcript_path
+    from autooffice.deck import load_deck
 
     deck = load_deck(input)
-    selected_theme = theme if theme is not None else deck.theme_name
-    assert_template(selected_theme)
-    copy_config = load_copy_config_for_deck(input)
-    transcript_file = transcript_path(input)
-    transcript = None
-    if transcript_file.exists():
-        transcript = load_transcript(
-            transcript_file,
-            [slide.slide_id for slide in deck.slides],
-        )
-    diagnostics = check_copy(deck, copy_config, transcript=transcript)
+    result = validate_deck_inputs(deck, input, theme=theme)
     return DeckValidation(
         deck=deck,
-        theme=selected_theme,
-        diagnostics=diagnostics,
-        transcript_file=transcript_file if transcript is not None else None,
-        missing_assets=missing_deck_assets(deck, input.parent),
+        theme=theme if theme is not None else deck.theme_name,
+        issues=result.issues,
+        diagnostics=result.diagnostics,
+        warnings=result.warnings,
+        transcript_file=result.transcript_file,
     )
 
 
@@ -81,8 +72,7 @@ def build_deck_command(
     from autooffice.deck import build_deck
 
     try:
-        outputs = deck_outputs(input, out)
-        _require_assets(input)
+        outputs = validate_deck_outputs(input, out)
         result = build_deck(input, outputs.pptx, theme=theme, keep=keep)
     except DeckError as exc:
         _print_deck_error(exc)
@@ -116,11 +106,15 @@ def build_slides_command(
     from autooffice.google import GoogleError
 
     try:
-        # Kredensial diperiksa lebih dulu agar pengguna melihat akar masalah
-        # autentikasi sebelum validasi deck yang lebih mahal.
+        # Urutan: output/state → validasi deck (engine) → kredensial Google →
+        # build. Deck yang tidak valid tidak boleh memicu load_credentials atau
+        # menulis token, dan state harus dapat ditulis sebelum publish Slides.
+        outputs = validate_deck_outputs(input, out, require_writable_state=True)
+        validation = validate_deck(input, theme)
+        if validation.has_errors:
+            _print_issues(validation.issues, input)
+            return 1
         selected = _google_clients() if clients is None else clients
-        outputs = deck_outputs(input, out)
-        _require_assets(input)
         result = build_slides(
             input,
             outputs.output_dir,
@@ -154,14 +148,14 @@ def build_slides_command(
 
 def check_deck_command(input: Path, theme: str | None) -> int:
     """Validasi deck v2, template, copy, transkrip, dan aset tanpa menulis output."""
+    validate_deck_input(input)
     try:
         validation = validate_deck(input, theme)
     except DeckError as exc:
         _print_deck_error(exc)
         return 1
-    _print_diagnostics(validation.diagnostics)
-    if validation.missing_assets:
-        _print_deck_error(_deck_asset_error(input, validation.missing_assets))
+    _print_issues(validation.issues, input)
+    _print_warnings(validation.warnings)
     if validation.has_errors:
         return 1
     if validation.transcript_file is not None:
@@ -178,26 +172,25 @@ def dry_run_deck_command(
 ) -> int:
     """Validasi penuh deck tanpa menulis output atau memanggil Google.
 
-    ``--out`` divalidasi seperti build (termasuk leluhur yang dapat ditulisi)
+    Validasi output dan state memakai fungsi yang sama dengan build, sehingga
+    stem, direktori output, dan identitas ``.autooffice`` diperiksa identik
     tanpa membuat direktori. Warning copy dan jumlah slide dilaporkan ke
     stdout agar pengguna melihat rencana tanpa efek samping.
     """
     try:
-        validate_output_directory(resolve_output_directory(input, out))
+        validate_deck_outputs(
+            input,
+            out,
+            require_writable_state="slides" in targets,
+        )
         validation = validate_deck(input, theme)
     except DeckError as exc:
         _print_deck_error(exc)
         return 1
-    for diagnostic in validation.diagnostics:
-        if diagnostic.severity == "error":
-            print(f"[ERROR] {diagnostic.format()}", file=sys.stderr)
-    if validation.missing_assets:
-        _print_deck_error(_deck_asset_error(input, validation.missing_assets))
+    _print_issues(validation.issues, input)
     if validation.has_errors:
         return 1
-    for diagnostic in validation.diagnostics:
-        if diagnostic.severity == "warning":
-            print(f"[PERINGATAN] {diagnostic.format()}")
+    _print_warnings(validation.warnings, to_stdout=True)
     if validation.transcript_file is not None:
         print(f"[INFO] transkrip: {validation.transcript_file}")
     print(f"[OK] dry-run {input}: valid")
@@ -206,38 +199,23 @@ def dry_run_deck_command(
     return 0
 
 
-def _require_assets(input: Path) -> None:
-    """Gagalkan build sebelum render bila ada aset yang tidak valid."""
-    from autooffice.deck import load_deck
-
-    missing = missing_deck_assets(load_deck(input), input.parent)
-    if missing:
-        raise _deck_asset_error(input, missing)
-
-
-def _deck_asset_error(source: Path, missing: tuple[MissingAsset, ...]) -> DeckError:
-    """Bangun error domain ``DECK-INPUT`` untuk aset deck yang tidak valid.
-
-    Dipakai build, check, dan dry-run agar ketiganya memakai kode, path, dan
-    rangkuman pesan yang sama.
-    """
-    return DeckError(
-        DECK_INPUT,
-        f"aset deck tidak valid: {format_missing_assets(missing)}",
-        path=str(source),
-    )
-
-
 def _print_deck_error(error: DeckError) -> None:
     """Cetak error domain deck dengan format ``[ERROR] KODE: path: pesan``."""
     print(f"[ERROR] {error.code}: {error.path}: {error.message}", file=sys.stderr)
 
 
-def _print_diagnostics(diagnostics: tuple[Diagnostic, ...]) -> None:
-    """Cetak temuan copy checker dengan label severity."""
-    for diagnostic in diagnostics:
-        label = "[ERROR]" if diagnostic.severity == "error" else "[PERINGATAN]"
-        print(f"{label} {diagnostic.format()}", file=sys.stderr)
+def _print_issues(issues: tuple[ValidationIssue, ...], source: Path) -> None:
+    """Cetak setiap issue engine dengan format error CLI yang sama."""
+    for issue in issues:
+        path = issue.path if issue.path is not None else str(source)
+        print(f"[ERROR] {issue.code}: {path}: {issue.message}", file=sys.stderr)
+
+
+def _print_warnings(warnings: tuple[str, ...], *, to_stdout: bool = False) -> None:
+    """Cetak warning engine dengan label yang sama di check dan dry-run."""
+    stream = sys.stdout if to_stdout else sys.stderr
+    for warning in warnings:
+        print(f"[PERINGATAN] {warning}", file=stream)
 
 
 def _google_clients() -> object:

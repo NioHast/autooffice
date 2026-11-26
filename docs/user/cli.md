@@ -42,7 +42,8 @@ autooffice --help
 - `--target` wajib untuk `build`.
 - Tidak ada target `pdf` atau `all`.
 - `slides` untuk `.yaml` memerlukan extra `google` serta kredensial OAuth.
-  Jalur offline untuk deck adalah `pptx`.
+  Jalur offline untuk deck adalah `pptx`. Urutannya: validasi output/state →
+  validasi deck dan aset → kredensial Google → build/publish.
 - Input selain `.md` dan `.yaml` ditolak.
 - DOCX memakai field native yang tidak diisi otomatis. Pengguna membuka DOCX
   di Word, menekan Ctrl+A lalu F9, sebelum review atau ekspor PDF.
@@ -101,9 +102,10 @@ autooffice --help
 
 `--out` harus menunjuk direktori, bukan berkas. `--theme` menimpa
 `theme.name`. `--theme` untuk `.md` ditolak. `--keep` didukung untuk `.md` dan
-`.yaml`; pada deck flag ini mempertahankan workspace `.deck-*`. `--sync` untuk
-deck selalu ditolak dengan kode keluar 2 dan pesan
-`--sync tidak didukung untuk input deck`.
+`.yaml`; pada deck flag ini mempertahankan workspace `.<stem>-*` untuk `pptx`
+atau `.<stem>-slides-*` untuk `slides` (mis. `laporan.yaml` menjadi
+`.laporan-*`). `--sync` untuk deck selalu ditolak dengan kode keluar 2 dan
+pesan `--sync tidak didukung untuk input deck`.
 
 ## Dry-run
 
@@ -139,6 +141,11 @@ Dry-run tidak membuat direktori output, state, atau workspace.
 `build` dan `--dry-run` menjalankan validasi aset yang sama; aset yang hilang
 dilaporkan sebagai `[ERROR] DECK-INPUT` sebelum render atau sebelum dry-run
 dinyatakan valid.
+
+`check` juga menjalankan validasi baca-saja untuk nama input dan identitas
+`.autooffice`. `check foo..yaml` dan `build foo..yaml` sama-sama gagal dengan
+`CLI-INPUT-NAME`. Issue validasi deck dicetak dengan format
+`[ERROR] <KODE>: <path>: <pesan>`.
 
 `autooffice doctor` memeriksa Python, Pandoc, PlantUML, integritas aset font
 pengukuran Liberation Sans, extra Google, kredensial OAuth lokal, dan izin
@@ -181,8 +188,19 @@ dari Word atau PowerPoint. AutoOffice tidak menyediakan installer font.
 | --- | --- |
 | 0 | Sukses atau `check` tanpa temuan. |
 | 1 | Validasi, build, coverage, dependency, Google, atau temuan check. |
-| 2 | Argumen CLI salah (termasuk argparse), target tidak valid, kombinasi flag salah, atau `report_name` kosong (`CLI-REPORT-NAME`). |
+| 2 | Argumen CLI salah (termasuk argparse), target tidak valid, kombinasi flag salah, input/output tidak sah, atau `report_name` kosong (`CLI-REPORT-NAME`). |
 | 130 | Dibatalkan oleh pengguna (Ctrl+C). |
+
+Kode exit 2 khusus deck:
+
+- `CLI-INPUT-NAME` — stem input kosong, berakhir titik/spasi, reserved Windows,
+  atau terlalu panjang.
+- `CLI-STATE-PATH` — `.autooffice`/`state`/`cache` bukan direktori,
+  junction/symlink keluar dari deck, atau state tidak dapat ditulis untuk
+  target `slides`.
+- `CLI-OUT-NOT-DIR` — `--out` menunjuk berkas atau leluhur output bukan
+  direktori.
+- `CLI-OUT-CREATE` — direktori output tidak dapat dibuat/diakses karena izin.
 
 ## Contoh
 

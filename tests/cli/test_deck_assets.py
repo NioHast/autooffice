@@ -1,16 +1,16 @@
-"""Tes deteksi aset IR deck v2 pada perintah check dan build CLI."""
+"""Tes validasi aset deck v2 bersama dan perilaku CLI check/build/dry-run."""
 
 from pathlib import Path
 
 import pytest
 
-from autooffice.cli.deck_assets import (
+from autooffice.cli.main import main
+from autooffice.deck.assets import (
     AssetReference,
     deck_asset_references,
     format_missing_assets,
     missing_deck_assets,
 )
-from autooffice.cli.main import main
 from autooffice.deck.model.ir import BlockIR, DeckIR, SlideIR
 
 IMAGE_DECK = """\
@@ -100,20 +100,6 @@ def test_deck_asset_references_skip_non_string_sources() -> None:
     )
 
     assert deck_asset_references(deck) == ()
-
-
-def test_missing_deck_assets_reports_missing_file(tmp_path: Path) -> None:
-    deck = _deck(BlockIR(slot="image1", kind="image", payload={"source": "assets/hilang.png"}))
-
-    missing = missing_deck_assets(deck, tmp_path)
-
-    assert len(missing) == 1
-    assert missing[0].reason == "aset tidak ditemukan"
-    formatted = missing[0].format()
-    assert "slide 's04'" in formatted
-    assert "block 'image1'" in formatted
-    assert "assets/hilang.png" in formatted
-    assert str((tmp_path / "assets" / "hilang.png").resolve()) in formatted
 
 
 @pytest.mark.parametrize(

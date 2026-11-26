@@ -203,7 +203,22 @@ def test_build_slides_without_credentials_reports_google_error(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     source = tmp_path / "deck.yaml"
-    source.write_text("schema: autooffice.deck/v1\n", encoding="utf-8")
+    source.write_text(
+        """\
+schema: autooffice.deck/v2
+meta:
+  title: Deck Kredensial
+  author: Tim AutoOffice
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: cover
+    title: Deck Kredensial
+    author: Tim AutoOffice
+""",
+        encoding="utf-8",
+    )
     monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
     monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
     monkeypatch.setenv("AUTOOFFICE_GOOGLE_TOKEN", str(tmp_path / "missing-token.json"))

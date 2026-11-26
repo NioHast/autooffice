@@ -1,14 +1,16 @@
-"""Deteksi aset gambar dan diagram pada IR deck v2 untuk perintah CLI.
+"""Deteksi dan validasi aset gambar/diagram deck v2.
 
 IR deck v2 menyimpan sumber aset di ``BlockIR.payload["source"]`` untuk block
-``image`` dan ``diagram``. Helper di modul ini hanya membaca IR; renderer tetap
-menjadi satu-satunya pihak yang membuka dan menyalin berkas aset.
+``image`` dan ``diagram``. Modul ini dipakai engine dan CLI agar validasi aset
+memakai satu implementasi dan satu pesan error.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from autooffice.deck.model.ir import DeckIR
+from .errors import DECK_INPUT, DeckError
+from .model.ir import DeckIR
 
 _ASSET_KINDS = frozenset({"image", "diagram"})
 
@@ -75,7 +77,7 @@ def missing_deck_assets(deck: DeckIR, deck_root: Path) -> tuple[MissingAsset, ..
         candidate = root / reference.relative_path
         try:
             resolved = candidate.resolve()
-        except OSError, RuntimeError:
+        except OSError, RuntimeError, ValueError:
             missing.append(
                 MissingAsset(
                     reference=reference,
@@ -104,15 +106,59 @@ def missing_deck_assets(deck: DeckIR, deck_root: Path) -> tuple[MissingAsset, ..
     return tuple(missing)
 
 
-def format_missing_assets(missing: tuple[MissingAsset, ...]) -> str:
+def resolve_deck_asset(source: str | Path, deck_root: str | Path) -> Path:
+    """Resolve aset relatif, pastikan berada di bawah deck, dan berupa berkas.
+
+    Dipakai jalur gambar dan diagram agar containment serta keberadaan berkas
+    tidak punya dua perilaku berbeda.
+    """
+    relative = str(source)
+    root = Path(deck_root).resolve()
+    candidate = root / Path(relative)
+    try:
+        resolved = candidate.resolve()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise DeckError(
+            DECK_INPUT,
+            f"path aset tidak dapat di-resolve: {error}",
+            path=relative,
+        ) from error
+    if not resolved.is_relative_to(root):
+        raise DeckError(DECK_INPUT, "sumber aset keluar dari folder deck", path=relative)
+    if not resolved.is_file():
+        raise DeckError(DECK_INPUT, "berkas aset tidak ditemukan", path=relative)
+    return resolved
+
+
+def format_missing_assets(missing: Sequence[MissingAsset]) -> str:
     """Gabungkan temuan aset menjadi satu pesan yang menyebut slide dan block."""
     return "; ".join(item.format() for item in missing)
+
+
+def deck_asset_error(source: str | Path, missing: Sequence[MissingAsset]) -> DeckError:
+    """Bangun error domain ``DECK-INPUT`` untuk aset deck yang tidak valid."""
+    return DeckError(
+        DECK_INPUT,
+        f"aset deck tidak valid: {format_missing_assets(missing)}",
+        path=str(source),
+    )
+
+
+def require_deck_assets(deck: DeckIR, source: str | Path) -> None:
+    """Gagalkan build sebelum menulis output bila ada aset yang tidak valid."""
+    deck_path = Path(source)
+    missing = missing_deck_assets(deck, deck_path.parent)
+    if missing:
+        raise deck_asset_error(deck_path, missing)
 
 
 __all__ = [
     "AssetReference",
     "MissingAsset",
+    "deck_asset_error",
     "deck_asset_references",
     "format_missing_assets",
     "missing_deck_assets",
+    "require_deck_assets",
+    "resolve_deck_asset",
 ]
