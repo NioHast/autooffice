@@ -785,6 +785,21 @@ def test_gate_runs_deck_template_checker_before_tests() -> None:
     assert names.index("deck-template") > names.index("removed-features")
 
 
+def test_gate_runs_deck_corpus_checker_after_deck_template() -> None:
+    steps = {step.name: step for step in gate.build_steps()}
+    names = gate.step_names()
+
+    assert steps["deck-corpus"].command == (
+        "uv",
+        "run",
+        "python",
+        "tools/quality/check_deck_corpus.py",
+    )
+    assert steps["deck-corpus"].blocking is True
+    assert names.index("deck-corpus") == names.index("deck-template") + 1
+    assert names.index("deck-corpus") < names.index("tests")
+
+
 def test_gate_parser_defaults_to_all_steps() -> None:
     args = gate.build_parser().parse_args([])
 
@@ -805,6 +820,7 @@ def test_gate_step_order_matches_documented_gate() -> None:
         "doc-refs",
         "removed-features",
         "deck-template",
+        "deck-corpus",
         "tests",
         "coverage-policy",
         "lock",

@@ -12,8 +12,9 @@ checker sinkronisasi tabel dokumentasi (`gen-docs`), checker kontrak kode
 tampilan (`display-literals`), checker kompleksitas (`complexity`), checker
 kontrak filter (`filter-contract`), dan checker kontrak kerja
 (`lane-contracts`). Langkah `deck-template` memeriksa spec dan kedua template
-PPTX deck v2 sebelum pytest. Tidak ada langkah yang memanggil Google API atau
-layanan eksternal.
+PPTX deck v2, lalu `deck-corpus` membangun demo dua kali dan membandingkan
+hash dengan baseline sebelum pytest. Tidak ada langkah yang memanggil Google
+API atau layanan eksternal.
 
 Pemakaian:
     python tools/quality/gate.py
@@ -79,6 +80,12 @@ def build_steps() -> tuple[Step, ...]:
             "deck-template",
             "Pemeriksa spec dan kedua template PPTX deck v2 tanpa pytest",
             ("uv", "run", "python", "tools/quality/check_deck_template.py"),
+            blocking=True,
+        ),
+        Step(
+            "deck-corpus",
+            "Build demo dua kali dan bandingkan hash dengan baseline",
+            ("uv", "run", "python", "tools/quality/check_deck_corpus.py"),
             blocking=True,
         ),
         Step(
