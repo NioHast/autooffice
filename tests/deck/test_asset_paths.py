@@ -6,9 +6,11 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+import autooffice.deck.render.build as build_module
 from autooffice.deck import load_deck
 from autooffice.deck.assets import missing_deck_assets
 from autooffice.deck.errors import DECK_INPUT, DECK_SCHEMA, DeckError
+from autooffice.deck.model.ir import BlockIR, DeckIR, SlideIR
 from autooffice.deck.render.build import build_deck
 from autooffice.deck.slides.build_slides import SlidesClients, SlidesOptions, build_slides
 
@@ -152,6 +154,83 @@ def test_build_slides_rejects_missing_asset_without_creating_workspace(tmp_path:
     assert "slide 's01', block 'image1' (image)" in caught.value.message
     assert not output.exists()
     assert not (tmp_path / ".autooffice").exists()
+
+
+@pytest.mark.parametrize("escape", [r"\0", r"\x01", r"\x1f", r"\x7f"])
+def test_asset_source_rejects_control_characters(tmp_path: Path, escape: str) -> None:
+    deck_path = tmp_path / "deck.yaml"
+    deck_path.write_text(
+        _deck_text("assets/foto.png").replace(
+            "'assets/foto.png'",
+            f'"assets/foto{escape}.png"',
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(DeckError) as caught:
+        load_deck(deck_path)
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].image1.source"
+    assert "karakter kontrol" in caught.value.message
+
+
+def _deck_with_source(source: str) -> DeckIR:
+    return DeckIR(
+        schema="autooffice.deck/v2",
+        meta={"title": "Deck", "author": "Penulis"},
+        theme_name="indigo",
+        slides=(
+            SlideIR(
+                slide_id="s01",
+                layout="content",
+                order=0,
+                blocks=(
+                    BlockIR(
+                        slot="image1",
+                        kind="image",
+                        payload={"source": source, "alt": "Foto"},
+                    ),
+                ),
+            ),
+        ),
+    )
+
+
+def test_missing_deck_assets_wraps_resolve_value_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original_resolve = Path.resolve
+
+    def resolve_with_value_error(self: Path, *args: object, **kwargs: object) -> Path:
+        if self.name == "foto.png":
+            raise ValueError("embedded null byte")
+        return original_resolve(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", resolve_with_value_error)
+    missing = missing_deck_assets(_deck_with_source("assets/foto.png"), tmp_path)
+
+    assert len(missing) == 1
+    assert missing[0].reason == "path aset tidak dapat di-resolve"
+
+
+def test_image_and_diagram_resolution_use_same_helper(tmp_path: Path) -> None:
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    path = assets / "berkas.bin"
+    path.write_bytes(b"x")
+
+    assert build_module._image_source(tmp_path, "assets/berkas.bin") == path
+    assert build_module._diagram_source(tmp_path, "assets/berkas.bin") == path
+
+    directory = tmp_path / "folder"
+    directory.mkdir()
+    for resolve in (build_module._image_source, build_module._diagram_source):
+        with pytest.raises(DeckError, match="tidak ditemukan"):
+            resolve(tmp_path, "folder")
+        with pytest.raises(DeckError, match="keluar dari folder deck"):
+            resolve(tmp_path, "../outside.bin")
 
 
 def test_diagram_source_is_normalized_too(tmp_path: Path) -> None:

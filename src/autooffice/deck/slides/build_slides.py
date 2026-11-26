@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-from ..assets import require_deck_assets
 from ..config.loader import load_deck
 from ..render.build import build_deck
+from ..validation import require_valid_deck
 from .charts import SheetsClient
 from .errors import SlidesError
 from .publish import (
@@ -168,7 +168,7 @@ def build_slides(
     source_path = Path(source)
     output = Path(output_dir)
     deck = load_deck(source_path)
-    require_deck_assets(deck, source_path)
+    require_valid_deck(deck, source_path, theme=resolved.theme)
     state, destination = _prepare_state(source_path, resolved.state_path)
     workspace = _workspace(output, source_path.stem)
     try:

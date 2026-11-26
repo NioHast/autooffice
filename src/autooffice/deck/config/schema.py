@@ -2,6 +2,7 @@
 
 import math
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath, PureWindowsPath
@@ -444,6 +445,8 @@ def _table_payload(value: object, path: str) -> dict[str, object]:
 def _relative_source(value: object, path: str) -> tuple[str, str]:
     """Validasi path sumber relatif, normalisasi ke ``/``, dan ambil suffix."""
     source = _text(value, path)
+    if any(unicodedata.category(character) == "Cc" for character in source):
+        _fail(DECK_SCHEMA, path, "source tidak boleh memuat karakter kontrol")
     if source.startswith(("/", "\\")):
         _fail(DECK_SCHEMA, path, "source wajib berupa path relatif")
     try:
