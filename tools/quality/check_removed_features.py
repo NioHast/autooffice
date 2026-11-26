@@ -493,14 +493,19 @@ def _tracked_files(root: Path) -> frozenset[str]:
     )
 
 
+def _matches_tracked(relative: str, tracked: frozenset[str]) -> bool:
+    """True bila path atau isi direktori masih tercatat di index git."""
+    prefix = f"{relative.rstrip('/')}/"
+    return any(item == relative or item.startswith(prefix) for item in tracked)
+
+
 def _has_guard_evidence(path: Path, relative: str, tracked: frozenset[str]) -> bool:
     """True bila path memuat sumber/konfigurasi atau dilacak git.
 
     Direktori yang hanya memuat artefak cache tidak dianggap bukti, sehingga
     sisa ``__pycache__`` dari build lama tidak membuat gate gagal.
     """
-    prefix = f"{relative.rstrip('/')}/"
-    if any(item == relative or item.startswith(prefix) for item in tracked):
+    if _matches_tracked(relative, tracked):
         return True
     if path.is_file() or path.is_symlink():
         return True
@@ -514,20 +519,21 @@ def _has_guard_evidence(path: Path, relative: str, tracked: frozenset[str]) -> b
 
 
 def _path_violations(root: Path) -> list[Violation]:
-    """Laporkan path terlarang yang masih memuat sumber atau dilacak git."""
+    """Laporkan path terlarang yang ada di worktree atau masih dilacak git."""
     findings: list[Violation] = []
     tracked = _tracked_files(root)
     for relative in FORBIDDEN_PATHS:
         path = root / relative
-        if os.path.lexists(path) and _has_guard_evidence(path, relative, tracked):
-            findings.append(
-                Violation(
-                    relative,
-                    0,
-                    "forbidden-path",
-                    f"path {relative} dilarang; modul atau path sudah dihapus",
-                )
-            )
+        tracked_match = _matches_tracked(relative, tracked)
+        exists = os.path.lexists(path)
+        if not tracked_match and not (exists and _has_guard_evidence(path, relative, tracked)):
+            continue
+        message = (
+            f"path {relative} dilarang; masih dilacak git"
+            if tracked_match
+            else f"path {relative} dilarang; modul atau path sudah dihapus"
+        )
+        findings.append(Violation(relative, 0, "forbidden-path", message))
     return findings
 
 

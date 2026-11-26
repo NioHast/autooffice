@@ -172,6 +172,46 @@ def test_node_modules_with_only_cache_passes(tmp_path: Path) -> None:
     assert _violations(tmp_path) == ()
 
 
+def test_absent_legacy_path_passes(tmp_path: Path) -> None:
+    assert _violations(tmp_path) == ()
+    assert check_no_legacy.main([str(tmp_path)]) == 0
+
+
+def test_tracked_deleted_legacy_file_fails(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git tidak tersedia")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    path = tmp_path / "src/docgen/old.py"
+    path.parent.mkdir(parents=True)
+    path.write_text("", encoding="utf-8")
+    relative = path.relative_to(tmp_path).as_posix()
+    subprocess.run(["git", "add", "-f", relative], cwd=tmp_path, check=True)
+    path.unlink()
+    path.parent.rmdir()
+
+    findings = _violations(tmp_path)
+
+    matches = [item for item in findings if item.rule == "src-docgen" and item.file == "src/docgen"]
+    assert len(matches) == 1
+    assert "masih dilacak git" in matches[0].message
+
+
+def test_tracked_deleted_package_json_fails(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git tidak tersedia")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    path = tmp_path / "package.json"
+    path.write_text("{}\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-f", "package.json"], cwd=tmp_path, check=True)
+    path.unlink()
+
+    findings = _violations(tmp_path)
+
+    matches = [item for item in findings if item.rule == "package-json"]
+    assert len(matches) == 1
+    assert "masih dilacak git" in matches[0].message
+
+
 def test_tracked_legacy_cache_path_is_read_from_git_index(tmp_path: Path) -> None:
     if shutil.which("git") is None:
         pytest.skip("git tidak tersedia")
@@ -191,6 +231,7 @@ def test_tracked_legacy_cache_path_is_read_from_git_index(tmp_path: Path) -> Non
     assert "src/docgen/__pycache__/x.cpython-315.pyc" in check_no_legacy._tracked_files(tmp_path)
     assert [item.rule for item in findings] == ["src-docgen"]
     assert findings[0].file == "src/docgen"
+    assert "masih dilacak git" in findings[0].message
 
 
 @pytest.mark.parametrize(
