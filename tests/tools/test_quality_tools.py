@@ -717,6 +717,18 @@ def test_repository_contracts_are_valid() -> None:
     assert result.problems == ()
 
 
+def test_index_helpers_agree_on_repository() -> None:
+    root = Path(__file__).resolve().parents[2]
+
+    removed = check_removed_features._read_tracked_index(root)
+    legacy = check_no_legacy._read_tracked_index(root)
+
+    assert removed.files == legacy.files
+    assert removed.error == legacy.error
+    assert removed.skipped == legacy.skipped
+    assert removed.files
+
+
 def test_removed_module_guards_match_cutover_set() -> None:
     assert check_removed_features.REMOVED_MODULES == check_no_legacy.REMOVED_MODULES
     assert set(check_removed_features.REMOVED_MODULES) == REMOVED_CUTOVER_MODULES

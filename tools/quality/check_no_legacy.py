@@ -16,13 +16,17 @@ Pemakaian:
     python tools/quality/check_no_legacy.py [akar-repo]
     python tools/quality/check_no_legacy.py --list
 
-Kode keluar 0 bila bersih, 1 bila ada pelanggaran aktif, dan 2 bila akar repo
-tidak ditemukan. Skrip tidak mengakses jaringan dan tidak menulis berkas.
+Index git dibaca lewat ``git ls-files`` dengan timeout. Kegagalan git menjadi
+pelanggaran eksplisit; tanpa ``.git`` pemindaian index dilewati dengan satu
+catatan. Kode keluar 0 bila bersih, 1 bila ada pelanggaran aktif, dan 2 bila
+akar repo tidak ditemukan. Skrip tidak mengakses jaringan dan tidak menulis
+berkas.
 """
 
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -30,6 +34,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+GIT_EXECUTABLE = "git"
+GIT_TIMEOUT_SECONDS = 30.0
 REMOVED_MODULES: tuple[str, ...] = (
     "autooffice.deck_next",
     "autooffice.google.charts",
@@ -107,12 +113,12 @@ REMOVED_MODULE_RULES: tuple[Rule, ...] = tuple(
     for module in REMOVED_MODULES
 )
 
-LEGACY_PATHS: tuple[tuple[str, str, str], ...] = (
-    ("src/docgen", "src-docgen", "path legacy tidak boleh ada"),
-    ("src/autooffice/legacy", "src-autooffice-legacy", "path legacy tidak boleh ada"),
-    ("node_modules", "node-modules", "direktori dependency Node legacy tidak boleh ada"),
+LEGACY_DIRECTORY_RULES: tuple[tuple[tuple[str, ...], str, str], ...] = (
+    (("src", "docgen"), "src-docgen", "path legacy tidak boleh ada"),
+    (("src", "autooffice", "legacy"), "src-autooffice-legacy", "path legacy tidak boleh ada"),
+)
+LEGACY_FILE_RULES: tuple[tuple[str, str, str], ...] = (
     ("scripts/word.ps1", "word-ps1", "adapter PowerShell legacy tidak boleh ada"),
-    ("package.json", "package-json", "manifest Node legacy tidak boleh ada"),
 )
 
 RULES: tuple[Rule, ...] = (
@@ -258,11 +264,21 @@ class Violation:
 
 
 @dataclass(frozen=True)
+class TrackedIndex:
+    """Isi index git atau alasan index tidak dapat dibaca."""
+
+    files: frozenset[str] = frozenset()
+    error: str | None = None
+    skipped: bool = False
+
+
+@dataclass(frozen=True)
 class Result:
     """Ringkasan hasil pemindaian."""
 
     file_count: int = 0
     violations: tuple[Violation, ...] = ()
+    notes: tuple[str, ...] = ()
 
 
 def _is_allowed(relative: str) -> bool:
@@ -293,23 +309,47 @@ def _is_evidence_file(name: str) -> bool:
     return Path(name).suffix.casefold() in EVIDENCE_SUFFIXES
 
 
-def _tracked_files(root: Path) -> frozenset[str]:
-    """Kumpulkan path yang dilacak git pada akar repo."""
+def _decode_git_stderr(value: bytes | str | None) -> str:
+    """Dekode stderr git secara toleran untuk pesan kegagalan."""
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace").strip()
+    return value.strip()
+
+
+def _read_tracked_index(root: Path) -> TrackedIndex:
+    """Baca index git, termasuk alasan kegagalan atau pelewatan."""
     if not (root / ".git").exists():
-        return frozenset()
+        return TrackedIndex(skipped=True)
+    if shutil.which(GIT_EXECUTABLE) is None:
+        return TrackedIndex(error="git tidak ditemukan")
     try:
         completed = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z"],
+            [GIT_EXECUTABLE, "-C", str(root), "ls-files", "-z"],
             capture_output=True,
             check=False,
+            timeout=GIT_TIMEOUT_SECONDS,
         )
-    except OSError:
-        return frozenset()
+    except subprocess.TimeoutExpired:
+        return TrackedIndex(
+            error=f"git ls-files melewati batas waktu {GIT_TIMEOUT_SECONDS:g} detik"
+        )
+    except OSError as error:
+        return TrackedIndex(error=f"git tidak dapat dijalankan: {error}")
     if completed.returncode != 0:
-        return frozenset()
-    return frozenset(
+        detail = _decode_git_stderr(completed.stderr)[-1000:]
+        suffix = f": {detail}" if detail else ""
+        return TrackedIndex(error=f"git ls-files gagal (kode {completed.returncode}){suffix}")
+    files = frozenset(
         item.decode("utf-8", "surrogateescape") for item in completed.stdout.split(b"\0") if item
     )
+    return TrackedIndex(files=files)
+
+
+def _tracked_files(root: Path) -> frozenset[str]:
+    """Kumpulkan path yang dilacak git pada akar repo."""
+    return _read_tracked_index(root).files
 
 
 def _matches_tracked(relative: str, tracked: frozenset[str]) -> bool:
@@ -358,11 +398,22 @@ def _read_text(path: Path) -> str | None:
         return None
 
 
-def _scan_tree(root: Path) -> tuple[list[Path], list[Violation], frozenset[str]]:
-    """Kumpulkan berkas teks, pelanggaran path, dan isi index git."""
+def _legacy_directory_rule(relative: str) -> str | None:
+    """Kembalikan rule bila path direktori cocok dengan urutan legacy."""
+    parts = relative.split("/")
+    for sequence, rule, _description in LEGACY_DIRECTORY_RULES:
+        if len(parts) >= len(sequence) and tuple(parts[-len(sequence) :]) == sequence:
+            return rule
+    return None
+
+
+def _scan_tree(
+    root: Path,
+    tracked: frozenset[str],
+) -> tuple[list[Path], list[Violation]]:
+    """Kumpulkan berkas teks dan pelanggaran path yang ada di worktree."""
     files: list[Path] = []
     violations: list[Violation] = []
-    tracked = _tracked_files(root)
     for directory, directory_names, file_names in os.walk(root):
         location = Path(directory)
         directory_names.sort()
@@ -381,21 +432,24 @@ def _scan_tree(root: Path) -> tuple[list[Path], list[Violation], frozenset[str]]
                         )
                     )
                 directory_names.remove(name)
-            elif relative in {"src/docgen", "src/autooffice/legacy"}:
-                if _has_guard_evidence(path, relative, tracked):
-                    rule = "src-docgen" if relative == "src/docgen" else "src-autooffice-legacy"
-                    suffix = "; masih dilacak git" if _matches_tracked(relative, tracked) else ""
-                    violations.append(
-                        Violation(
-                            relative,
-                            0,
-                            rule,
-                            f"path legacy tidak boleh ada{suffix}",
+            else:
+                rule = _legacy_directory_rule(relative)
+                if rule is not None:
+                    if _has_guard_evidence(path, relative, tracked):
+                        suffix = (
+                            "; masih dilacak git" if _matches_tracked(relative, tracked) else ""
                         )
-                    )
-                directory_names.remove(name)
-            elif _is_skipped_directory(name):
-                directory_names.remove(name)
+                        violations.append(
+                            Violation(
+                                relative,
+                                0,
+                                rule,
+                                f"path legacy tidak boleh ada{suffix}",
+                            )
+                        )
+                    directory_names.remove(name)
+                elif _is_skipped_directory(name):
+                    directory_names.remove(name)
         for name in sorted(file_names):
             path = location / name
             relative = path.relative_to(root).as_posix()
@@ -408,25 +462,41 @@ def _scan_tree(root: Path) -> tuple[list[Path], list[Violation], frozenset[str]]
                     Violation(relative, 0, "word-ps1", "adapter PowerShell legacy tidak boleh ada")
                 )
             files.append(path)
-    return files, violations, tracked
+    return files, violations
 
 
 def _tracked_path_violations(root: Path, tracked: frozenset[str]) -> list[Violation]:
     """Laporkan path legacy yang hilang dari worktree tetapi masih di index."""
-    findings: list[Violation] = []
-    for relative, rule, description in LEGACY_PATHS:
+    findings: dict[tuple[str, str], Violation] = {}
+
+    def add(relative: str, rule: str, description: str) -> None:
         if os.path.lexists(root / relative):
-            continue
-        if _matches_tracked(relative, tracked):
-            findings.append(
-                Violation(
-                    relative,
-                    0,
-                    rule,
-                    f"{description}; masih dilacak git",
+            return
+        findings.setdefault(
+            (relative, rule),
+            Violation(relative, 0, rule, f"{description}; masih dilacak git"),
+        )
+
+    for item in sorted(tracked):
+        parts = item.split("/")
+        for index, part in enumerate(parts[:-1]):
+            if part.casefold() == "node_modules":
+                add(
+                    "/".join(parts[: index + 1]),
+                    "node-modules",
+                    "direktori dependency Node legacy tidak boleh ada",
                 )
-            )
-    return findings
+        if parts[-1].casefold() == "package.json":
+            add(item, "package-json", "manifest Node legacy tidak boleh ada")
+        for relative, rule, description in LEGACY_FILE_RULES:
+            if item == relative:
+                add(item, rule, description)
+        for sequence, rule, description in LEGACY_DIRECTORY_RULES:
+            limit = len(parts) - len(sequence) + 1
+            for start in range(limit):
+                if tuple(parts[start : start + len(sequence)]) == sequence:
+                    add("/".join(parts[: start + len(sequence)]), rule, description)
+    return list(findings.values())
 
 
 def _scan_text(path: Path, relative: str) -> list[Violation]:
@@ -451,8 +521,18 @@ def _scan_text(path: Path, relative: str) -> list[Violation]:
 def check(root: Path = REPO_ROOT) -> Result:
     """Pindai seluruh pohon kerja dan kembalikan temuan deterministik."""
     root = root.resolve()
-    files, violations, tracked = _scan_tree(root)
-    violations.extend(_tracked_path_violations(root, tracked))
+    index = _read_tracked_index(root)
+    files, violations = _scan_tree(root, index.files)
+    violations.extend(_tracked_path_violations(root, index.files))
+    if index.error is not None:
+        violations.append(
+            Violation(
+                ".git",
+                0,
+                "git-index",
+                f"index git tidak dapat dibaca: {index.error}",
+            )
+        )
     file_count = 0
     for path in files:
         relative = path.relative_to(root).as_posix()
@@ -464,7 +544,10 @@ def check(root: Path = REPO_ROOT) -> Result:
     for item in violations:
         unique.setdefault((item.file, item.line), item)
     ordered = sorted(unique.values(), key=lambda item: (item.file, item.line, item.rule))
-    return Result(file_count=file_count, violations=tuple(ordered))
+    notes: tuple[str, ...] = ()
+    if index.skipped:
+        notes = ("pemindaian index git dilewati: .git tidak ditemukan",)
+    return Result(file_count=file_count, violations=tuple(ordered), notes=notes)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -498,6 +581,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     result = check(root)
     print(f"Berkas diperiksa: {result.file_count}")
     print(f"Pelanggaran aktif: {len(result.violations)}")
+    for note in result.notes:
+        print(f"Catatan: {note}")
     for item in result.violations:
         print(f"- {item}")
     return 0 if not result.violations else 1
