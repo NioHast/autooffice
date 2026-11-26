@@ -69,6 +69,8 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 | `src/autooffice/docx/contracts/` | Kontrak kode dan kasus yang diperiksa gate. |
 | `src/autooffice/deck/config/` | Loader dan schema v2. |
 | `src/autooffice/deck/model/` | `DeckIR`, `SlideIR`, `BlockIR`, `ChartIR`. |
+| `src/autooffice/deck/assets.py` | Deteksi/penyelesaian aset: `AssetReference`, `MissingAsset`, `missing_deck_assets`, `require_deck_assets`, `resolve_deck_asset`. |
+| `src/autooffice/deck/validation.py` | Validasi input terpadu: `validate_deck_inputs`, `require_valid_deck`; urutan template → copy → transcript → aset. |
 | `src/autooffice/deck/template/` | Kontrak spec dan template PPTX. |
 | `src/autooffice/deck/render/` | Aspose binder dan build PPTX. |
 | `src/autooffice/deck/verify/` | Verifier output PPTX. |
