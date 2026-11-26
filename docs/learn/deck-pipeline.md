@@ -35,15 +35,17 @@ deck.yaml   copy.yaml   transcripts.md   assets/   diagrams/
                     v
           schema v2 -> DeckIR
                     |
-        +-----------+-----------+
-        |                       |
-        v                       v
-  copy checker             transcript parser
-        |                       |
-        +-----------+-----------+
-                    |
                     v
           template contract (16 layout, 2 theme)
+                    |
+                    v
+          copy checker
+                    |
+                    v
+          transcript parser
+                    |
+                    v
+          aset (require_deck_assets)
                     |
                     v
           Aspose binder: clone layout, isi slot
