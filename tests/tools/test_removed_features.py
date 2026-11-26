@@ -253,6 +253,57 @@ def test_forbidden_path_tracked_by_git_fails_with_cache_only(
     assert findings[0].file == "src/autooffice/deck_next"
 
 
+def test_forbidden_path_absent_everywhere_passes(tmp_path: Path) -> None:
+    assert _violations(tmp_path) == ()
+    assert check_removed_features.main([str(tmp_path)]) == 0
+
+
+def test_tracked_deleted_forbidden_file_fails(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git tidak tersedia")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    path = tmp_path / "src/autooffice/deck_next.py"
+    path.parent.mkdir(parents=True)
+    path.write_text("", encoding="utf-8")
+    relative = path.relative_to(tmp_path).as_posix()
+    subprocess.run(["git", "add", "-f", relative], cwd=tmp_path, check=True)
+    path.unlink()
+    assert not path.exists()
+
+    findings = _violations(tmp_path)
+
+    matches = [
+        item
+        for item in findings
+        if item.rule == "forbidden-path" and item.file == "src/autooffice/deck_next.py"
+    ]
+    assert len(matches) == 1
+    assert "masih dilacak git" in matches[0].message
+
+
+def test_tracked_deleted_directory_file_fails(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git tidak tersedia")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    path = tmp_path / "src/autooffice/google/charts/__init__.py"
+    path.parent.mkdir(parents=True)
+    path.write_text("", encoding="utf-8")
+    relative = path.relative_to(tmp_path).as_posix()
+    subprocess.run(["git", "add", "-f", relative], cwd=tmp_path, check=True)
+    path.unlink()
+    path.parent.rmdir()
+
+    findings = _violations(tmp_path)
+
+    matches = [
+        item
+        for item in findings
+        if item.rule == "forbidden-path" and item.file == "src/autooffice/google/charts"
+    ]
+    assert len(matches) == 1
+    assert "masih dilacak git" in matches[0].message
+
+
 def test_tracked_cache_path_is_read_from_git_index(tmp_path: Path) -> None:
     if shutil.which("git") is None:
         pytest.skip("git tidak tersedia")
@@ -274,6 +325,7 @@ def test_tracked_cache_path_is_read_from_git_index(tmp_path: Path) -> None:
     )
     assert [item.rule for item in findings] == ["forbidden-path"]
     assert findings[0].file == "src/autooffice/deck_next"
+    assert "masih dilacak git" in findings[0].message
 
 
 def test_forbidden_font_directory_is_reported_once(tmp_path: Path) -> None:

@@ -107,6 +107,14 @@ REMOVED_MODULE_RULES: tuple[Rule, ...] = tuple(
     for module in REMOVED_MODULES
 )
 
+LEGACY_PATHS: tuple[tuple[str, str, str], ...] = (
+    ("src/docgen", "src-docgen", "path legacy tidak boleh ada"),
+    ("src/autooffice/legacy", "src-autooffice-legacy", "path legacy tidak boleh ada"),
+    ("node_modules", "node-modules", "direktori dependency Node legacy tidak boleh ada"),
+    ("scripts/word.ps1", "word-ps1", "adapter PowerShell legacy tidak boleh ada"),
+    ("package.json", "package-json", "manifest Node legacy tidak boleh ada"),
+)
+
 RULES: tuple[Rule, ...] = (
     Rule(
         "src-docgen",
@@ -304,14 +312,19 @@ def _tracked_files(root: Path) -> frozenset[str]:
     )
 
 
+def _matches_tracked(relative: str, tracked: frozenset[str]) -> bool:
+    """True bila path atau isi direktori masih tercatat di index git."""
+    prefix = f"{relative.rstrip('/')}/"
+    return any(item == relative or item.startswith(prefix) for item in tracked)
+
+
 def _has_guard_evidence(path: Path, relative: str, tracked: frozenset[str]) -> bool:
     """True bila path memuat sumber/konfigurasi atau dilacak git.
 
     Direktori yang hanya memuat artefak cache tidak dianggap bukti, sehingga
     sisa ``__pycache__`` dari build lama tidak membuat gate gagal.
     """
-    prefix = f"{relative.rstrip('/')}/"
-    if any(item == relative or item.startswith(prefix) for item in tracked):
+    if _matches_tracked(relative, tracked):
         return True
     if path.is_file() or path.is_symlink():
         return True
@@ -345,8 +358,8 @@ def _read_text(path: Path) -> str | None:
         return None
 
 
-def _scan_tree(root: Path) -> tuple[list[Path], list[Violation]]:
-    """Kumpulkan berkas teks dan pelanggaran berbasis keberadaan path."""
+def _scan_tree(root: Path) -> tuple[list[Path], list[Violation], frozenset[str]]:
+    """Kumpulkan berkas teks, pelanggaran path, dan isi index git."""
     files: list[Path] = []
     violations: list[Violation] = []
     tracked = _tracked_files(root)
@@ -358,24 +371,26 @@ def _scan_tree(root: Path) -> tuple[list[Path], list[Violation]]:
             relative = path.relative_to(root).as_posix()
             if name.casefold() == "node_modules":
                 if _has_guard_evidence(path, relative, tracked):
+                    suffix = "; masih dilacak git" if _matches_tracked(relative, tracked) else ""
                     violations.append(
                         Violation(
                             relative,
                             0,
                             "node-modules",
-                            "direktori dependency Node legacy tidak boleh ada",
+                            f"direktori dependency Node legacy tidak boleh ada{suffix}",
                         )
                     )
                 directory_names.remove(name)
             elif relative in {"src/docgen", "src/autooffice/legacy"}:
                 if _has_guard_evidence(path, relative, tracked):
                     rule = "src-docgen" if relative == "src/docgen" else "src-autooffice-legacy"
+                    suffix = "; masih dilacak git" if _matches_tracked(relative, tracked) else ""
                     violations.append(
                         Violation(
                             relative,
                             0,
                             rule,
-                            "path legacy tidak boleh ada",
+                            f"path legacy tidak boleh ada{suffix}",
                         )
                     )
                 directory_names.remove(name)
@@ -393,7 +408,25 @@ def _scan_tree(root: Path) -> tuple[list[Path], list[Violation]]:
                     Violation(relative, 0, "word-ps1", "adapter PowerShell legacy tidak boleh ada")
                 )
             files.append(path)
-    return files, violations
+    return files, violations, tracked
+
+
+def _tracked_path_violations(root: Path, tracked: frozenset[str]) -> list[Violation]:
+    """Laporkan path legacy yang hilang dari worktree tetapi masih di index."""
+    findings: list[Violation] = []
+    for relative, rule, description in LEGACY_PATHS:
+        if os.path.lexists(root / relative):
+            continue
+        if _matches_tracked(relative, tracked):
+            findings.append(
+                Violation(
+                    relative,
+                    0,
+                    rule,
+                    f"{description}; masih dilacak git",
+                )
+            )
+    return findings
 
 
 def _scan_text(path: Path, relative: str) -> list[Violation]:
@@ -418,7 +451,8 @@ def _scan_text(path: Path, relative: str) -> list[Violation]:
 def check(root: Path = REPO_ROOT) -> Result:
     """Pindai seluruh pohon kerja dan kembalikan temuan deterministik."""
     root = root.resolve()
-    files, violations = _scan_tree(root)
+    files, violations, tracked = _scan_tree(root)
+    violations.extend(_tracked_path_violations(root, tracked))
     file_count = 0
     for path in files:
         relative = path.relative_to(root).as_posix()
