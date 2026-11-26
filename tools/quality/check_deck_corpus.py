@@ -10,6 +10,9 @@ tidak pernah ditulis dan kedua build tidak berbagi cache.
 Jika ``AUTOOFFICE_PLANTUML`` atau ``AUTOOFFICE_JAVA`` belum diset atau berkas
 tool tidak ditemukan, checker mencetak catatan ``[LEWATI]`` yang terlihat di
 log gate dan keluar 0. Pemeriksaan source tetap dilakukan sebelum pelewatan.
+Mode ketat opt-in aktif bila ``AUTOOFFICE_REQUIRE_CORPUS`` bernilai ``1``,
+``true``, atau ``yes`` (case-insensitive); nilai lain diperlakukan sebagai
+tidak diset. Dalam mode ketat, tool yang tidak tersedia menjadi kegagalan.
 
 Kode keluar 0 bila lulus atau dilewati, 1 bila baseline tidak valid atau build
 tidak sesuai. Skrip tidak mengakses jaringan selain tool PlantUML lokal.
@@ -33,6 +36,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = REPO_ROOT / "docs" / "dev" / "deck-baseline.json"
 PLANTUML_ENV_VAR = "AUTOOFFICE_PLANTUML"
 JAVA_ENV_VAR = "AUTOOFFICE_JAVA"
+REQUIRE_CORPUS_ENV_VAR = "AUTOOFFICE_REQUIRE_CORPUS"
+REQUIRE_CORPUS_VALUES: frozenset[str] = frozenset({"1", "true", "yes"})
 SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 
 BuildCallable = Callable[[Path, Path], BuildResult]
@@ -79,6 +84,12 @@ def _read_baseline(path: Path) -> Baseline | str:
     if not isinstance(theme, str) or not theme:
         return "baseline.demo.theme wajib berupa teks"
     return Baseline(source=Path(source), sha256=sha256, slides=slides, theme=theme)
+
+
+def _require_corpus(environ: Mapping[str, str]) -> bool:
+    """True bila mode ketat diaktifkan dengan nilai yang diakui."""
+    value = environ.get(REQUIRE_CORPUS_ENV_VAR, "").strip().casefold()
+    return value in REQUIRE_CORPUS_VALUES
 
 
 def _missing_tool(environ: Mapping[str, str]) -> str | None:
@@ -138,6 +149,16 @@ def check(
     environment = os.environ if environ is None else environ
     missing = _missing_tool(environment)
     if missing is not None:
+        if _require_corpus(environment):
+            return Result(
+                exit_code=1,
+                messages=(
+                    f"[GAGAL] deck-corpus: {PLANTUML_ENV_VAR}/{JAVA_ENV_VAR} "
+                    f"tidak tersedia tetapi {REQUIRE_CORPUS_ENV_VAR}=1; "
+                    "pasang PlantUML/Java atau hapus variabel tersebut "
+                    f"(penyebab: {missing})",
+                ),
+            )
         return Result(
             exit_code=0,
             messages=(f"[LEWATI] deck-corpus: {missing}",),

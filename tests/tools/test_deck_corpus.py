@@ -344,6 +344,70 @@ def test_missing_environment_is_skipped(tmp_path: Path) -> None:
     assert "AUTOOFFICE_PLANTUML belum diset" in result.messages[0]
 
 
+@pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes", "Yes"])
+def test_require_corpus_enabled_values_fail_without_tools(
+    tmp_path: Path,
+    value: str,
+) -> None:
+    payload = b"deck"
+    build, calls = _builder((payload, payload))
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ={check_deck_corpus.REQUIRE_CORPUS_ENV_VAR: value},
+    )
+
+    text = "\n".join(result.messages)
+    assert result.exit_code == 1
+    assert result.skipped is False
+    assert calls == []
+    assert "AUTOOFFICE_PLANTUML" in text
+    assert "AUTOOFFICE_JAVA" in text
+    assert "AUTOOFFICE_REQUIRE_CORPUS" in text
+    assert "pasang PlantUML/Java" in text
+
+
+@pytest.mark.parametrize("value", [None, "0", "false", "no", "ya", "on", ""])
+def test_require_corpus_unset_or_unknown_value_still_skips(
+    tmp_path: Path,
+    value: str | None,
+) -> None:
+    payload = b"deck"
+    build, calls = _builder((payload, payload))
+    environ: dict[str, str] = {}
+    if value is not None:
+        environ[check_deck_corpus.REQUIRE_CORPUS_ENV_VAR] = value
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ=environ,
+    )
+
+    assert result.exit_code == 0
+    assert result.skipped is True
+    assert calls == []
+    assert "[LEWATI]" in result.messages[0]
+
+
+def test_require_corpus_true_with_tools_runs_build(tmp_path: Path) -> None:
+    payload = b"deck"
+    build, calls = _builder((payload, payload))
+    environ = _environ(tmp_path)
+    environ[check_deck_corpus.REQUIRE_CORPUS_ENV_VAR] = "true"
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ=environ,
+    )
+
+    assert result.exit_code == 0
+    assert result.skipped is False
+    assert len(calls) == 2
+
+
 def test_missing_plantuml_jar_is_skipped(tmp_path: Path) -> None:
     payload = b"deck"
     build, calls = _builder((payload, payload))
