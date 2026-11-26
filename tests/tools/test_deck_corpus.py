@@ -1,0 +1,258 @@
+"""Tes checker baseline demo deck v2."""
+
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+from tools.quality import check_deck_corpus
+
+
+@dataclass(frozen=True)
+class _FakeBuild:
+    """Hasil build palsu dengan atribut yang dibaca checker."""
+
+    output: Path
+    warnings: tuple[str, ...] = ()
+    slide_count: int = 26
+    theme: str = "indigo"
+
+
+def _builder(
+    payloads: tuple[bytes, ...],
+    *,
+    slide_count: int = 26,
+    theme: str = "indigo",
+    warnings: tuple[str, ...] = (),
+) -> tuple[check_deck_corpus.BuildCallable, list[Path]]:
+    """Bangun callable build yang menulis payload sesuai urutan panggilan."""
+    calls: list[Path] = []
+
+    def build(source: Path, output: Path) -> _FakeBuild:
+        del source
+        calls.append(output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(payloads[len(calls) - 1])
+        return _FakeBuild(
+            output=output,
+            warnings=warnings,
+            slide_count=slide_count,
+            theme=theme,
+        )
+
+    return build, calls
+
+
+def _baseline(
+    tmp_path: Path,
+    *,
+    sha256: str,
+    slides: int = 26,
+    theme: str = "indigo",
+) -> Path:
+    path = tmp_path / "deck-baseline.json"
+    path.write_text(
+        json.dumps(
+            {
+                "demo": {
+                    "source": "examples/demo-deck/deck.yaml",
+                    "sha256": sha256,
+                    "slides": slides,
+                    "theme": theme,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def _environ(tmp_path: Path) -> dict[str, str]:
+    jar = tmp_path / "plantuml.jar"
+    java = tmp_path / "java.exe"
+    jar.write_bytes(b"jar")
+    java.write_bytes(b"java")
+    return {
+        check_deck_corpus.PLANTUML_ENV_VAR: str(jar),
+        check_deck_corpus.JAVA_ENV_VAR: str(java),
+    }
+
+
+def test_matching_hash_passes_and_cleans_workspace(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    payload = b"deck-bytes"
+    digest = hashlib.sha256(payload).hexdigest()
+    baseline = _baseline(tmp_path, sha256=digest)
+    build, calls = _builder((payload, payload))
+    workspace = tmp_path / "workspace"
+    monkeypatch.setattr(
+        check_deck_corpus.tempfile,
+        "mkdtemp",
+        lambda **kwargs: str(workspace),
+    )
+
+    result = check_deck_corpus.check(
+        baseline,
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    assert result.exit_code == 0
+    assert result.skipped is False
+    assert len(calls) == 2
+    assert calls[0].parent != calls[1].parent
+    assert digest in result.messages[0]
+    assert not workspace.exists()
+
+
+def test_hash_mismatch_fails_with_both_values(tmp_path: Path) -> None:
+    payload = b"deck-bytes"
+    digest = hashlib.sha256(payload).hexdigest()
+    expected = "0" * 64
+    build, _calls = _builder((payload, payload))
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=expected),
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    text = "\n".join(result.messages)
+    assert result.exit_code == 1
+    assert digest in text
+    assert expected in text
+
+
+def test_two_different_builds_fail(tmp_path: Path) -> None:
+    first = b"first"
+    second = b"second"
+    build, calls = _builder((first, second))
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(first).hexdigest()),
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    text = "\n".join(result.messages)
+    assert result.exit_code == 1
+    assert len(calls) == 2
+    assert hashlib.sha256(first).hexdigest() in text
+    assert hashlib.sha256(second).hexdigest() in text
+    assert "deterministik" in text
+
+
+def test_slide_count_mismatch_fails(tmp_path: Path) -> None:
+    payload = b"deck"
+    build, _calls = _builder((payload, payload), slide_count=27)
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    assert result.exit_code == 1
+    assert "27" in "\n".join(result.messages)
+    assert "26" in "\n".join(result.messages)
+
+
+def test_warning_fails(tmp_path: Path) -> None:
+    payload = b"deck"
+    build, _calls = _builder((payload, payload), warnings=("font hilang",))
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    assert result.exit_code == 1
+    assert "font hilang" in "\n".join(result.messages)
+
+
+def test_build_error_fails(tmp_path: Path) -> None:
+    def build(source: Path, output: Path) -> _FakeBuild:
+        del source, output
+        raise RuntimeError("renderer rusak")
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256="0" * 64),
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    assert result.exit_code == 1
+    assert "renderer rusak" in "\n".join(result.messages)
+
+
+def test_missing_environment_is_skipped(tmp_path: Path) -> None:
+    payload = b"deck"
+    build, calls = _builder((payload, payload))
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ={},
+    )
+
+    assert result.exit_code == 0
+    assert result.skipped is True
+    assert calls == []
+    assert "[LEWATI]" in result.messages[0]
+    assert "AUTOOFFICE_PLANTUML belum diset" in result.messages[0]
+
+
+def test_missing_plantuml_jar_is_skipped(tmp_path: Path) -> None:
+    payload = b"deck"
+    build, calls = _builder((payload, payload))
+    environ = _environ(tmp_path)
+    environ[check_deck_corpus.PLANTUML_ENV_VAR] = str(tmp_path / "tidak-ada.jar")
+
+    result = check_deck_corpus.check(
+        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        build=build,
+        environ=environ,
+    )
+
+    assert result.exit_code == 0
+    assert result.skipped is True
+    assert calls == []
+    assert "tidak ditemukan" in result.messages[0]
+
+
+def test_main_prints_skip_note(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    baseline = _baseline(tmp_path, sha256="0" * 64)
+    monkeypatch.setattr(check_deck_corpus, "BASELINE_PATH", baseline)
+    monkeypatch.delenv(check_deck_corpus.PLANTUML_ENV_VAR, raising=False)
+    monkeypatch.delenv(check_deck_corpus.JAVA_ENV_VAR, raising=False)
+
+    code = check_deck_corpus.main()
+    output = capsys.readouterr().out
+
+    assert code == 0
+    assert "[LEWATI]" in output
+    assert "dilewati" not in output
+
+
+def test_repository_baseline_is_valid_and_source_exists() -> None:
+    payload = json.loads(
+        (check_deck_corpus.REPO_ROOT / "docs" / "dev" / "deck-baseline.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    demo = payload["demo"]
+
+    assert demo["source"] == "examples/demo-deck/deck.yaml"
+    assert (check_deck_corpus.REPO_ROOT / demo["source"]).is_file()
+    assert demo["sha256"] == "b64b2808409f43bc84f51594cda4b5be1e9bd49aa17838d58aba957677fdfc12"
+    assert demo["slides"] == 26
+    assert demo["theme"] == "indigo"
