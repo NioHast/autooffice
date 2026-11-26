@@ -188,7 +188,9 @@ PlantUML sebagai output diagram.
 - Nama: `plantuml-<sha256>.png`.
 - Key: hash isi `.puml` dan opsi render deck.
 - Tidak ada sidecar, fingerprint theme, atau versi engine di key.
-- Entri rusak atau symlink dibuat ulang.
+- Entri rusak dibuat ulang, tetapi symlink/junction di `.autooffice` termasuk
+  cache ditolak CLI dengan `CLI-STATE-PATH`; hapus symlink manual. Renderer
+  tidak memperbaiki symlink.
 - Cache valid dapat dipakai walau engine tidak tersedia.
 
 ### Cache DOCX

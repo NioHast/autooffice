@@ -73,10 +73,11 @@ autooffice --help
   `<stem>.transcript.md` bila `transcripts.md` ada.
 - Target `slides` menulis state `.autooffice/state/<stem>.json` di samping YAML.
   PPTX dibangun di workspace sementara; tanpa `--keep`, workspace dihapus.
-- State harus berupa berkas regular di dalam direktori deck; symlink/junction
-  yang keluar deck ditolak `CLI-STATE-PATH`. Berkas state read-only membuat
-  dry-run atau build target `slides` menolak sebelum publish, sehingga tidak
-  ada panggilan Google yang terlanjur berjalan.
+- State harus berupa berkas regular di dalam direktori deck; semua
+  symlink/junction di `.autooffice`, termasuk yang menunjuk ke dalam deck,
+  ditolak `CLI-STATE-PATH`. Berkas state read-only membuat dry-run atau build
+  target `slides` menolak sebelum publish, sehingga tidak ada panggilan Google
+  yang terlanjur berjalan.
 - Workspace intermediate deck memakai `.<stem>-*` untuk target `pptx` dan
   `.<stem>-slides-*` untuk target `slides`. Contoh untuk `deck.yaml`:
   `.deck-*` dan `.deck-slides-*`. `--keep` mempertahankannya dan
@@ -199,9 +200,9 @@ Kode exit 2 khusus deck:
 
 - `CLI-INPUT-NAME` — stem input kosong, berakhir titik/spasi, reserved Windows,
   atau terlalu panjang.
-- `CLI-STATE-PATH` — `.autooffice`/`state`/`cache` bukan direktori,
-  junction/symlink keluar dari deck, atau state tidak dapat ditulis untuk
-  target `slides`.
+- `CLI-STATE-PATH` — `.autooffice`/`state`/`cache` bukan direktori, ada
+  symlink/junction di `.autooffice` (termasuk yang menunjuk ke dalam deck),
+  atau state tidak dapat ditulis untuk target `slides`.
 - `CLI-OUT-NOT-DIR` — `--out` menunjuk berkas atau leluhur output bukan
   direktori.
 - `CLI-OUT-CREATE` — direktori output tidak dapat dibuat/diakses karena izin.

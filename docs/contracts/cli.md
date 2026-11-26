@@ -161,8 +161,8 @@ lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
 - `CLI-INPUT-NAME` — stem input tidak sah: kosong, berakhir titik/spasi,
   reserved Windows, atau terlalu panjang.
 - `CLI-STATE-PATH` — `.autooffice`, `state`, `cache`, atau subdirektorinya bukan
-  direktori, junction/symlink keluar dari direktori deck, atau direktori state
-  tidak dapat ditulis untuk target `slides`.
+  direktori, ada symlink/junction di `.autooffice` (termasuk yang menunjuk ke
+  dalam deck), atau direktori state tidak dapat ditulis untuk target `slides`.
 - `CLI-OUT-NOT-DIR` — `--out` menunjuk berkas, atau leluhur direktori output
   bukan direktori.
 - `CLI-OUT-CREATE` — direktori output tidak dapat dibuat/diakses karena izin.
