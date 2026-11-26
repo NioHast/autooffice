@@ -36,26 +36,6 @@ class SlidesError(GoogleError):
     """Operasi presentasi Google Slides gagal."""
 
 
-class ChartPlaceholderError(SlidesError):
-    """Placeholder chart hilang, ganda, atau bertipe salah."""
-
-
-class TablePreflightError(SlidesError):
-    """Table native tidak memenuhi kontrak preflight."""
-
-
-class GoogleStateError(GoogleError):
-    """State Google tidak ada, rusak, atau tidak aman."""
-
-
-class GoogleSyncError(GoogleError):
-    """Push, pull, diff, atau apply teks Google gagal."""
-
-
-class FakeGoogleError(GoogleError):
-    """Fake Google menolak request yang tidak didukung atau tidak valid."""
-
-
 _EXPORTS: dict[str, tuple[str, str]] = {
     "SLIDES_MIME_TYPE": ("autooffice.google.drive", "SLIDES_MIME_TYPE"),
     "PPTX_MIME_TYPE": ("autooffice.google.drive", "PPTX_MIME_TYPE"),
@@ -85,19 +65,14 @@ __all__ = [
     "SCOPES",
     "SLIDES_MIME_TYPE",
     "AuthorizationRequest",
-    "ChartPlaceholderError",
     "DriveApi",
     "DriveError",
-    "FakeGoogleError",
     "GoogleAuthError",
     "GoogleDriveApi",
     "GoogleError",
-    "GoogleStateError",
-    "GoogleSyncError",
     "OAuthSettings",
     "SheetsError",
     "SlidesError",
-    "TablePreflightError",
     "TokenStore",
     "UploadedPresentation",
     "begin_authorization",

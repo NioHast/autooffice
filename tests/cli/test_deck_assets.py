@@ -180,6 +180,7 @@ def test_check_reports_missing_image_asset(
     assert main(["check", str(source)]) == 1
 
     error = capsys.readouterr().err
+    assert error.startswith("[ERROR] DECK-INPUT: ")
     assert "slide 's01'" in error
     assert "image1" in error
     assert "assets/foto.png" in error
@@ -195,6 +196,7 @@ def test_check_reports_missing_diagram_asset(
     assert main(["check", str(source)]) == 1
 
     error = capsys.readouterr().err
+    assert error.startswith("[ERROR] DECK-INPUT: ")
     assert "diagram1" in error
     assert "diagrams/alur.puml" in error
 
@@ -240,5 +242,25 @@ def test_dry_run_reports_missing_asset_without_writing(
     assert main(["build", str(source), "--target", "pptx", "--out", str(out), "--dry-run"]) == 1
 
     error = capsys.readouterr().err
+    assert error.startswith("[ERROR] DECK-INPUT: ")
     assert "assets/foto.png" in error
+    assert not out.exists()
+
+
+def test_asset_error_message_same_for_check_dry_run_and_build(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _write_deck(tmp_path, IMAGE_DECK)
+    out = tmp_path / "out"
+
+    assert main(["check", str(source)]) == 1
+    check_error = capsys.readouterr().err.strip()
+    assert main(["build", str(source), "--target", "pptx", "--out", str(out), "--dry-run"]) == 1
+    dry_run_error = capsys.readouterr().err.strip()
+    assert main(["build", str(source), "--target", "pptx", "--out", str(out)]) == 1
+    build_error = capsys.readouterr().err.strip()
+
+    assert check_error.startswith("[ERROR] DECK-INPUT: ")
+    assert check_error == dry_run_error == build_error
     assert not out.exists()

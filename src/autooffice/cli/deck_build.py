@@ -11,7 +11,7 @@ from autooffice.deck.model.ir import DeckIR
 
 from . import CliError
 from .deck_assets import MissingAsset, format_missing_assets, missing_deck_assets
-from .outputs import deck_outputs, resolve_output_directory
+from .outputs import deck_outputs, resolve_output_directory, validate_output_directory
 
 __all__ = [
     "DeckValidation",
@@ -85,7 +85,7 @@ def build_deck_command(
         _require_assets(input)
         result = build_deck(input, outputs.pptx, theme=theme, keep=keep)
     except DeckError as exc:
-        print(f"[ERROR] {exc.code}: {exc.path}: {exc.message}", file=sys.stderr)
+        _print_deck_error(exc)
         return 1
     for warning in result.warnings:
         print(f"[PERINGATAN] {warning}", file=sys.stderr)
@@ -132,7 +132,7 @@ def build_slides_command(
             ),
         )
     except DeckError as exc:
-        print(f"[ERROR] {exc.code}: {exc.path}: {exc.message}", file=sys.stderr)
+        _print_deck_error(exc)
         return 1
     except GoogleError as exc:
         print(f"[ERROR] kredensial atau akses Google gagal: {exc}", file=sys.stderr)
@@ -157,10 +157,11 @@ def check_deck_command(input: Path, theme: str | None) -> int:
     try:
         validation = validate_deck(input, theme)
     except DeckError as exc:
-        print(f"[ERROR] {exc.code}: {exc.path}: {exc.message}", file=sys.stderr)
+        _print_deck_error(exc)
         return 1
     _print_diagnostics(validation.diagnostics)
-    _print_missing_assets(validation.missing_assets)
+    if validation.missing_assets:
+        _print_deck_error(_deck_asset_error(input, validation.missing_assets))
     if validation.has_errors:
         return 1
     if validation.transcript_file is not None:
@@ -177,21 +178,21 @@ def dry_run_deck_command(
 ) -> int:
     """Validasi penuh deck tanpa menulis output atau memanggil Google.
 
-    ``--out`` hanya divalidasi bentuknya; direktori tidak dibuat. Warning copy
-    dan jumlah slide dilaporkan ke stdout agar pengguna melihat rencana tanpa
-    efek samping.
+    ``--out`` divalidasi seperti build (termasuk leluhur yang dapat ditulisi)
+    tanpa membuat direktori. Warning copy dan jumlah slide dilaporkan ke
+    stdout agar pengguna melihat rencana tanpa efek samping.
     """
     try:
-        if out is not None:
-            resolve_output_directory(input, out)
+        validate_output_directory(resolve_output_directory(input, out))
         validation = validate_deck(input, theme)
     except DeckError as exc:
-        print(f"[ERROR] {exc.code}: {exc.path}: {exc.message}", file=sys.stderr)
+        _print_deck_error(exc)
         return 1
     for diagnostic in validation.diagnostics:
         if diagnostic.severity == "error":
             print(f"[ERROR] {diagnostic.format()}", file=sys.stderr)
-    _print_missing_assets(validation.missing_assets)
+    if validation.missing_assets:
+        _print_deck_error(_deck_asset_error(input, validation.missing_assets))
     if validation.has_errors:
         return 1
     for diagnostic in validation.diagnostics:
@@ -211,11 +212,25 @@ def _require_assets(input: Path) -> None:
 
     missing = missing_deck_assets(load_deck(input), input.parent)
     if missing:
-        raise DeckError(
-            DECK_INPUT,
-            f"aset deck tidak valid: {format_missing_assets(missing)}",
-            path=str(input),
-        )
+        raise _deck_asset_error(input, missing)
+
+
+def _deck_asset_error(source: Path, missing: tuple[MissingAsset, ...]) -> DeckError:
+    """Bangun error domain ``DECK-INPUT`` untuk aset deck yang tidak valid.
+
+    Dipakai build, check, dan dry-run agar ketiganya memakai kode, path, dan
+    rangkuman pesan yang sama.
+    """
+    return DeckError(
+        DECK_INPUT,
+        f"aset deck tidak valid: {format_missing_assets(missing)}",
+        path=str(source),
+    )
+
+
+def _print_deck_error(error: DeckError) -> None:
+    """Cetak error domain deck dengan format ``[ERROR] KODE: path: pesan``."""
+    print(f"[ERROR] {error.code}: {error.path}: {error.message}", file=sys.stderr)
 
 
 def _print_diagnostics(diagnostics: tuple[Diagnostic, ...]) -> None:
@@ -223,12 +238,6 @@ def _print_diagnostics(diagnostics: tuple[Diagnostic, ...]) -> None:
     for diagnostic in diagnostics:
         label = "[ERROR]" if diagnostic.severity == "error" else "[PERINGATAN]"
         print(f"{label} {diagnostic.format()}", file=sys.stderr)
-
-
-def _print_missing_assets(missing: tuple[MissingAsset, ...]) -> None:
-    """Cetak setiap aset yang tidak ditemukan beserta path absolut hasil resolve."""
-    for item in missing:
-        print(f"[ERROR] {item.format()}", file=sys.stderr)
 
 
 def _google_clients() -> object:

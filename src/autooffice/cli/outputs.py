@@ -1,10 +1,7 @@
-"""Penamaan output final, state, dan helper tulis atomik CLI."""
+"""Penamaan output final, validasi direktori, dan state CLI."""
 
-import contextlib
 import os
 import re
-import shutil
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,16 +24,12 @@ _WINDOWS_RESERVED_NAMES = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class DeckOutputs:
-    """Path output, state, cache, review, dan staging satu build deck."""
+    """Path output final dan state satu build deck."""
 
     source: Path
     output_dir: Path
     pptx: Path
-    transcript: Path
-    staging: Path
     state: Path
-    cache: Path
-    review_dir: Path
 
 
 def resolve_output_directory(source: Path, out: Path | None) -> Path:
@@ -62,6 +55,46 @@ def resolve_output_directory(source: Path, out: Path | None) -> Path:
     return parent
 
 
+def validate_output_directory(path: Path) -> Path:
+    """Pastikan direktori output ada atau dapat dibuat, tanpa membuatnya.
+
+    Direktori yang belum ada diperiksa lewat leluhur terdekat: leluhur wajib
+    direktori dan dapat ditulisi. Dengan begitu ``--out`` seperti
+    ``<berkas>/out`` ditolak sebagai error penggunaan, bukan ``OSError`` baru
+    muncul saat ``mkdir`` di build. Fungsi ini tidak menulis apa pun.
+    """
+    expanded = path.expanduser()
+    if expanded.exists():
+        if not expanded.is_dir():
+            raise CliError(
+                f"--out harus direktori, bukan berkas: {expanded}",
+                code="CLI-OUT-NOT-DIR",
+                exit_code=2,
+                path=str(expanded),
+            )
+        ancestor = expanded
+    else:
+        ancestor = expanded.parent
+        while not ancestor.exists() and ancestor != ancestor.parent:
+            ancestor = ancestor.parent
+        if not ancestor.is_dir():
+            raise CliError(
+                f"direktori output tidak dapat dibuat karena {ancestor} bukan direktori: "
+                f"{expanded}",
+                code="CLI-OUT-NOT-DIR",
+                exit_code=2,
+                path=str(expanded),
+            )
+    if not _is_writable_directory(ancestor):
+        raise CliError(
+            f"direktori output tidak dapat dibuat atau diakses: {expanded}",
+            code="CLI-OUT-CREATE",
+            exit_code=2,
+            path=str(expanded),
+        )
+    return expanded
+
+
 def docx_output_path(source: Path, report_name: str, out: Path | None = None) -> Path:
     """Path DOCX final: ``<report_name>.docx`` di direktori output."""
     name = _safe_report_name(report_name, source)
@@ -69,24 +102,21 @@ def docx_output_path(source: Path, report_name: str, out: Path | None = None) ->
 
 
 def deck_outputs(source: Path, out: Path | None = None) -> DeckOutputs:
-    """Bangun path deck final, staging, state, cache, dan review.
+    """Bangun path deck final dan state.
 
-    State dan cache selalu berada di samping YAML agar ``--out`` tidak
-    mengubah identitas state.
+    State selalu berada di samping YAML agar ``--out`` tidak mengubah
+    identitas state. Direktori output divalidasi tanpa dibuat; engine yang
+    membuatnya saat build.
     """
     stem = _input_stem(source)
     _validate_output_stem(stem, source, code="CLI-INPUT-NAME", label="nama berkas input")
-    output_dir = resolve_output_directory(source, out)
+    output_dir = validate_output_directory(resolve_output_directory(source, out))
     state_root = _safe_state_root(source.parent, source)
     return DeckOutputs(
         source=source,
         output_dir=output_dir,
         pptx=output_dir / f"{stem}.pptx",
-        transcript=output_dir / f"{stem}.transcript.md",
-        staging=output_dir / f"{stem}.slides-upload.pptx",
         state=state_root / "state" / f"{stem}.json",
-        cache=state_root / "cache",
-        review_dir=state_root / "review",
     )
 
 
@@ -111,78 +141,12 @@ def ensure_directory(path: Path) -> Path:
     return path
 
 
-def atomic_write_text(path: Path, text: str) -> Path:
-    """Tulis teks UTF-8 secara atomik ke ``path``."""
-    return atomic_write_bytes(path, text.encode("utf-8"))
-
-
-def atomic_write_bytes(path: Path, data: bytes) -> Path:
-    """Tulis byte secara atomik memakai file sementara di direktori tujuan.
-
-    File sementara di-flush dan di-``fsync`` sebelum ``os.replace``. Kegagalan
-    serialisasi/penulisan apa pun membersihkan file sementara, bukan hanya
-    ``OSError``.
-    """
-    ensure_directory(path.parent)
-    temporary: Path | None = None
+def _is_writable_directory(path: Path) -> bool:
+    """True bila direktori ada dan dapat ditulisi tanpa menulis apa pun."""
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="wb",
-            prefix=f".{path.name}.",
-            suffix=".tmp",
-            dir=path.parent,
-            delete=False,
-        ) as handle:
-            temporary = Path(handle.name)
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except Exception as exc:
-        _remove_temporary(temporary)
-        raise CliError(
-            f"file output tidak dapat ditulis: {path}: {exc}",
-            code="CLI-OUT-WRITE",
-            exit_code=1,
-            path=str(path),
-        ) from exc
-    return path
-
-
-def atomic_copy(source: Path, destination: Path) -> Path:
-    """Salin file secara atomik dan pertahankan isi byte demi byte."""
-    ensure_directory(destination.parent)
-    temporary: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="wb",
-            prefix=f".{destination.name}.",
-            suffix=".tmp",
-            dir=destination.parent,
-            delete=False,
-        ) as handle:
-            temporary = Path(handle.name)
-            with source.open("rb") as reader:
-                shutil.copyfileobj(reader, handle)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, destination)
-    except Exception as exc:
-        _remove_temporary(temporary)
-        raise CliError(
-            f"file tidak dapat disalin ke {destination}: {exc}",
-            code="CLI-OUT-COPY",
-            exit_code=1,
-            path=str(source),
-        ) from exc
-    return destination
-
-
-def _remove_temporary(temporary: Path | None) -> None:
-    if temporary is None:
-        return
-    with contextlib.suppress(OSError):
-        temporary.unlink(missing_ok=True)
+        return path.is_dir() and os.access(path, os.W_OK | os.X_OK)
+    except OSError:
+        return False
 
 
 def _safe_report_name(report_name: str, source: Path) -> str:
@@ -363,11 +327,9 @@ def _safe_state_root(document_dir: Path, source: Path) -> Path:
 
 __all__ = [
     "DeckOutputs",
-    "atomic_copy",
-    "atomic_write_bytes",
-    "atomic_write_text",
     "deck_outputs",
     "docx_output_path",
     "ensure_directory",
     "resolve_output_directory",
+    "validate_output_directory",
 ]
