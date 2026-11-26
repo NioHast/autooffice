@@ -103,16 +103,26 @@ dan lolos `sha256sum -c templates.sha256` dari direktori template.
 
 ### Baseline
 
-| Artefak | sha256 | Slide | Warning |
-| --- | --- | ---: | ---: |
-| `examples/demo-deck/deck.yaml` (indigo) | `b64b2808409f43bc84f51594cda4b5be1e9bd49aa17838d58aba957677fdfc12` | 26 | 0 |
-| `C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo) | `90bf697576149f91db38ae81910fdc00218e53992b851bffefd352dcbdd37bf3` | 15 | 0 |
+Baseline demo tidak disalin di sini. Sumber kebenarannya adalah
+[`deck-baseline.json`](deck-baseline.json), yang memuat `source`, `sha256`,
+`slides`, dan `theme`. Gate `deck-corpus` membangun demo dua kali dan
+membandingkan hash kedua build dengan baseline; hash yang sama menunjukkan
+output byte-identik. Jangan menyalin hash demo ke dokumen ini.
 
-Demo v2: 26 slide, 4 chart, 2 tabel, 4 picture, 26 notes.
-Metpen v2: 15 slide, 0 chart, 3 tabel, 3 picture, 15 notes.
-Warning dibaca dari array `warnings` di `build.json`; keduanya kosong.
-Rename berkas demo tidak mengubah hash karena nama berkas input tidak masuk
-byte output.
+Metpen diukur manual: `C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo) memiliki
+hash `90bf697576149f91db38ae81910fdc00218e53992b851bffefd352dcbdd37bf3`,
+15 slide, dan 0 warning. Deck itu berada di repo lain sehingga tidak dapat
+diverifikasi gate `deck-corpus`.
+
+Demo v2 memakai 4 chart, 2 tabel, 4 picture, dan 26 notes. Metpen v2 memakai
+0 chart, 3 tabel, 3 picture, dan 15 notes. Warning dibaca dari array
+`warnings` di `build.json`; keduanya kosong. Rename berkas demo tidak mengubah
+hash karena nama berkas input tidak masuk byte output.
+
+`deck-corpus` membutuhkan `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` yang
+valid. Bila keduanya tidak tersedia, checker mencetak
+`[LEWATI] deck-corpus: ...` dan keluar 0, sehingga gate tidak memeriksa output
+demo pada kondisi itu.
 
 ### Re-baseline `bc14f4e`
 
