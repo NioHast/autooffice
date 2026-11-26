@@ -122,7 +122,8 @@ hash karena nama berkas input tidak masuk byte output.
 `deck-corpus` membutuhkan `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` yang
 valid. Bila keduanya tidak tersedia, checker mencetak
 `[LEWATI] deck-corpus: ...` dan keluar 0, sehingga gate tidak memeriksa output
-demo pada kondisi itu.
+demo pada kondisi itu. Untuk verifikasi rilis, set
+`AUTOOFFICE_REQUIRE_CORPUS=1` agar kondisi itu menjadi kegagalan.
 
 ### Re-baseline `bc14f4e`
 

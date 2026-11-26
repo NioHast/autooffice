@@ -82,11 +82,21 @@ Blok tabel `cli-flags`, `config-keys`, dan `gate-steps` dihasilkan oleh
 langkah gate. `uv run python tools/quality/gen_docs.py` menulis ulang blok;
 mode `--check` hanya memeriksa dan gagal bila salah satu blok tidak sinkron.
 
-Langkah `deck-corpus` membangun demo dua kali dan membandingkan hash, jumlah
-slide, serta tema dengan `docs/dev/deck-baseline.json`; checker juga mewajibkan
-kedua build tidak menghasilkan warning. Bila `AUTOOFFICE_PLANTUML` atau
-`AUTOOFFICE_JAVA` tidak tersedia, langkah ini mencetak
-`[LEWATI] deck-corpus: ...` dan gate tidak memeriksa output demo.
+Langkah `deck-corpus` menyalin direktori demo ke dua direktori temp terpisah
+tanpa `.autooffice`, membangun masing-masing salinan, lalu membandingkan hash,
+jumlah slide, serta tema dengan `docs/dev/deck-baseline.json`; checker juga
+mewajibkan kedua build tidak menghasilkan warning. Cache, output, dan transkrip
+berada di salinan temp sehingga tidak ada cache bersama dan repo tidak berubah.
+
+Bila `AUTOOFFICE_PLANTUML` atau `AUTOOFFICE_JAVA` tidak tersedia:
+
+- tanpa mode ketat: checker mencetak `[LEWATI] deck-corpus: ...` dan keluar 0,
+  tetapi output demo **tidak diperiksa** meskipun gate exit 0;
+- dengan `AUTOOFFICE_REQUIRE_CORPUS` bernilai `1`, `true`, atau `yes`
+  (case-insensitive): checker gagal dengan exit 1.
+
+Untuk verifikasi rilis, set `AUTOOFFICE_REQUIRE_CORPUS=1` agar corpus tidak
+dilewati diam-diam.
 
 Langkah `coverage-policy` membaca `.coverage` hasil langkah `tests` tanpa
 menjalankan ulang suite. Checker mencetak baris dan branch yang hilang untuk
