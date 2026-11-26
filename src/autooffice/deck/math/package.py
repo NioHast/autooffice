@@ -14,7 +14,7 @@ from lxml import etree
 
 from ..errors import DECK_RENDER, DeckError
 from ..model.ir import DeckIR
-from .omml import PandocOmml
+from .omml import A14_M, PandocOmml
 from .plan import MathShape, math_shapes
 from .text import Segment, needs_rewrite
 
@@ -224,8 +224,8 @@ def _fill_shape(
     root: etree._Element,
     shape: MathShape,
     converter: PandocOmml,
-) -> None:
-    """Ganti paragraf shape yang memuat math tanpa menyentuh shape lain."""
+) -> bool:
+    """Ganti paragraf shape yang memuat math dan laporkan apakah berubah."""
     element = _find_shape(root, shape.shape_name, f"slides[{shape.slide_index}]")
     text_body = element.find(_p("txBody"))
     if text_body is None:
@@ -240,7 +240,10 @@ def _fill_shape(
             f"shape {shape.shape_name!r} memuat {len(paragraphs)} paragraf, "
             f"wajib {len(shape.paragraphs)}",
         )
+    changed = False
     for paragraph, planned in zip(paragraphs, shape.paragraphs, strict=True):
+        if paragraph.find(f".//{A14_M}") is not None:
+            continue
         if _paragraph_text(paragraph) != planned.text:
             _fail(
                 f"slides[{shape.slide_index}]",
@@ -253,6 +256,8 @@ def _fill_shape(
                 converter,
                 path=planned.path,
             )
+            changed = True
+    return changed
 
 
 def inject_math(package: Path, deck: DeckIR, converter: PandocOmml) -> None:
@@ -265,6 +270,7 @@ def inject_math(package: Path, deck: DeckIR, converter: PandocOmml) -> None:
     grouped: dict[int, list[MathShape]] = {}
     for shape in shapes:
         grouped.setdefault(shape.slide_index, []).append(shape)
+    changed = False
     for slide_index in sorted(grouped):
         if slide_index >= len(slide_parts):
             _fail(str(package), f"slide index {slide_index} tidak ada di paket")
@@ -272,10 +278,14 @@ def inject_math(package: Path, deck: DeckIR, converter: PandocOmml) -> None:
         if part_name not in parts:
             _fail(str(package), f"part slide {part_name!r} tidak ada di paket")
         root = _parse_xml(parts[part_name], part_name)
+        slide_changed = False
         for shape in grouped[slide_index]:
-            _fill_shape(root, shape, converter)
-        parts[part_name] = _serialize(root)
-    _write_package(package, parts)
+            slide_changed = _fill_shape(root, shape, converter) or slide_changed
+        if slide_changed:
+            parts[part_name] = _serialize(root)
+            changed = True
+    if changed:
+        _write_package(package, parts)
 
 
 __all__ = ["inject_math"]

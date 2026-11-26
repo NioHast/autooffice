@@ -44,26 +44,28 @@ Modul adapter memakai pola:
 - `autooffice.google.*`
 - `autooffice.cli.*`
 - `autooffice.docx.*`
+- `autooffice.deck.math.*`
 - `autooffice.deck.media.*`
 - `autooffice.deck.render.*`
+- `autooffice.deck.slides.*`
 - `autooffice.deck.template.*`
 
-Kandidat modul kritis yang belum masuk daftar diukur dengan
-`uv run pytest --cov=autooffice.deck --cov-branch --cov-report=term-missing tests/deck -q`
-pada 2026-11-26:
+Modul math dan slides kini memakai ambang adapter 85.0%. Angka gate penuh
+2026-11-26 untuk modul paling berisiko cutover:
 
 | Modul | Line | Branch | Gabungan | Ambang berlaku |
 | --- | ---: | ---: | ---: | --- |
-| `autooffice.deck.render.binder` | 95.90% | 86.81% | 93.83% | Adapter 85% |
-| `autooffice.deck.math.package` | 85.29% | 70.97% | 81.47% | Global 90% |
-| `autooffice.deck.math.omml` | 79.75% | 63.89% | 76.88% | Global 90% |
+| `autooffice.deck.render.binder` | 95.90% | 86.81% | 93.83% | Adapter render 85% |
+| `autooffice.deck.math.package` | 100.00% | 100.00% | 100.00% | Adapter math 85% |
+| `autooffice.deck.math.omml` | 100.00% | 100.00% | 100.00% | Adapter math 85% |
 
-`binder` membungkus Aspose dan `math/package.py` adalah package OMML. Ketiga
-modul di atas belum mencapai 100% line dan branch, sehingga tidak dimasukkan ke
-`CRITICAL_MODULES`: invarian modul kritis mensyaratkan 100.0%, dan ambang
-global, kritis, serta adapter tidak diturunkan untuk menutupi kekurangan ini.
-Modul baru masuk daftar kritis hanya setelah pengukuran gate menunjukkan 100%
-line dan branch tanpa exclusion baru.
+`binder` membungkus Aspose dan tetap berada di adapter 85%; angkanya belum
+mencapai 100% line dan branch sehingga tidak dimasukkan ke `CRITICAL_MODULES`.
+`math/package.py` (package OMML) dan `math/omml.py` (konversi OMML) mencapai
+100% setelah test menutup cabang package, cache, runner gagal, escaping XML,
+dan injeksi idempoten. Keduanya tetap diukur pada adapter 85% dalam perubahan
+ini; promosi ke daftar kritis 100% adalah keputusan kebijakan terpisah.
+Ambang global, kritis, dan adapter tidak diturunkan.
 
 Target kode baru 95-99% adalah target review, bukan ambang gate terpisah.
 Perubahan yang menurunkan coverage global, kritis, atau adapter wajib

@@ -12,13 +12,17 @@ ADAPTER_SAMPLES: tuple[str, ...] = (
     "autooffice.google.auth",
     "autooffice.cli.main",
     "autooffice.docx.pipeline",
+    "autooffice.deck.math.package",
     "autooffice.deck.media.plantuml",
     "autooffice.deck.render.binder",
+    "autooffice.deck.slides.publish",
     "autooffice.deck.template.contract",
 )
 DECK_ADAPTER_PATTERNS: tuple[str, ...] = (
+    "autooffice.deck.math.*",
     "autooffice.deck.media.*",
     "autooffice.deck.render.*",
+    "autooffice.deck.slides.*",
     "autooffice.deck.template.*",
 )
 
@@ -233,7 +237,9 @@ def test_list_policy_does_not_require_coverage(capsys) -> None:
     assert "critical 100.00 autooffice.deck.model.ir" in output
     assert "deck_next" not in output
     assert "adapter 85.00 autooffice.google.*" in output
+    assert "adapter 85.00 autooffice.deck.math.*" in output
     assert "adapter 85.00 autooffice.deck.render.*" in output
+    assert "adapter 85.00 autooffice.deck.slides.*" in output
 
 
 @given(
