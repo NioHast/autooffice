@@ -442,7 +442,7 @@ def _table_payload(value: object, path: str) -> dict[str, object]:
 
 
 def _relative_source(value: object, path: str) -> tuple[str, str]:
-    """Validasi path sumber relatif dan kembalikan path beserta suffix-nya."""
+    """Validasi path sumber relatif, normalisasi ke ``/``, dan ambil suffix."""
     source = _text(value, path)
     split = urlsplit(source)
     windows = PureWindowsPath(source)
@@ -451,10 +451,9 @@ def _relative_source(value: object, path: str) -> tuple[str, str]:
     if source.startswith(("/", "\\")):
         _fail(DECK_SCHEMA, path, "source wajib berupa path relatif")
     normalized = source.replace("\\", "/")
-    segments = normalized.split("/")
-    if ".." in segments:
+    if ".." in normalized.split("/"):
         _fail(DECK_SCHEMA, path, "source tidak boleh memuat '..'")
-    return source, PurePosixPath(normalized).suffix.lower()
+    return normalized, PurePosixPath(normalized).suffix.lower()
 
 
 def _diagram_source(value: object, path: str) -> str:
