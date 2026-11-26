@@ -14,7 +14,7 @@ from . import CliError
 from .build import BuildOutcome, build_markdown
 from .check import CheckResult, check_markdown
 from .doctor import doctor_report, render_doctor
-from .outputs import resolve_output_directory
+from .outputs import resolve_output_directory, validate_deck_outputs
 from .targets import (
     InputKind,
     default_check_targets,
@@ -223,6 +223,13 @@ def _run_build_deck(
 
     if dry_run:
         return dry_run_deck_command(source, out, theme, targets)
+    # Preflight semua target sebelum menulis apa pun agar --target pptx,slides
+    # tidak menulis PPTX lalu gagal pada state Slides.
+    validate_deck_outputs(
+        source,
+        out,
+        require_writable_state="slides" in targets,
+    )
     if "pptx" in targets:
         code = build_deck_command(source, out, theme, keep)
         if code != 0:

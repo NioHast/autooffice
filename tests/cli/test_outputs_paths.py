@@ -92,6 +92,22 @@ def test_validate_output_directory_rejects_existing_file(tmp_path: Path) -> None
     assert error.value.exit_code == 2
 
 
+def test_validate_output_directory_rejects_dangling_symlink(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    target = tmp_path / "missing-target"
+    try:
+        out.symlink_to(target, target_is_directory=True)
+    except OSError as exc:  # pragma: no cover - izin symlink Windows
+        pytest.skip(f"symlink direktori tidak tersedia: {exc}")
+
+    with pytest.raises(CliError, match="symlink rusak") as error:
+        validate_output_directory(out)
+
+    assert error.value.code == "CLI-OUT-NOT-DIR"
+    assert error.value.exit_code == 2
+    assert not target.exists()
+
+
 def test_validate_output_directory_rejects_path_blocked_by_file(
     tmp_path: Path,
 ) -> None:
