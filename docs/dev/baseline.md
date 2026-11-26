@@ -5,6 +5,25 @@ serta baseline byte PPTX untuk dua deck v2. Baseline dipakai sebagai pembanding
 saat mengubah engine, filter, `reference.docx`, template deck, atau isi contoh;
 angka di sini bukan jaminan kualitas visual.
 
+## Daftar Isi
+
+- [Apa yang diukur](#apa-yang-diukur)
+- [Baseline](#baseline)
+- [Kondisi pengukuran](#kondisi-pengukuran)
+- [Cara memverifikasi](#cara-memverifikasi)
+- [Aturan perubahan baseline](#aturan-perubahan-baseline)
+- [Yang tidak dicakup](#yang-tidak-dicakup)
+- [Baseline deck v2](#baseline-deck-v2)
+- [Template](#template)
+- [Baseline](#baseline-1)
+- [Re-baseline `bc14f4e`](#re-baseline-bc14f4e)
+- [Kondisi pengukuran deck](#kondisi-pengukuran-1)
+- [Determinisme](#determinisme)
+- [Baseline DOCX tetap berlaku](#baseline-docx-tetap-berlaku)
+- [Cara menghasilkan ulang](#cara-menghasilkan-ulang)
+- [Aturan perubahan baseline deck](#aturan-perubahan-baseline-deck)
+- [Yang tidak dicakup (deck)](#yang-tidak-dicakup-deck)
+
 ## Apa yang diukur
 
 Tiga dokumen di `examples/*-single/document.md` dibangun dengan target DOCX:
@@ -83,17 +102,32 @@ dan lolos `sha256sum -c templates.sha256` dari direktori template.
 
 | Artefak | sha256 | Slide | Warning |
 | --- | --- | ---: | ---: |
-| `examples/demo-deck/deck.v2.yaml` (indigo) | `6fd723bd6bddfaa46dd89acf68d1d6d19ae662a2c22d32839dc185e6652e34c7` | 26 | 0 |
-| `C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo) | `97a1e0d2adb7f4c3e93d71c67ee57d06d26f31a6d926d15db2875c245ac837b0` | 15 | 0 |
+| `examples/demo-deck/deck.v2.yaml` (indigo) | `b64b2808409f43bc84f51594cda4b5be1e9bd49aa17838d58aba957677fdfc12` | 26 | 0 |
+| `C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo) | `90bf697576149f91db38ae81910fdc00218e53992b851bffefd352dcbdd37bf3` | 15 | 0 |
 
 Demo v2: 26 slide, 4 chart, 2 tabel, 4 picture, 26 notes.
 Metpen v2: 15 slide, 0 chart, 3 tabel, 3 picture, 15 notes.
 Warning dibaca dari array `warnings` di `build.json`; keduanya kosong.
 
+### Re-baseline `bc14f4e`
+
+Kedua hash deck berubah dari baseline `b2450dc` tanpa perubahan jumlah slide,
+chart, tabel, picture, notes, maupun warning. Penyebabnya dua perubahan yang
+sudah masuk setelah baseline lama:
+
+- Notes kini ditulis lewat `_replace_paragraphs` sehingga format paragraf
+  placeholder dipertahankan, bukan lewat `text_frame.text` yang me-reset format
+  (commit `cd7565a`). Jalur ini mengubah byte notes pada kedua deck.
+- Teks demo berubah pada slide `s19` "Bukti Penerimaan": dua poin pertama
+  menjadi "Schema v2 lolos loader dan validasi slot." dan "Template memakai
+  seluruh 16 layout." (commit `246ea3d`).
+
+Demo berubah karena kedua sebab di atas; metpen berubah karena jalur notes yang
+sama. Template tidak berubah.
+
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-26; commit `b2450dc` (`chore/deck-baseline`, sebelum commit
-  dokumentasi ini).
+- Tanggal 2026-11-26; commit `bc14f4e` (`chore/deck-baseline2`).
 - AutoOffice 4.0.0, PlantUML 1.2026.10 (jar lokal), Java 21.0.13 Temurin.
 - `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` menunjuk instalasi lokal.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.
@@ -107,7 +141,7 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Ketiga contoh DOCX dibangun ulang pada commit ini dan hash-nya sama dengan
+Ketiga contoh DOCX dibangun ulang pada `bc14f4e` dan hash-nya sama dengan
 tabel di atas: `4d88e502` (thesis), `5bec0637` (proposal), `fb39ae09`
 (assignment). Karena byte identik, jumlah halaman yang tercatat tetap berlaku;
 angka DOCX tidak diubah.
