@@ -15,12 +15,25 @@ import tempfile
 from pathlib import Path
 
 from autooffice.cli import CliError
-from autooffice.cli.main import _run_build, _validate_keep, build_parser
-from autooffice.cli.targets import InputKind
+from autooffice.cli.main import _run_build, build_parser
 from autooffice.docx.contracts import Case, Contract, Invariant
 
 FILTER_ENTRY_POINT = "autooffice-pandoc-filter"
 FILTER_ENTRY_VALUE = "autooffice.docx.filter.__main__:main"
+
+DECK_KEEP_YAML = """\
+schema: autooffice.deck/v2
+meta:
+  title: Kontrak keep
+  author: Tim AutoOffice
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: cover
+    title: Kontrak keep
+    author: Tim AutoOffice
+"""
 
 
 def _markdown_uses_docx_engine() -> bool:
@@ -54,9 +67,21 @@ def _keep_intermediate_flag_is_rejected() -> bool:
     return _rejects_flag("--keep-intermediate")
 
 
-def _keep_for_deck() -> None:
-    """``--keep`` ditolak untuk input deck YAML."""
-    _validate_keep(True, InputKind.DECK)
+def _keep_for_deck() -> bool:
+    """``--keep`` diterima untuk input deck dan mempertahankan workspace antara."""
+    with tempfile.TemporaryDirectory(prefix="cli-contract-") as directory:
+        root = Path(directory)
+        source = root / "deck.yaml"
+        source.write_text(DECK_KEEP_YAML, encoding="utf-8")
+        args = build_parser().parse_args(["build", str(source), "--target", "pptx", "--keep"])
+        code = _run_build(args)
+        retained = tuple(root.glob(".deck-*"))
+        return (
+            code == 0
+            and (root / "deck.pptx").is_file()
+            and len(retained) == 1
+            and any(retained[0].iterdir())
+        )
 
 
 def _out_for_file() -> None:
@@ -110,7 +135,6 @@ CONTRACT = Contract(
     invariants=(Invariant("no_unknown_flag_silent", _reject_unknown_flags),),
     error_codes=(
         "CLI-DOCX",
-        "CLI-FLAG",
         "CLI-OUT-NOT-DIR",
         "CLI-OUTPUT",
     ),
@@ -122,7 +146,7 @@ CONTRACT = Contract(
         Case("engine_flag_is_rejected", _engine_flag_is_rejected, True),
         Case("terms_flag_is_rejected", _terms_flag_is_rejected, True),
         Case("keep_intermediate_flag_is_rejected", _keep_intermediate_flag_is_rejected, True),
-        Case("keep_rejects_deck_input", _keep_for_deck, CliError, "CLI-FLAG"),
+        Case("keep_accepts_deck_input", _keep_for_deck, True),
         Case("out_rejects_unsafe_name", _out_for_file, CliError, "CLI-OUT-NOT-DIR"),
         Case("filter_entry_point_resolves", _filter_entry_point, True),
     ),

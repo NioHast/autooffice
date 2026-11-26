@@ -10,7 +10,6 @@ from autooffice.cli.outputs import (
     atomic_write_text,
     deck_outputs,
     docx_output_path,
-    planned_deck_files,
     resolve_output_directory,
 )
 
@@ -44,7 +43,6 @@ def test_deck_outputs_example_layout(tmp_path: Path) -> None:
     assert outputs.state == source.parent / ".autooffice" / "state" / "deck.json"
     assert outputs.cache == source.parent / ".autooffice" / "cache"
     assert outputs.review_dir == source.parent / ".autooffice" / "review"
-    assert outputs.build_dir == source.parent / ".autooffice-build" / "deck"
 
 
 def test_deck_outputs_out_keeps_state_identity(tmp_path: Path) -> None:
@@ -53,7 +51,6 @@ def test_deck_outputs_out_keeps_state_identity(tmp_path: Path) -> None:
     outputs = deck_outputs(source, out)
     assert outputs.pptx == out / "deck.pptx"
     assert outputs.state == tmp_path / ".autooffice" / "state" / "deck.json"
-    assert outputs.build_dir == tmp_path / ".autooffice-build" / "deck"
 
 
 def test_resolve_output_directory_rejects_file(tmp_path: Path) -> None:
@@ -131,47 +128,6 @@ def test_report_name_allows_internal_dots(tmp_path: Path) -> None:
     output = docx_output_path(tmp_path / "document.md", "Laporan 2026.1")
 
     assert output.name == "Laporan 2026.1.docx"
-
-
-def test_planned_deck_files_include_transcript_only_when_present(tmp_path: Path) -> None:
-    source = tmp_path / "deck.yaml"
-    outputs = deck_outputs(source)
-    assert planned_deck_files(outputs, ("pptx",)) == (outputs.pptx,)
-    (tmp_path / "transcripts.md").write_text("# transkrip\n", encoding="utf-8")
-    assert planned_deck_files(outputs, ("pptx",)) == (
-        outputs.pptx,
-        outputs.transcript,
-    )
-
-
-def test_planned_deck_files_slides_include_state_and_optional_staging(
-    tmp_path: Path,
-) -> None:
-    outputs = deck_outputs(tmp_path / "deck.yaml")
-    assert planned_deck_files(outputs, ("slides",)) == (outputs.state,)
-    assert planned_deck_files(outputs, ("slides",), keep_intermediate=True) == (
-        outputs.state,
-        outputs.staging,
-    )
-
-
-def test_planned_deck_files_slides_sync_writes_review_file(tmp_path: Path) -> None:
-    outputs = deck_outputs(tmp_path / "deck.yaml")
-    diff = outputs.review_dir / "deck.diff.json"
-    assert planned_deck_files(outputs, ("slides",), sync_mode="diff") == (
-        diff,
-        outputs.state,
-    )
-
-
-def test_planned_deck_files_rejects_unknown_sync_mode(tmp_path: Path) -> None:
-    outputs = deck_outputs(tmp_path / "deck.yaml")
-
-    with pytest.raises(CliError, match="mode sync tidak valid") as error:
-        planned_deck_files(outputs, ("slides",), sync_mode="pulls")
-
-    assert error.value.code == "CLI-SYNC-MODE"
-    assert error.value.exit_code == 2
 
 
 def test_atomic_write_and_copy(tmp_path: Path) -> None:

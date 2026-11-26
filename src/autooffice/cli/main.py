@@ -61,11 +61,11 @@ def build_parser() -> argparse.ArgumentParser:
     build_parser_.add_argument(
         "--keep",
         action="store_true",
-        help="Pertahankan intermediate DOCX (hanya .md).",
+        help="Pertahankan intermediate: DOCX/workspace .md atau workspace deck .yaml.",
     )
     build_parser_.add_argument(
         "--sync",
-        help="Mode Google Slides: push (default), pull, diff, atau apply (hanya target slides).",
+        help="Mode sinkronisasi lama; tidak didukung deck v2 dan selalu ditolak.",
     )
 
     check_parser = subparsers.add_parser(
@@ -155,7 +155,6 @@ def _run_build(args: argparse.Namespace) -> int:
             sync=sync,
         )
 
-    _validate_keep(keep, kind)
     _validate_theme(theme, kind)
     _validate_sync(sync, kind)
     if out is not None:
@@ -219,21 +218,11 @@ def _run_build_deck(
     """Validasi flag build lalu jalankan engine deck untuk target yang didukung."""
     _validate_theme(theme, InputKind.DECK)
     _validate_sync(sync, InputKind.DECK)
-    if dry_run:
-        raise CliError(
-            "--dry-run belum didukung oleh engine deck",
-            code="CLI-ENGINE-FLAG",
-            exit_code=2,
-        )
-    if sync is not None:
-        raise CliError(
-            "--sync belum didukung oleh engine deck; gunakan --target pptx",
-            code="CLI-SYNC-TARGET",
-            exit_code=2,
-        )
     targets = parse_targets(raw_target, InputKind.DECK, required=True)
-    from .deck_build import build_deck_command, build_slides_command
+    from .deck_build import build_deck_command, build_slides_command, dry_run_deck_command
 
+    if dry_run:
+        return dry_run_deck_command(source, out, theme, targets)
     if "pptx" in targets:
         code = build_deck_command(source, out, theme, keep)
         if code != 0:
@@ -295,16 +284,6 @@ def _require_input(path: Path) -> Path:
     return source
 
 
-def _validate_keep(keep: bool, kind: InputKind) -> None:
-    """Tolak ``--keep`` untuk input yang tidak memiliki intermediate DOCX."""
-    if keep and kind is not InputKind.MARKDOWN:
-        raise CliError(
-            "--keep hanya berlaku untuk input .md",
-            code="CLI-FLAG",
-            exit_code=2,
-        )
-
-
 def _validate_theme(theme: str | None, kind: InputKind) -> None:
     if theme is None:
         return
@@ -323,20 +302,21 @@ def _validate_theme(theme: str | None, kind: InputKind) -> None:
 
 
 def _validate_sync(sync: str | None, kind: InputKind) -> None:
+    """Tolak ``--sync`` karena permukaan CLI tidak memiliki jalur sinkronisasi."""
     if sync is None:
         return
-    if kind is not InputKind.DECK:
-        raise CliError(
-            "--sync hanya valid untuk input .yaml dengan target slides",
-            code="CLI-SYNC-TARGET",
-            exit_code=2,
-        )
     if sync not in _SYNC_MODES:
         raise CliError(
             f"mode sync tidak valid: {sync}; pilihan: {', '.join(_SYNC_MODES)}",
             code="CLI-SYNC-MODE",
             exit_code=2,
         )
+    target = "deck" if kind is InputKind.DECK else "Markdown"
+    raise CliError(
+        f"--sync tidak didukung untuk input {target}",
+        code="CLI-SYNC-TARGET",
+        exit_code=2,
+    )
 
 
 if __name__ == "__main__":
