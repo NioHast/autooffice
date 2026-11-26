@@ -23,7 +23,9 @@ tambahan adalah tinggi tabel.
 - Lokasi: `.autooffice/cache/plantuml/` di samping `deck.yaml`.
 - Nama entri: SHA-256 dari isi sumber dan opsi render.
 - Isi: PNG tervalidasi.
-- Entri rusak atau symlink tidak dipakai dan dibuat ulang.
+- Entri rusak dibuat ulang, tetapi symlink/junction di `.autooffice` termasuk
+  cache ditolak CLI dengan `CLI-STATE-PATH` sebelum render; hapus manual.
+  Renderer tidak memperbaiki symlink.
 - Cache tidak mengubah output; ia hanya menghindari render ulang.
 - Sumber di atas 1.000.000 byte ditolak sebelum render.
 
