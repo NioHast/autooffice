@@ -5,12 +5,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from autooffice.deck.assets import MissingAsset, deck_asset_error, missing_deck_assets
 from autooffice.deck.copy import Diagnostic, has_errors
-from autooffice.deck.errors import DECK_INPUT, DeckError
+from autooffice.deck.errors import DeckError
 from autooffice.deck.model.ir import DeckIR
 
 from . import CliError
-from .deck_assets import MissingAsset, format_missing_assets, missing_deck_assets
 from .outputs import validate_deck_outputs
 
 __all__ = [
@@ -161,7 +161,7 @@ def check_deck_command(input: Path, theme: str | None) -> int:
         return 1
     _print_diagnostics(validation.diagnostics)
     if validation.missing_assets:
-        _print_deck_error(_deck_asset_error(input, validation.missing_assets))
+        _print_deck_error(deck_asset_error(input, validation.missing_assets))
     if validation.has_errors:
         return 1
     if validation.transcript_file is not None:
@@ -193,7 +193,7 @@ def dry_run_deck_command(
         if diagnostic.severity == "error":
             print(f"[ERROR] {diagnostic.format()}", file=sys.stderr)
     if validation.missing_assets:
-        _print_deck_error(_deck_asset_error(input, validation.missing_assets))
+        _print_deck_error(deck_asset_error(input, validation.missing_assets))
     if validation.has_errors:
         return 1
     for diagnostic in validation.diagnostics:
@@ -210,23 +210,9 @@ def dry_run_deck_command(
 def _require_assets(input: Path) -> None:
     """Gagalkan build sebelum render bila ada aset yang tidak valid."""
     from autooffice.deck import load_deck
+    from autooffice.deck.assets import require_deck_assets
 
-    missing = missing_deck_assets(load_deck(input), input.parent)
-    if missing:
-        raise _deck_asset_error(input, missing)
-
-
-def _deck_asset_error(source: Path, missing: tuple[MissingAsset, ...]) -> DeckError:
-    """Bangun error domain ``DECK-INPUT`` untuk aset deck yang tidak valid.
-
-    Dipakai build, check, dan dry-run agar ketiganya memakai kode, path, dan
-    rangkuman pesan yang sama.
-    """
-    return DeckError(
-        DECK_INPUT,
-        f"aset deck tidak valid: {format_missing_assets(missing)}",
-        path=str(source),
-    )
+    require_deck_assets(load_deck(input), input)
 
 
 def _print_deck_error(error: DeckError) -> None:
