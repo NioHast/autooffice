@@ -270,8 +270,9 @@ diagram1:
 
 `diagram` wajib punya `source` dan `alt`, dan `source` harus satu berkas
 `.puml`. Diagram dirender PlantUML menjadi PNG; tidak ada node atau edge native
-di PPTX maupun Google Slides. `check` hanya memvalidasi bentuk path, ekstensi,
-dan `alt`; keberadaan berkas dan render baru diperiksa saat `build`.
+di PPTX maupun Google Slides. `check` dan `--dry-run` memvalidasi bentuk path,
+ekstensi, `alt`, serta keberadaan berkas; aset yang hilang menghasilkan
+`[ERROR] DECK-INPUT`. Render tetap baru terjadi saat `build`.
 
 PlantUML memerlukan `AUTOOFFICE_PLANTUML` yang menunjuk `plantuml.jar` dan
 `AUTOOFFICE_JAVA` yang menunjuk executable Java. Keduanya wajib dan tidak
@@ -296,7 +297,8 @@ ditulis ke notes slide dan diverifikasi terhadap IR.
 ## Aset
 
 - Path relatif terhadap direktori YAML; pemisah `\` dan `/` diterima dan
-  dinormalisasi ke `/`.
+  dinormalisasi ke `/`. Untuk path ber-backslash di YAML, gunakan single quote
+  seperti `'assets\foto.png'` agar `\f` tidak dibaca sebagai escape YAML.
 - Path absolut, UNC, drive letter, `..`, dan URL remote ditolak oleh schema.
 - `check` memastikan gambar dan `.puml` yang dirujuk ada dan berada di dalam
   direktori deck. `build` meresolusi serta membacanya saat render.

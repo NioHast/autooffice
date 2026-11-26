@@ -54,7 +54,7 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 | `src/autooffice/cli/deck_build.py` | Jembatan CLI ke build PPTX, check deck, dan publish Slides. |
 | `src/autooffice/cli/docx_build.py` | Jembatan CLI ke pipeline DOCX dan `DocumentPackageAdapter`. |
 | `src/autooffice/cli/targets.py` | Matriks target, parsing target, deteksi input. |
-| `src/autooffice/cli/outputs.py` | Path output, state, cache, workspace, dan tulis atomik. |
+| `src/autooffice/cli/outputs.py` | Path output, state, dan validasi/penyiapan direktori. |
 | `src/autooffice/docx/paths.py` | Nama path intermediate Pandoc yang dipakai engine dan CLI. |
 | `src/autooffice/docx/engine/pipeline.py` | Urutan build DOCX, peran section, Pandoc, manifest. |
 | `src/autooffice/docx/engine/metadata.py` | Kurasi metadata Pandoc. |
