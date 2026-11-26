@@ -5,7 +5,9 @@ Checker memakai AST untuk mendeteksi import nyata pada ``src/``, ``tests/``, dan
 ``tools/``, memeriksa keberadaan path terlarang, menelusuri worktree untuk berkas
 sumber Mermaid (``.mmd``), memeriksa isi direktori aset font terhadap allowlist,
 lalu membaca ``pyproject.toml`` untuk dependency, extra, kontrak import-linter,
-dan rujukan paket yang sudah dihapus. Modul lama ``autooffice.deck_next``,
+dan rujukan paket yang sudah dihapus. Path terlarang hanya dilaporkan bila
+memuat berkas sumber/konfigurasi atau dilacak git; direktori yang hanya berisi
+artefak cache tidak dilaporkan. Modul lama ``autooffice.deck_next``,
 ``autooffice.google.{charts,extract,slides,sync,state,sheets,fake}``, dan
 ``autooffice.common.zip`` ikut ditolak. Dokumen aktif ``AGENTS.md``, ``README.md`` akar, dan
 ``docs/**/*.md`` juga dipindai untuk istilah lama yang sudah dihapus: flag
@@ -33,6 +35,7 @@ import ast
 import json
 import os
 import re
+import subprocess
 import sys
 import tomllib
 from collections.abc import Iterator, Sequence
@@ -90,6 +93,40 @@ FORBIDDEN_PATHS: tuple[str, ...] = (
     "tools/visual",
     "tools/install_fonts.py",
     *REMOVED_MODULE_PATHS,
+)
+EVIDENCE_SUFFIXES: frozenset[str] = frozenset(
+    {
+        ".cfg",
+        ".conf",
+        ".css",
+        ".htm",
+        ".html",
+        ".ini",
+        ".js",
+        ".jsx",
+        ".json",
+        ".md",
+        ".otf",
+        ".ps1",
+        ".pxd",
+        ".py",
+        ".pyi",
+        ".pyx",
+        ".rst",
+        ".sh",
+        ".toml",
+        ".ts",
+        ".tsx",
+        ".ttf",
+        ".txt",
+        ".woff",
+        ".woff2",
+        ".yaml",
+        ".yml",
+    }
+)
+CACHE_DIRECTORIES: frozenset[str] = frozenset(
+    {".hypothesis", ".mypy_cache", ".pytest_cache", ".ruff_cache", "__pycache__"}
 )
 MERMAID_SOURCE_SUFFIX = ".mmd"
 FONT_ASSETS_DIRECTORY = "src/autooffice/assets/fonts"
@@ -427,11 +464,62 @@ def _scan_file(path: Path, display: str) -> list[Violation]:
     return findings
 
 
+def _is_cache_directory(name: str) -> bool:
+    """True untuk direktori cache Python atau test."""
+    return name.casefold() in CACHE_DIRECTORIES
+
+
+def _is_evidence_file(name: str) -> bool:
+    """True untuk berkas sumber, konfigurasi, atau aset yang relevan."""
+    return Path(name).suffix.casefold() in EVIDENCE_SUFFIXES
+
+
+def _tracked_files(root: Path) -> frozenset[str]:
+    """Kumpulkan path yang dilacak git pada akar repo."""
+    if not (root / ".git").exists():
+        return frozenset()
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z"],
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return frozenset()
+    if completed.returncode != 0:
+        return frozenset()
+    return frozenset(
+        item.decode("utf-8", "surrogateescape") for item in completed.stdout.split(b"\0") if item
+    )
+
+
+def _has_guard_evidence(path: Path, relative: str, tracked: frozenset[str]) -> bool:
+    """True bila path memuat sumber/konfigurasi atau dilacak git.
+
+    Direktori yang hanya memuat artefak cache tidak dianggap bukti, sehingga
+    sisa ``__pycache__`` dari build lama tidak membuat gate gagal.
+    """
+    prefix = f"{relative.rstrip('/')}/"
+    if any(item == relative or item.startswith(prefix) for item in tracked):
+        return True
+    if path.is_file() or path.is_symlink():
+        return True
+    if not path.is_dir():
+        return True
+    for _root, directories, names in os.walk(path):
+        directories[:] = [name for name in directories if not _is_cache_directory(name)]
+        if any(_is_evidence_file(name) for name in names):
+            return True
+    return False
+
+
 def _path_violations(root: Path) -> list[Violation]:
-    """Laporkan setiap path terlarang yang masih ada."""
+    """Laporkan path terlarang yang masih memuat sumber atau dilacak git."""
     findings: list[Violation] = []
+    tracked = _tracked_files(root)
     for relative in FORBIDDEN_PATHS:
-        if os.path.lexists(root / relative):
+        path = root / relative
+        if os.path.lexists(path) and _has_guard_evidence(path, relative, tracked):
             findings.append(
                 Violation(
                     relative,

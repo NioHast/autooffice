@@ -1,5 +1,7 @@
 """Tes pemeriksa path, package, dan teknologi legacy AutoOffice."""
 
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -122,6 +124,73 @@ def test_existing_legacy_paths_are_violations(tmp_path: Path) -> None:
         "node-modules",
         "word-ps1",
     }
+
+
+def test_forbidden_legacy_directory_with_only_cache_passes(tmp_path: Path) -> None:
+    cache = tmp_path / "src/docgen/__pycache__"
+    cache.mkdir(parents=True)
+    (cache / "x.cpython-315.pyc").write_bytes(b"cache")
+
+    assert _violations(tmp_path) == ()
+
+
+def test_forbidden_legacy_directory_with_source_file_fails(tmp_path: Path) -> None:
+    path = tmp_path / "src/docgen"
+    path.mkdir(parents=True)
+    (path / "x.py").write_text("", encoding="utf-8")
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["src-docgen"]
+    assert findings[0].file == "src/docgen"
+
+
+def test_forbidden_legacy_path_tracked_by_git_fails_with_cache_only(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cache = tmp_path / "src/autooffice/legacy/__pycache__"
+    cache.mkdir(parents=True)
+    (cache / "x.cpython-315.pyc").write_bytes(b"cache")
+    monkeypatch.setattr(
+        check_no_legacy,
+        "_tracked_files",
+        lambda root: frozenset({"src/autooffice/legacy/__pycache__/x.cpython-315.pyc"}),
+    )
+
+    findings = _violations(tmp_path)
+
+    assert [item.rule for item in findings] == ["src-autooffice-legacy"]
+    assert findings[0].file == "src/autooffice/legacy"
+
+
+def test_node_modules_with_only_cache_passes(tmp_path: Path) -> None:
+    cache = tmp_path / "node_modules/.cache"
+    cache.mkdir(parents=True)
+    (cache / "x.bin").write_bytes(b"cache")
+
+    assert _violations(tmp_path) == ()
+
+
+def test_tracked_legacy_cache_path_is_read_from_git_index(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git tidak tersedia")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    cache = tmp_path / "src/docgen/__pycache__"
+    cache.mkdir(parents=True)
+    artifact = cache / "x.cpython-315.pyc"
+    artifact.write_bytes(b"cache")
+    subprocess.run(
+        ["git", "add", "-f", artifact.relative_to(tmp_path).as_posix()],
+        cwd=tmp_path,
+        check=True,
+    )
+
+    findings = _violations(tmp_path)
+
+    assert "src/docgen/__pycache__/x.cpython-315.pyc" in check_no_legacy._tracked_files(tmp_path)
+    assert [item.rule for item in findings] == ["src-docgen"]
+    assert findings[0].file == "src/docgen"
 
 
 @pytest.mark.parametrize(
