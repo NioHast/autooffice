@@ -57,10 +57,10 @@ autooffice-pandoc-filter
 
 - `slides` memerlukan extra `google` dan kredensial OAuth.
 - `pptx` adalah jalur offline untuk deck.
-- `check` dan `build` deck memvalidasi aset `image`/`diagram` dari
+- `check`, `build`, dan `--dry-run` deck memvalidasi aset `image`/`diagram` dari
   `block.payload["source"]`. Aset yang hilang atau keluar dari direktori deck
-  ditolak dengan `DECK-INPUT` yang menyebut slide, slot, path relatif, dan path
-  hasil resolve.
+  ditolak dengan `[ERROR] DECK-INPUT` yang menyebut slide, slot, path relatif,
+  dan path hasil resolve.
 - DOCX memakai field native yang tidak diisi otomatis. Pengguna membuka DOCX
   di Word, menekan Ctrl+A lalu F9, sebelum review atau ekspor PDF.
 - PDF diekspor manual dari Word atau PowerPoint; tidak ada target PDF.
@@ -107,8 +107,9 @@ Input `.yaml`:
 - Target `slides` membangun PPTX di workspace sementara, meng-upload, dan
   menulis state `.autooffice/state/<stem>.json` di samping YAML. Tanpa
   `--keep`, PPTX sementara tidak ditinggalkan.
-- Workspace render sementara berprefix `.deck-*` acak di direktori output.
-  `--keep` mempertahankannya dan mencetak
+- Workspace target `pptx` memakai pola `.<stem>-*`; target `slides` memakai
+  `.<stem>-slides-*`. Untuk `deck.v2.yaml`, contohnya `.deck.v2-*` dan
+  `.deck.v2-slides-*`. `--keep` mempertahankannya dan mencetak
   `[INFO] intermediate dipertahankan: <path>`.
 - Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
 - `--out DIR` mengubah direktori artefak final. State dan cache tetap berada

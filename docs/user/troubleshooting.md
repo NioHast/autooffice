@@ -245,9 +245,10 @@ Build tidak membutuhkan Office desktop dan tidak memiliki jalur PDF tersembunyi.
 Untuk DOCX, pipeline tidak memeriksa path gambar. Bila berkas tidak ditemukan,
 Pandoc menulis peringatan `Could not fetch resource ...` dan mengganti gambar
 dengan alt text; build tetap berjalan. Untuk deck, schema menolak path absolut,
-URL, dan `..`. `check` dan `build` menolak gambar atau diagram yang keluar dari
-direktori deck dan berkas yang tidak ditemukan dengan `DECK-INPUT`; pesan
-menyebut slide, slot, path relatif, dan path hasil resolve.
+URL, dan `..`. `check`, `build`, dan `--dry-run` menolak gambar atau diagram
+yang keluar dari direktori deck dan berkas yang tidak ditemukan dengan
+`[ERROR] DECK-INPUT`; pesan menyebut slide, slot, path relatif, dan path hasil
+resolve.
 
 ## Output terkunci atau gagal ditulis
 
