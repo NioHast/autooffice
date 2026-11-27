@@ -15,6 +15,10 @@
 # area hanya menerima `type` utamanya. `field: false` menandai area pendukung
 # yang diisi dari payload blok lain, misalnya legend chart. `status: true`
 # hanya berlaku untuk metric.
+#
+# `surface: card` menaruh kartu putih ber-border di belakang area; `surface:
+# note` menaruh bar catatan accent_soft. Text box diinset dari surface memakai
+# token card atau note sehingga teks tidak menempel ke background.
 version: 2
 
 grid:
@@ -22,7 +26,7 @@ grid:
 
 layouts:
   cover:
-    align: center
+    align: left
     rows:
       - weight: 1.0
       - weight: 3.2
@@ -56,8 +60,8 @@ layouts:
     areas:
       - {name: title, row: 0, column: 0, column_span: 12}
       - {name: lead, row: 1, column: 0, column_span: 12}
-      - {name: points, row: 2, column: 0, column_span: 12}
-      - {name: note, row: 3, column: 0, column_span: 12}
+      - {name: points, row: 2, column: 0, column_span: 12, surface: card}
+      - {name: note, row: 3, column: 0, column_span: 12, surface: note}
   background:
     rows:
       - weight: 0.7
@@ -68,9 +72,9 @@ layouts:
       - {name: kicker, row: 0, column: 0, column_span: 12}
       - {name: title, row: 1, column: 0, column_span: 12}
       - {name: lead, row: 2, column: 0, column_span: 12}
-      - {name: point1, row: 3, column: 0, column_span: 4}
-      - {name: point2, row: 3, column: 4, column_span: 4}
-      - {name: point3, row: 3, column: 8, column_span: 4}
+      - {name: point1, row: 3, column: 0, column_span: 4, surface: card}
+      - {name: point2, row: 3, column: 4, column_span: 4, surface: card}
+      - {name: point3, row: 3, column: 8, column_span: 4, surface: card}
   flow:
     rows:
       - weight: 1.0
@@ -79,10 +83,10 @@ layouts:
     areas:
       - {name: title, row: 0, column: 0, column_span: 12}
       - {name: lead, row: 1, column: 0, column_span: 12}
-      - {name: step1, row: 2, column: 0, column_span: 3}
-      - {name: step2, row: 2, column: 3, column_span: 3}
-      - {name: step3, row: 2, column: 6, column_span: 3}
-      - {name: step4, row: 2, column: 9, column_span: 3}
+      - {name: step1, row: 2, column: 0, column_span: 3, surface: card}
+      - {name: step2, row: 2, column: 3, column_span: 3, surface: card}
+      - {name: step3, row: 2, column: 6, column_span: 3, surface: card}
+      - {name: step4, row: 2, column: 9, column_span: 3, surface: card}
   kpi:
     rows:
       - weight: 1.0
@@ -92,11 +96,11 @@ layouts:
     areas:
       - {name: title, row: 0, column: 0, column_span: 12}
       - {name: lead, row: 1, column: 0, column_span: 12}
-      - {name: kpi1, row: 2, column: 0, column_span: 3}
-      - {name: kpi2, row: 2, column: 3, column_span: 3}
-      - {name: kpi3, row: 2, column: 6, column_span: 3}
-      - {name: kpi4, row: 2, column: 9, column_span: 3}
-      - {name: note, row: 3, column: 0, column_span: 12}
+      - {name: kpi1, row: 2, column: 0, column_span: 3, surface: card}
+      - {name: kpi2, row: 2, column: 3, column_span: 3, surface: card}
+      - {name: kpi3, row: 2, column: 6, column_span: 3, surface: card}
+      - {name: kpi4, row: 2, column: 9, column_span: 3, surface: card}
+      - {name: note, row: 3, column: 0, column_span: 12, surface: note}
   table:
     rows:
       - weight: 1.0
@@ -107,7 +111,7 @@ layouts:
       - {name: title, row: 0, column: 0, column_span: 12}
       - {name: lead, row: 1, column: 0, column_span: 12}
       - {name: table1, row: 2, column: 0, column_span: 12}
-      - {name: note, row: 3, column: 0, column_span: 12}
+      - {name: note, row: 3, column: 0, column_span: 12, surface: note}
   chart:
     rows:
       - weight: 1.0
@@ -119,7 +123,7 @@ layouts:
       - {name: lead, row: 1, column: 0, column_span: 12}
       - {name: chart1, row: 2, column: 0, column_span: 7}
       - {name: legend, row: 2, column: 7, column_span: 5}
-      - {name: note, row: 3, column: 0, column_span: 12}
+      - {name: note, row: 3, column: 0, column_span: 12, surface: note}
   diagram:
     rows:
       - weight: 1.0
@@ -150,8 +154,8 @@ layouts:
     areas:
       - {name: title, row: 0, column: 0, column_span: 12}
       - {name: lead, row: 1, column: 0, column_span: 12}
-      - {name: body, row: 2, column: 0, column_span: 12}
-      - {name: note, row: 3, column: 0, column_span: 12}
+      - {name: body, row: 2, column: 0, column_span: 12, surface: card}
+      - {name: note, row: 3, column: 0, column_span: 12, surface: note}
   image-full:
     rows:
       - weight: 1.0
@@ -184,7 +188,7 @@ layouts:
       - {name: lead, row: 1, column: 0, column_span: 12}
       - {name: chart1, row: 2, column: 0, column_span: 7}
       - {name: text1, row: 2, column: 7, column_span: 5}
-      - {name: note, row: 3, column: 0, column_span: 12}
+      - {name: note, row: 3, column: 0, column_span: 12, surface: note}
   comparison:
     rows:
       - weight: 1.0
@@ -197,9 +201,9 @@ layouts:
       - {name: lead, row: 1, column: 0, column_span: 12}
       - {name: left_heading, row: 2, column: 0, column_span: 6}
       - {name: right_heading, row: 2, column: 6, column_span: 6}
-      - {name: left_points, row: 3, column: 0, column_span: 6}
-      - {name: right_points, row: 3, column: 6, column_span: 6}
-      - {name: note, row: 4, column: 0, column_span: 12}
+      - {name: left_points, row: 3, column: 0, column_span: 6, surface: card}
+      - {name: right_points, row: 3, column: 6, column_span: 6, surface: card}
+      - {name: note, row: 4, column: 0, column_span: 12, surface: note}
   matrix:
     rows:
       - weight: 1.0
@@ -212,22 +216,22 @@ layouts:
     areas:
       - {name: title, row: 0, column: 0, column_span: 12}
       - {name: lead, row: 1, column: 0, column_span: 12}
-      - {name: q1, row: 2, column: 0, column_span: 6, row_span: 2}
-      - {name: q2, row: 2, column: 6, column_span: 6, row_span: 2}
-      - {name: q3, row: 4, column: 0, column_span: 6, row_span: 2}
-      - {name: q4, row: 4, column: 6, column_span: 6, row_span: 2}
-      - {name: note, row: 6, column: 0, column_span: 12}
+      - {name: q1, row: 2, column: 0, column_span: 6, row_span: 2, surface: card}
+      - {name: q2, row: 2, column: 6, column_span: 6, row_span: 2, surface: card}
+      - {name: q3, row: 4, column: 0, column_span: 6, row_span: 2, surface: card}
+      - {name: q4, row: 4, column: 6, column_span: 6, row_span: 2, surface: card}
+      - {name: note, row: 6, column: 0, column_span: 12, surface: note}
 
 slots:
   # Teks judul dan pendukung.
   kicker: {type: text, role: kicker, sample: "LAPORAN KINERJA 2026"}
   title: {type: text, role: title, sample: "Judul Slide", required: true}
   subtitle: {type: text, role: lead, sample: "Subjudul yang menjelaskan isi deck"}
-  author: {type: text, role: label, sample: "Nama Penyusun", required: true}
-  role: {type: text, role: caption, sample: "Peran atau unit"}
+  author: {type: text, role: author, sample: "Nama Penyusun", required: true}
+  role: {type: text, role: affiliation, sample: "Peran atau unit"}
   lead: {type: text, role: lead, sample: "Satu kalimat yang merangkum pesan utama slide ini"}
   body: {type: text, role: body, sample: "Paragraf isi yang menjelaskan pesan utama slide ini", accepts: [text, code, quote], required: true}
-  note: {type: text, role: caption, sample: "Sumber: data internal, 2026"}
+  note: {type: text, role: note, sample: "Sumber: data internal, 2026"}
   contact: {type: text, role: body, sample: "nama@kampus.ac.id", required: true}
   credit: {type: text, role: caption, sample: "Foto: dokumentasi tim"}
 

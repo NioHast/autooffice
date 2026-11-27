@@ -13,9 +13,12 @@ from autooffice.deck.template.spec import (
     area_rect,
     default_spec,
     load_spec,
+    matrix_text_rects,
     parse_spec,
     row_heights,
     row_rect,
+    surface_rect,
+    text_rect,
 )
 from autooffice.design.theme import resolve_theme
 
@@ -79,6 +82,65 @@ def test_matrix_area_spans_two_rows() -> None:
     assert tuple(quadrants) == ("q1", "q2", "q3", "q4")
     assert all(area.row_span == 2 for area in quadrants.values())
     assert all(area.column_span == 6 for area in quadrants.values())
+
+
+def test_content_card_and_note_inset_text_boxes() -> None:
+    spec = default_spec()
+    theme = resolve_theme("indigo")
+    grid = Grid.from_theme(theme)
+    layout = spec.layout("content")
+    heights = row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    points = next(area for area in layout.areas if area.name == "points")
+    note = next(area for area in layout.areas if area.name == "note")
+
+    card = surface_rect(points, heights, grid, theme)
+    card_text = text_rect(points, heights, grid, theme)
+    note_bar = surface_rect(note, heights, grid, theme)
+    note_text = text_rect(note, heights, grid, theme)
+    note_area = area_rect(note, heights, grid)
+
+    assert points.surface == "card"
+    assert card == area_rect(points, heights, grid)
+    assert card_text == (
+        card[0] + theme.card.padding_x_emu,
+        card[1] + theme.card.padding_y_emu,
+        card[2] - 2 * theme.card.padding_x_emu,
+        card[3] - 2 * theme.card.padding_y_emu,
+    )
+    assert note.surface == "note"
+    assert note_bar[3] == theme.note.height_emu
+    assert note_bar[1] + note_bar[3] == note_area[1] + note_area[3]
+    assert note_text[0] == note_bar[0] + theme.note.padding_x_emu
+    assert note_text[2] == note_bar[2] - 2 * theme.note.padding_x_emu
+
+
+def test_matrix_text_rects_respect_card_padding() -> None:
+    spec = default_spec()
+    theme = resolve_theme("indigo")
+    grid = Grid.from_theme(theme)
+    layout = spec.layout("matrix")
+    heights = row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    q1 = next(area for area in layout.areas if area.name == "q1")
+
+    card = surface_rect(q1, heights, grid, theme)
+    heading, text = matrix_text_rects(q1, heights, grid, theme)
+
+    assert heading[0] == card[0] + theme.card.padding_x_emu
+    assert heading[1] == card[1] + theme.card.padding_y_emu
+    assert text[0] == heading[0]
+    assert text[1] == heading[1] + heading[3] + grid.row_gap_emu
+    assert text[3] > 0
+
+
+def test_unknown_surface_is_rejected() -> None:
+    mapping = _spec_mapping()
+    _area(mapping, "content", "points")["surface"] = "panel"
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.content.areas[2].surface"
+    assert "surface" in caught.value.message
 
 
 def test_row_span_rect_covers_rows_and_gap() -> None:

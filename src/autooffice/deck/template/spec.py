@@ -66,14 +66,27 @@ SLOT_KINDS: frozenset[str] = frozenset(
     }
 )
 ROLE_NAMES: frozenset[str] = frozenset(
-    {"display", "title", "lead", "body", "caption", "label", "kicker", "metric"}
+    {
+        "display",
+        "title",
+        "lead",
+        "body",
+        "caption",
+        "label",
+        "kicker",
+        "metric",
+        "author",
+        "affiliation",
+        "note",
+    }
 )
 ALIGN_NAMES: frozenset[str] = frozenset({"left", "center"})
+SURFACE_NAMES: frozenset[str] = frozenset({"card", "note"})
 TOP_LEVEL_KEYS = frozenset({"version", "grid", "layouts", "slots"})
 GRID_KEYS = frozenset({"columns"})
 LAYOUT_KEYS = frozenset({"rows", "areas", "align"})
 ROW_KEYS = frozenset({"weight"})
-AREA_KEYS = frozenset({"name", "row", "column", "column_span", "row_span"})
+AREA_KEYS = frozenset({"name", "row", "column", "column_span", "row_span", "surface"})
 SLOT_KEYS = frozenset(
     {
         "type",
@@ -109,6 +122,7 @@ class Area:
     column: int
     column_span: int
     row_span: int = 1
+    surface: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -449,6 +463,15 @@ def _parse_area(index: int, value: object, path: str) -> Area:
     row_span = 1
     if "row_span" in mapping:
         row_span = _integer(mapping["row_span"], _field(where, "row_span"))
+    surface: str | None = None
+    if "surface" in mapping:
+        surface = _text(mapping["surface"], _field(where, "surface"))
+        if surface not in SURFACE_NAMES:
+            choices = ", ".join(sorted(SURFACE_NAMES))
+            _fail(
+                _field(where, "surface"),
+                f"surface {surface!r} tidak dikenal; pilihan: {choices}",
+            )
     if row < 0:
         _fail(_field(where, "row"), f"wajib nol atau lebih, bukan {row}")
     if column < 0:
@@ -463,6 +486,7 @@ def _parse_area(index: int, value: object, path: str) -> Area:
         column=column,
         column_span=column_span,
         row_span=row_span,
+        surface=surface,
     )
 
 
@@ -710,12 +734,80 @@ def area_rect(
     return (left, top, width, height)
 
 
+def surface_rect(
+    area: Area,
+    heights: Sequence[int],
+    grid: Grid,
+    theme: Theme,
+) -> tuple[int, int, int, int]:
+    """Rect surface di belakang area; bar catatan berpatokan tinggi token."""
+    rect = area_rect(area, heights, grid)
+    if area.surface != "note":
+        return rect
+    left, top, width, height = rect
+    bar_height = theme.note.height_emu
+    if bar_height <= 0:
+        _fail("note.height_emu", "tinggi bar catatan wajib lebih besar dari nol")
+    return (left, top + height - bar_height, width, bar_height)
+
+
+def text_rect(
+    area: Area,
+    heights: Sequence[int],
+    grid: Grid,
+    theme: Theme,
+) -> tuple[int, int, int, int]:
+    """Rect text box yang sudah diinset dari surface area."""
+    rect = surface_rect(area, heights, grid, theme)
+    left, top, width, height = rect
+    if area.surface == "card":
+        pad_x = theme.card.padding_x_emu
+        pad_y = theme.card.padding_y_emu
+        left += pad_x
+        top += pad_y
+        width -= 2 * pad_x
+        height -= 2 * pad_y
+    elif area.surface == "note":
+        pad_x = theme.note.padding_x_emu
+        left += pad_x
+        width -= 2 * pad_x
+    if width <= 0 or height <= 0:
+        _fail("layouts", f"surface padding menghabiskan area {area.name!r}")
+    return (left, top, width, height)
+
+
+def matrix_text_rects(
+    area: Area,
+    heights: Sequence[int],
+    grid: Grid,
+    theme: Theme,
+) -> tuple[tuple[int, int, int, int], tuple[int, int, int, int]]:
+    """Rect heading dan teks matrix setelah inset surface kartu."""
+    left, top, width, height = surface_rect(area, heights, grid, theme)
+    heading_height = row_rect(area, area.row, heights, grid)[3]
+    if area.surface == "card":
+        pad_x = theme.card.padding_x_emu
+        pad_y = theme.card.padding_y_emu
+        left += pad_x
+        width -= 2 * pad_x
+        top += pad_y
+        heading_height -= pad_y
+        height -= 2 * pad_y
+    if heading_height <= 0 or height <= heading_height + grid.row_gap_emu:
+        _fail("layouts", f"surface padding menghabiskan area matrix {area.name!r}")
+    heading = (left, top, width, heading_height)
+    text_top = top + heading_height + grid.row_gap_emu
+    text_height = height - heading_height - grid.row_gap_emu
+    return (heading, (left, text_top, width, text_height))
+
+
 __all__ = [
     "ALIGN_NAMES",
     "LAYOUT_NAMES",
     "ROLE_NAMES",
     "SLOT_KINDS",
     "SPEC_VERSION",
+    "SURFACE_NAMES",
     "Area",
     "Grid",
     "LayoutSpec",
@@ -725,7 +817,10 @@ __all__ = [
     "area_rect",
     "default_spec",
     "load_spec",
+    "matrix_text_rects",
     "parse_spec",
     "row_heights",
     "row_rect",
+    "surface_rect",
+    "text_rect",
 ]

@@ -18,7 +18,7 @@ from pptx.exc import PackageNotFoundError
 from pptx.presentation import Presentation as PresentationType
 from pptx.slide import Slide
 
-from autooffice.design.theme import resolve_theme
+from autooffice.design.theme import Theme, resolve_theme
 
 from ..errors import DECK_TEMPLATE, DeckError
 from .spec import (
@@ -29,10 +29,11 @@ from .spec import (
     SlotSpec,
     Spec,
     SpecError,
-    area_rect,
     load_spec,
+    matrix_text_rects,
     row_heights,
-    row_rect,
+    surface_rect,
+    text_rect,
 )
 
 DATA_PACKAGE = "autooffice.deck"
@@ -123,9 +124,10 @@ def _metric_rects(
     slot: SlotSpec,
     heights: tuple[int, ...],
     grid: Grid,
+    theme: Theme,
 ) -> tuple[_ExpectedShape, ...]:
     """Rect area untuk pasangan shape metric."""
-    rect = area_rect(area, heights, grid)
+    rect = text_rect(area, heights, grid, theme)
     return tuple(
         _ExpectedShape(name=name, rect=rect, exact=False) for name in _placeholder_names(area, slot)
     )
@@ -136,16 +138,14 @@ def _matrix_rects(
     slot: SlotSpec,
     heights: tuple[int, ...],
     grid: Grid,
+    theme: Theme,
 ) -> tuple[_ExpectedShape, ...]:
     """Rect heading dan teks matrix dari row yang dilintasi area."""
-    left, top, width, heading_height = row_rect(area, area.row, heights, grid)
-    height = area_rect(area, heights, grid)[3]
-    text_top = top + heading_height + grid.row_gap_emu
-    text_height = height - heading_height - grid.row_gap_emu
+    heading_rect, text_rect_ = matrix_text_rects(area, heights, grid, theme)
     heading, text = _placeholder_names(area, slot)
     return (
-        _ExpectedShape(name=heading, rect=(left, top, width, heading_height)),
-        _ExpectedShape(name=text, rect=(left, text_top, width, text_height)),
+        _ExpectedShape(name=heading, rect=heading_rect),
+        _ExpectedShape(name=text, rect=text_rect_),
     )
 
 
@@ -154,23 +154,41 @@ def _expected_shapes(
     slots: Mapping[str, SlotSpec],
     heights: tuple[int, ...],
     grid: Grid,
+    theme: Theme,
 ) -> tuple[_ExpectedShape, ...]:
     """Daftar shape dan rect yang diharapkan untuk satu layout."""
     expected: list[_ExpectedShape] = []
     for area in contract.layout.areas:
         slot = slots[area.name]
         if slot.kind == "metric":
-            expected.extend(_metric_rects(area, slot, heights, grid))
+            expected.extend(_metric_rects(area, slot, heights, grid, theme))
         elif slot.kind == "matrix":
-            expected.extend(_matrix_rects(area, slot, heights, grid))
+            expected.extend(_matrix_rects(area, slot, heights, grid, theme))
         else:
             expected.append(
                 _ExpectedShape(
                     name=f"{PLACEHOLDER_PREFIX}{area.name}",
-                    rect=area_rect(area, heights, grid),
+                    rect=text_rect(area, heights, grid, theme),
                 )
             )
     return tuple(expected)
+
+
+def _expected_surfaces(
+    contract: _LayoutContract,
+    heights: tuple[int, ...],
+    grid: Grid,
+    theme: Theme,
+) -> tuple[_ExpectedShape, ...]:
+    """Daftar shape surface kartu atau bar catatan untuk satu layout."""
+    return tuple(
+        _ExpectedShape(
+            name=f"surface_{area.name}",
+            rect=surface_rect(area, heights, grid, theme),
+        )
+        for area in contract.layout.areas
+        if area.surface is not None
+    )
 
 
 def _slide_violations(
@@ -200,6 +218,7 @@ def _geometry_violations(
     slide: Slide,
     slots: Mapping[str, SlotSpec],
     grid: Grid,
+    theme: Theme,
 ) -> tuple[str, ...]:
     """Bandingkan rect shape dengan rect area yang dihitung dari spec."""
     heights = row_heights(contract.layout.rows, grid.content_height_emu, grid.row_gap_emu)
@@ -208,7 +227,7 @@ def _geometry_violations(
     }
     prefix = f"slides[{index}] layout {contract.layout.layout_id!r}"
     violations: list[str] = []
-    for expected in _expected_shapes(contract, slots, heights, grid):
+    for expected in _expected_shapes(contract, slots, heights, grid, theme):
         shape = shapes.get(expected.name)
         if shape is None:
             continue
@@ -223,6 +242,32 @@ def _geometry_violations(
             violations.append(
                 f"{prefix} area {expected.name!r} memakai kolom {actual[0]}:{actual[2]}, "
                 f"diharapkan {expected.rect[0]}:{expected.rect[2]}"
+            )
+    return tuple(violations)
+
+
+def _surface_violations(
+    index: int,
+    contract: _LayoutContract,
+    slide: Slide,
+    grid: Grid,
+    theme: Theme,
+) -> tuple[str, ...]:
+    """Bandingkan rect shape surface dengan area ber-surface pada spec."""
+    heights = row_heights(contract.layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    shapes = {shape.name: shape for shape in slide.shapes if shape.name.startswith("surface_")}
+    prefix = f"slides[{index}] layout {contract.layout.layout_id!r}"
+    violations: list[str] = []
+    for expected in _expected_surfaces(contract, heights, grid, theme):
+        shape = shapes.get(expected.name)
+        if shape is None:
+            violations.append(f"{prefix} kehilangan surface {expected.name!r}")
+            continue
+        actual = (shape.left, shape.top, shape.width, shape.height)
+        if actual != expected.rect:
+            violations.append(
+                f"{prefix} surface {expected.name!r} memakai rect {actual}, "
+                f"diharapkan {expected.rect}"
             )
     return tuple(violations)
 
@@ -261,7 +306,8 @@ def check_template(
     if theme not in THEME_NAMES:
         _fail("theme", f"theme {theme!r} tidak dikenal; pilihan: {', '.join(THEME_NAMES)}")
     spec = _load_spec_or_fail(spec_path)
-    grid = Grid.from_theme(resolve_theme(theme))
+    resolved_theme = resolve_theme(theme)
+    grid = Grid.from_theme(resolved_theme)
     _validate_grid_columns(spec, grid)
     contracts = _layout_contracts(spec)
     presentation = _open_presentation(theme, path)
@@ -279,7 +325,10 @@ def check_template(
             continue
         contract = contracts[index]
         violations.extend(_slide_violations(index, contract, slide))
-        violations.extend(_geometry_violations(index, contract, slide, spec.slots, grid))
+        violations.extend(_geometry_violations(
+            index, contract, slide, spec.slots, grid, resolved_theme
+        ))
+        violations.extend(_surface_violations(index, contract, slide, grid, resolved_theme))
         shape_counts.append(len(slide.shapes))
     for index in range(len(slides), len(contracts)):
         violations.append(

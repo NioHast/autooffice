@@ -21,7 +21,7 @@ themes:
       grid: "#E5E7EB"
       axis: "#6B7280"
       legend: "#374151"
-      title: "#0B0B0F"
+      title: "#111827"
   hitam:
     label: Hitam
     mode: light
@@ -40,4 +40,4 @@ themes:
       grid: "#E5E7EB"
       axis: "#6B7280"
       legend: "#374151"
-      title: "#0B0B0F"
+      title: "#111827"

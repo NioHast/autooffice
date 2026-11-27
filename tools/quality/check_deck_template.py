@@ -3,7 +3,7 @@
 
 Checker memverifikasi bahwa spec memuat 16 layout grid area, manifest hash
 cocok dengan byte template, kedua template memenuhi kontrak placeholder dan
-rect area, serta setiap judul memakai warna aksen temanya. Dua berkas template
+rect area, serta setiap judul memakai warna ink temanya. Dua berkas template
 dan manifest diperiksa langsung dari package data.
 
 Pemakaian:
@@ -164,9 +164,9 @@ def _placeholder_problems(
     return problems
 
 
-def _title_accent_problems(presentation: PresentationType, theme: str) -> list[str]:
-    """Pastikan setiap judul memakai warna aksen tema."""
-    accent = resolve_theme(theme).colors.accent.lstrip("#").upper()
+def _title_color_problems(presentation: PresentationType, theme: str) -> list[str]:
+    """Pastikan setiap judul memakai warna ink tema, bukan aksen."""
+    ink = resolve_theme(theme).colors.ink.lstrip("#").upper()
     problems: list[str] = []
     for index, slide in enumerate(presentation.slides):
         title = next((shape for shape in slide.shapes if shape.name == "ph_title"), None)
@@ -178,10 +178,10 @@ def _title_accent_problems(presentation: PresentationType, theme: str) -> list[s
             problems.append(f"template-{theme}.pptx slide {index} judul tanpa run teks")
             continue
         actual = str(runs[0].font.color.rgb)
-        if actual != accent:
+        if actual != ink:
             problems.append(
                 f"template-{theme}.pptx slide {index} judul berwarna {actual}, "
-                f"diharapkan aksen {accent}"
+                f"diharapkan ink {ink}"
             )
     return problems
 
@@ -214,7 +214,7 @@ def _theme_problems(
             f"diharapkan {len(LAYOUT_NAMES)}"
         )
     problems.extend(_placeholder_problems(presentation, theme, spec))
-    problems.extend(_title_accent_problems(presentation, theme))
+    problems.extend(_title_color_problems(presentation, theme))
     return problems
 
 

@@ -79,10 +79,10 @@ def _templates_pass_contract() -> bool:
     return all(check_template(theme).ok for theme in THEME_NAMES)
 
 
-def _title_uses_accent() -> bool:
-    """Setiap judul template memakai warna aksen tema masing-masing."""
+def _title_uses_ink() -> bool:
+    """Setiap judul template memakai warna ink tema masing-masing."""
     for theme in THEME_NAMES:
-        accent = resolve_theme(theme).colors.accent.lstrip("#").upper()
+        ink = resolve_theme(theme).colors.ink.lstrip("#").upper()
         resource = _resources().joinpath(TEMPLATE_RESOURCE, f"template-{theme}.pptx")
         with resources.as_file(resource) as path:
             presentation = Presentation(str(path))
@@ -94,7 +94,7 @@ def _title_uses_accent() -> bool:
             if title is None:
                 return False
             run = title.text_frame.paragraphs[0].runs[0]
-            if str(run.font.color.rgb) != accent:
+            if str(run.font.color.rgb) != ink:
                 return False
     return True
 
@@ -143,8 +143,8 @@ def _overlapping_area_is_rejected() -> None:
     """Spec dengan dua area bertumpuk ditolak kontrak."""
     with tempfile.TemporaryDirectory() as directory:
         text = _spec_text().replace(
-            "- {name: points, row: 2, column: 0, column_span: 12}",
-            "- {name: points, row: 0, column: 0, column_span: 12}",
+            "- {name: points, row: 2, column: 0, column_span: 12, surface: card}",
+            "- {name: points, row: 0, column: 0, column_span: 12, surface: card}",
         )
         spec_path = _write_spec(directory, text)
         expect_deck_error(
@@ -209,8 +209,8 @@ CONTRACT = Contract(
             DECK_TEMPLATE,
         ),
         Case(
-            "DECK-TEMPLATE-05: judul memakai aksen kedua tema",
-            _title_uses_accent,
+            "DECK-TEMPLATE-05: judul memakai ink kedua tema",
+            _title_uses_ink,
             True,
         ),
         Case(

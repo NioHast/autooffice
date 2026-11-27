@@ -20,7 +20,7 @@ from autooffice.deck.template.contract import (
 from autooffice.deck.template.spec import SpecError, parse_spec
 from autooffice.design.theme import resolve_theme
 
-EXPECTED_COUNTS = (7, 5, 4, 6, 6, 11, 4, 5, 3, 4, 4, 4, 4, 5, 7, 11)
+EXPECTED_COUNTS = (9, 5, 6, 9, 10, 16, 5, 6, 3, 4, 6, 4, 4, 6, 10, 16)
 
 
 def _template_path(theme: str) -> Traversable:
@@ -280,8 +280,8 @@ def test_spec_undefined_area_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
         _spec_with_replacement(
-            "- {name: points, row: 2, column: 0, column_span: 12}",
-            "- {name: tidak_ada, row: 2, column: 0, column_span: 12}",
+            "- {name: points, row: 2, column: 0, column_span: 12, surface: card}",
+            "- {name: tidak_ada, row: 2, column: 0, column_span: 12, surface: card}",
         ),
         encoding="utf-8",
     )
@@ -332,8 +332,8 @@ def test_spec_overlapping_area_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     source = resources.files("autooffice.deck").joinpath("data", "template-spec.yaml")
     text = source.read_text(encoding="utf-8").replace(
-        "- {name: points, row: 2, column: 0, column_span: 12}",
-        "- {name: points, row: 0, column: 0, column_span: 12}",
+        "- {name: points, row: 2, column: 0, column_span: 12, surface: card}",
+        "- {name: points, row: 0, column: 0, column_span: 12, surface: card}",
     )
     spec_path.write_text(text, encoding="utf-8")
 

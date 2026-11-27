@@ -438,19 +438,19 @@ def _table_style(theme: Theme, size: str | None, path: str) -> _TableStyle:
         )
     return _TableStyle(
         family=theme.typography.family,
-        header_pt=variant.size_pt,
+        header_pt=theme.table.header_size_pt,
         body_pt=variant.size_pt,
         header_bold=theme.table.header_bold,
         body_bold=theme.typography.weights[0] >= 600,
-        header_fill=theme.colors.accent,
-        header_color=theme.colors.accent_ink,
-        body_fill=theme.colors.surface,
-        body_alt_fill=theme.colors.surface_alt,
-        body_color=theme.colors.ink,
-        emphasis_fill=theme.colors.accent_soft,
-        emphasis_color=theme.colors.accent_deep,
-        border_color=theme.colors.border,
-        padding_pt=theme.spacing.sm_emu / EMU_PER_POINT,
+        header_fill=theme.table.header_fill,
+        header_color=theme.table.header_color,
+        body_fill=theme.table.body_fill,
+        body_alt_fill=theme.table.body_alt_fill,
+        body_color=theme.table.body_color,
+        emphasis_fill=theme.table.emphasis_fill,
+        emphasis_color=theme.table.emphasis_color,
+        border_color=theme.table.border_color,
+        padding_pt=theme.table.padding_pt,
         row_height_pt=variant.row_height_pt,
         line_height=theme.typography.line_height,
     )
@@ -925,9 +925,24 @@ class AsposeBinder:
         return tuple(shape.name for shape in shapes if shape.name.startswith("ph_"))
 
     def remove_placeholder(self, shape_name: str) -> None:
-        """Hapus satu placeholder dari slide aktif."""
+        """Hapus satu placeholder dan surface pasangannya dari slide aktif."""
         placeholder = self._shape(shape_name)
-        self._require_current().shapes.remove(placeholder)
+        slide = self._require_current()
+        slide.shapes.remove(placeholder)
+        base = shape_name.removeprefix("ph_")
+        for suffix in ("_value", "_label", "_heading", "_text"):
+            if base.endswith(suffix):
+                base = base[: -len(suffix)]
+        self._remove_shape_if_present(f"surface_{base}")
+        if shape_name == "ph_subtitle":
+            self._remove_shape_if_present("decor_cover_rule")
+
+    def _remove_shape_if_present(self, shape_name: str) -> None:
+        """Hapus shape bernama tertentu bila ada pada slide aktif."""
+        slide = self._require_current()
+        for shape in list(slide.shapes):
+            if shape.name == shape_name:
+                slide.shapes.remove(shape)
 
     def rename_placeholder(self, shape_name: str, new_name: str) -> None:
         """Ganti nama placeholder yang sudah terisi agar tidak memakai prefix internal."""

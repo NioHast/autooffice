@@ -55,6 +55,10 @@ class Typography:
     metric_pt: float
     caption_pt: float
     label_pt: float
+    kicker_pt: float
+    note_pt: float
+    author_pt: float
+    affiliation_pt: float
     minimum_pt: float
     line_height: float
     tracking_em: float
@@ -71,9 +75,19 @@ class TableVariant:
 
 @dataclass(frozen=True, slots=True)
 class TableTokens:
-    """Header tebal tetap dan varian ukuran tabel."""
+    """Warna, padding, header tebal, dan varian ukuran tabel."""
 
     header_bold: bool
+    header_fill: str
+    header_color: str
+    body_fill: str
+    body_alt_fill: str
+    body_color: str
+    emphasis_fill: str
+    emphasis_color: str
+    border_color: str
+    padding_pt: float
+    header_size_pt: float
     variants: Mapping[str, TableVariant]
 
     def __post_init__(self) -> None:
@@ -125,11 +139,32 @@ class RadiusTokens:
 
 @dataclass(frozen=True, slots=True)
 class CardTokens:
-    """Token card konten: fill, padding, dan radius."""
+    """Token kartu konten: fill, border, padding, dan rasio radius."""
 
     fill: str
-    padding_emu: int
-    radius_emu: int
+    border_emu: int
+    padding_x_emu: int
+    padding_y_emu: int
+    radius_ratio: float
+
+
+@dataclass(frozen=True, slots=True)
+class NoteTokens:
+    """Token bar catatan: tinggi, padding, dan rasio radius."""
+
+    height_emu: int
+    padding_x_emu: int
+    radius_ratio: float
+
+
+@dataclass(frozen=True, slots=True)
+class CoverTokens:
+    """Token dekorasi cover: bar tepi dan garis aksen."""
+
+    bar_width_emu: int
+    rule_width_emu: int
+    rule_height_emu: int
+    rule_gap_emu: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,6 +200,8 @@ class Theme:
     spacing: SpacingTokens
     radius: RadiusTokens
     card: CardTokens
+    note: NoteTokens
+    cover: CoverTokens
     shadow: ShadowTokens
     code: CodeTokens
     quote: QuoteTokens
@@ -214,6 +251,10 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             metric_pt=tokens["typography"]["metric_pt"],
             caption_pt=tokens["typography"]["caption_pt"],
             label_pt=tokens["typography"]["label_pt"],
+            kicker_pt=tokens["typography"]["kicker_pt"],
+            note_pt=tokens["typography"]["note_pt"],
+            author_pt=tokens["typography"]["author_pt"],
+            affiliation_pt=tokens["typography"]["affiliation_pt"],
             minimum_pt=tokens["typography"]["minimum_pt"],
             line_height=tokens["typography"]["line_height"],
             tracking_em=tokens["typography"]["tracking_em"],
@@ -221,6 +262,16 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
         ),
         table=TableTokens(
             header_bold=tokens["table"]["header_bold"],
+            header_fill=tokens["table"]["header_fill"],
+            header_color=tokens["table"]["header_color"],
+            body_fill=tokens["table"]["body_fill"],
+            body_alt_fill=tokens["table"]["body_alt_fill"],
+            body_color=tokens["table"]["body_color"],
+            emphasis_fill=tokens["table"]["emphasis_fill"],
+            emphasis_color=tokens["table"]["emphasis_color"],
+            border_color=tokens["table"]["border_color"],
+            padding_pt=tokens["table"]["padding_pt"],
+            header_size_pt=tokens["table"]["header_size_pt"],
             variants={
                 name: TableVariant(
                     size_pt=variant["size_pt"],
@@ -254,8 +305,21 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
         ),
         card=CardTokens(
             fill=tokens["card"]["fill"],
-            padding_emu=tokens["card"]["padding_emu"],
-            radius_emu=tokens["card"]["radius_emu"],
+            border_emu=tokens["card"]["border_emu"],
+            padding_x_emu=tokens["card"]["padding_x_emu"],
+            padding_y_emu=tokens["card"]["padding_y_emu"],
+            radius_ratio=tokens["card"]["radius_ratio"],
+        ),
+        note=NoteTokens(
+            height_emu=tokens["note"]["height_emu"],
+            padding_x_emu=tokens["note"]["padding_x_emu"],
+            radius_ratio=tokens["note"]["radius_ratio"],
+        ),
+        cover=CoverTokens(
+            bar_width_emu=tokens["cover"]["bar_width_emu"],
+            rule_width_emu=tokens["cover"]["rule_width_emu"],
+            rule_height_emu=tokens["cover"]["rule_height_emu"],
+            rule_gap_emu=tokens["cover"]["rule_gap_emu"],
         ),
         shadow=ShadowTokens(
             card=tokens["shadow"]["card"],

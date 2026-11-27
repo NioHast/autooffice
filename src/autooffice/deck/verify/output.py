@@ -244,6 +244,10 @@ def _table_font_violations(
     expected = round(variant.size_pt, 2)
     violations: list[str] = []
     for row_index, row in enumerate(shape.table.rows):
+        expected = round(
+            theme.table.header_size_pt if row_index == 0 else variant.size_pt,
+            2,
+        )
         for column_index, cell in enumerate(row.cells):
             if not cell.text.strip():
                 continue

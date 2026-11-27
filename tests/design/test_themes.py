@@ -11,7 +11,9 @@ from autooffice.design.theme import (
     CardTokens,
     ChartPalette,
     CodeTokens,
+    CoverTokens,
     GridTokens,
+    NoteTokens,
     QuoteTokens,
     RadiusTokens,
     ShadowTokens,
@@ -83,10 +85,10 @@ def test_default_theme_is_indigo_light_canvas() -> None:
 
     assert theme.name == "indigo"
     assert theme.mode == "light"
-    assert theme.colors.background == "#FAFAFA"
+    assert theme.colors.background == "#F7F8FA"
     assert theme.colors.surface == "#FFFFFF"
-    assert theme.colors.surface_alt == "#F9FAFB"
-    assert theme.colors.ink == "#0B0B0F"
+    assert theme.colors.surface_alt == "#FAFAFB"
+    assert theme.colors.ink == "#111827"
     assert theme.colors.ink_secondary == "#374151"
     assert theme.colors.muted == "#6B7280"
     assert theme.colors.border == "#E5E7EB"
@@ -96,7 +98,7 @@ def test_hitam_is_light_theme_with_black_accent() -> None:
     theme = resolve_theme("hitam")
 
     assert theme.mode == "light"
-    assert theme.colors.background == "#FAFAFA"
+    assert theme.colors.background == "#F7F8FA"
     assert theme.colors.surface == "#FFFFFF"
     assert theme.colors.accent == "#111827"
     assert theme.colors.accent_deep == "#000000"
@@ -109,13 +111,17 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         family="Arial",
         weights=(400, 600, 700, 800),
         display_pt=44.0,
-        cover_title_pt=43.5,
-        title_pt=30.0,
+        cover_title_pt=38.0,
+        title_pt=34.0,
         lead_pt=18.0,
-        body_pt=16.5,
-        metric_pt=42.0,
-        caption_pt=12.5,
-        label_pt=14.0,
+        body_pt=14.0,
+        metric_pt=28.0,
+        caption_pt=10.0,
+        label_pt=10.0,
+        kicker_pt=11.0,
+        note_pt=13.0,
+        author_pt=20.0,
+        affiliation_pt=14.0,
         minimum_pt=10.0,
         line_height=1.2,
         tracking_em=-0.01,
@@ -123,17 +129,27 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
     )
     assert theme.table == TableTokens(
         header_bold=True,
+        header_fill="#FFFFFF",
+        header_color="#111827",
+        body_fill="#FFFFFF",
+        body_alt_fill="#FAFAFB",
+        body_color="#111827",
+        emphasis_fill="#EEF2FF",
+        emphasis_color="#111827",
+        border_color="#E5E7EB",
+        padding_pt=4.0,
+        header_size_pt=14.0,
         variants={
-            "s": TableVariant(size_pt=13.0, row_height_pt=23.0),
-            "m": TableVariant(size_pt=15.0, row_height_pt=25.0),
-            "l": TableVariant(size_pt=17.0, row_height_pt=28.0),
+            "s": TableVariant(size_pt=11.0, row_height_pt=22.0),
+            "m": TableVariant(size_pt=13.0, row_height_pt=25.0),
+            "l": TableVariant(size_pt=15.0, row_height_pt=28.0),
         },
     )
     assert theme.grid == GridTokens(
         columns=12,
         gutter_emu=91440,
-        margin_left_emu=914400,
-        margin_right_emu=914400,
+        margin_left_emu=822960,
+        margin_right_emu=822960,
         margin_top_emu=609600,
         margin_bottom_emu=609600,
         row_gap_emu=182880,
@@ -148,7 +164,24 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         divider_emu=12700,
     )
     assert theme.radius == RadiusTokens(sm_emu=45720, md_emu=91440, lg_emu=182880)
-    assert theme.card == CardTokens(fill="#E5E7EB", padding_emu=228600, radius_emu=91440)
+    assert theme.card == CardTokens(
+        fill="#FFFFFF",
+        border_emu=9525,
+        padding_x_emu=274320,
+        padding_y_emu=228600,
+        radius_ratio=0.06,
+    )
+    assert theme.note == NoteTokens(
+        height_emu=621792,
+        padding_x_emu=256032,
+        radius_ratio=0.06,
+    )
+    assert theme.cover == CoverTokens(
+        bar_width_emu=128016,
+        rule_width_emu=1143000,
+        rule_height_emu=45720,
+        rule_gap_emu=45720,
+    )
     assert theme.shadow == ShadowTokens(
         card="0 1 2 0 rgba(17, 24, 39, 0.08)",
         overlay="0 8 24 0 rgba(17, 24, 39, 0.16)",
@@ -166,7 +199,7 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         grid="#E5E7EB",
         axis="#6B7280",
         legend="#374151",
-        title="#0B0B0F",
+        title="#111827",
     )
 
 
@@ -193,13 +226,17 @@ def test_typography_and_code_tiers_resolve_from_tokens() -> None:
     theme = resolve_theme("indigo")
 
     assert theme.typography.display_pt == 44.0
-    assert theme.typography.cover_title_pt == 43.5
-    assert theme.typography.title_pt == 30.0
+    assert theme.typography.cover_title_pt == 38.0
+    assert theme.typography.title_pt == 34.0
     assert theme.typography.lead_pt == 18.0
-    assert theme.typography.body_pt == 16.5
-    assert theme.typography.metric_pt == 42.0
-    assert theme.typography.caption_pt == 12.5
-    assert theme.typography.label_pt == 14.0
+    assert theme.typography.body_pt == 14.0
+    assert theme.typography.metric_pt == 28.0
+    assert theme.typography.caption_pt == 10.0
+    assert theme.typography.label_pt == 10.0
+    assert theme.typography.kicker_pt == 11.0
+    assert theme.typography.note_pt == 13.0
+    assert theme.typography.author_pt == 20.0
+    assert theme.typography.affiliation_pt == 14.0
     assert theme.typography.kicker_tracking_em > 0
     assert theme.code.size_pt == 12.0
     assert theme.code.filename_pt == 12.5
@@ -219,6 +256,9 @@ def test_theme_changes_color_but_not_geometry() -> None:
     assert indigo.table == hitam.table
     assert indigo.spacing == hitam.spacing
     assert indigo.radius == hitam.radius
+    assert indigo.card == hitam.card
+    assert indigo.note == hitam.note
+    assert indigo.cover == hitam.cover
     assert indigo.shadow == hitam.shadow
     assert indigo.code == hitam.code
     assert indigo.quote == hitam.quote
@@ -274,6 +314,8 @@ def test_resolved_theme_keeps_contract_shape() -> None:
         "spacing",
         "radius",
         "card",
+        "note",
+        "cover",
         "shadow",
         "code",
         "quote",

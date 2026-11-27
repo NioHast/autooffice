@@ -346,14 +346,20 @@ def test_table_header_and_zebra_styles_come_from_theme(tmp_path: Path) -> None:
     table = table_shape.table
     header_run = table.cell(0, 1).text_frame.paragraphs[0].runs[0]
     emphasized_run = table.cell(1, 1).text_frame.paragraphs[0].runs[0]
-    assert str(table.cell(0, 1).fill.fore_color.rgb) == theme.colors.accent.lstrip("#").upper()
+    assert str(table.cell(0, 1).fill.fore_color.rgb) == theme.table.header_fill.lstrip("#").upper()
     assert header_run.font.bold is True
-    assert str(header_run.font.color.rgb) == theme.colors.accent_ink.lstrip("#").upper()
-    assert str(table.cell(1, 0).fill.fore_color.rgb) == theme.colors.surface.lstrip("#").upper()
-    assert str(table.cell(2, 0).fill.fore_color.rgb) == theme.colors.surface_alt.lstrip("#").upper()
-    assert str(table.cell(1, 1).fill.fore_color.rgb) == theme.colors.accent_soft.lstrip("#").upper()
+    assert str(header_run.font.color.rgb) == theme.table.header_color.lstrip("#").upper()
+    assert str(table.cell(1, 0).fill.fore_color.rgb) == theme.table.body_fill.lstrip("#").upper()
+    assert (
+        str(table.cell(2, 0).fill.fore_color.rgb)
+        == theme.table.body_alt_fill.lstrip("#").upper()
+    )
+    assert (
+        str(table.cell(1, 1).fill.fore_color.rgb)
+        == theme.table.emphasis_fill.lstrip("#").upper()
+    )
     assert emphasized_run.font.bold is True
-    assert str(emphasized_run.font.color.rgb) == theme.colors.accent_deep.lstrip("#").upper()
+    assert str(emphasized_run.font.color.rgb) == theme.table.emphasis_color.lstrip("#").upper()
 
 
 def test_table_borders_are_visible_on_header_and_data_cells(tmp_path: Path) -> None:
@@ -472,7 +478,7 @@ def test_absent_optional_slots_are_removed(deck_root: Path, tmp_path: Path) -> N
     presentation = Presentation(str(output))
     cover = presentation.slides[0]
     names = {shape.name for shape in cover.shapes}
-    assert names == {"title", "author"}
+    assert names == {"decor_cover_bar", "title", "author"}
     assert not any("subtitle" in name or "summary" in name for name in names)
     texts = {shape.text_frame.text for shape in cover.shapes if shape.has_text_frame}
     assert "Subjudul yang menjelaskan isi deck" not in texts
@@ -481,7 +487,7 @@ def test_absent_optional_slots_are_removed(deck_root: Path, tmp_path: Path) -> N
     assert "18%" not in texts
     assert "Pertumbuhan" not in texts
     template_cover_shapes = check_template("indigo").shape_counts[0]
-    assert len(cover.shapes) == 2
+    assert len(cover.shapes) == 3
     assert len(cover.shapes) < template_cover_shapes
 
 
@@ -637,7 +643,7 @@ def test_build_prose_code_overflow_raises_deck_fit_without_output(tmp_path: Path
     assert error.code == DECK_FIT
     assert error.path == "slides[0].body"
     assert "butuh 275.4 pt" in error.message
-    assert "tersedia 263.4 pt" in error.message
+    assert "tersedia 227.4 pt" in error.message
     assert not output.exists()
 
 
@@ -661,7 +667,7 @@ def test_table_overflow_raises_deck_fit_without_warning_or_output(tmp_path: Path
     assert error.code == DECK_FIT
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
-    assert "butuh 5119.2 pt" in error.message
+    assert "butuh 4025.6 pt" in error.message
     assert "tersedia 259.3 pt" in error.message
     assert not output.exists()
 
@@ -686,7 +692,7 @@ def test_table_explicit_size_overflow_raises_deck_fit(tmp_path: Path) -> None:
     assert error.code == DECK_FIT
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
-    assert "butuh 5119.2 pt" in error.message
+    assert "butuh 4025.6 pt" in error.message
     assert "tersedia 259.3 pt" in error.message
     assert not output.exists()
 
@@ -703,7 +709,7 @@ def test_normal_table_has_no_overflow_warning(tmp_path: Path) -> None:
     assert result.warnings == ()
 
 
-def test_metpen_table_6x10_uses_15pt_without_overflow(tmp_path: Path) -> None:
+def test_metpen_table_6x10_uses_13pt_without_overflow(tmp_path: Path) -> None:
     source = tmp_path / "table.yaml"
     source.write_text(
         _table_deck(_METPEN_TABLE_COLUMNS, _METPEN_TABLE_ROWS),
@@ -723,8 +729,8 @@ def test_metpen_table_6x10_uses_15pt_without_overflow(tmp_path: Path) -> None:
     data_run = table.cell(9, 1).text_frame.paragraphs[0].runs[0]
     assert header_run.font.size is not None
     assert data_run.font.size is not None
-    assert header_run.font.size.pt == 15.0
-    assert data_run.font.size.pt == 15.0
+    assert header_run.font.size.pt == 14.0
+    assert data_run.font.size.pt == 13.0
     assert header_run.font.bold is True
 
 
