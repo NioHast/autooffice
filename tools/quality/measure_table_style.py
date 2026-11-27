@@ -10,8 +10,9 @@ Skrip ini opt-in dan tidak dipanggil gate. Pemakaian:
 
 ``--check`` mengiterasi semua tabel tingkat dokumen. Tabel isi harus memakai
 header center+bold, body sesuai style peran, dan border 1 pt hitam. Tabel
-``TableLayout`` harus tanpa border. Daftar rapat dan longgar hanya dilaporkan
-agar perubahan perataan dapat dibandingkan dengan hasil sebelumnya.
+layout (``TableLayout``/``FigureTable``) harus tanpa border. Daftar rapat dan
+longgar hanya dilaporkan agar perubahan perataan dapat dibandingkan dengan
+hasil sebelumnya.
 
 Batasan: tabel bersarang dan sel gabungan tidak diukur per kolom karena
 ``Table.Cell(row, column)`` tidak lagi menunjuk satu kolom logis. ``--pages``
@@ -52,7 +53,7 @@ ALIGNMENT_NAMES = {
     3: "justify",
 }
 LIST_STYLES = ("Compact", "First Paragraph")
-TABLE_LAYOUT_STYLE = "TableLayout"
+TABLE_LAYOUT_STYLES = frozenset({"TableLayout", "FigureTable"})
 
 
 def _paragraph(paragraph: Any) -> dict[str, Any]:
@@ -105,7 +106,7 @@ def _table(table: Any, index: int) -> dict[str, Any]:
     return {
         "index": index,
         "style": style,
-        "is_layout": style == TABLE_LAYOUT_STYLE,
+        "is_layout": style in TABLE_LAYOUT_STYLES,
         "header": header,
         "body": body,
         "body_columns": _body_columns(table),
