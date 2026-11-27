@@ -100,6 +100,13 @@ def test_check_accepts_first_body_column_alignment_from_style(
     assert measure._check({"tables": [table]}) == []
 
 
+def test_check_skips_body_cell_without_role_style() -> None:
+    table = _content_table()
+    table["body"] = {"style": "Compact", "alignment": 3, "bold": 0}
+
+    assert measure._check({"tables": [table]}) == []
+
+
 def test_check_reports_every_table() -> None:
     second = _content_table(index=2)
     second["header"] = {"style": "TableHeader", "alignment": 0, "bold": -1}

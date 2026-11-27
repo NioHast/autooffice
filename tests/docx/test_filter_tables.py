@@ -241,6 +241,24 @@ def test_non_marker_html_keeps_content_style(marker_text: str) -> None:
     assert body == ["TableCell", "TableCell"]
 
 
+def test_paragraph_between_marker_and_table_breaks_marker() -> None:
+    marker = {"t": "RawBlock", "c": ["html", "<!-- tabel-transparan -->"]}
+    paragraph = {"t": "Para", "c": _inlines("pemisah")}
+    document = _document(
+        marker,
+        paragraph,
+        _table(_row("Kiri", "Kanan"), _row("satu", "dua")),
+    )
+
+    result = tables.apply(document, {})
+
+    table = result["blocks"][2]
+    assert not any(pair[0] == "custom-style" for pair in table["c"][0][2])
+    header, body = _block_styles(result)
+    assert header == ["TableHeader", "TableHeader"]
+    assert body == ["TableCell", "TableCell"]
+
+
 def test_table_without_caption_marker_keeps_content_style() -> None:
     marker = {"t": "RawBlock", "c": ["html", "<!-- tabel-tanpa-caption -->"]}
     document = _document(marker, _table(_row("Kiri", "Kanan"), _row("satu", "dua")))

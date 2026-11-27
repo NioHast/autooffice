@@ -236,7 +236,9 @@ def _body_alignment_failure(
     """Bandingkan perataan sel body dengan perataan style perannya."""
     expected = BODY_ALIGNMENTS.get(cell["style"])
     if expected is None:
-        return [f"{prefix}: {label} style {cell['style']} bukan style peran tabel"]
+        # Sel berisi list/code/gambar tidak memakai style peran; perataan
+        # kolom tidak berlaku dan tidak dapat diharapkan.
+        return []
     if cell["alignment"] != expected:
         return [
             f"{prefix}: {label} style {cell['style']} align {cell['alignment']}, "
