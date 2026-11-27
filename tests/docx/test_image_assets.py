@@ -226,6 +226,42 @@ def test_pandoc_resource_path_prioritizes_document_folder(tmp_path: Path) -> Non
     assert entries == [str(source.parent), str(reference.parent)]
 
 
+def test_workspace_image_shadows_document_and_is_validated(tmp_path: Path) -> None:
+    source_dir = tmp_path / "naskah"
+    source_dir.mkdir()
+    (source_dir / "logo.png").write_bytes(png_bytes())
+    workspace = source_dir / "out" / "Tugas.build"
+    workspace.mkdir(parents=True)
+    (workspace / "logo.png").write_bytes(b"bukan png")
+    markdown = document("![Logo](logo.png)\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown, directory="naskah")
+
+    assert error.value.code == ASSET_CODE
+    assert "logo.png" in str(error.value)
+    assert "signature PNG tidak valid" in str(error.value)
+
+
+def test_workspace_image_wins_and_matches_pandoc_resource_path(tmp_path: Path) -> None:
+    source_dir = tmp_path / "naskah"
+    source_dir.mkdir()
+    (source_dir / "logo.png").write_bytes(b"bukan png")
+    workspace = source_dir / "out" / "Tugas.build"
+    workspace.mkdir(parents=True)
+    (workspace / "logo.png").write_bytes(png_bytes())
+    format_dir = tmp_path / "format"
+    format_dir.mkdir()
+    markdown = document("![Logo](logo.png)\n")
+
+    result, runner = build_document(tmp_path, markdown, directory="naskah")
+
+    assert result.output.is_file()
+    argument = next(item for item in runner.commands[0] if item.startswith("--resource-path="))
+    entries = argument.split("=", 1)[1].split(os.pathsep)
+    assert entries == [str(workspace), str(source_dir), str(format_dir)]
+
+
 def test_missing_image_reports_reference_and_line(tmp_path: Path) -> None:
     markdown = document("![Hilang](gambar/hilang.png)\n")
     source = tmp_path / "document.md"
@@ -251,6 +287,61 @@ def test_image_outside_document_directory_rejected(tmp_path: Path) -> None:
 
     assert error.value.code == ASSET_CODE
     assert "di luar root" in str(error.value)
+
+
+def test_parent_segment_inside_root_rejected(tmp_path: Path) -> None:
+    image_dir = tmp_path / "gambar"
+    image_dir.mkdir()
+    (tmp_path / "logo.png").write_bytes(png_bytes())
+    markdown = document("![Logo](gambar/../logo.png)\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown)
+
+    assert error.value.code == ASSET_CODE
+    assert "di luar root" in str(error.value)
+
+
+def test_symlink_outside_root_rejected_despite_format_fallback(tmp_path: Path) -> None:
+    outside = tmp_path / "luar.jpg"
+    outside.write_bytes(jpeg_bytes())
+    source_dir = tmp_path / "naskah"
+    format_dir = tmp_path / "format"
+    source_dir.mkdir()
+    format_dir.mkdir()
+    (format_dir / "logo.jpg").write_bytes(jpeg_bytes())
+    _symlink_or_skip(source_dir / "logo.jpg", outside)
+    markdown = document("![Logo](logo.jpg)\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown, directory="naskah")
+
+    assert error.value.code == ASSET_CODE
+    assert "logo.jpg" in str(error.value)
+    assert "di luar root" in str(error.value)
+
+
+def test_symlink_inside_same_root_allowed(tmp_path: Path) -> None:
+    source_dir = tmp_path / "naskah"
+    image_dir = source_dir / "gambar"
+    image_dir.mkdir(parents=True)
+    (image_dir / "logo.png").write_bytes(png_bytes())
+    _symlink_or_skip(source_dir / "logo.png", image_dir / "logo.png")
+    markdown = document("![Logo](logo.png)\n")
+
+    result, _ = build_document(tmp_path, markdown, directory="naskah")
+
+    assert result.output.is_file()
+
+
+def test_windows_drive_relative_path_rejected(tmp_path: Path) -> None:
+    markdown = document("![Logo](C:logo.png)\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown)
+
+    assert error.value.code == ASSET_CODE
+    assert "path absolut tidak didukung" in str(error.value)
 
 
 def test_corrupt_image_rejected(tmp_path: Path) -> None:
@@ -328,22 +419,92 @@ def test_image_in_code_context_ignored(body: str, tmp_path: Path) -> None:
     assert result.output.is_file()
 
 
-def test_remote_image_references_skipped(tmp_path: Path) -> None:
-    markdown = document(
-        "![Remote](https://example.com/gambar.png)\n\n![Data](data:image/png;base64,AAAA)\n"
-    )
+def test_escaped_image_marker_is_text(tmp_path: Path) -> None:
+    markdown = document("\\![Bukan gambar](hilang.png)\n")
 
     result, _ = build_document(tmp_path, markdown)
 
     assert result.output.is_file()
 
 
-def test_image_references_parses_inline_and_skips_code() -> None:
+def test_image_inside_html_comment_ignored(tmp_path: Path) -> None:
+    markdown = document("<!-- ![Hilang](hilang.png) -->\n")
+
+    result, _ = build_document(tmp_path, markdown)
+
+    assert result.output.is_file()
+
+
+def test_inline_pre_image_ignored(tmp_path: Path) -> None:
+    markdown = document("Teks <pre>![Hilang](hilang.png)</pre> lanjut\n")
+
+    result, _ = build_document(tmp_path, markdown)
+
+    assert result.output.is_file()
+
+
+def test_positioned_pre_text_does_not_mask_images(tmp_path: Path) -> None:
+    markdown = document("`<pre>` lalu <!-- <pre> --> lalu ![Hilang](hilang.png)\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown)
+
+    assert error.value.code == ASSET_CODE
+    assert "hilang.png" in str(error.value)
+    assert "tidak ditemukan" in str(error.value)
+
+
+def test_inline_code_image_is_validated(tmp_path: Path) -> None:
+    markdown = document("<code>![Hilang](hilang.png)</code>\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown)
+
+    assert error.value.code == ASSET_CODE
+    assert "hilang.png" in str(error.value)
+    assert "tidak ditemukan" in str(error.value)
+
+
+def test_image_references_ignores_html_comment_and_inline_pre() -> None:
+    markdown = "<!-- ![A](a.png) -->\nTeks <pre>![B](b.png)</pre> ![C](c.png)\n"
+
+    assert image_references(markdown) == (ImageReference(2, "c.png"),)
+
+
+def _symlink_or_skip(link: Path, target: Path) -> None:
+    """Buat symlink berkas atau lewati tes bila platform tidak mengizinkan."""
+    try:
+        link.symlink_to(target)
+    except OSError as exc:  # pragma: no cover - izin symlink Windows
+        pytest.skip(f"symlink berkas tidak tersedia: {exc}")
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "https://example.com/gambar.png",
+        "data:image/png;base64,AAAA",
+        "HTTP://example.com/gambar.png",
+    ],
+)
+def test_remote_image_references_rejected(target: str, tmp_path: Path) -> None:
+    markdown = document(f"![Remote]({target})\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown)
+
+    assert error.value.code == ASSET_CODE
+    assert "gambar dari URL tidak didukung" in str(error.value)
+    assert "unduh ke folder dokumen sebagai PNG/JPEG" in str(error.value)
+
+
+def test_image_references_parses_inline_and_marks_reference_style() -> None:
     markdown = (
         "![Satu](a.png)\n"
         "![Dua](b.png){width=2cm}\n"
         "\\![Tiga](c.png)\n"
         "![Empat][referensi]\n"
+        "\n"
         "[referensi]: d.png\n"
         "```\n"
         "![Lima](e.png)\n"
@@ -353,7 +514,55 @@ def test_image_references_parses_inline_and_skips_code() -> None:
     assert image_references(markdown) == (
         ImageReference(1, "a.png"),
         ImageReference(2, "b.png"),
+        ImageReference(4, "d.png", reference=True),
     )
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "![Empat][ref]\n\n[ref]: gambar/logo.png\n",
+        "![Empat][]\n\n[Empat]: gambar/logo.png\n",
+        "![Empat]\n\n[Empat]: gambar/logo.png\n",
+    ],
+)
+def test_reference_style_image_rejected(body: str, tmp_path: Path) -> None:
+    image_dir = tmp_path / "gambar"
+    image_dir.mkdir()
+    (image_dir / "logo.png").write_bytes(png_bytes())
+    markdown = document(body)
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown)
+
+    assert error.value.code == ASSET_CODE
+    assert "gambar referensi tidak didukung" in str(error.value)
+    assert "gunakan ![alt](path) inline" in str(error.value)
+
+
+def test_reference_style_remote_image_rejected(tmp_path: Path) -> None:
+    markdown = document("![Remote][ref]\n\n[ref]: https://example.com/gambar.png\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown)
+
+    assert error.value.code == ASSET_CODE
+    assert "gambar referensi tidak didukung" in str(error.value)
+
+
+def test_image_references_handles_multiline_alt() -> None:
+    assert image_references("![Alt\ntext](a.png)\n") == (ImageReference(1, "a.png"),)
+
+
+def test_multiline_alt_image_is_validated(tmp_path: Path) -> None:
+    image_dir = tmp_path / "gambar"
+    image_dir.mkdir()
+    (image_dir / "logo.png").write_bytes(png_bytes())
+    markdown = document("![Alt\ntext](gambar/logo.png)\n")
+
+    result, _ = build_document(tmp_path, markdown)
+
+    assert result.output.is_file()
 
 
 def test_image_references_handles_nested_alt_and_escaped_destination() -> None:
@@ -411,9 +620,11 @@ def test_fence_without_plantuml_info_is_not_rejected(tmp_path: Path) -> None:
 def test_remote_prefix_is_case_insensitive(tmp_path: Path) -> None:
     markdown = document("![Remote](HTTP://example.com/gambar.png)\n")
 
-    result, _ = build_document(tmp_path, markdown)
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown)
 
-    assert result.output.is_file()
+    assert error.value.code == ASSET_CODE
+    assert "gambar dari URL tidak didukung" in str(error.value)
 
 
 def test_validate_image_assets_accepts_document_without_images(tmp_path: Path) -> None:

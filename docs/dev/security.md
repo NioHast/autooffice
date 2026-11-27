@@ -60,6 +60,15 @@ dibutuhkan, itu perubahan kode dan kontrak tersendiri.
 - `autooffice.media.validate` memeriksa path di dalam root, berkas regular,
   signature PNG/JPEG, ukuran maksimum 32 MiB, dan dimensi 1..20000 piksel.
 - DOCX memanggil validator sebelum Pandoc; kegagalan menjadi `DOCX-ASSET`.
+  Referensi gambar harus inline `![alt](path)`; reference-style
+  `![alt][ref]`/`![alt][]`/`![alt]`, URL, dan `data:` ditolak.
+- Validator DOCX memakai daftar `--resource-path` yang sama persis dengan
+  Pandoc: workspace materialized, folder dokumen, lalu direktori aset format.
+  Kandidat yang resolve-nya keluar dari root tempat ia ditemukan ditolak,
+  termasuk symlink keluar; symlink yang tetap di dalam root yang sama boleh.
+- Gambar di dalam code fence, indented code, code span backtick, HTML comment,
+  dan blok `<pre>` bukan aset dokumen dan tidak divalidasi. Inline `<code>`
+  mengikuti Pandoc: `![alt](path)` di dalamnya tetap dibaca sebagai gambar.
 - Deck memvalidasi aset sebelum render; kegagalan menjadi `DECK-INPUT`.
 - Fence `{.plantuml ...}` di `document.md` ditolak `DOCX-ASSET`; build tidak
   merender diagram.
