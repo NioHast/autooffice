@@ -10,14 +10,14 @@ tersedia.
 
 | Tugas | Perintah | Catatan |
 | --- | --- | --- |
-| Diagram terbaru | `figures-check` | Jalankan `uv run python tools/figures/build.py --root . --check` setelah `--render`. Status langkah gate ada di [figures.md](figures.md). |
+| Diagram terbaru | `figures-check` | Langkah gate `tools/quality/check_figures.py`; manual: `uv run python tools/figures/build.py --root . --check` setelah `--render`. |
 | Caption, tabel, atau alt | `uv run autooffice check <input> --json` | Validasi cepat tanpa menulis output; stdout hanya JSON. |
 | Build final | `uv run autooffice build <input> --target <target> --json` | Target `docx` untuk `.md`, `pptx` atau `slides` untuk `.yaml`. |
 | Update field atau PDF | Pengguna, bukan agent | Buka Word/PowerPoint, update field, lalu ekspor PDF manual. |
 
 `figures-check` memastikan source di `figures/src/`, output di `figures/out/`,
-dan manifest `figures/figures.json` konsisten. Jalankan setelah render dan
-sebelum commit; status langkah gate ada di [figures.md](figures.md).
+dan manifest `figures/figures.json` konsisten. Gate menjalankan langkah ini
+sebelum deck-corpus; jalankan `--check` manual bila perlu diagnosis.
 
 `check --json` dan `build --json` mengeluarkan satu objek JSON di stdout, tanpa
 log manusia. Untuk DOCX, `check` memvalidasi front matter, caption tabel, alt

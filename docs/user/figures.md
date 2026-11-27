@@ -68,10 +68,10 @@ menjalankan toolchain source: `.puml` memerlukan `AUTOOFFICE_JAVA` dan
 dengan skrip figures. Skrip `.py` menerima path output sebagai argumen dan
 wajib menulis PNG ke path itu.
 
-`figures-check` adalah nama langkah gate yang ditetapkan ADR 0027. Langkah itu
-belum terpasang di `tools/quality/gate.py` pada branch ini; sampai lane gate
-merge, jalankan `--check` manual sebelum commit. Gate tidak boleh menulis, jadi
-`--render` tidak dijalankan oleh gate.
+`figures-check` adalah langkah gate (`tools/quality/check_figures.py`) yang
+memeriksa setiap proyek figures dengan pemeriksaan yang sama seperti `--check`.
+Gate tidak merender ulang; `--render` dijalankan terpisah saat authoring. Jalankan
+`--check` manual bila ingin diagnosis sebelum commit.
 
 ## Manifest
 

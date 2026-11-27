@@ -1451,7 +1451,8 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
 ## 2026-11-28 - Bersihkan sisa pipeline PlantUML
 
 - Fase/lane: Docs images-only, branch `docs/images-only`; merge `main`
-  `10e2648` (DOCX images-only dan deck images-only).
+  `10e2648` (DOCX/deck images-only) dan `37af9b3` (langkah gate
+  `figures-check`).
 - Masalah:
   - `check_doc_refs` melaporkan 19 referensi mati ke modul dan test PlantUML
     yang sudah dihapus: `src/autooffice/deck/media/plantuml.py`,
@@ -1475,8 +1476,8 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `tools/figures/build.py`. Fence `{.plantuml}` ditolak `DOCX-ASSET`;
     `kind: diagram` dan `.puml` ditolak `DECK-SCHEMA`.
   - `docs/user/figures.md` memakai bentuk final `image1`/`diagram1` dengan
-    `figures/out/01-flowchart.png` dan hanya menyisakan satu catatan bahwa
-    langkah gate figures masih diperiksa manual.
+    `figures/out/01-flowchart.png`; langkah gate `figures-check` memakai
+    `tools/quality/check_figures.py` tanpa render.
   - `DOCX-ASSET` dicatat di kontrak DOCX dan daftar kode error
     `docs/dev/docx-engine.md`.
 - Efek samping:
@@ -1486,15 +1487,17 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
 - Catatan gate:
   - `uv run python tools/quality/check_doc_refs.py`: exit 0, 88 dokumen,
     0 referensi mati.
-  - `uv run python tools/quality/check_docs.py`: exit 0, 89 dokumen, 553
+  - `uv run python tools/quality/check_docs.py`: exit 0, 89 dokumen, 551
     tautan, 37 TOC, 55 entri registry, 0 broken.
   - `uv run python tools/quality/gen_docs.py --check`: exit 0, 3 blok sinkron.
-  - `uv run python tools/quality/check_removed_features.py`: exit 0, 358
+  - `uv run python tools/quality/check_removed_features.py`: exit 0, 361
     berkas, 0 pelanggaran.
   - `uv run python tools/quality/gate.py`: exit 1 pada `deck-corpus`.
-    `[GAGAL] deck-corpus showcase: hash build 922510e8... tidak sama dengan
-    baseline d2ddd4b4...`. Demo lulus. Baseline tidak diperbarui karena
-    contoh masih dimigrasikan di lane lain; gate tidak dilonggarkan.
+    `figures-check` lulus untuk `examples/demo-deck` dan
+    `examples/showcase-deck`. `[GAGAL] deck-corpus showcase: hash build
+    922510e8... tidak sama dengan baseline d2ddd4b4...`. Demo lulus. Baseline
+    tidak diperbarui karena contoh masih dimigrasikan di lane lain; gate tidak
+    dilonggarkan.
 - File yang berubah:
   - `AGENTS.md`, `AUTO_OFFICE_EXECUTION_LOG.md`, `README.md`,
     `docs/README.md`, `docs/contracts/README.md`,

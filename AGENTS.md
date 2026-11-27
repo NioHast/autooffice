@@ -152,10 +152,9 @@ wajib; lihat [docs/user/figures.md](docs/user/figures.md).
   ulang.
 - Jangan menyinkronkan aset dengan `copy`, `md5sum`, atau hash manual.
   Manifest diperbarui alat figures, bukan tangan.
-- `figures-check` ditetapkan ADR 0027 sebagai langkah gate. Jalankan `--check`
-  sebelum commit; status pemasangan langkah gate ada di
-  [docs/user/figures.md](docs/user/figures.md). Gate tidak boleh menulis, jadi
-  `--render` tidak dijalankan gate.
+- `figures-check` adalah langkah gate
+  (`uv run python tools/quality/check_figures.py`). Gate tidak menulis dan
+  tidak merender, jadi `--render` tetap dijalankan terpisah saat authoring.
 - Build tidak membutuhkan Java, PlantUML, Graphviz, atau matplotlib.
 - Update field DOCX dan ekspor PDF dilakukan pengguna di Word atau PowerPoint,
   bukan agent. Tidak ada Word COM di repo.
