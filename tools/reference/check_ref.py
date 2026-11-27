@@ -47,6 +47,7 @@ REQUIRED_STYLE_IDS = (
     "TOC2",
     "TOC3",
     "TOCHeading",
+    "ListHeading",
     "TableofFigures",
     "Table",
     "FigureTable",

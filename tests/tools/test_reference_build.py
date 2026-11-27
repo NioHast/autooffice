@@ -37,6 +37,7 @@ REQUIRED_STYLE_IDS = frozenset(
         "TOC2",
         "TOC3",
         "TOCHeading",
+        "ListHeading",
         "TableofFigures",
         "Table",
         "Figure",
@@ -260,6 +261,79 @@ def test_reference_has_cover_styles_with_values(tmp_path: Path) -> None:
             continue
         assert rpr.find(_tag("sz")).get(_tag("val")) == size
         assert (rpr.find(_tag("b")) is not None) is bool(bold)
+
+
+def test_reference_compact_style_resets_indent_and_alignment(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    compact = _styles(reference)["Compact"]
+    ppr = compact.find(_tag("pPr"))
+    assert ppr is not None
+    ind = ppr.find(_tag("ind"))
+    assert ind is not None
+    assert tuple(ind.get(_tag(name)) for name in ("left", "right", "firstLine")) == (
+        "0",
+        "0",
+        "0",
+    )
+    jc = ppr.find(_tag("jc"))
+    assert jc is not None
+    assert jc.get(_tag("val")) == "left"
+    assert [etree.QName(child).localname for child in ppr] == ["spacing", "ind", "jc"]
+
+
+def test_reference_table_style_centers_header_and_darkens_borders(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    table = _styles(reference)["Table"]
+    borders = table.find(f"{_tag('tblPr')}/{_tag('tblBorders')}")
+    assert borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = borders.find(_tag(side))
+        assert border is not None, side
+        assert border.get(_tag("sz")) == "8", side
+        assert border.get(_tag("color")) == "000000", side
+
+    first_row = table.find(_tag("tblStylePr"))
+    assert first_row is not None
+    assert first_row.get(_tag("type")) == "firstRow"
+    jc = first_row.find(f"{_tag('pPr')}/{_tag('jc')}")
+    assert jc is not None
+    assert jc.get(_tag("val")) == "center"
+
+
+def test_reference_has_list_heading_style(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    styles = _styles(reference)
+    assert "TableofFigures" in styles
+    style = styles["ListHeading"]
+    assert style.find(_tag("basedOn")).get(_tag("val")) == "TOCHeading"
+    assert style.find(_tag("next")).get(_tag("val")) == "Normal"
+    assert style.find(_tag("qFormat")) is not None
+
+    ppr = style.find(_tag("pPr"))
+    assert ppr is not None
+    num_id = ppr.find(f"{_tag('numPr')}/{_tag('numId')}")
+    assert num_id is not None
+    assert num_id.get(_tag("val")) == "0"
+    assert ppr.find(_tag("jc")).get(_tag("val")) == "center"
+    assert ppr.find(_tag("ind")).get(_tag("firstLine")) == "0"
+
+    rpr = style.find(_tag("rPr"))
+    assert rpr is not None
+    assert rpr.find(_tag("rFonts")).get(_tag("ascii")) == "Times New Roman"
+    assert rpr.find(_tag("b")) is not None
+    assert rpr.find(_tag("bCs")) is not None
+    assert rpr.find(_tag("color")).get(_tag("val")) == "000000"
+    assert rpr.find(_tag("sz")).get(_tag("val")) == "24"
+    assert rpr.find(_tag("szCs")).get(_tag("val")) == "24"
 
 
 def test_reference_has_a4_geometry_and_three_footers(tmp_path: Path) -> None:

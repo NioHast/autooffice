@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "path": "src/autooffice/docx/data/formats/undip-msi/reference.docx",
-    "sha256": "bc22ff259fdfbbce802a7e0ceba034b982dc5fa0306188d0d2e6888e8f753a71",
-    "bytes": 13232,
+    "sha256": "44dc50e63a38f8de39aea5b93af31474dc5f46b3bb3f4c31344a66a9804f3d87",
+    "bytes": 13259,
     "partCount": 19
   },
   "theme": {
@@ -838,9 +838,13 @@
         "after": 36,
         "before": 36
       },
-      "ind": null,
+      "ind": {
+        "firstLine": 0,
+        "left": 0,
+        "right": 0
+      },
       "tabs": [],
-      "jc": null,
+      "jc": "left",
       "keepNext": null,
       "keepLines": null,
       "outlineLvl": null,
@@ -2074,6 +2078,44 @@
       "keepLines": null,
       "outlineLvl": null,
       "numPr": null
+    },
+    {
+      "styleId": "ListHeading",
+      "name": "List Heading",
+      "type": "paragraph",
+      "basedOn": "TOCHeading",
+      "font": {
+        "ascii": "Times New Roman",
+        "hAnsi": "Times New Roman",
+        "cs": "Times New Roman",
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": 24,
+      "bold": true,
+      "italic": null,
+      "color": "000000",
+      "spacing": {
+        "after": 0,
+        "before": 0,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0
+      },
+      "tabs": [],
+      "jc": "center",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": 9,
+      "numPr": {
+        "ilvl": null,
+        "numId": 0
+      }
     },
     {
       "styleId": "ListParagraph",
