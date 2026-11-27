@@ -61,14 +61,10 @@ REQUIRED_SLOTS = {
     ),
     "matrix": (
         "title",
-        "q1_heading",
-        "q2_heading",
-        "q3_heading",
-        "q4_heading",
-        "q1_text",
-        "q2_text",
-        "q3_text",
-        "q4_text",
+        "q1",
+        "q2",
+        "q3",
+        "q4",
     ),
 }
 NEW_LAYOUTS = ("prose", "image-full", "image-split", "chart-split", "comparison", "matrix")
@@ -89,6 +85,19 @@ def _run(*arguments: Path | str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _first_byte_difference(actual: bytes, expected: bytes) -> str:
+    """Deskripsikan perbedaan byte pertama antara hasil generator dan template."""
+    for offset in range(min(len(actual), len(expected))):
+        if actual[offset] != expected[offset]:
+            return (
+                f"offset {offset}: generator 0x{actual[offset]:02x}, "
+                f"template 0x{expected[offset]:02x}"
+            )
+    if len(actual) != len(expected):
+        return f"panjang {len(actual)} byte != {len(expected)} byte"
+    return "tidak ada perbedaan"
+
+
 def _load_spec() -> dict[str, object]:
     loader = YAML(typ="safe", pure=True)
     data = loader.load(SPEC_PATH.read_text(encoding="utf-8"))
@@ -96,19 +105,17 @@ def _load_spec() -> dict[str, object]:
     return data
 
 
-def _slot_ids(spec: dict[str, object], layout_id: str) -> tuple[str, ...]:
+def _area_names(spec: dict[str, object], layout_id: str) -> tuple[str, ...]:
     layouts = spec["layouts"]
     assert isinstance(layouts, dict)
     layout = layouts[layout_id]
     assert isinstance(layout, dict)
-    rows = layout["rows"]
-    assert isinstance(rows, list)
+    areas = layout["areas"]
+    assert isinstance(areas, list)
     result: list[str] = []
-    for row in rows:
-        assert isinstance(row, dict)
-        slots = row["slots"]
-        assert isinstance(slots, list)
-        result.extend(str(slot_id) for slot_id in slots)
+    for area in areas:
+        assert isinstance(area, dict)
+        result.append(str(area["name"]))
     return tuple(result)
 
 
@@ -118,14 +125,17 @@ def _expected_shapes(spec: dict[str, object]) -> dict[str, dict[str, str]]:
     expected: dict[str, dict[str, str]] = {}
     for layout_id in LAYOUT_ORDER:
         shapes: dict[str, str] = {}
-        for slot_id in _slot_ids(spec, layout_id):
-            slot = slots[slot_id]
+        for area_name in _area_names(spec, layout_id):
+            slot = slots[area_name]
             assert isinstance(slot, dict)
             if slot["type"] == "metric":
-                shapes[f"ph_{slot_id}_value"] = str(slot["sample"])
-                shapes[f"ph_{slot_id}_label"] = str(slot["sample_label"])
+                shapes[f"ph_{area_name}_value"] = str(slot["sample"])
+                shapes[f"ph_{area_name}_label"] = str(slot["sample_label"])
+            elif slot["type"] == "matrix":
+                shapes[f"ph_{area_name}_heading"] = str(slot["sample"])
+                shapes[f"ph_{area_name}_text"] = str(slot["sample_text"])
             else:
-                shapes[f"ph_{slot_id}"] = str(slot["sample"])
+                shapes[f"ph_{area_name}"] = str(slot["sample"])
         expected[layout_id] = shapes
     return expected
 
@@ -165,6 +175,20 @@ def test_build_twice_is_byte_identical(tmp_path: Path) -> None:
         entries = [info.filename for info in archive.infolist()]
         assert entries == sorted(entries)
         assert len({info.date_time for info in archive.infolist()}) == 1
+
+
+def test_generated_templates_match_committed_bytes(tmp_path: Path) -> None:
+    result = _run("--out-dir", tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    for theme in THEME_NAMES:
+        name = f"template-{theme}.pptx"
+        generated = (tmp_path / name).read_bytes()
+        committed = (TEMPLATE_DIR / name).read_bytes()
+        assert generated == committed, (
+            f"template-{theme}: hasil generator berbeda dari template committed; "
+            f"perbedaan pertama {_first_byte_difference(generated, committed)}"
+        )
 
 
 @pytest.mark.parametrize("theme", THEME_NAMES)
@@ -260,7 +284,15 @@ def test_required_placeholders_are_present(theme: str) -> None:
     for slide, layout_id in zip(presentation.slides, LAYOUT_ORDER, strict=True):
         names = set(_shape_names(slide))
         for slot_id in REQUIRED_SLOTS[layout_id]:
-            assert f"ph_{slot_id}" in names
+            assert any(
+                name in names
+                for name in (
+                    f"ph_{slot_id}",
+                    f"ph_{slot_id}_heading",
+                    f"ph_{slot_id}_text",
+                    f"ph_{slot_id}_value",
+                )
+            )
         group = MIN_ONE_OF.get(layout_id, ())
         if group:
             assert any(

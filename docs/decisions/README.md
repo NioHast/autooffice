@@ -27,7 +27,7 @@ setelah F0 wajib memiliki ADR.
 | [0013-remove-pdf-arial.md](0013-remove-pdf-arial.md) | Hapus PDF/COM/`pywin32`, field DOCX manual, Arial tanpa embedding, layout Liberation Sans. | diterima |
 | [0014-plantuml.md](0014-plantuml.md) | PlantUML 1.2026.10, Java 21, Smetana, PNG, `-secure`, cache, dan sumber `.puml` menggantikan Mermaid. | diterima |
 | [0015-native-heading-numbering.md](0015-native-heading-numbering.md) | Numbering heading native Word: `w:numPr` style + `numbering.xml`, override `numId=0`, caption tetap `SEQ`. Header `STYLEREF` dihapus lewat amandemen. | diterima |
-| [0016-visual-system-alignment.md](0016-visual-system-alignment.md) | Satu grid kiri, skala tipografi ber-tier, caption 12,5 pt, tabel proporsional, code card, data label chart, dan `vertical_align` center untuk komposisi vertikal. | diterima |
+| [0016-visual-system-alignment.md](0016-visual-system-alignment.md) | Satu grid kiri, skala tipografi ber-tier, caption 12,5 pt, tabel proporsional, data label chart, dan `vertical_align` center; klaim code card digantikan ADR 0025 untuk deck v2. | diterima; code card superseded oleh 0025 |
 | [0017-remove-caption-and-source.md](0017-remove-caption-and-source.md) | Hapus field block `caption` dan field slide `source` beserta jalur ukur, render, key, dan coverage-nya; `role: caption` pada block teks dipertahankan. | diterima |
 | [0018-retire-styles-and-disable-highlighting.md](0018-retire-styles-and-disable-highlighting.md) | Pensiunkan 12 style reference, hapus palet syntax highlighting, pertahankan `Footnote*`, dan perkuat gate parity style. | diterima |
 | [0019-reference-docx-as-single-visual-source.md](0019-reference-docx-as-single-visual-source.md) | `reference.docx` sebagai satu-satunya sumber kebenaran visual; edit reference langsung, backup biner pemilik, dan verifikasi minimal. | superseded oleh 0024 (reference dibangun `tools/reference/build.py`) |
@@ -36,6 +36,7 @@ setelah F0 wajib memiliki ADR.
 | [0022-lane-contracts.md](0022-lane-contracts.md) | Kontrak produk di `docs/contracts/` dan kontrak lane di `docs/dev/lanes/`; perubahan kontrak lane tidak butuh ADR, perubahan kontrak produk tetap butuh. | diterima |
 | [0023-caption-prefix-fail-loud.md](0023-caption-prefix-fail-loud.md) | Satu parser prefix caption; tanda baca setelah nomor adalah separator; label Inggris `Table`/`Figure` termasuk bersufiks gagal keras; front matter dan gambar sel tabel dikecualikan. | superseded oleh 0024 (caption judul saja; parser prefix dihapus) |
 | [0024-clean-room-docx-engine.md](0024-clean-room-docx-engine.md) | Engine clean room dengan Pandoc, satu filter JSON Python, dan package pass `lxml`; mencabut ADR 0019 dan 0023; menggantikan kunci dokumen ADR 0020; menegaskan ADR 0013; manifest `out/build.json`; terms tanpa marker. | diterima |
+| [0025-deck-grid-areas.md](0025-deck-grid-areas.md) | Spec template v2 memakai grid areas: row berbobot dan area bernama yang dapat menempati beberapa baris/kolom, ditambah block `code`/`quote`, varian tabel, dan kegagalan **DECK-FIT**. | diterima |
 
 ## Aturan ADR
 

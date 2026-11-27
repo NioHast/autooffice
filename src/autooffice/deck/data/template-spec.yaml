@@ -1,232 +1,272 @@
-# Spec template deck v2. Tidak ada koordinat di sini: urutan row, span, dan
-# bobot relatif adalah satu-satunya input geometri. Nilai warna, font, ukuran,
-# margin, gutter, dan row gap berasal dari tokens.yaml dan themes.yaml.
+# Spec template deck v2 berbasis grid area. Tidak ada koordinat EMU di sini:
+# jumlah kolom, bobot row, dan sel area adalah satu-satunya input geometri.
+# Nilai warna, font, ukuran, margin, gutter, dan row gap berasal dari
+# tokens.yaml dan themes.yaml.
 #
 # weight menentukan tinggi row relatif terhadap sisa area konten setelah row
-# gap. Slot bertipe metric memakai sample sebagai nilai dan sample_label
-# sebagai label; slot lain memakai sample apa adanya. `spans` pada row
-# menimpa span global slot bila satu layout membutuhkan lebar berbeda. align
-# tingkat layout bernilai left (default) atau center, tanpa menambah koordinat.
-version: 1
+# gap. Setiap area menempati `row`, `column`, dan `column_span`; `row_span`
+# default 1 sehingga area matrix dapat melintasi row heading dan row teks.
+# Nama area sama dengan nama shape `ph_<nama>`; slot metric memakai
+# `ph_<nama>_value` dan `ph_<nama>_label`, slot matrix memakai
+# `ph_<nama>_heading` dan `ph_<nama>_text`.
+#
+# `required` dan `min_one` adalah kontrak pengisian deck, bukan geometri.
+# `accepts` mendaftar kind author yang diterima satu area; bila tidak ada,
+# area hanya menerima `type` utamanya. `field: false` menandai area pendukung
+# yang diisi dari payload blok lain, misalnya legend chart. `status: true`
+# hanya berlaku untuk metric.
+version: 2
+
+grid:
+  columns: 12
 
 layouts:
   cover:
     align: center
     rows:
       - weight: 1.0
-        slots: [kicker]
       - weight: 3.2
-        slots: [title]
       - weight: 1.0
-        slots: [subtitle]
       - weight: 1.0
-        slots: [author, role]
       - weight: 1.4
-        slots: [summary]
+    areas:
+      - {name: kicker, row: 0, column: 0, column_span: 12}
+      - {name: title, row: 1, column: 0, column_span: 12}
+      - {name: subtitle, row: 2, column: 0, column_span: 12}
+      - {name: author, row: 3, column: 0, column_span: 6}
+      - {name: role, row: 3, column: 6, column_span: 6}
+      - {name: summary, row: 4, column: 0, column_span: 4}
   toc:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 4.2
-        slots: [group1, group2, group3]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: group1, row: 2, column: 0, column_span: 4}
+      - {name: group2, row: 2, column: 4, column_span: 4}
+      - {name: group3, row: 2, column: 8, column_span: 4}
   content:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 4.6
-        slots: [points]
       - weight: 0.6
-        slots: [note]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: points, row: 2, column: 0, column_span: 12}
+      - {name: note, row: 3, column: 0, column_span: 12}
   background:
     rows:
       - weight: 0.7
-        slots: [kicker]
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 4.4
-        slots: [point1, point2, point3]
+    areas:
+      - {name: kicker, row: 0, column: 0, column_span: 12}
+      - {name: title, row: 1, column: 0, column_span: 12}
+      - {name: lead, row: 2, column: 0, column_span: 12}
+      - {name: point1, row: 3, column: 0, column_span: 4}
+      - {name: point2, row: 3, column: 4, column_span: 4}
+      - {name: point3, row: 3, column: 8, column_span: 4}
   flow:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 4.0
-        slots: [step1, step2, step3, step4]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: step1, row: 2, column: 0, column_span: 3}
+      - {name: step2, row: 2, column: 3, column_span: 3}
+      - {name: step3, row: 2, column: 6, column_span: 3}
+      - {name: step4, row: 2, column: 9, column_span: 3}
   kpi:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 3.8
-        slots: [kpi1, kpi2, kpi3, kpi4]
       - weight: 0.6
-        slots: [note]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: kpi1, row: 2, column: 0, column_span: 3}
+      - {name: kpi2, row: 2, column: 3, column_span: 3}
+      - {name: kpi3, row: 2, column: 6, column_span: 3}
+      - {name: kpi4, row: 2, column: 9, column_span: 3}
+      - {name: note, row: 3, column: 0, column_span: 12}
   table:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 4.4
-        slots: [table1]
       - weight: 0.6
-        slots: [note]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: table1, row: 2, column: 0, column_span: 12}
+      - {name: note, row: 3, column: 0, column_span: 12}
   chart:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 4.4
-        slots: [chart1, legend]
       - weight: 0.6
-        slots: [note]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: chart1, row: 2, column: 0, column_span: 7}
+      - {name: legend, row: 2, column: 7, column_span: 5}
+      - {name: note, row: 3, column: 0, column_span: 12}
   diagram:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [subtitle]
       - weight: 4.8
-        slots: [diagram1]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: subtitle, row: 1, column: 0, column_span: 12}
+      - {name: diagram1, row: 2, column: 0, column_span: 12}
   closing:
     align: center
     rows:
       - weight: 1.3
-        slots: [title]
       - weight: 1.0
-        slots: [lead]
       - weight: 0.9
-        slots: [contact]
       - weight: 0.6
-        slots: [note]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: contact, row: 2, column: 0, column_span: 12}
+      - {name: note, row: 3, column: 0, column_span: 12}
   prose:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 4.6
-        slots: [body]
       - weight: 0.6
-        slots: [note]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: body, row: 2, column: 0, column_span: 12}
+      - {name: note, row: 3, column: 0, column_span: 12}
   image-full:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 5.0
-        slots: [image1]
       - weight: 0.8
-        slots: [subtitle]
       - weight: 0.5
-        slots: [credit]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: image1, row: 1, column: 0, column_span: 12}
+      - {name: subtitle, row: 2, column: 0, column_span: 12}
+      - {name: credit, row: 3, column: 0, column_span: 12}
   image-split:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 4.6
-        slots: [body, image1]
-        spans: {body: 7, image1: 5}
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: body, row: 2, column: 0, column_span: 7}
+      - {name: image1, row: 2, column: 7, column_span: 5}
   chart-split:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 4.6
-        slots: [chart1, text1]
       - weight: 0.6
-        slots: [note]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: chart1, row: 2, column: 0, column_span: 7}
+      - {name: text1, row: 2, column: 7, column_span: 5}
+      - {name: note, row: 3, column: 0, column_span: 12}
   comparison:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 0.8
-        slots: [left_heading, right_heading]
       - weight: 3.8
-        slots: [left_points, right_points]
       - weight: 0.6
-        slots: [note]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: left_heading, row: 2, column: 0, column_span: 6}
+      - {name: right_heading, row: 2, column: 6, column_span: 6}
+      - {name: left_points, row: 3, column: 0, column_span: 6}
+      - {name: right_points, row: 3, column: 6, column_span: 6}
+      - {name: note, row: 4, column: 0, column_span: 12}
   matrix:
     rows:
       - weight: 1.0
-        slots: [title]
       - weight: 0.8
-        slots: [lead]
       - weight: 0.7
-        slots: [q1_heading, q2_heading]
       - weight: 2.0
-        slots: [q1_text, q2_text]
       - weight: 0.7
-        slots: [q3_heading, q4_heading]
       - weight: 2.0
-        slots: [q3_text, q4_text]
       - weight: 0.6
-        slots: [note]
+    areas:
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead, row: 1, column: 0, column_span: 12}
+      - {name: q1, row: 2, column: 0, column_span: 6, row_span: 2}
+      - {name: q2, row: 2, column: 6, column_span: 6, row_span: 2}
+      - {name: q3, row: 4, column: 0, column_span: 6, row_span: 2}
+      - {name: q4, row: 4, column: 6, column_span: 6, row_span: 2}
+      - {name: note, row: 6, column: 0, column_span: 12}
 
 slots:
   # Teks judul dan pendukung.
-  kicker: {type: text, role: kicker, span: 12, sample: "LAPORAN KINERJA 2026"}
-  title: {type: text, role: title, span: 12, sample: "Judul Slide"}
-  subtitle: {type: text, role: lead, span: 12, sample: "Subjudul yang menjelaskan isi deck"}
-  author: {type: text, role: label, span: 6, sample: "Nama Penyusun"}
-  role: {type: text, role: caption, span: 6, sample: "Peran atau unit"}
-  lead: {type: text, role: lead, span: 12, sample: "Satu kalimat yang merangkum pesan utama slide ini"}
-  body: {type: text, role: body, span: 12, sample: "Paragraf isi yang menjelaskan pesan utama slide ini"}
-  note: {type: text, role: caption, span: 12, sample: "Sumber: data internal, 2026"}
-  contact: {type: text, role: body, span: 12, sample: "nama@kampus.ac.id"}
-  credit: {type: text, role: caption, span: 12, sample: "Foto: dokumentasi tim"}
+  kicker: {type: text, role: kicker, sample: "LAPORAN KINERJA 2026"}
+  title: {type: text, role: title, sample: "Judul Slide", required: true}
+  subtitle: {type: text, role: lead, sample: "Subjudul yang menjelaskan isi deck"}
+  author: {type: text, role: label, sample: "Nama Penyusun", required: true}
+  role: {type: text, role: caption, sample: "Peran atau unit"}
+  lead: {type: text, role: lead, sample: "Satu kalimat yang merangkum pesan utama slide ini"}
+  body: {type: text, role: body, sample: "Paragraf isi yang menjelaskan pesan utama slide ini", accepts: [text, code, quote], required: true}
+  note: {type: text, role: caption, sample: "Sumber: data internal, 2026"}
+  contact: {type: text, role: body, sample: "nama@kampus.ac.id", required: true}
+  credit: {type: text, role: caption, sample: "Foto: dokumentasi tim"}
 
   # Isi berbutir dan tiga kolom latar belakang.
-  group1: {type: bullets, role: body, span: 4, sample: "Bagian 1\nLatar belakang"}
-  group2: {type: bullets, role: body, span: 4, sample: "Bagian 2\nAnalisis"}
-  group3: {type: bullets, role: body, span: 4, sample: "Bagian 3\nRekomendasi"}
-  points: {type: bullets, role: body, span: 12, sample: "Butir pertama\nButir kedua\nButir ketiga"}
-  point1: {type: text, role: body, span: 4, sample: "Kondisi saat ini"}
-  point2: {type: text, role: body, span: 4, sample: "Tantangan utama"}
-  point3: {type: text, role: body, span: 4, sample: "Peluang yang terlihat"}
-  text1: {type: text, role: body, span: 5, sample: "Teks pendamping yang menjelaskan grafik di samping"}
-  left_heading: {type: text, role: label, span: 6, sample: "Sisi kiri"}
-  right_heading: {type: text, role: label, span: 6, sample: "Sisi kanan"}
-  left_points: {type: bullets, role: body, span: 6, sample: "Butir kiri pertama\nButir kiri kedua"}
-  right_points: {type: bullets, role: body, span: 6, sample: "Butir kanan pertama\nButir kanan kedua"}
-  q1_heading: {type: text, role: label, span: 6, sample: "Kekuatan"}
-  q2_heading: {type: text, role: label, span: 6, sample: "Peluang"}
-  q3_heading: {type: text, role: label, span: 6, sample: "Kelemahan"}
-  q4_heading: {type: text, role: label, span: 6, sample: "Ancaman"}
-  q1_text: {type: text, role: body, span: 6, sample: "Faktor internal yang menguatkan"}
-  q2_text: {type: text, role: body, span: 6, sample: "Faktor eksternal yang mendukung"}
-  q3_text: {type: text, role: body, span: 6, sample: "Faktor internal yang membatasi"}
-  q4_text: {type: text, role: body, span: 6, sample: "Faktor eksternal yang menantang"}
+  group1: {type: bullets, role: body, sample: "Bagian 1\nLatar belakang", min_one: toc}
+  group2: {type: bullets, role: body, sample: "Bagian 2\nAnalisis", min_one: toc}
+  group3: {type: bullets, role: body, sample: "Bagian 3\nRekomendasi", min_one: toc}
+  points: {type: bullets, role: body, sample: "Butir pertama\nButir kedua\nButir ketiga", required: true}
+  point1: {type: point, role: body, sample: "Kondisi saat ini", required: true}
+  point2: {type: point, role: body, sample: "Tantangan utama", required: true}
+  point3: {type: point, role: body, sample: "Peluang yang terlihat", required: true}
+  text1: {type: text, role: body, sample: "Teks pendamping yang menjelaskan grafik di samping", required: true}
+  left_heading: {type: text, role: label, sample: "Sisi kiri", required: true}
+  right_heading: {type: text, role: label, sample: "Sisi kanan", required: true}
+  left_points: {type: bullets, role: body, sample: "Butir kiri pertama\nButir kiri kedua", required: true}
+  right_points: {type: bullets, role: body, sample: "Butir kanan pertama\nButir kanan kedua", required: true}
 
   # Empat langkah flow.
-  step1: {type: text, role: body, span: 3, sample: "01. Riset"}
-  step2: {type: text, role: body, span: 3, sample: "02. Rancang"}
-  step3: {type: text, role: body, span: 3, sample: "03. Bangun"}
-  step4: {type: text, role: body, span: 3, sample: "04. Evaluasi"}
+  step1: {type: step, role: body, sample: "01. Riset", required: true}
+  step2: {type: step, role: body, sample: "02. Rancang", required: true}
+  step3: {type: step, role: body, sample: "03. Bangun", required: true}
+  step4: {type: step, role: body, sample: "04. Evaluasi", required: true}
 
   # Metric: sample adalah nilai dan sample_label adalah label.
-  summary: {type: metric, role: metric, span: 4, sample: "18%", sample_label: "Pertumbuhan"}
-  kpi1: {type: metric, role: metric, span: 3, sample: "92%", sample_label: "Tingkat kepuasan"}
-  kpi2: {type: metric, role: metric, span: 3, sample: "3,4x", sample_label: "Percepatan proses"}
-  kpi3: {type: metric, role: metric, span: 3, sample: "18%", sample_label: "Pertumbuhan"}
-  kpi4: {type: metric, role: metric, span: 3, sample: "12", sample_label: "Mitra aktif"}
+  summary: {type: metric, role: metric, sample: "18%", sample_label: "Pertumbuhan"}
+  kpi1: {type: metric, role: metric, sample: "92%", sample_label: "Tingkat kepuasan", min_one: kpi, status: true}
+  kpi2: {type: metric, role: metric, sample: "3,4x", sample_label: "Percepatan proses", min_one: kpi, status: true}
+  kpi3: {type: metric, role: metric, sample: "18%", sample_label: "Pertumbuhan", min_one: kpi, status: true}
+  kpi4: {type: metric, role: metric, sample: "12", sample_label: "Mitra aktif", min_one: kpi, status: true}
+
+  # Quadran matrix: satu area melintasi row heading dan row teks.
+  q1: {type: matrix, role: label, role_text: body, sample: "Kekuatan", sample_text: "Faktor internal yang menguatkan", required: true}
+  q2: {type: matrix, role: label, role_text: body, sample: "Peluang", sample_text: "Faktor eksternal yang mendukung", required: true}
+  q3: {type: matrix, role: label, role_text: body, sample: "Kelemahan", sample_text: "Faktor internal yang membatasi", required: true}
+  q4: {type: matrix, role: label, role_text: body, sample: "Ancaman", sample_text: "Faktor eksternal yang menantang", required: true}
 
   # Media placeholder berupa persegi berlabel, bukan objek native.
-  table1: {type: table, role: label, span: 12, sample: "Tabel data"}
-  chart1: {type: chart, role: label, span: 7, sample: "Chart: tren bulanan"}
-  legend: {type: bullets, role: body, span: 5, sample: "Seri A\nSeri B"}
-  diagram1: {type: diagram, role: label, span: 12, sample: "Diagram alur"}
-  image1: {type: image, role: label, span: 12, sample: "Gambar: suasana kegiatan"}
+  table1: {type: table, role: label, sample: "Tabel data", required: true}
+  chart1: {type: chart, role: label, sample: "Chart: tren bulanan", required: true}
+  legend: {type: bullets, role: body, sample: "Seri A\nSeri B", field: false}
+  diagram1: {type: diagram, role: label, sample: "Diagram alur", required: true}
+  image1: {type: image, role: label, sample: "Gambar: suasana kegiatan", required: true}

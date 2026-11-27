@@ -12,9 +12,12 @@ from autooffice.design.theme import (
     ChartPalette,
     CodeTokens,
     GridTokens,
+    QuoteTokens,
     RadiusTokens,
     ShadowTokens,
     SpacingTokens,
+    TableTokens,
+    TableVariant,
     Theme,
     Typography,
 )
@@ -110,7 +113,6 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         title_pt=30.0,
         lead_pt=18.0,
         body_pt=16.5,
-        table_pt=15.0,
         metric_pt=42.0,
         caption_pt=12.5,
         label_pt=14.0,
@@ -118,6 +120,14 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         line_height=1.2,
         tracking_em=-0.01,
         kicker_tracking_em=0.08,
+    )
+    assert theme.table == TableTokens(
+        header_bold=True,
+        variants={
+            "s": TableVariant(size_pt=13.0, row_height_pt=23.0),
+            "m": TableVariant(size_pt=15.0, row_height_pt=25.0),
+            "l": TableVariant(size_pt=17.0, row_height_pt=28.0),
+        },
     )
     assert theme.grid == GridTokens(
         columns=12,
@@ -145,11 +155,12 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         none="none",
     )
     assert theme.code == CodeTokens(
-        family="ui-monospace, 'Cascadia Mono', Consolas, monospace",
+        family="Consolas",
         size_pt=12.0,
         filename_pt=12.5,
         line_height=1.35,
     )
+    assert theme.quote == QuoteTokens(size_pt=20.0, italic=True)
     assert theme.chart == ChartPalette(
         series=("#4F46E5", "#0F766E", "#B45309", "#BE123C"),
         grid="#E5E7EB",
@@ -186,13 +197,15 @@ def test_typography_and_code_tiers_resolve_from_tokens() -> None:
     assert theme.typography.title_pt == 30.0
     assert theme.typography.lead_pt == 18.0
     assert theme.typography.body_pt == 16.5
-    assert theme.typography.table_pt == 15.0
     assert theme.typography.metric_pt == 42.0
     assert theme.typography.caption_pt == 12.5
     assert theme.typography.label_pt == 14.0
     assert theme.typography.kicker_tracking_em > 0
     assert theme.code.size_pt == 12.0
     assert theme.code.filename_pt == 12.5
+    assert theme.code.family == "Consolas"
+    assert theme.quote.size_pt == 20.0
+    assert theme.quote.italic is True
 
 
 def test_theme_changes_color_but_not_geometry() -> None:
@@ -203,10 +216,12 @@ def test_theme_changes_color_but_not_geometry() -> None:
     assert indigo.chart != hitam.chart
     assert indigo.grid == hitam.grid
     assert indigo.typography == hitam.typography
+    assert indigo.table == hitam.table
     assert indigo.spacing == hitam.spacing
     assert indigo.radius == hitam.radius
     assert indigo.shadow == hitam.shadow
     assert indigo.code == hitam.code
+    assert indigo.quote == hitam.quote
 
 
 def test_only_two_product_themes_exist() -> None:
@@ -254,12 +269,14 @@ def test_resolved_theme_keeps_contract_shape() -> None:
         "colors",
         "chart",
         "typography",
+        "table",
         "grid",
         "spacing",
         "radius",
         "card",
         "shadow",
         "code",
+        "quote",
     }
 
 

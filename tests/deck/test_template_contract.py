@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from pptx import Presentation
 from pptx.slide import Slide
+from ruamel.yaml import YAML
 
 from autooffice.deck.errors import DECK_TEMPLATE, DeckError
 from autooffice.deck.template.contract import (
@@ -16,6 +17,8 @@ from autooffice.deck.template.contract import (
     assert_template,
     check_template,
 )
+from autooffice.deck.template.spec import SpecError, parse_spec
+from autooffice.design.theme import resolve_theme
 
 EXPECTED_COUNTS = (7, 5, 4, 6, 6, 11, 4, 5, 3, 4, 4, 4, 4, 5, 7, 11)
 
@@ -192,19 +195,22 @@ def test_invalid_spec_yaml_is_rejected(tmp_path: Path) -> None:
     assert caught.value.path == "spec"
 
 
-def test_missing_spec_section_is_rejected(tmp_path: Path) -> None:
+def test_empty_spec_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text("slots: {}\n", encoding="utf-8")
 
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
     assert caught.value.code == DECK_TEMPLATE
-    assert caught.value.path == "layouts"
+    assert caught.value.path == "version"
 
 
 def test_non_string_spec_key_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
-    spec_path.write_text("slots:\n  1: {type: text}\nlayouts: {}\n", encoding="utf-8")
+    spec_path.write_text(
+        "version: 2\ngrid: {columns: 12}\nslots:\n  1: {type: text}\nlayouts: {}\n",
+        encoding="utf-8",
+    )
 
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
@@ -212,22 +218,44 @@ def test_non_string_spec_key_is_rejected(tmp_path: Path) -> None:
     assert caught.value.path == "slots"
 
 
+def _spec_with_replacement(old: str, new: str) -> str:
+    """Salin spec bawaan lalu ganti satu potongan teks."""
+    text = (
+        resources.files("autooffice.deck")
+        .joinpath("data", "template-spec.yaml")
+        .read_text(encoding="utf-8")
+    )
+    assert old in text
+    return text.replace(old, new, 1)
+
+
 def test_spec_layout_rows_not_array_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
-        "slots: {}\nlayouts:\n  cover:\n    rows: 12\n",
+        _spec_with_replacement(
+            "  content:\n"
+            "    rows:\n"
+            "      - weight: 1.0\n"
+            "      - weight: 0.8\n"
+            "      - weight: 4.6\n"
+            "      - weight: 0.6\n",
+            "  content:\n    rows: 12\n",
+        ),
         encoding="utf-8",
     )
 
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
     assert caught.value.code == DECK_TEMPLATE
-    assert caught.value.path == "layouts.cover.rows"
+    assert caught.value.path == "layouts.content.rows"
 
 
 def test_spec_slot_without_type_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
-    spec_path.write_text("slots:\n  title: {}\nlayouts: {}\n", encoding="utf-8")
+    spec_path.write_text(
+        "version: 2\ngrid: {columns: 12}\nslots:\n  title: {}\nlayouts: {}\n",
+        encoding="utf-8",
+    )
 
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
@@ -238,7 +266,7 @@ def test_spec_slot_without_type_is_rejected(tmp_path: Path) -> None:
 def test_spec_unknown_slot_type_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
-        "slots:\n  title: {type: gambar}\nlayouts: {}\n",
+        "version: 2\ngrid: {columns: 12}\nslots:\n  title: {type: gambar}\nlayouts: {}\n",
         encoding="utf-8",
     )
 
@@ -248,23 +276,27 @@ def test_spec_unknown_slot_type_is_rejected(tmp_path: Path) -> None:
     assert caught.value.path == "slots.title.type"
 
 
-def test_spec_undefined_slot_is_rejected(tmp_path: Path) -> None:
+def test_spec_undefined_area_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
-        "slots: {}\nlayouts:\n  cover:\n    rows:\n      - slots: [title]\n",
+        _spec_with_replacement(
+            "- {name: points, row: 2, column: 0, column_span: 12}",
+            "- {name: tidak_ada, row: 2, column: 0, column_span: 12}",
+        ),
         encoding="utf-8",
     )
 
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
     assert caught.value.code == DECK_TEMPLATE
-    assert caught.value.path == "slots"
+    assert caught.value.path == "layouts.content.areas[2].name"
+    assert "tidak ada di slots" in caught.value.message
 
 
 def test_spec_unknown_layout_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
-        "slots: {}\nlayouts:\n  hero:\n    rows: []\n",
+        _spec_with_replacement("  cover:\n", "  hero:\n"),
         encoding="utf-8",
     )
 
@@ -275,23 +307,72 @@ def test_spec_unknown_layout_is_rejected(tmp_path: Path) -> None:
 
 
 def test_spec_layout_order_is_enforced(tmp_path: Path) -> None:
-    spec_path = tmp_path / "spec.yaml"
-    order = (
-        "toc",
-        "cover",
-        "content",
-        "background",
-        "flow",
-        "kpi",
-        "table",
-        "chart",
-        "diagram",
-        "closing",
+    loader = YAML(typ="safe", pure=True)
+    text = (
+        resources.files("autooffice.deck")
+        .joinpath("data", "template-spec.yaml")
+        .read_text(encoding="utf-8")
     )
-    body = "".join(f"  {layout}:\n    rows: []\n" for layout in order)
-    spec_path.write_text(f"slots: {{}}\nlayouts:\n{body}", encoding="utf-8")
+    data = loader.load(text)
+    assert isinstance(data, dict)
+    layouts = data["layouts"]
+    assert isinstance(layouts, dict)
+    data["layouts"] = {
+        "toc": layouts["toc"],
+        "cover": layouts["cover"],
+        **{name: value for name, value in layouts.items() if name not in {"toc", "cover"}},
+    }
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(data)
+    assert caught.value.path == "layouts"
+
+
+def test_spec_overlapping_area_is_rejected(tmp_path: Path) -> None:
+    spec_path = tmp_path / "spec.yaml"
+    source = resources.files("autooffice.deck").joinpath("data", "template-spec.yaml")
+    text = source.read_text(encoding="utf-8").replace(
+        "- {name: points, row: 2, column: 0, column_span: 12}",
+        "- {name: points, row: 0, column: 0, column_span: 12}",
+    )
+    spec_path.write_text(text, encoding="utf-8")
 
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
     assert caught.value.code == DECK_TEMPLATE
-    assert caught.value.path == "layouts"
+    assert caught.value.path == "layouts.content.areas[2].name"
+    assert "bertumpuk" in caught.value.message
+
+
+def test_spec_grid_columns_must_match_theme(tmp_path: Path) -> None:
+    expected = resolve_theme("indigo").grid.columns
+    wrong = expected + 1
+    spec_path = tmp_path / "spec.yaml"
+    spec_path.write_text(
+        _spec_with_replacement(
+            "grid:\n  columns: 12\n",
+            f"grid:\n  columns: {wrong}\n",
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(DeckError) as caught:
+        check_template("indigo", spec_path=spec_path)
+
+    assert caught.value.code == DECK_TEMPLATE
+    assert caught.value.path == "grid.columns"
+    assert str(expected) in caught.value.message
+    assert str(wrong) in caught.value.message
+
+
+def test_area_span_mismatch_is_detected(tmp_path: Path) -> None:
+    path = _copy_template(tmp_path, "indigo")
+    presentation = _presentation(path)
+    shape = _shape_named(presentation.slides[2], "ph_points")
+    shape.width = shape.width - 1000
+    presentation.save(str(path))
+
+    report = check_template("indigo", path=path)
+
+    assert not report.ok
+    assert any("area 'ph_points' memakai rect" in item for item in report.violations)

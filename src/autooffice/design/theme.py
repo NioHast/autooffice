@@ -52,7 +52,6 @@ class Typography:
     title_pt: float
     lead_pt: float
     body_pt: float
-    table_pt: float
     metric_pt: float
     caption_pt: float
     label_pt: float
@@ -60,6 +59,33 @@ class Typography:
     line_height: float
     tracking_em: float
     kicker_tracking_em: float
+
+
+@dataclass(frozen=True, slots=True)
+class TableVariant:
+    """Ukuran teks dan tinggi baris acuan satu varian tabel."""
+
+    size_pt: float
+    row_height_pt: float
+
+
+@dataclass(frozen=True, slots=True)
+class TableTokens:
+    """Header tebal tetap dan varian ukuran tabel."""
+
+    header_bold: bool
+    variants: Mapping[str, TableVariant]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "variants", MappingProxyType(dict(self.variants)))
+
+
+@dataclass(frozen=True, slots=True)
+class QuoteTokens:
+    """Ukuran dan gaya teks kutipan."""
+
+    size_pt: float
+    italic: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,12 +160,14 @@ class Theme:
     colors: ThemeColors
     chart: ChartPalette
     typography: Typography
+    table: TableTokens
     grid: GridTokens
     spacing: SpacingTokens
     radius: RadiusTokens
     card: CardTokens
     shadow: ShadowTokens
     code: CodeTokens
+    quote: QuoteTokens
 
 
 def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
@@ -183,7 +211,6 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             title_pt=tokens["typography"]["title_pt"],
             lead_pt=tokens["typography"]["lead_pt"],
             body_pt=tokens["typography"]["body_pt"],
-            table_pt=tokens["typography"]["table_pt"],
             metric_pt=tokens["typography"]["metric_pt"],
             caption_pt=tokens["typography"]["caption_pt"],
             label_pt=tokens["typography"]["label_pt"],
@@ -191,6 +218,16 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             line_height=tokens["typography"]["line_height"],
             tracking_em=tokens["typography"]["tracking_em"],
             kicker_tracking_em=tokens["typography"]["kicker_tracking_em"],
+        ),
+        table=TableTokens(
+            header_bold=tokens["table"]["header_bold"],
+            variants={
+                name: TableVariant(
+                    size_pt=variant["size_pt"],
+                    row_height_pt=variant["row_height_pt"],
+                )
+                for name, variant in tokens["table"]["variants"].items()
+            },
         ),
         grid=GridTokens(
             columns=tokens["grid"]["columns"],
@@ -230,6 +267,10 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             size_pt=tokens["code"]["size_pt"],
             filename_pt=tokens["code"]["filename_pt"],
             line_height=tokens["code"]["line_height"],
+        ),
+        quote=QuoteTokens(
+            size_pt=tokens["quote"]["size_pt"],
+            italic=tokens["quote"]["italic"],
         ),
     )
 

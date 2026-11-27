@@ -21,8 +21,9 @@ def test_template_spec_is_readable_from_package_data() -> None:
 
     text = spec.read_text(encoding="utf-8")
 
-    assert "version: 1" in text
+    assert "version: 2" in text
     assert "layouts:" in text
+    assert "areas:" in text
     assert "slots:" in text
 
 

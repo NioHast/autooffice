@@ -44,6 +44,8 @@ path field yang stabil.
 
 ## Matriks kasus
 
+Total 48 kasus: 24 schema, 8 template, 8 chart, dan 8 state.
+
 | Kasus | Harapan |
 | --- | --- |
 | DECK-SCHEMA-01 | Kunci root asing ditolak dengan path `defaults`. |
@@ -66,12 +68,18 @@ path field yang stabil.
 | DECK-SCHEMA-18 | Field metric asing ditolak. |
 | DECK-SCHEMA-19 | Dolar inline tidak berpasangan ditolak. |
 | DECK-SCHEMA-20 | Dolar display tidak berpasangan ditolak. |
+| DECK-SCHEMA-21 | Blok `code` diterima pada area `body`. |
+| DECK-SCHEMA-22 | Blok `quote` diterima pada area `body`. |
+| DECK-SCHEMA-23 | Teks `code` kosong ditolak. |
+| DECK-SCHEMA-24 | Ukuran tabel asing ditolak. |
 | DECK-TEMPLATE-01 | Spec memuat 16 layout sesuai urutan. |
-| DECK-TEMPLATE-02 | Placeholder wajib ada di setiap layout spec. |
+| DECK-TEMPLATE-02 | Area wajib ada di setiap layout spec. |
 | DECK-TEMPLATE-03 | Kedua template lulus kontrak. |
 | DECK-TEMPLATE-04 | Shape asing pada template ditolak. |
 | DECK-TEMPLATE-05 | Judul memakai warna aksen kedua tema. |
-| DECK-TEMPLATE-06 | Tipe slot asing pada spec ditolak. |
+| DECK-TEMPLATE-06 | Kind slot asing pada spec ditolak. |
+| DECK-TEMPLATE-07 | Area yang bertumpuk ditolak. |
+| DECK-TEMPLATE-08 | Kind `code` dan `quote` diterima. |
 | DECK-CHART-01 | Chart bar menerima empat seri. |
 | DECK-CHART-02 | Chart bar menolak lima seri. |
 | DECK-CHART-03 | Chart line menerima satu seri. |
@@ -91,7 +99,7 @@ path field yang stabil.
 
 ## Acceptance
 
-- `uv run python tools/quality/check_contracts.py` memuat 14 kontrak dan 127 kasus.
+- `uv run python tools/quality/check_contracts.py` memuat 14 kontrak dan 133 kasus.
 - `uv run python tools/quality/check_deck_template.py` lulus pada kedua template.
 - `uv run pytest tests/tools -q` lulus untuk checker kontrak, coverage, dan template.
 - `uv run python tools/quality/gate.py` lulus dan menjalankan `deck-template` sebelum pytest.

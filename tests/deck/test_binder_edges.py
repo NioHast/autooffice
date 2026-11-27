@@ -1,6 +1,7 @@
 """Tes edge helper binder PPTX tanpa membuka template Aspose."""
 
 import io
+from math import ceil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -130,3 +131,13 @@ def test_lines_normalizes_crlf_and_text_width_empty() -> None:
     assert binder._lines("a\r\nb\rc") == ("a", "b", "c")
     assert binder._text_width_pt("", 10, bold=False) == 0.0
     assert binder._text_width_pt("A", 10, bold=False) > 0.0
+
+
+def test_wrapped_line_count_splits_long_url_without_spaces() -> None:
+    url = "https://example.com/" + "a" * 300
+    width_pt = 120.0
+    word_width = binder._text_width_pt(url, 15.0, bold=False)
+    expected = max(1, ceil(word_width / width_pt))
+
+    assert expected > 1
+    assert binder._wrapped_line_count(url, width_pt, 15.0, bold=False) == expected

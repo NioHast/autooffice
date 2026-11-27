@@ -68,7 +68,14 @@ class DeckIR:
 
 `payload` adalah mapping immutable berisi field spesifik slot. `chart` hanya
 diisi untuk block chart. `TableIR` juga tersedia sebagai bentuk tabel native
-yang dipakai binder.
+yang dipakai binder; ukuran tampil disimpan sebagai `size` (`s`, `m`, `l`;
+default `m`).
+
+`SlideIR` tidak memiliki field `source`. `source` hanya ada di dalam
+`BlockIR.payload` dan maknanya bergantung pada kind: `source` pada `image` dan
+`diagram` adalah path media relatif; `source` pada `quote` adalah atribusi teks
+yang ikut dirender sebagai baris caption. `code`, `text`, `bullets`, `metric`,
+`table`, dan `chart` tidak memakai `source`.
 
 ## Invariant
 
@@ -76,9 +83,13 @@ yang dipakai binder.
 - `schema` selalu `autooffice.deck/v2`.
 - `slides` mempertahankan urutan YAML; `order` adalah indeks 0-based.
 - `slide_id` unik dan `layout` sudah divalidasi terhadap 16 layout.
-- `BlockIR.slot` adalah nama slot layout, bukan ID block author.
+- `BlockIR.slot` adalah nama area layout, bukan ID block author.
 - `BlockIR.kind` hanya tipe renderer yang dikenal: text, bullets, metric,
-  table, chart, diagram, image.
+  table, chart, diagram, image, code, quote.
+- Tidak ada `source` pada level `SlideIR` atau `DeckIR`; `source` payload
+  image/diagram adalah path media, sedangkan `source` payload quote adalah
+  atribusi teks.
+- `TableIR.size` hanya `s`, `m`, atau `l`; default `m`.
 - `ChartIR` menyimpan data chart tanpa warna, font, atau posisi.
 - `DeckIR` tidak memuat path output, ID Google, state build, atau template
   path.
@@ -113,7 +124,7 @@ deck.yaml
 | Aturan | Bukti |
 | --- | --- |
 | IR immutable dan mapping beku. | `tests/deck/test_schema.py`, `src/autooffice/deck/contracts/schema.py` |
-| Field lama seperti `keys`, `rows`, `span`, atau `source` tidak ada. | `src/autooffice/deck/contracts/schema.py`, `tests/deck/test_schema.py` |
+| Field lama `keys`, `rows`, dan `span` tidak ada; `source` slide-level juga tidak ada, sedangkan `source` payload hanya untuk image/diagram/quote. | `src/autooffice/deck/contracts/schema.py`, `tests/deck/test_schema.py` |
 | Loader deterministik untuk YAML yang sama. | `tests/deck/test_schema.py` |
 | Chart IR memuat data tanpa warna. | `tests/deck/test_schema.py`, `tests/deck/test_chart.py` |
 | Verifier membandingkan output dengan IR. | `tests/deck/test_verify_output_edges.py`, `tests/deck/test_build.py` |

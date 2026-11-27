@@ -1,0 +1,732 @@
+"""Loader tunggal spec template deck v2 berbasis grid area.
+
+Spec menyimpan dua hal terpisah:
+
+- ``grid``: jumlah kolom kanvas.
+- ``layouts``: bobot row dan area bernama yang menempati sel grid.
+- ``slots``: metadata tiap nama area, yaitu kind, role, teks contoh, dan
+  kewajiban pengisiannya.
+
+Tidak ada koordinat EMU di YAML. Rect area dihitung dari bobot row, kolom,
+gutter, dan margin theme oleh :func:`area_rect` sehingga generator template dan
+kontrak memakai geometri yang sama.
+"""
+
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from fractions import Fraction
+from functools import lru_cache
+from importlib import resources
+from pathlib import Path
+from types import MappingProxyType
+from typing import Never
+
+from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
+
+from autooffice.design.theme import Theme
+from autooffice.errors import AutoOfficeError
+
+SPEC_PACKAGE = "autooffice.deck"
+SPEC_RESOURCE = "data/template-spec.yaml"
+SPEC_VERSION = 2
+
+LAYOUT_NAMES: tuple[str, ...] = (
+    "cover",
+    "toc",
+    "content",
+    "background",
+    "flow",
+    "kpi",
+    "table",
+    "chart",
+    "diagram",
+    "closing",
+    "prose",
+    "image-full",
+    "image-split",
+    "chart-split",
+    "comparison",
+    "matrix",
+)
+SLOT_KINDS: frozenset[str] = frozenset(
+    {
+        "text",
+        "bullets",
+        "metric",
+        "table",
+        "chart",
+        "diagram",
+        "image",
+        "point",
+        "step",
+        "matrix",
+        "code",
+        "quote",
+    }
+)
+ROLE_NAMES: frozenset[str] = frozenset(
+    {"display", "title", "lead", "body", "caption", "label", "kicker", "metric"}
+)
+ALIGN_NAMES: frozenset[str] = frozenset({"left", "center"})
+TOP_LEVEL_KEYS = frozenset({"version", "grid", "layouts", "slots"})
+GRID_KEYS = frozenset({"columns"})
+LAYOUT_KEYS = frozenset({"rows", "areas", "align"})
+ROW_KEYS = frozenset({"weight"})
+AREA_KEYS = frozenset({"name", "row", "column", "column_span", "row_span"})
+SLOT_KEYS = frozenset(
+    {
+        "type",
+        "role",
+        "role_text",
+        "sample",
+        "sample_label",
+        "sample_text",
+        "required",
+        "min_one",
+        "status",
+        "field",
+        "accepts",
+    }
+)
+
+
+class SpecError(AutoOfficeError):
+    """Spec template tidak dapat dibaca atau tidak memenuhi kontrak grid."""
+
+    def __init__(self, path: str, message: str) -> None:
+        self.path = path
+        self.message = message
+        super().__init__(f"{path}: {message}")
+
+
+@dataclass(frozen=True, slots=True)
+class Area:
+    """Satu area bernama pada grid satu layout."""
+
+    name: str
+    row: int
+    column: int
+    column_span: int
+    row_span: int = 1
+
+
+@dataclass(frozen=True, slots=True)
+class SlotSpec:
+    """Metadata satu nama area: kind, role, contoh, dan kewajiban isi."""
+
+    name: str
+    kind: str
+    role: str
+    sample: str
+    sample_label: str | None = None
+    sample_text: str | None = None
+    role_text: str = "body"
+    required: bool = False
+    min_one: str | None = None
+    status: bool = False
+    field: bool = True
+    kinds: tuple[str, ...] = ()
+
+    @property
+    def accepted_kinds(self) -> tuple[str, ...]:
+        """Kind author yang diterima area; default hanya kind utama."""
+        return self.kinds if self.kinds else (self.kind,)
+
+
+@dataclass(frozen=True, slots=True)
+class LayoutSpec:
+    """Satu layout: bobot row, area bernama, dan perataan teks."""
+
+    layout_id: str
+    rows: tuple[Fraction, ...]
+    areas: tuple[Area, ...]
+    align: str = "left"
+
+
+@dataclass(frozen=True, slots=True)
+class Spec:
+    """Spec template lengkap: grid, 16 layout, dan metadata slot."""
+
+    version: int
+    columns: int
+    layouts: tuple[LayoutSpec, ...]
+    slots: Mapping[str, SlotSpec]
+
+    def layout(self, layout_id: str) -> LayoutSpec:
+        """Kembalikan layout berdasarkan nama."""
+        for layout in self.layouts:
+            if layout.layout_id == layout_id:
+                return layout
+        raise KeyError(layout_id)
+
+
+@dataclass(frozen=True, slots=True)
+class Grid:
+    """Grid kanvas yang dihitung dari token theme."""
+
+    columns: int
+    gutter_emu: int
+    margin_left_emu: int
+    margin_right_emu: int
+    margin_top_emu: int
+    margin_bottom_emu: int
+    row_gap_emu: int
+    slide_width_emu: int
+    slide_height_emu: int
+
+    @classmethod
+    def from_theme(cls, theme: Theme) -> Grid:
+        """Bentuk grid dari token grid theme yang sudah di-resolve."""
+        tokens = theme.grid
+        return cls(
+            columns=tokens.columns,
+            gutter_emu=tokens.gutter_emu,
+            margin_left_emu=tokens.margin_left_emu,
+            margin_right_emu=tokens.margin_right_emu,
+            margin_top_emu=tokens.margin_top_emu,
+            margin_bottom_emu=tokens.margin_bottom_emu,
+            row_gap_emu=tokens.row_gap_emu,
+            slide_width_emu=tokens.slide_width_emu,
+            slide_height_emu=tokens.slide_height_emu,
+        )
+
+    @property
+    def content_left_emu(self) -> int:
+        """Batas kiri area konten."""
+        return self.margin_left_emu
+
+    @property
+    def content_top_emu(self) -> int:
+        """Batas atas area konten."""
+        return self.margin_top_emu
+
+    @property
+    def content_width_emu(self) -> int:
+        """Lebar area konten di antara margin kiri dan kanan."""
+        return self.slide_width_emu - self.margin_left_emu - self.margin_right_emu
+
+    @property
+    def content_height_emu(self) -> int:
+        """Tinggi area konten di antara margin atas dan bawah."""
+        return self.slide_height_emu - self.margin_top_emu - self.margin_bottom_emu
+
+    @property
+    def content_right_emu(self) -> int:
+        """Batas kanan area konten."""
+        return self.margin_left_emu + self.content_width_emu
+
+    def span_width(self, span: int) -> int:
+        """Hitung lebar ``span`` kolom."""
+        numerator = span * self.content_width_emu + (span - self.columns) * self.gutter_emu
+        return round(Fraction(numerator, self.columns))
+
+    def column_left(self, start_column: int) -> int:
+        """Hitung batas kiri kolom 0-based di dalam area konten."""
+        if start_column == self.columns:
+            return self.content_right_emu
+        numerator = start_column * (self.content_width_emu + self.gutter_emu)
+        return self.content_left_emu + round(Fraction(numerator, self.columns))
+
+
+def _fail(path: str, message: str) -> Never:
+    """Lempar error spec dengan path field."""
+    raise SpecError(path, message)
+
+
+def _field(path: str, name: str) -> str:
+    """Path field turunan dari mapping."""
+    return f"{path}.{name}" if path else name
+
+
+def _item(path: str, index: int) -> str:
+    """Path item turunan dari array."""
+    return f"{path}[{index}]"
+
+
+def _mapping(value: object, path: str) -> dict[str, object]:
+    """Validasi mapping dengan kunci teks."""
+    if not isinstance(value, Mapping):
+        _fail(path, "wajib berupa mapping")
+    result: dict[str, object] = {}
+    for key, item in value.items():
+        if not isinstance(key, str):
+            _fail(path, "kunci mapping wajib berupa teks")
+        result[key] = item
+    return result
+
+
+def _items(value: object, path: str) -> list[object]:
+    """Validasi array YAML."""
+    if not isinstance(value, (list, tuple)):
+        _fail(path, "wajib berupa array")
+    return list(value)
+
+
+def _require(mapping: Mapping[str, object], key: str, path: str) -> object:
+    """Ambil field wajib atau lempar error path field."""
+    if key not in mapping:
+        _fail(_field(path, key), "wajib diisi")
+    return mapping[key]
+
+
+def _reject_unknown(mapping: Mapping[str, object], allowed: frozenset[str], path: str) -> None:
+    """Tolak setiap kunci di luar kontrak."""
+    for key in sorted(mapping):
+        if key not in allowed:
+            _fail(_field(path, key), "kunci tidak dikenal")
+
+
+def _text(value: object, path: str) -> str:
+    """Validasi teks tidak kosong."""
+    if not isinstance(value, str):
+        _fail(path, "wajib berupa teks")
+    if not value.strip():
+        _fail(path, "wajib berisi teks tidak kosong")
+    return value
+
+
+def _boolean(value: object, path: str) -> bool:
+    """Validasi boolean murni."""
+    if not isinstance(value, bool):
+        _fail(path, "wajib berupa boolean")
+    return value
+
+
+def _integer(value: object, path: str) -> int:
+    """Validasi bilangan bulat murni."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        _fail(path, "wajib berupa bilangan bulat")
+    return value
+
+
+def _weight(value: object, path: str) -> Fraction:
+    """Validasi bobot row positif dan finite, lalu ubah ke pecahan eksak."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        _fail(path, "wajib berupa angka positif")
+    if isinstance(value, float) and not math.isfinite(value):
+        _fail(path, "wajib berupa angka finite")
+    result = Fraction(str(value))
+    if result <= 0:
+        _fail(path, "wajib lebih besar dari nol")
+    return result
+
+
+def _parse_slot_samples(
+    kind: str,
+    mapping: Mapping[str, object],
+    path: str,
+) -> tuple[str | None, str | None, str]:
+    """Validasi sample_label, sample_text, dan role_text sesuai kind slot."""
+    sample_label: str | None = None
+    sample_text: str | None = None
+    role_text = "body"
+    if kind == "metric":
+        sample_label = _text(
+            _require(mapping, "sample_label", path),
+            _field(path, "sample_label"),
+        )
+    elif "sample_label" in mapping:
+        _fail(_field(path, "sample_label"), "hanya untuk slot metric")
+    if kind == "matrix":
+        sample_text = _text(
+            _require(mapping, "sample_text", path),
+            _field(path, "sample_text"),
+        )
+        if "role_text" in mapping:
+            role_text = _text(mapping["role_text"], _field(path, "role_text"))
+            if role_text not in ROLE_NAMES:
+                choices = ", ".join(sorted(ROLE_NAMES))
+                _fail(
+                    _field(path, "role_text"),
+                    f"role {role_text!r} tidak dikenal; pilihan: {choices}",
+                )
+    else:
+        if "sample_text" in mapping:
+            _fail(_field(path, "sample_text"), "hanya untuk slot matrix")
+        if "role_text" in mapping:
+            _fail(_field(path, "role_text"), "hanya untuk slot matrix")
+    return sample_label, sample_text, role_text
+
+
+def _parse_slot_flags(
+    kind: str,
+    mapping: Mapping[str, object],
+    path: str,
+) -> tuple[bool, str | None, bool, bool]:
+    """Validasi required, min_one, status, dan field satu slot."""
+    required = False
+    if "required" in mapping:
+        required = _boolean(mapping["required"], _field(path, "required"))
+    min_one: str | None = None
+    if "min_one" in mapping:
+        min_one = _text(mapping["min_one"], _field(path, "min_one"))
+    status = False
+    if "status" in mapping:
+        status = _boolean(mapping["status"], _field(path, "status"))
+        if kind != "metric":
+            _fail(_field(path, "status"), "hanya untuk slot metric")
+    field = True
+    if "field" in mapping:
+        field = _boolean(mapping["field"], _field(path, "field"))
+    return required, min_one, status, field
+
+
+def _parse_slot_kinds(
+    kind: str,
+    mapping: Mapping[str, object],
+    path: str,
+) -> tuple[str, ...]:
+    """Validasi daftar kind author yang diterima satu slot."""
+    if "accepts" not in mapping:
+        return ()
+    accepts_path = _field(path, "accepts")
+    raw_kinds = _items(mapping["accepts"], accepts_path)
+    if not raw_kinds:
+        _fail(accepts_path, "wajib berisi minimal satu kind")
+    parsed: list[str] = []
+    for index, raw_kind in enumerate(raw_kinds):
+        accepted = _text(raw_kind, _item(accepts_path, index))
+        if accepted not in SLOT_KINDS:
+            choices = ", ".join(sorted(SLOT_KINDS))
+            _fail(
+                _item(accepts_path, index),
+                f"kind {accepted!r} tidak dikenal; pilihan: {choices}",
+            )
+        parsed.append(accepted)
+    if len(parsed) != len(set(parsed)):
+        _fail(accepts_path, "memuat kind duplikat")
+    if kind not in parsed:
+        _fail(accepts_path, f"wajib memuat kind utama {kind!r}")
+    return tuple(parsed)
+
+
+def _parse_slot(name: str, value: object) -> SlotSpec:
+    """Validasi metadata satu slot."""
+    path = f"slots.{name}"
+    mapping = _mapping(value, path)
+    _reject_unknown(mapping, SLOT_KEYS, path)
+    kind = _text(_require(mapping, "type", path), _field(path, "type"))
+    if kind not in SLOT_KINDS:
+        choices = ", ".join(sorted(SLOT_KINDS))
+        _fail(_field(path, "type"), f"kind {kind!r} tidak dikenal; pilihan: {choices}")
+    role = _text(_require(mapping, "role", path), _field(path, "role"))
+    if role not in ROLE_NAMES:
+        choices = ", ".join(sorted(ROLE_NAMES))
+        _fail(_field(path, "role"), f"role {role!r} tidak dikenal; pilihan: {choices}")
+    sample = _text(_require(mapping, "sample", path), _field(path, "sample"))
+    sample_label, sample_text, role_text = _parse_slot_samples(kind, mapping, path)
+    required, min_one, status, field = _parse_slot_flags(kind, mapping, path)
+    kinds = _parse_slot_kinds(kind, mapping, path)
+    return SlotSpec(
+        name=name,
+        kind=kind,
+        role=role,
+        sample=sample,
+        sample_label=sample_label,
+        sample_text=sample_text,
+        role_text=role_text,
+        required=required,
+        min_one=min_one,
+        status=status,
+        field=field,
+        kinds=kinds,
+    )
+
+
+def _parse_area(index: int, value: object, path: str) -> Area:
+    """Validasi satu area pada layout."""
+    where = _item(f"{path}.areas", index)
+    mapping = _mapping(value, where)
+    _reject_unknown(mapping, AREA_KEYS, where)
+    name = _text(_require(mapping, "name", where), _field(where, "name"))
+    row = _integer(_require(mapping, "row", where), _field(where, "row"))
+    column = _integer(_require(mapping, "column", where), _field(where, "column"))
+    column_span = _integer(
+        _require(mapping, "column_span", where),
+        _field(where, "column_span"),
+    )
+    row_span = 1
+    if "row_span" in mapping:
+        row_span = _integer(mapping["row_span"], _field(where, "row_span"))
+    if row < 0:
+        _fail(_field(where, "row"), f"wajib nol atau lebih, bukan {row}")
+    if column < 0:
+        _fail(_field(where, "column"), f"wajib nol atau lebih, bukan {column}")
+    if column_span < 1:
+        _fail(_field(where, "column_span"), f"wajib minimal satu, bukan {column_span}")
+    if row_span < 1:
+        _fail(_field(where, "row_span"), f"wajib minimal satu, bukan {row_span}")
+    return Area(
+        name=name,
+        row=row,
+        column=column,
+        column_span=column_span,
+        row_span=row_span,
+    )
+
+
+def _parse_layout_rows(
+    path: str,
+    mapping: Mapping[str, object],
+) -> list[Fraction]:
+    """Validasi daftar row berbobot satu layout."""
+    raw_rows = _items(_require(mapping, "rows", path), _field(path, "rows"))
+    if not raw_rows:
+        _fail(_field(path, "rows"), "wajib berisi minimal satu row")
+    rows: list[Fraction] = []
+    for index, raw_row in enumerate(raw_rows):
+        row_path = _item(f"{path}.rows", index)
+        row = _mapping(raw_row, row_path)
+        _reject_unknown(row, ROW_KEYS, row_path)
+        rows.append(_weight(_require(row, "weight", row_path), _field(row_path, "weight")))
+    return rows
+
+
+def _validate_area_placement(
+    area: Area,
+    area_path: str,
+    columns: int,
+    row_count: int,
+    slots: Mapping[str, SlotSpec],
+) -> None:
+    """Validasi area terhadap slot, grid, dan syarat row span matrix."""
+    if area.name not in slots:
+        _fail(_field(area_path, "name"), f"area {area.name!r} tidak ada di slots")
+    if area.row + area.row_span > row_count:
+        _fail(
+            _field(area_path, "row"),
+            f"area {area.name!r} melewati {row_count} row layout",
+        )
+    if area.column + area.column_span > columns:
+        _fail(
+            _field(area_path, "column"),
+            f"area {area.name!r} melewati {columns} kolom grid",
+        )
+    slot = slots[area.name]
+    if slot.kind == "matrix" and area.row_span < 2:
+        _fail(
+            _field(area_path, "row_span"),
+            f"area matrix {area.name!r} wajib menempati minimal dua row",
+        )
+
+
+def _occupy_area(
+    area: Area,
+    area_path: str,
+    occupied: dict[tuple[int, int], str],
+) -> None:
+    """Tandai seluruh sel area dan tolak tumpang tindih."""
+    for row_index in range(area.row, area.row + area.row_span):
+        for column_index in range(area.column, area.column + area.column_span):
+            other = occupied.get((row_index, column_index))
+            if other is not None:
+                _fail(
+                    _field(area_path, "name"),
+                    f"area {area.name!r} bertumpuk dengan {other!r}",
+                )
+            occupied[(row_index, column_index)] = area.name
+
+
+def _parse_layout_areas(
+    path: str,
+    mapping: Mapping[str, object],
+    columns: int,
+    rows: Sequence[Fraction],
+    slots: Mapping[str, SlotSpec],
+) -> tuple[Area, ...]:
+    """Validasi area satu layout beserta keunikan dan tumpang tindihnya."""
+    raw_areas = _items(_require(mapping, "areas", path), _field(path, "areas"))
+    if not raw_areas:
+        _fail(_field(path, "areas"), "wajib berisi minimal satu area")
+    areas = tuple(_parse_area(index, raw_area, path) for index, raw_area in enumerate(raw_areas))
+    names: set[str] = set()
+    occupied: dict[tuple[int, int], str] = {}
+    for index, area in enumerate(areas):
+        area_path = _item(f"{path}.areas", index)
+        if area.name in names:
+            _fail(_field(area_path, "name"), f"area {area.name!r} duplikat")
+        names.add(area.name)
+        _validate_area_placement(area, area_path, columns, len(rows), slots)
+        _occupy_area(area, area_path, occupied)
+    return areas
+
+
+def _parse_layout(
+    layout_id: str,
+    value: object,
+    columns: int,
+    slots: Mapping[str, SlotSpec],
+) -> LayoutSpec:
+    """Validasi satu layout: row, area, rentang, dan tumpang tindih."""
+    path = f"layouts.{layout_id}"
+    if layout_id not in LAYOUT_NAMES:
+        _fail(path, f"layout {layout_id!r} tidak dikenal")
+    mapping = _mapping(value, path)
+    _reject_unknown(mapping, LAYOUT_KEYS, path)
+    rows = _parse_layout_rows(path, mapping)
+    areas = _parse_layout_areas(path, mapping, columns, rows, slots)
+    align = "left"
+    if "align" in mapping:
+        align = _text(mapping["align"], _field(path, "align"))
+        if align not in ALIGN_NAMES:
+            choices = ", ".join(sorted(ALIGN_NAMES))
+            _fail(_field(path, "align"), f"align {align!r} tidak dikenal; pilihan: {choices}")
+    return LayoutSpec(
+        layout_id=layout_id,
+        rows=tuple(rows),
+        areas=areas,
+        align=align,
+    )
+
+
+def parse_spec(value: object) -> Spec:
+    """Validasi mapping spec dan kembalikan :class:`Spec` immutable."""
+    root = _mapping(value, "")
+    _reject_unknown(root, TOP_LEVEL_KEYS, "")
+    version = _integer(_require(root, "version", ""), "version")
+    if version != SPEC_VERSION:
+        _fail("version", f"wajib {SPEC_VERSION}, bukan {version}")
+    grid = _mapping(_require(root, "grid", ""), "grid")
+    _reject_unknown(grid, GRID_KEYS, "grid")
+    columns = _integer(_require(grid, "columns", "grid"), "grid.columns")
+    if columns < 1:
+        _fail("grid.columns", f"wajib minimal satu, bukan {columns}")
+    raw_slots = _mapping(_require(root, "slots", ""), "slots")
+    if not raw_slots:
+        _fail("slots", "wajib berisi minimal satu slot")
+    slots = {name: _parse_slot(name, raw_slot) for name, raw_slot in raw_slots.items()}
+    raw_layouts = _mapping(_require(root, "layouts", ""), "layouts")
+    unknown = [name for name in raw_layouts if name not in LAYOUT_NAMES]
+    if unknown:
+        _fail(f"layouts.{unknown[0]}", f"layout {unknown[0]!r} tidak dikenal")
+    missing = [name for name in LAYOUT_NAMES if name not in raw_layouts]
+    if missing:
+        _fail("layouts", f"kehilangan layout: {', '.join(missing)}")
+    if tuple(raw_layouts) != LAYOUT_NAMES:
+        _fail("layouts", f"wajib memuat {len(LAYOUT_NAMES)} layout sesuai urutan kontrak")
+    layouts = tuple(_parse_layout(name, raw_layouts[name], columns, slots) for name in LAYOUT_NAMES)
+    referenced = {area.name for layout in layouts for area in layout.areas}
+    unused = sorted(set(slots) - referenced)
+    if unused:
+        _fail("slots", f"slot tidak dipakai layout mana pun: {', '.join(unused)}")
+    return Spec(
+        version=version,
+        columns=columns,
+        layouts=layouts,
+        slots=MappingProxyType(slots),
+    )
+
+
+def _load_text(text: str) -> Spec:
+    """Parse teks YAML menjadi spec tervalidasi."""
+    loader = YAML(typ="safe", pure=True)
+    loader.allow_duplicate_keys = False
+    try:
+        value = loader.load(text)
+    except YAMLError as error:
+        _fail("spec", f"spec template bukan YAML valid: {error}")
+    return parse_spec(value)
+
+
+@lru_cache(maxsize=1)
+def default_spec() -> Spec:
+    """Muat spec bawaan package data satu kali."""
+    resource = resources.files(SPEC_PACKAGE).joinpath(SPEC_RESOURCE)
+    try:
+        text = resource.read_text(encoding="utf-8-sig")
+    except OSError as error:
+        _fail("spec", f"spec template tidak dapat dibaca: {error}")
+    return _load_text(text)
+
+
+def load_spec(path: Path | None = None) -> Spec:
+    """Muat spec bawaan atau spec eksplisit dari path."""
+    if path is None:
+        return default_spec()
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except OSError as error:
+        _fail("spec", f"spec template tidak dapat dibaca: {path}: {error}")
+    return _load_text(text)
+
+
+def row_heights(
+    rows: Sequence[Fraction],
+    content_height: int,
+    row_gap: int,
+) -> tuple[int, ...]:
+    """Hitung tinggi setiap row dari bobot relatif dan row gap."""
+    if not rows:
+        _fail("layouts", "layout wajib memiliki minimal satu row")
+    available = content_height - row_gap * (len(rows) - 1)
+    if available <= 0:
+        _fail("layouts", "row gap menghabiskan tinggi area konten")
+    total_weight = sum(rows, Fraction(0))
+    boundaries: list[int] = [0]
+    cumulative = Fraction(0)
+    for weight in rows:
+        cumulative += weight
+        boundaries.append(round(available * cumulative / total_weight))
+    heights = tuple(
+        boundaries[index + 1] - boundaries[index] for index in range(len(boundaries) - 1)
+    )
+    if any(height <= 0 for height in heights):
+        _fail("layouts", "bobot row menghasilkan tinggi nol")
+    if sum(heights) != available:
+        _fail("layouts", "pembulatan tinggi row tidak mengisi area konten")
+    return heights
+
+
+def row_rect(
+    area: Area,
+    row: int,
+    heights: Sequence[int],
+    grid: Grid,
+) -> tuple[int, int, int, int]:
+    """Rect satu row di dalam rentang kolom sebuah area."""
+    if not 0 <= row < len(heights):
+        _fail("layouts", f"row {row} di luar rentang layout")
+    top = grid.content_top_emu + sum(heights[:row]) + grid.row_gap_emu * row
+    return (
+        grid.column_left(area.column),
+        top,
+        grid.span_width(area.column_span),
+        heights[row],
+    )
+
+
+def area_rect(
+    area: Area,
+    heights: Sequence[int],
+    grid: Grid,
+) -> tuple[int, int, int, int]:
+    """Rect area dari baris awal, rentang row, dan rentang kolom."""
+    if area.row + area.row_span > len(heights):
+        _fail("layouts", f"area {area.name!r} melewati row layout")
+    left, top, width, _ = row_rect(area, area.row, heights, grid)
+    height = sum(heights[area.row : area.row + area.row_span])
+    height += grid.row_gap_emu * (area.row_span - 1)
+    return (left, top, width, height)
+
+
+__all__ = [
+    "ALIGN_NAMES",
+    "LAYOUT_NAMES",
+    "ROLE_NAMES",
+    "SLOT_KINDS",
+    "SPEC_VERSION",
+    "Area",
+    "Grid",
+    "LayoutSpec",
+    "SlotSpec",
+    "Spec",
+    "SpecError",
+    "area_rect",
+    "default_spec",
+    "load_spec",
+    "parse_spec",
+    "row_heights",
+    "row_rect",
+]

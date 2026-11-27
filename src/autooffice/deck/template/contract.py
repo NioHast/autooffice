@@ -1,4 +1,10 @@
-"""Kontrak berkas template PPTX terhadap spec layout."""
+"""Kontrak berkas template PPTX terhadap spec grid area.
+
+Kontrak menurunkan placeholder, jumlah shape, dan rect setiap area dari
+``template/spec.py``. Geometri dihitung dari bobot row dan token theme yang
+sama dengan generator sehingga perubahan span pada spec terdeteksi sebagai
+pelanggaran template, bukan hanya perubahan nama shape.
+"""
 
 from collections import Counter
 from collections.abc import Mapping
@@ -11,34 +17,27 @@ from pptx import Presentation
 from pptx.exc import PackageNotFoundError
 from pptx.presentation import Presentation as PresentationType
 from pptx.slide import Slide
-from ruamel.yaml import YAML
-from ruamel.yaml.error import YAMLError
+
+from autooffice.design.theme import resolve_theme
 
 from ..errors import DECK_TEMPLATE, DeckError
+from .spec import (
+    LAYOUT_NAMES,
+    Area,
+    Grid,
+    LayoutSpec,
+    SlotSpec,
+    Spec,
+    SpecError,
+    area_rect,
+    load_spec,
+    row_heights,
+    row_rect,
+)
 
 DATA_PACKAGE = "autooffice.deck"
-SPEC_RESOURCE = "data/template-spec.yaml"
 TEMPLATE_RESOURCE_DIR = "data/templates"
-LAYOUT_NAMES: tuple[str, ...] = (
-    "cover",
-    "toc",
-    "content",
-    "background",
-    "flow",
-    "kpi",
-    "table",
-    "chart",
-    "diagram",
-    "closing",
-    "prose",
-    "image-full",
-    "image-split",
-    "chart-split",
-    "comparison",
-    "matrix",
-)
 THEME_NAMES: tuple[str, ...] = ("indigo", "hitam")
-SLOT_TYPES = frozenset({"text", "bullets", "table", "chart", "diagram", "metric", "image"})
 PLACEHOLDER_PREFIX = "ph_"
 
 
@@ -66,8 +65,17 @@ class TemplateReport:
 class _LayoutContract:
     """Layout dan placeholder yang diwajibkan spec."""
 
-    layout: str
+    layout: LayoutSpec
     placeholders: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _ExpectedShape:
+    """Nama shape dan rect yang diharapkan untuk satu area."""
+
+    name: str
+    rect: tuple[int, int, int, int]
+    exact: bool = True
 
 
 def _fail(path: str, message: str) -> Never:
@@ -75,115 +83,94 @@ def _fail(path: str, message: str) -> Never:
     raise DeckError(DECK_TEMPLATE, message, path=path)
 
 
-def _mapping(value: object, path: str) -> dict[str, object]:
-    """Validasi mapping spec."""
-    if not isinstance(value, Mapping):
-        _fail(path, "wajib berupa mapping")
-    result: dict[str, object] = {}
-    for key, item in value.items():
-        if not isinstance(key, str):
-            _fail(path, "kunci mapping wajib berupa teks")
-        result[key] = item
-    return result
-
-
-def _items(value: object, path: str) -> list[object]:
-    """Validasi array spec."""
-    if not isinstance(value, (list, tuple)):
-        _fail(path, "wajib berupa array")
-    return list(value)
-
-
-def _text(value: object, path: str) -> str:
-    """Validasi teks spec tidak kosong."""
-    if not isinstance(value, str):
-        _fail(path, "wajib berupa teks")
-    text = value.strip()
-    if not text:
-        _fail(path, "wajib berisi teks tidak kosong")
-    return text
-
-
-def _load_spec(path: Path | None) -> dict[str, object]:
-    """Baca spec template dari package data atau path eksplisit."""
-    source = path if path is not None else resources.files(DATA_PACKAGE).joinpath(SPEC_RESOURCE)
+def _load_spec_or_fail(path: Path | None) -> Spec:
+    """Muat spec atau ubah error loader menjadi DECK-TEMPLATE."""
     try:
-        text = source.read_text(encoding="utf-8-sig")
-    except OSError as error:
-        _fail("spec", f"spec template tidak dapat dibaca: {error}")
-    loader = YAML(typ="safe", pure=True)
-    loader.allow_duplicate_keys = False
-    try:
-        value = loader.load(text)
-    except YAMLError as error:
-        _fail("spec", f"spec template bukan YAML valid: {error}")
-    return _mapping(value, "spec")
+        return load_spec(path)
+    except SpecError as error:
+        _fail(error.path or "spec", error.message)
 
 
-def _slot_specs(spec: Mapping[str, object]) -> dict[str, str]:
-    """Petakan slot ke tipe dari spec."""
-    raw_slots = _mapping(spec.get("slots"), "slots")
-    result: dict[str, str] = {}
-    for slot_id, raw_slot in raw_slots.items():
-        path = f"slots.{slot_id}"
-        slot = _mapping(raw_slot, path)
-        kind = _text(slot.get("type"), f"{path}.type")
-        if kind not in SLOT_TYPES:
-            _fail(f"{path}.type", f"tipe slot {kind!r} tidak dikenal")
-        result[slot_id] = kind
-    return result
+def _placeholder_names(area: Area, slot: SlotSpec) -> tuple[str, ...]:
+    """Nama shape placeholder untuk satu area sesuai kind slot."""
+    if slot.kind == "metric":
+        return (f"{PLACEHOLDER_PREFIX}{area.name}_value", f"{PLACEHOLDER_PREFIX}{area.name}_label")
+    if slot.kind == "matrix":
+        return (f"{PLACEHOLDER_PREFIX}{area.name}_heading", f"{PLACEHOLDER_PREFIX}{area.name}_text")
+    return (f"{PLACEHOLDER_PREFIX}{area.name}",)
 
 
-def _expected_placeholders(
-    slot_ids: tuple[str, ...],
-    slot_types: Mapping[str, str],
-) -> tuple[str, ...]:
-    """Daftar nama shape placeholder untuk satu layout."""
-    result: list[str] = []
-    for slot_id in slot_ids:
-        if slot_id not in slot_types:
-            _fail("slots", f"slot {slot_id!r} tidak didefinisikan")
-        if slot_types[slot_id] == "metric":
-            result.extend(
-                (f"{PLACEHOLDER_PREFIX}{slot_id}_value", f"{PLACEHOLDER_PREFIX}{slot_id}_label")
-            )
-        else:
-            result.append(f"{PLACEHOLDER_PREFIX}{slot_id}")
-    return tuple(result)
-
-
-def _layout_contracts(spec: Mapping[str, object]) -> tuple[_LayoutContract, ...]:
-    """Baca urutan layout dan placeholder yang diwajibkan spec."""
-    slot_types = _slot_specs(spec)
-    raw_layouts = _mapping(spec.get("layouts"), "layouts")
+def _layout_contracts(spec: Spec) -> tuple[_LayoutContract, ...]:
+    """Turunkan placeholder setiap layout dari area dan slot spec."""
     contracts: list[_LayoutContract] = []
-    for layout, raw_layout in raw_layouts.items():
-        path = f"layouts.{layout}"
-        if layout not in LAYOUT_NAMES:
-            _fail(path, f"layout {layout!r} tidak dikenal")
-        layout_mapping = _mapping(raw_layout, path)
-        rows = _items(layout_mapping.get("rows"), f"{path}.rows")
-        slot_ids: list[str] = []
-        for row_index, raw_row in enumerate(rows):
-            row = _mapping(raw_row, f"{path}.rows[{row_index}]")
-            raw_slots = _items(row.get("slots"), f"{path}.rows[{row_index}].slots")
-            slot_ids.extend(
-                _text(item, f"{path}.rows[{row_index}].slots[{slot_index}]")
-                for slot_index, item in enumerate(raw_slots)
-            )
-        contracts.append(
-            _LayoutContract(
-                layout=layout,
-                placeholders=_expected_placeholders(tuple(slot_ids), slot_types),
-            )
-        )
-    names = tuple(contract.layout for contract in contracts)
+    for layout in spec.layouts:
+        placeholders: list[str] = []
+        for area in layout.areas:
+            slot = spec.slots[area.name]
+            placeholders.extend(_placeholder_names(area, slot))
+        contracts.append(_LayoutContract(layout=layout, placeholders=tuple(placeholders)))
+    names = tuple(contract.layout.layout_id for contract in contracts)
     if names != LAYOUT_NAMES:
         _fail(
             "layouts",
             f"spec wajib memuat {len(LAYOUT_NAMES)} layout sesuai urutan kontrak",
         )
     return tuple(contracts)
+
+
+def _metric_rects(
+    area: Area,
+    slot: SlotSpec,
+    heights: tuple[int, ...],
+    grid: Grid,
+) -> tuple[_ExpectedShape, ...]:
+    """Rect area untuk pasangan shape metric."""
+    rect = area_rect(area, heights, grid)
+    return tuple(
+        _ExpectedShape(name=name, rect=rect, exact=False) for name in _placeholder_names(area, slot)
+    )
+
+
+def _matrix_rects(
+    area: Area,
+    slot: SlotSpec,
+    heights: tuple[int, ...],
+    grid: Grid,
+) -> tuple[_ExpectedShape, ...]:
+    """Rect heading dan teks matrix dari row yang dilintasi area."""
+    left, top, width, heading_height = row_rect(area, area.row, heights, grid)
+    height = area_rect(area, heights, grid)[3]
+    text_top = top + heading_height + grid.row_gap_emu
+    text_height = height - heading_height - grid.row_gap_emu
+    heading, text = _placeholder_names(area, slot)
+    return (
+        _ExpectedShape(name=heading, rect=(left, top, width, heading_height)),
+        _ExpectedShape(name=text, rect=(left, text_top, width, text_height)),
+    )
+
+
+def _expected_shapes(
+    contract: _LayoutContract,
+    slots: Mapping[str, SlotSpec],
+    heights: tuple[int, ...],
+    grid: Grid,
+) -> tuple[_ExpectedShape, ...]:
+    """Daftar shape dan rect yang diharapkan untuk satu layout."""
+    expected: list[_ExpectedShape] = []
+    for area in contract.layout.areas:
+        slot = slots[area.name]
+        if slot.kind == "metric":
+            expected.extend(_metric_rects(area, slot, heights, grid))
+        elif slot.kind == "matrix":
+            expected.extend(_matrix_rects(area, slot, heights, grid))
+        else:
+            expected.append(
+                _ExpectedShape(
+                    name=f"{PLACEHOLDER_PREFIX}{area.name}",
+                    rect=area_rect(area, heights, grid),
+                )
+            )
+    return tuple(expected)
 
 
 def _slide_violations(
@@ -196,7 +183,7 @@ def _slide_violations(
     counts = Counter(names)
     expected = set(contract.placeholders)
     actual = set(names)
-    prefix = f"slides[{index}] layout {contract.layout!r}"
+    prefix = f"slides[{index}] layout {contract.layout.layout_id!r}"
     violations: list[str] = []
     for name in sorted(expected - actual):
         violations.append(f"{prefix} kehilangan placeholder {name!r}")
@@ -205,6 +192,49 @@ def _slide_violations(
     for name in sorted(name for name, count in counts.items() if count > 1):
         violations.append(f"{prefix} menduplikasi placeholder {name!r}")
     return tuple(violations)
+
+
+def _geometry_violations(
+    index: int,
+    contract: _LayoutContract,
+    slide: Slide,
+    slots: Mapping[str, SlotSpec],
+    grid: Grid,
+) -> tuple[str, ...]:
+    """Bandingkan rect shape dengan rect area yang dihitung dari spec."""
+    heights = row_heights(contract.layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    shapes = {
+        shape.name: shape for shape in slide.shapes if shape.name.startswith(PLACEHOLDER_PREFIX)
+    }
+    prefix = f"slides[{index}] layout {contract.layout.layout_id!r}"
+    violations: list[str] = []
+    for expected in _expected_shapes(contract, slots, heights, grid):
+        shape = shapes.get(expected.name)
+        if shape is None:
+            continue
+        actual = (shape.left, shape.top, shape.width, shape.height)
+        if expected.exact:
+            if actual != expected.rect:
+                violations.append(
+                    f"{prefix} area {expected.name!r} memakai rect {actual}, "
+                    f"diharapkan {expected.rect}"
+                )
+        elif actual[0] != expected.rect[0] or actual[2] != expected.rect[2]:
+            violations.append(
+                f"{prefix} area {expected.name!r} memakai kolom {actual[0]}:{actual[2]}, "
+                f"diharapkan {expected.rect[0]}:{expected.rect[2]}"
+            )
+    return tuple(violations)
+
+
+def _validate_grid_columns(spec: Spec, grid: Grid) -> None:
+    """Pastikan jumlah kolom spec sama dengan token grid theme."""
+    if spec.columns == grid.columns:
+        return
+    _fail(
+        "grid.columns",
+        f"spec.grid.columns {spec.columns} tidak sama dengan grid theme {grid.columns}",
+    )
 
 
 def _open_presentation(theme: str, path: Path | None) -> PresentationType:
@@ -230,7 +260,9 @@ def check_template(
     """Periksa satu template dan kembalikan laporan tanpa melempar pelanggaran."""
     if theme not in THEME_NAMES:
         _fail("theme", f"theme {theme!r} tidak dikenal; pilihan: {', '.join(THEME_NAMES)}")
-    spec = _load_spec(spec_path)
+    spec = _load_spec_or_fail(spec_path)
+    grid = Grid.from_theme(resolve_theme(theme))
+    _validate_grid_columns(spec, grid)
     contracts = _layout_contracts(spec)
     presentation = _open_presentation(theme, path)
     slides = tuple(presentation.slides)
@@ -247,13 +279,16 @@ def check_template(
             continue
         contract = contracts[index]
         violations.extend(_slide_violations(index, contract, slide))
+        violations.extend(_geometry_violations(index, contract, slide, spec.slots, grid))
         shape_counts.append(len(slide.shapes))
     for index in range(len(slides), len(contracts)):
-        violations.append(f"slides[{index}] layout {contracts[index].layout!r} tidak ditemukan")
+        violations.append(
+            f"slides[{index}] layout {contracts[index].layout.layout_id!r} tidak ditemukan"
+        )
         shape_counts.append(0)
     return TemplateReport(
         theme=theme,
-        layouts=tuple(contract.layout for contract in contracts),
+        layouts=tuple(contract.layout.layout_id for contract in contracts),
         shape_counts=tuple(shape_counts),
         violations=tuple(violations),
     )
@@ -272,7 +307,9 @@ def assert_template(theme: str, *, path: Path | None = None) -> TemplateReport:
 
 
 __all__ = [
+    "DATA_PACKAGE",
     "LAYOUT_NAMES",
+    "TEMPLATE_RESOURCE_DIR",
     "THEME_NAMES",
     "TemplateReport",
     "assert_template",

@@ -36,7 +36,7 @@ deck.yaml   copy.yaml   transcripts.md   assets/   diagrams/
           schema v2 -> DeckIR
                     |
                     v
-          template contract (16 layout, 2 theme)
+          template spec v2 + contract (16 layout, 2 theme)
                     |
                     v
           copy checker
@@ -101,14 +101,17 @@ dipakai untuk pull/diff/apply.
 
 ## Template dan binder
 
-Geometri berasal dari template. `template-spec.yaml` menyimpan 16 layout, row,
-bobot, span, dan sample; generator menghitung koordinat dari token. Binder
-membuka template, meng-clone slide layout, mengisi placeholder `ph_*`,
-mengganti media dengan objek native, lalu menghapus slide template.
+Geometri berasal dari template. Spec v2 di `template/spec.py` adalah satu
+sumber spec: 16 layout, row berbobot, dan area bernama yang dapat menempati
+beberapa baris/kolom. Data spec disertakan sebagai `template-spec.yaml`;
+generator menghitung koordinat dari token. Binder membuka template, meng-clone
+slide layout, mengisi placeholder `ph_*`, mengganti media dengan objek native,
+lalu menghapus slide template.
 
-Binder tidak menciptakan teks dan tidak mengukur ulang posisi. Satu-satunya
-pengukuran runtime adalah tinggi tabel; bila melebihi rect, build memberi
-warning. Tidak ada autofit atau shrink teks.
+Binder tidak menciptakan teks, tidak membuat shape area baru, dan tidak
+mengukur ulang posisi. Pemeriksaan kapasitas tabel, code, dan quote memakai
+tinggi area; bila melebihi, build gagal dengan **DECK-FIT**. Tidak ada autofit
+atau shrink teks.
 
 ## Copy dan transkrip
 
@@ -143,8 +146,10 @@ menghapus placeholder, dan menyimpan state. Tidak ada pull, diff, atau apply.
 - Layout tidak menciptakan teks, block, atau fallback.
 - Tabel dan chart native; chart tidak menjadi gambar.
 - Template memakai Arial tanpa embedding font.
-- Tidak ada shrink atau pemotongan teks diam-diam.
-- Semua geometri berasal dari template/spec/token.
+- Tidak ada shrink atau pemotongan teks diam-diam; kapasitas tabel, code, dan
+  quote yang melebihi area menjadi **DECK-FIT**.
+- Semua geometri berasal dari template/spec/token; binder tidak membuat shape
+  area baru.
 - Tidak ada jaringan atau LLM di `check`; Google hanya untuk target `slides`.
 
 ## Modul
@@ -155,7 +160,7 @@ menghapus placeholder, dan menyimpan state. Tidak ada pull, diff, atau apply.
 | IR | `autooffice.deck.model.ir` |
 | Copy checker | `autooffice.deck.copy.checker`, `autooffice.deck.copy.config` |
 | Transkrip | `autooffice.deck.transcript` |
-| Template | `autooffice.deck.template.contract` |
+| Template | `template/spec.py`, `autooffice.deck.template.contract` |
 | Binder | `autooffice.deck.render.binder` |
 | Build dan normalisasi | `autooffice.deck.render.build` |
 | Verifier | `autooffice.deck.verify.output` |

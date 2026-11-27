@@ -15,6 +15,15 @@
   [kontrak design token](../contracts/design-token.md); dan
   `dist/deck-visual-final/VERIFICATION.md`.
 
+> **Superseded sebagian (2026-11-27).** Untuk deck v2, `code` dan `quote`
+> dirender sebagai teks pada shape area body. Binder tidak membuat card, fill,
+> border, atau shape dekoratif baru; ukuran dan line-height berasal dari token.
+> Klaim "code card" di Keputusan 1 dan 3, Kebijakan card, Konsekuensi, dan
+> Bukti di bawah adalah riwayat v1 dan tidak berlaku pada kontrak deck v2. Lihat
+> [ADR 0025](0025-deck-grid-areas.md),
+> [kontrak block](../contracts/block-spec.md), dan
+> [kontrak renderer PPTX](../contracts/pptx-renderer.md).
+
 ## Daftar Isi
 
 - [Konteks](#konteks)
@@ -109,7 +118,8 @@ Nilai token tipografi yang berlaku:
   belum mencapai maksimum. Tidak ada grid vertikal internal.
 - Code menggambar kartu native dengan fill `surface`, border `border`, lebar
   garis `divider_emu`, radius `radius.md_emu`, dan shadow dimatikan. Filename
-  dan teks code berada di atas kartu.
+  dan teks code berada di atas kartu. (Perilaku v1; pada deck v2 code adalah
+  teks pada shape body tanpa card — lihat catatan superseded.)
 - Chart memakai title `label_pt` 14 pt tebal, data label nilai aktif untuk
   `bar`, `line`, dan `donut`, serta gridline hanya di value axis dengan lebar
   `divider_emu` (1 pt). Tick dan legend memakai `minimum_pt`.
@@ -299,7 +309,10 @@ sebelum centering chart; verifikasi chart setelah perubahan ini dilakukan pada
 
 ## Status
 
-Diterima. Perubahan kontrak `LayoutSpec`, nilai token tipografi, perilaku
+Diterima untuk riwayat v1, dengan bagian **code card** dan **Kebijakan card**
+yang menyebut code/quote superseded oleh [ADR 0025](0025-deck-grid-areas.md)
+untuk deck v2. Pada deck v2, `code` dan `quote` adalah teks pada shape area
+body tanpa card. Perubahan kontrak `LayoutSpec`, nilai token tipografi, perilaku
 renderer, kebijakan header, atau kebijakan `vertical_align` preset setelah ini
 memerlukan ADR baru. Golden visual dan render PNG harus diperbarui di lane
 verifikasi visual sebelum klaim final.
