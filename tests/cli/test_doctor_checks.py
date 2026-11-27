@@ -9,13 +9,12 @@ import autooffice.google
 from autooffice.cli import doctor
 from autooffice.design import fonts
 
-CHECK_NAMES = ("python", "pandoc", "plantuml", "font-assets", "google", "workspace")
+CHECK_NAMES = ("python", "pandoc", "font-assets", "google", "workspace")
 
 
 def _status(
     *,
     pandoc: bool,
-    plantuml: bool,
     google: bool = True,
     font_assets: bool = True,
 ) -> dict[str, bool]:
@@ -23,7 +22,6 @@ def _status(
     return {
         "python": True,
         "pandoc": pandoc,
-        "plantuml": plantuml,
         "font-assets": font_assets,
         "google": google,
         "workspace": True,
@@ -34,20 +32,11 @@ def _patch_offline(
     monkeypatch: pytest.MonkeyPatch,
     *,
     tools: dict[str, str] | None = None,
-    plantuml_status: tuple[bool, str] | None = None,
     font_assets_status: tuple[bool, str] = (True, "aset font siap"),
     google_status: tuple[bool, str] | None = (True, "google siap"),
 ) -> None:
-    """Isolasi doctor dari tool terpasang, PlantUML nyata, dan jaringan."""
+    """Isolasi doctor dari tool terpasang dan jaringan."""
     available = tools or {}
-    plantuml = Path(available["plantuml"]) if "plantuml" in available else None
-    status = plantuml_status
-    if status is None:
-        status = (
-            (True, f"1.2026.10 - {plantuml}")
-            if plantuml is not None
-            else (False, "tidak ditemukan; set AUTOOFFICE_PLANTUML untuk diagram PlantUML")
-        )
 
     monkeypatch.setattr(doctor, "_find_tool", lambda name: available.get(name))
     monkeypatch.setattr(
@@ -55,7 +44,6 @@ def _patch_offline(
         "_tool_version",
         lambda command: f"{command} 3.13.2" if command else None,
     )
-    monkeypatch.setattr(doctor, "_plantuml_status", lambda: status)
     monkeypatch.setattr(doctor, "_font_assets_status", lambda: font_assets_status)
     if google_status is not None:
         monkeypatch.setattr(doctor, "_google_status", lambda: google_status)
@@ -67,37 +55,37 @@ def _patch_offline(
     [
         pytest.param(
             None,
-            {"pandoc": "pandoc", "plantuml": "/opt/plantuml"},
+            {"pandoc": "pandoc"},
             {"python", "workspace", "pandoc", "font-assets"},
-            _status(pandoc=True, plantuml=True),
+            _status(pandoc=True),
             id="default-targets",
         ),
         pytest.param(
             ("docx",),
             {"pandoc": "pandoc"},
             {"python", "workspace", "pandoc"},
-            _status(pandoc=True, plantuml=False),
+            _status(pandoc=True),
             id="docx",
         ),
         pytest.param(
             ("pptx",),
-            {"plantuml": "/opt/plantuml"},
+            {},
             {"python", "workspace", "font-assets"},
-            _status(pandoc=False, plantuml=True),
+            _status(pandoc=False),
             id="pptx",
         ),
         pytest.param(
             ("slides",),
             {},
             {"python", "workspace", "font-assets", "google"},
-            _status(pandoc=False, plantuml=False),
+            _status(pandoc=False),
             id="slides",
         ),
         pytest.param(
             ("docx", "pptx", "slides"),
-            {"pandoc": "pandoc", "plantuml": "/opt/plantuml"},
+            {"pandoc": "pandoc"},
             {"python", "workspace", "pandoc", "font-assets", "google"},
-            _status(pandoc=True, plantuml=True),
+            _status(pandoc=True),
             id="all-targets",
         ),
     ],
@@ -118,83 +106,6 @@ def test_doctor_required_checks_and_status_follow_targets(
     assert {check.name: check.ok for check in report.checks} == ok
     assert report.ok is True
     assert report.targets == targets
-
-
-def test_doctor_plantuml_check_reports_version_and_path(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    executable = tmp_path / "plantuml.jar"
-    _patch_offline(monkeypatch, tools={"plantuml": str(executable)})
-
-    report = doctor.doctor_report(("pptx",))
-
-    check = next(check for check in report.checks if check.name == "plantuml")
-    assert check.ok is True
-    assert check.required is False
-    assert check.detail == f"1.2026.10 - {executable}"
-    assert report.ok is True
-
-
-def test_doctor_missing_plantuml_is_optional(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _patch_offline(monkeypatch, tools={"pandoc": "pandoc"})
-
-    report = doctor.doctor_report(None)
-
-    check = next(check for check in report.checks if check.name == "plantuml")
-    assert check.ok is False
-    assert check.required is False
-    assert check.detail == "tidak ditemukan; set AUTOOFFICE_PLANTUML untuk diagram PlantUML"
-    assert report.ok is True
-
-
-def test_doctor_plantuml_without_java_reports_missing_env(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    executable = tmp_path / "plantuml.jar"
-    _patch_offline(
-        monkeypatch,
-        tools={"plantuml": str(executable)},
-        plantuml_status=(False, f"{executable} (java belum diset: AUTOOFFICE_JAVA)"),
-    )
-
-    report = doctor.doctor_report(("pptx",))
-
-    check = next(check for check in report.checks if check.name == "plantuml")
-    assert check.ok is False
-    assert check.required is False
-    assert str(executable) in check.detail
-    assert "AUTOOFFICE_JAVA" in check.detail
-    assert report.ok is True
-
-
-def test_plantuml_status_uses_renderer_environment(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    jar = tmp_path / "plantuml.jar"
-    java = tmp_path / "java.exe"
-    jar.write_bytes(b"jar")
-    java.write_bytes(b"java")
-    monkeypatch.setenv("AUTOOFFICE_PLANTUML", str(jar))
-    monkeypatch.setenv("AUTOOFFICE_JAVA", str(java))
-
-    assert doctor._plantuml_status() == (True, f"{jar} - {java}")
-
-
-def test_plantuml_status_reports_missing_environment(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("AUTOOFFICE_PLANTUML", raising=False)
-    monkeypatch.delenv("AUTOOFFICE_JAVA", raising=False)
-
-    ok, detail = doctor._plantuml_status()
-
-    assert ok is False
-    assert "AUTOOFFICE_PLANTUML" in detail
 
 
 def test_doctor_slides_requires_font_assets(
@@ -476,7 +387,7 @@ def test_doctor_report_survives_google_auth_find_spec_error(
     names = {check.name for check in report.checks}
     assert google.ok is False
     assert "google.auth" in google.detail
-    assert {"pandoc", "plantuml", "font-assets"} <= names
+    assert {"pandoc", "font-assets"} <= names
     assert "fonts" not in names
     assert {"word", "powerpoint", "pywin32"} & names == set()
     assert report.ok is True
