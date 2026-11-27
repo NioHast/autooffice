@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "0fd0934b296cedbcf67044abdb6e59b7aeb3b28d8d92cc854d5a4b3048e4a5bc",
+  "docx_sha256": "d95472422ad0921804f65423feb2b23ec028ad1d0d1e4f9e22d2d370d792fd8d",
   "docx_file": "08-campuran.docx",
   "paragraph_count": 23,
   "table_count": 1,
@@ -94,7 +94,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Tabel \\s 1"
+      ],
       "in_table": false
     },
     {
@@ -184,7 +186,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Gambar \\s 1"
+      ],
       "in_table": false
     },
     {

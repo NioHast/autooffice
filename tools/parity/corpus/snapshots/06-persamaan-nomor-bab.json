@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "document": "docs/06-persamaan-nomor-bab.md",
-  "source_sha256": "8bac61b0f1d998afdcd858577af32a2716ef90d13f8e9a755fd370a768d904b2",
+  "source_sha256": "a578c35d3d5922da5cd8cc5d8d15857282f6f37349ab2a442ee31cc6aa3200c9",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "97038dbc474550e2ba26804e003147665ccba607e4314941041ff0606d8c66ab",
+  "docx_sha256": "41f2b92c2417c95272911afb78eba939eeef41f03dc44b6501ed1d1b2979ac30",
   "docx_file": "06-persamaan-nomor-bab.docx",
   "paragraph_count": 12,
   "table_count": 0,
@@ -39,7 +39,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Persamaan \\s 1"
+      ],
       "in_table": false
     },
     {
@@ -89,7 +91,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Persamaan \\s 1"
+      ],
       "in_table": false
     },
     {

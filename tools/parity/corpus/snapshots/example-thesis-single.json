@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "document": "examples/thesis-single/document.md",
-  "source_sha256": "e598234b669daedfe52850b90f923620c26f9b5171e5cb05e6f1c3426139e19a",
+  "source_sha256": "d1d8b094b1257c467e09f20c6e90d99a6ef889024910faf4933e017bb931cc11",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "e1dc4cb0dbe38777be44e014fefc34653f852ca801bf8fe064543bb6b18fc517",
+  "docx_sha256": "1c77c90cf984b14bc730f3c488efad4020eda38f08a9e78ab5aff26749abb4b1",
   "docx_file": "Tugas.docx",
   "paragraph_count": 142,
   "table_count": 2,
@@ -437,7 +437,7 @@
       "spacing": null,
       "ind": null,
       "fields": [
-        "TOC \\f \"Table\" \\h"
+        "TOC \\c \"Tabel\" \\h"
       ],
       "in_table": false
     },
@@ -459,7 +459,7 @@
       "spacing": null,
       "ind": null,
       "fields": [
-        "TOC \\f \"Figure\" \\h"
+        "TOC \\c \"Gambar\" \\h"
       ],
       "in_table": false
     },
@@ -681,7 +681,7 @@
       "spacing": null,
       "ind": null,
       "fields": [
-        "TC \"Tabel 2.1 Pemetaan lapisan pipeline AutoOffice\" \\f \"Table\" \\l 1"
+        "SEQ Tabel \\s 1"
       ],
       "in_table": false
     },
@@ -893,7 +893,7 @@
       "spacing": null,
       "ind": null,
       "fields": [
-        "TC \"Gambar 3.1 Alur validasi dan build dokumen\" \\f \"Figure\" \\l 1"
+        "SEQ Gambar \\s 1"
       ],
       "in_table": false
     },
@@ -964,7 +964,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Persamaan \\s 1"
+      ],
       "in_table": false
     },
     {
@@ -1045,7 +1047,7 @@
       "spacing": null,
       "ind": null,
       "fields": [
-        "TC \"Gambar 4.1 Arsitektur pipeline AutoOffice dari Markdown hingga DOCX\" \\f \"Figure\" \\l 1"
+        "SEQ Gambar \\s 1"
       ],
       "in_table": false
     },
@@ -1077,7 +1079,7 @@
       "spacing": null,
       "ind": null,
       "fields": [
-        "TC \"Tabel 4.1 Aspek yang diperiksa autooffice check pada contoh tesis\" \\f \"Table\" \\l 1"
+        "SEQ Tabel \\s 1"
       ],
       "in_table": false
     },
