@@ -1,0 +1,12 @@
+{
+  "figures/src/alur-validasi-build.puml": {
+    "output": "figures/out/alur-validasi-build.png",
+    "source_sha256": "07dae0e4b197e92dca9685a6987ed6410ab9222e9f23bd96c56baca87e165ace",
+    "output_sha256": "245ca39df5b1205d6c865d098a64eab87c192d299b262536e65f8d17a411d183"
+  },
+  "figures/src/arsitektur-pipeline.puml": {
+    "output": "figures/out/arsitektur-pipeline.png",
+    "source_sha256": "655821cb9b74be80eb0215dfb409ecddb5912c8b7e17f1388371fbee39aedeeb",
+    "output_sha256": "e35a76aeede2f02717e75b11290eac82ea01a4d3e1e0429afe6f5668eeac7311"
+  }
+}

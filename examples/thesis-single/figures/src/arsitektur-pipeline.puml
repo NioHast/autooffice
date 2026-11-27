@@ -1,0 +1,20 @@
+@startuml
+package "Naskah dan aturan" {
+  [document.md\nfront matter, bab, dan aset] as MD
+  [reference.docx + front matter\naturan visual dan penomoran] as CFG
+}
+package "Aset dokumen" {
+  [gambar/] as IMG
+  [references.bib] as BIB
+}
+[autooffice\nvalidasi dan orkestrasi] as DG
+[Pandoc\nAST, sitasi, reference.docx] as PD
+[out/Tugas.docx] as OUT
+
+MD --> DG
+CFG --> DG
+DG --> PD
+IMG --> PD
+BIB --> PD
+PD --> OUT
+@enduml

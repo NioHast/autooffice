@@ -126,7 +126,7 @@ Penulisan laporan akademik menuntut struktur, penomoran, dan sitasi yang
 konsisten. Perubahan kecil pada naskah sering menggeser tata letak ketika
 dokumen disunting langsung di pengolah kata. Contoh ini membahas pipeline
 AutoOffice yang memisahkan naskah Markdown dari aturan format dan struktur.
-Pipeline memvalidasi front matter dan caption, merender diagram PlantUML,
+Pipeline memvalidasi front matter dan caption, memuat gambar diagram,
 memanggil Pandoc dengan filter JSON, lalu menerapkan package pass pada DOCX.
 Pembahasan difokuskan pada rancangan lapisan, mekanisme validasi, dan struktur
 keluaran. Hasil yang ditunjukkan adalah keluaran
@@ -148,7 +148,7 @@ Academic reports require consistent structure, numbering, and citations.
 Small edits often shift the layout when a document is edited directly in a
 word processor. This example discusses the AutoOffice pipeline, which
 separates Markdown manuscripts from formatting and structure rules. The
-pipeline validates front matter and captions, renders PlantUML diagrams,
+pipeline validates front matter and captions, includes diagram images,
 invokes Pandoc with a JSON filter, and then applies a package pass to the DOCX
 file. The discussion focuses on the layer design, validation mechanism, and
 output structure. The results show sample output
@@ -257,27 +257,13 @@ AST Pandoc sebelum DOCX ada; transformasinya berurutan: `captions`, `toc`,
 pass pada OOXML setelah DOCX terbentuk untuk section, numbering, field, dan
 verifikasi. Hubungan antarbagian tersebut ditunjukkan pada diagram berikut.
 
-```{.plantuml caption="Alur validasi dan build dokumen"}
-@startuml
-start
-:document.md;
-:autooffice check;
-if (Valid?) then (Ya)
-  :Pandoc;
-  :Filter JSON + package pass;
-  :out/Tugas.docx;
-else (Tidak)
-  :Perbaiki front matter;
-endif
-stop
-@enduml
-```
+![Alur validasi dan build dokumen](figures/out/alur-validasi-build.png){width=9.3cm}
 
 Validasi awal memeriksa caption tabel, alt text gambar, dan urutan heading
-sebelum Pandoc dijalankan. Blok PlantUML dirender menjadi PNG sebelum Pandoc
-membaca Markdown. Filter JSON kemudian mengubah AST; setelah Pandoc menulis
-DOCX, package pass menerapkan section, numbering heading, field, dan verifikasi
-paket.
+sebelum Pandoc dijalankan. Gambar diagram dirujuk dari `figures/out/` dan
+divalidasi sebelum Pandoc dijalankan. Filter JSON kemudian mengubah AST;
+setelah Pandoc menulis DOCX, package pass menerapkan section, numbering
+heading, field, dan verifikasi paket.
 
 ## Validasi dan Pemeriksaan Awal
 
@@ -316,32 +302,11 @@ Keluaran DOCX memuat naskah, gaya paragraf, penomoran, caption, dan aset
 gambar dalam satu paket. Pembagian tanggung jawab antara naskah dan bagian
 paket ditunjukkan pada gambar berikut.
 
-```{.plantuml caption="Arsitektur pipeline AutoOffice dari Markdown hingga DOCX"}
-@startuml
-package "Naskah dan aturan" {
-  [document.md\nfront matter, bab, dan aset] as MD
-  [reference.docx + front matter\naturan visual dan penomoran] as CFG
-}
-package "Aset dokumen" {
-  [gambar/] as IMG
-  [references.bib] as BIB
-}
-[autooffice\nvalidasi dan orkestrasi] as DG
-[Pandoc\nAST, sitasi, reference.docx] as PD
-[out/Tugas.docx] as OUT
-
-MD --> DG
-CFG --> DG
-DG --> PD
-IMG --> PD
-BIB --> PD
-PD --> OUT
-@enduml
-```
+![Arsitektur pipeline AutoOffice dari Markdown hingga DOCX](figures/out/arsitektur-pipeline.png){width=15cm}
 
 ## Hasil Pemeriksaan Contoh
 
-Contoh tesis ini memuat lima bab, dua tabel, dua diagram PlantUML, satu
+Contoh tesis ini memuat lima bab, dua tabel, dua gambar, satu
 persamaan display, satu blok kode, dan beberapa sitasi. Hasil
 pemeriksaan konfigurasi dirangkum pada tabel berikut.
 
@@ -399,6 +364,6 @@ juga perlu menjelaskan secara eksplisit kapan suatu fitur divalidasi oleh
 
 - `document.md` memuat front matter dan seluruh bab.
 - `references.bib` memuat entri BibTeX yang dikutip.
-- Diagram arsitektur ditulis inline di `document.md`; PNG hasil render berada di
-  workspace build dan tidak dilacak oleh Git.
+- Diagram arsitektur bersumber dari `figures/src/arsitektur-pipeline.puml`; PNG
+  hasil render berada di `figures/out/` dan dilacak oleh Git.
 - Direktori `out/` digunakan untuk artefak build dan tidak dilacak oleh Git.
