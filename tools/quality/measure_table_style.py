@@ -267,9 +267,9 @@ def _body_alignment_failure(
 def _check_layout_table(table: dict[str, Any]) -> list[str]:
     """Periksa tabel layout: seluruh border tabel dan sel harus tidak ada.
 
-    ``wdUndefined`` hanya diterima bila semua sel juga melaporkan border tanpa
-    garis. Nilai itu tidak otomatis dianggap aman karena Word memakainya untuk
-    campuran border juga.
+    ``wdUndefined`` hanya diterima bila tabel dan semua sel juga melaporkan
+    border tanpa garis. Nilai itu tidak otomatis dianggap aman karena Word
+    memakainya untuk campuran border juga.
     """
     prefix = f"tabel {table['index']}"
     failures: list[str] = []

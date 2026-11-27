@@ -95,7 +95,8 @@ Entry point `autooffice-pandoc-filter` membaca satu dokumen JSON Pandoc dari
 stdin dan menulis satu dokumen JSON ke stdout tanpa menyentuh filesystem.
 Registry menjalankan transformasi dengan urutan tetap:
 
-1. `captions` menulis label dan nomor `bab.urut` pada caption tabel/gambar.
+1. `captions` menulis label dan nomor `bab.urut` pada caption tabel isi/gambar;
+   tabel layout tidak dinomori, teks pendampingnya dibiarkan.
 2. `tables` membungkus paragraf sel header dengan style `TableHeader` dan sel
    body dengan `TableCell`, `TableCellRight`, atau `TableCellCenter` mengikuti
    perataan kolom; sel non-paragraf dibiarkan. Tabel yang didahului marker
@@ -108,7 +109,8 @@ Registry menjalankan transformasi dengan urutan tetap:
 3. `toc` mengganti marker `<!-- daftar-isi -->` dengan judul `TOCHeading` dan
    satu field `TOC`.
 4. `equations` memberi nomor `(bab.n)` pada persamaan display.
-5. `lists` mengganti marker daftar dan menulis field `TC` serta `TOC \f`.
+5. `lists` mengganti marker daftar dan menulis field `TC` serta `TOC \f`;
+   caption tabel layout tidak mendapat `TC` sehingga tidak masuk DAFTAR TABEL.
 6. `terms` membungkus istilah glosarium dengan style `ForeignTerm` hanya pada
    section berperan `body` dan `back`; di dalamnya, prosa dan footnote
    diproses, sedangkan sel tabel dilewati. Div daftar pustaka citeproc

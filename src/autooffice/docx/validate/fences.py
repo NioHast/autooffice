@@ -243,6 +243,19 @@ def _next_blank_lines(lines: Sequence[str]) -> list[int]:
     return result
 
 
+def _apply_code_line_sentinels(
+    masked: list[str],
+    lines: Sequence[str],
+    code_lines: set[int],
+) -> list[str]:
+    """Ganti setiap baris non-kosong yang seluruhnya tersamar dengan sentinel."""
+    result = "".join(masked).split("\n")
+    for index, line in enumerate(lines):
+        if index in code_lines or (line.strip() and not result[index].strip()):
+            result[index] = MASKED_LINE
+    return result
+
+
 def masked_lines(
     text: str,
     *,
@@ -251,14 +264,15 @@ def masked_lines(
     """Samarkan baris kode, code span, dan HTML ``<pre>``/``<code>``.
 
     Baris kode berasal dari ``token.map`` token ``fence`` dan ``code_block``.
-    Posisi baris tetap; isi kode diganti spasi. Baris kode utuh diganti
-    ``MASKED_LINE`` yang bukan baris kosong, sehingga marker/caption di atas
-    blok kode tidak dianggap beradjacency dengan tabel di bawahnya. Code span
-    backtick yang melewati baris dalam blok inline yang sama dan
-    ``<code>``/``<pre>`` ikut disamarkan; code span tidak melewati baris kosong
-    atau batas blok inline, dan ``<pre>`` tanpa penutup berlaku sampai akhir
-    dokumen. Inline code di
-    dalam marker hanya dipertahankan bila ``preserve_marker_code=True``.
+    Posisi baris tetap; isi kode diganti spasi. Setiap baris non-kosong yang
+    seluruh isinya tersamarkan (fence, indented code, inline-code-only, atau
+    ``<pre>``/``<code>``) diganti ``MASKED_LINE`` yang bukan baris kosong,
+    sehingga marker/caption di atasnya tidak dianggap beradjacency dengan tabel
+    di bawahnya. Code span backtick yang melewati baris dalam blok inline yang
+    sama dan ``<code>``/``<pre>`` ikut disamarkan; code span tidak melewati
+    baris kosong atau batas blok inline, dan ``<pre>`` tanpa penutup berlaku
+    sampai akhir dokumen. Inline code di dalam marker hanya dipertahankan bila
+    ``preserve_marker_code=True``.
     """
 
     lines = text.splitlines()
@@ -298,7 +312,4 @@ def masked_lines(
         for start, end in find_marker_spans("".join(masked)):
             masked[start:end] = normalized[start:end]
 
-    result = "".join(masked).split("\n")
-    for index in code_lines:
-        result[index] = MASKED_LINE
-    return result
+    return _apply_code_line_sentinels(masked, lines, code_lines)

@@ -205,6 +205,7 @@ def test_cell_alignment_is_reset_to_default() -> None:
         "<!-- tabel-transparan -->",
         "<!-- TABEL-TRANSPARAN -->",
         "<!-- Tabel-Transparan -->",
+        "  <!-- tabel-transparan -->  ",
     ],
 )
 def test_layout_marker_sets_table_layout_without_cell_styles(marker_text: str) -> None:
@@ -259,12 +260,27 @@ def test_paragraph_between_marker_and_table_breaks_marker() -> None:
     assert body == ["TableCell", "TableCell"]
 
 
-def test_code_block_between_marker_and_table_breaks_marker() -> None:
+@pytest.mark.parametrize(
+    "between",
+    [
+        pytest.param({"t": "CodeBlock", "c": [["", [], []], "kode"]}, id="fence"),
+        pytest.param(
+            {"t": "Para", "c": [{"t": "Code", "c": [["", [], []], "kode"]}]},
+            id="inline",
+        ),
+        pytest.param(
+            {"t": "RawBlock", "c": ["html", "<pre>\nkode\n</pre>"]},
+            id="pre",
+        ),
+    ],
+)
+def test_non_marker_block_between_marker_and_table_breaks_marker(
+    between: dict[str, Any],
+) -> None:
     marker = {"t": "RawBlock", "c": ["html", "<!-- tabel-transparan -->"]}
-    code = {"t": "CodeBlock", "c": [["", [], []], "kode"]}
     document = _document(
         marker,
-        code,
+        between,
         _table(_row("Kiri", "Kanan"), _row("satu", "dua")),
     )
 

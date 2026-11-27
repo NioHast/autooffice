@@ -259,6 +259,8 @@ def test_marker_inside_code_fence_does_not_excuse_missing_caption() -> None:
     [
         pytest.param("```text\nkode\n```", id="fence"),
         pytest.param("    kode", id="indented"),
+        pytest.param("`kode`", id="inline"),
+        pytest.param("<pre>\nkode\n</pre>", id="pre"),
     ],
 )
 def test_marker_before_code_block_is_not_adjacent_to_table(code_block: str) -> None:
@@ -274,6 +276,8 @@ def test_marker_before_code_block_is_not_adjacent_to_table(code_block: str) -> N
     [
         pytest.param("```text\nkode\n```", id="fence"),
         pytest.param("    kode", id="indented"),
+        pytest.param("`kode`", id="inline"),
+        pytest.param("<pre>\nkode\n</pre>", id="pre"),
     ],
 )
 def test_caption_before_code_block_is_not_adjacent_to_table(code_block: str) -> None:

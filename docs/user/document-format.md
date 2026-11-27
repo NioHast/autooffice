@@ -221,7 +221,7 @@ keduanya berbeda:
 
 | Marker | Border dan style | Caption/nomor |
 | --- | --- | --- |
-| `<!-- tabel-transparan -->` | `TableLayout`: tanpa border, tanpa style peran sel | tanpa caption dan nomor |
+| `<!-- tabel-transparan -->` | `TableLayout`: tanpa border, tanpa style peran sel | tanpa caption/nomor; tidak terdaftar di daftar tabel, teks pendamping tetap |
 | `<!-- tabel-tanpa-caption -->` | `Table`: border 1 pt hitam, style peran sel tetap | tanpa caption dan nomor |
 
 Marker harus menjadi blok tepat sebelum tabel. Baris kosong di antara marker
@@ -235,7 +235,7 @@ tabel kembali diperlakukan sebagai tabel isi.
 | `<!-- daftar-gambar -->` | Posisi daftar gambar. |
 | `<!-- daftar-persamaan -->` | Posisi daftar persamaan. |
 | `<!-- daftar-lampiran -->` | Posisi daftar lampiran. |
-| `<!-- tabel-transparan -->` | Penanda tabel tata letak: tanpa border, tanpa style peran, tanpa caption/nomor. |
+| `<!-- tabel-transparan -->` | Penanda tabel tata letak: tanpa border, tanpa style peran, tanpa caption/nomor, dan tidak terdaftar di DAFTAR TABEL; teks pendamping tetap ada. |
 | `<!-- tabel-tanpa-caption -->` | Penanda tabel isi tanpa caption/nomor: border 1 pt hitam dan style peran tetap. |
 
 Nama marker case-insensitive dan spasi tepi diabaikan. Marker asing atau

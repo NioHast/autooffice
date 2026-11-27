@@ -1,8 +1,10 @@
 r"""Transformasi daftar tabel, gambar, persamaan, dan lampiran.
 
 Filter mengganti marker daftar dengan judul dan field ``TOC \f``, lalu menulis
-field ``TC`` tersembunyi pada caption tabel/gambar, paragraf persamaan, dan
-heading lampiran. Judul daftar wajib berasal dari ``titles`` di ``document.md``;
+field ``TC`` tersembunyi pada caption tabel isi/gambar, paragraf persamaan, dan
+heading lampiran. Caption tabel layout tidak diberi ``TC`` sehingga tidak
+muncul di daftar tabel; teks pendampingnya dibiarkan. Judul daftar wajib
+berasal dari ``titles`` di ``document.md``;
 tidak ada judul cadangan di kode. Nomor caption ditulis literal oleh filter
 caption, bukan field ``SEQ``, sehingga daftar memakai ``TC`` dan ``TOC \f``;
 ``TOC \c`` tidak dapat menemukan caption tanpa field ``SEQ``.
@@ -22,6 +24,7 @@ from typing import Any
 from autooffice.docx.errors import FilterError
 from autooffice.docx.filter import meta
 from autooffice.docx.filter.equations import EQUATION_STYLE
+from autooffice.docx.filter.markers import is_layout_marker
 from autooffice.docx.reference_styles import LIST_HEADING_STYLE
 
 __all__ = ["CATEGORIES", "ListSpec", "apply", "category_spec"]
@@ -158,9 +161,12 @@ def _add_category_fields(blocks: list[Any], spec: ListSpec) -> None:
 
 
 def _add_caption_fields(blocks: list[Any], spec: ListSpec) -> None:
-    """Tambahkan field ``TC`` pada caption tabel atau gambar."""
-    for block in blocks:
+    """Tambahkan field ``TC`` pada caption tabel isi atau gambar."""
+    for index, block in enumerate(blocks):
         if _tag(block) not in spec.block_tags:
+            continue
+        previous = blocks[index - 1] if index else None
+        if _tag(block) == "Table" and is_layout_marker(previous):
             continue
         caption = _caption_blocks(block)
         if caption is None:
