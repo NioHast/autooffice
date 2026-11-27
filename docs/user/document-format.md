@@ -187,7 +187,9 @@ memakai label bawaan, label dari `reference.docx`, atau label dari format.
   `TOC \c` dan tidak tampil sebagai teks.
 - Label caption wajib satu token: diawali huruf, lalu hanya huruf, angka, atau
   underscore. Label menjadi identifier field `SEQ`/`TOC \c`, sehingga spasi
-  atau tanda baca ditolak `CONFIG-TYPE`.
+  atau tanda baca ditolak `CONFIG-TYPE`. Label `table`, `figure`, dan
+  `equation` harus unik tanpa membedakan huruf besar-kecil; duplikat ditolak
+  `CAPTION-CONFIG`.
 - Kunci asing ditolak `CONFIG-UNKNOWN-KEY`; nilai `titles.*` kosong atau bukan
   teks ditolak `CONFIG-TYPE`.
 - `titles.toc` wajib saat daftar isi aktif (`TOC-TITLE`); `titles.tables`,

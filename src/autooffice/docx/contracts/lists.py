@@ -236,6 +236,22 @@ def _missing_title_is_rejected() -> object:
     return lists.apply(document, {})
 
 
+def _missing_table_label_is_rejected() -> object:
+    """Marker tabel tanpa label caption harus ditolak."""
+    context = _title_metadata()
+    context["metadata"]["captions"].pop("table")
+    document = _document(_marker(lists.category_spec("tables")))
+    return lists.apply(document, context)
+
+
+def _missing_figure_label_is_rejected() -> object:
+    """Marker gambar tanpa label caption harus ditolak."""
+    context = _title_metadata()
+    context["metadata"]["captions"].pop("figure")
+    document = _document(_marker(lists.category_spec("figures")))
+    return lists.apply(document, context)
+
+
 def _missing_equation_label_is_rejected() -> object:
     """Marker persamaan tanpa label caption harus ditolak."""
     context = _title_metadata()
@@ -294,13 +310,13 @@ CONTRACT = Contract(
             "captions.table.label",
             "document.md",
             "marker daftar-tabel hadir",
-            "missing_equation_label_is_rejected",
+            "missing_table_label_is_rejected",
         ),
         ConfigKey(
             "captions.figure.label",
             "document.md",
             "marker daftar-gambar hadir",
-            "missing_equation_label_is_rejected",
+            "missing_figure_label_is_rejected",
         ),
         ConfigKey(
             "captions.equation.label",
@@ -322,6 +338,18 @@ CONTRACT = Contract(
         Case("caption_list_uses_toc_c", _caption_list_uses_toc_c, True),
         Case("appendix_uses_toc_f", _appendix_uses_toc_f, True),
         Case("missing_list_marker_is_ignored", _missing_marker_is_ignored, True),
+        Case(
+            "missing_table_label_is_rejected",
+            _missing_table_label_is_rejected,
+            FilterError,
+            "CAPTION-CONFIG",
+        ),
+        Case(
+            "missing_figure_label_is_rejected",
+            _missing_figure_label_is_rejected,
+            FilterError,
+            "CAPTION-CONFIG",
+        ),
         Case(
             "missing_equation_label_is_rejected",
             _missing_equation_label_is_rejected,

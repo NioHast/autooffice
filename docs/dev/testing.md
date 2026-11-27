@@ -424,8 +424,9 @@ Word, Windows, atau COM.
 ## Batas offline
 
 - Tidak ada Word, PowerPoint, COM, `pywin32`, atau konversi PDF.
-- Field DOCX tidak dihitung otomatis; pengguna memperbaruinya di Word dengan
-  Ctrl+A lalu F9.
+- Field caption memakai cache build; TOC diperbarui dengan Ctrl+A lalu F9,
+  sedangkan daftar tabel/gambar/persamaan memerlukan References > Update Table
+  (`TablesOfFigures.Update`).
 - PlantUML membutuhkan Java 21 dan PlantUML; rujukan versi ada di
   [kontrak PlantUML](../contracts/plantuml.md). Tanpa engine, tes integrasi terkait
   di-skip dengan alasan, bukan dianggap lulus.

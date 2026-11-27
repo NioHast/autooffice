@@ -57,7 +57,7 @@ class DocumentPackageAdapter:
         """Verifikasi section, footer, field, dan footnote sebelum simpan."""
         from autooffice.docx.package import verify_or_raise
 
-        verify_or_raise(self._require())
+        verify_or_raise(self._require(), require_caption_fields=True)
 
     def _require(self) -> DocumentPackage:
         if self._package is None:

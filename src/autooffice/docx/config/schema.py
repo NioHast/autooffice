@@ -209,11 +209,12 @@ def _caption_config(
 
 
 def _require_caption_labels(config: CaptionConfig) -> None:
-    """Tolak caption aktif yang belum memiliki label tabel atau gambar.
+    r"""Tolak caption aktif tanpa label tabel/gambar dan label duplikat.
 
     Label persamaan opsional di schema karena hanya dibutuhkan saat dokumen
     memuat persamaan tampilan; filter persamaan menolak build bila label itu
-    hilang.
+    hilang. Label unik tanpa membedakan huruf besar-kecil karena menjadi
+    identifier ``SEQ``/``TOC \\c``.
     """
     missing = [
         name
@@ -228,6 +229,21 @@ def _require_caption_labels(config: CaptionConfig) -> None:
             "CAPTION-CONFIG",
             f"label caption wajib diisi: {', '.join(missing)}",
         )
+    seen: dict[str, str] = {}
+    for name, value in (
+        ("table.label", config.table_label),
+        ("figure.label", config.figure_label),
+        ("equation.label", config.equation_label),
+    ):
+        if value is None:
+            continue
+        key = value.casefold()
+        if key in seen:
+            raise ConfigError(
+                "CAPTION-CONFIG",
+                f"label caption duplikat: {seen[key]} dan {name} sama-sama {value!r}",
+            )
+        seen[key] = name
 
 
 def _titles(value: object) -> TitleConfig:

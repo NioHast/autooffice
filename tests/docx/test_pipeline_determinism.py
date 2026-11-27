@@ -71,7 +71,7 @@ class _PackageAdapter:
         """Verifikasi package sebelum disimpan."""
         if self._package is None:
             raise RuntimeError("package belum dibuka")
-        verify_or_raise(self._package)
+        verify_or_raise(self._package, require_caption_fields=True)
 
     def save(self, path: str | Path) -> None:
         """Simpan package final."""

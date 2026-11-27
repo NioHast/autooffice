@@ -138,6 +138,15 @@ def _numbers(document: dict[str, Any]) -> list[str]:
     return [_number_prefix(block) for block in _equation_blocks(document)]
 
 
+def _visible_number(block: dict[str, Any]) -> str:
+    """Nomor persamaan termasuk cache field."""
+    last = _inlines(block)[-1]
+    content = last.get("c")
+    assert isinstance(content, list)
+    root = etree.fromstring(f'<root xmlns:w="{W}">{content[1]}</root>')
+    return "".join(element.text or "" for element in root.iter(_tag("t")))
+
+
 def test_number_text_is_chapter_dot_ordinal() -> None:
     document = _applied(_header(title="Bab Satu"), _equation("x^2"))
 
@@ -166,6 +175,25 @@ def test_two_equations_in_one_chapter_count_up() -> None:
     document = _applied(_header(), _equation("a"), _equation("b"))
 
     assert _numbers(document) == ["(1.)", "(1.)"]
+
+
+def test_appendix_h1_resets_equation_ordinal_but_keeps_chapter() -> None:
+    document = equations.apply(
+        _document(
+            _header(),
+            _equation("a"),
+            _equation("b"),
+            _header(),
+            _equation("c"),
+        ),
+        _role_context("body", "back"),
+    )
+
+    assert [_visible_number(block) for block in _equation_blocks(document)] == [
+        "(1.1)",
+        "(1.2)",
+        "(1.1)",
+    ]
 
 
 def test_non_equation_paragraphs_are_untouched() -> None:

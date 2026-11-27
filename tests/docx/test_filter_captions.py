@@ -543,6 +543,27 @@ def test_front_and_back_headings_do_not_increment_chapter() -> None:
     assert [_outside_text(node) for node in nodes] == ["Tabel 1. ", "Tabel 2. "]
 
 
+def test_appendix_h1_resets_ordinal_but_keeps_body_chapter() -> None:
+    document = _document(
+        [
+            _header(1, "Bab"),
+            _table(_caption("Body satu")),
+            _table(_caption("Body dua")),
+            _header(1, "Lampiran"),
+            _table(_caption("Lampiran")),
+        ],
+        _labels(),
+    )
+
+    result = captions.apply(document, _role_context("body", "back"))
+
+    assert _top_level_texts(result["blocks"]) == [
+        "Tabel 1.1 Body satu",
+        "Tabel 1.2 Body dua",
+        "Tabel 1.1 Lampiran",
+    ]
+
+
 def test_caption_before_first_body_chapter_is_rejected() -> None:
     document = _document([_header(1, "Lembar Pengesahan"), _table(_caption("Data"))], _labels())
 
@@ -611,6 +632,21 @@ def test_non_text_label_is_rejected() -> None:
         captions.apply(document, {})
 
     assert error.value.code == "CONFIG-TYPE"
+
+
+def test_duplicate_caption_labels_are_rejected() -> None:
+    config = _meta_map(
+        {
+            "table": _meta_map({"label": _meta_string("Tabel")}),
+            "figure": _meta_map({"label": _meta_string("tabel")}),
+        }
+    )
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], config)
+
+    with pytest.raises(FilterError, match="CAPTION-CONFIG") as error:
+        captions.apply(document, {})
+
+    assert "duplikat" in error.value.message
 
 
 def test_multi_token_label_is_rejected() -> None:

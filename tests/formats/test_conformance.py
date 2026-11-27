@@ -914,6 +914,13 @@ def test_no_forbidden_direct_formatting(built: BuiltDocument) -> None:
     assert violations == [], f"{built.case.name}: {violations}"
 
 
+def test_build_does_not_write_update_fields(built: BuiltDocument) -> None:
+    """Build tidak menulis ``w:updateFields``; update field dilakukan manual."""
+    settings = built.package.xml("word/settings.xml")
+
+    assert settings.find(W + "updateFields") is None
+
+
 def test_fields_balanced(built: BuiltDocument) -> None:
     """Struktur fldChar seimbang pada dokumen, footnote, header, dan footer."""
     problems: list[str] = []

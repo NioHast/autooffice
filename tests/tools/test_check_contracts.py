@@ -35,7 +35,7 @@ def test_checker_loads_both_contract_directories() -> None:
 
     assert result.problems == ()
     assert result.contract_count == len(contracts) == 14
-    assert result.case_count == sum(len(contract.cases) for contract in contracts) == 136
+    assert result.case_count == sum(len(contract.cases) for contract in contracts) == 138
     assert len(deck) == 4
     docx_lanes = {contract.lane for contract in contracts if contract.lane != DECK_LANE}
     assert len(docx_lanes) == 10

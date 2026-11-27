@@ -140,7 +140,21 @@ def _caption_config(
         label = labels.get(kind)
         if label is not None:
             resolved[kind] = label
+    _require_unique_labels(resolved)
     return _CaptionConfig(enabled, resolved, separator)
+
+
+def _require_unique_labels(labels: Mapping[str, str]) -> None:
+    """Tolak label yang sama tanpa membedakan huruf besar-kecil."""
+    seen: dict[str, str] = {}
+    for kind, label in labels.items():
+        key = label.casefold()
+        if key in seen:
+            raise FilterError(
+                "CAPTION-CONFIG",
+                f"label caption duplikat: {seen[key]}.label dan {kind}.label sama-sama {label!r}",
+            )
+        seen[key] = kind
 
 
 def _config_from_map(values: Mapping[str, object]) -> _CaptionConfig:
@@ -394,7 +408,7 @@ def _process_figure(
 
 
 def _process_header(header: Mapping[str, Any], state: _State, in_table: bool) -> None:
-    """Naikkan nomor bab pada ``Header`` level 1 berperan body di luar sel tabel."""
+    """Reset ordinal pada setiap H1; naikkan nomor bab hanya pada H1 body."""
     if in_table:
         return
     content = header.get("c")
@@ -403,10 +417,9 @@ def _process_header(header: Mapping[str, Any], state: _State, in_table: bool) ->
     level = content[0]
     if isinstance(level, bool) or not isinstance(level, int) or level != 1:
         return
-    if id(header) not in state.body_headers:
-        return
-    state.chapter = 1 if state.chapter is None else state.chapter + 1
     state.counts.clear()
+    if id(header) in state.body_headers:
+        state.chapter = 1 if state.chapter is None else state.chapter + 1
 
 
 def _visit(value: object, state: _State, config: _CaptionConfig, in_table: bool) -> None:

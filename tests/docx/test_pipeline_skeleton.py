@@ -225,6 +225,21 @@ def test_unknown_caption_key_is_rejected() -> None:
         )
 
 
+def test_duplicate_caption_labels_are_rejected() -> None:
+    with pytest.raises(ConfigError, match="CAPTION-CONFIG") as error:
+        validate_front_matter(
+            {
+                "captions": {
+                    "table": {"label": "Tabel"},
+                    "figure": {"label": "tabel"},
+                },
+                "titles": {"toc": "DAFTAR ISI"},
+            }
+        )
+
+    assert "duplikat" in error.value.message
+
+
 def test_multi_token_caption_label_is_rejected() -> None:
     with pytest.raises(ConfigError, match="CONFIG-TYPE") as error:
         validate_front_matter(

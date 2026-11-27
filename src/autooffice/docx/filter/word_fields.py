@@ -12,7 +12,6 @@ biasa, dan Word menimpanya saat memperbarui field.
 from typing import Any
 
 __all__ = [
-    "field_inline",
     "field_quote",
     "field_runs",
     "raw_inline",
@@ -66,8 +65,3 @@ def field_runs(instruction: str, *, cached: str = "", hidden: bool = False) -> s
 def raw_inline(xml: str) -> dict[str, Any]:
     """Bungkus fragmen run sebagai inline OpenXML Pandoc."""
     return {"t": "RawInline", "c": ["openxml", xml]}
-
-
-def field_inline(instruction: str, *, cached: str = "", hidden: bool = False) -> dict[str, Any]:
-    """Bungkus satu field kompleks sebagai inline OpenXML Pandoc."""
-    return raw_inline(field_runs(instruction, cached=cached, hidden=hidden))

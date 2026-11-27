@@ -110,10 +110,12 @@ def _transform_block(block: object, position: int, numbering: _Numbering) -> obj
 
 
 def _update_chapter(block: object, numbering: _Numbering) -> None:
-    """Mulai bab baru saat ``Header`` level 1 berperan body ditemukan."""
-    if _header_level(block) == 1 and id(block) in numbering.body_headers:
+    """Reset ordinal pada setiap H1; naikkan nomor bab hanya pada H1 body."""
+    if _header_level(block) != 1:
+        return
+    numbering.index = 0
+    if id(block) in numbering.body_headers:
         numbering.chapter += 1
-        numbering.index = 0
 
 
 def _transform_paragraph(block: object, position: int, numbering: _Numbering) -> object:

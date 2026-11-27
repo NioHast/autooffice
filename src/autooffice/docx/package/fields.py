@@ -9,8 +9,8 @@ utuh.
 
 Modul ini tidak menulis ``rFonts``, ``w:sz``, ``w:jc``, atau ``w:ind``; format
 field sepenuhnya berasal dari style part pemanggil. Field yang ditulis tidak
-menghitung nomor halaman, isi TOC, atau nomor SEQ; Word mengisi hasilnya saat
-dokumen dibuka.
+menghitung nomor halaman atau isi TOC; nilai cache hasil build ditulis
+pemanggil, dan Word mengisi hasil final saat field diperbarui.
 """
 
 from collections.abc import Sequence

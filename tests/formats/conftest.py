@@ -122,7 +122,7 @@ class PackageAdapter:
 
     def verify(self) -> None:
         """Verifikasi paket sebelum disimpan."""
-        verify_or_raise(self._require())
+        verify_or_raise(self._require(), require_caption_fields=True)
 
     def _require(self) -> DocumentPackage:
         if self._package is None:

@@ -97,7 +97,8 @@ Registry menjalankan transformasi dengan urutan tetap:
 
 1. `captions` menulis label, angka bab Arab literal, dan field `SEQ` pada
    caption tabel isi/gambar; tabel layout tidak dinomori dan teks pendampingnya
-   dibiarkan.
+   dibiarkan. Ordinal direset pada setiap Heading 1, sedangkan nomor bab hanya
+   naik pada Heading 1 body.
 2. `tables` membungkus paragraf sel header dengan style `TableHeader` dan sel
    body dengan `TableCell`, `TableCellRight`, atau `TableCellCenter` mengikuti
    perataan kolom; sel non-paragraf dibiarkan. Tabel yang didahului marker
@@ -110,7 +111,8 @@ Registry menjalankan transformasi dengan urutan tetap:
 3. `toc` mengganti marker `<!-- daftar-isi -->` dengan judul `TOCHeading` dan
    satu field `TOC`.
 4. `equations` menulis angka bab Arab literal dan field `SEQ` pada persamaan
-   display.
+   display dengan reset ordinal pada setiap Heading 1; nomor bab hanya naik
+   pada Heading 1 body.
 5. `lists` mengganti marker daftar dengan `TOC \c` untuk tabel isi/gambar/
    persamaan, serta `TC` dan `TOC \f` untuk lampiran. Caption tabel layout tidak
    mendapat `SEQ` sehingga tidak masuk daftar.

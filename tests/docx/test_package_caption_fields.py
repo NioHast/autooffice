@@ -20,8 +20,17 @@ XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 
 
 def _package() -> DocumentPackage:
-    """Buka reference bersih sebagai wadah paragraf uji."""
-    return DocumentPackage.load(REFERENCE)
+    """Buka reference tanpa placeholder caption sebagai wadah paragraf uji."""
+    package = DocumentPackage.load(REFERENCE)
+    body = _body(package)
+    for paragraph in list(body):
+        if paragraph.tag != W + "p":
+            continue
+        style = paragraph.find(W + "pPr/" + W + "pStyle")
+        if style is not None and style.get(W + "val") in {"TableCaption", "ImageCaption"}:
+            body.remove(paragraph)
+    package.touch(DOCUMENT_PART)
+    return package
 
 
 def _body(package: DocumentPackage) -> etree._Element:
@@ -59,11 +68,30 @@ def _paragraph(style: str) -> etree._Element:
     return paragraph
 
 
-def _caption(style: str, label: str, instruction: str) -> etree._Element:
-    """Bangun caption dengan label literal dan field SEQ."""
+def _layout_table() -> etree._Element:
+    """Bangun tabel minimal bergaya ``TableLayout``."""
+    table = etree.Element(W + "tbl")
+    properties = etree.SubElement(table, W + "tblPr")
+    style = etree.SubElement(properties, W + "tblStyle")
+    style.set(W + "val", "TableLayout")
+    row = etree.SubElement(table, W + "tr")
+    cell = etree.SubElement(row, W + "tc")
+    paragraph = etree.SubElement(cell, W + "p")
+    _text_run(paragraph, "Tata letak")
+    return table
+
+
+def _caption(
+    style: str,
+    label: str,
+    instruction: str,
+    *,
+    cached: str = "1",
+) -> etree._Element:
+    """Bangun caption dengan label literal dan field SEQ bercache."""
     paragraph = _paragraph(style)
     _text_run(paragraph, f"{label} 2.")
-    write_field(paragraph, instruction)
+    write_field(paragraph, instruction, cached=cached)
     _text_run(paragraph, " Data")
     return paragraph
 
@@ -71,7 +99,9 @@ def _caption(style: str, label: str, instruction: str) -> etree._Element:
 def _violations(package: DocumentPackage) -> list[str]:
     """Pesan pelanggaran field pada package."""
     return [
-        violation.message for violation in verify_package(package) if violation.code == FIELD_CODE
+        violation.message
+        for violation in verify_package(package, require_caption_fields=True)
+        if violation.code == FIELD_CODE
     ]
 
 
@@ -97,12 +127,49 @@ def test_cached_field_result_is_not_a_literal_number() -> None:
 
 def test_empty_caption_placeholder_is_ignored() -> None:
     package = _package()
-    for style, text in (("TableCaption", "Table caption."), ("ImageCaption", "Image Caption")):
-        paragraph = _paragraph(style)
-        _text_run(paragraph, text)
-        _insert(package, paragraph)
+    _insert(package, _paragraph("TableCaption"))
+    _insert(package, _paragraph("ImageCaption"))
 
     assert _violations(package) == []
+
+
+def test_layout_table_caption_without_seq_is_ignored() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Tata letak")
+    _insert(package, paragraph)
+    _insert(package, _layout_table())
+
+    assert _violations(package) == []
+
+
+def test_caption_without_seq_is_rejected() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Tabel 2. Data")
+    _insert(package, paragraph)
+
+    violations = _violations(package)
+    assert len(violations) == 1
+    assert "tidak memuat field SEQ" in violations[0]
+
+
+def test_empty_cached_seq_result_is_rejected() -> None:
+    package = _package()
+    _insert(package, _caption("TableCaption", "Tabel", r"SEQ Tabel \s 1", cached=""))
+
+    violations = _violations(package)
+    assert len(violations) == 1
+    assert "tanpa cache numerik" in violations[0]
+
+
+def test_non_numeric_cached_seq_result_is_rejected() -> None:
+    package = _package()
+    _insert(package, _caption("TableCaption", "Tabel", r"SEQ Tabel \s 1", cached="x"))
+
+    violations = _violations(package)
+    assert len(violations) == 1
+    assert "tanpa cache numerik" in violations[0]
 
 
 def test_literal_caption_number_without_field_is_rejected() -> None:
@@ -113,7 +180,7 @@ def test_literal_caption_number_without_field_is_rejected() -> None:
 
     violations = _violations(package)
     assert len(violations) == 1
-    assert "nomor literal tanpa field SEQ" in violations[0]
+    assert "tidak memuat field SEQ" in violations[0]
 
 
 def test_literal_equation_number_without_field_is_rejected() -> None:
@@ -124,7 +191,7 @@ def test_literal_equation_number_without_field_is_rejected() -> None:
 
     violations = _violations(package)
     assert len(violations) == 1
-    assert "nomor literal tanpa field SEQ" in violations[0]
+    assert "tidak memuat field SEQ" in violations[0]
 
 
 def test_label_must_match_seq_identifier() -> None:
