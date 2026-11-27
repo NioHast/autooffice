@@ -230,8 +230,8 @@ ada di [deck-authoring.md](deck-authoring.md), target dan flag di
 - `check` deck memeriksa schema v2, kontrak template, copy, transkrip, serta
   keberadaan aset gambar. Ia tidak merender gambar atau math.
 - `build` deck juga memeriksa aset saat render. Diagram memakai block `image`
-  dengan PNG dari `figures/out/`; math PPTX memerlukan Pandoc. Detail schema
-  `image` menyusul setelah lane kode images-only merge.
+  dengan PNG/JPEG dari `figures/out/`; math PPTX memerlukan Pandoc. `kind:
+  diagram` dan `.puml` ditolak `DECK-SCHEMA`.
 - PDF deck diekspor manual dari PowerPoint; tidak ada target `pdf` atau `all`.
 
 ## Contoh

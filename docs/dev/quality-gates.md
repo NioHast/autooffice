@@ -27,10 +27,9 @@ offline-nya. Wrapper lama `scripts/check.ps1` sudah dihapus;
 - Coverage dihitung untuk `src/autooffice` dengan kebijakan berbasis risiko:
   global line+branch minimal 90%, modul kritis 100%, adapter minimal 85%,
   sesuai [kontrak coverage](../contracts/coverage.md).
-- Gate lokal tidak menjalankan render PlantUML nyata; test renderer memakai
-  fake. Gate final yang membangun contoh berdiagram memerlukan PlantUML dan
-  Java 21, tanpa Node.js, Chromium, atau Graphviz. Deck memakai
-  `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA` tanpa fallback `PATH`.
+- Gate lokal tidak merender diagram atau gambar. Gambar yang dirujuk sudah
+  berupa PNG/JPEG di `figures/out/`; build tidak memerlukan Java, PlantUML,
+  Graphviz, atau matplotlib.
 
 ## Perintah
 
@@ -89,16 +88,11 @@ membandingkan hash, jumlah slide, serta tema dengan
 menghasilkan warning. Cache, output, dan transkrip berada di salinan temp
 sehingga tidak ada cache bersama dan repo tidak berubah.
 
-Bila `AUTOOFFICE_PLANTUML` atau `AUTOOFFICE_JAVA` tidak tersedia:
-
-- tanpa mode ketat: checker mencetak satu baris `[LEWATI] deck-corpus: ...`
-  yang menyebut jumlah artefak dan keluar 0, tetapi output artefak **tidak
-  diperiksa** meskipun gate exit 0;
-- dengan `AUTOOFFICE_REQUIRE_CORPUS` bernilai `1`, `true`, atau `yes`
-  (case-insensitive): checker gagal dengan exit 1.
-
-Untuk verifikasi rilis, set `AUTOOFFICE_REQUIRE_CORPUS=1` agar corpus tidak
-dilewati diam-diam.
+Langkah `deck-corpus` membangun setiap artefak dari dua salinan temp terpisah.
+Gambar yang dirujuk sudah dirender ke `figures/out/`; corpus tidak menjalankan
+Java atau PlantUML. Bila baseline atau build tidak cocok, checker gagal dengan
+exit 1. Mode ketat `AUTOOFFICE_REQUIRE_CORPUS=1` membuat ketidaktersediaan
+artefak menjadi kegagalan, bukan lewati diam-diam.
 
 Langkah `coverage-policy` membaca `.coverage` hasil langkah `tests` tanpa
 menjalankan ulang suite. Checker mencetak baris dan branch yang hilang untuk

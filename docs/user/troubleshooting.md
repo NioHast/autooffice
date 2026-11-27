@@ -105,8 +105,11 @@ build.
 
 Gejala:
 
-- build gagal dengan `DECK-INPUT` karena gambar yang dirujuk tidak ada;
-- `figures-check` gagal karena PNG tidak punya source atau output basi;
+- build DOCX gagal dengan `DOCX-ASSET` karena gambar tidak ada, path keluar
+  direktori, atau berkas bukan PNG/JPEG valid;
+- build deck gagal dengan `DECK-INPUT` karena gambar tidak ada, path keluar
+  direktori, atau berkas bukan PNG/JPEG valid;
+- `kind: diagram` atau source `.puml` ditolak `DECK-SCHEMA`;
 - PNG tidak berubah setelah source diubah;
 - DOCX/PPTX menampilkan gambar lama.
 
@@ -122,10 +125,9 @@ Tindakan:
 6. Bila PNG tidak punya source, buat source yang menghasilkannya atau hapus
    PNG itu. Jangan menambah pengecualian manual.
 
-Fence `{.plantuml ...}` dan block `diagram` adalah perilaku lama yang dicabut
-[ADR 0027](../decisions/0027-images-only.md). Setelah lane kode images-only
-merge, keduanya ditolak. Pindahkan diagram ke `figures/src/`, render, lalu
-rujuk PNG. Java dan PlantUML hanya dipakai saat authoring; lihat
+Fence `{.plantuml ...}` ditolak `DOCX-ASSET`, dan block `diagram` ditolak
+`DECK-SCHEMA`. Pindahkan diagram ke `figures/src/`, render, lalu rujuk PNG.
+Java dan PlantUML hanya dipakai saat authoring; lihat
 [plantuml.md](plantuml.md) dan [figures.md](figures.md).
 
 Build DOCX/PPTX tidak membutuhkan Node.js, `npm`, Chromium, atau Graphviz.

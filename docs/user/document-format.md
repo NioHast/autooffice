@@ -285,12 +285,14 @@ lampiran dan field `TOC \f "Appendix"` untuk daftar.
 
 ## Gambar
 
-DOCX hanya menerima gambar PNG atau JPEG. Alt text gambar menjadi caption dan
-wajib non-kosong; caption ditempatkan di bawah gambar.
+DOCX hanya menerima gambar PNG atau JPEG. Setiap referensi gambar lokal
+divalidasi sebelum Pandoc: path harus di dalam direktori `document.md`, berkas
+harus ada, dan isinya PNG/JPEG valid. Kegagalan memakai kode `DOCX-ASSET`. Alt
+text gambar menjadi caption dan wajib non-kosong; caption ditempatkan di bawah
+gambar.
 
-- Path gambar relatif terhadap `document.md`, memakai pemisah `/`. Jangan
-  menulis path absolut, URL, atau `..`. Pandoc menyelesaikan path lewat
-  `--resource-path`.
+- Path gambar relatif terhadap `document.md`, memakai pemisah `/`. Path
+  absolut, URL remote, dan `..` tidak didukung.
 - Foto disimpan di `gambar/` atau direktori aset lain dan sebaiknya berformat
   JPEG. PNG wajib punya source di `figures/src/` dan dihasilkan alat figures;
   lihat [figures.md](figures.md).
@@ -304,10 +306,8 @@ wajib non-kosong; caption ditempatkan di bawah gambar.
 - Atur lebar dengan `{width=12cm}` bila perlu. Label dan nomor pada alt text
   ditolak `CAPTION-TEXT-PREFIX` saat build.
 
-Fence `{.plantuml ...}` adalah perilaku lama yang dicabut
-[ADR 0027](../decisions/0027-images-only.md). Setelah lane kode images-only
-merge, fence itu ditolak; jangan menulis diagram inline di `document.md`.
-Detail kontrak gambar dan kind deck menyusul setelah lane kode merge.
+Fence `{.plantuml ...}` ditolak `DOCX-ASSET`; pipeline tidak merender diagram
+saat build. Jangan menulis diagram inline di `document.md`.
 
 ## Istilah
 

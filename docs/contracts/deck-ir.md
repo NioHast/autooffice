@@ -5,8 +5,8 @@ memvalidasi YAML lalu mengembalikan `DeckIR`; binder, copy checker, transkrip,
 dan verifier menerima objek ini. Tidak ada `KeyManifest`, `LayoutPlan`, atau
 binding teks.
 
-Status: aktif, schema `autooffice.deck/v2`. Kind `diagram` dicabut oleh
-[ADR 0027](../decisions/0027-images-only.md); diagram menjadi `image`.
+Status: aktif, schema `autooffice.deck/v2`. `kind: diagram` ditolak
+`DECK-SCHEMA`; diagram menjadi `image`.
 Sumber: [`src/autooffice/deck/model/ir.py`](../../src/autooffice/deck/model/ir.py),
 `config/schema.py`, dan `config/loader.py`.
 
@@ -75,9 +75,8 @@ default `m`).
 `SlideIR` tidak memiliki field `source`. `source` hanya ada di dalam
 `BlockIR.payload` dan maknanya bergantung pada kind: `source` pada `image`
 adalah path media relatif; `source` pada `quote` adalah atribusi teks yang ikut
-dirender sebagai baris caption. `source` pada `diagram` dicabut ADR 0027.
-`code`, `text`, `bullets`, `metric`, `table`, dan `chart` tidak memakai
-`source`.
+dirender sebagai baris caption. `code`, `text`, `bullets`, `metric`, `table`,
+`chart`, dan kind `diagram` yang ditolak tidak memakai `source`.
 
 ## Invariant
 
@@ -87,7 +86,7 @@ dirender sebagai baris caption. `source` pada `diagram` dicabut ADR 0027.
 - `slide_id` unik dan `layout` sudah divalidasi terhadap katalog layout.
 - `BlockIR.slot` adalah nama area layout, bukan ID block author.
 - `BlockIR.kind` hanya tipe renderer yang dikenal: text, bullets, metric,
-  table, chart, image, code, quote. Kind `diagram` dicabut ADR 0027.
+  table, chart, image, code, quote. `kind: diagram` ditolak `DECK-SCHEMA`.
 - Tidak ada `source` pada level `SlideIR` atau `DeckIR`; `source` payload
   image adalah path media, sedangkan `source` payload quote adalah atribusi
   teks.

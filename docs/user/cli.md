@@ -85,8 +85,7 @@ autooffice --help
   `.<stem>-slides-*` untuk target `slides`. Contoh untuk `deck.yaml`:
   `.deck-*` dan `.deck-slides-*`. `--keep` mempertahankannya dan
   mencetak `[INFO] intermediate dipertahankan: <path>`.
-- Cache OMML berada di `.autooffice/cache/` di samping YAML. Cache PlantUML
-  tidak ada karena engine tidak merender diagram.
+- Cache OMML berada di `.autooffice/cache/` di samping YAML.
 - `--out DIR` hanya memindahkan artefak final dan workspace sementara. State
   dan cache tetap di samping YAML.
 - Tidak ada `.autooffice-build/` atau `.autooffice/review/` pada alur deck v2.
@@ -200,9 +199,8 @@ masuk ke field `issues`.
 
 `autooffice doctor` memeriksa Python, Pandoc, integritas aset font pengukuran
 Liberation Sans, extra Google, kredensial OAuth lokal, dan izin tulis
-workspace tanpa jaringan. Pemeriksaan PlantUML dicabut oleh
-[ADR 0027](../decisions/0027-images-only.md). Tambahkan `--json` untuk keluaran
-mesin yang deterministik. `doctor` tetap berjalan tanpa extra `google`;
+workspace tanpa jaringan. Tidak ada pemeriksaan PlantUML atau Java. Tambahkan
+`--json` untuk keluaran mesin yang deterministik. `doctor` tetap berjalan tanpa extra `google`;
 pemeriksaan Google dilaporkan belum terpasang dan pemeriksaan lain tetap
 dijalankan. Target `slides` mewajibkan token Google. Tidak ada pemeriksaan
 Word, PowerPoint, COM, atau `pywin32`.

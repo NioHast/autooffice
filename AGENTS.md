@@ -16,7 +16,7 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
   alat figures; dilarang PNG tanpa source, dilarang mengedit output, dan
   dilarang menyinkronkan aset dengan copy atau hash manual. Manifest
   `figures/figures.json` wajib sinkron. Jalankan `figures-check` sebelum
-  commit; langkah gate otomatis menyusul.
+  commit.
   Lihat [docs/user/figures.md](docs/user/figures.md).
 - Build DOCX/PPTX tidak memerlukan Java, PlantUML, Graphviz, atau matplotlib.
 - Tidak ada COM, `pywin32`, `pypdf`, PowerShell, atau dependensi Windows-only.
@@ -96,10 +96,9 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
   delapan tipe block: `text`, `bullets`, `table`, `chart`, `metric`, `image`,
   `code`, dan `quote`; `point`, `step`, dan kuadran `matrix` adalah payload
   khusus, bukan tipe block tambahan.
-- Block `diagram` dan source `.puml` dicabut oleh ADR 0027. Diagram memakai
-  `image` dengan PNG hasil figures di `figures/out/`; detail schema `image`
-  menyusul setelah lane kode images-only merge. Jangan menulis block `diagram`
-  baru.
+- `kind: diagram` dan source `.puml` ditolak `DECK-SCHEMA`. Diagram memakai
+  `image` dengan PNG/JPEG hasil figures di `figures/out/`. Jangan menulis
+  `kind: diagram` baru.
 - Tabel dan chart wajib native di PPTX dan Google Slides, bukan gambar. Chart
   hanya `bar`, `line`, atau `donut`; tabel tidak boleh memakai merged cell.
 - ID slide wajib stabil, unik, dan berpola `^s[0-9]{2,}$`. Jangan mengubah ID
@@ -137,8 +136,8 @@ uv run python tools/figures/build.py --root . --strict
 
 Tidak ada target `pdf` atau `all`. `slides` memerlukan extra `google` dan
 kredensial OAuth. Gunakan `--dry-run` untuk validasi tanpa output dan `--keep`
-untuk menyimpan intermediate/workspace build. Perintah figures berlaku setelah
-lane kode figures merge; lihat [docs/user/figures.md](docs/user/figures.md).
+untuk menyimpan intermediate/workspace build. Perintah figures memakai `--root`
+wajib; lihat [docs/user/figures.md](docs/user/figures.md).
 
 ## Gambar dan figures
 
@@ -153,9 +152,10 @@ lane kode figures merge; lihat [docs/user/figures.md](docs/user/figures.md).
   ulang.
 - Jangan menyinkronkan aset dengan `copy`, `md5sum`, atau hash manual.
   Manifest diperbarui alat figures, bukan tangan.
-- `figures-check` ditetapkan ADR 0027 sebagai langkah gate. Sampai langkah itu
-  terpasang di `tools/quality/gate.py`, jalankan `--check` manual sebelum
-  commit. Gate tidak boleh menulis, jadi `--render` tidak dijalankan gate.
+- `figures-check` ditetapkan ADR 0027 sebagai langkah gate. Jalankan `--check`
+  sebelum commit; status pemasangan langkah gate ada di
+  [docs/user/figures.md](docs/user/figures.md). Gate tidak boleh menulis, jadi
+  `--render` tidak dijalankan gate.
 - Build tidak membutuhkan Java, PlantUML, Graphviz, atau matplotlib.
 - Update field DOCX dan ekspor PDF dilakukan pengguna di Word atau PowerPoint,
   bukan agent. Tidak ada Word COM di repo.

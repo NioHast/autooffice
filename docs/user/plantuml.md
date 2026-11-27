@@ -6,9 +6,8 @@ keputusan ada di [ADR 0027](../decisions/0027-images-only.md); alur render ada
 di [panduan figures](figures.md).
 
 Halaman ini menjelaskan cara memakai PlantUML untuk menghasilkan source gambar.
-AutoOffice tidak lagi menerima fence `{.plantuml ...}` di `document.md` atau
-block `diagram` di `deck.yaml`. Setelah lane kode images-only merge, kedua
-bentuk lama itu ditolak. Jangan menulis diagram inline di naskah atau deck.
+AutoOffice tidak menerima fence `{.plantuml ...}` di `document.md` atau block
+`diagram` di `deck.yaml`; kedua bentuk itu ditolak. Jangan menulis diagram inline di naskah atau deck.
 
 ## Alur
 
@@ -72,7 +71,7 @@ java -jar plantuml.jar -check-syntax -secure figures/src/alur-pengajuan.puml
 ## Batas
 
 - PlantUML tidak dijalankan saat build DOCX/PPTX.
-- Output yang dirujuk engine adalah PNG di `figures/out/`, bukan `.puml`.
+- Output yang dirujuk engine adalah PNG/JPEG di `figures/out/`, bukan `.puml`.
 - Update field DOCX dan ekspor PDF tetap dilakukan pengguna di Word atau
   PowerPoint.
 

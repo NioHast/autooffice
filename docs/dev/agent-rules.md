@@ -97,12 +97,12 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 
 - **Aturan:** Setiap aset font wajib punya hash SHA-256 yang dicatat dan diuji.
   Validasi isi file, bukan hanya header atau signature pendek.
-- **Alasan:** Validasi aset font pernah hanya membaca 4 byte header; cache
-  diagram pernah hanya memvalidasi 8 byte signature lalu menyajikan PNG korup.
+- **Alasan:** Validasi aset font pernah hanya membaca 4 byte header; validasi
+  gambar sekarang membaca signature, ukuran, dan dimensi sebelum build.
 - **Ditegakkan oleh:**
   `tests/design/test_design_fonts.py::test_font_hash_matches_manifest`,
   `tests/design/test_design_fonts.py::test_sha256_detects_tampered_font_bytes`,
-  `tests/deck/test_plantuml.py`, dan allowlist font di
+  `tests/media/test_validate.py`, dan allowlist font di
   `tools/quality/check_removed_features.py`.
 
 ## 7. Gate harus mendeteksi reintroduksi fitur yang dihapus
@@ -156,12 +156,12 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Aturan:** Input wajib yang hilang, kosong, atau tidak valid harus melempar
   error domain. Jangan menambah nilai default atau jalur alternatif tersembunyi
   agar build tetap jalan.
-- **Alasan:** Template hash yang tidak cocok, slot wajib hilang, aset yang
-  tidak ditemukan, environment Pandoc/PlantUML invalid, dan kredensial Google
-  yang tidak lengkap harus gagal dengan pesan domain, bukan menghasilkan
+- **Alasan:** Template hash yang tidak cocok, slot wajib hilang, aset gambar
+  yang tidak ditemukan atau rusak, environment Pandoc invalid, dan kredensial
+  Google yang tidak lengkap harus gagal dengan pesan domain, bukan menghasilkan
   output setengah jadi.
 - **Ditegakkan oleh:** `tests/deck/test_schema.py`,
-  `tests/deck/test_build.py`, `tests/deck/test_plantuml.py`,
+  `tests/deck/test_build.py`, `tests/docx/test_image_assets.py`,
   `tests/deck/slides/test_publish.py`, dan `tests/docx/test_front_matter_corpus.py`.
 
 ## 12. Setiap perbaikan bug wajib punya test regresi
@@ -205,10 +205,10 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Alasan:** Cutover deck menghapus helper ZIP bersama; beberapa dokumen lama
   masih mengklaim batas entry dan rasio kompresi yang tidak lagi ada. Loader
   deck sekarang memakai batas ukuran 1 MiB dan kedalaman 20, sedangkan
-  PlantUML memakai batas sumber/PNG sendiri.
+  validator gambar membatasi ukuran dan dimensi PNG/JPEG.
 - **Ditegakkan oleh:** `tests/deck/test_schema.py`,
-  `tests/deck/test_plantuml.py`, `src/autooffice/deck/config/loader.py`, dan
-  `src/autooffice/deck/media/plantuml.py`.
+  `tests/media/test_validate.py`, `src/autooffice/deck/config/loader.py`, dan
+  `src/autooffice/media/validate.py`.
 
 ## 16. Build gagal tidak boleh merusak sumber atau output lama
 

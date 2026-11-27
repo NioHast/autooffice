@@ -90,8 +90,8 @@ tidak mengubah hash atau halaman DOCX.
 - Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
 - Tanggal pengukuran: 27 November 2026.
 - Pandoc 3.13.
-- Java 21 (Temurin).
-- PlantUML jar lokal; build tidak memakai server atau unduhan saat berjalan.
+- Gambar PNG/JPEG sudah dirender di `figures/out/`; build tidak memerlukan
+  Java atau PlantUML.
 - `SOURCE_DATE_EPOCH` dipin oleh pipeline; timestamp DOCX tidak mengikuti jam
   mesin.
 
@@ -161,11 +161,10 @@ Demo v2 memakai 4 chart, 2 tabel, 4 picture, dan 26 notes. Metpen v2 memakai
 `warnings` di `build.json`; keduanya kosong. Rename berkas demo tidak mengubah
 hash karena nama berkas input tidak masuk byte output.
 
-`deck-corpus` membutuhkan `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` yang
-valid. Bila keduanya tidak tersedia, checker mencetak
-`[LEWATI] deck-corpus: ...` dan keluar 0, sehingga gate tidak memeriksa output
-artefak pada kondisi itu. Mode ketat untuk verifikasi rilis mengikuti
-[quality-gates](quality-gates.md#langkah-gate).
+`deck-corpus` membangun artefak dari source YAML dan gambar PNG/JPEG yang
+sudah ada di `figures/out/`; tidak ada render diagram saat gate. Bila baseline
+atau build tidak cocok, checker gagal. Mode ketat untuk verifikasi rilis
+mengikuti [quality-gates](quality-gates.md#langkah-gate).
 
 ### Re-baseline `bc14f4e`
 
@@ -223,8 +222,8 @@ tabel, picture, dan notes tidak berubah jumlahnya: demo 4 chart, 2 tabel,
 - Tanggal 2026-11-27 untuk pengukuran grid areas dan varian tabel pada kode
   `2727234`, dicatat sebagai rebaseline pada `e8c2bc6`; pengukuran sebelumnya
   `5f60606`, `bc14f4e`, dan verifikasi `8cae8d8` tetap tercatat di atas.
-- AutoOffice 4.0.0, PlantUML 1.2026.10 (jar lokal), Java 21.0.13 Temurin.
-- `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` menunjuk instalasi lokal.
+- AutoOffice 4.0.0; gambar PNG/JPEG sudah dirender di `figures/out/`.
+- Tidak ada environment PlantUML/Java yang diperlukan build.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.
 
 ### Determinisme
@@ -247,8 +246,6 @@ dan persamaan kosong sampai Update Table dijalankan. Isi naskah tidak diubah.
 ### Cara menghasilkan ulang
 
 ```bash
-export AUTOOFFICE_PLANTUML=C:/Users/nioha/AppData/Local/Programs/autooffice-plantuml/plantuml.jar
-export AUTOOFFICE_JAVA=C:/Users/nioha/AppData/Local/Programs/autooffice-plantuml/jre/bin/java.exe
 a=$(mktemp -d); b=$(mktemp -d)
 uv run autooffice build examples/demo-deck/deck.yaml --target pptx --out "$a"
 uv run autooffice build examples/demo-deck/deck.yaml --target pptx --out "$b"
@@ -264,9 +261,10 @@ metpen. Hitung chart, tabel, picture, dan notes dari PPTX: `ppt/charts/*.xml`,
 ### Aturan perubahan baseline deck
 
 Hash hanya boleh berubah bila penyebabnya bisa ditunjuk: isi YAML, template,
-tema/token, renderer, atau versi PlantUML. Setiap perubahan wajib mencantumkan
-artefak, penyebab, dan bukti dua build byte-identik pada commit baru. Perubahan
-template wajib memperbarui `templates.sha256`; jangan menyalin hash ke dokumen.
+tema/token, renderer, atau isi PNG/JPEG di `figures/out/`. Setiap perubahan
+wajib mencantumkan artefak, penyebab, dan bukti dua build byte-identik pada
+commit baru. Perubahan template wajib memperbarui `templates.sha256`; jangan
+menyalin hash ke dokumen.
 Warning baru di atas 0 dianggap regresi sampai dijelaskan. Baseline tidak
 boleh diperbarui hanya agar gate lulus. Tanggal dan commit diperbarui saat
 re-baseline.

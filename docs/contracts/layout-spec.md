@@ -6,8 +6,8 @@ binder meng-clone slide layout dari template dan mengisi shape yang sudah ada.
 Tidak ada `LayoutPlan`, `rows` author, `span` author, atau perhitungan posisi
 saat build.
 
-Status: aktif, schema `autooffice.deck/v2`. Block `diagram` dicabut oleh
-[ADR 0027](../decisions/0027-images-only.md); diagram menjadi `image`.
+Status: aktif, schema `autooffice.deck/v2`. `kind: diagram` ditolak
+`DECK-SCHEMA`; slot `diagram` menerima block `image`.
 Sumber: `template/spec.py` sebagai satu sumber spec v2,
 [`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml)
 sebagai data spec, `src/autooffice/deck/template/contract.py`,

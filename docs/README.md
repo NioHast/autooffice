@@ -71,7 +71,6 @@ keputusan ada di [decisions/README.md](decisions/README.md).
 | --- | --- |
 | [contracts/docx.md](contracts/docx.md) | Kontrak engine DOCX: pipeline, API, reference, numbering, dan manifest. |
 | [contracts/cli.md](contracts/cli.md) | Permukaan CLI, target, output, flag, dan exit code. |
-| [contracts/plantuml.md](contracts/plantuml.md) | Kontrak lama render PlantUML; dicabut ADR 0027 dan diganti figures. |
 | [decisions/0024-clean-room-docx-engine.md](decisions/0024-clean-room-docx-engine.md) | Keputusan engine DOCX saat ini. |
 | [decisions/0027-images-only.md](decisions/0027-images-only.md) | Keputusan pipeline images-only: PNG/JPEG, figures di luar engine, dan figures-check. |
 

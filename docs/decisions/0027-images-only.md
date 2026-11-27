@@ -1,10 +1,10 @@
 # ADR 0027: Pipeline Images-Only
 
-- Status: diterima; implementasi engine menyusul di lane kode terpisah
+- Status: diterima; implementasi engine selesai
 - Tanggal: 2026-11-28
 - Menggantikan: [ADR 0014](0014-plantuml.md)
-- Terkait: [kontrak PlantUML](../contracts/plantuml.md),
-  [panduan figures](../user/figures.md), [alur kerja](../user/workflows.md)
+- Terkait: [panduan figures](../user/figures.md),
+  [alur kerja](../user/workflows.md), [panduan PlantUML](../user/plantuml.md)
 
 ## Konteks
 
@@ -130,11 +130,10 @@ Netral:
 
 ## Status
 
-Diterima. ADR ini menggantikan ADR 0014 untuk render diagram. Kontrak
-[PlantUML](../contracts/plantuml.md) dan bagian diagram pada dokumen user
-ditandai akan diganti; kontrak final kind `image` menunggu lane kode
-images-only. Sampai lane itu merge, perilaku PlantUML lama masih ada di engine,
-tetapi penulisan baru harus mengikuti alur figures di
-[panduan figures](../user/figures.md).
+Diterima dan diimplementasikan. ADR ini menggantikan ADR 0014 untuk render
+diagram. Kontrak PlantUML sudah dihapus; kontrak final kind `image` ada di
+[kontrak skema deck](../contracts/deck-schema.md) dan
+[kontrak block](../contracts/block-spec.md). Penulisan baru mengikuti alur
+figures di [panduan figures](../user/figures.md).
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

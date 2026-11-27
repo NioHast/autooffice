@@ -3,22 +3,21 @@
 Halaman ini merangkum urutan perintah yang dipakai agent dan penulis. Alur
 images-only menempatkan render gambar di authoring, bukan di build; lihat
 [ADR 0027](../decisions/0027-images-only.md) dan
-[panduan figures](figures.md). Perintah figures dan flag `--json` berlaku
-setelah lane kode terkait merge.
+[panduan figures](figures.md). Perintah figures dan flag `--json` sudah
+tersedia.
 
 ## Tugas dan perintah
 
 | Tugas | Perintah | Catatan |
 | --- | --- | --- |
-| Diagram terbaru | `figures-check` | Langkah gate target. Manual: `uv run python tools/figures/build.py --root . --check` setelah `--render`. |
+| Diagram terbaru | `figures-check` | Jalankan `uv run python tools/figures/build.py --root . --check` setelah `--render`. Status langkah gate ada di [figures.md](figures.md). |
 | Caption, tabel, atau alt | `uv run autooffice check <input> --json` | Validasi cepat tanpa menulis output; stdout hanya JSON. |
 | Build final | `uv run autooffice build <input> --target <target> --json` | Target `docx` untuk `.md`, `pptx` atau `slides` untuk `.yaml`. |
 | Update field atau PDF | Pengguna, bukan agent | Buka Word/PowerPoint, update field, lalu ekspor PDF manual. |
 
 `figures-check` memastikan source di `figures/src/`, output di `figures/out/`,
 dan manifest `figures/figures.json` konsisten. Jalankan setelah render dan
-sebelum commit. ADR 0027 menetapkan langkah ini di gate; sampai lane gate
-merge, jalankan perintah `--check` manual karena `gate.py` belum memuatnya.
+sebelum commit; status langkah gate ada di [figures.md](figures.md).
 
 `check --json` dan `build --json` mengeluarkan satu objek JSON di stdout, tanpa
 log manusia. Untuk DOCX, `check` memvalidasi front matter, caption tabel, alt

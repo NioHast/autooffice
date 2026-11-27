@@ -413,12 +413,19 @@ image1:
   alt: "Diagram alur pengajuan cuti dari formulir sampai keputusan"
 ```
 
-Block `diagram` dan source `.puml` adalah perilaku lama yang dicabut
-[ADR 0027](../decisions/0027-images-only.md). Setelah lane kode images-only
-merge, diagram deck memakai block `image` dengan PNG hasil figures; detail
-schema dan kode error final menyusul. Jangan menulis block `diagram` baru.
-Engine tidak merender PlantUML; `check` dan `--dry-run` hanya memvalidasi
-keberadaan gambar dan `alt`. Aset yang hilang menghasilkan `[ERROR] DECK-INPUT`.
+Layout yang memakai slot `diagram1` juga menerima block `image` yang sama:
+
+```yaml
+diagram1:
+  source: "figures/out/01-flowchart.png"
+  alt: "Diagram alur pengajuan cuti dari mulai sampai selesai"
+```
+
+`source` menerima PNG atau JPEG. `kind: diagram` dan source `.puml` ditolak
+`DECK-SCHEMA` dengan arahan memakai `image`. Engine tidak merender PlantUML;
+`check` dan `--dry-run` memvalidasi keberadaan, path, dan isi PNG/JPEG serta
+`alt`. Aset yang hilang atau bukan PNG/JPEG valid menghasilkan
+`[ERROR] DECK-INPUT`.
 
 ## notes
 
@@ -442,10 +449,10 @@ ditulis ke notes slide dan diverifikasi terhadap IR.
   dinormalisasi ke `/`. Untuk path ber-backslash di YAML, gunakan single quote
   seperti `'assets\foto.png'` agar `\f` tidak dibaca sebagai escape YAML.
 - Path absolut, UNC, drive letter, `..`, dan URL remote ditolak oleh schema.
-- `check` memastikan gambar yang dirujuk ada dan berada di dalam direktori
-  deck. `build` meresolusi serta membacanya saat render.
-- Gambar wajib punya `alt` non-kosong. Diagram yang sudah dirender tetap gambar
-  biasa dan wajib punya source di `figures/src/`.
+- `check` memastikan gambar yang dirujuk ada, berada di dalam direktori deck,
+  dan berisi PNG/JPEG valid. `build` memakai validasi aset yang sama.
+- Gambar wajib punya `alt` non-kosong. Diagram memakai block `image` dan wajib
+  punya source di `figures/src/`.
 - Berkas yang tidak dipakai bukan error; tidak ada pemeriksaan aset yatim.
 - Font tidak diambil dari path pengguna. Template memakai Arial dan tidak
   menanam font; Liberation Sans hanya dipakai untuk pengukuran tabel, bukan
@@ -569,7 +576,7 @@ uv run autooffice build examples/demo-deck/deck.yaml --target pptx --theme hitam
   adalah state di `.autooffice/state/` di samping YAML. Tanpa `--keep`, PPTX
   sementara dihapus.
 - Cache OMML mengikuti [kontrak CLI](../contracts/cli.md). Tidak ada cache
-  PlantUML karena engine tidak merender diagram.
+  render gambar karena PNG/JPEG sudah dirender di luar engine.
 - PDF tidak dibangun. Setelah review, ekspor PDF manual dari PowerPoint; lihat
   [pdf-export.md](pdf-export.md).
 
@@ -586,7 +593,8 @@ Rincian target, flag, dan kode keluar ada di [CLI AutoOffice](cli.md).
 | Baris tabel ditolak | Jumlah sel tidak sama dengan kolom | Samakan panjang setiap baris; maksimal 12 kolom dan 30 baris data. |
 | Build gagal DECK-FIT | Tabel tidak muat (termasuk default `m`), baris code terlalu panjang, atau quote meluap setelah wrap | Kurangi baris/teks, pecah baris code, pecah slide, atau pilih `size` tabel lebih kecil. |
 | Code atau quote ditolak | Field asing, tab pada code, `language`, atau payload bukan mapping yang benar | Pakai `{kind: code, text}` untuk code dan `{kind: quote, text, source?}` untuk quote; hapus `language` (`DECK-UNKNOWN-KEY` di `slides[0].body.language`) dan ganti tab dengan spasi. |
-| Gambar gagal saat build | Berkas hilang, path keluar folder, atau format salah | Pakai path relatif dengan `/`; format `.png`, `.jpg`, atau `.jpeg`. Render dulu source figures bila gambar berasal dari `figures/src/`. |
+| Gambar gagal saat check/build | Berkas hilang, path keluar folder, format selain PNG/JPEG, atau PNG/JPEG rusak | Pakai path relatif dengan `/` dan format `.png`, `.jpg`, atau `.jpeg`; perbaiki `DECK-INPUT`. Render dulu source figures bila gambar berasal dari `figures/src/`. |
+| `kind: diagram` atau `.puml` ditolak | Sisa pipeline PlantUML lama | Ganti dengan block `image` dan PNG/JPEG hasil `figures/out/`; `DECK-SCHEMA` menunjuk field yang salah. |
 | Math gagal di PPTX | Pandoc tidak tersedia atau LaTeX tidak didukung | Pasang Pandoc; sederhanakan ekspresi. |
 | Transkrip gagal | Slide hilang, duplikat, atau asing | Tulis tepat satu bagian per slide dengan ID yang cocok. |
 | Copy checker error | Rule error atau frasa terlarang | Perbaiki naskah atau tambahkan `allow` dengan alasan. |

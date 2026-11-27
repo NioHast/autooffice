@@ -6,9 +6,19 @@ authoring di luar engine; hasil render disimpan sebagai berkas gambar dan
 dirujuk dari `document.md` atau `deck.yaml`.
 
 Keputusan lengkap ada di [ADR 0027](../decisions/0027-images-only.md). Engine
-belum sepenuhnya images-only: selama lane kode engine belum merge, fence
-PlantUML dan block `diagram` lama masih diterima. Jangan menulis input baru
-dengan bentuk itu; detail schema kind `image` menyusul setelah lane kode merge.
+sudah images-only: `kind: diagram` dan source `.puml` ditolak `DECK-SCHEMA`,
+sedangkan fence `{.plantuml ...}` di `document.md` ditolak `DOCX-ASSET`.
+Gambar dirujuk sebagai PNG/JPEG biasa.
+
+## Daftar isi
+
+- [Alur agent](#alur-agent)
+- [Perintah](#perintah)
+- [Manifest](#manifest)
+- [Aturan](#aturan)
+- [Merujuk gambar](#merujuk-gambar)
+- [Format](#format)
+- [Batas](#batas)
 
 ## Alur agent
 
@@ -96,6 +106,9 @@ figures.
   hanya membaca gambar hasil render.
 - Nama output mengikuti stem source. Ganti nama lewat source dan render ulang,
   bukan dengan memindahkan berkas output.
+- Jangan menulis `kind: diagram`; gunakan `image` dengan PNG/JPEG.
+- Jangan menulis fence `{.plantuml ...}` di `document.md`; render source lalu
+  rujuk PNG hasilnya.
 
 JPEG boleh dipakai untuk foto yang tidak punya source render. PNG selalu
 dianggap hasil figures dan wajib punya source. Bila ada PNG lama tanpa source,
@@ -120,8 +133,19 @@ image1:
   alt: "Diagram alur pengajuan cuti dari formulir sampai keputusan"
 ```
 
-Path relatif terhadap `document.md` atau `deck.yaml`, memakai pemisah `/`.
-Jangan menulis path absolut, URL, atau `..`.
+Layout yang memakai slot `diagram1` juga menerima block `image` yang sama,
+misalnya `examples/demo-deck/deck.yaml`:
+
+```yaml
+diagram1:
+  source: "figures/out/01-flowchart.png"
+  alt: "Diagram alur pengajuan cuti dari mulai sampai selesai"
+```
+
+`source` menerima PNG atau JPEG. `kind: diagram` dan source `.puml` ditolak
+`DECK-SCHEMA`; fence `{.plantuml ...}` di `document.md` ditolak `DOCX-ASSET`.
+Path relatif terhadap `document.md` atau `deck.yaml`, memakai pemisah `/`;
+path absolut, URL, dan `..` ditolak.
 
 ## Format
 
@@ -140,5 +164,3 @@ alat figures. SVG, WebP, GIF, dan PDF bukan format gambar yang diterima engine.
   bukan oleh agent.
 - Jangan mengedit DOCX/PPTX hasil build. Perbaiki `document.md` atau `deck.yaml`
   lalu build ulang.
-- Rincian kontrak kind `image`, kode error, dan langkah gate final ditetapkan
-  lane kode images-only. Halaman ini akan diperbarui setelah lane itu merge.

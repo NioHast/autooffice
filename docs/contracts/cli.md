@@ -164,9 +164,8 @@ Input `.yaml`:
   `.<stem>-slides-*`. Untuk `deck.yaml`, contohnya `.deck-*` dan
   `.deck-slides-*`. `--keep` mempertahankannya dan mencetak
   `[INFO] intermediate dipertahankan: <path>`.
-- Cache OMML berada di `.autooffice/cache/`. Cache PlantUML dicabut
-  [ADR 0027](../decisions/0027-images-only.md) karena engine tidak merender
-  diagram.
+- Cache OMML berada di `.autooffice/cache/`. Tidak ada cache render diagram
+  karena gambar sudah dirender di luar engine.
 - `--out DIR` mengubah direktori artefak final. State dan cache tetap berada
   di samping YAML.
 
@@ -178,8 +177,7 @@ Tidak ada `.autooffice-build/` atau `.autooffice/review/` pada alur deck v2.
 `document.md`, memvalidasi skema front matter, lalu memeriksa `report_name`;
 caption, heading body, dan aset tidak divalidasi pada tahap ini. Untuk
 `.yaml`, dry-run memvalidasi schema v2, kontrak template, copy, transkrip, dan
-keberadaan aset, tetapi tidak merender gambar atau math. Render PlantUML
-dicabut oleh [ADR 0027](../decisions/0027-images-only.md).
+keberadaan aset, tetapi tidak merender gambar atau math.
 
 Dry-run tidak menulis output, state, atau workspace dan tidak memanggil
 Google. Untuk deck, keluaran sukses memuat `[OK] dry-run <input>: valid`,

@@ -3,7 +3,7 @@
 Status: superseded oleh [ADR 0027](0027-images-only.md)
 Tanggal: 2026-11-15
 Terkait: [0012](0012-chart-kind-preset.md), [0013](0013-remove-pdf-arial.md),
-[kontrak PlantUML](../contracts/plantuml.md), [panduan PlantUML](../user/plantuml.md)
+[panduan PlantUML](../user/plantuml.md)
 
 ## Konteks
 
@@ -84,7 +84,8 @@ Netral:
 
 ## Status
 
-Superseded oleh [ADR 0027](0027-images-only.md). Kontrak normatif ada di
-[kontrak PlantUML](../contracts/plantuml.md). Panduan penulisan ada di
-[panduan PlantUML](../user/plantuml.md). Perubahan schema, block, atau perilaku
-renderer setelah keputusan ini wajib memiliki ADR baru.
+Superseded oleh [ADR 0027](0027-images-only.md). Kontrak PlantUML sudah dihapus
+dari repo; panduan penulisan authoring ada di
+[panduan PlantUML](../user/plantuml.md) dan [panduan figures](../user/figures.md).
+Perubahan schema, block, atau perilaku renderer setelah keputusan ini wajib
+memiliki ADR baru.

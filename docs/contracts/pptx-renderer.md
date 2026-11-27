@@ -6,9 +6,8 @@ dengan `DeckIR`. Penulisan PPTX memakai Aspose.Slides FOSS; verifikasi output
 memakai `python-pptx` dan `lxml`. Renderer tidak membaca YAML, file token, atau
 `LayoutPlan`, dan tidak membuat shape area baru.
 
-Status: aktif, schema `autooffice.deck/v2`. Render PlantUML dicabut oleh
-[ADR 0027](../decisions/0027-images-only.md); diagram menjadi `image` dan
-hanya PNG/JPEG yang diterima engine.
+Status: aktif, schema `autooffice.deck/v2`. Kind `image` menerima PNG/JPEG;
+`kind: diagram` ditolak `DECK-SCHEMA`.
 Sumber: `src/autooffice/deck/render/build.py`,
 `src/autooffice/deck/render/binder.py`,
 `src/autooffice/deck/render/capacity.py`,
@@ -21,7 +20,7 @@ Sumber: `src/autooffice/deck/render/build.py`,
 - [Alur render](#alur-render)
 - [Objek native](#objek-native)
 - [Alt text](#alt-text)
-- [Math dan diagram](#math-dan-diagram)
+- [Math dan gambar](#math-dan-gambar)
 - [Font dan ukuran](#font-dan-ukuran)
 - [Determinisme dan manifest](#determinisme-dan-manifest)
 - [Staging Slides](#staging-slides)
@@ -95,10 +94,8 @@ Output:
 - Chart: chart native Aspose pada rect area. Tipe mengikuti `kind`/`orientation`;
   data ditulis ke workbook chart tertanam. Warna per seri tidak ditetapkan oleh
   binder FOSS.
-- Gambar: picture pada rect contain. Hanya PNG/JPEG yang diterima; WebP tidak
-  lagi dinormalisasi setelah ADR 0027.
-- Diagram: dicabut ADR 0027. Diagram sekarang berupa `image` dengan PNG dari
-  `figures/out/`; renderer tidak menjalankan PlantUML.
+- Gambar: picture pada rect contain. Hanya PNG/JPEG yang diterima; WebP, SVG,
+  dan GIF ditolak. Diagram adalah `image` dengan berkas hasil `figures/out/`.
 - Code dan quote: teks pada shape area yang sudah ada di template. Binder tidak
   membuat card, shape latar, atau shape dekoratif baru; ukuran dan line-height
   berasal dari token/theme. Code memakai wrap mati dan hanya memuat `text`;
@@ -112,13 +109,13 @@ Output:
 ## Alt text
 
 - Chart: `chart.alt` ditulis ke `descr` shape chart.
-- Gambar: `image.alt` ditulis ke `descr` picture. Diagram hasil figures memakai
-  jalur gambar yang sama; tidak ada alt diagram terpisah setelah ADR 0027.
+- Gambar: `image.alt` ditulis ke `descr` picture. Diagram memakai jalur gambar
+  yang sama; tidak ada alt diagram terpisah.
 - Verifier membandingkan `descr` dengan alt IR dan menolak perbedaan.
 - Math Slides memakai teks LaTeX tanpa delimiter sebagai alt PNG.
 - Alt bukan judul slide dan bukan nama placeholder.
 
-## Math dan diagram
+## Math dan gambar
 
 - Math hanya diproses dari teks, bullet, metric, dan `point`/`step`. Math tidak
   diproses pada sel tabel, field chart, notes, transcript, code, atau quote;
@@ -127,10 +124,9 @@ Output:
   `inject_math` menyisipkannya ke shape. Pandoc harus tersedia di `PATH`;
   kegagalan menjadi `DECK-RENDER`.
 - Verifier memeriksa elemen math pada paket.
-- Diagram: dicabut ADR 0027. Diagram memakai `image` dan PNG hasil figures;
-  engine tidak memakai Java 21, `-pipe`, `-secure`, atau environment
-  `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`.
-- Tidak ada fallback diagram kosong atau shape pengganti.
+- Gambar: `image` menerima PNG/JPEG yang sudah dirender; engine tidak
+  memakai Java, PlantUML, atau environment authoring figures.
+- Tidak ada fallback gambar kosong atau shape pengganti.
 
 ## Font dan ukuran
 

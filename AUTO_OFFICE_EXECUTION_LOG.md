@@ -1447,3 +1447,70 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
 - File yang berubah:
   - `AGENTS.md`, `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/contracts/cli.md`,
     `docs/user/cli.md`, `docs/user/figures.md`, `docs/user/workflows.md`.
+
+## 2026-11-28 - Bersihkan sisa pipeline PlantUML
+
+- Fase/lane: Docs images-only, branch `docs/images-only`; merge `main`
+  `10e2648` (DOCX images-only dan deck images-only).
+- Masalah:
+  - `check_doc_refs` melaporkan 19 referensi mati ke modul dan test PlantUML
+    yang sudah dihapus: `src/autooffice/deck/media/plantuml.py`,
+    `src/autooffice/docx/plantuml/**`, `tests/deck/test_plantuml.py`, dan
+    `tests/docx/test_plantuml_stage.py`.
+  - README, docs/dev, dan beberapa kontrak masih mengajarkan fence
+    `{.plantuml}`, block `kind: diagram`, source `.puml`, Java 21,
+    `plantuml.jar`, environment `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`,
+    cache PlantUML, `-pipe`, dan Smetana sebagai bagian build.
+  - Dokumentasi belum mencatat `DOCX-ASSET` dan validasi aset gambar sebelum
+    Pandoc.
+- Resolusi:
+  - `docs/contracts/plantuml.md` dihapus karena kontrak untuk pipeline yang
+    sudah tidak ada; tautan ke kontrak itu dialihkan ke ADR 0027 dan panduan
+    figures.
+  - Semua referensi mati diganti dengan test dan modul yang ada:
+    `tests/deck/test_schema.py`, `tests/docx/test_image_assets.py`,
+    `tests/media/test_validate.py`, dan `src/autooffice/media/validate.py`.
+  - README akar, docs/dev, kontrak, dan panduan user menyatakan build hanya
+    menerima PNG/JPEG; PlantUML/matplotlib adalah alat authoring lewat
+    `tools/figures/build.py`. Fence `{.plantuml}` ditolak `DOCX-ASSET`;
+    `kind: diagram` dan `.puml` ditolak `DECK-SCHEMA`.
+  - `docs/user/figures.md` memakai bentuk final `image1`/`diagram1` dengan
+    `figures/out/01-flowchart.png` dan hanya menyisakan satu catatan bahwa
+    langkah gate figures masih diperiksa manual.
+  - `DOCX-ASSET` dicatat di kontrak DOCX dan daftar kode error
+    `docs/dev/docx-engine.md`.
+- Efek samping:
+  - Tidak ada perubahan kode pada lane ini. Merge membawa penghapusan
+    `src/autooffice/deck/media/**`, `src/autooffice/docx/plantuml/**`, dan
+    test PlantUML.
+- Catatan gate:
+  - `uv run python tools/quality/check_doc_refs.py`: exit 0, 88 dokumen,
+    0 referensi mati.
+  - `uv run python tools/quality/check_docs.py`: exit 0, 89 dokumen, 553
+    tautan, 37 TOC, 55 entri registry, 0 broken.
+  - `uv run python tools/quality/gen_docs.py --check`: exit 0, 3 blok sinkron.
+  - `uv run python tools/quality/check_removed_features.py`: exit 0, 358
+    berkas, 0 pelanggaran.
+  - `uv run python tools/quality/gate.py`: exit 1 pada `deck-corpus`.
+    `[GAGAL] deck-corpus showcase: hash build 922510e8... tidak sama dengan
+    baseline d2ddd4b4...`. Demo lulus. Baseline tidak diperbarui karena
+    contoh masih dimigrasikan di lane lain; gate tidak dilonggarkan.
+- File yang berubah:
+  - `AGENTS.md`, `AUTO_OFFICE_EXECUTION_LOG.md`, `README.md`,
+    `docs/README.md`, `docs/contracts/README.md`,
+    `docs/contracts/block-spec.md`, `docs/contracts/cli.md`,
+    `docs/contracts/deck-ir.md`, `docs/contracts/deck-schema.md`,
+    `docs/contracts/docx.md`, `docs/contracts/layout-spec.md`,
+    `docs/contracts/pptx-renderer.md`, `docs/contracts/plantuml.md` (dihapus),
+    `docs/decisions/0014-plantuml.md`, `docs/decisions/0027-images-only.md`,
+    `docs/decisions/README.md`, `docs/dev/README.md`,
+    `docs/dev/agent-rules.md`, `docs/dev/architecture.md`,
+    `docs/dev/baseline.md`, `docs/dev/docx-engine.md`,
+    `docs/dev/performance.md`, `docs/dev/prevention.md`,
+    `docs/dev/quality-gates.md`, `docs/dev/references.md`,
+    `docs/dev/repo-map.md`, `docs/dev/security.md`, `docs/dev/testing.md`,
+    `docs/format/panduan-deck.md`, `docs/user/cli.md`,
+    `docs/user/deck-authoring.md`, `docs/user/document-format.md`,
+    `docs/user/figures.md`, `docs/user/plantuml.md`,
+    `docs/user/quickstart.md`, `docs/user/troubleshooting.md`,
+    `docs/user/workflows.md`.

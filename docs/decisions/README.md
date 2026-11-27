@@ -25,7 +25,7 @@ setelah F0 wajib memiliki ADR.
 | [0011-f3-cleanup.md](0011-f3-cleanup.md) | Keputusan F3: legacy dihapus setelah parity, satu package tanpa shim, dan rename terpisah; rencana rinci di [arsip](../dev/archive/0011-f3-cleanup-plan.md). | diterima; sebagian superseded oleh 0013 |
 | [0012-chart-kind-preset.md](0012-chart-kind-preset.md) | `SlotSpec.chart_kind` mengikat kind chart pada slot preset `bars`, `line`, dan `donut`. | diterima |
 | [0013-remove-pdf-arial.md](0013-remove-pdf-arial.md) | Hapus PDF/COM/`pywin32`, field DOCX manual, Arial tanpa embedding, layout Liberation Sans. | diterima |
-| [0014-plantuml.md](0014-plantuml.md) | PlantUML 1.2026.10, Java 21, Smetana, PNG, `-secure`, cache, dan sumber `.puml` menggantikan Mermaid. | diterima |
+| [0014-plantuml.md](0014-plantuml.md) | PlantUML 1.2026.10, Java 21, Smetana, PNG, `-secure`, cache, dan sumber `.puml` menggantikan Mermaid. | superseded oleh 0027 |
 | [0015-native-heading-numbering.md](0015-native-heading-numbering.md) | Numbering heading native Word: `w:numPr` style + `numbering.xml`, override `numId=0`, caption tetap `SEQ`. Header `STYLEREF` dihapus lewat amandemen. | diterima |
 | [0016-visual-system-alignment.md](0016-visual-system-alignment.md) | Satu grid kiri, skala tipografi ber-tier, caption 12,5 pt, tabel proporsional, data label chart, dan `vertical_align` center; klaim code card digantikan ADR 0025 untuk deck v2. | diterima; code card superseded oleh 0025 |
 | [0017-remove-caption-and-source.md](0017-remove-caption-and-source.md) | Hapus field block `caption` dan field slide `source` beserta jalur ukur, render, key, dan coverage-nya; `role: caption` pada block teks dipertahankan. | diterima |

@@ -1,8 +1,8 @@
 # Batas Keamanan Resource
 
 Dokumen ini mencatat batas resource dan parser aman untuk input yang tidak
-sepenuhnya tepercaya: paket DOCX, output PPTX, berkas `deck.yaml`, media, dan
-diagram PlantUML. Tidak ada proses Office, COM, atau `pywin32` pada build.
+sepenuhnya tepercaya: paket DOCX, output PPTX, berkas `deck.yaml`, dan media
+gambar. Tidak ada proses Office, COM, atau `pywin32` pada build.
 
 ## Package DOCX
 
@@ -31,8 +31,8 @@ berkas sementara di direktori tujuan lalu `os.replace`.
 
 Loader memakai `ruamel.yaml` safe mode dan menolak tag kustom. Path aset
 divalidasi sebagai path relatif; path absolut, URL, drive letter, dan segmen
-`..` ditolak schema. Build meresolusi path gambar/diagram dan menolak berkas
-yang keluar dari direktori deck.
+`..` ditolak schema. Build meresolusi path gambar dan menolak berkas yang
+keluar dari direktori deck.
 
 ## Parser XML PPTX dan OMML
 
@@ -56,23 +56,15 @@ dibutuhkan, itu perubahan kode dan kontrak tersendiri.
 
 ## Media
 
-- Gambar hanya `.png`, `.jpg`, `.jpeg`, atau `.webp`.
-- Diagram hanya `.puml`.
-- WebP dinormalisasi ke PNG oleh binder.
-- PlantUML membaca sumber dari stdin dan menulis PNG ke stdout (`-pipe`);
-  tidak ada shell dan tidak ada akses berkas dari diagram karena `-secure`.
-- Batas sumber PlantUML 1.000.000 byte.
-- Batas PNG PlantUML 32 MiB.
-- Timeout render 180 detik.
-- Output bukan PNG valid, kosong, atau melewati batas adalah error keras.
-- Cache PlantUML dan math ditulis atomik dan hanya dipakai bila valid.
-
-## PlantUML
-
-Renderer memakai `AUTOOFFICE_PLANTUML` (wajib menunjuk `plantuml.jar`) dan
-`AUTOOFFICE_JAVA` (wajib menunjuk executable Java). Tidak ada fallback `PATH`.
-Proses dijalankan tanpa shell, dengan `-Djava.awt.headless=true`, `-pipe`,
-`-tpng`, `-charset UTF-8`, dan `-secure`.
+- Gambar hanya `.png`, `.jpg`, atau `.jpeg`; WebP, SVG, dan GIF ditolak.
+- `autooffice.media.validate` memeriksa path di dalam root, berkas regular,
+  signature PNG/JPEG, ukuran maksimum 32 MiB, dan dimensi 1..20000 piksel.
+- DOCX memanggil validator sebelum Pandoc; kegagalan menjadi `DOCX-ASSET`.
+- Deck memvalidasi aset sebelum render; kegagalan menjadi `DECK-INPUT`.
+- Fence `{.plantuml ...}` di `document.md` ditolak `DOCX-ASSET`; build tidak
+  merender diagram.
+- Tidak ada cache render gambar. Cache yang tersisa hanya cache math OMML.
+- Cache OMML ditulis atomik dan hanya dipakai bila XML masih valid.
 
 ## Kredensial Google
 
@@ -86,9 +78,10 @@ Proses dijalankan tanpa shell, dengan `-Djava.awt.headless=true`, `-pipe`,
 
 - `tests/docx/test_package_roundtrip.py`
 - `tests/docx/test_validate_stage.py`
+- `tests/docx/test_image_assets.py`
+- `tests/media/test_validate.py`
 - `tests/deck/test_schema.py`
 - `tests/deck/test_build.py`
 - `tests/deck/test_verify_output_edges.py`
-- `tests/deck/test_plantuml.py`
 - `tests/deck/test_math.py`
 - `tests/deck/slides/test_state.py`

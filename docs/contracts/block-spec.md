@@ -8,8 +8,8 @@ kuadran `matrix` adalah payload khusus yang dipetakan ke block teks, bukan tipe
 block tambahan. Block tidak memiliki geometri, style inline, atau teks yang
 diciptakan renderer.
 
-Status: aktif, schema `autooffice.deck/v2`; block `diagram` dicabut oleh
-[ADR 0027](../decisions/0027-images-only.md) dan akan diganti `image`.
+Status: aktif, schema `autooffice.deck/v2`; `kind: diagram` ditolak
+`DECK-SCHEMA` dan diganti `image`.
 Sumber: `BLOCK_KINDS`, `LAYOUT_RULES`, dan validator payload di
 [`src/autooffice/deck/config/schema.py`](../../src/autooffice/deck/config/schema.py);
 renderer di `src/autooffice/deck/render/binder.py` dan estimator kapasitas di
@@ -57,8 +57,9 @@ untuk block chart.
 - `chart`: `kind`, `title`, `alt`, `categories`, dan `series` wajib;
   `orientation`, `unit`, dan `legend` opsional.
 - `metric`: `value` dan `label` wajib; `status` hanya diterima pada slot KPI.
-- `image`: `source` dan `alt` wajib. Diagram memakai `image` dengan PNG/JPEG
-  dari `figures/out/`; kind `diagram` dicabut ADR 0027.
+- `image`: `source` dan `alt` wajib. `source` menerima PNG atau JPEG. Diagram
+  memakai `image` dengan berkas hasil `figures/out/`; `kind: diagram` ditolak
+  `DECK-SCHEMA` dan `source` `.puml` juga ditolak.
 - `code`: bentuk kanonik `{kind: code, text}`; `text` wajib. Tidak ada
   `language`; label bahasa tidak dirender.
 - `quote`: `text` wajib; `source` opsional.
@@ -111,16 +112,14 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 - `chart`: `bar`, `line`, atau `donut`; batas seri dan kategori ada di
   [chart-contract.md](chart-contract.md). Chart native di PPTX dan linked
   chart di Slides, bukan gambar.
-- `diagram`: `source` menunjuk satu berkas `.puml` relatif; dulu dirender
-  PlantUML menjadi PNG. **Dicabut ADR 0027:** jangan menulis block ini baru;
-  gunakan `image` dengan PNG dari `figures/out/`. Detail schema `image`
-  menyusul setelah lane kode images-only merge.
+- `diagram`: bukan tipe block author. `kind: diagram` ditolak `DECK-SCHEMA`
+  dengan arahan memakai `image`; `source` `.puml` juga ditolak.
 - `metric`: `value` dan `label` teks tidak kosong; `status` hanya `neutral`,
   `success`, `warning`, atau `danger`. Status tidak boleh menjadi satu-satunya
   pembeda; label tetap wajib.
 - `image`: path relatif `.png`, `.jpg`, atau `.jpeg`; `alt` wajib non-kosong.
   Gambar selalu contain tanpa crop dan tanpa regangan. PNG wajib punya source
-  di `figures/src/`; detail kontrak images-only menyusul ADR 0027.
+  di `figures/src/`. `kind: diagram` dan source `.puml` ditolak `DECK-SCHEMA`.
 - `code`: `text` adalah isi kode dan wajib tidak kosong. Tidak ada field
   `language`, `filename`, `line_numbers`, atau geometry. Indentasi dan baris
   dipertahankan; indentasi memakai spasi karena karakter tab ditolak
@@ -162,7 +161,7 @@ mengulang rumus itu. Yang menjadi aturan block:
 
 ## Invariant
 
-- Delapan tipe block author; `diagram` dicabut ADR 0027.
+- Delapan tipe block author; `kind: diagram` ditolak `DECK-SCHEMA`.
 - Slot hanya boleh memakai tipe yang ditetapkan layout.
 - Pemilihan kind payload deterministik: `kind` eksplisit menang, lalu `source`
   untuk quote, lalu `text` bila area menerimanya.
