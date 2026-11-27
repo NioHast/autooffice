@@ -95,8 +95,10 @@ Entry point `autooffice-pandoc-filter` membaca satu dokumen JSON Pandoc dari
 stdin dan menulis satu dokumen JSON ke stdout tanpa menyentuh filesystem.
 Registry menjalankan transformasi dengan urutan tetap:
 
-1. `captions` menulis label dan nomor `bab.urut` pada caption tabel isi/gambar;
-   tabel layout tidak dinomori, teks pendampingnya dibiarkan.
+1. `captions` menulis label, angka bab Arab literal, dan field `SEQ` pada
+   caption tabel isi/gambar; tabel layout tidak dinomori dan teks pendampingnya
+   dibiarkan. Ordinal direset pada setiap Heading 1, sedangkan nomor bab hanya
+   naik pada Heading 1 body.
 2. `tables` membungkus paragraf sel header dengan style `TableHeader` dan sel
    body dengan `TableCell`, `TableCellRight`, atau `TableCellCenter` mengikuti
    perataan kolom; sel non-paragraf dibiarkan. Tabel yang didahului marker
@@ -108,9 +110,14 @@ Registry menjalankan transformasi dengan urutan tetap:
    peran.
 3. `toc` mengganti marker `<!-- daftar-isi -->` dengan judul `TOCHeading` dan
    satu field `TOC`.
-4. `equations` memberi nomor `(bab.n)` pada persamaan display.
-5. `lists` mengganti marker daftar dan menulis field `TC` serta `TOC \f`;
-   caption tabel layout tidak mendapat `TC` sehingga tidak masuk DAFTAR TABEL.
+4. `equations` menulis angka bab Arab literal dan field `SEQ` pada persamaan
+   display dengan reset ordinal pada setiap Heading 1; nomor bab hanya naik
+   pada Heading 1 body. Transformasi hanya menyentuh `Para`/`Plain` top-level
+   dengan satu `DisplayMath` dan `Div` bergaya `Equation`; display math di
+   dalam blockquote, sel tabel, figure, atau catatan tidak diberi nomor.
+5. `lists` mengganti marker daftar dengan `TOC \c` untuk tabel isi/gambar/
+   persamaan, serta `TC` dan `TOC \f` untuk lampiran. Caption tabel layout tidak
+   mendapat `SEQ` sehingga tidak masuk daftar.
 6. `terms` membungkus istilah glosarium dengan style `ForeignTerm` hanya pada
    section berperan `body` dan `back`; di dalamnya, prosa dan footnote
    diproses, sedangkan sel tabel dilewati. Div daftar pustaka citeproc
@@ -118,6 +125,12 @@ Registry menjalankan transformasi dengan urutan tetap:
    dilewati.
 7. `frontmatter` meng-uppercase Heading 1 body dan menambah `w:br` pada mode
    `bab_roman`.
+
+Pengujian Word 16 pada bab kedua mode `bab_roman` (`BAB II`): `STYLEREF 1 \s`
+menghasilkan `II`, `\n`, `\r`, dan `\w` menghasilkan `BAB II`, sedangkan
+`\s \* Arabic`, `\s \* ARABIC`, dan `\s \* MERGEFORMAT` tetap `II`. Tidak ada
+switch yang menghasilkan `2`, sehingga angka bab caption ditulis literal Arab
+oleh engine dan hanya nomor urutnya yang menjadi field `SEQ`.
 
 Glosarium dibaca dari `terms.txt` di samping `document.md`; kunci front matter
 `glossary` dapat menunjuk berkas lain. Formatnya satu istilah per baris, UTF-8,
@@ -198,14 +211,15 @@ Pipeline memanggil `load` sekali setelah Pandoc dan `save` sekali ke berkas
 sementara di direktori output. Semua mutasi section, footer, field, footnote,
 dan numbering terjadi di memori sebelum save. `verify_package` memeriksa
 `docProps/custom.xml` dan `docProps/core.xml`, style dan section yang dirujuk,
-keseimbangan field, serta konsistensi footnote. Verifikasi ini read-only;
-pelanggaran menggagalkan build dan tidak memperbaiki nilai.
+keseimbangan field, field `SEQ` caption/persamaan, switch `TOC`, serta
+konsistensi footnote. Verifikasi ini read-only; pelanggaran menggagalkan build
+dan tidak memperbaiki nilai.
 
 ### Part yang lazim berubah
 
 | Part | Yang mengubah |
 | --- | --- |
-| `word/document.xml` | Pandoc dan filter (isi, caption, TOC, field `TC`), lalu `apply_sections` untuk `w:sectPr` dan referensi footer. |
+| `word/document.xml` | Pandoc dan filter (isi, caption, TOC, field `SEQ`/`TC`), lalu `apply_sections` untuk `w:sectPr` dan referensi footer. |
 | `word/styles.xml` | `apply_heading_numbering` menulis `w:numPr` pada `Heading1`-`Heading3`. |
 | `word/numbering.xml` | Dibaca dari `reference.docx`; definisi numbering tidak ditulis ulang. |
 | `word/footnotes.xml` | Pandoc dan filter `terms`; package memverifikasi referensi footnote. |
@@ -300,7 +314,7 @@ Pemanggil API engine harus menangkap `DocxNextError`, termasuk `PipelineError`,
 aset sitasi memakai `PIPELINE-ASSET`.
 
 - Tidak ada Word, COM, `pywin32`, atau target PDF. Field native diisi pengguna
-  dengan Ctrl+A lalu F9.
+  dengan Ctrl+A lalu F9; daftar `TOC \c` perlu References -> Update Table.
 - Filter tidak membuka berkas dan tidak menulis stdout selain JSON.
 - Part DOCX di luar yang dimutasi tetap byte-identik.
 - Kode error yang sering muncul: `CONFIG-UNKNOWN-KEY`, `CONFIG-TYPE`,

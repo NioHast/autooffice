@@ -1,17 +1,22 @@
-"""Penomoran persamaan tampilan per bab pada AST Pandoc.
+r"""Penomoran persamaan tampilan per bab dengan field Word native.
 
-Filter menghitung nomor bab dari urutan ``Header`` level 1 berperan ``body``
-pada metadata ``autooffice-roles``, lalu memberi nomor ``(bab.n)`` pada setiap
-paragraf yang memuat tepat satu ``Math`` bertipe ``DisplayMath`` (boleh
-dikelilingi ``Space``). Front matter dan back matter tidak menaikkan nomor bab.
-Nomor ditulis setelah tab kanan; posisi tab berasal dari style ``Equation`` di
-``reference.docx``, bukan dari format langsung.
+Filter mengambil nomor bab dari ``Header`` level 1 berperan ``body`` pada
+metadata ``autooffice-roles``, lalu mengganti nomor literal ``(bab.n)`` dengan
+``(<bab Arab literal>. SEQ <identifier> \\s 1)``. Nomor bab ditulis Arab saat
+build karena tidak ada switch ``STYLEREF`` yang memaksa angka Arab saat heading
+memakai Romawi. Nomor urut adalah field ``SEQ`` yang direset Word pada setiap
+Heading 1; filter juga mereset ordinal pada setiap Heading 1, termasuk back
+matter, sedangkan nomor bab hanya naik pada Heading 1 body. Nomor ditulis
+setelah tab kanan; posisi tab berasal dari style ``Equation`` di
+``reference.docx``, bukan dari format langsung. Identifier berasal dari
+``captions.equation.label`` di ``document.md`` dan wajib satu token. Hanya
+``DisplayMath`` yang diberi nomor; ``InlineMath`` di prosa tidak disentuh.
 
 Pandoc menulis ``DisplayMath`` sebagai ``m:oMathPara`` dan memindahkan sisa
 inline paragraf ke paragraf baru. Agar nomor tetap berada pada baris persamaan,
 filter menulis ulang matematika yang sama sebagai ``InlineMath``: teks LaTeX
 tidak berubah, dan paragraf bergaya ``Equation`` memuat persamaan beserta
-nomornya sendiri.
+field nomornya sendiri.
 
 Filter bekerja pada blok tingkat atas: ``Header``, ``Para``/``Plain``, dan
 ``Div`` bergaya ``Equation``. Blok penampung lain dibiarkan tanpa perubahan.
@@ -23,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from autooffice.docx.errors import FilterError
-from autooffice.docx.filter import roles
+from autooffice.docx.filter import captions, roles, word_fields
 
 __all__ = ["EQUATION_STYLE", "apply"]
 
@@ -38,30 +43,64 @@ NUMBER_WITHOUT_TAB = "number-without-tab"
 
 @dataclass
 class _Numbering:
-    """Penghitung bab, H1 body, dan nomor persamaan selama satu lintasan blok."""
+    """Bab aktif, H1 body, dan urutan persamaan per bab."""
 
+    identifier: str
     chapter: int = 0
     index: int = 0
     body_headers: set[int] = field(default_factory=set)
 
 
 def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, Any]:
-    """Beri nomor ``(bab.n)`` pada setiap paragraf persamaan tampilan."""
+    """Ganti nomor persamaan tampilan dengan field Word native."""
     blocks = document.get("blocks")
-    if not isinstance(blocks, list):
+    if not isinstance(blocks, list) or not _has_equation_node(blocks):
         return document
+    labels = captions.caption_labels(document, context)
+    identifier = labels.get("equation")
+    if identifier is None:
+        raise FilterError(
+            "CAPTION-CONFIG",
+            "label caption persamaan wajib diisi: captions.equation.label",
+        )
     plan = roles.role_plan(context)
     body_headers = {
         id(block)
         for _index, block, role in roles.iter_header_roles(blocks, plan)
         if role == roles.BODY_ROLE
     }
-    numbering = _Numbering(body_headers=body_headers)
+    numbering = _Numbering(identifier=identifier, body_headers=body_headers)
     updated = [
         _transform_block(block, position, numbering)
         for position, block in enumerate(blocks, start=1)
     ]
     return {**document, "blocks": updated}
+
+
+def _has_equation_node(blocks: list[object]) -> bool:
+    """True bila ada blok top-level yang akan diberi nomor.
+
+    Deteksi harus sama dengan transformasi: ``Para``/``Plain`` dengan tepat
+    satu ``DisplayMath`` atau ``Div`` bergaya ``Equation``. Display math di
+    dalam blockquote, tabel, figure, atau catatan tidak dihitung.
+    """
+    for block in blocks:
+        if not isinstance(block, Mapping):
+            continue
+        tag = block.get("t")
+        if tag in PARAGRAPH_TAGS:
+            if _display_math(_inlines(block)) is not None:
+                return True
+            continue
+        content = _content(block)
+        if (
+            tag == "Div"
+            and isinstance(content, list)
+            and len(content) == 2
+            and _style_name(content[0]) == EQUATION_STYLE
+        ):
+            return True
+    return False
 
 
 def _transform_block(block: object, position: int, numbering: _Numbering) -> object:
@@ -78,22 +117,32 @@ def _transform_block(block: object, position: int, numbering: _Numbering) -> obj
 
 
 def _update_chapter(block: object, numbering: _Numbering) -> None:
-    """Mulai bab baru saat ``Header`` level 1 berperan body ditemukan."""
-    if _header_level(block) == 1 and id(block) in numbering.body_headers:
+    """Reset ordinal pada setiap H1; naikkan nomor bab hanya pada H1 body."""
+    if _header_level(block) != 1:
+        return
+    numbering.index = 0
+    if id(block) in numbering.body_headers:
         numbering.chapter += 1
-        numbering.index = 0
 
 
 def _transform_paragraph(block: object, position: int, numbering: _Numbering) -> object:
-    """Bungkus paragraf persamaan baru dengan style dan nomor kanan."""
+    """Bungkus paragraf persamaan baru dengan style dan field nomor kanan."""
     inlines = _inlines(block)
     math = _display_math(inlines)
     if math is None:
         return block
     _require_chapter(numbering.chapter, position)
     numbering.index += 1
-    number = f"({numbering.chapter}.{numbering.index})"
-    return _equation_div(_numbered_inlines(inlines, math, number), _tag(block))
+    return _equation_div(
+        _numbered_inlines(
+            inlines,
+            math,
+            numbering.chapter,
+            numbering.index,
+            numbering.identifier,
+        ),
+        _tag(block),
+    )
 
 
 def _transform_div(block: object, position: int, numbering: _Numbering) -> object:
@@ -145,8 +194,16 @@ def _transform_equation_div(
             f"Div Equation pada blok {position} tidak memuat persamaan tampilan",
         )
     _require_chapter(numbering.chapter, position)
-    number = f"({numbering.chapter}.{numbering.index})"
-    return _equation_div(_numbered_inlines(inlines, math, number), tag)
+    return _equation_div(
+        _numbered_inlines(
+            inlines,
+            math,
+            numbering.chapter,
+            numbering.index,
+            numbering.identifier,
+        ),
+        tag,
+    )
 
 
 def _require_chapter(chapter: int, position: int) -> None:
@@ -165,13 +222,31 @@ def _equation_div(inlines: list[Any], tag: str | None) -> dict[str, Any]:
     return {"t": "Div", "c": [attributes, [{"t": block_tag, "c": inlines}]]}
 
 
-def _numbered_inlines(inlines: list[Any], math: object, number: str) -> list[Any]:
-    """Salin inline paragraf dan tambahkan tab serta nomor di ujung kanan."""
+def _numbered_inlines(
+    inlines: list[Any],
+    math: object,
+    chapter: int,
+    ordinal: int,
+    identifier: str,
+) -> list[Any]:
+    """Salin inline paragraf dan tambahkan tab serta field nomor di kanan."""
     converted = _inline_copy(math)
     return [converted if item is math else item for item in inlines] + [
         _tab_inline(),
-        {"t": "Str", "c": number},
+        _number_field_inline(chapter, ordinal, identifier),
     ]
+
+
+def _number_field_inline(chapter: int, ordinal: int, identifier: str) -> dict[str, Any]:
+    """Bangun nomor persamaan dengan bab Arab literal dan field urutan."""
+    xml = "".join(
+        (
+            word_fields.text_run(f"({chapter}."),
+            word_fields.field_runs(f"SEQ {identifier} \\s 1", cached=str(ordinal)),
+            word_fields.text_run(")"),
+        )
+    )
+    return word_fields.raw_inline(xml)
 
 
 def _tab_inline() -> dict[str, Any]:
@@ -211,6 +286,8 @@ def _number_state(inlines: list[Any]) -> str | None:
     if not inlines:
         return None
     last = inlines[-1]
+    if _tag(last) == "RawInline" and _is_number_field(last):
+        return NUMBERED
     if _tag(last) != "Str":
         return None
     value = _content(last)
@@ -219,6 +296,18 @@ def _number_state(inlines: list[Any]) -> str | None:
     if len(inlines) > 1 and _is_tab(inlines[-2]):
         return NUMBERED
     return NUMBER_WITHOUT_TAB
+
+
+def _is_number_field(node: object) -> bool:
+    """True bila inline adalah field ``SEQ`` nomor persamaan."""
+    content = _content(node)
+    return (
+        isinstance(content, list)
+        and len(content) == 2
+        and isinstance(content[1], str)
+        and "SEQ " in content[1]
+        and "fldChar" in content[1]
+    )
 
 
 def _is_tab(node: object) -> bool:

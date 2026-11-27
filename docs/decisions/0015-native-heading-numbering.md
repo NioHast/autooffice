@@ -19,6 +19,7 @@
 - [Amandemen: STYLEREF dihapus](#amandemen-styleref-dihapus)
 - [Amandemen: nomor halaman body di footer](#amandemen-nomor-halaman-body-di-footer)
 - [Amandemen: reset SEQ caption](#amandemen-reset-seq-caption)
+- [Amandemen: kembali ke `\s 1` dan reset back matter](#amandemen-kembali-ke-s-1-dan-reset-back-matter)
 
 ## Konteks
 
@@ -65,21 +66,22 @@ setiap paragraf.
    Tidak ada run atau teks heading yang dibangun ulang.
 3. **`TOCHeading` memakai `numId=0`.** Judul daftar isi tidak boleh ikut
    mendapat label `BAB`.
-4. **Nomor bab caption dan persamaan dihitung dari hitungan H1 bernomor
-   berurutan**, bukan parsing teks. Klasifikasi memakai `structure.body`,
-   keberadaan `structure.back_matter`, dan `numId=0` (`classify_chapters`) sehingga heading front matter bernama tak
-   dikenal dan H1 unnumbered di tengah body tetap dikenali. Caption dan
-   persamaan sama-sama menerima `ChapterTitle`. Caption tetap memakai `SEQ` +
-   prefix bab literal; nomor persamaan `(bab.n)` tetap literal.
+4. **Nomor bab caption dan persamaan dihitung dari urutan H1 body**, bukan
+   parsing teks. H1 body menaikkan nomor bab; setiap H1, termasuk back matter,
+   mereset ordinal caption/persamaan. Caption memakai prefix bab Arab literal
+   dan field `SEQ <label> \s 1`; persamaan memakai
+   `(<bab Arab literal>.<SEQ Persamaan \s 1>)`. Lihat
+   [Amandemen: kembali ke `\s 1` dan reset back matter](#amandemen-kembali-ke-s-1-dan-reset-back-matter).
 5. **`STYLEREF` memakai dua field**: `STYLEREF "heading 1" \n` untuk nomor dan
    `STYLEREF "heading 1"` untuk judul. Section back matter memakai header
    `PAGE` saja karena `\n` pada heading tak bernomor menghasilkan `0`.
    `STYLEREF` kemudian dicabut, dan nomor halaman dipindah ke footer; lihat
    [Amandemen: STYLEREF dihapus](#amandemen-styleref-dihapus) dan
    [Amandemen: nomor halaman body di footer](#amandemen-nomor-halaman-body-di-footer).
-6. **Caption tidak ikut dipindah ke list numbering.** Caption tetap
-   `SEQ <label> \* ARABIC \r <indeks>` + teks literal (lihat
-   [Amandemen: reset SEQ caption](#amandemen-reset-seq-caption)).
+6. **Caption tidak ikut dipindah ke list numbering.** Caption memakai field
+   `SEQ <label> \s 1` dengan cache ordinal build dan prefix bab Arab literal
+   (lihat
+   [Amandemen: kembali ke `\s 1` dan reset back matter](#amandemen-kembali-ke-s-1-dan-reset-back-matter)).
 7. **Judul H1 `BAB_ROMAN` tetap dua baris.** `finalize_markdown_headings`
    menyisipkan raw inline `w:br` sebelum judul, dan level numbering memakai
    `w:suff="nothing"` sehingga label `BAB N` berada di baris pertama.
@@ -218,5 +220,34 @@ dengan angka yang dicetak caption, sehingga Word tidak menurunkan nomor dari
 heading atau field sebelumnya. Hasil `Fields.Update()` kini identik dengan teks
 caption, termasuk di back matter dan pada lampiran berurutan. Keputusan hybrid
 prefix bab literal pada ADR ini tetap berlaku.
+
+## Amandemen: kembali ke `\s 1` dan reset back matter
+
+- Tanggal: 2026-11-27
+
+Amandemen reset eksplisit `\r <indeks>` diganti kembali dengan switch
+`SEQ <identifier> \s 1`. Word mereset field itu pada **setiap** Heading 1,
+termasuk Heading 1 back matter/lampiran. Karena itu filter juga mereset counter
+ordinal caption dan persamaan pada setiap Heading 1, sedangkan nomor bab hanya
+naik pada Heading 1 body. Tanpa reset back matter, cache build lampiran
+(misalnya ordinal 2) berbeda dari hasil Word setelah F9 (ordinal 1).
+
+Format field caption menjadi:
+
+```text
+<label> <bab Arab literal>. SEQ <identifier> \s 1 <separator> <judul>
+```
+
+- Bab tetap literal Arab hasil build; pindah bab di Word memerlukan rebuild.
+- Ordinal adalah field native `SEQ` yang direset Word pada setiap Heading 1.
+- Cache ordinal diisi engine dari hitungan yang sama dengan Word, sehingga
+  caption tampil benar sebelum update dan daftar `TOC \c` mempunyai angka.
+- `w:updateFields` tidak dipakai karena Word 16 tidak menghormatinya. Caption
+  diperbarui manual dengan F9; daftar turunan dengan References > Update Table
+  (`TablesOfFigures.Update`).
+
+Amandemen ini menggantikan bagian reset eksplisit pada amandemen sebelumnya;
+keputusan prefix bab literal dan larangan caption ikut list numbering tetap
+berlaku.
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

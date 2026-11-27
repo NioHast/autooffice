@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "f17fe621c1f6b74cd29ec876de56fb4bd7f538dbc78a166480410c5ae164ce23",
+  "docx_sha256": "8c8af53b4e4cdab178af80ee108bad88cd5a63f147e8d53bde570505ebd2b970",
   "docx_file": "03-dua-tabel-caption-atas.docx",
   "paragraph_count": 24,
   "table_count": 2,
@@ -72,7 +72,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Tabel \\s 1"
+      ],
       "in_table": false
     },
     {
@@ -152,7 +154,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Tabel \\s 1"
+      ],
       "in_table": false
     },
     {

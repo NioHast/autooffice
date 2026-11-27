@@ -22,6 +22,7 @@ import os
 import posixpath
 import tempfile
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -371,19 +372,26 @@ class DocumentPackage:
                 )
         return stream.getvalue()
 
-    def save(self, path: str | Path, *, verify: bool = True) -> None:
+    def save(
+        self,
+        path: str | Path,
+        *,
+        verify: bool = True,
+        caption_labels: Mapping[str, str] | None = None,
+    ) -> None:
         """Simpan paket secara atomik ke ``path``.
 
         Bila ``verify`` benar, ``verify.verify_package`` dijalankan sebelum
-        berkas sementara dibuat. Kegagalan verifikasi, penulisan, atau
-        ``os.replace`` tidak mengubah berkas tujuan yang sudah ada dan tidak
-        meninggalkan berkas sementara.
+        berkas sementara dibuat. ``caption_labels`` diteruskan ke verifier agar
+        prefix caption manual memakai label aktif. Kegagalan verifikasi,
+        penulisan, atau ``os.replace`` tidak mengubah berkas tujuan yang sudah
+        ada dan tidak meninggalkan berkas sementara.
         """
 
         if verify:
             from .verify import verify_or_raise
 
-            verify_or_raise(self)
+            verify_or_raise(self, caption_labels=caption_labels)
         data = self.to_bytes()
         destination = Path(path)
         temporary: str | None = None

@@ -46,7 +46,6 @@ _ROLE_MARKER = re.compile(
 )
 _SECTION_BREAK = re.compile(r"^<!--[ \t]*section-break[ \t]*-->$", re.IGNORECASE)
 _HTML_COMMENT = re.compile(r"^<!--.*-->$")
-_EQUATION_MARKER = re.compile(r"^<!--[ \t]*daftar-persamaan[ \t]*-->$", re.IGNORECASE)
 _HEADING_ONE = re.compile(r"^ {0,3}#(?!#)[ \t]+(?P<text>\S.*?)[ \t]*$")
 _HEADING_ATTRIBUTES = re.compile(r"[ \t]*\{[^{}]*\}[ \t]*$")
 _TABLE_CAPTION = re.compile(r"^[ \t]*:[ \t]+(?P<title>\S.*?)[ \t]*$")
@@ -59,8 +58,7 @@ _FENCE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})")
 _DELIMITER_CELL = re.compile(r":?-{3,}:?")
 _CITATION = re.compile(r"(?<![\w@])@[\w:.#$%&+?<>~/-]+")
 _TOC_INSTRUCTION = re.compile(r"\bTOC\b")
-_TC_INSTRUCTION = re.compile(r"^\s*TC\s")
-_TC_CATEGORY = re.compile(r'\\f\s+"(?P<category>[^"]+)"')
+_SEQ_INSTRUCTION = re.compile(r"^\s*SEQ\s+(?P<identifier>\S+)")
 _BIB_ENTRY = re.compile(r"@\w+\s*\{\s*[^,\s]+\s*,(?P<body>.*?)\n\}", re.DOTALL)
 _BIB_AUTHOR = re.compile(r"\bauthor\s*=\s*\{(?P<author>[^}]*)\}")
 _BIB_YEAR = re.compile(r"\byear\s*=\s*\{?(?P<year>\d{4})")
@@ -87,7 +85,6 @@ class SourceModel:
     prose_text: str
     terms: tuple[str, ...]
     equations: int
-    equation_marker: bool
     appendix: bool
 
 
@@ -215,11 +212,6 @@ def _display_math_count(masked: list[str]) -> int:
         elif stripped.startswith("$$") and stripped.endswith("$$") and len(stripped) > 4:
             count += 1
     return count
-
-
-def _has_equation_marker(masked: list[str]) -> bool:
-    """True bila naskah memuat marker daftar persamaan."""
-    return any(_EQUATION_MARKER.fullmatch(line.strip()) is not None for line in masked)
 
 
 def _has_appendix(masked: list[str], line_roles: tuple[str, ...]) -> bool:
@@ -407,7 +399,6 @@ def _load_source(case: FormatFixture) -> SourceModel:
         prose_text=_prose_text(masked),
         terms=_read_terms(case.terms),
         equations=_display_math_count(masked),
-        equation_marker=_has_equation_marker(masked),
         appendix=_has_appendix(masked, line_roles),
     )
 
@@ -428,9 +419,9 @@ def _expected_caption_text(
     figure_label: str,
     separator: str,
 ) -> str:
-    """Rangkai teks caption lengkap dari label, separator, nomor, dan judul."""
+    """Rangkai teks caption termasuk hasil cache field SEQ."""
     label = table_label if caption.kind == "table" else figure_label
-    return f"{label}{separator}{caption.chapter}.{caption.number} {caption.title}"
+    return f"{label} {caption.chapter}.{caption.number}{separator}{caption.title}"
 
 
 def _element_text(element: etree._Element) -> str:
@@ -567,19 +558,31 @@ def _has_main_toc(paragraph: etree._Element) -> bool:
     return any(_is_main_toc(text) for text in _paragraph_instructions(paragraph))
 
 
-def _tc_counts(root: etree._Element) -> dict[str, int]:
-    r"""Hitung field TC per kategori ``\f``."""
-    counts: dict[str, int] = {}
-    for element in root.iter(W + "instrText"):
-        text = element.text or ""
-        if _TC_INSTRUCTION.match(text) is None:
+def _seq_identifiers(root: etree._Element, *, styles: frozenset[str]) -> list[str]:
+    """Identifier field SEQ pada paragraf dengan style tertentu."""
+    found: list[str] = []
+    for paragraph in root.iter(W + "p"):
+        if _paragraph_style(paragraph) not in styles:
             continue
-        match = _TC_CATEGORY.search(text)
-        if match is None:
+        for element in paragraph.iter(W + "instrText"):
+            text = element.text or ""
+            match = _SEQ_INSTRUCTION.match(text)
+            if match is not None:
+                found.append(match.group("identifier"))
+    return found
+
+
+def _list_toc_instructions(root: etree._Element) -> list[str]:
+    """Instruksi field TOC pada paragraf style daftar."""
+    found: list[str] = []
+    for paragraph in root.iter(W + "p"):
+        if _paragraph_style(paragraph) != "TableofFigures":
             continue
-        category = match.group("category")
-        counts[category] = counts.get(category, 0) + 1
-    return counts
+        for element in paragraph.iter(W + "instrText"):
+            text = (element.text or "").strip()
+            if text.startswith("TOC "):
+                found.append(text)
+    return found
 
 
 def _numbering_values(section: etree._Element) -> tuple[str | None, str | None, bool]:
@@ -831,25 +834,52 @@ def test_appendix_heading_is_unnumbered(built: BuiltDocument) -> None:
     assert [_heading_num_id(paragraph) for paragraph in headings] == ["0"] * len(headings)
 
 
-def test_equation_tc_count_matches_display_math(built: BuiltDocument) -> None:
-    """Marker daftar persamaan menghasilkan satu field TC per display math."""
+def test_equation_seq_count_matches_display_math(built: BuiltDocument) -> None:
+    """Setiap persamaan menerima satu field SEQ Persamaan tanpa field TC."""
     model = _load_source(built.case)
-    counts = _tc_counts(built.package.xml(DOCUMENT_PART))
-    expected = model.equations if model.equation_marker else 0
+    identifiers = _seq_identifiers(built.package.xml(DOCUMENT_PART), styles=frozenset({"Equation"}))
 
-    assert counts.get("Equation", 0) == expected, (
-        f"{built.case.name}: TC persamaan {counts.get('Equation', 0)} != {expected}"
+    assert identifiers == ["Persamaan"] * model.equations, (
+        f"{built.case.name}: SEQ persamaan {identifiers} != {model.equations}"
     )
 
 
-def test_tc_field_count_matches_captions(built: BuiltDocument) -> None:
-    """Jumlah field TC tabel dan gambar sama dengan jumlah caption sumber."""
+def test_caption_seq_count_matches_source(built: BuiltDocument) -> None:
+    """Jumlah field SEQ tabel dan gambar sama dengan jumlah caption sumber."""
     model = _load_source(built.case)
-    counts = _tc_counts(built.package.xml(DOCUMENT_PART))
-    count = counts.get("Table", 0) + counts.get("Figure", 0)
+    identifiers = _seq_identifiers(
+        built.package.xml(DOCUMENT_PART),
+        styles=frozenset({TABLE_CAPTION_STYLE, FIGURE_CAPTION_STYLE}),
+    )
+    table_label, figure_label, _separator = _caption_settings(model)
+    expected = [
+        table_label if caption.kind == "table" else figure_label for caption in model.captions
+    ]
 
-    assert count == len(model.captions), (
-        f"{built.case.name}: TC {count} != caption {len(model.captions)}"
+    assert identifiers == expected, f"{built.case.name}: SEQ caption {identifiers} != {expected}"
+
+
+def test_caption_lists_use_toc_c_not_tc(built: BuiltDocument) -> None:
+    """Daftar tabel/gambar/persamaan memakai TOC c dengan label config."""
+    model = _load_source(built.case)
+    captions = model.front_matter["captions"]
+    expected = {
+        str(captions["table"]["label"]),
+        str(captions["figure"]["label"]),
+    }
+    if "equation" in captions:
+        expected.add(str(captions["equation"]["label"]))
+    instructions = _list_toc_instructions(built.package.xml(DOCUMENT_PART))
+    marker = "TOC " + chr(92) + "c "
+    forbidden = "TOC " + chr(92) + "f "
+    caption_fields = [text for text in instructions if marker in text]
+    identifiers = {text.split('"')[1] for text in caption_fields if text.count('"') >= 2}
+
+    assert caption_fields != [], f"{built.case.name}: tidak ada TOC c"
+    assert identifiers, f"{built.case.name}: TOC c tanpa identifier"
+    assert identifiers <= expected, f"{built.case.name}: identifier {identifiers} != {expected}"
+    assert all(forbidden not in text for text in caption_fields), (
+        f"{built.case.name}: TOC f pada daftar caption: {caption_fields}"
     )
 
 
@@ -882,6 +912,13 @@ def test_no_forbidden_direct_formatting(built: BuiltDocument) -> None:
     ]
 
     assert violations == [], f"{built.case.name}: {violations}"
+
+
+def test_build_does_not_write_update_fields(built: BuiltDocument) -> None:
+    """Build tidak menulis ``w:updateFields``; update field dilakukan manual."""
+    settings = built.package.xml("word/settings.xml")
+
+    assert settings.find(W + "updateFields") is None
 
 
 def test_fields_balanced(built: BuiltDocument) -> None:

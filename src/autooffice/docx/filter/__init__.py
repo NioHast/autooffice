@@ -1,12 +1,12 @@
-"""Registry transformasi AST filter Pandoc.
+r"""Registry transformasi AST filter Pandoc.
 
 Registry memakai urutan tetap :data:`TRANSFORMS`: caption, style sel tabel,
 daftar isi, persamaan, daftar tabel/gambar/persamaan/lampiran, istilah, lalu
 front matter.
-Persamaan berjalan sebelum daftar agar field ``TC`` daftar persamaan memakai
-nomor literal yang sudah ditulis filter persamaan. Setiap transformasi
-mengimplementasikan :class:`Transform` dan menerima dokumen JSON Pandoc tanpa
-menyentuh filesystem.
+Persamaan berjalan sebelum daftar agar field ``SEQ`` sudah tersedia saat
+daftar persamaan memakai ``TOC \\c``. Setiap transformasi mengimplementasikan
+:class:`Transform` dan menerima dokumen JSON Pandoc tanpa menyentuh
+filesystem.
 """
 
 from collections.abc import Callable, Mapping, Sequence

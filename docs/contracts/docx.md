@@ -41,8 +41,10 @@ kontrak dan ADR diperbarui.
 5. Filter menghasilkan TOC, daftar, caption, persamaan, istilah, dan
    finalisasi heading. Nomor heading memakai numbering native Word
    (`w:numPr` + `word/numbering.xml`), bukan teks.
-6. Field native ditulis beserta instruksinya, tetapi hasilnya tidak diisi
-   otomatis. Pengguna membuka DOCX di Word, menekan Ctrl+A lalu F9.
+6. Field caption ditulis dengan cache angka build. TOC dan daftar turunan
+   tidak diisi otomatis; pengguna menekan Ctrl+A lalu F9 untuk caption/TOC,
+   sedangkan DAFTAR TABEL/GAMBAR/PERSAMAAN memerlukan References > Update
+   Table (`TablesOfFigures.Update`).
 7. Tidak ada manifest paragraf, bookmark paragraf, source scan, atau
    rekonsiliasi. Manifest build ditulis ke `build.json` di direktori output.
    DOCX dan manifest di-commit berurutan dengan rollback, bukan sebagai satu
@@ -205,7 +207,8 @@ uv run autooffice build examples/thesis-single/document.md --target docx --keep
 
 Output: `examples/thesis-single/out/Tugas.docx`,
 `examples/thesis-single/out/build.json`, dan intermediate yang dipertahankan.
-Field DOCX belum terisi; buka di Word dan tekan Ctrl+A lalu F9.
+Caption sudah membawa cache build; TOC dan daftar turunan diperbarui manual
+di Word (Ctrl+A F9, lalu References > Update Table untuk daftar).
 
 ## Pemetaan acceptance
 

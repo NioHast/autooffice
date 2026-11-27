@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "f235255d20b2ed1604d8c7d30f779b97fa810bc336afc75a36749d25a42e0f8e",
+  "docx_sha256": "0ba36b7033666341a59cb06b1f461853da6ff810ec46fe8cf7d9f871f775fc1c",
   "docx_file": "Tugas.docx",
   "paragraph_count": 62,
   "table_count": 1,
@@ -312,7 +312,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Tabel \\s 1"
+      ],
       "in_table": false
     },
     {
@@ -522,7 +524,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Gambar \\s 1"
+      ],
       "in_table": false
     },
     {

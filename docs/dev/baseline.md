@@ -7,7 +7,8 @@ angka di sini bukan jaminan kualitas visual.
 
 Baseline deck v2 terakhir diukur dari kode pada commit `2727234` setelah
 migrasi grid areas dan penyesuaian varian tabel; hasilnya dicatat sebagai
-rebaseline pada commit `e8c2bc6`. Baseline DOCX tidak berubah.
+rebaseline pada commit `e8c2bc6`. Baseline DOCX diperbarui pada rebaseline
+caption native.
 
 ## Daftar Isi
 
@@ -46,9 +47,9 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 
 | Contoh | sha256 | Halaman |
 | --- | --- | ---: |
-| thesis-single | `e1dc4cb0dbe38777be44e014fefc34653f852ca801bf8fe064543bb6b18fc517` | 21 |
-| proposal-single | `c36990265080096a28fa4e7440c3df4b52a94608858d8c4194894f456ddf2bb0` | 9 |
-| assignment-single | `f235255d20b2ed1604d8c7d30f779b97fa810bc336afc75a36749d25a42e0f8e` | 8 |
+| thesis-single | `1c77c90cf984b14bc730f3c488efad4020eda38f08a9e78ab5aff26749abb4b1` | 21 |
+| proposal-single | `9393d302dfbfe65b29b8703abad3a5b9cb6fdc354f176b15e78dbbeda6699bd9` | 9 |
+| assignment-single | `0ba36b7033666341a59cb06b1f461853da6ff810ec46fe8cf7d9f871f775fc1c` | 8 |
 
 Baseline ini diperbarui pada commit `4e36908` (`feat/docx-int`) setelah
 integrasi gaya tabel dan judul daftar. Cakupannya bukan hanya tabel dan
@@ -69,6 +70,13 @@ tetap memakai tabel isi. Preflight reference memeriksa id dan tipe style wajib.
 Persamaan dan lampiran ikut terdampak karena judul daftarnya memakai
 `ListHeading`.
 
+Rebaseline caption native mengganti nomor caption literal dengan field `SEQ`
+dan daftar `TOC \c`; `w:updateFields` dihapus karena Word 16 tidak
+menghormatinya. Caption menyimpan cache angka hasil build, sedangkan daftar
+tabel/gambar/persamaan kosong sampai References -> Update Table
+(`TablesOfFigures.Update`). Angka bab tetap literal Arab sehingga pindah bab
+memerlukan rebuild. Hash berubah; halaman tetap 21, 9, dan 8.
+
 Ketiga contoh dibangun dua kali ke direktori berbeda dan byte-identik. Jumlah
 halaman diukur pada 27 November 2026 dengan Word 16.0 build 16.0.20326 lewat
 `uv run --with pywin32 python tools/quality/measure_table_style.py <docx>
@@ -78,7 +86,7 @@ tidak mengubah hash atau halaman DOCX.
 
 ## Kondisi pengukuran
 
-- Commit `4e36908` (`feat/docx-int`).
+- Commit rebaseline caption native pada branch `feat/docx-native-captions`.
 - Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
 - Tanggal pengukuran: 27 November 2026.
 - Pandoc 3.13.
@@ -228,12 +236,13 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Ketiga contoh DOCX dibangun ulang pada `4e36908` dan hash-nya sama dengan
-tabel di atas: `e1dc4cb0` (thesis), `c3699026` (proposal), `f235255d`
-(assignment). Jumlah halaman tetap 21, 9, dan 8. Perubahan mencakup tabel,
-gambar, persamaan, dan lampiran melalui style peran sel, border, judul daftar,
-kolom kanan/tengah, sel kosong, serta style `TableLayout` untuk tabel tata
-letak; isi naskah tidak diubah.
+Baseline DOCX terbaru mencakup rebaseline caption native dan hash tabel di
+atas: `1c77c90c` (thesis), `9393d302` (proposal), dan `0ba36b70`
+(assignment). Jumlah halaman tetap 21, 9, dan 8. Perubahan mencakup field
+`SEQ` caption/persamaan, `TOC \c`, penghapusan `w:updateFields`, serta cache
+angka build caption; style tabel, border, `ListHeading`, `TableofFigures`, dan
+`TableLayout` dari integrasi sebelumnya tetap berlaku. Daftar tabel, gambar,
+dan persamaan kosong sampai Update Table dijalankan. Isi naskah tidak diubah.
 
 ### Cara menghasilkan ulang
 

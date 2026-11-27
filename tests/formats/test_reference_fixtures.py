@@ -102,7 +102,7 @@ class _UnusedPackage:
     def apply_heading_numbering(self, num_id: int) -> None:
         raise AssertionError(f"numbering diterapkan: {num_id}")
 
-    def verify(self) -> None:
+    def verify(self, *, caption_labels: dict[str, str] | None = None) -> None:
         raise AssertionError("package diverifikasi")
 
 

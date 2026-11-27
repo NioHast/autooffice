@@ -8,7 +8,7 @@ tidak dibangun.
 """
 
 import shutil
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -103,6 +103,7 @@ class PackageAdapter:
 
     def __init__(self) -> None:
         self._package: DocumentPackage | None = None
+        self._caption_labels: Mapping[str, str] | None = None
 
     def open(self, path: str | Path) -> None:
         """Buka DOCX mentah hasil Pandoc."""
@@ -110,7 +111,7 @@ class PackageAdapter:
 
     def save(self, path: str | Path) -> None:
         """Simpan DOCX final secara atomik."""
-        self._require().save(path)
+        self._require().save(path, caption_labels=self._caption_labels)
 
     def apply_sections(self, roles: Sequence[str]) -> None:
         """Terapkan peran section pada paket."""
@@ -120,9 +121,10 @@ class PackageAdapter:
         """Pasang numbering heading pilihan pada style Heading1-3."""
         apply_heading_numbering(self._require(), num_id)
 
-    def verify(self) -> None:
+    def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
         """Verifikasi paket sebelum disimpan."""
-        verify_or_raise(self._require())
+        self._caption_labels = caption_labels
+        verify_or_raise(self._require(), caption_labels=caption_labels)
 
     def _require(self) -> DocumentPackage:
         if self._package is None:

@@ -93,7 +93,9 @@ Tindakan:
    `<!-- daftar-lampiran -->` pada posisi yang diinginkan.
 4. Isi `titles.tables`, `titles.figures`, `titles.equations`, atau
    `titles.appendices` sesuai marker yang dipakai.
-5. Build ulang, buka DOCX di Word, lalu tekan Ctrl+A dan F9.
+5. Build ulang, buka DOCX di Word, lalu tekan Ctrl+A dan F9 untuk caption
+   serta daftar isi. DAFTAR TABEL/GAMBAR/PERSAMAAN memerlukan References >
+   Update Table (`TablesOfFigures.Update`).
 
 `check` tidak memeriksa keberadaan marker daftar. Marker baru diproses saat
 build.
@@ -193,22 +195,26 @@ Periksa juga:
 
 ## Word atau PDF
 
-DOCX hasil build memakai field native. AutoOffice tidak memperbarui field,
-tidak mengisi daftar isi, dan tidak mengekspor PDF.
+DOCX hasil build memakai field native. Caption tabel, gambar, dan persamaan
+membawa cache angka build, tetapi daftar turunan tidak diisi otomatis dan PDF
+tidak diekspor.
 
 Gejala:
 
-- daftar isi atau daftar tabel kosong;
-- nomor halaman daftar isi masih `0` atau memakai cache lama;
+- daftar tabel, gambar, atau persamaan kosong;
+- daftar isi kosong atau nomor halaman masih `0`/cache lama;
 - PDF belum ada setelah build.
 
 Tindakan:
 
 1. Buka DOCX hasil build di Microsoft Word.
-2. Pilih seluruh dokumen dengan Ctrl+A, lalu tekan F9. Untuk daftar isi,
-   pengguna juga dapat memakai References > Update Table.
-3. Periksa nomor halaman, caption, dan page break.
-4. Ekspor PDF manual dari Word: File > Save As atau File > Export > Create
+2. Pilih seluruh dokumen dengan Ctrl+A, lalu tekan F9 untuk caption dan daftar
+   isi.
+3. Untuk DAFTAR TABEL, DAFTAR GAMBAR, dan DAFTAR PERSAMAAN, gunakan
+   References > Update Table (atau `TablesOfFigures.Update`). `Fields.Update`
+   saja tidak memperbarui entri daftar turunan.
+4. Periksa nomor halaman, caption, dan page break.
+5. Ekspor PDF manual dari Word: File > Save As atau File > Export > Create
    PDF/XPS.
 
 Tidak ada target `pdf` atau `all`. Build tidak memanggil Word, PowerPoint,
@@ -217,9 +223,9 @@ COM, atau `pywin32`. Alur ekspor lengkap ada di [pdf-export.md](pdf-export.md).
 ## Linux dan macOS
 
 Di Linux dan macOS, DOCX dan PPTX dapat dibangun tanpa Word, PowerPoint, COM,
-atau `pywin32`. Field DOCX tetap belum final sampai pengguna membuka DOCX di
-Word dan menekan Ctrl+A lalu F9. PDF bukan target build; ekspor dilakukan
-manual.
+atau `pywin32`. Caption DOCX memakai cache build; daftar isi diperbarui dengan
+Ctrl+A lalu F9 dan daftar tabel/gambar/persamaan dengan References > Update
+Table di Word. PDF bukan target build; ekspor dilakukan manual.
 
 Build tidak membutuhkan Office desktop dan tidak memiliki jalur PDF tersembunyi.
 

@@ -1,13 +1,16 @@
-"""Tes filter caption tabel dan gambar."""
+"""Tes filter caption tabel dan gambar dengan field Word native."""
 
 from typing import Any
+from xml.etree import ElementTree
 
 import pytest
 
 from autooffice.docx.errors import FilterError
-from autooffice.docx.filter import captions, meta
+from autooffice.docx.filter import captions
 
 _ATTR: list[Any] = ["", [], []]
+_W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+_W = f"{{{_W_NS}}}"
 
 
 def _text_node(value: str) -> dict[str, Any]:
@@ -103,20 +106,93 @@ def _labels(
     return _meta_map(values)
 
 
-def _caption_text(caption_node: object) -> str:
-    """Ambil teks satu node ``Caption`` bertag maupun pasangan Pandoc."""
+def _caption_blocks(caption_node: object) -> list[Any]:
+    """Ambil daftar blok dari node caption bertag maupun pasangan Pandoc."""
     content = caption_node.get("c") if isinstance(caption_node, dict) else caption_node
-    blocks = content[1] if isinstance(content, list) and len(content) > 1 else []
-    return meta.as_text({"t": "MetaBlocks", "c": blocks})
+    return content[1] if isinstance(content, list) and len(content) > 1 else []
+
+
+def _first_inlines(caption_node: object) -> list[Any]:
+    """Ambil inline pada blok teks pertama caption."""
+    for block in _caption_blocks(caption_node):
+        if isinstance(block, dict) and block.get("t") in {"Para", "Plain"}:
+            inlines = block.get("c")
+            if isinstance(inlines, list):
+                return inlines
+    return []
+
+
+def _raw_prefix(caption_node: object) -> str:
+    """Ambil fragmen OpenXML prefix caption."""
+    inlines = _first_inlines(caption_node)
+    assert inlines
+    assert inlines[0].get("t") == "RawInline"
+    content = inlines[0].get("c")
+    assert isinstance(content, list)
+    assert content[0] == "openxml"
+    return content[1]
+
+
+def _outside_text(caption_node: object) -> str:
+    """Teks terlihat di luar hasil field pada prefix caption."""
+    root = ElementTree.fromstring(f'<root xmlns:w="{_W_NS}">{_raw_prefix(caption_node)}</root>')
+    parts: list[str] = []
+    depth = 0
+    for element in root.iter():
+        if element.tag == _W + "fldChar":
+            kind = element.get(_W + "fldCharType")
+            if kind == "begin":
+                depth += 1
+            elif kind == "end" and depth:
+                depth -= 1
+            continue
+        if element.tag == _W + "t" and depth == 0:
+            parts.append(element.text or "")
+    return "".join(parts)
+
+
+def _field_instructions(caption_node: object) -> list[str]:
+    """Instruksi field pada prefix caption."""
+    root = ElementTree.fromstring(f'<root xmlns:w="{_W_NS}">{_raw_prefix(caption_node)}</root>')
+    return ["".join(element.itertext()).strip() for element in root.iter(_W + "instrText")]
+
+
+def _caption_title(caption_node: object) -> str:
+    """Teks judul setelah inline prefix, atau seluruh inline tanpa prefix."""
+    inlines = _first_inlines(caption_node)
+    start = 1 if inlines and inlines[0].get("t") == "RawInline" else 0
+    parts: list[str] = []
+    for inline in inlines[start:]:
+        tag = inline.get("t") if isinstance(inline, dict) else None
+        if tag == "Str":
+            parts.append(str(inline.get("c")))
+        elif tag == "Space":
+            parts.append(" ")
+    return "".join(parts)
+
+
+def _top_level_captions(blocks: list[Any]) -> list[dict[str, Any]]:
+    """Ambil node caption tabel dan gambar pada level blok teratas."""
+    return [block["c"][1] for block in blocks if block.get("t") in {"Table", "Figure"}]
+
+
+def _prefix_visible_text(caption_node: object) -> str:
+    """Teks prefix termasuk hasil cache field."""
+    root = ElementTree.fromstring(f'<root xmlns:w="{_W_NS}">{_raw_prefix(caption_node)}</root>')
+    return "".join(element.text or "" for element in root.iter(_W + "t"))
+
+
+def _caption_visible_text(caption_node: object) -> str:
+    """Teks caption lengkap dengan cache field, atau judulnya bila tanpa prefix."""
+    inlines = _first_inlines(caption_node)
+    if inlines and inlines[0].get("t") == "RawInline":
+        return _prefix_visible_text(caption_node) + _caption_title(caption_node)
+    return _caption_title(caption_node)
 
 
 def _top_level_texts(blocks: list[Any]) -> list[str]:
-    """Ambil teks caption tabel dan gambar pada level blok teratas."""
-    texts: list[str] = []
-    for block in blocks:
-        if block.get("t") in {"Table", "Figure"}:
-            texts.append(_caption_text(block["c"][1]))
-    return texts
+    """Teks caption tabel dan gambar pada level blok teratas."""
+    return [_caption_visible_text(caption) for caption in _top_level_captions(blocks)]
 
 
 def _find_nodes(value: object, tag: str) -> list[dict[str, Any]]:
@@ -135,7 +211,7 @@ def _find_nodes(value: object, tag: str) -> list[dict[str, Any]]:
     return found
 
 
-def test_chapter_number_resets_per_chapter_and_uses_ordinal() -> None:
+def test_caption_prefix_uses_arabic_chapter_and_seq_field() -> None:
     document = _document(
         [
             _header(1, "Pendahuluan"),
@@ -150,14 +226,17 @@ def test_chapter_number_resets_per_chapter_and_uses_ordinal() -> None:
 
     result = captions.apply(document, {})
 
-    assert _top_level_texts(result["blocks"]) == [
-        "Tabel 1.1 Pertama",
-        "Tabel 1.2 Kedua",
-        "Tabel 2.1 Ketiga",
+    nodes = _top_level_captions(result["blocks"])
+    assert [_outside_text(node) for node in nodes] == ["Tabel 1. ", "Tabel 1. ", "Tabel 2. "]
+    assert [_caption_title(node) for node in nodes] == ["Pertama", "Kedua", "Ketiga"]
+    assert [_field_instructions(node) for node in nodes] == [
+        ["SEQ Tabel \\s 1"],
+        ["SEQ Tabel \\s 1"],
+        ["SEQ Tabel \\s 1"],
     ]
 
 
-def test_figure_counter_is_independent_from_table_counter() -> None:
+def test_figure_and_table_use_their_own_labels() -> None:
     document = _document(
         [
             _header(1, "Bab"),
@@ -170,10 +249,12 @@ def test_figure_counter_is_independent_from_table_counter() -> None:
 
     result = captions.apply(document, {})
 
-    assert _top_level_texts(result["blocks"]) == [
-        "Gambar 1.1 Diagram",
-        "Tabel 1.1 Data",
-        "Gambar 1.2 Skema",
+    nodes = _top_level_captions(result["blocks"])
+    assert [_outside_text(node) for node in nodes] == ["Gambar 1. ", "Tabel 1. ", "Gambar 1. "]
+    assert [_field_instructions(node)[0] for node in nodes] == [
+        "SEQ Gambar \\s 1",
+        "SEQ Tabel \\s 1",
+        "SEQ Gambar \\s 1",
     ]
 
 
@@ -185,8 +266,8 @@ def test_figure_inside_table_cell_is_untouched() -> None:
 
     figures = _find_nodes(result, "Figure")
     assert len(figures) == 1
-    assert _caption_text(figures[0]["c"][1]) == "Logo"
-    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Data"]
+    assert _caption_title(figures[0]["c"][1]) == "Logo"
+    assert _outside_text(_top_level_captions(result["blocks"])[0]) == "Tabel 1. "
 
 
 def test_nested_table_inside_cell_is_untouched() -> None:
@@ -196,7 +277,8 @@ def test_nested_table_inside_cell_is_untouched() -> None:
     result = captions.apply(document, {})
 
     tables = _find_nodes(result, "Table")
-    assert [_caption_text(table["c"][1]) for table in tables] == ["Tabel 1.1 Luar", "Dalam"]
+    assert [_caption_title(table["c"][1]) for table in tables] == ["Luar", "Dalam"]
+    assert _outside_text(tables[0]["c"][1]) == "Tabel 1. "
 
 
 def test_untagged_pandoc_caption_pair_is_supported() -> None:
@@ -211,7 +293,9 @@ def test_untagged_pandoc_caption_pair_is_supported() -> None:
 
     result = captions.apply(document, {})
 
-    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Data", "Gambar 1.1 Diagram"]
+    nodes = _top_level_captions(result["blocks"])
+    assert [_outside_text(node) for node in nodes] == ["Tabel 1. ", "Gambar 1. "]
+    assert [_caption_title(node) for node in nodes] == ["Data", "Diagram"]
 
 
 def test_labels_and_separator_come_from_metadata() -> None:
@@ -222,7 +306,9 @@ def test_labels_and_separator_come_from_metadata() -> None:
 
     result = captions.apply(document, {})
 
-    assert _top_level_texts(result["blocks"]) == ["Tab: 1.1 Data", "Gbr: 1.1 Diagram"]
+    nodes = _top_level_captions(result["blocks"])
+    assert [_outside_text(node) for node in nodes] == ["Tab 1.: ", "Gbr 1.: "]
+    assert [_caption_title(node) for node in nodes] == ["Data", "Diagram"]
 
 
 def test_separator_defaults_to_single_space() -> None:
@@ -233,7 +319,8 @@ def test_separator_defaults_to_single_space() -> None:
 
     result = captions.apply(document, {})
 
-    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Data", "Gambar 1.1 Diagram"]
+    nodes = _top_level_captions(result["blocks"])
+    assert [_outside_text(node) for node in nodes] == ["Tabel 1. ", "Gambar 1. "]
 
 
 def test_context_metadata_can_supply_caption_labels() -> None:
@@ -242,18 +329,20 @@ def test_context_metadata_can_supply_caption_labels() -> None:
 
     result = captions.apply(document, context)
 
-    assert _top_level_texts(result["blocks"]) == ["Tab 1.1 Data"]
+    assert _outside_text(_top_level_captions(result["blocks"])[0]) == "Tab 1. "
 
 
-def test_filter_writes_prefix_once() -> None:
+def test_filter_writes_one_field_and_no_styleref() -> None:
     document = _document([_header(1, "Bab"), _table(_caption("Data"))], _labels())
 
     result = captions.apply(document, {})
 
-    text = _top_level_texts(result["blocks"])[0]
-    assert text == "Tabel 1.1 Data"
-    assert text.count("Tabel") == 1
-    assert text.count("1.1") == 1
+    node = _top_level_captions(result["blocks"])[0]
+    raw = _raw_prefix(node)
+    assert raw.count("SEQ Tabel") == 1
+    assert "STYLEREF" not in raw
+    assert _outside_text(node) == "Tabel 1. "
+    assert _caption_title(node) == "Data"
 
 
 def test_table_source_prefix_is_rejected() -> None:
@@ -311,7 +400,9 @@ def test_label_without_number_is_allowed() -> None:
 
     result = captions.apply(document, {})
 
-    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Tabel kebenaran data"]
+    node = _top_level_captions(result["blocks"])[0]
+    assert _outside_text(node) == "Tabel 1. "
+    assert _caption_title(node) == "Tabel kebenaran data"
 
 
 def test_figure_3d_title_is_allowed() -> None:
@@ -319,7 +410,9 @@ def test_figure_3d_title_is_allowed() -> None:
 
     result = captions.apply(document, {})
 
-    assert _top_level_texts(result["blocks"]) == ["Gambar 1.1 Gambar 3D"]
+    node = _top_level_captions(result["blocks"])[0]
+    assert _outside_text(node) == "Gambar 1. "
+    assert _caption_title(node) == "Gambar 3D"
 
 
 def test_empty_caption_is_left_empty() -> None:
@@ -334,7 +427,8 @@ def test_empty_caption_is_left_empty() -> None:
 
     result = captions.apply(document, {})
 
-    assert _top_level_texts(result["blocks"]) == ["", ""]
+    nodes = _top_level_captions(result["blocks"])
+    assert [_first_inlines(node) for node in nodes] == [[], []]
 
 
 def test_code_and_math_are_untouched() -> None:
@@ -351,7 +445,7 @@ def test_code_and_math_are_untouched() -> None:
 
     assert result["blocks"][1] == code_block
     assert result["blocks"][2] == paragraph
-    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Data"]
+    assert _outside_text(_top_level_captions(result["blocks"])[0]) == "Tabel 1. "
 
 
 @pytest.mark.parametrize(
@@ -383,7 +477,6 @@ def test_disabled_captions_leave_document_unchanged() -> None:
     result = captions.apply(document, {})
 
     assert result == document
-    assert _top_level_texts(result["blocks"]) == ["Data"]
 
 
 def test_disabled_map_without_labels_is_accepted() -> None:
@@ -446,7 +539,51 @@ def test_front_and_back_headings_do_not_increment_chapter() -> None:
         _role_context("front", "front", "front", "front", "front", "body", "body", "back"),
     )
 
-    assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Pertama", "Tabel 2.1 Kedua"]
+    nodes = _top_level_captions(result["blocks"])
+    assert [_outside_text(node) for node in nodes] == ["Tabel 1. ", "Tabel 2. "]
+
+
+def test_h1_resets_caption_cache_and_h2_keeps_ordinal() -> None:
+    document = _document(
+        [
+            _header(1, "Bab satu"),
+            _table(_caption("A")),
+            _header(2, "Subbab"),
+            _table(_caption("B")),
+            _header(1, "Bab dua"),
+            _table(_caption("C")),
+        ],
+        _labels(),
+    )
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == [
+        "Tabel 1.1 A",
+        "Tabel 1.2 B",
+        "Tabel 2.1 C",
+    ]
+
+
+def test_appendix_h1_resets_ordinal_but_keeps_body_chapter() -> None:
+    document = _document(
+        [
+            _header(1, "Bab"),
+            _table(_caption("Body satu")),
+            _table(_caption("Body dua")),
+            _header(1, "Lampiran"),
+            _table(_caption("Lampiran")),
+        ],
+        _labels(),
+    )
+
+    result = captions.apply(document, _role_context("body", "back"))
+
+    assert _top_level_texts(result["blocks"]) == [
+        "Tabel 1.1 Body satu",
+        "Tabel 1.2 Body dua",
+        "Tabel 1.1 Lampiran",
+    ]
 
 
 def test_caption_before_first_body_chapter_is_rejected() -> None:
@@ -517,6 +654,31 @@ def test_non_text_label_is_rejected() -> None:
         captions.apply(document, {})
 
     assert error.value.code == "CONFIG-TYPE"
+
+
+def test_duplicate_caption_labels_are_rejected() -> None:
+    config = _meta_map(
+        {
+            "table": _meta_map({"label": _meta_string("Tabel")}),
+            "figure": _meta_map({"label": _meta_string("tabel")}),
+        }
+    )
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], config)
+
+    with pytest.raises(FilterError, match="CAPTION-CONFIG") as error:
+        captions.apply(document, {})
+
+    assert "duplikat" in error.value.message
+
+
+def test_multi_token_label_is_rejected() -> None:
+    config = _meta_map({"table": _meta_map({"label": _meta_string("Tabel Data")})})
+    document = _document([_header(1, "Bab"), _table(_caption("Data"))], config)
+
+    with pytest.raises(FilterError, match="CONFIG-TYPE") as error:
+        captions.apply(document, {})
+
+    assert "satu token" in error.value.message
 
 
 def test_non_text_separator_is_rejected() -> None:

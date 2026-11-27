@@ -18,6 +18,8 @@ captions:
     label: "Grafik"
   figure:
     label: "Diagram"
+  equation:
+    label: "Persamaan"
   separator: ":"
 titles:
   toc: "ISI"

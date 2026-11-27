@@ -1299,3 +1299,48 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `docs/contracts/deck-ir.md`, `docs/contracts/deck-schema.md`,
     `docs/format/panduan-deck.md`, `docs/user/deck-authoring.md`,
     `docs/learn/layout-system.md`, `docs/dev/baseline.md`.
+
+## 2026-11-27 - Caption native: SEQ lampiran dan parser prefix
+
+- Fase/lane: DOCX caption native, branch `feat/docx-native-captions`.
+- Masalah:
+  - `SEQ ... \s 1` direset Word pada setiap Heading 1, tetapi filter hanya
+    mereset ordinal pada H1 body; caption lampiran memakai cache ordinal salah.
+  - Verifier memeriksa caption di dalam sel tabel, menganggap semua `Math`
+    sebagai persamaan, dan memakai heuristik prefix yang berbeda dari filter.
+  - `w:updateFields` dihapus karena Word 16 tidak menghormatinya; daftar
+    turunan perlu `References > Update Table`.
+  - ADR 0024 masih menyatakan parser prefix dihapus, padahal parser read-only
+    dipakai filter dan verifier.
+- Resolusi:
+  - Ordinal caption/persamaan direset pada setiap H1, nomor bab hanya naik
+    pada H1 body; cache lampiran menjadi 1 dan sama setelah F9.
+  - Deteksi persamaan hanya untuk `Para`/`Plain` top-level dengan satu
+    `DisplayMath` dan `Div` Equation; display math di blockquote/sel/figure/
+    catatan tidak dinomori.
+  - Parser prefix bersama `src/autooffice/docx/caption_prefix.py` dipakai
+    filter dan verifier; label berasal dari config, ditambah label Inggris.
+  - Verifier melewati caption di dalam sel tabel, mewajibkan cache `SEQ`
+    numerik, menolak `TC` tanpa `SEQ`, dan memakai label aktif.
+  - ADR 0026 dan amandemen eksplisit ADR 0024 mencatat parser prefix
+    read-only.
+- Verifikasi:
+  - Tiga contoh dibangun dua kali byte-identik: thesis
+    `1c77c90cf984b14bc730f3c488efad4020eda38f08a9e78ab5aff26749abb4b1`
+    21 halaman, proposal
+    `9393d302dfbfe65b29b8703abad3a5b9cb6fdc354f176b15e78dbbeda6699bd9`
+    9 halaman, assignment
+    `0ba36b7033666341a59cb06b1f461853da6ff810ec46fe8cf7d9f871f775fc1c`
+    8 halaman.
+  - COM body+lampiran: caption/tabel/persamaan sebelum dan sesudah
+    `Fields.Update` sama; lampiran memakai ordinal 1.
+  - `uv run pytest tests/docx tests/tools tests/formats -q`: 0 gagal.
+  - Gate `AUTOOFFICE_REQUIRE_CORPUS=1`: exit 0.
+- File yang berubah:
+  - `src/autooffice/docx/caption_prefix.py`,
+    `src/autooffice/docx/filter/captions.py`,
+    `src/autooffice/docx/filter/equations.py`,
+    `src/autooffice/docx/package/verify.py`, pipeline/port/adapter DOCX.
+  - Test filter, package, pipeline, conformance, dan dokumentasi caption.
+  - `docs/decisions/0026-caption-prefix-verifier.md`,
+    `docs/decisions/README.md`, dan amandemen ADR 0024.

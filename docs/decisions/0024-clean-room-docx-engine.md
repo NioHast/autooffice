@@ -54,7 +54,7 @@ kepemilikan berkas ada di [indeks lane](../dev/lanes/README.md).
    matriks sebelas kasusnya dihapus.
 4. **ADR 0020 diperluas.** Semua setelan dokumen berada di front matter
    `document.md`. Schema `src/autooffice/docx/config/schema.py` menerima
-   `captions` (boolean atau map `enabled`, `separator`, `table`, `figure`),
+   `captions` (boolean atau map `enabled`, `separator`, `table`, `figure`, `equation`),
    `titles` (map `toc`, `tables`, `figures`, `equations`, `appendices`, dan
    `bibliography`), `toc` (boolean), `heading_numbering` (`bab_roman` atau
    `arabic_dotted`), `glossary`, serta metadata `bibliography`, `csl`,
@@ -67,7 +67,9 @@ kepemilikan berkas ada di [indeks lane](../dev/lanes/README.md).
 6. **ADR 0013 ditegaskan.** Tidak ada COM, Word, `pywin32`, atau dependensi
    Windows-only di produk maupun gate. Jumlah halaman diverifikasi manual di
    luar repo, tidak ditulis ke manifest, dan tidak menjadi langkah gate.
-   Field DOCX tetap diisi pengguna dengan Ctrl+A lalu F9.
+   Caption DOCX memakai cache build; pengguna memperbarui caption/TOC dengan
+   Ctrl+A lalu F9, sedangkan daftar tabel/gambar/persamaan memerlukan
+   References > Update Table (`TablesOfFigures.Update`).
 7. **Adeu, manifest lama, dan paragraph ID dihapus.** Bookmark `pNNNN`,
    `.laporan/manifest.json`, source scan, dan rekonsiliasi paragraph ID tidak
    dibawa. Manifest baru ditulis ke `out/build.json` dan berisi path serta
@@ -115,10 +117,23 @@ kepemilikan berkas ada di [indeks lane](../dev/lanes/README.md).
 - **Verifikasi halaman menjadi manual.** Tidak ada gate otomatis untuk jumlah
   halaman; parity membandingkan struktur dan isi, bukan hasil render Word.
 
+## Amandemen: parser prefix untuk filter dan verifier
+
+- Tanggal: 2026-11-27
+
+[ADR 0026](0026-caption-prefix-verifier.md) mengaktifkan kembali parser prefix
+caption sebagai pengenal read-only untuk filter dan verifier package. Parser
+tidak menulis ulang nomor dan tidak menomori ulang caption. Keputusan ADR ini
+yang mencabut penomoran/penulisan ulang parser tetap berlaku; alternatif
+"mempertahankan parser prefix" pada ADR ini berlaku untuk penomoran, bukan
+pengenalan prefix read-only.
+
 ## Status
 
-Diterima. Mengembalikan engine lama, mengedit `reference.docx` langsung,
-menghidupkan parser prefix, memakai COM, atau mengaktifkan kembali manifest
-Adeu memerlukan ADR baru yang menandai ADR ini sebagai `superseded`.
+Diterima, dengan amandemen parser prefix read-only melalui ADR 0026.
+Mengembalikan engine lama, mengedit `reference.docx` langsung, menghidupkan
+parser prefix untuk penomoran/penulisan ulang, memakai COM, atau mengaktifkan
+kembali manifest Adeu memerlukan ADR baru yang menandai ADR ini sebagai
+`superseded`.
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

@@ -33,7 +33,7 @@ Front matter dibaca bila `---` di baris pertama; blok tak ditutup
 ---
 report_name: "Tugas"
 heading_numbering: bab_roman
-captions: {table: {label: "Tabel"}, figure: {label: "Gambar"}}
+captions: {table: {label: "Tabel"}, figure: {label: "Gambar"}, equation: {label: "Persamaan"}}
 titles: {toc: "DAFTAR ISI", bibliography: "DAFTAR PUSTAKA"}
 bibliography: references.bib
 ---
@@ -42,7 +42,7 @@ bibliography: references.bib
 <!-- generated: config-keys -->
 | Kunci | Subkunci atau nilai | Default |
 | --- | --- | --- |
-| `captions` | `enabled`, `figure.label`, `separator`, `table.label` | `enabled: true`, `separator: " "` |
+| `captions` | `enabled`, `equation.label`, `figure.label`, `separator`, `table.label` | `enabled: true`, `separator: " "` |
 | `glossary` | teks | `terms.txt` |
 | `heading_numbering` | `bab_roman`, `arabic_dotted` | `bab_roman` |
 | `titles` | `appendices`, `bibliography`, `equations`, `figures`, `tables`, `toc` | - |
@@ -180,7 +180,21 @@ memakai label bawaan, label dari `reference.docx`, atau label dari format.
 - `captions.enabled: false`/`captions: false` mematikan caption; label tidak
   wajib. `captions: true` dikenali tetapi selalu gagal `CAPTION-CONFIG` karena
   tidak ada label; gunakan map `captions` dengan `table.label`/`figure.label`.
-  Caption aktif (bawaan) juga mewajibkan label; `separator` default spasi.
+  Caption aktif (bawaan) juga mewajibkan label; `separator` default spasi dan
+  dipakai antara nomor dan judul.
+- `captions.enabled: false` mematikan caption otomatis, tetapi caption manual
+  yang memakai prefix label aktif (mis. `Tabel 1.1`) tanpa field `SEQ` tetap
+  ditolak `PACKAGE-VERIFY`. Judul biasa yang kebetulan memuat angka, mis.
+  `Siklus 2. Tahapan`, tetap sah. Tulis judul saja atau aktifkan caption
+  otomatis.
+- `captions.equation.label` wajib bila dokumen memuat persamaan tampilan
+  top-level yang diberi nomor atau marker `<!-- daftar-persamaan -->`; label
+  ini menjadi identifier `SEQ` dan `TOC \c` dan tidak tampil sebagai teks.
+- Label caption wajib satu token: diawali huruf, lalu hanya huruf, angka, atau
+  underscore. Label menjadi identifier field `SEQ`/`TOC \c`, sehingga spasi
+  atau tanda baca ditolak `CONFIG-TYPE`. Label `table`, `figure`, dan
+  `equation` harus unik tanpa membedakan huruf besar-kecil; duplikat ditolak
+  `CAPTION-CONFIG`.
 - Kunci asing ditolak `CONFIG-UNKNOWN-KEY`; nilai `titles.*` kosong atau bukan
   teks ditolak `CONFIG-TYPE`.
 - `titles.toc` wajib saat daftar isi aktif (`TOC-TITLE`); `titles.tables`,
@@ -188,6 +202,27 @@ memakai label bawaan, label dari `reference.docx`, atau label dari format.
   (`LIST-TITLE`).
 - `titles.bibliography` wajib bila `bibliography` atau `csl` diisi
   (`BIBLIOGRAPHY-TITLE`); nilainya menjadi `reference-section-title` citeproc.
+
+Caption tabel dan gambar memakai bentuk `Tabel 2.1 Judul`; persamaan memakai
+`(2.1)`. Angka bab ditulis Arab saat build dari urutan Heading 1, sedangkan
+angka urut adalah field `SEQ <label> \s 1` yang direset Word pada setiap
+Heading 1. Konsekuensinya:
+
+- Heading Romawi tetap menampilkan `BAB II`, tetapi caption memakai `2`, bukan
+  `II`. `STYLEREF` tidak dipakai karena selalu mengikuti format numbering
+  heading; tidak ada switch bawaan yang memaksa angka Arab.
+- Memindah atau menyisipkan bab di Word tidak mengubah angka bab pada caption
+  sampai dokumen dibangun ulang. Nomor urut caption tetap diperbarui Word.
+- Daftar tabel, gambar, dan persamaan memakai `TOC \c "<label>"`. Daftar
+  lampiran tetap memakai field `TC` dan `TOC \f "Appendix"` karena heading
+  lampiran bukan caption.
+- Caption memakai field dengan cache angka hasil build; `w:updateFields` tidak
+  ditulis dan Word tidak memperbarui field otomatis saat membuka. Tekan
+  Ctrl+A lalu F9 bila ingin menghitung ulang caption. DAFTAR TABEL, DAFTAR
+  GAMBAR, dan DAFTAR PERSAMAAN kosong sampai daftar diperbarui lewat
+  References -> Update Table (atau `TablesOfFigures.Update`); `Fields.Update`
+  saja tidak cukup. Viewer non-Word dapat menampilkan cache caption, tetapi
+  daftar bisa kosong. Jangan menyalin angka field sebagai teks biasa.
 
 ## Daftar isi dokumen
 
@@ -202,19 +237,20 @@ keduanya harus konsisten dan filter tidak menyisipkan daftar isi di posisi lain.
 | `false` | tidak ada | Tidak ada daftar isi. |
 
 Dokumen dengan satu field `TOC` tidak menerima field kedua; filter membuang
-marker dan tetap idempoten. Word memperbarui field saat dibuka/dicetak; setelah
-build tekan Ctrl+A lalu F9. Jangan menulis `PAGEREF` atau daftar paragraf
-manual; daftar isi dan daftar dibuat pipeline.
+marker dan tetap idempoten. Word tidak memperbarui field otomatis saat
+membuka; setelah build tekan Ctrl+A lalu F9. Jangan menulis `PAGEREF` atau
+daftar paragraf manual; daftar isi dan daftar dibuat pipeline.
 
 ## Tabel
 
 Setiap tabel data wajib caption `: Judul tabel` sebelum/sesudah tabel; pipeline
 memindahkan caption ke atas. Caption boleh `|`: baris `: x | 1` yang menempel
 langsung pada tabel dianggap data, jadi caption bawah ber-`|` harus dipisahkan
-baris kosong. Nomor `Tabel bab.n` dibuat dari H1 dan urutan; caption hanya judul,
-label/nomor yang sudah tertulis ditolak `CAPTION-TEXT-PREFIX` saat build. Tabel
-isi memakai border 1 pt hitam dari style `Table`; header dan sel body memakai
-style peran `TableHeader`/`TableCell` dan varian kanan/tengah.
+baris kosong. Caption hanya judul; label dan nomor yang sudah tertulis ditolak
+`CAPTION-TEXT-PREFIX` saat build. Pipeline menulis label, angka bab Arab, dan
+field `SEQ`. Tabel isi memakai border 1 pt hitam dari style `Table`; header dan
+sel body memakai style peran `TableHeader`/`TableCell` dan varian
+kanan/tengah.
 
 Tabel tata letak dan tabel tanpa caption tidak perlu caption/nomor, tetapi
 keduanya berbeda:
@@ -302,7 +338,10 @@ di-stage ke workspace sebagai `citation.csl` dan `references.bib`; URL
 - Daftar berurut dan tidak berurut memakai sintaks Markdown biasa; Pandoc
   menentukan format angka. Jangan menulis nomor daftar manual.
 - Persamaan display ditulis dengan LaTeX; Pandoc mengubahnya menjadi OMML, lalu
-  filter `equations` memberi nomor `(bab.n)`.
+  filter `equations` menulis `(<bab Arab>.<field SEQ>)` setelah tab kanan.
+  Nomor urut berasal dari field yang direset pada setiap Heading 1. Hanya
+  persamaan display pada blok top-level yang dinomori; display math di dalam
+  blockquote, sel tabel, figure, atau catatan tidak diberi nomor.
 
 ## Lampiran
 

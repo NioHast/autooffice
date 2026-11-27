@@ -1,9 +1,8 @@
-r"""Kontrak filter daftar: urutan kanonik, satu TC per caption, marker dihormati.
+r"""Kontrak filter daftar: urutan kanonik, ``TOC \c``, marker dihormati.
 
 Kasus memakai dokumen Pandoc kecil dan menjalankan filter ``lists``. Daftar
-memakai field ``TC`` dan ``TOC \f`` karena nomor caption ditulis literal oleh
-filter caption, sehingga tidak ada field ``SEQ`` yang dapat ditemukan oleh
-``TOC \c``.
+tabel, gambar, dan persamaan memakai ``TOC \c`` dengan identifier label
+caption; daftar lampiran tetap memakai ``TC`` dan ``TOC \f``.
 """
 
 from typing import Any
@@ -71,7 +70,7 @@ def _marker(spec: lists.ListSpec) -> dict[str, Any]:
 
 
 def _title_metadata() -> dict[str, Any]:
-    """Bangun konteks metadata judul daftar yang wajib ada."""
+    """Bangun konteks metadata judul daftar dan label caption."""
     return {
         "metadata": {
             "titles": {
@@ -79,7 +78,12 @@ def _title_metadata() -> dict[str, Any]:
                 "figures": "DAFTAR GAMBAR",
                 "equations": "DAFTAR PERSAMAAN",
                 "appendices": "DAFTAR LAMPIRAN",
-            }
+            },
+            "captions": {
+                "table": {"label": "Tabel"},
+                "figure": {"label": "Gambar"},
+                "equation": {"label": "Persamaan"},
+            },
         }
     }
 
@@ -196,18 +200,27 @@ def _appendix_last() -> bool:
     return _titles(result) == list(_TITLES)
 
 
-def _caption_gets_one_tc() -> bool:
-    """Caption yang difilter dua kali tetap memiliki satu field TC."""
+def _caption_list_uses_toc_c() -> bool:
+    r"""Daftar caption memakai ``TOC \\c`` dan tidak menulis field ``TC``."""
     result = _apply(
         _marker(lists.category_spec("tables")),
         _table("Tabel 1.1 Data"),
     )
     repeated = lists.apply(result, {})
-    return _count(repeated, "TC ") == 1 and _count(repeated, 'TC "Tabel 1.1 Data"') == 1
+    return _count(repeated, 'TOC \\c "Tabel"') == 1 and _count(repeated, "TC ") == 0
+
+
+def _appendix_uses_toc_f() -> bool:
+    r"""Daftar lampiran tetap memakai ``TC`` dan ``TOC \\f``."""
+    result = _apply(
+        _marker(lists.category_spec("appendices")),
+        _header("Lampiran 1 Data"),
+    )
+    return _count(result, 'TC "Lampiran 1 Data"') == 1 and _count(result, 'TOC \\f "Appendix"') == 1
 
 
 def _missing_marker_is_ignored() -> bool:
-    """Dokumen tanpa marker tidak menerima daftar maupun field TC."""
+    """Dokumen tanpa marker tidak menerima daftar maupun field."""
     document = _document(
         _table("Tabel 1.1 Data"),
         _figure("Gambar 1.1 Diagram"),
@@ -221,6 +234,31 @@ def _missing_title_is_rejected() -> object:
     """Marker yang hadir tanpa judul daftar harus ditolak."""
     document = _document(_marker(lists.category_spec("tables")), _table("Tabel 1.1 Data"))
     return lists.apply(document, {})
+
+
+def _missing_table_label_is_rejected() -> object:
+    """Marker tabel tanpa label caption harus ditolak."""
+    context = _title_metadata()
+    context["metadata"]["captions"].pop("table")
+    document = _document(_marker(lists.category_spec("tables")))
+    return lists.apply(document, context)
+
+
+def _missing_figure_label_is_rejected() -> object:
+    """Marker gambar tanpa label caption harus ditolak."""
+    context = _title_metadata()
+    context["metadata"]["captions"].pop("figure")
+    document = _document(_marker(lists.category_spec("figures")))
+    return lists.apply(document, context)
+
+
+def _missing_equation_label_is_rejected() -> object:
+    """Marker persamaan tanpa label caption harus ditolak."""
+    context = _title_metadata()
+    captions = context["metadata"]["captions"]
+    captions.pop("equation")
+    document = _document(_marker(lists.category_spec("equations")))
+    return lists.apply(document, context)
 
 
 def _unknown_category_is_rejected() -> None:
@@ -238,10 +276,10 @@ CONTRACT = Contract(
     implemented=True,
     invariants=(
         Invariant("canonical_order", _appendix_last),
-        Invariant("one_entry_per_caption", _caption_gets_one_tc),
+        Invariant("caption_list_uses_toc_c", _caption_list_uses_toc_c),
         Invariant("each_list_starts_new_page", _each_list_starts_new_page),
     ),
-    error_codes=("LIST-CATEGORY", "LIST-TITLE"),
+    error_codes=("CAPTION-CONFIG", "LIST-CATEGORY", "LIST-TITLE"),
     budget_ms=100,
     config=(
         ConfigKey(
@@ -268,6 +306,24 @@ CONTRACT = Contract(
             "marker daftar-lampiran hadir",
             "missing_list_title_is_rejected",
         ),
+        ConfigKey(
+            "captions.table.label",
+            "document.md",
+            "marker daftar-tabel hadir",
+            "missing_table_label_is_rejected",
+        ),
+        ConfigKey(
+            "captions.figure.label",
+            "document.md",
+            "marker daftar-gambar hadir",
+            "missing_figure_label_is_rejected",
+        ),
+        ConfigKey(
+            "captions.equation.label",
+            "document.md",
+            "marker daftar-persamaan hadir",
+            "missing_equation_label_is_rejected",
+        ),
     ),
     literals=(r"^Lampiran\s+\d+\b",),
     literal_reasons={
@@ -279,8 +335,27 @@ CONTRACT = Contract(
         Case("equations_list_comes_before_appendix", _equations_before_appendix, True),
         Case("appendix_list_is_last", _appendix_last, True),
         Case("each_list_starts_new_page", _each_list_starts_new_page, True),
-        Case("caption_gets_one_tc_entry", _caption_gets_one_tc, True),
+        Case("caption_list_uses_toc_c", _caption_list_uses_toc_c, True),
+        Case("appendix_uses_toc_f", _appendix_uses_toc_f, True),
         Case("missing_list_marker_is_ignored", _missing_marker_is_ignored, True),
+        Case(
+            "missing_table_label_is_rejected",
+            _missing_table_label_is_rejected,
+            FilterError,
+            "CAPTION-CONFIG",
+        ),
+        Case(
+            "missing_figure_label_is_rejected",
+            _missing_figure_label_is_rejected,
+            FilterError,
+            "CAPTION-CONFIG",
+        ),
+        Case(
+            "missing_equation_label_is_rejected",
+            _missing_equation_label_is_rejected,
+            FilterError,
+            "CAPTION-CONFIG",
+        ),
         Case(
             "missing_list_title_is_rejected",
             _missing_title_is_rejected,

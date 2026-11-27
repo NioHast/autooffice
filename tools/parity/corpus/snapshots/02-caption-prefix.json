@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "a6bb0edfd27862f4fb5e28ccd9e80f0d6ad13d8a058b7ea2237658578f0707a2",
+  "docx_sha256": "5cba3a5eb5c361fc828e9094a675f0620e25344ccd7bbf1a169901daaf50e2a7",
   "docx_file": "02-caption-prefix.docx",
   "paragraph_count": 21,
   "table_count": 1,
@@ -52,7 +52,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Tabel \\s 1"
+      ],
       "in_table": false
     },
     {
@@ -152,7 +154,9 @@
       "jc": null,
       "spacing": null,
       "ind": null,
-      "fields": [],
+      "fields": [
+        "SEQ Gambar \\s 1"
+      ],
       "in_table": false
     },
     {

@@ -68,9 +68,10 @@ tersebut.
 - Jangan memakai em dash atau en dash.
 - Tautan internal harus relatif dan menunjuk berkas yang ada.
 - Jangan mengklaim fitur yang belum ada. TOC dan daftar DOCX memakai field
-  native; isinya diperbarui manual di Word. Daftar tabel/gambar memakai field
-  `TC` dan `TOC \f`. AutoOffice tidak memakai COM dan tidak membangun PDF;
-  ekspor dilakukan di luar pipeline.
+  native; isinya diperbarui Word. Daftar tabel/gambar/persamaan memakai
+  `TOC \c` dengan identifier `SEQ`; daftar lampiran memakai `TC` dan `TOC \f`.
+  Angka bab caption adalah teks hasil build, bukan field. AutoOffice tidak
+  memakai COM dan tidak membangun PDF; ekspor dilakukan di luar pipeline.
 - Dokumentasi pengguna ada di `docs/user/`; detail implementasi di
   `docs/dev/`. Jangan menduplikasi isi yang sama di dua tempat.
 

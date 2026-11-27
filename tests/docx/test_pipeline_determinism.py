@@ -4,7 +4,7 @@ import json
 import os
 import shutil
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
@@ -50,6 +50,7 @@ class _PackageAdapter:
 
     def __init__(self) -> None:
         self._package: DocumentPackage | None = None
+        self._caption_labels: Mapping[str, str] | None = None
 
     def open(self, path: str | Path) -> None:
         """Buka DOCX mentah hasil Pandoc."""
@@ -67,17 +68,18 @@ class _PackageAdapter:
             raise RuntimeError("package belum dibuka")
         apply_sections(self._package, tuple(roles))
 
-    def verify(self) -> None:
+    def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
         """Verifikasi package sebelum disimpan."""
         if self._package is None:
             raise RuntimeError("package belum dibuka")
-        verify_or_raise(self._package)
+        self._caption_labels = caption_labels
+        verify_or_raise(self._package, caption_labels=caption_labels)
 
     def save(self, path: str | Path) -> None:
         """Simpan package final."""
         if self._package is None:
             raise RuntimeError("package belum dibuka")
-        self._package.save(path)
+        self._package.save(path, caption_labels=self._caption_labels)
 
 
 def _prepare_source(root: Path) -> Path:
@@ -128,6 +130,13 @@ def _document_text(path: Path) -> str:
     with zipfile.ZipFile(path) as archive:
         root = etree.fromstring(archive.read("word/document.xml"))
     return "".join(root.itertext())
+
+
+def _field_instructions(path: Path) -> list[str]:
+    """Instruksi field pada ``word/document.xml``."""
+    with zipfile.ZipFile(path) as archive:
+        root = etree.fromstring(archive.read("word/document.xml"))
+    return [element.text or "" for element in root.iter(f"{{{W}}}instrText")]
 
 
 def _media_blobs(path: Path) -> list[bytes]:
@@ -616,10 +625,117 @@ def test_examples_have_expected_bibliography_entries(tmp_path: Path) -> None:
         assert _bibliography_count(result.output) == count
 
 
+def _math_source(tmp_path: Path, body: str) -> Path:
+    """Tulis dokumen dengan label tabel/gambar tetapi tanpa label persamaan."""
+    source = tmp_path / "document.md"
+    source.write_text(
+        "---\n"
+        'report_name: "Uji Matematika"\n'
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  table: {label: Tabel}\n"
+        "  figure: {label: Gambar}\n"
+        "---\n\n"
+        "# Bab\n\n"
+        f"{body}\n",
+        encoding="utf-8",
+    )
+    return source
+
+
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
+def test_inline_math_does_not_require_equation_label(tmp_path: Path) -> None:
+    source = _math_source(tmp_path, "Nilai $x$ di prosa.")
+
+    result = _build(source, tmp_path / "out" / "Tugas.docx")
+
+    assert result.output.is_file()
+
+
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
+def test_display_math_without_equation_label_is_rejected(tmp_path: Path) -> None:
+    source = _math_source(tmp_path, "$$x^2$$")
+
+    with pytest.raises(PipelineError, match="CAPTION-CONFIG"):
+        _build(source, tmp_path / "out" / "Tugas.docx")
+
+
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
+@pytest.mark.parametrize(
+    "body",
+    ["> $$x$$", ": Rumus\n\n| Rumus |\n| --- |\n| $$x$$ |"],
+)
+def test_display_math_outside_top_level_is_not_numbered(
+    tmp_path: Path,
+    body: str,
+) -> None:
+    source = _math_source(tmp_path, body)
+
+    result = _build(source, tmp_path / "out" / "Tugas.docx")
+
+    assert "SEQ Persamaan" not in _field_instructions(result.output)
+
+
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
+@pytest.mark.parametrize("caption", [": Tabel 1.1 Manual", ": Gambar:2.1 Data"])
+def test_disabled_captions_reject_manual_prefix(
+    tmp_path: Path,
+    caption: str,
+) -> None:
+    source = tmp_path / "document.md"
+    source.write_text(
+        "---\n"
+        'report_name: "Uji Caption Manual"\n'
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  enabled: false\n"
+        "  table: {label: Tabel}\n"
+        "  figure: {label: Gambar}\n"
+        "---\n\n"
+        "# Bab\n\n"
+        f"{caption}\n\n"
+        "| Kolom | Nilai |\n"
+        "| --- | --- |\n"
+        "| A | 1 |\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(PipelineError, match="PACKAGE-VERIFY"):
+        _build(source, tmp_path / "out" / "Tugas.docx")
+
+
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
+def test_disabled_captions_allow_ordinary_numbered_title(tmp_path: Path) -> None:
+    source = tmp_path / "document.md"
+    source.write_text(
+        "---\n"
+        'report_name: "Uji Judul Biasa"\n'
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  enabled: false\n"
+        "  table: {label: Tabel}\n"
+        "  figure: {label: Gambar}\n"
+        "---\n\n"
+        "# Bab\n\n"
+        ": Siklus 2.1 Tahapan\n\n"
+        "| Kolom | Nilai |\n"
+        "| --- | --- |\n"
+        "| A | 1 |\n",
+        encoding="utf-8",
+    )
+
+    result = _build(source, tmp_path / "out" / "Tugas.docx")
+
+    assert result.output.is_file()
+
+
 BASE_EXAMPLE_HASHES = {
-    "thesis-single": "e1dc4cb0dbe38777be44e014fefc34653f852ca801bf8fe064543bb6b18fc517",
-    "proposal-single": "c36990265080096a28fa4e7440c3df4b52a94608858d8c4194894f456ddf2bb0",
-    "assignment-single": "f235255d20b2ed1604d8c7d30f779b97fa810bc336afc75a36749d25a42e0f8e",
+    "thesis-single": "1c77c90cf984b14bc730f3c488efad4020eda38f08a9e78ab5aff26749abb4b1",
+    "proposal-single": "9393d302dfbfe65b29b8703abad3a5b9cb6fdc354f176b15e78dbbeda6699bd9",
+    "assignment-single": "0ba36b7033666341a59cb06b1f461853da6ff810ec46fe8cf7d9f871f775fc1c",
 }
 
 

@@ -76,6 +76,8 @@ captions:
     label: "Tabel"
   figure:
     label: "Gambar"
+  equation:
+    label: "Persamaan"
 bibliography: references.bib
 titles:
   bibliography: "DAFTAR PUSTAKA"
@@ -148,9 +150,11 @@ pasang Java 21 dan PlantUML, lalu set `AUTOOFFICE_PLANTUML` (dan
 uv run autooffice build document.md --target docx
 ```
 
-DOCX memakai field native Word yang tidak diisi otomatis. Sebelum review atau
-ekspor PDF, perbarui field di Word dengan Ctrl+A lalu F9. Untuk daftar isi,
-pengguna juga dapat memakai References > Update Table.
+Caption DOCX memakai field native dengan cache angka build; daftar turunan
+tidak diisi otomatis. Sebelum review atau ekspor PDF, tekan Ctrl+A lalu F9
+untuk caption dan daftar isi. DAFTAR TABEL, DAFTAR GAMBAR, dan DAFTAR
+PERSAMAAN perlu References > Update Table (`TablesOfFigures.Update`); F9 saja
+tidak cukup.
 
 Flag `--keep` mempertahankan `<nama>.pandoc.docx` dan `<nama>.build/`; tanpa
 flag keduanya dibersihkan. Diagram ditulis sebagai fence

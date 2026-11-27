@@ -703,10 +703,20 @@ def _verify_reference_styles(reference: Path) -> None:
         raise _pipeline_error(error) from error
 
 
-def _verify_package(package: PackagePort) -> None:
+def _caption_labels(config: DocumentConfig) -> dict[str, str]:
+    """Kumpulkan label caption aktif untuk verifier prefix manual."""
+    values = {
+        "table": config.captions.table_label,
+        "figure": config.captions.figure_label,
+        "equation": config.captions.equation_label,
+    }
+    return {key: value for key, value in values.items() if value is not None}
+
+
+def _verify_package(package: PackagePort, caption_labels: Mapping[str, str]) -> None:
     """Verifikasi package dan ubah kegagalan domain menjadi ``PipelineError``."""
     try:
-        package.verify()
+        package.verify(caption_labels=caption_labels)
     except PackageError as error:
         raise _pipeline_error(error) from error
 
@@ -819,7 +829,7 @@ def build_document(
         _open_package(package, intermediate)
         _apply_heading_numbering(package, heading_num_id(config.heading_numbering))
         _apply_roles(package, roles)
-        _verify_package(package)
+        _verify_package(package, _caption_labels(config))
         version, version_warnings = _pandoc_identity(settings)
         warnings.extend(version_warnings)
 

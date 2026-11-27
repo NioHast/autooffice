@@ -43,7 +43,7 @@ if TYPE_CHECKING:
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GENERATOR_COMMAND = "uv run python tools/quality/gen_docs.py"
 AUTOMATIC_ACTIONS = frozenset({"_HelpAction", "_VersionAction"})
-CAPTION_MAPPING_KEYS = frozenset({"figure", "table"})
+CAPTION_MAPPING_KEYS = frozenset({"equation", "figure", "table"})
 SHA256_HEX = re.compile(rf"[0-9a-f]{{{hashlib.sha256().digest_size * 2}}}")
 CLI_CODE_PREFIX = "CLI-"
 
@@ -169,7 +169,7 @@ def _caption_default() -> str:
     """Default CaptionConfig sebagai pasangan kunci dan nilai."""
     default = schema.CaptionConfig()
     parts = [f"`enabled: {_yaml_scalar(default.enabled)}`"]
-    for name in ("table_label", "figure_label"):
+    for name in ("table_label", "figure_label", "equation_label"):
         value = getattr(default, name)
         if value is not None:
             parts.append(f"`{name.replace('_', '.')}: {value}`")

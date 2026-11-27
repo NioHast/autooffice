@@ -61,6 +61,8 @@ def _captions_metadata(captions: CaptionConfig) -> dict[str, object]:
         payload["table"] = {"label": captions.table_label}
     if captions.figure_label is not None:
         payload["figure"] = {"label": captions.figure_label}
+    if captions.equation_label is not None:
+        payload["equation"] = {"label": captions.equation_label}
     return payload
 
 

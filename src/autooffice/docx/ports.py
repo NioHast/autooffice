@@ -5,7 +5,7 @@ berbasis ``lxml`` berada di paket terpisah sehingga jalur build dapat diuji
 dengan package pengganti selama implementasi itu belum tersedia.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -28,5 +28,5 @@ class PackagePort(Protocol):
     def apply_heading_numbering(self, num_id: int) -> None:
         """Pasang definisi numbering heading ``num_id`` pada style Heading1-3."""
 
-    def verify(self) -> None:
+    def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
         """Verifikasi section, footer, field, dan footnote sebelum simpan."""

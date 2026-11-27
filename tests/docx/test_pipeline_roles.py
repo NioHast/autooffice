@@ -41,7 +41,7 @@ class _FakePackage:
         """Catat ``numId`` numbering heading yang diminta."""
         self.heading_num_id = num_id
 
-    def verify(self) -> None:
+    def verify(self, *, caption_labels: dict[str, str] | None = None) -> None:
         """Abaikan verifikasi package pada test alur."""
 
     def save(self, path: str | Path) -> None:

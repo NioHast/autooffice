@@ -26,13 +26,13 @@ setelah dokumen direview. Keputusan ini dicatat di
    ```
 
 2. Buka DOCX hasil build di Microsoft Word.
-3. Perbarui seluruh field: pilih seluruh dokumen dengan Ctrl+A, lalu tekan F9.
-   Untuk daftar isi, pilih daftar isi lalu gunakan References > Update Table,
-   atau jalankan Ctrl+A dan F9 sekali lagi.
-4. Periksa daftar isi, daftar tabel, daftar gambar, nomor halaman, caption, dan
-   page break. AutoOffice menulis field native, tetapi tidak mengisi hasil
-   field. Tanpa langkah ini, daftar dapat tampil kosong atau memakai cache
-   terakhir.
+3. Perbarui field caption dan daftar isi: pilih seluruh dokumen dengan Ctrl+A,
+   lalu tekan F9. Untuk DAFTAR TABEL, DAFTAR GAMBAR, dan DAFTAR PERSAMAAN,
+   gunakan References > Update Table (`TablesOfFigures.Update`); `Fields.Update`
+   saja tidak memperbarui entri daftar turunan.
+4. Periksa daftar isi, daftar tabel, daftar gambar, daftar persamaan, nomor
+   halaman, caption, dan page break. Caption sudah membawa cache angka build,
+   tetapi daftar turunan tetap kosong sampai Update Table dijalankan.
 5. Simpan DOCX yang sudah direview bila ingin menyimpan hasil finalisasi.
 6. Ekspor PDF: File > Save As atau File > Export > Create PDF/XPS. Pilih
    kualitas cetak atau standar distribusi yang dibutuhkan, lalu simpan.

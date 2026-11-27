@@ -44,7 +44,7 @@ class _FakePackage:
     def apply_heading_numbering(self, num_id: int) -> None:
         self.events.append("apply_heading_numbering")
 
-    def verify(self) -> None:
+    def verify(self, *, caption_labels: dict[str, str] | None = None) -> None:
         """Catat verifikasi package."""
         self.events.append("verify")
 
@@ -160,6 +160,7 @@ def test_caption_config_is_normalized_from_front_matter() -> None:
             "captions": {
                 "table": {"label": " Tabel "},
                 "figure": {"label": "Gambar"},
+                "equation": {"label": "Persamaan"},
                 "separator": ": ",
             },
             "titles": {"toc": "DAFTAR ISI"},
@@ -170,6 +171,7 @@ def test_caption_config_is_normalized_from_front_matter() -> None:
         enabled=True,
         table_label="Tabel",
         figure_label="Gambar",
+        equation_label="Persamaan",
         separator=": ",
     )
 
@@ -198,6 +200,7 @@ def test_disabled_captions_do_not_require_labels() -> None:
     assert config.captions.enabled is False
     assert config.captions.table_label is None
     assert config.captions.figure_label is None
+    assert config.captions.equation_label is None
 
 
 def test_captions_true_requires_labels() -> None:
@@ -220,6 +223,36 @@ def test_unknown_caption_key_is_rejected() -> None:
                 "titles": {"toc": "DAFTAR ISI"},
             }
         )
+
+
+def test_duplicate_caption_labels_are_rejected() -> None:
+    with pytest.raises(ConfigError, match="CAPTION-CONFIG") as error:
+        validate_front_matter(
+            {
+                "captions": {
+                    "table": {"label": "Tabel"},
+                    "figure": {"label": "tabel"},
+                },
+                "titles": {"toc": "DAFTAR ISI"},
+            }
+        )
+
+    assert "duplikat" in error.value.message
+
+
+def test_multi_token_caption_label_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="CONFIG-TYPE") as error:
+        validate_front_matter(
+            {
+                "captions": {
+                    "table": {"label": "Tabel Data"},
+                    "figure": {"label": "Gambar"},
+                },
+                "titles": {"toc": "DAFTAR ISI"},
+            }
+        )
+
+    assert "satu token" in error.value.message
 
 
 def test_non_map_caption_value_is_rejected() -> None:
@@ -410,7 +443,7 @@ def test_pipeline_wraps_package_verify_error(
     source = tmp_path / "document.md"
     source.write_text("---\n---\n", encoding="utf-8")
 
-    def fail_verify() -> None:
+    def fail_verify(*, caption_labels: dict[str, str] | None = None) -> None:
         raise PackageVerifyError(
             "1 pelanggaran: PACKAGE-ABSOLUTE-PATH docProps/custom.xml: csl",
             code="PACKAGE-ABSOLUTE-PATH",

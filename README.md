@@ -92,9 +92,10 @@ DOCX dari Markdown. Siapkan `document.md` dengan front matter:
 uv run autooffice build document.md --target docx
 ```
 
-DOCX memakai field native Word. AutoOffice tidak mengisi hasil field; perbarui
-field di Word (Ctrl+A, F9) sebelum review atau ekspor PDF. Rincian
-front matter ada di
+DOCX memakai field native Word. Caption membawa cache angka build; perbarui
+field di Word (Ctrl+A, F9) sebelum review atau ekspor PDF. DAFTAR
+TABEL/GAMBAR/PERSAMAAN juga memerlukan References > Update Table
+(`TablesOfFigures.Update`). Rincian front matter ada di
 [docs/user/document-format.md](docs/user/document-format.md), dan alur ekspor
 PDF ada di [docs/user/pdf-export.md](docs/user/pdf-export.md).
 
