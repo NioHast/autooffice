@@ -7,8 +7,8 @@ memiliki ``figures/figures.json``. Modul dimuat lewat importlib tanpa mengubah
 ``sys.path``. Tidak ada renderer, PlantUML, atau Java yang dipanggil; pemeriksaan
 hanya membaca manifest, sumber, dan PNG yang ada.
 
-Pencarian melewati ``.git``, ``.venv``, ``node_modules``, ``out``, cache, dan
-worktree Git bersarang. Setiap proyek dicetak satu baris berisi status dan
+Pencarian melewati ``.git``, ``.venv``, ``out``, cache, dan worktree Git
+bersarang. Setiap proyek dicetak satu baris berisi status dan
 jumlah figur, diikuti rincian masalah dengan path relatif.
 
 Kebijakan manifest:
@@ -55,7 +55,6 @@ IGNORED_DIRECTORIES = frozenset(
         ".venv",
         ".worktrees",
         "__pycache__",
-        "node_modules",
         "out",
         "venv",
         "worktrees",
