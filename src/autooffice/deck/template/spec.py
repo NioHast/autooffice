@@ -310,20 +310,12 @@ def _weight(value: object, path: str) -> Fraction:
     return result
 
 
-def _parse_slot(name: str, value: object) -> SlotSpec:
-    """Validasi metadata satu slot."""
-    path = f"slots.{name}"
-    mapping = _mapping(value, path)
-    _reject_unknown(mapping, SLOT_KEYS, path)
-    kind = _text(_require(mapping, "type", path), _field(path, "type"))
-    if kind not in SLOT_KINDS:
-        choices = ", ".join(sorted(SLOT_KINDS))
-        _fail(_field(path, "type"), f"kind {kind!r} tidak dikenal; pilihan: {choices}")
-    role = _text(_require(mapping, "role", path), _field(path, "role"))
-    if role not in ROLE_NAMES:
-        choices = ", ".join(sorted(ROLE_NAMES))
-        _fail(_field(path, "role"), f"role {role!r} tidak dikenal; pilihan: {choices}")
-    sample = _text(_require(mapping, "sample", path), _field(path, "sample"))
+def _parse_slot_samples(
+    kind: str,
+    mapping: Mapping[str, object],
+    path: str,
+) -> tuple[str | None, str | None, str]:
+    """Validasi sample_label, sample_text, dan role_text sesuai kind slot."""
     sample_label: str | None = None
     sample_text: str | None = None
     role_text = "body"
@@ -352,6 +344,15 @@ def _parse_slot(name: str, value: object) -> SlotSpec:
             _fail(_field(path, "sample_text"), "hanya untuk slot matrix")
         if "role_text" in mapping:
             _fail(_field(path, "role_text"), "hanya untuk slot matrix")
+    return sample_label, sample_text, role_text
+
+
+def _parse_slot_flags(
+    kind: str,
+    mapping: Mapping[str, object],
+    path: str,
+) -> tuple[bool, str | None, bool, bool]:
+    """Validasi required, min_one, status, dan field satu slot."""
     required = False
     if "required" in mapping:
         required = _boolean(mapping["required"], _field(path, "required"))
@@ -366,27 +367,55 @@ def _parse_slot(name: str, value: object) -> SlotSpec:
     field = True
     if "field" in mapping:
         field = _boolean(mapping["field"], _field(path, "field"))
-    kinds: tuple[str, ...] = ()
-    if "accepts" in mapping:
-        accepts_path = _field(path, "accepts")
-        raw_kinds = _items(mapping["accepts"], accepts_path)
-        if not raw_kinds:
-            _fail(accepts_path, "wajib berisi minimal satu kind")
-        parsed: list[str] = []
-        for index, raw_kind in enumerate(raw_kinds):
-            accepted = _text(raw_kind, _item(accepts_path, index))
-            if accepted not in SLOT_KINDS:
-                choices = ", ".join(sorted(SLOT_KINDS))
-                _fail(
-                    _item(accepts_path, index),
-                    f"kind {accepted!r} tidak dikenal; pilihan: {choices}",
-                )
-            parsed.append(accepted)
-        if len(parsed) != len(set(parsed)):
-            _fail(accepts_path, "memuat kind duplikat")
-        if kind not in parsed:
-            _fail(accepts_path, f"wajib memuat kind utama {kind!r}")
-        kinds = tuple(parsed)
+    return required, min_one, status, field
+
+
+def _parse_slot_kinds(
+    kind: str,
+    mapping: Mapping[str, object],
+    path: str,
+) -> tuple[str, ...]:
+    """Validasi daftar kind author yang diterima satu slot."""
+    if "accepts" not in mapping:
+        return ()
+    accepts_path = _field(path, "accepts")
+    raw_kinds = _items(mapping["accepts"], accepts_path)
+    if not raw_kinds:
+        _fail(accepts_path, "wajib berisi minimal satu kind")
+    parsed: list[str] = []
+    for index, raw_kind in enumerate(raw_kinds):
+        accepted = _text(raw_kind, _item(accepts_path, index))
+        if accepted not in SLOT_KINDS:
+            choices = ", ".join(sorted(SLOT_KINDS))
+            _fail(
+                _item(accepts_path, index),
+                f"kind {accepted!r} tidak dikenal; pilihan: {choices}",
+            )
+        parsed.append(accepted)
+    if len(parsed) != len(set(parsed)):
+        _fail(accepts_path, "memuat kind duplikat")
+    if kind not in parsed:
+        _fail(accepts_path, f"wajib memuat kind utama {kind!r}")
+    return tuple(parsed)
+
+
+def _parse_slot(name: str, value: object) -> SlotSpec:
+    """Validasi metadata satu slot."""
+    path = f"slots.{name}"
+    mapping = _mapping(value, path)
+    _reject_unknown(mapping, SLOT_KEYS, path)
+    kind = _text(_require(mapping, "type", path), _field(path, "type"))
+    if kind not in SLOT_KINDS:
+        choices = ", ".join(sorted(SLOT_KINDS))
+        _fail(_field(path, "type"), f"kind {kind!r} tidak dikenal; pilihan: {choices}")
+    role = _text(_require(mapping, "role", path), _field(path, "role"))
+    if role not in ROLE_NAMES:
+        choices = ", ".join(sorted(ROLE_NAMES))
+        _fail(_field(path, "role"), f"role {role!r} tidak dikenal; pilihan: {choices}")
+    sample = _text(_require(mapping, "sample", path), _field(path, "sample"))
+    sample_label, sample_text, role_text = _parse_slot_samples(kind, mapping, path)
+    required, min_one, status, field = _parse_slot_flags(kind, mapping, path)
+    kinds = _parse_slot_kinds(kind, mapping, path)
     return SlotSpec(
         name=name,
         kind=kind,
@@ -435,6 +464,92 @@ def _parse_area(index: int, value: object, path: str) -> Area:
     )
 
 
+def _parse_layout_rows(
+    path: str,
+    mapping: Mapping[str, object],
+) -> list[Fraction]:
+    """Validasi daftar row berbobot satu layout."""
+    raw_rows = _items(_require(mapping, "rows", path), _field(path, "rows"))
+    if not raw_rows:
+        _fail(_field(path, "rows"), "wajib berisi minimal satu row")
+    rows: list[Fraction] = []
+    for index, raw_row in enumerate(raw_rows):
+        row_path = _item(f"{path}.rows", index)
+        row = _mapping(raw_row, row_path)
+        _reject_unknown(row, ROW_KEYS, row_path)
+        rows.append(_weight(_require(row, "weight", row_path), _field(row_path, "weight")))
+    return rows
+
+
+def _validate_area_placement(
+    area: Area,
+    area_path: str,
+    columns: int,
+    row_count: int,
+    slots: Mapping[str, SlotSpec],
+) -> None:
+    """Validasi area terhadap slot, grid, dan syarat row span matrix."""
+    if area.name not in slots:
+        _fail(_field(area_path, "name"), f"area {area.name!r} tidak ada di slots")
+    if area.row + area.row_span > row_count:
+        _fail(
+            _field(area_path, "row"),
+            f"area {area.name!r} melewati {row_count} row layout",
+        )
+    if area.column + area.column_span > columns:
+        _fail(
+            _field(area_path, "column"),
+            f"area {area.name!r} melewati {columns} kolom grid",
+        )
+    slot = slots[area.name]
+    if slot.kind == "matrix" and area.row_span < 2:
+        _fail(
+            _field(area_path, "row_span"),
+            f"area matrix {area.name!r} wajib menempati minimal dua row",
+        )
+
+
+def _occupy_area(
+    area: Area,
+    area_path: str,
+    occupied: dict[tuple[int, int], str],
+) -> None:
+    """Tandai seluruh sel area dan tolak tumpang tindih."""
+    for row_index in range(area.row, area.row + area.row_span):
+        for column_index in range(area.column, area.column + area.column_span):
+            other = occupied.get((row_index, column_index))
+            if other is not None:
+                _fail(
+                    _field(area_path, "name"),
+                    f"area {area.name!r} bertumpuk dengan {other!r}",
+                )
+            occupied[(row_index, column_index)] = area.name
+
+
+def _parse_layout_areas(
+    path: str,
+    mapping: Mapping[str, object],
+    columns: int,
+    rows: Sequence[Fraction],
+    slots: Mapping[str, SlotSpec],
+) -> tuple[Area, ...]:
+    """Validasi area satu layout beserta keunikan dan tumpang tindihnya."""
+    raw_areas = _items(_require(mapping, "areas", path), _field(path, "areas"))
+    if not raw_areas:
+        _fail(_field(path, "areas"), "wajib berisi minimal satu area")
+    areas = tuple(_parse_area(index, raw_area, path) for index, raw_area in enumerate(raw_areas))
+    names: set[str] = set()
+    occupied: dict[tuple[int, int], str] = {}
+    for index, area in enumerate(areas):
+        area_path = _item(f"{path}.areas", index)
+        if area.name in names:
+            _fail(_field(area_path, "name"), f"area {area.name!r} duplikat")
+        names.add(area.name)
+        _validate_area_placement(area, area_path, columns, len(rows), slots)
+        _occupy_area(area, area_path, occupied)
+    return areas
+
+
 def _parse_layout(
     layout_id: str,
     value: object,
@@ -447,53 +562,8 @@ def _parse_layout(
         _fail(path, f"layout {layout_id!r} tidak dikenal")
     mapping = _mapping(value, path)
     _reject_unknown(mapping, LAYOUT_KEYS, path)
-    raw_rows = _items(_require(mapping, "rows", path), _field(path, "rows"))
-    if not raw_rows:
-        _fail(_field(path, "rows"), "wajib berisi minimal satu row")
-    rows: list[Fraction] = []
-    for index, raw_row in enumerate(raw_rows):
-        row_path = _item(f"{path}.rows", index)
-        row = _mapping(raw_row, row_path)
-        _reject_unknown(row, ROW_KEYS, row_path)
-        rows.append(_weight(_require(row, "weight", row_path), _field(row_path, "weight")))
-    raw_areas = _items(_require(mapping, "areas", path), _field(path, "areas"))
-    if not raw_areas:
-        _fail(_field(path, "areas"), "wajib berisi minimal satu area")
-    areas = tuple(_parse_area(index, raw_area, path) for index, raw_area in enumerate(raw_areas))
-    names: set[str] = set()
-    occupied: dict[tuple[int, int], str] = {}
-    for index, area in enumerate(areas):
-        area_path = _item(f"{path}.areas", index)
-        if area.name in names:
-            _fail(_field(area_path, "name"), f"area {area.name!r} duplikat")
-        names.add(area.name)
-        if area.name not in slots:
-            _fail(_field(area_path, "name"), f"area {area.name!r} tidak ada di slots")
-        if area.row + area.row_span > len(rows):
-            _fail(
-                _field(area_path, "row"),
-                f"area {area.name!r} melewati {len(rows)} row layout",
-            )
-        if area.column + area.column_span > columns:
-            _fail(
-                _field(area_path, "column"),
-                f"area {area.name!r} melewati {columns} kolom grid",
-            )
-        slot = slots[area.name]
-        if slot.kind == "matrix" and area.row_span < 2:
-            _fail(
-                _field(area_path, "row_span"),
-                f"area matrix {area.name!r} wajib menempati minimal dua row",
-            )
-        for row_index in range(area.row, area.row + area.row_span):
-            for column_index in range(area.column, area.column + area.column_span):
-                other = occupied.get((row_index, column_index))
-                if other is not None:
-                    _fail(
-                        _field(area_path, "name"),
-                        f"area {area.name!r} bertumpuk dengan {other!r}",
-                    )
-                occupied[(row_index, column_index)] = area.name
+    rows = _parse_layout_rows(path, mapping)
+    areas = _parse_layout_areas(path, mapping, columns, rows, slots)
     align = "left"
     if "align" in mapping:
         align = _text(mapping["align"], _field(path, "align"))

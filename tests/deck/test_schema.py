@@ -9,7 +9,7 @@ import pytest
 
 from autooffice.deck import load_deck
 from autooffice.deck.config.loader import MAX_DEPTH, MAX_FILE_BYTES
-from autooffice.deck.config.schema import SCHEMA_ID, validate_deck
+from autooffice.deck.config.schema import SCHEMA_ID, AreaRule, _block, validate_deck
 from autooffice.deck.errors import (
     DECK_INPUT,
     DECK_SCHEMA,
@@ -1347,17 +1347,22 @@ def _payload(layout: str, **fields: object) -> dict[str, object]:
     }
 
 
-def _spec_with_body_kind(kind: str) -> Spec:
-    """Spec bawaan dengan area body berubah menjadi kind yang diuji."""
+def _spec_with_body_kinds(kinds: tuple[str, ...]) -> Spec:
+    """Spec bawaan dengan area body menerima kind yang diuji."""
     base = default_spec()
     slots = dict(base.slots)
-    slots["body"] = replace(base.slots["body"], kind=kind, kinds=(kind,))
+    slots["body"] = replace(base.slots["body"], kind=kinds[0], kinds=kinds)
     return Spec(
         version=base.version,
         columns=base.columns,
         layouts=base.layouts,
         slots=MappingProxyType(slots),
     )
+
+
+def _spec_with_body_kind(kind: str) -> Spec:
+    """Spec bawaan dengan area body berubah menjadi kind yang diuji."""
+    return _spec_with_body_kinds((kind,))
 
 
 def test_code_payload_keeps_indentation_and_language() -> None:
@@ -1412,6 +1417,63 @@ def test_quote_payload_rejects_unknown_field() -> None:
 
     assert caught.value.code == DECK_UNKNOWN_KEY
     assert caught.value.path == "slides[0].body.author"
+
+
+def test_code_payload_without_language_omits_key() -> None:
+    deck = validate_deck(
+        _payload("prose", title="Kode", body={"text": "print('halo')"}),
+        spec=_spec_with_body_kind("code"),
+    )
+    block = next(item for item in deck.slides[0].blocks if item.slot == "body")
+
+    assert block.kind == "code"
+    assert "language" not in block.payload
+
+
+def test_code_payload_rejects_non_text() -> None:
+    with pytest.raises(DeckError) as caught:
+        validate_deck(
+            _payload("prose", title="Kode", body={"text": 1}),
+            spec=_spec_with_body_kind("code"),
+        )
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].body.text"
+    assert "wajib berupa teks" in caught.value.message
+
+
+def test_body_string_rejected_when_text_not_accepted() -> None:
+    with pytest.raises(DeckError) as caught:
+        validate_deck(
+            _payload("prose", title="Kode", body="teks biasa"),
+            spec=_spec_with_body_kinds(("code", "quote")),
+        )
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].body"
+    assert "payload teks tidak diterima" in caught.value.message
+
+
+def test_body_rejects_kind_outside_accepted_kinds() -> None:
+    with pytest.raises(DeckError) as caught:
+        validate_deck(
+            _payload("prose", title="Prosa", body={"kind": "chart", "text": "Isi"}),
+        )
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].body.kind"
+    assert "tidak diterima area ini" in caught.value.message
+
+
+def test_block_rejects_kind_without_builder() -> None:
+    rule = AreaRule(name="body", kind="text", kinds=("matrix",))
+
+    with pytest.raises(DeckError) as caught:
+        _block(rule, {"kind": "matrix", "text": "Isi"}, "slides[0].body")
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].body"
+    assert "tidak dapat diisi langsung" in caught.value.message
 
 
 def test_table_size_absent_stays_out_of_payload(tmp_path: Path) -> None:

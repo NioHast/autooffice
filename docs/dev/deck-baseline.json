@@ -1,7 +1,7 @@
 {
   "demo": {
     "source": "examples/demo-deck/deck.yaml",
-    "sha256": "b64b2808409f43bc84f51594cda4b5be1e9bd49aa17838d58aba957677fdfc12",
+    "sha256": "ff8bed0196d7caa69a9f4a35f4c1343f3b1edf49232e071003eeb5817aa34fb2",
     "slides": 26,
     "theme": "indigo"
   }
