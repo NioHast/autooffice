@@ -44,23 +44,23 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 
 | Contoh | sha256 | Halaman |
 | --- | --- | ---: |
-| thesis-single | `9b866c828ea5edb63a5d79cbaa6fe8026ab950f77f7efb5604b9af2bd2fcb757` | 21 |
-| proposal-single | `7f4420013a712c7674ce97d1d7a5b20b6a2e34ee00964258ef0783e26ff7b66f` | 9 |
-| assignment-single | `387e460bc217052599d90a3329ef29cad250efe48277dd77e010f89c8cd05ec2` | 8 |
+| thesis-single | `57a131353d7b6f7e4b3fa7f0fef93d323b4b097c8a9522e69ebe552a16f82a19` | 21 |
+| proposal-single | `1cc8608624c99f58038623788ee02a58f3b1f53fb9022190c41ec75cd35c7645` | 9 |
+| assignment-single | `77e69f01743571cf850160af87b2647cd53129b402264bc40610b45f93c91ce6` | 8 |
 
-Baseline ini diperbarui pada commit `a67e7c7` (`feat/docx-int`) setelah
+Baseline ini diperbarui pada commit `3364bdd` (`feat/docx-int`) setelah
 integrasi gaya tabel dan judul daftar. Cakupannya bukan hanya tabel dan
 gambar: judul `DAFTAR TABEL`, `DAFTAR GAMBAR`, `DAFTAR PERSAMAAN`, dan
 `DAFTAR LAMPIRAN` memakai `ListHeading` (center+bold), sedangkan entri daftar
 tetap `TableofFigures`. Sel header tabel memakai `TableHeader` (center+bold)
-untuk semua perataan kolom; sel body memakai `TableCell` (left) dan kolom
-`AlignRight` memakai `TableCellRight` (right). Kolom `AlignCenter` tetap
-memakai `TableCell` karena kontrak body tabel rata kiri; `TableCellCenter`
-tidak ditambahkan tanpa kebutuhan nyata. Perataan sel dari Markdown
-dinormalkan agar tidak menimpa style peran. Border tabel 1 pt hitam (`sz=8`,
-`color=000000`), `FigureTable` tanpa border, dan `Compact` tetap hanya
-`spacing` tanpa `jc`/`ind`. Persamaan dan lampiran ikut terdampak karena
-judul daftarnya memakai `ListHeading`.
+untuk semua perataan kolom; sel body memakai `TableCell` (left),
+`TableCellRight` (right), atau `TableCellCenter` (center) sesuai perataan
+kolom Markdown. Perataan sel dari Markdown dinormalkan agar tidak menimpa
+style peran. Sel body kosong juga memakai style peran: filter menambahkan
+`Para` dengan `Span` kosong karena Pandoc membuang `Para` kosong tanpa inline.
+Border tabel 1 pt hitam (`sz=8`, `color=000000`), `FigureTable` tanpa border,
+dan `Compact` tetap hanya `spacing` tanpa `jc`/`ind`. Persamaan dan lampiran
+ikut terdampak karena judul daftarnya memakai `ListHeading`.
 
 Ketiga contoh dibangun dua kali ke direktori berbeda dan byte-identik. Jumlah
 halaman diukur pada 27 November 2026 dengan Word 16.0 build 16.0.20326 lewat
@@ -70,7 +70,7 @@ tidak memperbarui field (tanpa F9).
 
 ## Kondisi pengukuran
 
-- Commit `a67e7c7` (`feat/docx-int`).
+- Commit `3364bdd` (`feat/docx-int`).
 - Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
 - Tanggal pengukuran: 27 November 2026.
 - Pandoc 3.13.
@@ -93,9 +93,9 @@ uv run --with pywin32 python tools/quality/measure_table_style.py <docx> --pages
 menulis berkas. Jumlah halaman tidak termasuk snapshot; angka halaman berasal
 dari pengukuran Word tersebut. `measure_table_style.py` bersifat opt-in:
 `--pages` mengukur halaman setelah repaginasi tanpa update field, sedangkan
-`--check` menuntut header tabel center+bold, body kiri/kanan sesuai style peran,
-dan border 1 pt hitam. Hasilnya juga mencetak perataan setiap kolom body agar
-kolom angka rata kanan dapat diverifikasi.
+`--check` menuntut header tabel center+bold, body kiri/kanan/tengah sesuai
+style peran, dan border 1 pt hitam. Hasilnya juga mencetak perataan setiap
+kolom body agar kolom angka rata kanan dan kolom tengah dapat diverifikasi.
 
 ## Aturan perubahan baseline
 
@@ -184,11 +184,11 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Ketiga contoh DOCX dibangun ulang pada `a67e7c7` dan hash-nya sama dengan
-tabel di atas: `9b866c82` (thesis), `7f442001` (proposal), `387e460b`
+Ketiga contoh DOCX dibangun ulang pada `3364bdd` dan hash-nya sama dengan
+tabel di atas: `57a13135` (thesis), `1cc86086` (proposal), `77e69f01`
 (assignment). Jumlah halaman tetap 21, 9, dan 8. Perubahan mencakup tabel,
 gambar, persamaan, dan lampiran melalui style peran sel, border, judul daftar,
-serta kolom angka `TableCellRight`; isi naskah tidak diubah.
+serta kolom kanan/tengah dan sel kosong; isi naskah tidak diubah.
 
 ### Cara menghasilkan ulang
 
