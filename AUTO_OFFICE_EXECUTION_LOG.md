@@ -1262,8 +1262,8 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     menghapusnya dan mewajibkan `kind` eksplisit untuk code di area multi-kind.
 - Blocker:
   - Tidak ada blocker dokumen. Perubahan kode `language`, CJK, tab, dan token
-    panjang berada di lane kode terpisah; lane dokumen tidak mencampur kode dan
-    hanya mencatat kontrak finalnya.
+    panjang berada di lane kode terpisah (`1ac4699`); lane dokumen tidak
+    mencampur kode dan hanya mencatat kontrak finalnya.
 - Resolusi:
   - Semua dokumen kapasitas memakai rumus tabel minimum/aktual, batas karakter
     code, estimasi quote, karakter lebar 2, tab ditolak, dan token panjang
@@ -1276,7 +1276,11 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - `emphasis_column` dinyatakan hanya berlaku pada block tabel; layout
     `comparison` tidak punya area tabel.
   - Contoh code tidak lagi memuat `language`; `body` dijelaskan menerima string
-    atau mapping, dan code/quote literal terhadap math.
+    atau mapping, dan code/quote literal terhadap math. Payload
+    `{text, language}` dinyatakan ditolak `DECK-UNKNOWN-KEY` di path
+    `slides[0].body.language` sebagai kesalahan migrasi.
+  - `TableFit.overflows` dinyatakan tidak ada; overflow tabel langsung
+    **DECK-FIT** tanpa jalur warning terpisah.
   - Bukti code/quote memakai `tests/deck/test_components.py`; test integrasi
     build code/quote dari lane kode dirujuk di `tests/deck/test_build.py`.
 - Efek samping:

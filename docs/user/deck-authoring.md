@@ -331,8 +331,8 @@ memakai `kind` eksplisit agar jenis payload tidak bergantung pada tebakan:
       ORDER BY tanggal DESC;
 ```
 
-- `code` wajib punya `text`; tidak ada `language` karena label bahasa tidak
-  dirender.
+- `code` memakai `{kind: code, text}` dan wajib punya `text`; tidak ada
+  `language` karena label bahasa tidak dirender.
 - Tidak ada field `filename`, `line_numbers`, `caption`, atau `fit`.
 - Indentasi memakai spasi; karakter tab ditolak `DECK-SCHEMA`.
 - Code memakai wrap mati. Batas karakter per baris =
@@ -372,7 +372,9 @@ Aturan pemilihan kind untuk area multi-kind:
 
 `language` bukan diskriminator dan bukan field code. Payload
 `{text, language}` di area yang menerima `text` diproses sebagai text lalu
-ditolak `DECK-SCHEMA` karena `language` field asing.
+ditolak `DECK-UNKNOWN-KEY` di path `slides[0].body.language`. Kesalahan ini
+umum saat migrasi dari contoh code lama: hapus `language` dan pakai
+`{kind: code, text}`.
 
 Code dan quote dirender pada shape area yang sudah ada di template; binder
 tidak membuat card atau shape dekoratif baru.
@@ -597,7 +599,7 @@ Rincian target, flag, dan kode keluar ada di [CLI AutoOffice](cli.md).
 | Chart ditolak | Seri atau kategori melewati batas | `bar`/`line` maksimal 4 seri; `donut` 1 seri dan 2 sampai 4 kategori. |
 | Baris tabel ditolak | Jumlah sel tidak sama dengan kolom | Samakan panjang setiap baris; maksimal 12 kolom dan 30 baris data. |
 | Build gagal DECK-FIT | Tabel tidak muat (termasuk default `m`), baris code terlalu panjang, atau quote meluap setelah wrap | Kurangi baris/teks, pecah baris code, pecah slide, atau pilih `size` tabel lebih kecil. |
-| Code atau quote ditolak | Field asing, tab pada code, `language`, atau payload bukan mapping yang benar | Pakai `{kind: code, text}` untuk code dan `{kind: quote, text, source?}` untuk quote; ganti tab dengan spasi. |
+| Code atau quote ditolak | Field asing, tab pada code, `language`, atau payload bukan mapping yang benar | Pakai `{kind: code, text}` untuk code dan `{kind: quote, text, source?}` untuk quote; hapus `language` (`DECK-UNKNOWN-KEY` di `slides[0].body.language`) dan ganti tab dengan spasi. |
 | Gambar atau diagram gagal saat build | Berkas hilang, path keluar folder, atau format salah | Pakai path relatif dengan `/`; gambar `.png/.jpg/.jpeg/.webp`, diagram `.puml`. |
 | Math gagal di PPTX | Pandoc tidak tersedia atau LaTeX tidak didukung | Pasang Pandoc; sederhanakan ekspresi. |
 | PlantUML gagal | Environment atau render error | Set `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA`; lihat [troubleshooting](troubleshooting.md). |

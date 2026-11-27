@@ -57,7 +57,8 @@ untuk block chart.
 - `diagram`: `source` dan `alt` wajib.
 - `metric`: `value` dan `label` wajib; `status` hanya diterima pada slot KPI.
 - `image`: `source` dan `alt` wajib.
-- `code`: `text` wajib. Tidak ada `language`; label bahasa tidak dirender.
+- `code`: bentuk kanonik `{kind: code, text}`; `text` wajib. Tidak ada
+  `language`; label bahasa tidak dirender.
 - `quote`: `text` wajib; `source` opsional.
 
 Tidak ada block `divider`, `spacer`, atau `callout`. Field `caption`, `path`,
@@ -73,13 +74,14 @@ yang menerima `text`, `code`, dan `quote`, memakai urutan tetap:
 2. Tanpa `kind`, `source` memilih `quote` bila area menerima `quote`. `language`
    bukan diskriminator dan bukan field payload code; payload
    `{text, language}` di area yang menerima `text` diproses sebagai `text`
-   lalu ditolak `DECK-SCHEMA` karena `language` field asing.
+   lalu ditolak `DECK-UNKNOWN-KEY` di path field `language` (misalnya
+   `slides[0].body.language`).
 3. Bila tidak ada diskriminator dan area menerima `text`, payload menjadi
    `text`. String langsung juga menjadi `text` bila area menerima `text`.
 4. Area multi-kind yang menerima `text` dan kind lain (misalnya `body` untuk
    code) memerlukan `kind` eksplisit bila payload bukan text; tanpa `kind`,
-   mapping menjadi `text`. Area multi-kind yang tidak menerima `text` juga
-   wajib memakai `kind`.
+   mapping menjadi `text`. Area multi-kind tanpa `text` wajib memakai `kind`;
+   area dengan satu kind non-teks langsung memakai kind itu.
 
 ## Payload slot khusus
 
@@ -149,7 +151,9 @@ copy, transkrip, aset); **DECK-FIT** baru muncul saat build.
   juga bukan font runtime. Font tidak di-embed, sehingga hasil build tidak
   bergantung pada font yang terpasang di mesin.
 - Bila kapasitas terlampaui, build gagal dengan **DECK-FIT**. Bukan autofit,
-  bukan shrink, dan bukan warning yang tetap menulis output.
+  bukan shrink, dan bukan warning yang tetap menulis output. Tidak ada properti
+  `TableFit.overflows` atau jalur warning terpisah; `TableFit` hanya membawa
+  tinggi aktual dan tinggi area, lalu build langsung gagal saat meluap.
 - Tinggi baris tabel per varian serta ukuran dan line height code/quote berasal
   dari token dan theme, bukan dari YAML author.
 
@@ -174,7 +178,8 @@ copy, transkrip, aset); **DECK-FIT** baru muncul saat build.
 - Slot hanya boleh memakai tipe yang ditetapkan layout.
 - Pemilihan kind payload deterministik: `kind` eksplisit menang, lalu `source`
   untuk quote, lalu `text` bila area menerimanya.
-- `code` hanya memuat `text`; `language` ditolak sebagai field asing.
+- `code` hanya memuat `text`; `language` ditolak sebagai field asing dengan
+  `DECK-UNKNOWN-KEY`.
 - Karakter tab pada `code` ditolak `DECK-SCHEMA`.
 - Block tidak memiliki `x`, `y`, `left`, `top`, `width`, `height`, `z`,
   `position`, `span`, `role`, atau style inline.

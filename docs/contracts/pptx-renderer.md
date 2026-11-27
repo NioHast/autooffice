@@ -191,7 +191,8 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 - Notes sama dengan IR.
 - Kapasitas tabel, code, dan quote yang melebihi area menghasilkan
   **DECK-FIT**, termasuk tabel default `m`; tidak ada warning yang tetap
-  menulis output final.
+  menulis output final. `TableFit.overflows` tidak ada dan tidak ada jalur
+  warning kapasitas terpisah.
 - Tidak ada `p:timing` atau `p:transition`.
 - Operasi pasca-render terbatas pada injeksi OMML, penyembunyian legend chart,
   normalisasi paket/workbook, dan verifikasi. Tidak ada klaim bahwa output

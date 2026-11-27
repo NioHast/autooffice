@@ -139,10 +139,22 @@ Math adalah isi teks, bukan block:
 
 ## Code dan quote
 
-- `code` memakai `{text}`. `text` wajib; tidak ada `language` karena label
-  bahasa tidak dirender. Tab ditolak; indentasi memakai spasi.
+- `code` memakai `{kind: code, text}`. `text` wajib; tidak ada `language`
+  karena label bahasa tidak dirender. Tab ditolak; indentasi memakai spasi.
 - `quote` memakai `{text, source?}`. `text` wajib; `source` opsional adalah
   atribusi teks, bukan path aset.
+
+```yaml
+- id: s20
+  layout: prose
+  title: "Query Proyek Aktif"
+  body:
+    kind: code
+    text: |
+      SELECT nama, status
+      FROM proyek;
+```
+
 - Code dan quote dirender pada shape area yang sudah ada di template. Binder
   tidak membuat card atau shape dekoratif baru.
 - Code memakai wrap mati. Batas karakter per baris =

@@ -95,8 +95,8 @@ Sebagian slot menerima mapping, bukan string:
   `orientation`, `unit`, dan `legend` opsional.
 - `image1`: `source` dan `alt` wajib.
 - `diagram1`: `source` dan `alt` wajib.
-- `code`: `text` wajib; tidak ada `language`. Tab pada `text` ditolak
-  `DECK-SCHEMA`; indentasi memakai spasi.
+- `code`: bentuk kanonik `{kind: code, text}`; `text` wajib dan tidak ada
+  `language`. Tab pada `text` ditolak `DECK-SCHEMA`; indentasi memakai spasi.
 - `quote`: `text` wajib; `source` opsional. `source` di sini adalah atribusi
   teks, bukan path aset.
 
@@ -110,13 +110,14 @@ yang menerima `text`, `code`, dan `quote`, memakai aturan deterministik:
   nilai di luar daftar ditolak `DECK-SCHEMA`.
 - Tanpa `kind`, field `source` memilih `quote` bila area menerima kind
   pasangannya. `language` bukan diskriminator dan bukan field code; payload
-  `{text, language}` menjadi text lalu ditolak karena `language` field asing.
+  `{text, language}` menjadi text lalu ditolak `DECK-UNKNOWN-KEY` di path
+  `slides[0].body.language`.
 - Bila tidak ada diskriminator dan area menerima `text`, payload menjadi
   `text`. String langsung juga menjadi `text` bila area menerima `text`.
 - Area multi-kind yang menerima `text` tetapi bukan text yang dimaksud wajib
-  memakai `kind`; area multi-kind yang tidak menerima `text` juga wajib
-  memakai `kind`. Payload tanpa `kind` dan tanpa diskriminator ditolak
-  `DECK-SCHEMA` bila text tidak diterima.
+  memakai `kind`; area multi-kind tanpa `text` juga wajib memakai `kind`.
+  Payload tanpa `kind` dan tanpa diskriminator ditolak `DECK-SCHEMA` bila text
+  tidak diterima. Area dengan satu kind non-teks langsung memakai kind itu.
 
 Area dengan satu kind non-teks langsung memakai kind tersebut tanpa `kind`.
 
