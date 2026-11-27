@@ -45,9 +45,11 @@ bermakna. Test adalah kontrak yang dapat dieksekusi, bukan pelengkap gate.
 12. Fixture existing tidak boleh diedit lane. Fixture baru memakai nama unik.
     Fixture besar wajib punya alasan dan tidak menggantikan assertion
     semantik.
-13. Baseline DOCX dibuat dari pipeline DOCX legacy sebelum kode lama dihapus.
-    Fake Google berada di `tests/deck/slides/` atau `tests/fixtures/google/`
-    dengan kontrak protokol yang jelas; tidak ada fake di `src/`.
+13. Baseline DOCX mengikuti pipeline clean-room saat ini dan
+    [ADR 0024](../decisions/0024-clean-room-docx-engine.md), bukan pipeline
+    legacy. Fake Google berada di `tests/deck/slides/` atau
+    `tests/fixtures/google/` dengan kontrak protokol yang jelas; tidak ada fake
+    di `src/`.
 14. Visual test tidak memakai Office atau COM. Verifikasi visual PPTX dilakukan
     manual; perbedaan font atau aplikasi pelihat dilaporkan, bukan diabaikan.
 15. `tools/quality/check_tests.py` memeriksa tidak ada test tanpa assertion,

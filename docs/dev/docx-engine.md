@@ -108,6 +108,16 @@ Registry menjalankan transformasi dengan urutan tetap:
 6. `frontmatter` meng-uppercase Heading 1 body dan menambah `w:br` pada mode
    `bab_roman`.
 
+Glosarium dibaca dari `terms.txt` di samping `document.md`; kunci front matter
+`glossary` dapat menunjuk berkas lain. Formatnya satu istilah per baris, UTF-8,
+komentar `#`, baris kosong diabaikan, spasi tepi dipangkas, dan duplikat casefold
+ditolak dengan `TERMS-DUPLICATE`. Filter membungkus istilah dengan style
+`ForeignTerm` hanya pada section berperan `body` dan `back`; prosa dan footnote
+diproses, sedangkan sel tabel, cover, front matter, TOC, code span, blok kode,
+math, link, heading, caption, dan span `ForeignTerm` yang sudah ada dilewati
+sehingga transformasi idempoten. Tidak ada marker istilah, review file, atau flag
+CLI khusus.
+
 Filter tidak menghitung bab dari front matter atau back matter. Nomor bab hanya
 naik pada Heading 1 berperan `body`. Caption dan persamaan memakai rencana peran
 yang sama. TOC dan daftar diposisikan oleh marker masing-masing.
@@ -150,12 +160,9 @@ dibaca dihasilkan oleh `tools/reference/catalog.py` ke
 `docs/format/reference-catalog.md`.
 
 `heading_numbering` memilih definisi numbering yang sudah dipaketkan di
-reference:
-
-| Nilai | Heading 1 | Heading 2 | Heading 3 | `numId` |
-| --- | --- | --- | --- | --- |
-| `bab_roman` (default) | `BAB I` | `1.1.` | `1.1.1.` | 1 |
-| `arabic_dotted` | `1.` | `1.1.` | `1.1.1.` | 2 |
+reference. Nilai, format, dan `numId` tiap mode ada di
+[kontrak DOCX](../contracts/docx.md#reference-dan-numbering); panduan penulis
+ada di [document-format](../user/document-format.md#heading-dan-penomoran).
 
 Package pass hanya menulis `w:numPr` pada style `Heading1` sampai `Heading3`.
 Teks nomor tidak ditulis ke naskah; Word menghitungnya dari `numbering.xml`.

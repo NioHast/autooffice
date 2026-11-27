@@ -7,8 +7,8 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 [docs/dev/release.md](docs/dev/release.md), dan arsip sejarah di
 `archive/autooffice-history/`.
 
-- Produk hanya DOCX dan PPTX/Slides. Tidak ada target `pdf` atau `all`; PDF
-  diekspor manual dari Word atau PowerPoint.
+- Produk hanya DOCX dan PPTX/Slides. Tidak ada target `pdf` atau `all`; ekspor
+  PDF dilakukan di luar pipeline.
 - Diagram memakai PlantUML dengan Java 21, bukan Mermaid. Sumber deck `.puml`,
   fence DOCX `{.plantuml ...}`, dan output PNG. Deck mewajibkan
   `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`; DOCX boleh memakai fallback `PATH`.
@@ -49,8 +49,8 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 - Input wajib gagal keras. Tidak ada fallback senyap, nilai default tersembunyi,
   atau jalur alternatif untuk input yang hilang atau tidak valid.
 - Test harus menguji perilaku nyata di boundary eksternal dan packaging/wheel
-  diverifikasi terpisah, bukan hanya test unit hijau. Perubahan visual wajib
-  punya golden test.
+  diverifikasi terpisah, bukan hanya test unit hijau. Verifikasi visual
+  dilakukan manual; tidak ada golden visual atau pixel diff otomatis.
 - Font dan aset lain wajib punya hash serta divalidasi isinya. Gate harus
   menolak reintroduksi fitur yang dihapus.
 
@@ -79,10 +79,10 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 - Jangan memakai absolute positioning atau koordinat. Geometri berasal dari
   template dan `template-spec.yaml`; tidak ada `layout: custom`, `rows`, atau
   `span` author di schema v2.
-- Jangan memakai `callout`, `code`, `quote`, `divider`, atau `spacer`. Slot
-  author memakai tujuh tipe block: `text`, `bullets`, `image`, `table`,
-  `chart`, `diagram`, dan `metric`; `point`, `step`, dan kuadran `matrix`
-  adalah payload khusus.
+- Jangan memakai `callout`, `divider`, atau `spacer`. Slot author memakai
+  sembilan tipe block: `text`, `bullets`, `table`, `chart`, `diagram`,
+  `metric`, `image`, `code`, dan `quote`; `point`, `step`, dan kuadran
+  `matrix` adalah payload khusus, bukan tipe block tambahan.
 - Tabel dan chart wajib native di PPTX dan Google Slides, bukan gambar. Chart
   hanya `bar`, `line`, atau `donut`; tabel tidak boleh memakai merged cell.
 - ID slide wajib stabil, unik, dan berpola `^s[0-9]{2,}$`. Jangan mengubah ID
@@ -119,18 +119,16 @@ untuk menyimpan intermediate/workspace build.
 
 ## Prasyarat diagram
 
-- Java 21 dan PlantUML. Versi 1.2026.10 adalah acuan dokumentasi, bukan
-  pemeriksaan runtime.
+- Java 21 dan PlantUML; rujukan versi ada di
+  [kontrak PlantUML](docs/contracts/plantuml.md).
 - Deck: `AUTOOFFICE_PLANTUML` harus menunjuk `plantuml.jar` dan
   `AUTOOFFICE_JAVA` harus menunjuk executable Java; tidak ada fallback `PATH`.
 - DOCX: `AUTOOFFICE_PLANTUML` menerima jar/executable/skrip; Java dapat
   memakai `AUTOOFFICE_JAVA`, `JAVA_HOME`, atau `PATH`.
 - Tidak ada Node.js, Chromium, browser headless, atau Graphviz.
 
-DOCX memakai field native yang tidak diisi otomatis. Sebelum review atau
-ekspor PDF, buka DOCX di Word, tekan Ctrl+A lalu F9. Ekspor PDF dilakukan
-manual dari Word atau PowerPoint; lihat
-[docs/user/pdf-export.md](docs/user/pdf-export.md).
+Field DOCX diisi manual di Word sebelum review. Ekspor PDF dilakukan di luar
+pipeline; lihat [docs/user/pdf-export.md](docs/user/pdf-export.md).
 
 ## Larangan
 
@@ -192,12 +190,12 @@ log AutoOffice di bawah tetap berlaku.
    memeriksa koreografi panggilan. Setiap test perbaikan bug wajib gagal bila
    perbaikan produksi dikembalikan; buktikan dengan revert sementara, lalu
    pulihkan perbaikan.
-6. **Golden visual dan mutation untuk modul kritis.** Perubahan yang menyentuh
-   output visual wajib punya golden test visual untuk artefak final (DOCX dan
-   PPTX). Modul kritis wajib tercakup konfigurasi mutation testing di
-   `tools/mutation/` dan dijalankan saat modul itu berubah atau pada gate akhir.
-   Mutant yang bertahan harus ditutup dengan assertion baru atau didokumentasikan
-   sebagai equivalent mutant.
+6. **Verifikasi visual dan mutation bersifat manual.** Tidak ada golden visual,
+   screenshot, atau pixel diff otomatis; perubahan visual diverifikasi manual.
+   Konfigurasi mutation di `tools/mutation/` masih menunjuk modul lama dan bukan
+   bagian gate. Mutation testing tidak dijalankan dan skor lama tidak boleh
+   dikutip sebagai bukti sampai konfigurasi diperbarui. Jangan mengklaim gate
+   menegakkan keduanya.
 7. **Gate sebelum commit.** Sebelum commit, jalankan
    `uv run python tools/quality/gate.py`. Jangan commit atau push bila gate
    gagal.
@@ -222,7 +220,8 @@ log AutoOffice di bawah tetap berlaku.
 - `docs/user/`: panduan pengguna dan penulis `document.md` serta `deck.yaml`.
 - `docs/dev/`: dokumentasi teknis yang mencakup arsitektur, kontrak, pipeline,
   dan detail implementasi.
-- `docs/learn/`: materi konsep DeckIR, layout, design system, dan copy.
+- `docs/learn/`: indeks materi konsep; materi inti ada di
+  [docs/dev/architecture.md](docs/dev/architecture.md#konsep-deck).
 - `docs/contracts/`: kontrak normatif.
 - `docs/decisions/`: ADR.
 

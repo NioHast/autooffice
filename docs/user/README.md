@@ -2,8 +2,8 @@
 
 Folder ini berisi panduan untuk pengguna dan penulis `document.md` serta
 `deck.yaml`: memilih format atau layout, menulis naskah, memeriksa, dan
-membangun DOCX atau PPTX/Slides. PDF diekspor manual dari Word atau PowerPoint.
-Dokumentasi ini ditujukan untuk manusia.
+membangun DOCX atau PPTX/Slides. PDF bukan target build; ekspor dilakukan
+manual. Dokumentasi ini ditujukan untuk manusia.
 
 ## Daftar panduan
 

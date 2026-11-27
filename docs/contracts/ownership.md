@@ -20,7 +20,7 @@ Sumber: `src/autooffice/`, `tests/`, `docs/`, `tools/`, dan `AGENTS.md`.
 | --- | --- | --- |
 | Integration | `pyproject.toml`, `uv.lock`, `src/autooffice/__init__.py`, `src/autooffice/__main__.py`, `src/autooffice/errors.py`, `src/autooffice/cli/**`, `AGENTS.md`, `README.md` | Dependency, entry point, orkestrasi CLI, dan kebijakan repo. |
 | Design | `src/autooffice/design/**`, `tools/deck_template/**`, `tests/design/**` | Token, theme, kontras, generator template, dan data visual. |
-| Template deck | `src/autooffice/deck/data/template-spec.yaml`, `src/autooffice/deck/data/templates/**`, `src/autooffice/deck/template/**` | Spec 16 layout, dua template, hash, dan pemeriksaan placeholder. |
+| Template deck | `src/autooffice/deck/data/template-spec.yaml`, `src/autooffice/deck/data/templates/**`, `src/autooffice/deck/template/**` | Spec layout, dua template, hash, dan pemeriksaan placeholder. |
 | Schema dan IR | `src/autooffice/deck/config/**`, `src/autooffice/deck/model/**`, `src/autooffice/deck/contracts/**` | Loader, validator, `DeckIR`, dan kontrak executable. |
 | Render PPTX | `src/autooffice/deck/render/**`, `src/autooffice/deck/verify/**`, `src/autooffice/deck/math/**`, `src/autooffice/deck/media/**` | Binder Aspose, PlantUML, OMML, normalisasi paket, dan verifier. |
 | Slides | `src/autooffice/deck/slides/**`, `src/autooffice/google/**`, `tests/deck/slides/**`, `tests/google/**` | Variant, Sheets, linked chart, publish, state, Drive, dan OAuth. |

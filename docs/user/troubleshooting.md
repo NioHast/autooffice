@@ -218,7 +218,8 @@ COM, atau `pywin32`. Alur ekspor lengkap ada di [pdf-export.md](pdf-export.md).
 
 Di Linux dan macOS, DOCX dan PPTX dapat dibangun tanpa Word, PowerPoint, COM,
 atau `pywin32`. Field DOCX tetap belum final sampai pengguna membuka DOCX di
-Word dan menekan Ctrl+A lalu F9. PDF diekspor manual dari Word atau PowerPoint.
+Word dan menekan Ctrl+A lalu F9. PDF bukan target build; ekspor dilakukan
+manual.
 
 Build tidak membutuhkan Office desktop dan tidak memiliki jalur PDF tersembunyi.
 
@@ -247,8 +248,8 @@ Pandoc menulis peringatan `Could not fetch resource ...` dan mengganti gambar
 dengan alt text; build tetap berjalan. Untuk deck, schema menolak path absolut,
 URL, dan `..`. `check`, `build`, dan `--dry-run` menolak gambar atau diagram
 yang keluar dari direktori deck dan berkas yang tidak ditemukan dengan
-`[ERROR] DECK-INPUT`; pesan menyebut slide, slot, path relatif, dan path hasil
-resolve.
+`[ERROR] DECK-INPUT`; pesan menyebut slide, slot, path relatif, serta lokasi
+hasil resolusi.
 
 ## Output terkunci atau gagal ditulis
 

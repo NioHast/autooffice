@@ -48,7 +48,7 @@ menguji hash dan `custom.xml` dari dua root checkout.
 
 `filter/terms.py` sekarang membatasi pemrosesan ke section berperan `body` dan
 `back`; `cover`, front matter, TOC, sel tabel, dan div daftar pustaka citeproc
-dilewati. Dokumen [docx/terms.md](docx/terms.md) adalah acuan status ini.
+dilewati. Dokumen [Engine DOCX](docx-engine.md#filter-pandoc) adalah acuan status ini.
 
 Perbedaan ini tidak ditemukan oleh test lama; suite hijau karena test mengunci
 perilaku baru. Yang memunculkannya adalah pertanyaan review "apakah dokumen ini

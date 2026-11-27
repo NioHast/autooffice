@@ -42,8 +42,8 @@ autooffice --help
 - `--target` wajib untuk `build`.
 - Tidak ada target `pdf` atau `all`.
 - `slides` untuk `.yaml` memerlukan extra `google` serta kredensial OAuth.
-  Jalur offline untuk deck adalah `pptx`. Urutannya: validasi output/state →
-  validasi deck dan aset → kredensial Google → build/publish.
+  Jalur offline untuk deck adalah `pptx`. Urutannya: validasi output dan state,
+  validasi isi deck serta aset, kredensial Google, lalu build dan publish.
 - Input selain `.md` dan `.yaml` ditolak.
 - DOCX memakai field native yang tidak diisi otomatis. Pengguna membuka DOCX
   di Word, menekan Ctrl+A lalu F9, sebelum review atau ekspor PDF.
@@ -162,17 +162,16 @@ PowerPoint, COM, atau `pywin32`.
 
 Pemeriksaan `plantuml` melaporkan path jar dan Java dari environment, tanpa
 memanggil engine atau memeriksa versi. Diagram memerlukan Java 21 dan
-PlantUML; versi 1.2026.10 adalah acuan dokumentasi, bukan pemeriksaan runtime.
+PlantUML; versi acuan tercatat di [kontrak PlantUML](../contracts/plantuml.md).
 Deck memakai `AUTOOFFICE_PLANTUML` dan
 `AUTOOFFICE_JAVA`. Rinciannya ada di [plantuml.md](plantuml.md).
 
 ## Glosarium
 
-Istilah asing dibaca dari `terms.txt` di samping `document.md`, satu istilah
-per baris. Baris kosong dan baris berawalan `#` diabaikan. Kunci `glossary` di
-front matter menunjuk berkas lain; bila kunci itu diisi tetapi berkasnya tidak
-ada, build gagal dengan `TERMS-GLOSSARY`. Istilah duplikat ditolak dengan
-`TERMS-DUPLICATE`. Tidak ada flag glosarium tambahan.
+Istilah asing dibaca dari `terms.txt` di samping `document.md`. Format berkas,
+kunci `glossary`, dan kode error `TERMS-*` ada di
+[document-format.md](document-format.md#istilah). Tidak ada flag glosarium
+tambahan.
 
 ## Font PPTX
 

@@ -124,32 +124,26 @@ Output:
   kegagalan menjadi `DECK-RENDER`.
 - Verifier memeriksa elemen math pada paket.
 - Diagram: PlantUML dan Java 21, `-pipe`, `-secure`, serta environment
-  `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`. Versi 1.2026.10 adalah acuan
-  dokumentasi, bukan pemeriksaan runtime. Output divalidasi sebagai PNG sebelum
-  disematkan.
+  `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`. Versi acuan ada di
+  [kontrak PlantUML](plantuml.md); kecocokan versi tidak diperiksa runtime.
+  Output divalidasi sebagai PNG sebelum disematkan.
 - Tidak ada fallback diagram kosong atau shape pengganti.
 
 ## Font dan ukuran
 
 - Template memakai family Arial dan tidak menanam font.
 - Ukuran, bobot, tracking, line-height, dan tinggi baris tabel per varian
-  berasal dari template/token. Varian tabel `s`/`m`/`l` memakai teks 13/15/17 pt
-  dan default `m` 15 pt.
+  berasal dari template/token. Varian tabel `s`/`m`/`l` mengikuti
+  [kontrak block](block-spec.md#aturan-per-tipe).
 - Binder mengukur kapasitas tabel dengan metrik Liberation Sans, lebar kolom
-  proporsional, padding token, wrap sel, dan tinggi baris varian.
-  `tinggi minimum = Σ baris × tinggi varian + header`; tinggi aktual per baris
-  = `max(tinggi varian, hasil ukur wrap sel)`. Token panjang tanpa spasi dihitung
-  `ceil(lebar_token / lebar_kolom)`. Header ikut dihitung dan semua varian
-  memakai pemeriksaan yang sama.
-- Code diukur dengan metrik monospace 0,6 em: wrap dimatikan dan setiap baris
-  wajib ≤ `floor(lebar_shape / (0,6 em × size))`. Karakter lebar (CJK)
-  dihitung 2; tab ditolak `DECK-SCHEMA` dan indentasi memakai spasi. Quote
-  diukur dengan estimasi 0,5 em dan wrap aktif; kapasitas per baris =
-  `floor(lebar_shape / (0,5 em × size))`, karakter lebar dihitung 2, dan baris
-  `source` ikut dihitung. Keduanya estimasi konservatif, bukan pengukuran font
-  runtime; font tidak di-embed.
+  proporsional, padding token, wrap sel, dan tinggi baris varian. Detail
+  kapasitas dan **DECK-FIT** mengikuti
+  [kontrak layout](layout-spec.md#kapasitas-dan-deck-fit); halaman ini tidak
+  menyalin rumus.
+- Code memakai wrap mati; quote memakai wrap aktif dan menghitung baris
+  `source`. Kapasitas keduanya mengikuti kontrak layout.
 - Tidak ada autofit, shrink, ellipsis, atau perubahan ukuran font otomatis.
-- Teks umum yang lebih panjang dari rect dapat meluber; engine tidak
+- Teks umum yang lebih panjang dari area dapat meluber; engine tidak
   memperbaikinya diam-diam. Semua overflow tabel, code, dan quote gagal dengan
   **DECK-FIT** saat build, sebelum output final ditulis. `check` dan
   `--dry-run` tidak menghitung kapasitas.
@@ -184,7 +178,7 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 - Renderer tidak menciptakan teks, label, angka, atau caption.
 - Renderer tidak membuat shape area baru; area code, quote, tabel, chart,
   gambar, dan diagram sudah ada di template.
-- Semua 16 layout berasal dari template; layout asing ditolak.
+- Semua layout berasal dari template; layout asing ditolak.
 - Tidak ada placeholder `ph_*` atau teks contoh pada output final.
 - Tabel dan chart tetap native; chart bukan gambar.
 - Alt chart, gambar, dan diagram sama dengan IR.
@@ -202,12 +196,12 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 
 | Aturan | Bukti |
 | --- | --- |
-| Template 16 layout dan placeholder. | `tests/deck/test_template_contract.py`, `tools/quality/check_deck_template.py` |
+| Template layout dan placeholder. | `tests/deck/test_template_contract.py`, `tools/quality/check_deck_template.py` |
 | Teks, bullet, metric, dan notes. | `tests/deck/test_build.py`, `tests/deck/test_binder_text.py` |
 | Tabel native, header, zebra, emphasis, varian `size`, dan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
 | Code memakai wrap mati dan batas karakter; quote memakai wrap dan estimasi baris. | `tests/deck/test_components.py` |
 | Token panjang tabel, karakter lebar code/quote, dan tab pada code mengikuti aturan kapasitas. | `tests/deck/test_components.py`, `tests/deck/test_schema.py` |
-| Code dan quote lolos build dan verifier lewat YAML end-to-end. | `tests/deck/test_build.py` |
+| Code dan quote diverifikasi lewat build dan verifier. | `tests/deck/test_build.py` |
 | Chart native, data, alt, legend, unit. | `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |
 | Gambar dan diagram alt. | `tests/deck/test_build.py`, `tests/deck/test_plantuml.py` |
 | Math OMML. | `tests/deck/test_math.py` |

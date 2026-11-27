@@ -30,9 +30,11 @@ menebak urutan baca.
    didokumentasikan harus ada di kontrak CLI.
 5. Semua tautan relatif harus resolve. Tautan ke nama repo lama dilarang di
    docs user. Dokumen migrasi historis dikecualikan sesuai A24.
-6. Kontrak di `docs/contracts` bersifat normatif dan tidak diduplikasi di
-   docs user, dev, atau learn. Dokumen lain merujuk kontrak, bukan menyalin
-   isinya.
+6. Fakta yang dapat digenerate dari kode, spec, atau test wajib merujuk
+   sumbernya, bukan disalin. Tabel angka, rumus, daftar layout, hash, dan deret
+   fakta sejenis tidak boleh diduplikasi di docs user, dev, atau learn;
+   ringkasan prosa boleh selama tidak menyalin deret fakta itu. Audit duplikasi
+   dijalankan manual sebagai alat review, bukan langkah gate.
 7. Tidak ada tutorial per fitur untuk v1. Dokumentasi v1 berisi quickstart,
    model authoring, CLI, konsep, kontrak, dan troubleshooting.
 8. Halaman yang usang ditandai `superseded` atau dihapus. Arsip berada di
@@ -126,11 +128,11 @@ checker.
 
 | Invarian | Bukti |
 | --- | --- |
-| Lima direktori dan indeks | Review `docs/README.md` dan `docs/learn/README.md`; `check_docs.py`. |
+| Enam direktori dan indeks | Review `docs/README.md` dan `docs/learn/README.md`; `check_docs.py`. |
 | Tautan valid dan TOC | `python tools/quality/check_docs.py` keluar 0. |
 | Judul dan code fence | Docs checker dan review F2-DOCS. |
 | Tidak ada tutorial per fitur | Review struktur `docs/user` dan `docs/learn`. |
-| Kontrak tidak diduplikasi | Review docs user/dev/learn; bagian 12.9. |
+| Fakta yang dapat digenerate merujuk sumber | Audit duplikasi manual dan review docs user/dev/learn; bukan langkah gate. |
 | Perintah ada di CLI | Bandingkan dengan `docs/contracts/cli.md`; docs checker. |
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
