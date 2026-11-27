@@ -1,0 +1,198 @@
+"""Tes loader spec grid area dan matematika rect area."""
+
+from importlib import resources
+
+import pytest
+from ruamel.yaml import YAML
+
+from autooffice.deck.template.spec import (
+    Grid,
+    SpecError,
+    area_rect,
+    default_spec,
+    parse_spec,
+    row_heights,
+    row_rect,
+)
+from autooffice.design.theme import resolve_theme
+
+
+def _spec_mapping() -> dict[str, object]:
+    """Baca spec bawaan sebagai mapping yang bisa dimutasi kasus uji."""
+    text = (
+        resources.files("autooffice.deck")
+        .joinpath("data", "template-spec.yaml")
+        .read_text(encoding="utf-8")
+    )
+    loader = YAML(typ="safe", pure=True)
+    loaded = loader.load(text)
+    assert isinstance(loaded, dict)
+    return loaded
+
+
+def _area(mapping: dict[str, object], layout: str, name: str) -> dict[str, object]:
+    """Ambil mapping area berdasarkan layout dan nama area."""
+    layouts = mapping["layouts"]
+    assert isinstance(layouts, dict)
+    raw_layout = layouts[layout]
+    assert isinstance(raw_layout, dict)
+    areas = raw_layout["areas"]
+    assert isinstance(areas, list)
+    for area in areas:
+        assert isinstance(area, dict)
+        if area["name"] == name:
+            return area
+    raise AssertionError(f"area {name!r} tidak ada")
+
+
+def test_default_spec_is_version_two_grid_area() -> None:
+    spec = default_spec()
+
+    assert spec.version == 2
+    assert spec.columns == 12
+    assert len(spec.layouts) == 16
+    content = spec.layout("content")
+    assert tuple(area.name for area in content.areas) == ("title", "lead", "points", "note")
+    assert all(area.column_span >= 1 for layout in spec.layouts for area in layout.areas)
+
+
+def test_matrix_area_spans_two_rows() -> None:
+    matrix = default_spec().layout("matrix")
+    quadrants = {area.name: area for area in matrix.areas if area.name.startswith("q")}
+
+    assert tuple(quadrants) == ("q1", "q2", "q3", "q4")
+    assert all(area.row_span == 2 for area in quadrants.values())
+    assert all(area.column_span == 6 for area in quadrants.values())
+
+
+def test_row_span_rect_covers_rows_and_gap() -> None:
+    spec = default_spec()
+    grid = Grid.from_theme(resolve_theme("indigo"))
+    layout = spec.layout("matrix")
+    heights = row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    q1 = next(area for area in layout.areas if area.name == "q1")
+
+    heading = row_rect(q1, q1.row, heights, grid)
+    rect = area_rect(q1, heights, grid)
+
+    assert rect[0] == heading[0]
+    assert rect[1] == heading[1]
+    assert rect[2] == heading[2]
+    assert rect[3] == heights[q1.row] + grid.row_gap_emu + heights[q1.row + 1]
+    text_top = heading[1] + heading[3] + grid.row_gap_emu
+    assert text_top == row_rect(q1, q1.row + 1, heights, grid)[1]
+
+
+def test_column_span_rect_is_contiguous() -> None:
+    spec = default_spec()
+    grid = Grid.from_theme(resolve_theme("indigo"))
+    layout = spec.layout("image-split")
+    heights = row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    body = next(area for area in layout.areas if area.name == "body")
+    image = next(area for area in layout.areas if area.name == "image1")
+
+    body_rect = area_rect(body, heights, grid)
+    image_rect = area_rect(image, heights, grid)
+
+    assert body_rect[0] == grid.content_left_emu
+    assert image_rect[0] == body_rect[0] + body_rect[2] + grid.gutter_emu
+    assert image_rect[0] + image_rect[2] == grid.content_right_emu
+
+
+def test_overlapping_area_is_rejected() -> None:
+    mapping = _spec_mapping()
+    points = _area(mapping, "content", "points")
+    points["row"] = 0
+    points["column"] = 0
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.content.areas[2].name"
+    assert "bertumpuk" in caught.value.message
+
+
+def test_area_outside_grid_is_rejected() -> None:
+    mapping = _spec_mapping()
+    points = _area(mapping, "content", "points")
+    points["column"] = 8
+    points["column_span"] = 5
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.content.areas[2].column"
+
+
+def test_area_outside_rows_is_rejected() -> None:
+    mapping = _spec_mapping()
+    points = _area(mapping, "content", "points")
+    points["row"] = 3
+    points["row_span"] = 2
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.content.areas[2].row"
+
+
+def test_column_span_must_be_positive() -> None:
+    mapping = _spec_mapping()
+    _area(mapping, "content", "points")["column_span"] = 0
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.content.areas[2].column_span"
+
+
+def test_row_span_must_be_positive() -> None:
+    mapping = _spec_mapping()
+    _area(mapping, "matrix", "q1")["row_span"] = 0
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.matrix.areas[2].row_span"
+
+
+def test_matrix_area_requires_two_rows() -> None:
+    mapping = _spec_mapping()
+    _area(mapping, "matrix", "q1")["row_span"] = 1
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.matrix.areas[2].row_span"
+
+
+def test_duplicate_area_name_is_rejected() -> None:
+    mapping = _spec_mapping()
+    _area(mapping, "content", "lead")["name"] = "title"
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.content.areas[1].name"
+    assert "duplikat" in caught.value.message
+
+
+def test_unknown_area_name_is_rejected() -> None:
+    mapping = _spec_mapping()
+    _area(mapping, "content", "points")["name"] = "tidak_ada"
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.content.areas[2].name"
+    assert "tidak ada di slots" in caught.value.message
+
+
+def test_missing_column_span_is_rejected() -> None:
+    mapping = _spec_mapping()
+    del _area(mapping, "content", "points")["column_span"]
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.content.areas[2].column_span"

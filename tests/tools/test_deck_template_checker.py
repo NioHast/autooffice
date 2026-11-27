@@ -4,7 +4,6 @@ import shutil
 from pathlib import Path
 
 from pptx import Presentation
-from ruamel.yaml import YAML
 
 from tools.quality import check_deck_template
 
@@ -70,15 +69,23 @@ def test_checker_rejects_missing_placeholder(tmp_path: Path) -> None:
     assert any("kehilangan placeholder 'ph_points'" in problem for problem in result.problems)
 
 
-def test_checker_rejects_spec_without_required_slot(tmp_path: Path) -> None:
+def test_checker_rejects_spec_area_not_matching_template(tmp_path: Path) -> None:
     _template_dir, spec_path = _copy_inputs(tmp_path)
-    yaml = YAML(typ="safe", pure=True)
-    data = yaml.load(spec_path.read_text(encoding="utf-8"))
-    data["layouts"]["content"]["rows"][0]["slots"] = []
-    with spec_path.open("w", encoding="utf-8") as handle:
-        yaml.dump(data, handle)
+    text = spec_path.read_text(encoding="utf-8")
+    text = text.replace(
+        "    areas:\n"
+        "      - {name: title, row: 0, column: 0, column_span: 12}\n"
+        "      - {name: lead, row: 1, column: 0, column_span: 12}\n"
+        "      - {name: points, row: 2, column: 0, column_span: 12}\n"
+        "      - {name: note, row: 3, column: 0, column_span: 12}",
+        "    areas:\n"
+        "      - {name: lead, row: 1, column: 0, column_span: 12}\n"
+        "      - {name: points, row: 2, column: 0, column_span: 12}\n"
+        "      - {name: note, row: 3, column: 0, column_span: 12}",
+    )
+    spec_path.write_text(text, encoding="utf-8")
 
     result = check_deck_template.check(spec_path=spec_path)
 
     assert result.passed is False
-    assert any("kehilangan slot wajib 'title'" in problem for problem in result.problems)
+    assert any("placeholder asing 'ph_title'" in problem for problem in result.problems)

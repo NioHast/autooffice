@@ -1,4 +1,4 @@
-"""Kontrak template deck v2: 16 layout, placeholder wajib, dan kedua tema.
+"""Kontrak template deck v2: 16 layout area, placeholder, dan kedua tema.
 
 Kasus memeriksa spec template sebagai sumber kontrak sekaligus dua berkas PPTX
 yang dikirim bersama paket. Pemeriksaan warna aksen judul memastikan template
@@ -7,7 +7,6 @@ tidak hanya memiliki placeholder yang benar, tetapi juga memakai token tema.
 
 import shutil
 import tempfile
-from collections.abc import Mapping
 from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
@@ -15,7 +14,7 @@ from pathlib import Path
 from pptx import Presentation
 from ruamel.yaml import YAML
 
-from autooffice.deck.config.schema import LAYOUT_RULES, MIN_ONE_OF
+from autooffice.deck.config.schema import layout_rules, min_one_groups
 from autooffice.deck.contracts import Case, Contract, Invariant, expect_deck_error
 from autooffice.deck.errors import DECK_TEMPLATE, DeckError
 from autooffice.deck.template.contract import (
@@ -24,6 +23,7 @@ from autooffice.deck.template.contract import (
     assert_template,
     check_template,
 )
+from autooffice.deck.template.spec import SLOT_KINDS, SpecError, default_spec, parse_spec
 from autooffice.design.theme import resolve_theme
 
 SPEC_RESOURCE = "data/template-spec.yaml"
@@ -35,67 +35,42 @@ def _resources() -> Traversable:
     return resources.files("autooffice.deck")
 
 
-def _spec() -> dict[str, object]:
-    """Baca spec template dari package data sebagai mapping."""
-    path = _resources().joinpath(SPEC_RESOURCE)
+def _spec_text() -> str:
+    """Teks spec template dari package data."""
+    return _resources().joinpath(SPEC_RESOURCE).read_text(encoding="utf-8")
+
+
+def _spec_mapping(text: str) -> dict[str, object]:
+    """Baca spec sebagai mapping untuk mutasi kasus kontrak."""
     loader = YAML(typ="safe", pure=True)
-    loaded = loader.load(path.read_text(encoding="utf-8"))
+    loaded = loader.load(text)
     if not isinstance(loaded, dict):
         raise AssertionError("spec template bukan mapping")
     return loaded
 
 
-def _layout_slot_ids(spec: Mapping[str, object], layout: str) -> tuple[str, ...]:
-    """Kumpulkan ID slot satu layout sesuai urutan row."""
-    layouts = spec.get("layouts")
-    if not isinstance(layouts, Mapping):
-        raise AssertionError("spec.layouts bukan mapping")
-    raw_layout = layouts.get(layout)
-    if not isinstance(raw_layout, Mapping):
-        raise AssertionError(f"layout {layout!r} tidak ada di spec")
-    rows = raw_layout.get("rows")
-    if not isinstance(rows, list):
-        raise AssertionError(f"layouts.{layout}.rows bukan array")
-    slot_ids: list[str] = []
-    for row in rows:
-        if not isinstance(row, Mapping):
-            raise AssertionError(f"layouts.{layout}.rows memuat row bukan mapping")
-        slots = row.get("slots")
-        if not isinstance(slots, list):
-            raise AssertionError(f"layouts.{layout}.rows memuat slots bukan array")
-        slot_ids.extend(str(item) for item in slots)
-    return tuple(slot_ids)
-
-
-def _required_slots(layout: str) -> tuple[str, ...]:
-    """Nama slot wajib satu layout; quadran matrix dipecah heading dan text."""
-    names: list[str] = []
-    for rule in LAYOUT_RULES[layout]:
-        if not rule.required:
-            continue
-        if rule.kind == "matrix":
-            names.extend((f"{rule.name}_heading", f"{rule.name}_text"))
-        else:
-            names.append(rule.name)
-    return tuple(names)
-
-
 def _spec_has_sixteen_layouts() -> bool:
     """Spec memuat tepat 16 layout sesuai urutan kontrak."""
-    layouts = _spec().get("layouts")
-    return isinstance(layouts, Mapping) and tuple(layouts) == LAYOUT_NAMES
+    spec = default_spec()
+    return (
+        len(spec.layouts) == 16
+        and tuple(layout.layout_id for layout in spec.layouts) == LAYOUT_NAMES
+    )
 
 
-def _spec_has_required_slots() -> bool:
-    """Setiap layout memuat slot wajib dan minimal satu slot pilihan."""
-    spec = _spec()
-    for layout in LAYOUT_NAMES:
-        slot_ids = set(_layout_slot_ids(spec, layout))
-        if not set(_required_slots(layout)).issubset(slot_ids):
+def _spec_has_required_areas() -> bool:
+    """Setiap layout memuat area wajib dan kelompok minimal satu."""
+    spec = default_spec()
+    rules = layout_rules(spec)
+    groups = min_one_groups(spec)
+    for layout in spec.layouts:
+        names = {area.name for area in layout.areas}
+        required = {rule.name for rule in rules[layout.layout_id] if rule.required}
+        if not required.issubset(names):
             return False
-        group = MIN_ONE_OF.get(layout)
-        if group is not None and not slot_ids.intersection(group):
-            return False
+        for group in groups[layout.layout_id]:
+            if not names.intersection(group):
+                return False
     return True
 
 
@@ -124,6 +99,13 @@ def _title_uses_accent() -> bool:
     return True
 
 
+def _write_spec(directory: str, text: str) -> Path:
+    """Tulis spec sementara dan kembalikan path."""
+    path = Path(directory) / "spec.yaml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
 def _foreign_placeholder_is_rejected() -> None:
     """Placeholder asing pada salinan template ditolak kontrak."""
     with tempfile.TemporaryDirectory() as directory:
@@ -144,20 +126,51 @@ def _foreign_placeholder_is_rejected() -> None:
         )
 
 
-def _unknown_slot_type_is_rejected() -> None:
-    """Spec dengan tipe slot asing ditolak dengan path field yang tepat."""
+def _unknown_slot_kind_is_rejected() -> None:
+    """Spec dengan kind slot asing ditolak dengan pesan loader."""
     with tempfile.TemporaryDirectory() as directory:
-        spec_path = Path(directory) / "spec.yaml"
-        spec_path.write_text(
-            "slots:\n  title: {type: gambar}\nlayouts: {}\n",
-            encoding="utf-8",
-        )
+        text = _spec_text().replace("title: {type: text,", "title: {type: gambar,")
+        spec_path = _write_spec(directory, text)
         expect_deck_error(
             lambda: check_template("indigo", spec_path=spec_path),
             DECK_TEMPLATE,
             path="slots.title.type",
             message="tidak dikenal",
         )
+
+
+def _overlapping_area_is_rejected() -> None:
+    """Spec dengan dua area bertumpuk ditolak kontrak."""
+    with tempfile.TemporaryDirectory() as directory:
+        text = _spec_text().replace(
+            "- {name: points, row: 2, column: 0, column_span: 12}",
+            "- {name: points, row: 0, column: 0, column_span: 12}",
+        )
+        spec_path = _write_spec(directory, text)
+        expect_deck_error(
+            lambda: check_template("indigo", spec_path=spec_path),
+            DECK_TEMPLATE,
+            path="layouts.content.areas[2].name",
+            message="bertumpuk",
+        )
+
+
+def _code_and_quote_kinds_are_accepted() -> bool:
+    """Loader menerima slot baru berjenis code dan quote."""
+    mapping = _spec_mapping(_spec_text())
+    slots = mapping["slots"]
+    if not isinstance(slots, dict):
+        return False
+    body = slots["body"]
+    if not isinstance(body, dict):
+        return False
+    for kind in ("code", "quote"):
+        body["type"] = kind
+        try:
+            parse_spec(mapping)
+        except SpecError:
+            return False
+    return {"code", "quote"}.issubset(SLOT_KINDS)
 
 
 CONTRACT = Contract(
@@ -167,6 +180,7 @@ CONTRACT = Contract(
         "src/autooffice/deck/data/template-spec.yaml",
         "src/autooffice/deck/data/templates/*.pptx",
         "src/autooffice/deck/template/contract.py",
+        "src/autooffice/deck/template/spec.py",
         "tests/deck/test_template_contract.py",
     ),
     implemented=True,
@@ -179,8 +193,8 @@ CONTRACT = Contract(
     cases=(
         Case("DECK-TEMPLATE-01: spec memuat 16 layout", _spec_has_sixteen_layouts, True),
         Case(
-            "DECK-TEMPLATE-02: placeholder wajib ada di spec",
-            _spec_has_required_slots,
+            "DECK-TEMPLATE-02: area wajib ada di spec",
+            _spec_has_required_areas,
             True,
         ),
         Case(
@@ -200,10 +214,21 @@ CONTRACT = Contract(
             True,
         ),
         Case(
-            "DECK-TEMPLATE-06: tipe slot asing ditolak",
-            _unknown_slot_type_is_rejected,
+            "DECK-TEMPLATE-06: kind slot asing ditolak",
+            _unknown_slot_kind_is_rejected,
             DeckError,
             DECK_TEMPLATE,
+        ),
+        Case(
+            "DECK-TEMPLATE-07: area bertumpuk ditolak",
+            _overlapping_area_is_rejected,
+            DeckError,
+            DECK_TEMPLATE,
+        ),
+        Case(
+            "DECK-TEMPLATE-08: kind code dan quote diterima",
+            _code_and_quote_kinds_are_accepted,
+            True,
         ),
     ),
 )

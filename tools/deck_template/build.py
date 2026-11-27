@@ -18,13 +18,10 @@ import io
 import os
 import sys
 import zipfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from fractions import Fraction
-from importlib import resources
 from pathlib import Path
-from typing import Literal
 
 from lxml import etree
 from pptx import Presentation
@@ -37,42 +34,25 @@ from pptx.oxml.xmlchemy import OxmlElement
 from pptx.presentation import Presentation as PresentationType
 from pptx.slide import Slide, SlideLayout
 from pptx.util import Emu, Pt
-from ruamel.yaml import YAML
-from ruamel.yaml.error import YAMLError
 
+from autooffice.deck.template.spec import (
+    Grid,
+    LayoutSpec,
+    SlotSpec,
+    Spec,
+    area_rect,
+    load_spec,
+    row_heights,
+    row_rect,
+)
 from autooffice.design.theme import Theme, resolve_theme
 from autooffice.design.tokens import THEME_NAMES
 from autooffice.errors import AutoOfficeError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SPEC_PACKAGE = "autooffice.deck"
-SPEC_RESOURCE = "data/template-spec.yaml"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "src" / "autooffice" / "deck" / "data" / "templates"
 HASH_FILE = "templates.sha256"
-
-LAYOUT_NAMES: tuple[str, ...] = (
-    "cover",
-    "toc",
-    "content",
-    "background",
-    "flow",
-    "kpi",
-    "table",
-    "chart",
-    "diagram",
-    "closing",
-    "prose",
-    "image-full",
-    "image-split",
-    "chart-split",
-    "comparison",
-    "matrix",
-)
-
-SLOT_KINDS = frozenset({"text", "bullets", "table", "chart", "diagram", "metric", "image"})
 MEDIA_KINDS = frozenset({"table", "chart", "diagram", "image"})
-ROLE_NAMES = frozenset({"display", "title", "lead", "body", "caption", "label", "kicker", "metric"})
-ALIGN_NAMES = frozenset({"left", "center"})
 COLOR_SCHEME_ORDER: tuple[str, ...] = (
     "dk1",
     "lt1",
@@ -95,119 +75,9 @@ ZIP_COMPRESSION_LEVEL = 9
 MIN_ZIP_EPOCH = 315_532_800
 MAX_ZIP_EPOCH = 4_354_819_199
 
-SlotKind = Literal["text", "bullets", "table", "chart", "diagram", "metric", "image"]
-TextAlign = Literal["left", "center"]
-
-
-@dataclass(frozen=True, slots=True)
-class Grid:
-    """Grid 12 kolom yang dihitung dari token theme untuk generator template."""
-
-    columns: int
-    gutter_emu: int
-    margin_left_emu: int
-    margin_right_emu: int
-    margin_top_emu: int
-    margin_bottom_emu: int
-    row_gap_emu: int
-    slide_width_emu: int
-    slide_height_emu: int
-
-    @classmethod
-    def from_theme(cls, theme: Theme) -> Grid:
-        """Bentuk grid dari token grid theme yang sudah di-resolve."""
-        tokens = theme.grid
-        return cls(
-            columns=tokens.columns,
-            gutter_emu=tokens.gutter_emu,
-            margin_left_emu=tokens.margin_left_emu,
-            margin_right_emu=tokens.margin_right_emu,
-            margin_top_emu=tokens.margin_top_emu,
-            margin_bottom_emu=tokens.margin_bottom_emu,
-            row_gap_emu=tokens.row_gap_emu,
-            slide_width_emu=tokens.slide_width_emu,
-            slide_height_emu=tokens.slide_height_emu,
-        )
-
-    @property
-    def content_left_emu(self) -> int:
-        """Batas kiri area konten."""
-        return self.margin_left_emu
-
-    @property
-    def content_top_emu(self) -> int:
-        """Batas atas area konten."""
-        return self.margin_top_emu
-
-    @property
-    def content_width_emu(self) -> int:
-        """Lebar area konten di antara margin kiri dan kanan."""
-        return self.slide_width_emu - self.margin_left_emu - self.margin_right_emu
-
-    @property
-    def content_height_emu(self) -> int:
-        """Tinggi area konten di antara margin atas dan bawah."""
-        return self.slide_height_emu - self.margin_top_emu - self.margin_bottom_emu
-
-    @property
-    def content_right_emu(self) -> int:
-        """Batas kanan area konten."""
-        return self.margin_left_emu + self.content_width_emu
-
-    def span_width(self, span: int) -> int:
-        """Hitung lebar ``span`` kolom."""
-        numerator = span * self.content_width_emu + (span - self.columns) * self.gutter_emu
-        return round(Fraction(numerator, self.columns))
-
-    def column_left(self, start_column: int) -> int:
-        """Hitung batas kiri kolom 0-based di dalam area konten."""
-        if start_column == self.columns:
-            return self.content_right_emu
-        numerator = start_column * (self.content_width_emu + self.gutter_emu)
-        return self.content_left_emu + round(Fraction(numerator, self.columns))
-
 
 class TemplateError(Exception):
     """Spec, token, atau paket template tidak dapat diproses."""
-
-
-@dataclass(frozen=True, slots=True)
-class SlotSpec:
-    """Satu slot global dengan tipe, role, span, dan teks contoh."""
-
-    slot_id: str
-    kind: SlotKind
-    role: str
-    span: int
-    sample: str
-    sample_label: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class RowSpec:
-    """Satu row layout: bobot relatif, urutan slot, dan span efektif."""
-
-    weight: Fraction
-    slots: tuple[str, ...]
-    spans: tuple[int, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class LayoutSpec:
-    """Satu layout dengan row berurutan tanpa koordinat."""
-
-    layout_id: str
-    rows: tuple[RowSpec, ...]
-    align: TextAlign = "left"
-
-
-@dataclass(frozen=True, slots=True)
-class TemplateSpec:
-    """Spec lengkap 16 layout dan slot global."""
-
-    version: int
-    layouts: tuple[LayoutSpec, ...]
-    slots: Mapping[str, SlotSpec]
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,235 +89,6 @@ class TextStyle:
     weight: int
     color: str
     tracking_em: float
-
-
-def _mapping(value: object, where: str) -> dict[str, object]:
-    if not isinstance(value, dict):
-        raise TemplateError(f"{where} wajib berupa mapping")
-    result: dict[str, object] = {}
-    for key, item in value.items():
-        if not isinstance(key, str):
-            raise TemplateError(f"{where} memuat kunci non-string")
-        result[key] = item
-    return result
-
-
-def _require_keys(
-    mapping: Mapping[str, object],
-    required: Sequence[str],
-    allowed: Sequence[str],
-    where: str,
-) -> None:
-    missing = [key for key in required if key not in mapping]
-    if missing:
-        raise TemplateError(f"{where} kehilangan kunci: {', '.join(missing)}")
-    unexpected = [key for key in mapping if key not in allowed]
-    if unexpected:
-        raise TemplateError(f"{where} memuat kunci tak dikenal: {', '.join(unexpected)}")
-
-
-def _text(mapping: Mapping[str, object], key: str, where: str) -> str:
-    value = mapping[key]
-    if not isinstance(value, str) or not value:
-        raise TemplateError(f"{where}.{key} wajib berupa teks tidak kosong")
-    return value
-
-
-def _integer(mapping: Mapping[str, object], key: str, where: str) -> int:
-    value = mapping[key]
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise TemplateError(f"{where}.{key} wajib berupa bilangan bulat")
-    return value
-
-
-def _weight(value: object, where: str) -> Fraction:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise TemplateError(f"{where} wajib berupa angka positif")
-    result = Fraction(str(value))
-    if result <= 0:
-        raise TemplateError(f"{where} wajib lebih besar dari nol")
-    return result
-
-
-def _string_list(value: object, where: str) -> tuple[str, ...]:
-    if not isinstance(value, (list, tuple)):
-        raise TemplateError(f"{where} wajib berupa daftar")
-    result: list[str] = []
-    for index, item in enumerate(value):
-        if not isinstance(item, str) or not item:
-            raise TemplateError(f"{where}[{index}] wajib berupa teks tidak kosong")
-        result.append(item)
-    if not result:
-        raise TemplateError(f"{where} wajib berisi minimal satu item")
-    return tuple(result)
-
-
-def _load_yaml(text: str, source: str) -> Mapping[str, object]:
-    loader = YAML(typ="safe", pure=True)
-    loader.allow_duplicate_keys = False
-    try:
-        loaded = loader.load(text)
-    except YAMLError as error:
-        raise TemplateError(f"spec bukan YAML valid: {source}: {error}") from error
-    return _mapping(loaded, source)
-
-
-def _parse_slot(slot_id: str, raw: object) -> SlotSpec:
-    where = f"slots.{slot_id}"
-    mapping = _mapping(raw, where)
-    _require_keys(
-        mapping,
-        required=("type", "role", "span", "sample"),
-        allowed=("type", "role", "span", "sample", "sample_label"),
-        where=where,
-    )
-    kind_value = _text(mapping, "type", where)
-    if kind_value not in SLOT_KINDS:
-        allowed = ", ".join(sorted(SLOT_KINDS))
-        raise TemplateError(f"{where}.type {kind_value!r} tidak dikenal; pilihan: {allowed}")
-    kind: SlotKind = kind_value  # type: ignore[assignment]
-    role = _text(mapping, "role", where)
-    if role not in ROLE_NAMES:
-        allowed = ", ".join(sorted(ROLE_NAMES))
-        raise TemplateError(f"{where}.role {role!r} tidak dikenal; pilihan: {allowed}")
-    span = _integer(mapping, "span", where)
-    if not 1 <= span <= 12:
-        raise TemplateError(f"{where}.span wajib 1 sampai 12, bukan {span}")
-    sample = _text(mapping, "sample", where)
-    sample_label: str | None = None
-    if kind == "metric":
-        sample_label = _text(mapping, "sample_label", where)
-    elif "sample_label" in mapping:
-        raise TemplateError(f"{where}.sample_label hanya untuk slot metric")
-    return SlotSpec(
-        slot_id=slot_id,
-        kind=kind,
-        role=role,
-        span=span,
-        sample=sample,
-        sample_label=sample_label,
-    )
-
-
-def _parse_layout(layout_id: str, raw: object, slots: Mapping[str, SlotSpec]) -> LayoutSpec:
-    where = f"layouts.{layout_id}"
-    mapping = _mapping(raw, where)
-    _require_keys(mapping, required=("rows",), allowed=("rows", "align"), where=where)
-    align: TextAlign = "left"
-    if "align" in mapping:
-        align_value = _text(mapping, "align", where)
-        if align_value not in ALIGN_NAMES:
-            allowed_align = ", ".join(sorted(ALIGN_NAMES))
-            raise TemplateError(
-                f"{where}.align {align_value!r} tidak dikenal; pilihan: {allowed_align}"
-            )
-        align = align_value  # type: ignore[assignment]
-    raw_rows = mapping["rows"]
-    if not isinstance(raw_rows, list) or not raw_rows:
-        raise TemplateError(f"{where}.rows wajib berupa daftar tidak kosong")
-    rows: list[RowSpec] = []
-    placed: set[str] = set()
-    for index, raw_row in enumerate(raw_rows):
-        row_where = f"{where}.rows[{index}]"
-        row_mapping = _mapping(raw_row, row_where)
-        _require_keys(
-            row_mapping,
-            required=("weight", "slots"),
-            allowed=("weight", "slots", "spans"),
-            where=row_where,
-        )
-        weight = _weight(row_mapping["weight"], f"{row_where}.weight")
-        slot_ids = _string_list(row_mapping["slots"], f"{row_where}.slots")
-        if len(slot_ids) != len(set(slot_ids)):
-            raise TemplateError(f"{row_where}.slots memuat slot duplikat")
-        duplicate = [slot_id for slot_id in slot_ids if slot_id in placed]
-        if duplicate:
-            raise TemplateError(f"{where} menempatkan slot lebih dari sekali: {duplicate[0]}")
-        missing = [slot_id for slot_id in slot_ids if slot_id not in slots]
-        if missing:
-            raise TemplateError(f"{row_where} merujuk slot tidak dikenal: {missing[0]}")
-        spans = tuple(slots[slot_id].span for slot_id in slot_ids)
-        if "spans" in row_mapping:
-            span_mapping = _mapping(row_mapping["spans"], f"{row_where}.spans")
-            unknown = sorted(set(span_mapping) - set(slot_ids))
-            if unknown:
-                raise TemplateError(f"{row_where}.spans merujuk slot tidak dikenal: {unknown[0]}")
-            for slot_id in span_mapping:
-                span = _integer(span_mapping, slot_id, f"{row_where}.spans")
-                if not 1 <= span <= 12:
-                    raise TemplateError(
-                        f"{row_where}.spans.{slot_id} wajib 1 sampai 12, bukan {span}"
-                    )
-            spans = tuple(span_mapping.get(slot_id, slots[slot_id].span) for slot_id in slot_ids)
-        total_span = sum(spans)
-        if total_span > 12:
-            raise TemplateError(f"{row_where} memakai {total_span} kolom; maksimal 12")
-        rows.append(RowSpec(weight=weight, slots=slot_ids, spans=spans))
-        placed.update(slot_ids)
-    return LayoutSpec(layout_id=layout_id, rows=tuple(rows), align=align)
-
-
-def load_spec() -> TemplateSpec:
-    """Muat dan validasi spec template dari package data."""
-    spec_path = resources.files(SPEC_PACKAGE).joinpath(SPEC_RESOURCE)
-    try:
-        text = spec_path.read_text(encoding="utf-8")
-    except OSError as error:
-        raise TemplateError(f"spec tidak dapat dibaca: {spec_path}") from error
-    data = _load_yaml(text, str(spec_path))
-    _require_keys(
-        data,
-        required=("version", "layouts", "slots"),
-        allowed=("version", "layouts", "slots"),
-        where="spec",
-    )
-    version = _integer(data, "version", "spec")
-    if version != 1:
-        raise TemplateError(f"spec.version wajib 1, bukan {version}")
-
-    raw_slots = _mapping(data["slots"], "slots")
-    if not raw_slots:
-        raise TemplateError("slots wajib berisi minimal satu slot")
-    slots = {slot_id: _parse_slot(slot_id, raw) for slot_id, raw in raw_slots.items()}
-
-    raw_layouts = _mapping(data["layouts"], "layouts")
-    unmatched = [name for name in raw_layouts if name not in LAYOUT_NAMES]
-    if unmatched:
-        raise TemplateError(f"layouts memuat layout tidak dikenal: {', '.join(unmatched)}")
-    missing_layouts = [name for name in LAYOUT_NAMES if name not in raw_layouts]
-    if missing_layouts:
-        raise TemplateError(f"layouts kehilangan layout: {', '.join(missing_layouts)}")
-    layouts = tuple(
-        _parse_layout(layout_id, raw_layouts[layout_id], slots) for layout_id in LAYOUT_NAMES
-    )
-
-    referenced = {slot_id for layout in layouts for row in layout.rows for slot_id in row.slots}
-    unused = sorted(set(slots) - referenced)
-    if unused:
-        raise TemplateError(f"slots tidak dipakai layout mana pun: {', '.join(unused)}")
-    return TemplateSpec(version=version, layouts=layouts, slots=slots)
-
-
-def _row_heights(rows: Sequence[RowSpec], content_height: int, row_gap: int) -> tuple[int, ...]:
-    if not rows:
-        raise TemplateError("layout wajib memiliki minimal satu row")
-    available = content_height - row_gap * (len(rows) - 1)
-    if available <= 0:
-        raise TemplateError("row gap menghabiskan tinggi area konten")
-    total_weight = sum((row.weight for row in rows), Fraction(0))
-    boundaries: list[int] = [0]
-    cumulative = Fraction(0)
-    for row in rows:
-        cumulative += row.weight
-        boundaries.append(round(available * cumulative / total_weight))
-    heights = tuple(
-        boundaries[index + 1] - boundaries[index] for index in range(len(boundaries) - 1)
-    )
-    if any(height <= 0 for height in heights):
-        raise TemplateError("bobot row menghasilkan tinggi nol")
-    if sum(heights) != available:
-        raise TemplateError("pembulatan tinggi row tidak mengisi area konten")
-    return heights
 
 
 def _primary_typeface(family: str) -> str:
@@ -597,7 +238,7 @@ def _vertical_anchor(role: str) -> MSO_ANCHOR:
     return MSO_ANCHOR.TOP if role == "body" else MSO_ANCHOR.MIDDLE
 
 
-def _paragraph_alignment(align: TextAlign) -> PP_ALIGN:
+def _paragraph_alignment(align: str) -> PP_ALIGN:
     return PP_ALIGN.CENTER if align == "center" else PP_ALIGN.LEFT
 
 
@@ -614,7 +255,7 @@ def _add_text_slot(
     alignment: PP_ALIGN,
 ) -> None:
     shape = slide.shapes.add_textbox(Emu(left), Emu(top), Emu(width), Emu(height))
-    shape.name = f"ph_{slot.slot_id}"
+    shape.name = f"ph_{slot.name}"
     style = _role_style(theme, slot.role, layout_id)
     _set_text_frame(
         shape,
@@ -641,7 +282,7 @@ def _add_media_slot(
     shape = slide.shapes.add_shape(
         MSO_SHAPE.RECTANGLE, Emu(left), Emu(top), Emu(width), Emu(height)
     )
-    shape.name = f"ph_{slot.slot_id}"
+    shape.name = f"ph_{slot.name}"
     shape.fill.solid()
     shape.fill.fore_color.rgb = _rgb(theme.colors.accent_soft)
     shape.line.color.rgb = _rgb(theme.colors.accent_line)
@@ -671,7 +312,7 @@ def _add_metric_slot(
     alignment: PP_ALIGN,
 ) -> None:
     if slot.sample_label is None:
-        raise TemplateError(f"slot metric '{slot.slot_id}' tidak memiliki sample_label")
+        raise TemplateError(f"slot metric '{slot.name}' tidak memiliki sample_label")
     value_style = _role_style(theme, "metric", "kpi")
     label_style = _role_style(theme, "label", "kpi")
     value_height = _line_height_emu(value_style, theme)
@@ -679,13 +320,13 @@ def _add_metric_slot(
     needed = value_height + label_height
     if needed > height:
         raise TemplateError(
-            f"slot metric '{slot.slot_id}' membutuhkan {needed} EMU, melebihi row {height} EMU"
+            f"slot metric '{slot.name}' membutuhkan {needed} EMU, melebihi row {height} EMU"
         )
     offset = (height - needed) // 2
     value_shape = slide.shapes.add_textbox(
         Emu(left), Emu(top + offset), Emu(width), Emu(value_height)
     )
-    value_shape.name = f"ph_{slot.slot_id}_value"
+    value_shape.name = f"ph_{slot.name}_value"
     _set_text_frame(
         value_shape,
         slot.sample,
@@ -697,7 +338,7 @@ def _add_metric_slot(
     label_shape = slide.shapes.add_textbox(
         Emu(left), Emu(top + offset + value_height), Emu(width), Emu(label_height)
     )
-    label_shape.name = f"ph_{slot.slot_id}_label"
+    label_shape.name = f"ph_{slot.name}_label"
     _set_text_frame(
         label_shape,
         slot.sample_label,
@@ -708,6 +349,60 @@ def _add_metric_slot(
     )
 
 
+def _add_matrix_slot(
+    slide: Slide,
+    slot: SlotSpec,
+    theme: Theme,
+    layout_id: str,
+    *,
+    left: int,
+    top: int,
+    width: int,
+    height: int,
+    heading_height: int,
+    row_gap: int,
+    alignment: PP_ALIGN,
+) -> None:
+    if slot.sample_text is None:
+        raise TemplateError(f"slot matrix '{slot.name}' tidak memiliki sample_text")
+    text_top = top + heading_height + row_gap
+    text_height = height - heading_height - row_gap
+    if text_height <= 0:
+        raise TemplateError(f"slot matrix '{slot.name}' tidak memiliki tinggi teks")
+    heading_shape = slide.shapes.add_textbox(
+        Emu(left),
+        Emu(top),
+        Emu(width),
+        Emu(heading_height),
+    )
+    heading_shape.name = f"ph_{slot.name}_heading"
+    heading_style = _role_style(theme, slot.role, layout_id)
+    _set_text_frame(
+        heading_shape,
+        slot.sample,
+        heading_style,
+        theme,
+        alignment=alignment,
+        vertical=_vertical_anchor(slot.role),
+    )
+    text_shape = slide.shapes.add_textbox(
+        Emu(left),
+        Emu(text_top),
+        Emu(width),
+        Emu(text_height),
+    )
+    text_shape.name = f"ph_{slot.name}_text"
+    text_style = _role_style(theme, slot.role_text, layout_id)
+    _set_text_frame(
+        text_shape,
+        slot.sample_text,
+        text_style,
+        theme,
+        alignment=alignment,
+        vertical=_vertical_anchor(slot.role_text),
+    )
+
+
 def _render_layout(
     slide: Slide,
     layout: LayoutSpec,
@@ -715,51 +410,60 @@ def _render_layout(
     grid: Grid,
     theme: Theme,
 ) -> None:
-    heights = _row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    heights = row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
     alignment = _paragraph_alignment(layout.align)
-    top = grid.content_top_emu
-    for row, height in zip(layout.rows, heights, strict=True):
-        start_column = 0
-        for slot_id, span in zip(row.slots, row.spans, strict=True):
-            slot = slots[slot_id]
-            left = grid.column_left(start_column)
-            width = grid.span_width(span)
-            if slot.kind == "metric":
-                _add_metric_slot(
-                    slide,
-                    slot,
-                    theme,
-                    left=left,
-                    top=top,
-                    width=width,
-                    height=height,
-                    alignment=alignment,
-                )
-            elif slot.kind in MEDIA_KINDS:
-                _add_media_slot(
-                    slide,
-                    slot,
-                    theme,
-                    layout.layout_id,
-                    left=left,
-                    top=top,
-                    width=width,
-                    height=height,
-                )
-            else:
-                _add_text_slot(
-                    slide,
-                    slot,
-                    theme,
-                    layout.layout_id,
-                    left=left,
-                    top=top,
-                    width=width,
-                    height=height,
-                    alignment=alignment,
-                )
-            start_column += span
-        top += height + grid.row_gap_emu
+    for area in layout.areas:
+        slot = slots[area.name]
+        left, top, width, height = area_rect(area, heights, grid)
+        if slot.kind == "metric":
+            _add_metric_slot(
+                slide,
+                slot,
+                theme,
+                left=left,
+                top=top,
+                width=width,
+                height=height,
+                alignment=alignment,
+            )
+        elif slot.kind == "matrix":
+            heading_height = row_rect(area, area.row, heights, grid)[3]
+            _add_matrix_slot(
+                slide,
+                slot,
+                theme,
+                layout.layout_id,
+                left=left,
+                top=top,
+                width=width,
+                height=height,
+                heading_height=heading_height,
+                row_gap=grid.row_gap_emu,
+                alignment=alignment,
+            )
+        elif slot.kind in MEDIA_KINDS:
+            _add_media_slot(
+                slide,
+                slot,
+                theme,
+                layout.layout_id,
+                left=left,
+                top=top,
+                width=width,
+                height=height,
+            )
+        else:
+            _add_text_slot(
+                slide,
+                slot,
+                theme,
+                layout.layout_id,
+                left=left,
+                top=top,
+                width=width,
+                height=height,
+                alignment=alignment,
+            )
 
 
 def _blank_layout(presentation: PresentationType) -> SlideLayout:
@@ -914,7 +618,7 @@ def _normalize_package(data: bytes) -> bytes:
     return stream.getvalue()
 
 
-def build_deck(spec: TemplateSpec, theme: Theme) -> bytes:
+def build_deck(spec: Spec, theme: Theme) -> bytes:
     """Bangun satu PPTX template untuk satu theme."""
     presentation = Presentation()
     presentation.slide_width = Emu(theme.grid.slide_width_emu)
@@ -922,6 +626,10 @@ def build_deck(spec: TemplateSpec, theme: Theme) -> bytes:
     _apply_theme(presentation, theme)
     _set_core_properties(presentation, theme)
     grid = Grid.from_theme(theme)
+    if spec.columns != grid.columns:
+        raise TemplateError(
+            f"spec.grid.columns {spec.columns} tidak sama dengan grid theme {grid.columns}"
+        )
     layout = _blank_layout(presentation)
     for layout_spec in spec.layouts:
         slide = presentation.slides.add_slide(layout)
