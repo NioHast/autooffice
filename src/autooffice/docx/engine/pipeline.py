@@ -1,20 +1,18 @@
 """Pipeline build DOCX generasi baru.
 
-Urutan build bersifat tetap: baca ``document.md``, validasi front matter dan
-caption, render blok PlantUML menjadi teks, buang front matter, ganti marker
-``section-break`` dengan raw OpenXML, lalu tulis Markdown materialized satu
-kali. Setelah itu pipeline menulis satu metadata file terkurasi untuk filter
-dan Pandoc, menjalankan Pandoc pada berkas materialized, menyerahkan DOCX
-mentah ke package port, lalu menulis manifest ``build.json`` di direktori
-output. Pipeline hanya bergantung pada
-:class:`~autooffice.docx.ports.PackagePort` sehingga package pass dapat
-diganti pengganti saat implementasi belum ada.
+Urutan build bersifat tetap: baca ``document.md``, validasi front matter,
+caption, dan aset gambar, buang front matter, ganti marker ``section-break``
+dengan raw OpenXML, lalu tulis Markdown materialized satu kali. Setelah itu
+pipeline menulis satu metadata file terkurasi untuk filter dan Pandoc,
+menjalankan Pandoc pada berkas materialized, menyerahkan DOCX mentah ke package
+port, lalu menulis manifest ``build.json`` di direktori output. Pipeline hanya
+bergantung pada :class:`~autooffice.docx.ports.PackagePort` sehingga package
+pass dapat diganti pengganti saat implementasi belum ada.
 
-Markdown materialized dan PNG PlantUML ditulis di workspace build
-``<output>.build``. Workspace dibuang setelah build selesai, baik berhasil
-maupun gagal, kecuali ``PipelineOptions.keep`` bernilai benar. Pemanggil CLI
-meneruskan flag ``--keep`` ke opsi itu dan tetap mengatur intermediate
-``.pandoc.docx``.
+Markdown materialized ditulis di workspace build ``<output>.build``. Workspace
+dibuang setelah build selesai, baik berhasil maupun gagal, kecuali
+``PipelineOptions.keep`` bernilai benar. Pemanggil CLI meneruskan flag
+``--keep`` ke opsi itu dan tetap mengatur intermediate ``.pandoc.docx``.
 
 DOCX dan manifest di-commit berurutan dengan rollback, bukan satu transaksi
 atomik penuh. Package menyimpan DOCX ke berkas sementara di direktori output,
@@ -58,16 +56,12 @@ from ..filter.toc import TOC_METADATA_KEY
 from ..numbering import FILTER_NUMBERING, heading_num_id
 from ..package.errors import PackageError, SectionError
 from ..paths import intermediate_path
-from ..plantuml import (
-    SOURCE_DATE_EPOCH,
-    RenderOptions,
-    RenderSettings,
-    render_plantuml_text,
-    write_markdown,
-)
-from ..plantuml.cache import default_cache_dir
 from ..ports import PackagePort
-from ..validate import ValidationError, validate_markdown
+from ..validate import (
+    ValidationError,
+    validate_image_assets,
+    validate_markdown,
+)
 from ..validate.fences import masked_lines, syntax_lines
 from .assets import (
     CitationAssets,
@@ -111,6 +105,8 @@ __all__ = [
 PANDOC_EXECUTABLE = "pandoc"
 PANDOC_FILTER = "autooffice-pandoc-filter"
 DEFAULT_GLOSSARY = "terms.txt"
+# Nilai tetap agar timestamp DOCX tidak bergantung pada jam mesin.
+SOURCE_DATE_EPOCH = "1577836800"
 DEFAULT_ROLES: tuple[str, ...] = ("body",)
 _ROLE_MARKER = re.compile(
     r"^<!--[ \t]*section[ \t]*:[ \t]*(?P<role>cover|front|body|back)[ \t]*-->$",
@@ -145,9 +141,6 @@ class PipelineOptions:
     roles: tuple[str, ...] | None = None
     pandoc_version: str | None = None
     warnings: tuple[str, ...] = ()
-    plantuml: str | Path | None = None
-    plantuml_options: RenderOptions | None = None
-    plantuml_cache_dir: Path | None = None
     workspace: Path | None = None
     keep: bool = False
 
@@ -451,49 +444,42 @@ def _validate_captions(document: Document, source: Path) -> None:
 
 
 def _workspace_path(destination: Path, settings: PipelineOptions) -> Path:
-    """Direktori materialisasi Markdown dan PNG untuk satu build."""
+    """Direktori materialisasi Markdown untuk satu build."""
     if settings.workspace is not None:
         return Path(settings.workspace)
     return destination.parent / f"{destination.stem}.build"
 
 
-def _plantuml_cache_dir(source: Path, settings: PipelineOptions) -> Path | None:
-    """Cache persisten PlantUML di samping dokumen sumber."""
-    if settings.plantuml_cache_dir is not None:
-        return Path(settings.plantuml_cache_dir)
-    return default_cache_dir(source.parent)
+def _write_materialized(target: Path, text: str) -> None:
+    """Tulis Markdown materialized dengan line ending LF."""
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8", newline="\n")
+    except OSError as error:
+        raise PipelineError(
+            "PIPELINE-OUTPUT",
+            f"Markdown materialized tidak dapat ditulis: {target}: {error}",
+        ) from error
 
 
 def _materialize_markdown(
     document: Document,
     destination: Path,
-    source: Path,
     reference: Path,
     settings: PipelineOptions,
 ) -> Path:
     """Hitung semua transformasi teks lalu tulis Markdown materialized sekali.
 
-    Sumber lengkap, termasuk front matter, diserahkan ke PlantUML agar nomor
-    baris pada pesan kesalahan tetap menunjuk ``document.md`` asli. Front
-    matter dibuang dari hasil teks, bukan dari input render. Marker section
-    dimaterialisasi setelahnya; berkas baru ditulis setelah ketiga tahap
-    berhasil sehingga kegagalan di tengah tidak meninggalkan Markdown setengah
-    jadi. Workspace diturunkan dari ``destination`` dan ``settings`` yang sama
-    dengan yang dipakai pemanggil.
+    Front matter dibuang, lalu marker section dimaterialisasi. Berkas baru
+    ditulis setelah kedua tahap berhasil sehingga kegagalan di tengah tidak
+    meninggalkan Markdown setengah jadi. Workspace diturunkan dari
+    ``destination`` dan ``settings`` yang sama dengan yang dipakai pemanggil.
     """
     workspace = _workspace_path(destination, settings)
-    render_settings = RenderSettings(
-        plantuml=settings.plantuml,
-        options=settings.plantuml_options,
-        path=source,
-        cache_dir=_plantuml_cache_dir(source, settings),
-        filename=f"{destination.stem}.materialized.md",
-    )
-    text = render_plantuml_text(document.source, workspace, render_settings)
-    text = strip_front_matter(text)
+    text = strip_front_matter(document.source)
     text = materialize_section_breaks(text, reference)
-    materialized = workspace / render_settings.filename
-    write_markdown(materialized, text)
+    materialized = workspace / f"{destination.stem}.materialized.md"
+    _write_materialized(materialized, text)
     return materialized
 
 
@@ -789,6 +775,7 @@ def build_document(
     config = validate_front_matter(document.front_matter)
     source_path = Path(source)
     _validate_captions(document, source_path)
+    validate_image_assets(document.source, source_path)
     reference = _reference_path(document, settings)
     _verify_reference_styles(reference)
     destination = Path(output)
@@ -798,7 +785,6 @@ def build_document(
         materialized = _materialize_markdown(
             document,
             destination,
-            source_path,
             reference,
             settings,
         )

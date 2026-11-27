@@ -26,23 +26,12 @@ from autooffice.docx.package import (
     apply_sections,
     verify_or_raise,
 )
-from autooffice.docx.plantuml.tools import find_java, find_plantuml
 
 CUSTOM_PROPERTIES_PART = "docProps/custom.xml"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PANDOC = shutil.which("pandoc")
 FILTER = shutil.which("autooffice-pandoc-filter")
-
-
-def _plantuml_available() -> bool:
-    """True bila PlantUML dan Java (untuk jar) tersedia."""
-    executable = find_plantuml()
-    if executable is None:
-        return False
-    if Path(executable).suffix.lower() == ".jar":
-        return find_java() is not None
-    return True
 
 
 class _PackageAdapter:
@@ -338,7 +327,7 @@ def _prepare_citeproc_source(root: Path, assets_dir: Path) -> Path:
 
 @pytest.mark.integration
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
-def test_staged_csl_drives_citeproc_without_plantuml(tmp_path: Path) -> None:
+def test_staged_csl_drives_citeproc(tmp_path: Path) -> None:
     assets_dir = tmp_path.parent / f"{tmp_path.name}-aset-luar"
     source = _prepare_citeproc_source(tmp_path, assets_dir)
     result = pipeline.build_document(
@@ -601,8 +590,8 @@ def test_citation_assets_do_not_shadow_document_images(tmp_path: Path) -> None:
 
 @pytest.mark.integration
 @pytest.mark.skipif(
-    PANDOC is None or FILTER is None or not _plantuml_available(),
-    reason="Pandoc/filter/PlantUML tidak terpasang",
+    PANDOC is None or FILTER is None,
+    reason="Pandoc/filter tidak terpasang",
 )
 def test_examples_have_expected_bibliography_entries(tmp_path: Path) -> None:
     expected = {
@@ -619,7 +608,6 @@ def test_examples_have_expected_bibliography_entries(tmp_path: Path) -> None:
             pipeline.PipelineOptions(
                 reference=resolve_reference(),
                 pandoc_version="3.13",
-                plantuml_cache_dir=tmp_path / "plantuml-cache",
             ),
         )
         assert _bibliography_count(result.output) == count
@@ -741,8 +729,8 @@ BASE_EXAMPLE_HASHES = {
 
 @pytest.mark.integration
 @pytest.mark.skipif(
-    PANDOC is None or FILTER is None or not _plantuml_available(),
-    reason="Pandoc/filter/PlantUML tidak terpasang",
+    PANDOC is None or FILTER is None,
+    reason="Pandoc/filter tidak terpasang",
 )
 def test_examples_build_twice_with_baseline_hashes(tmp_path: Path) -> None:
     """Tiga contoh dibangun dua kali identik dan cocok dengan baseline byte."""
@@ -758,7 +746,6 @@ def test_examples_build_twice_with_baseline_hashes(tmp_path: Path) -> None:
                 pipeline.PipelineOptions(
                     reference=resolve_reference(),
                     pandoc_version="3.13",
-                    plantuml_cache_dir=tmp_path / "plantuml-cache",
                 ),
             )
             blobs.append(result.output.read_bytes())
