@@ -442,6 +442,7 @@ def _paragraph_styles(path: Path) -> list[tuple[str, str | None]]:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
     markdown = tmp_path / "tabel.md"
@@ -489,6 +490,7 @@ def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_pandoc_writes_table_layout_without_borders_or_role_styles(tmp_path: Path) -> None:
     markdown = tmp_path / "layout.md"
@@ -528,6 +530,7 @@ def test_pandoc_writes_table_layout_without_borders_or_role_styles(tmp_path: Pat
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_lists_keep_their_paragraph_styles(tmp_path: Path) -> None:
     markdown = tmp_path / "daftar.md"
@@ -582,7 +585,12 @@ class _UnusedPackage:
     def open(self, path: str | Path) -> None:
         raise AssertionError(f"package dibuka: {path}")
 
-    def save(self, path: str | Path) -> None:
+    def save(
+        self,
+        path: str | Path,
+        *,
+        caption_labels: dict[str, str] | None = None,
+    ) -> None:
         raise AssertionError(f"package disimpan: {path}")
 
     def apply_sections(self, roles: tuple[str, ...]) -> None:

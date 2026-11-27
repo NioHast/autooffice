@@ -466,6 +466,7 @@ def test_reference_equation_style_carries_right_tab() -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_pandoc_writes_equation_pstyle_and_tab_to_xml(tmp_path: Path) -> None:
     markdown = tmp_path / "persamaan.md"

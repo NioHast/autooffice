@@ -1,5 +1,6 @@
 """Tes verifikasi package untuk field caption dan daftar native."""
 
+import inspect
 from pathlib import Path
 
 import pytest
@@ -321,7 +322,7 @@ def test_tc_inside_caption_is_rejected() -> None:
     assert "field TC" in violations[0]
 
 
-def test_tc_without_seq_is_rejected_when_required() -> None:
+def test_tc_without_seq_is_rejected() -> None:
     package = _package()
     paragraph = _paragraph("TableCaption")
     _text_run(paragraph, "Tabel 2. Data")
@@ -330,6 +331,13 @@ def test_tc_without_seq_is_rejected_when_required() -> None:
 
     violations = _violations(package)
     assert any("field TC" in message for message in violations)
+
+
+def test_save_requires_caption_labels_keyword() -> None:
+    parameter = inspect.signature(DocumentPackage.save).parameters["caption_labels"]
+
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default is inspect.Parameter.empty
 
 
 def test_save_rejects_manual_prefix_with_labels(tmp_path: Path) -> None:

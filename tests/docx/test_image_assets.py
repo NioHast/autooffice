@@ -65,7 +65,12 @@ class _FakePackage:
     def verify(self, *, caption_labels: dict[str, str] | None = None) -> None:
         """Abaikan verifikasi package."""
 
-    def save(self, path: str | Path) -> None:
+    def save(
+        self,
+        path: str | Path,
+        *,
+        caption_labels: dict[str, str] | None = None,
+    ) -> None:
         """Tulis byte sintetis agar manifest punya tujuan nyata."""
         Path(path).write_bytes(b"docx")
 

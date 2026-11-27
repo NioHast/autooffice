@@ -441,15 +441,16 @@ def test_package_adapter_delegates_to_document_package(
     adapter = DocumentPackageAdapter()
     adapter.open(tmp_path / "raw.docx")
     adapter.apply_sections(["body"])
-    labels = {"table": "Tabel"}
-    adapter.verify(caption_labels=labels)
-    adapter.save(tmp_path / "final.docx")
+    verify_labels = {"table": "Tabel"}
+    save_labels = {"table": "Tab"}
+    adapter.verify(caption_labels=verify_labels)
+    adapter.save(tmp_path / "final.docx", caption_labels=save_labels)
 
     assert events == [
         ("open", tmp_path / "raw.docx"),
         ("sections", (loaded, ("body",))),
-        ("verify", (loaded, labels)),
-        ("save", tmp_path / "final.docx", labels),
+        ("verify", (loaded, verify_labels)),
+        ("save", tmp_path / "final.docx", save_labels),
     ]
 
 

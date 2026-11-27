@@ -93,8 +93,8 @@ class _UnusedPackage:
     def open(self, path: str | Path) -> None:
         raise AssertionError(f"package dibuka: {path}")
 
-    def save(self, path: str | Path) -> None:
-        raise AssertionError(f"package disimpan: {path}")
+    def save(self, path: str | Path, *, caption_labels: dict[str, str]) -> None:
+        raise AssertionError(f"package disimpan: {path} ({caption_labels})")
 
     def apply_sections(self, roles: tuple[str, ...]) -> None:
         raise AssertionError(f"section diterapkan: {roles}")

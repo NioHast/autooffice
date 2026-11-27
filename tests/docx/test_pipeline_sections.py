@@ -38,6 +38,7 @@ def test_pandoc_command_requests_chapter_sections(tmp_path: Path) -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_cover_custom_style_uses_reference_definition(tmp_path: Path) -> None:
     source = tmp_path / "document.md"

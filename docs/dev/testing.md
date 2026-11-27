@@ -91,7 +91,7 @@ uv run pytest -m "not slow" -q
   stderr.
 
 Marker `unit` tidak menyentuh Pandoc; test yang membutuhkannya memakai fake di
-level unit atau marker `integration` dengan executable nyata.
+level unit atau marker `integration`/`requires_pandoc` dengan executable nyata.
 
 ## Harness konformasi
 
@@ -415,9 +415,15 @@ memerlukan Java atau environment PlantUML.
 
 ## Marker
 
-`pytest.ini` mendaftarkan `unit`, `integration`, `packaging`, dan `slow` dengan
-`--strict-markers`. `addopts` default melewati marker `slow`. Tidak ada marker
-Word, Windows, atau COM.
+`pytest.ini` mendaftarkan `unit`, `integration`, `packaging`, `slow`, dan
+`requires_pandoc` dengan `--strict-markers`. `addopts` default melewati marker
+`slow` dan memakai `-rs` agar alasan skip terlihat. Test bermarker
+`requires_pandoc` di-skip bila Pandoc atau filter tidak tersedia; setelah sesi,
+pytest mencetak ringkasan skip Pandoc ke stderr berisi jumlah test, file, dan
+cakupannya (hash baseline, caption end-to-end, filter tabel/persamaan).
+`AUTOOFFICE_REQUIRE_PANDOC=1` mengubah skip itu menjadi kegagalan, sejalan
+dengan `AUTOOFFICE_REQUIRE_CORPUS` untuk gate deck. Tidak ada marker Word,
+Windows, atau COM.
 
 ## Batas offline
 

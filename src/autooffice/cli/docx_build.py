@@ -30,7 +30,6 @@ class DocumentPackageAdapter:
 
     def __init__(self) -> None:
         self._package: DocumentPackage | None = None
-        self._caption_labels: Mapping[str, str] | None = None
 
     def open(self, path: str | Path) -> None:
         """Buka DOCX mentah hasil Pandoc dari ``path``."""
@@ -38,9 +37,9 @@ class DocumentPackageAdapter:
 
         self._package = DocumentPackage.load(path)
 
-    def save(self, path: str | Path) -> None:
-        """Simpan paket final secara atomik ke ``path``."""
-        self._require().save(path, caption_labels=self._caption_labels)
+    def save(self, path: str | Path, *, caption_labels: Mapping[str, str]) -> None:
+        """Simpan paket final secara atomik dengan label caption dari pipeline."""
+        self._require().save(path, caption_labels=caption_labels)
 
     def apply_sections(self, roles: Sequence[str]) -> None:
         """Terapkan ``sectPr`` dan footer untuk setiap peran section."""
@@ -58,7 +57,6 @@ class DocumentPackageAdapter:
         """Verifikasi section, footer, field, dan footnote sebelum simpan."""
         from autooffice.docx.package import verify_or_raise
 
-        self._caption_labels = caption_labels
         verify_or_raise(self._require(), caption_labels=caption_labels)
 
     def _require(self) -> DocumentPackage:

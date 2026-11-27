@@ -19,8 +19,8 @@ class PackagePort(Protocol):
     def open(self, path: str | Path) -> None:
         """Buka paket DOCX dari ``path``."""
 
-    def save(self, path: str | Path) -> None:
-        """Simpan paket DOCX ke ``path`` secara atomik."""
+    def save(self, path: str | Path, *, caption_labels: Mapping[str, str]) -> None:
+        """Simpan paket DOCX ke ``path`` secara atomik dengan label caption aktif."""
 
     def apply_sections(self, roles: Sequence[str]) -> None:
         """Terapkan ``sectPr`` dan footer untuk setiap peran section."""

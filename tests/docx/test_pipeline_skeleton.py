@@ -31,6 +31,8 @@ class _FakePackage:
         self.events = events
         self.roles: tuple[str, ...] = ()
         self.saved: Path | None = None
+        self.verified_caption_labels: dict[str, str] | None = None
+        self.saved_caption_labels: dict[str, str] | None = None
 
     def open(self, path: str | Path) -> None:
         """Catat pembukaan DOCX mentah."""
@@ -45,13 +47,15 @@ class _FakePackage:
         self.events.append("apply_heading_numbering")
 
     def verify(self, *, caption_labels: dict[str, str] | None = None) -> None:
-        """Catat verifikasi package."""
+        """Catat verifikasi package dan label caption yang dipakai."""
         self.events.append("verify")
+        self.verified_caption_labels = caption_labels
 
-    def save(self, path: str | Path) -> None:
-        """Catat penyimpanan hasil akhir dan tulis byte DOCX sintetis."""
+    def save(self, path: str | Path, *, caption_labels: dict[str, str]) -> None:
+        """Catat penyimpanan, label caption, dan tulis byte DOCX sintetis."""
         self.events.append("save")
         self.saved = Path(path)
+        self.saved_caption_labels = caption_labels
         self.saved.write_bytes(b"docx")
 
 
@@ -433,6 +437,42 @@ def test_pipeline_calls_stages_in_fixed_order(
     assert result.manifest.is_file()
 
 
+def test_pipeline_passes_caption_labels_to_verify_and_save(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+    package = _FakePackage(events)
+    runner = _FakeRunner(events)
+    config = DocumentConfig(
+        captions=CaptionConfig(
+            enabled=True,
+            table_label="Tab",
+            figure_label="Gbr",
+            equation_label="Pers",
+        )
+    )
+    source = tmp_path / "document.md"
+    source.write_text("---\n---\n", encoding="utf-8")
+    monkeypatch.setattr(pipeline, "read_document", lambda path: _document())
+    monkeypatch.setattr(pipeline, "validate_front_matter", lambda front_matter: config)
+
+    pipeline.build_document(
+        source,
+        tmp_path / "Tugas.docx",
+        package,
+        pipeline.PipelineOptions(
+            reference=tmp_path / "reference.docx",
+            runner=runner,
+            pandoc_version="3.13",
+        ),
+    )
+
+    expected = {"table": "Tab", "figure": "Gbr", "equation": "Pers"}
+    assert package.verified_caption_labels == expected
+    assert package.saved_caption_labels == expected
+
+
 def test_pipeline_wraps_package_verify_error(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -488,7 +528,8 @@ def test_pipeline_wraps_package_save_error(
     source = tmp_path / "document.md"
     source.write_text("---\n---\n", encoding="utf-8")
 
-    def fail_save(path: str | Path) -> None:
+    def fail_save(path: str | Path, *, caption_labels: dict[str, str]) -> None:
+        del caption_labels
         raise error
 
     monkeypatch.setattr(pipeline, "read_document", lambda path: _document())

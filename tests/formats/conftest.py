@@ -103,15 +103,14 @@ class PackageAdapter:
 
     def __init__(self) -> None:
         self._package: DocumentPackage | None = None
-        self._caption_labels: Mapping[str, str] | None = None
 
     def open(self, path: str | Path) -> None:
         """Buka DOCX mentah hasil Pandoc."""
         self._package = DocumentPackage.load(path)
 
-    def save(self, path: str | Path) -> None:
-        """Simpan DOCX final secara atomik."""
-        self._require().save(path, caption_labels=self._caption_labels)
+    def save(self, path: str | Path, *, caption_labels: Mapping[str, str]) -> None:
+        """Simpan DOCX final secara atomik dengan label caption dari pipeline."""
+        self._require().save(path, caption_labels=caption_labels)
 
     def apply_sections(self, roles: Sequence[str]) -> None:
         """Terapkan peran section pada paket."""
@@ -123,7 +122,6 @@ class PackageAdapter:
 
     def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
         """Verifikasi paket sebelum disimpan."""
-        self._caption_labels = caption_labels
         verify_or_raise(self._require(), caption_labels=caption_labels)
 
     def _require(self) -> DocumentPackage:

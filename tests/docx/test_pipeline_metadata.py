@@ -68,7 +68,12 @@ class _FakePackage:
     def verify(self, *, caption_labels: dict[str, str] | None = None) -> None:
         """Abaikan verifikasi package."""
 
-    def save(self, path: str | Path) -> None:
+    def save(
+        self,
+        path: str | Path,
+        *,
+        caption_labels: dict[str, str] | None = None,
+    ) -> None:
         """Tulis output sintetis agar manifest dapat dibuat."""
         Path(path).write_bytes(b"docx")
 
@@ -352,6 +357,7 @@ def test_strip_front_matter_keeps_body_verbatim() -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_build_with_toc_disabled_writes_no_toc_field(tmp_path: Path) -> None:
     source = tmp_path / "document.md"

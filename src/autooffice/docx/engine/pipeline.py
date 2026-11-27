@@ -589,6 +589,7 @@ def _commit_outputs(
     destination: Path,
     manifest_factory: Callable[[Path, int], BuildManifest],
     started: float,
+    caption_labels: Mapping[str, str],
 ) -> Path:
     """Simpan DOCX dan manifest dengan commit berurutan dan rollback.
 
@@ -605,7 +606,7 @@ def _commit_outputs(
     docx_temp = _temporary_sibling(destination)
     manifest_temp = _temporary_sibling(manifest_path)
     try:
-        _save_package(package, docx_temp)
+        _save_package(package, docx_temp, caption_labels)
         package_ms = _elapsed_ms(started)
         if not docx_temp.is_file():
             raise PipelineError(
@@ -716,10 +717,14 @@ def _verify_package(package: PackagePort, caption_labels: Mapping[str, str]) -> 
         raise _pipeline_error(error) from error
 
 
-def _save_package(package: PackagePort, path: Path) -> None:
-    """Simpan package dan ubah kegagalan domain menjadi ``PipelineError``."""
+def _save_package(
+    package: PackagePort,
+    path: Path,
+    caption_labels: Mapping[str, str],
+) -> None:
+    """Simpan package dengan label caption yang sama seperti verifikasi."""
     try:
-        package.save(path)
+        package.save(path, caption_labels=caption_labels)
     except PackageError as error:
         raise _pipeline_error(error) from error
 
@@ -823,7 +828,8 @@ def build_document(
         _open_package(package, intermediate)
         _apply_heading_numbering(package, heading_num_id(config.heading_numbering))
         _apply_roles(package, roles)
-        _verify_package(package, _caption_labels(config))
+        caption_labels = _caption_labels(config)
+        _verify_package(package, caption_labels)
         version, version_warnings = _pandoc_identity(settings)
         warnings.extend(version_warnings)
 
@@ -836,7 +842,13 @@ def build_document(
                 warnings=warnings,
             )
 
-        manifest_path = _commit_outputs(package, destination, manifest_for, package_started)
+        manifest_path = _commit_outputs(
+            package,
+            destination,
+            manifest_for,
+            package_started,
+            caption_labels,
+        )
     finally:
         if not settings.keep:
             _discard_workspace(workspace)
