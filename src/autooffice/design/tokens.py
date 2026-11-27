@@ -38,6 +38,7 @@ _TOKEN_KEYS = (
     "schema",
     "colors",
     "typography",
+    "table",
     "grid",
     "spacing",
     "radius",
@@ -45,7 +46,9 @@ _TOKEN_KEYS = (
     "shadow",
     "chart",
     "code",
+    "quote",
 )
+_TABLE_VARIANTS = ("s", "m", "l")
 _THEME_KEYS = ("label", "mode", "colors", "cover", "chart")
 
 
@@ -90,7 +93,6 @@ class TypographyData(TypedDict):
     title_pt: float
     lead_pt: float
     body_pt: float
-    table_pt: float
     metric_pt: float
     caption_pt: float
     label_pt: float
@@ -98,6 +100,27 @@ class TypographyData(TypedDict):
     line_height: float
     tracking_em: float
     kicker_tracking_em: float
+
+
+class TableVariantData(TypedDict):
+    """Ukuran teks dan tinggi baris acuan satu varian tabel."""
+
+    size_pt: float
+    row_height_pt: float
+
+
+class TableData(TypedDict):
+    """Header tebal tetap dan varian ukuran tabel."""
+
+    header_bold: bool
+    variants: dict[str, TableVariantData]
+
+
+class QuoteData(TypedDict):
+    """Ukuran dan gaya teks kutipan."""
+
+    size_pt: float
+    italic: bool
 
 
 class GridData(TypedDict):
@@ -173,6 +196,7 @@ class TokensData(TypedDict):
     schema: str
     colors: ColorsData
     typography: TypographyData
+    table: TableData
     grid: GridData
     spacing: SpacingData
     radius: RadiusData
@@ -180,6 +204,7 @@ class TokensData(TypedDict):
     shadow: ShadowData
     chart: ChartDefaultsData
     code: CodeData
+    quote: QuoteData
 
 
 class ThemeColorsData(TypedDict, total=False):
@@ -288,6 +313,13 @@ def _integer(mapping: Mapping[str, object], key: str, where: str) -> int:
     return value
 
 
+def _boolean(mapping: Mapping[str, object], key: str, where: str) -> bool:
+    value = mapping[key]
+    if not isinstance(value, bool):
+        raise DesignTokenError(f"{where}.{key} wajib berupa boolean")
+    return value
+
+
 def _hex_value(value: object, where: str) -> str:
     if not isinstance(value, str):
         raise DesignTokenError(f"{where} wajib berupa warna heksadesimal")
@@ -352,7 +384,6 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
             "title_pt",
             "lead_pt",
             "body_pt",
-            "table_pt",
             "metric_pt",
             "caption_pt",
             "label_pt",
@@ -379,7 +410,6 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         title_pt=_positive_number(mapping, "title_pt", where),
         lead_pt=_positive_number(mapping, "lead_pt", where),
         body_pt=_positive_number(mapping, "body_pt", where),
-        table_pt=_positive_number(mapping, "table_pt", where),
         metric_pt=_positive_number(mapping, "metric_pt", where),
         caption_pt=_positive_number(mapping, "caption_pt", where),
         label_pt=_positive_number(mapping, "label_pt", where),
@@ -387,6 +417,33 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         line_height=_positive_number(mapping, "line_height", where),
         tracking_em=_number(mapping, "tracking_em", where),
         kicker_tracking_em=_positive_number(mapping, "kicker_tracking_em", where),
+    )
+
+
+def _validate_table(mapping: Mapping[str, object], where: str) -> TableData:
+    _require_exact(mapping, ("header_bold", "variants"), where)
+    raw_variants = _mapping(mapping["variants"], f"{where}.variants")
+    _require_exact(raw_variants, _TABLE_VARIANTS, f"{where}.variants")
+    variants: dict[str, TableVariantData] = {}
+    for name in _TABLE_VARIANTS:
+        variant_where = f"{where}.variants.{name}"
+        variant = _mapping(raw_variants[name], variant_where)
+        _require_exact(variant, ("size_pt", "row_height_pt"), variant_where)
+        variants[name] = TableVariantData(
+            size_pt=_positive_number(variant, "size_pt", variant_where),
+            row_height_pt=_positive_number(variant, "row_height_pt", variant_where),
+        )
+    return TableData(
+        header_bold=_boolean(mapping, "header_bold", where),
+        variants=variants,
+    )
+
+
+def _validate_quote(mapping: Mapping[str, object], where: str) -> QuoteData:
+    _require_exact(mapping, ("size_pt", "italic"), where)
+    return QuoteData(
+        size_pt=_positive_number(mapping, "size_pt", where),
+        italic=_boolean(mapping, "italic", where),
     )
 
 
@@ -499,6 +556,7 @@ def load_tokens() -> TokensData:
         typography=_validate_typography(
             _mapping(data["typography"], "tokens.typography"), "tokens.typography"
         ),
+        table=_validate_table(_mapping(data["table"], "tokens.table"), "tokens.table"),
         grid=_validate_grid(_mapping(data["grid"], "tokens.grid"), "tokens.grid"),
         spacing=_validate_spacing(_mapping(data["spacing"], "tokens.spacing"), "tokens.spacing"),
         radius=_validate_radius(_mapping(data["radius"], "tokens.radius"), "tokens.radius"),
@@ -506,6 +564,7 @@ def load_tokens() -> TokensData:
         shadow=_validate_shadow(_mapping(data["shadow"], "tokens.shadow"), "tokens.shadow"),
         chart=_validate_chart_defaults(_mapping(data["chart"], "tokens.chart"), "tokens.chart"),
         code=_validate_code(_mapping(data["code"], "tokens.code"), "tokens.code"),
+        quote=_validate_quote(_mapping(data["quote"], "tokens.quote"), "tokens.quote"),
     )
 
 

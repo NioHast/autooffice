@@ -31,7 +31,6 @@ typography:
   title_pt: 30.0
   lead_pt: 18.0
   body_pt: 16.5
-  table_pt: 15.0
   metric_pt: 42.0
   caption_pt: 12.5
   label_pt: 14.0
@@ -39,6 +38,21 @@ typography:
   line_height: 1.2
   tracking_em: -0.01
   kicker_tracking_em: 0.08
+
+# Varian tabel. size_pt adalah ukuran teks sel; row_height_pt adalah tinggi
+# baris acuan saat menghitung muat (ukuran font x line height + padding).
+table:
+  header_bold: true
+  variants:
+    s:
+      size_pt: 11.0
+      row_height_pt: 21.0
+    m:
+      size_pt: 13.0
+      row_height_pt: 23.0
+    l:
+      size_pt: 14.5
+      row_height_pt: 25.0
 
 # Kanvas 16:9 1280 x 720 px; 1 px = 9525 EMU.
 grid:
@@ -85,7 +99,11 @@ chart:
   title: "#0B0B0F"
 
 code:
-  family: "ui-monospace, 'Cascadia Mono', Consolas, monospace"
+  family: "Consolas"
   size_pt: 12.0
   filename_pt: 12.5
   line_height: 1.35
+
+quote:
+  size_pt: 20.0
+  italic: true

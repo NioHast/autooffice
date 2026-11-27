@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from aspose.slides_foss import (
+    BulletType,
     FillType,
     FontData,
     Images,
@@ -31,7 +32,7 @@ from PIL import Image, ImageFont
 from autooffice.design.fonts import font_path
 from autooffice.design.theme import Theme, resolve_theme
 
-from ..errors import DECK_INPUT, DECK_TEMPLATE, DeckError
+from ..errors import DECK_FIT, DECK_INPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
 from ..model.ir import ChartIR, TableIR
 from ..template.contract import LAYOUT_NAMES
 
@@ -112,6 +113,14 @@ class TemplateBinder(Protocol):
         """Isi pasangan placeholder nilai dan label metric."""
         ...
 
+    def fill_code(self, shape_name: str, text: str) -> None:
+        """Isi blok kode pada shape yang ada tanpa membuat shape baru."""
+        ...
+
+    def fill_quote(self, shape_name: str, text: str, source: str | None = None) -> None:
+        """Isi kutipan dan sumbernya pada shape yang ada."""
+        ...
+
     def replace_table(self, shape_name: str, table: TableIR) -> TableFit:
         """Ganti placeholder dengan tabel native pada rect yang sama."""
         ...
@@ -155,6 +164,7 @@ class _TableStyle:
     emphasis_color: str
     border_color: str
     padding_pt: float
+    row_height_pt: float
     line_height: float
 
 
@@ -418,6 +428,69 @@ def _lines(text: str) -> tuple[str, ...]:
     return tuple(text.replace("\r\n", "\n").replace("\r", "\n").split("\n"))
 
 
+def _slot_path(shape_name: str, slide_index: int) -> str:
+    """Path error yang menyebut slide dan slot komponen."""
+    return f"slides[{slide_index}].{shape_name.removeprefix('ph_')}"
+
+
+def _fit_error(
+    shape_name: str,
+    slide_index: int,
+    required_pt: float,
+    available_pt: float,
+    detail: str,
+) -> DeckError:
+    """Bangun DECK-FIT yang menyebut slide, slot, dan angka kapasitas."""
+    return DeckError(
+        DECK_FIT,
+        f"{detail}: butuh {required_pt:.1f} pt, tersedia {available_pt:.1f} pt",
+        path=_slot_path(shape_name, slide_index),
+    )
+
+
+def _set_line_spacing(paragraph: Any, points: float) -> None:
+    """Patok jarak baris paragraf pada nilai point dari token."""
+    element = getattr(paragraph, "_p_element", None)
+    if element is None:
+        return
+    properties = element.find(_a("pPr"))
+    if properties is None:
+        properties = etree.Element(_a("pPr"))
+        element.insert(0, properties)
+    for existing in properties.findall(_a("lnSpc")):
+        properties.remove(existing)
+    spacing = etree.Element(_a("lnSpc"))
+    points_element = etree.SubElement(spacing, _a("spcPts"))
+    points_element.set("val", str(round(points * 100)))
+    properties.insert(0, spacing)
+
+
+def _format_paragraphs(
+    paragraphs: Sequence[Any],
+    *,
+    family: str,
+    size_pt: float,
+    line_height: float,
+    italic: bool,
+) -> None:
+    """Terapkan font komponen, rata kiri, dan tanpa bullet pada paragraf."""
+    for paragraph in paragraphs:
+        paragraph.paragraph_format.alignment = TextAlignment.LEFT
+        paragraph.paragraph_format.bullet.type = BulletType.NONE
+        paragraph.paragraph_format.margin_left = 0.0
+        paragraph.paragraph_format.margin_right = 0.0
+        paragraph.paragraph_format.indent = 0.0
+        paragraph.paragraph_format.space_before = 0.0
+        paragraph.paragraph_format.space_after = 0.0
+        _set_line_spacing(paragraph, size_pt * line_height)
+        for portion in paragraph.portions:
+            properties = portion.portion_format
+            properties.font_height = size_pt
+            properties.latin_font = FontData(family)
+            properties.font_italic = NullableBool.TRUE if italic else NullableBool.FALSE
+            properties.font_bold = NullableBool.FALSE
+
+
 @lru_cache(maxsize=4)
 def _measure_font(bold: bool) -> ImageFont.FreeTypeFont:
     """Muat font Liberation Sans untuk pengukuran tabel."""
@@ -432,13 +505,21 @@ def _text_width_pt(text: str, size_pt: float, *, bold: bool) -> float:
     return _measure_font(bold).getlength(text) * size_pt / FONT_MEASURE_SIZE
 
 
-def _table_style(theme: Theme) -> _TableStyle:
-    """Resolusi gaya tabel dari token theme."""
+def _table_style(theme: Theme, size: str, path: str) -> _TableStyle:
+    """Resolusi gaya tabel dari token theme dan varian ukuran."""
+    variant = theme.table.variants.get(size)
+    if variant is None:
+        choices = ", ".join(theme.table.variants)
+        raise DeckError(
+            DECK_UNSUPPORTED,
+            f"ukuran tabel {size!r} tidak dikenal; pilihan: {choices}",
+            path=f"{path}.size",
+        )
     return _TableStyle(
         family=theme.typography.family,
-        header_pt=theme.typography.table_pt,
-        body_pt=theme.typography.table_pt,
-        header_bold=theme.typography.weights[1] >= 600,
+        header_pt=variant.size_pt,
+        body_pt=variant.size_pt,
+        header_bold=theme.table.header_bold,
         body_bold=theme.typography.weights[0] >= 600,
         header_fill=theme.colors.accent,
         header_color=theme.colors.accent_ink,
@@ -449,6 +530,7 @@ def _table_style(theme: Theme) -> _TableStyle:
         emphasis_color=theme.colors.accent_deep,
         border_color=theme.colors.border,
         padding_pt=theme.spacing.sm_emu / EMU_PER_POINT,
+        row_height_pt=variant.row_height_pt,
         line_height=theme.typography.line_height,
     )
 
@@ -483,15 +565,36 @@ def _column_widths(
     return tuple(width / EMU_PER_POINT for width in allocated)
 
 
-def _row_heights(table: TableIR, total_height_pt: float) -> tuple[float, ...]:
-    """Bagi tinggi tabel rata ke baris header dan data dengan jumlah presisi."""
-    count = 1 + len(table.rows)
-    total = max(1, round(total_height_pt * EMU_PER_POINT))
-    base = total // count
-    heights = [base] * count
-    for index in range(total - base * count):
-        heights[index] += 1
-    return tuple(height / EMU_PER_POINT for height in heights)
+def _row_required_heights(
+    table: TableIR,
+    column_widths_pt: Sequence[float],
+    style: _TableStyle,
+) -> tuple[float, ...]:
+    """Hitung tinggi minimum setiap baris dari token varian dan wrap sel."""
+    heights = [_row_required_height_pt(table.columns, column_widths_pt, style, header=True)]
+    for row in table.rows:
+        heights.append(
+            _row_required_height_pt(
+                row,
+                column_widths_pt,
+                style,
+                header=False,
+                emphasis_column=table.emphasis_column,
+            )
+        )
+    return tuple(heights)
+
+
+def _allocated_row_heights(
+    required_heights: Sequence[float],
+    total_height_pt: float,
+) -> tuple[float, ...]:
+    """Bagi sisa tinggi shape rata, atau pakai tinggi minimum saat meluap."""
+    total_required = sum(required_heights)
+    if total_required >= total_height_pt:
+        return tuple(required_heights)
+    extra = (total_height_pt - total_required) / len(required_heights)
+    return tuple(height + extra for height in required_heights)
 
 
 def _wrapped_line_count(text: str, width_pt: float, size_pt: float, *, bold: bool) -> int:
@@ -524,10 +627,10 @@ def _row_required_height_pt(
     header: bool,
     emphasis_column: int | None = None,
 ) -> float:
-    """Ukur tinggi satu baris dari nilai sel dan lebar kolom yang dialokasikan."""
+    """Ukur tinggi satu baris; tinggi varian menjadi batas bawah."""
     size_pt = style.header_pt if header else style.body_pt
     padding = 2 * style.padding_pt
-    row_height = 0.0
+    row_height = style.row_height_pt
     for column_index, value in enumerate(values):
         if column_index >= len(column_widths_pt):
             continue
@@ -535,31 +638,9 @@ def _row_required_height_pt(
         bold = style.header_bold if header else style.body_bold or emphasis
         available = max(1.0, column_widths_pt[column_index] - 2 * style.padding_pt)
         lines = _wrapped_line_count(value, available, size_pt, bold=bold)
-        row_height = max(row_height, lines * size_pt * style.line_height + padding)
-    return row_height if row_height else size_pt * style.line_height + padding
-
-
-def _required_table_height_pt(
-    table: TableIR,
-    column_widths_pt: Sequence[float],
-    style: _TableStyle,
-) -> float:
-    """Ukur tinggi header dan seluruh baris data memakai lebar kolom teralokasi."""
-    total = _row_required_height_pt(
-        table.columns,
-        column_widths_pt,
-        style,
-        header=True,
-    )
-    for row in table.rows:
-        total += _row_required_height_pt(
-            row,
-            column_widths_pt,
-            style,
-            header=False,
-            emphasis_column=table.emphasis_column,
-        )
-    return total
+        measured = lines * size_pt * style.line_height + padding
+        row_height = max(row_height, measured)
+    return row_height
 
 
 def _style_border(border: Any, color: Color) -> None:
@@ -707,14 +788,81 @@ class AsposeBinder:
         self.fill_text(f"{base}_value", value)
         self.fill_text(f"{base}_label", label)
 
+    def fill_code(self, shape_name: str, text: str) -> None:
+        """Isi blok kode pada shape area yang sudah ada tanpa shape baru."""
+        shape = self._shape(shape_name)
+        rect = _geometry(shape)
+        text_frame = _text_frame(shape, shape_name)
+        lines = _lines(text)
+        code = self._theme.code
+        required = len(lines) * code.size_pt * code.line_height
+        if required > rect.height:
+            raise _fit_error(
+                shape_name,
+                self._slide_index,
+                required,
+                rect.height,
+                f"kode {shape_name.removeprefix('ph_')!r} memuat {len(lines)} baris "
+                f"x {code.size_pt:.2f} pt x {code.line_height:.2f}",
+            )
+        self._replace_paragraphs(text_frame, lines, shape_name)
+        _format_paragraphs(
+            list(text_frame.paragraphs),
+            family=code.family,
+            size_pt=code.size_pt,
+            line_height=code.line_height,
+            italic=False,
+        )
+
+    def fill_quote(self, shape_name: str, text: str, source: str | None = None) -> None:
+        """Isi kutipan dan sumber terpisah pada shape area yang sudah ada."""
+        shape = self._shape(shape_name)
+        rect = _geometry(shape)
+        text_frame = _text_frame(shape, shape_name)
+        quote = self._theme.quote
+        line_height = self._theme.typography.line_height
+        body_lines = _lines(text)
+        source_lines = _lines(source) if source is not None else ()
+        source_pt = self._theme.typography.caption_pt
+        required = len(body_lines) * quote.size_pt * line_height + len(source_lines) * (
+            source_pt * line_height
+        )
+        if required > rect.height:
+            raise _fit_error(
+                shape_name,
+                self._slide_index,
+                required,
+                rect.height,
+                f"kutipan {shape_name.removeprefix('ph_')!r} memuat "
+                f"{len(body_lines)} baris x {quote.size_pt:.2f} pt dan "
+                f"{len(source_lines)} baris sumber x {source_pt:.2f} pt",
+            )
+        self._replace_paragraphs(text_frame, body_lines + source_lines, shape_name)
+        paragraphs = list(text_frame.paragraphs)
+        _format_paragraphs(
+            paragraphs[: len(body_lines)],
+            family=self._theme.typography.family,
+            size_pt=quote.size_pt,
+            line_height=line_height,
+            italic=quote.italic,
+        )
+        _format_paragraphs(
+            paragraphs[len(body_lines) :],
+            family=self._theme.typography.family,
+            size_pt=source_pt,
+            line_height=line_height,
+            italic=False,
+        )
+
     def replace_table(self, shape_name: str, table: TableIR) -> TableFit:
         """Tambahkan tabel native pada rect placeholder lalu hapus placeholder."""
         placeholder = self._shape(shape_name)
         rect = _geometry(placeholder)
-        style = _table_style(self._theme)
+        style = _table_style(self._theme, table.size, shape_name.removeprefix("ph_"))
         column_widths = _column_widths(table, rect.width, style)
-        required_height = _required_table_height_pt(table, column_widths, style)
-        row_heights = _row_heights(table, rect.height)
+        required_heights = _row_required_heights(table, column_widths, style)
+        required_height = sum(required_heights)
+        row_heights = _allocated_row_heights(required_heights, rect.height)
         shapes = self._require_current().shapes
         native = shapes.add_table(
             rect.left,

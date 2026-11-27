@@ -131,10 +131,12 @@ def _table_ir(block: BlockIR) -> TableIR:
         _as_text_tuple(row, f"{block.slot}.rows[{index}]") for index, row in enumerate(rows_value)
     )
     emphasis = block.payload.get("emphasis_column")
+    size = _as_text(block.payload["size"], f"{block.slot}.size") if "size" in block.payload else "m"
     return TableIR(
         columns=columns,
         rows=rows,
         emphasis_column=int(emphasis) if isinstance(emphasis, int) else None,
+        size=size,
     )
 
 
@@ -187,13 +189,8 @@ def _block_text(block: BlockIR) -> str:
     return text
 
 
-def _fill_block(
-    binder: AsposeBinder,
-    block: BlockIR,
-    context: _RenderContext,
-) -> TableFit | None:
-    """Isi satu blok IR ke slide aktif dan kembalikan ukuran tabel bila ada."""
-    shape_name = f"ph_{block.slot}"
+def _fill_inline_block(binder: AsposeBinder, block: BlockIR, shape_name: str) -> bool:
+    """Isi blok teks, metric, code, atau quote; False bila bukan kelompok ini."""
     if block.kind == "text":
         binder.fill_text(shape_name, _block_text(block))
     elif block.kind == "bullets":
@@ -204,20 +201,34 @@ def _fill_block(
             _as_text(block.payload.get("value"), f"{block.slot}.value"),
             _as_text(block.payload.get("label"), f"{block.slot}.label"),
         )
-    elif block.kind == "table":
-        return binder.replace_table(shape_name, _table_ir(block))
-    elif block.kind == "chart":
-        chart = block.chart
-        if chart is None:
+    elif block.kind == "code":
+        binder.fill_code(shape_name, _as_text(block.payload.get("text"), f"{block.slot}.text"))
+    elif block.kind == "quote":
+        source = block.payload.get("source")
+        if source is not None and not isinstance(source, str):
             raise DeckError(
                 DECK_UNSUPPORTED,
-                "blok chart tidak memiliki data chart",
-                path=block.slot,
+                "source kutipan wajib berupa teks",
+                path=f"{block.slot}.source",
             )
-        if chart.legend:
-            binder.fill_legend("ph_legend", chart.legend)
-        binder.replace_chart(shape_name, chart)
-    elif block.kind == "image":
+        binder.fill_quote(
+            shape_name,
+            _as_text(block.payload.get("text"), f"{block.slot}.text"),
+            source,
+        )
+    else:
+        return False
+    return True
+
+
+def _fill_media_block(
+    binder: AsposeBinder,
+    block: BlockIR,
+    context: _RenderContext,
+) -> bool:
+    """Isi blok gambar atau diagram; False bila bukan kelompok media."""
+    shape_name = f"ph_{block.slot}"
+    if block.kind == "image":
         binder.replace_image(
             shape_name,
             _image_source(
@@ -236,12 +247,40 @@ def _fill_block(
             _as_text(block.payload.get("alt"), f"{block.slot}.alt"),
         )
     else:
-        raise DeckError(
-            DECK_UNSUPPORTED,
-            f"tipe blok {block.kind!r} belum didukung",
-            path=block.slot,
-        )
-    return None
+        return False
+    return True
+
+
+def _fill_block(
+    binder: AsposeBinder,
+    block: BlockIR,
+    context: _RenderContext,
+) -> TableFit | None:
+    """Isi satu blok IR ke slide aktif dan kembalikan ukuran tabel bila ada."""
+    shape_name = f"ph_{block.slot}"
+    if _fill_inline_block(binder, block, shape_name):
+        return None
+    if _fill_media_block(binder, block, context):
+        return None
+    if block.kind == "table":
+        return binder.replace_table(shape_name, _table_ir(block))
+    if block.kind == "chart":
+        chart = block.chart
+        if chart is None:
+            raise DeckError(
+                DECK_UNSUPPORTED,
+                "blok chart tidak memiliki data chart",
+                path=block.slot,
+            )
+        if chart.legend:
+            binder.fill_legend("ph_legend", chart.legend)
+        binder.replace_chart(shape_name, chart)
+        return None
+    raise DeckError(
+        DECK_UNSUPPORTED,
+        f"tipe blok {block.kind!r} belum didukung",
+        path=block.slot,
+    )
 
 
 def _slot_for_placeholder(name: str) -> str:

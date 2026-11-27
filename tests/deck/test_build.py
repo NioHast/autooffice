@@ -627,7 +627,7 @@ def test_normal_table_has_no_overflow_warning(tmp_path: Path) -> None:
     assert result.warnings == ()
 
 
-def test_metpen_table_6x10_uses_15pt_without_overflow(tmp_path: Path) -> None:
+def test_metpen_table_6x10_uses_13pt_without_overflow(tmp_path: Path) -> None:
     source = tmp_path / "table.yaml"
     source.write_text(
         _table_deck(_METPEN_TABLE_COLUMNS, _METPEN_TABLE_ROWS),
@@ -647,8 +647,8 @@ def test_metpen_table_6x10_uses_15pt_without_overflow(tmp_path: Path) -> None:
     data_run = table.cell(9, 1).text_frame.paragraphs[0].runs[0]
     assert header_run.font.size is not None
     assert data_run.font.size is not None
-    assert header_run.font.size.pt == 15.0
-    assert data_run.font.size.pt == 15.0
+    assert header_run.font.size.pt == 13.0
+    assert data_run.font.size.pt == 13.0
     assert header_run.font.bold is True
 
 
