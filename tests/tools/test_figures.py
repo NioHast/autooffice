@@ -5,7 +5,6 @@ import hashlib
 import json
 import subprocess
 import sys
-import types
 from pathlib import Path
 
 import pytest
@@ -22,26 +21,6 @@ PLANTUML_ENVIRONMENT = {
     "AUTOOFFICE_JAVA": "java",
     "AUTOOFFICE_PLANTUML": "plantuml.jar",
 }
-
-
-@pytest.fixture(autouse=True)
-def media_validator(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Pasang validator media tiruan selama modul media belum tersedia."""
-    try:
-        import autooffice.media.validate  # noqa: F401
-    except ModuleNotFoundError:
-        package = types.ModuleType("autooffice.media")
-        package.__path__ = []
-        module = types.ModuleType("autooffice.media.validate")
-
-        def require_image(path: Path, root: Path) -> None:
-            path.resolve().relative_to(root.resolve())
-            if not path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
-                raise ValueError("bukan PNG")
-
-        module.require_image = require_image
-        monkeypatch.setitem(sys.modules, "autooffice.media", package)
-        monkeypatch.setitem(sys.modules, "autooffice.media.validate", module)
 
 
 class FakeRunner:
@@ -61,10 +40,13 @@ class FakeRunner:
         if "-jar" not in command:
             return subprocess.run(command, cwd=cwd, capture_output=True, check=False)
         source = Path(command[-1])
-        if source.stem in self.fail_stems:
+        resolved_source = source if source.is_absolute() else cwd / source
+        if not resolved_source.is_file():
+            return subprocess.CompletedProcess(command, 50, b"", b"No file found")
+        if resolved_source.stem in self.fail_stems:
             return subprocess.CompletedProcess(command, 1, b"", b"render gagal")
         output_directory = Path(command[command.index("-o") + 1])
-        (output_directory / f"{source.stem}.png").write_bytes(self.png)
+        (output_directory / f"{resolved_source.stem}.png").write_bytes(self.png)
         return subprocess.CompletedProcess(command, 0, b"", b"")
 
 
@@ -148,6 +130,160 @@ def test_render_python_runs_script_and_writes_png(tmp_path: Path) -> None:
     assert command[:2] == (sys.executable, str(script))
     assert command[2].endswith(".png")
     assert cwd == tmp_path
+
+
+def test_render_plantuml_accepts_relative_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = tmp_path / "proyek"
+    _write(project, "figures/src/alur.puml", "@startuml\nA -> B\n@enduml\n")
+    monkeypatch.chdir(tmp_path)
+    runner = FakeRunner()
+
+    problems = build.render_figures(
+        Path("proyek"),
+        runner=runner,
+        environment=PLANTUML_ENVIRONMENT,
+    )
+
+    command, cwd = runner.commands[0]
+    assert problems == ()
+    assert (project / "figures/out/alur.png").read_bytes() == PNG_RED
+    assert Path(command[-1]).is_absolute()
+    assert Path(command[command.index("-o") + 1]).is_absolute()
+    assert cwd.is_absolute()
+
+
+def test_render_python_accepts_relative_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = tmp_path / "proyek"
+    _write(
+        project,
+        "figures/src/grafik.py",
+        "from pathlib import Path\n"
+        "import sys\n"
+        f"Path(sys.argv[1]).write_bytes(bytes.fromhex('{PNG_RED.hex()}'))\n",
+    )
+    monkeypatch.chdir(tmp_path)
+    runner = FakeRunner()
+
+    problems = build.render_figures(Path("proyek"), runner=runner, environment={})
+
+    command, cwd = runner.commands[0]
+    assert problems == ()
+    assert (project / "figures/out/grafik.png").read_bytes() == PNG_RED
+    assert Path(command[1]).is_absolute()
+    assert Path(command[2]).is_absolute()
+    assert cwd.is_absolute()
+
+
+def test_cli_render_accepts_relative_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = tmp_path / "proyek"
+    _write(
+        project,
+        "figures/src/grafik.py",
+        "from pathlib import Path\n"
+        "import sys\n"
+        f"Path(sys.argv[1]).write_bytes(bytes.fromhex('{PNG_RED.hex()}'))\n",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    code = build.main(["--root", "proyek", "--render"])
+
+    assert code == 0
+    assert (project / "figures/out/grafik.png").read_bytes() == PNG_RED
+
+
+def test_check_accepts_relative_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = tmp_path / "proyek"
+    _write(project, "figures/src/alur.puml", "@startuml\nA -> B\n@enduml\n")
+    assert (
+        build.render_figures(
+            project,
+            runner=FakeRunner(),
+            environment=PLANTUML_ENVIRONMENT,
+        )
+        == ()
+    )
+    monkeypatch.chdir(tmp_path)
+
+    assert build.check_figures(Path("proyek")) == ()
+
+
+def test_check_python_accepts_relative_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = tmp_path / "proyek"
+    _write(
+        project,
+        "figures/src/grafik.py",
+        "from pathlib import Path\n"
+        "import sys\n"
+        f"Path(sys.argv[1]).write_bytes(bytes.fromhex('{PNG_RED.hex()}'))\n",
+    )
+    assert build.render_figures(project, runner=FakeRunner(), environment={}) == ()
+    monkeypatch.chdir(tmp_path)
+
+    assert build.check_figures(Path("proyek")) == ()
+
+
+def test_strict_plantuml_accepts_relative_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = tmp_path / "proyek"
+    _write(project, "figures/src/alur.puml", "@startuml\nA -> B\n@enduml\n")
+    assert (
+        build.render_figures(
+            project,
+            runner=FakeRunner(),
+            environment=PLANTUML_ENVIRONMENT,
+        )
+        == ()
+    )
+    monkeypatch.chdir(tmp_path)
+
+    problems = build.strict_figures(
+        Path("proyek"),
+        runner=FakeRunner(),
+        environment=PLANTUML_ENVIRONMENT,
+    )
+
+    assert problems == ()
+
+
+def test_strict_python_accepts_relative_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = tmp_path / "proyek"
+    _write(
+        project,
+        "figures/src/grafik.py",
+        "from pathlib import Path\n"
+        "import sys\n"
+        f"Path(sys.argv[1]).write_bytes(bytes.fromhex('{PNG_RED.hex()}'))\n",
+    )
+    assert build.render_figures(project, runner=FakeRunner(), environment={}) == ()
+    monkeypatch.chdir(tmp_path)
+
+    problems = build.strict_figures(
+        Path("proyek"),
+        runner=FakeRunner(),
+        environment={},
+    )
+
+    assert problems == ()
 
 
 def test_render_requires_java_and_plantuml_environment(tmp_path: Path) -> None:

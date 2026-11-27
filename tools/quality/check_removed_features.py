@@ -88,6 +88,7 @@ REMOVED_MODULE_PATHS: tuple[str, ...] = tuple(
 FORBIDDEN_PATHS: tuple[str, ...] = (
     "src/autooffice/pdf",
     "src/autooffice/deck/media/mermaid.py",
+    "src/autooffice/deck/media/plantuml.py",
     "src/autooffice/docx/stages/office.py",
     "src/autooffice/docx/stages/pdf.py",
     "src/autooffice/docx/stages/mermaid.py",
@@ -96,6 +97,8 @@ FORBIDDEN_PATHS: tuple[str, ...] = (
     "tests/visual",
     "tests/deck/media/test_mermaid.py",
     "tests/deck/media/test_mermaid_security.py",
+    "tests/deck/test_plantuml.py",
+    "tests/deck/test_plantuml_integration.py",
     "tests/docx/test_mermaid_docx.py",
     "docs/user/mermaid.md",
     "docs/contracts/mermaid.md",

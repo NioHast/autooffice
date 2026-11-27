@@ -13,14 +13,12 @@ ADAPTER_SAMPLES: tuple[str, ...] = (
     "autooffice.cli.main",
     "autooffice.docx.pipeline",
     "autooffice.deck.math.package",
-    "autooffice.deck.media.plantuml",
     "autooffice.deck.render.binder",
     "autooffice.deck.slides.publish",
     "autooffice.deck.template.contract",
 )
 DECK_ADAPTER_PATTERNS: tuple[str, ...] = (
     "autooffice.deck.math.*",
-    "autooffice.deck.media.*",
     "autooffice.deck.render.*",
     "autooffice.deck.slides.*",
     "autooffice.deck.template.*",
