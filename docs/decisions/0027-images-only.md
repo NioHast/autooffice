@@ -42,11 +42,12 @@ authoring figures menghasilkan berkas gambar, dan engine hanya menerima gambar.
    images-only; ADR ini hanya membekukan arah dan larangan render di engine.
 4. **Figures adalah alat authoring terpisah.** Source ditulis di `figures/src/`
    (PlantUML, skrip matplotlib, atau source lain yang disepakati). Render
-   menghasilkan PNG atau JPEG di `figures/out/` dan manifest
-   `figures/figures.json`. Alatnya adalah skrip build figures di `tools/`.
+   menghasilkan PNG di `figures/out/` dan manifest `figures/figures.json`.
+   JPEG adalah aset foto naskah atau deck, bukan output figures. Alatnya adalah
+   skrip build figures di `tools/`.
 5. **Manifest adalah graf source ke output.** `figures/figures.json` mencatat
-   pasangan source, output, format, dan hash. Manifest dihasilkan alat figures;
-   penulis tidak menyuntingnya manual.
+   pasangan source, `output`, `source_sha256`, dan `output_sha256`. Manifest
+   dihasilkan alat figures; penulis tidak menyuntingnya manual.
 6. **Gate menjalankan figures-check.** Langkah `figures-check` memeriksa bahwa
    setiap diagram punya source, setiap PNG punya source, output sesuai
    manifest, dan tidak ada output basi. Mode `--check` tidak menulis berkas;
@@ -100,9 +101,10 @@ Netral:
   PlantUML dan matplotlib.
 - **JPEG untuk foto.** JPEG lebih kecil untuk gambar fotografi dan tidak
   membutuhkan kanal alpha. Kualitasnya cukup untuk aset foto naskah atau deck.
-- **Validasi sederhana.** Keduanya punya signature dan header yang mudah
-  diperiksa, sehingga engine dapat menolak berkas rusak atau format lain tanpa
-  membaca seluruh isi.
+- **Validasi struktur.** Keduanya punya signature dan struktur yang dapat
+  diperiksa tanpa dependency: chunk PNG dengan CRC, IDAT, dan IEND; marker
+  JPEG sampai EOI. Engine menolak berkas rusak, terpotong, atau format lain
+  sebelum build.
 - **Alternatif format ditolak.** SVG membawa referensi eksternal, font, dan
   perilaku rendering yang berbeda antar aplikasi. WebP tidak didukung native
   oleh Word dan PowerPoint. GIF mengizinkan animasi yang tidak dipakai. PDF

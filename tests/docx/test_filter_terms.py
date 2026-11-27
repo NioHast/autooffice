@@ -422,7 +422,7 @@ class _FakePackage:
     def apply_heading_numbering(self, num_id: int) -> None:
         """Abaikan numbering heading."""
 
-    def verify(self, *, caption_labels: dict[str, str] | None = None) -> None:
+    def verify(self, *, caption_labels: dict[str, str]) -> None:
         """Abaikan verifikasi."""
 
     def save(

@@ -66,6 +66,7 @@ from ..validate.fences import masked_lines, syntax_lines
 from .assets import (
     CitationAssets,
     document_resource_paths,
+    pandoc_resource_paths,
     resolve_citation_assets,
     resource_paths,
     stage_citation_assets,
@@ -443,12 +444,17 @@ def _validate_captions(document: Document, source: Path) -> None:
         raise ValidationError(source, reports, line_offset=line_offset)
 
 
-def _validate_images(document: Document, source: Path, reference: Path) -> None:
-    """Validasi gambar dengan direktori resource yang sama seperti Pandoc."""
+def _validate_images(
+    document: Document,
+    source: Path,
+    reference: Path,
+    workspace: Path,
+) -> None:
+    """Validasi gambar dengan direktori resource yang sama persis seperti Pandoc."""
     validate_image_assets(
         document.source,
         source,
-        resource_dirs=document_resource_paths(source, reference),
+        resource_dirs=pandoc_resource_paths(source, reference, workspace),
     )
 
 
@@ -764,9 +770,10 @@ def _pandoc_command(
         metadata=inputs.metadata,
         roles=roles,
         numbering_body=_numbering_body(inputs.config),
-        resource_paths=resource_paths(
+        resource_paths=pandoc_resource_paths(
+            inputs.source_path,
+            inputs.reference,
             inputs.materialized.parent,
-            *document_resource_paths(inputs.source_path, inputs.reference),
         ),
         citeproc=citation.requested,
         reference_section_title=inputs.config.titles.bibliography,
@@ -853,9 +860,9 @@ def build_document(
     _validate_captions(document, source_path)
     reference = _reference_path(document, settings)
     _verify_reference_styles(reference)
-    _validate_images(document, source_path, reference)
     destination = Path(output)
     workspace = _workspace_path(destination, settings)
+    _validate_images(document, source_path, reference, workspace)
     intermediate = intermediate_path(destination)
     try:
         materialized = _materialize_markdown(

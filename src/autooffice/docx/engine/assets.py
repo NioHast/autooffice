@@ -22,6 +22,7 @@ __all__ = [
     "CitationAssets",
     "document_resource_paths",
     "format_asset_dir",
+    "pandoc_resource_paths",
     "resolve_citation_assets",
     "resource_paths",
     "stage_citation_assets",
@@ -67,7 +68,28 @@ def document_resource_paths(
     reference: str | Path,
 ) -> tuple[Path, ...]:
     """Direktori resource gambar: folder dokumen lalu direktori aset format."""
-    return resource_paths(Path(source).parent, format_asset_dir(reference))
+    return pandoc_resource_paths(source, reference)
+
+
+def pandoc_resource_paths(
+    source: str | Path,
+    reference: str | Path,
+    workspace: str | Path | None = None,
+) -> tuple[Path, ...]:
+    """Direktori resource Pandoc: workspace, folder dokumen, lalu aset format.
+
+    Workspace materialized ikut lebih dulu karena Pandoc menerima direktori itu
+    sebagai entri pertama ``--resource-path``. Validator aset gambar wajib
+    memakai daftar yang sama persis agar berkas sisa workspace tidak lolos dari
+    pemeriksaan.
+    """
+    document_dirs: tuple[str | Path, ...] = (
+        Path(source).parent,
+        format_asset_dir(reference),
+    )
+    if workspace is None:
+        return resource_paths(*document_dirs)
+    return resource_paths(workspace, *document_dirs)
 
 
 def _asset_value(front_matter: Mapping[str, object], key: str) -> str | None:

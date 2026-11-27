@@ -76,6 +76,8 @@ autooffice --help
   `<stem>.transcript.md` bila `transcripts.md` ada.
 - Target `slides` menulis state `.autooffice/state/<stem>.json` di samping YAML.
   PPTX dibangun di workspace sementara; tanpa `--keep`, workspace dihapus.
+  URL presentasi dilaporkan di `presentation_url`; `output` tetap `null`
+  karena tidak ada berkas final lokal untuk target ini.
 - State harus berupa berkas regular di dalam direktori deck; semua
   symlink/junction di `.autooffice`, termasuk yang menunjuk ke dalam deck,
   ditolak `CLI-STATE-PATH`. Berkas state read-only membuat dry-run atau build
@@ -137,7 +139,9 @@ menulis output. Keluaran sukses memuat:
 [INFO] target: pptx
 ```
 
-Dry-run tidak membuat direktori output, state, atau workspace.
+Dry-run tidak membuat direktori output, state, atau workspace. Dengan
+`--json`, hasil dry-run memuat `"dry_run": true`, `output` `null`, dan
+`manifest` `null` karena belum ada artefak yang ditulis.
 
 ## Keluaran JSON
 
@@ -155,7 +159,7 @@ menulis pesan pemakaian ke stderr, tetapi stdout tetap satu objek JSON.
 `build --json`:
 
 ```json
-{"issues": [], "kind": "docx", "manifest": "out/build.json", "ok": true, "output": "out/Tugas.docx", "pages": null, "slides": null, "warnings": []}
+{"dry_run": false, "issues": [], "kind": "docx", "manifest": "out/build.json", "ok": true, "output": "out/Tugas.docx", "pages": null, "presentation_url": null, "slides": null, "warnings": []}
 ```
 
 Field yang selalu ada:
@@ -166,10 +170,17 @@ Field yang selalu ada:
 | `kind` | `docx`, `deck`, atau `null` bila input tidak dapat dikenali. |
 | `issues` | Daftar issue `{code, path, severity, message}`; `severity` hanya `error` atau `warning`. |
 | `warnings` | Daftar string warning manusia. |
-| `output` | Path artefak final, atau `null` bila build gagal. Hanya pada `build`. |
-| `manifest` | Path `build.json`, atau `null` bila tidak ada. Hanya pada `build`. |
+| `output` | Path artefak final berbentuk berkas, atau `null` bila belum ada artefak. Pada build parsial, berisi path artefak yang sudah selesai. Hanya pada `build`. |
+| `presentation_url` | URL Google Slides untuk target `slides`, atau `null` untuk target lain, dry-run, atau publish gagal. Hanya pada `build`. |
+| `manifest` | Path `build.json`, atau `null` bila tidak ada atau pada dry-run. Hanya pada `build`. |
 | `slides` | Jumlah slide deck, atau `null` untuk DOCX. Hanya pada `build`. |
 | `pages` | Jumlah halaman bila diukur; saat ini DOCX dan deck memakai `null`. Hanya pada `build`. |
+| `dry_run` | `true` bila perintah memakai `--dry-run`, selain itu `false`. Hanya pada `build`. |
+
+Dry-run dengan `--json` memakai `"dry_run": true`, `output` `null`, dan
+`manifest` `null` karena belum ada artefak. Jika PPTX selesai lalu target
+Slides gagal, `ok` bernilai `false`, tetapi `output` tetap berisi path PPTX
+dan warning tetap dilaporkan.
 
 `--json` tidak mengubah exit code: 0 sukses, 1 kegagalan validasi/build, 2
 pemakaian salah. Jangan mengandalkan urutan key JSON; pakai nama field.
@@ -180,8 +191,12 @@ atau `check` di atas.
 
 `autooffice check <input>` tidak memanggil Pandoc atau Google.
 
-- `.md`: skema front matter, caption tabel dan alt text gambar, serta urutan
-  heading body. `check` tidak memeriksa keberadaan gambar atau bibliografi.
+- `.md`: skema front matter, caption tabel dan alt text gambar, urutan heading
+  body, prefix caption manual, serta fence PlantUML. Prefix caption manual
+  dilaporkan sebagai `CAPTION-TEXT-PREFIX` saat caption aktif atau
+  `PACKAGE-VERIFY` saat caption nonaktif; fence PlantUML dilaporkan sebagai
+  `DOCX-ASSET`. `check` tidak memeriksa keberadaan gambar atau bibliografi dan
+  tidak memanggil Pandoc.
 - `.yaml`: schema v2, kontrak template, copy checker, transkrip, serta
   keberadaan gambar. Aset yang hilang atau keluar dari direktori deck
   dilaporkan sebagai `DECK-INPUT` dengan slide, slot, path relatif, dan path

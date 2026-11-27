@@ -51,8 +51,9 @@ stop
 @enduml
 ```
 
-Untuk deck dan DOCX, layout memakai Smetana agar tidak memerlukan Graphviz
-eksternal. Periksa sintaks tanpa menulis gambar:
+Layout gambar mengikuti bawaan PlantUML. Alat figures tidak menambahkan pragma
+layout; Smetana hanya aktif bila source menulis `!pragma layout smetana`.
+Periksa sintaks tanpa menulis gambar:
 
 ```bash
 java -jar plantuml.jar -check-syntax -secure figures/src/alur-pengajuan.puml
@@ -89,4 +90,4 @@ java -jar plantuml.jar -check-syntax -secure figures/src/alur-pengajuan.puml
 - [Panduan figures](figures.md)
 - [ADR 0027](../decisions/0027-images-only.md)
 - [PlantUML download](https://plantuml.com/download)
-- [Smetana layout](https://plantuml.com/smetana02)
+- [Pragma layout Smetana](https://plantuml.com/smetana02)

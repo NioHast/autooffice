@@ -170,7 +170,7 @@ def build_slides_command(
     return BuildReport(
         kind="deck",
         source=str(input),
-        output=result.presentation_url,
+        presentation_url=result.presentation_url,
         slides=len(validation.deck.slides),
         warnings=result.warnings,
         targets=("slides",),
@@ -216,18 +216,17 @@ def dry_run_deck_command(
 ) -> BuildReport:
     """Validasi penuh deck tanpa menulis output atau memanggil Google."""
     try:
-        outputs = validate_deck_outputs(
+        validate_deck_outputs(
             input,
             out,
             require_writable_state="slides" in targets,
         )
         validation = validate_deck(input, theme)
     except DeckError as exc:
-        return _deck_failure(exc, input, targets=targets)
+        return _deck_failure(exc, input, targets=targets, dry_run=True)
     if validation.has_errors:
         return _validation_failure(validation, input, targets=targets, dry_run=True)
     counts = deck_counts(validation.deck)
-    output = str(outputs.pptx) if "pptx" in targets else None
     notes = (
         (f"transkrip: {validation.transcript_file}",)
         if validation.transcript_file is not None
@@ -236,7 +235,6 @@ def dry_run_deck_command(
     return BuildReport(
         kind="deck",
         source=str(input),
-        output=output,
         slides=len(validation.deck.slides),
         warnings=validation.warnings,
         targets=targets,
@@ -254,7 +252,7 @@ def deck_counts(deck: DeckIR) -> DeckCounts:
     return DeckCounts(
         charts=sum(1 for block in blocks if block.kind == "chart"),
         tables=sum(1 for block in blocks if block.kind == "table"),
-        images=sum(1 for block in blocks if block.kind in {"image", "diagram"}),
+        images=sum(1 for block in blocks if block.kind == "image"),
     )
 
 
@@ -275,6 +273,7 @@ def _deck_failure(
     source: Path,
     *,
     targets: tuple[str, ...],
+    dry_run: bool = False,
 ) -> BuildReport:
     return BuildReport(
         kind="deck",
@@ -282,6 +281,7 @@ def _deck_failure(
         issues=(issue_from_exception(error),),
         exit_code=1,
         targets=targets,
+        dry_run=dry_run,
     )
 
 

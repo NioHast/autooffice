@@ -54,7 +54,7 @@ class _PackageAdapter:
             raise RuntimeError("package belum dibuka")
         apply_sections(self._package, tuple(roles))
 
-    def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
+    def verify(self, *, caption_labels: Mapping[str, str]) -> None:
         """Verifikasi package sebelum disimpan."""
         if self._package is None:
             raise RuntimeError("package belum dibuka")
@@ -701,9 +701,9 @@ def test_disabled_captions_allow_ordinary_numbered_title(tmp_path: Path) -> None
 
 
 BASE_EXAMPLE_HASHES = {
-    "thesis-single": "e725acd7ada052bc10015ca7b4ebf4784dcaf733852c7da93cfbb66834323711",
+    "thesis-single": "67a3fd10d8c7db309203ae10aaca9a29531193a22b319bc3a4e5c54693f59d35",
     "proposal-single": "9393d302dfbfe65b29b8703abad3a5b9cb6fdc354f176b15e78dbbeda6699bd9",
-    "assignment-single": "f4affc44ce727f94adb2136a4046edc9a5c6c80a56ebc2e9c765f6d1066e89a8",
+    "assignment-single": "5c5fd22e6edaa3b90086ed9fd48e0fcf3148c9ebd25c01f5bfea02d1ba356449",
 }
 
 

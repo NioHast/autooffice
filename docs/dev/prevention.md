@@ -41,8 +41,9 @@ sebelum menulis; pelanggaran menggagalkan build, bukan memperbaiki nilai.
 Status di `main`: sudah diperbaiki. `test_save_preserves_relative_custom_part_byte_identically`
 (unit) membuktikan part custom relatif dipertahankan byte-identik;
 `test_verify_rejects_absolute_custom_property` menolak path absolut.
-`test_build_is_identical_from_two_different_roots` (integration, bisa skip)
-menguji hash dan `custom.xml` dari dua root checkout.
+`test_build_is_identical_from_two_different_roots` (integration; Pandoc
+prasyarat sesi, tanpa jalur skip) menguji hash dan `custom.xml` dari dua root
+checkout.
 
 ### Istilah yang menandai terlalu banyak tempat
 
@@ -81,7 +82,7 @@ test itu memanggil `build_manifest` (objek), bukan menulis atau membaca
 | Pola | Contoh di repo | Status | Pencegahan |
 | --- | --- | --- | --- |
 | Sanitasi setelah serialisasi | `package/verify.py` dan `engine/assets.py`; `docProps/custom.xml` | Sudah diperbaiki di `main`: staging + verifier; sanitizer dihapus | Nama berkas tetap di workspace, `_citation_option` menolak path absolut, dan `verify_package` menggagalkan build. |
-| Tulis berkas lalu tulis ulang untuk membuang front matter atau marker section | `engine/pipeline.py` (`_materialize_markdown`) | Sudah diperbaiki | Pipeline menghitung `strip_front_matter` dan `materialize_section_breaks` di memori lalu memanggil `write_markdown` satu kali. Dikunci oleh `tests/docx/test_pipeline_single_write.py` (spy jumlah tulis, golden teks materialized, dan nomor baris sumber asli). |
+| Tulis berkas lalu tulis ulang untuk membuang front matter atau marker section | `engine/pipeline.py` (`_materialize_markdown`) | Sudah diperbaiki | Pipeline menghitung `strip_front_matter` dan `materialize_section_breaks` di memori lalu memanggil `_write_materialized` satu kali. Dikunci oleh `tests/docx/test_pipeline_single_write.py` (spy jumlah tulis, golden teks materialized, dan nomor baris sumber asli). |
 | Satu keputusan, dua sumber bukti | `engine/pipeline.py` (`build_document`) vs `engine/assets.py` (`resolve_citation_assets`) | Sudah diperbaiki | `CitationAssets.requested` menjadi satu sumber keputusan untuk `--citeproc`, flag aset, dan H1 bibliografi; dikunci oleh `test_format_only_bibliography_renders_citations` dan `test_resolve_citation_assets_requests_citeproc_for_format_bibliography`. |
 | Kebijakan path dihitung ulang di dua tempat (`intermediate`) | `docx/paths.py` (`intermediate_path`), dipakai `engine/pipeline.py` dan `cli/docx_build.py` | Sudah diperbaiki | `intermediate_path` menjadi satu sumber nama `<stem>.pandoc.docx`; dikunci oleh `tests/docx/test_intermediate_path.py` dan `tests/cli/test_build_docx.py`. |
 | Test lemah | `tests/docx/test_filter_meta.py::test_helpers_return_defaults_for_missing_values` | Belum | Dampak: test menguji default helper (`meta.as_text(None) == ""`), bukan output dokumen; perubahan perilaku dokumen tidak membuatnya gagal. |

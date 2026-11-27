@@ -28,8 +28,9 @@ menjadi perilaku yang didukung.
 - Sumber DOCX berupa code fence `{.plantuml caption="..."}`.
 - Output selalu PNG dengan dpi 192. Tidak ada SVG, PDF, atau gambar error
   sebagai output diagram.
-- Layout selalu Smetana melalui `--pragma layout=smetana`. Graphviz, browser,
-  Node.js, dan Chromium tidak dipakai.
+- Layout engine lama memakai Smetana melalui `--pragma layout=smetana`; kontrak
+  render ini sudah dihapus oleh ADR 0027. Graphviz, browser, Node.js, dan
+  Chromium tidak dipakai.
 - Render selalu memakai `-secure`, `--no-error-image`, `--stop-on-error`,
   `--threads 1`, dan `-pipe`. Sumber dikirim lewat stdin dan PNG diterima lewat
   stdout.
@@ -89,3 +90,6 @@ dari repo; panduan penulisan authoring ada di
 [panduan PlantUML](../user/plantuml.md) dan [panduan figures](../user/figures.md).
 Perubahan schema, block, atau perilaku renderer setelah keputusan ini wajib
 memiliki ADR baru.
+
+Alat figures tidak menambahkan pragma layout. PlantUML memakai layout bawaannya,
+dan Smetana hanya aktif bila source menulis `!pragma layout smetana`.

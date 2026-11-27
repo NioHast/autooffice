@@ -145,7 +145,11 @@ diagram1:
 `source` menerima PNG atau JPEG. `kind: diagram` dan source `.puml` ditolak
 `DECK-SCHEMA`; fence `{.plantuml ...}` di `document.md` ditolak `DOCX-ASSET`.
 Path relatif terhadap `document.md` atau `deck.yaml`, memakai pemisah `/`;
-path absolut, URL, dan `..` ditolak.
+path absolut, URL, dan `..` ditolak. Gambar DOCX wajib memakai bentuk inline
+`![alt](path)`; reference-style `![alt][ref]`, `![alt][]`, dan `![alt]`
+ditolak `DOCX-ASSET` dengan pesan yang meminta bentuk inline. URL `http(s)` dan
+`data:` juga ditolak; unduh gambar ke folder dokumen sebagai PNG/JPEG lebih
+dulu.
 
 ## Format
 

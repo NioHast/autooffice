@@ -6,6 +6,11 @@ from typing import Any, Literal
 
 from .targets import InputKind
 
+_PLANTUML_MESSAGE = (
+    "fence plantuml tidak didukung; render diagram ke PNG lalu rujuk "
+    "sebagai gambar, mis. ![Diagram](gambar/diagram.png)."
+)
+
 
 @dataclass(frozen=True, slots=True)
 class Finding:
@@ -69,12 +74,14 @@ def check_markdown(
     source: Path,
     targets: tuple[str, ...],
 ) -> CheckResult:
-    """Validasi front matter, caption, alt text, dan urutan heading body."""
+    """Validasi front matter, caption, alt text, heading, dan fence diagram."""
+    from autooffice.docx.config.schema import validate_front_matter
     from autooffice.docx.errors import DocxNextError
     from autooffice.docx.validate import validate_markdown
 
     try:
         document = load_markdown_document(source)
+        config = validate_front_matter(document.front_matter)
     except DocxNextError as exc:
         return CheckResult(
             source=source,
@@ -102,11 +109,109 @@ def check_markdown(
         )
         for issue in issues
     ]
+    findings.extend(
+        _caption_prefix_findings(
+            document.body,
+            _caption_labels(
+                config.captions.table_label,
+                config.captions.figure_label,
+                config.captions.equation_label,
+            ),
+            config.captions.enabled,
+            source,
+            line_offset,
+        )
+    )
+    findings.extend(_plantuml_findings(document.body, source, line_offset))
     return CheckResult(
         source=source,
         kind=InputKind.MARKDOWN,
         targets=targets,
         findings=tuple(findings),
+    )
+
+
+def _caption_prefix_findings(
+    body: str,
+    labels: tuple[str, ...],
+    captions_enabled: bool,
+    source: Path,
+    line_offset: int,
+) -> tuple[Finding, ...]:
+    """Tolak prefix label dan nomor pada caption yang benar-benar diproses build.
+
+    Caption tabel hanya yang menempel pada tabel, sedangkan alt gambar hanya
+    di luar sel tabel. Pemeriksaan dimulai dari Heading 1 bernomor pertama,
+    sama seperti :func:`autooffice.docx.validate.validate_markdown`.
+    """
+    from autooffice.docx.caption_prefix import ENGLISH_LABELS, find_prefix
+    from autooffice.docx.validate.captions import source_captions
+
+    recognized = (*labels, *ENGLISH_LABELS)
+    code = "CAPTION-TEXT-PREFIX" if captions_enabled else "PACKAGE-VERIFY"
+    findings: list[Finding] = []
+    for caption in source_captions(body):
+        prefix = find_prefix(caption.text, recognized)
+        if prefix is None:
+            continue
+        findings.append(
+            _prefix_finding(
+                caption.kind,
+                caption.text,
+                prefix,
+                code,
+                source,
+                caption.line,
+                line_offset,
+            )
+        )
+    return tuple(findings)
+
+
+def _caption_labels(
+    table_label: str | None,
+    figure_label: str | None,
+    equation_label: str | None,
+) -> tuple[str, ...]:
+    """Label caption aktif dari front matter tanpa label kosong."""
+    return tuple(label for label in (table_label, figure_label, equation_label) if label)
+
+
+def _prefix_finding(
+    kind: str,
+    text: str,
+    prefix: str,
+    code: str,
+    source: Path,
+    index: int,
+    line_offset: int,
+) -> Finding:
+    """Bangun temuan prefix caption dengan kode yang sama seperti build."""
+    return Finding(
+        severity="error",
+        message=(
+            f"caption {kind} '{text}' memuat prefix '{prefix}'; "
+            "tulis judul saja tanpa label dan nomor"
+        ),
+        rule=code,
+        file=str(source),
+        line=index + 1 + line_offset,
+    )
+
+
+def _plantuml_findings(body: str, source: Path, line_offset: int) -> tuple[Finding, ...]:
+    """Tolak fence PlantUML statis memakai deteksi yang sama dengan build."""
+    from autooffice.docx.validate.assets import ASSET_CODE, _plantuml_fence_lines
+
+    return tuple(
+        Finding(
+            severity="error",
+            message=_PLANTUML_MESSAGE,
+            rule=ASSET_CODE,
+            file=str(source),
+            line=line + line_offset,
+        )
+        for line in _plantuml_fence_lines(body)
     )
 
 

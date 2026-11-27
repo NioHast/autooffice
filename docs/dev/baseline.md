@@ -5,11 +5,11 @@ serta baseline byte PPTX untuk dua deck v2. Baseline dipakai sebagai pembanding
 saat mengubah engine, filter, `reference.docx`, template deck, atau isi contoh;
 angka di sini bukan jaminan kualitas visual.
 
-Baseline deck v2 terakhir diukur pada rebaseline 28 November 2026 di branch
-`chore/rebaseline` setelah contoh deck memakai gambar statis dan subtitle
-showcase `s17` berubah. Baseline DOCX diperbarui pada rebaseline yang sama
-setelah caption native, gambar contoh menjadi PNG statis, dan pipeline PlantUML
-DOCX dihapus.
+Baseline deck v2 dan DOCX terakhir diukur pada rebaseline 28 November 2026
+setelah figures dirender ulang dengan `-secure -nometadata`. Sebelumnya,
+rebaseline di branch `chore/rebaseline` mengukur deck setelah contoh memakai
+gambar statis dan subtitle showcase `s17` berubah, serta DOCX setelah caption
+native, gambar contoh menjadi PNG statis, dan pipeline PlantUML DOCX dihapus.
 
 ## Daftar Isi
 
@@ -49,9 +49,9 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 
 | Contoh | sha256 | Halaman |
 | --- | --- | ---: |
-| thesis-single | `e725acd7ada052bc10015ca7b4ebf4784dcaf733852c7da93cfbb66834323711` | 20 |
+| thesis-single | `67a3fd10d8c7db309203ae10aaca9a29531193a22b319bc3a4e5c54693f59d35` | 20 |
 | proposal-single | `9393d302dfbfe65b29b8703abad3a5b9cb6fdc354f176b15e78dbbeda6699bd9` | 9 |
-| assignment-single | `f4affc44ce727f94adb2136a4046edc9a5c6c80a56ebc2e9c765f6d1066e89a8` | 7 |
+| assignment-single | `5c5fd22e6edaa3b90086ed9fd48e0fcf3148c9ebd25c01f5bfea02d1ba356449` | 7 |
 
 Gaya tabel dan judul daftar yang berlaku sejak commit `4e36908`
 (`feat/docx-int`) mencakup tabel, gambar, serta judul daftar. Judul
@@ -86,6 +86,14 @@ karena gambar isi kini memakai PNG statis dengan ukuran berbeda dari hasil
 render PlantUML; proposal tetap 9 halaman karena hanya memuat logo. Hash thesis
 dan assignment berubah, sedangkan hash proposal tetap.
 
+Rebaseline figures pasca-hardening pada 28 November 2026 merender ulang kelima
+PNG contoh dengan flag `-secure -nometadata` dari `tools/figures/build.py`.
+Dimensi piksel kelima PNG identik dengan sebelumnya, sehingga tata letak dan
+jumlah halaman tidak berubah: thesis tetap 20, proposal tetap 9, dan assignment
+tetap 7 halaman. Byte PNG berubah karena metadata PlantUML dihapus; hash DOCX
+thesis dan assignment ikut berubah, sedangkan hash proposal tetap karena hanya
+memuat logo.
+
 Ketiga contoh dibangun dua kali ke direktori berbeda dan byte-identik. Jumlah
 halaman diukur pada 28 November 2026 dengan Word 16.0 build 16.0.20326 lewat
 `uv run --with pywin32 python tools/quality/measure_table_style.py <docx>
@@ -94,7 +102,9 @@ tidak menjalankan `Fields.Update`, dan tidak menyimpan DOCX.
 
 ## Kondisi pengukuran
 
-- Commit rebaseline pada branch `chore/rebaseline`, basis `main` `96ee341`.
+- Commit rebaseline figures terakhir `0f9cdc8` pada branch
+  `chore/figures-refresh`, di-merge ke `main` di `b7f3e0d`; hash DOCX
+  `67a3fd10`/`5c5fd22e` dan deck `a61c0bfe`/`c7a260ef` berasal dari commit itu.
 - Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
 - Tanggal pengukuran: 28 November 2026.
 - Pengukuran halaman memakai `measure_table_style.py --pages` dengan Word 16,
@@ -245,11 +255,22 @@ byte-identik; hash-nya tidak berubah dan tetap dicatat di
 `examples/showcase-deck/README.md`. Hash baru showcase tema indigo dicatat di
 [`deck-baseline.json`](deck-baseline.json), bukan disalin ke dokumen ini.
 
+### Re-baseline figures pasca-hardening
+
+Kelima PNG di `figures/out/` dirender ulang dengan flag `-secure -nometadata`.
+Dimensi piksel kelima PNG identik dengan sebelumnya, sehingga geometri slide
+tidak berubah. Byte PNG yang berubah mengubah byte PPTX demo dan showcase;
+jumlah slide tetap demo 26 dan showcase 29, warning kedua deck tetap kosong,
+dan template tidak berubah. Demo, showcase tema indigo, dan showcase tema
+`hitam` masing-masing dibangun dua kali ke direktori berbeda dan `cmp`
+byte-identik. Hash baru dicatat di [`deck-baseline.json`](deck-baseline.json)
+dan `examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
+
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-28 untuk rebaseline images-only di branch `chore/rebaseline`;
-  pengukuran grid areas `2727234`/`e8c2bc6` dan sebelumnya tetap tercatat di
-  atas.
+- Tanggal 2026-11-28 untuk rebaseline figures terakhir di branch
+  `chore/figures-refresh` (`0f9cdc8`, di-merge di `b7f3e0d`); pengukuran grid
+  areas `2727234`/`e8c2bc6` dan sebelumnya tetap tercatat di atas.
 - AutoOffice 4.0.0; gambar PNG/JPEG sudah dirender di `figures/out/`.
 - Tidak ada environment PlantUML/Java yang diperlukan build.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.
@@ -263,14 +284,15 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Baseline DOCX terbaru adalah hasil rebaseline 28 November 2026 di branch
-`chore/rebaseline`: `e725acd7` (thesis, 20 halaman), `9393d302` (proposal,
-9 halaman), dan `f4affc44` (assignment, 7 halaman). Perubahan mencakup field
-`SEQ` caption/persamaan, `TOC \c`, penghapusan `w:updateFields`, cache angka
-build caption, gambar contoh PNG statis, dan penghapusan pipeline PlantUML
-DOCX; style tabel, border, `ListHeading`, `TableofFigures`, dan `TableLayout`
-dari integrasi sebelumnya tetap berlaku. Daftar tabel, gambar, dan persamaan
-kosong sampai Update Table dijalankan. Isi naskah tidak diubah.
+Baseline DOCX terbaru adalah hasil rebaseline 28 November 2026 setelah figures
+dirender ulang dengan `-secure -nometadata`: `67a3fd10` (thesis, 20 halaman),
+`9393d302` (proposal, 9 halaman), dan `5c5fd22e` (assignment, 7 halaman).
+Perubahan mencakup field `SEQ` caption/persamaan, `TOC \c`, penghapusan
+`w:updateFields`, cache angka build caption, gambar contoh PNG statis, dan
+penghapusan pipeline PlantUML DOCX; style tabel, border, `ListHeading`,
+`TableofFigures`, dan `TableLayout` dari integrasi sebelumnya tetap berlaku.
+Daftar tabel, gambar, dan persamaan kosong sampai Update Table dijalankan. Isi
+naskah tidak diubah.
 
 ### Cara menghasilkan ulang
 

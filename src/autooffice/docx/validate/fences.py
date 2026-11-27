@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 
 from markdown_it import MarkdownIt
 
-MARKDOWN = MarkdownIt("commonmark").enable("table")
+MARKDOWN = MarkdownIt("commonmark", options_update={"store_labels": True}).enable("table")
 
 INLINE_CODE_RE = re.compile(r"(`+)(.*?)\1")
 _CODE_TOKEN_TYPES = frozenset({"fence", "code_block"})

@@ -20,10 +20,12 @@ from .assets import (
 from .body_order import BodyOrderIssue, check_body_order
 from .captions import (
     CaptionIssue,
+    SourceCaption,
     body_start_line,
     check_markdown,
     check_text,
     ensure_valid,
+    source_captions,
     validate_markdown,
 )
 from .errors import BODY_ORDER_CODE, CAPTION_CODE, ValidationError
@@ -36,6 +38,7 @@ __all__ = [
     "BodyOrderIssue",
     "CaptionIssue",
     "ImageReference",
+    "SourceCaption",
     "ValidationError",
     "body_start_line",
     "check_body_order",
@@ -43,6 +46,7 @@ __all__ = [
     "check_text",
     "ensure_valid",
     "image_references",
+    "source_captions",
     "validate_image_assets",
     "validate_markdown",
 ]

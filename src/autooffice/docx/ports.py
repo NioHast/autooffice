@@ -28,5 +28,5 @@ class PackagePort(Protocol):
     def apply_heading_numbering(self, num_id: int) -> None:
         """Pasang definisi numbering heading ``num_id`` pada style Heading1-3."""
 
-    def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
+    def verify(self, *, caption_labels: Mapping[str, str]) -> None:
         """Verifikasi section, footer, field, dan footnote sebelum simpan."""

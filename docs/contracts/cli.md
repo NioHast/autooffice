@@ -88,6 +88,13 @@ pernah menulis output dan `doctor` hanya memeriksa environment. `check` pada
 `.yaml` menerima `--target` dan `--theme`, tetapi `--target` hanya divalidasi
 dan tidak mempersempit pemeriksaan.
 
+`check` pada `.md` juga menolak kegagalan statis yang pasti terjadi saat
+build: prefix caption manual pada caption tabel, alt text gambar, atau label
+persamaan memakai kode `CAPTION-TEXT-PREFIX` saat caption aktif dan
+`PACKAGE-VERIFY` saat caption nonaktif; fence PlantUML atau `{.plantuml}`
+memakai kode `DOCX-ASSET`. Validasi ini tidak memanggil Pandoc dan tidak
+memeriksa keberadaan berkas gambar.
+
 Tidak ada mode sync deck. Target `slides` selalu push satu arah; `pull`,
 `diff`, dan `apply` tidak tersedia.
 
@@ -117,7 +124,7 @@ Bentuk `check --json`:
 Bentuk `build --json`:
 
 ```json
-{"issues": [], "kind": "deck", "manifest": "out/build.json", "ok": true, "output": "out/deck.pptx", "pages": null, "slides": 2, "warnings": []}
+{"dry_run": false, "issues": [], "kind": "deck", "manifest": "out/build.json", "ok": true, "output": "out/deck.pptx", "pages": null, "presentation_url": null, "slides": 2, "warnings": []}
 ```
 
 Field:
@@ -128,13 +135,15 @@ Field:
 | `kind` | string atau null | `docx`, `deck`, atau `null` bila input tidak dapat dikenali. |
 | `issues` | array | Setiap item `{code, path, severity, message}`; `severity` hanya `error` atau `warning`. |
 | `warnings` | array string | Warning manusia yang tidak menjadi issue. |
-| `output` | string atau null | Path artefak final; `null` bila build gagal. Hanya pada `build`. |
-| `manifest` | string atau null | Path manifest build; `null` bila tidak ada. Hanya pada `build`. |
+| `output` | string atau null | Path artefak final berbentuk berkas; `null` bila belum ada artefak, termasuk dry-run, target `slides` tanpa berkas lokal, atau build yang gagal sebelum menulis. Pada build parsial, berisi path artefak yang sudah selesai. Hanya pada `build`. |
+| `presentation_url` | string atau null | URL Google Slides untuk target `slides`; `null` untuk target lain, dry-run, atau bila publish gagal. Hanya pada `build`. |
+| `manifest` | string atau null | Path manifest build; `null` bila tidak ada atau pada dry-run. Hanya pada `build`. |
 | `slides` | integer atau null | Jumlah slide deck; `null` untuk DOCX. Hanya pada `build`. |
 | `pages` | integer atau null | Jumlah halaman bila diukur; `null` bila tidak diukur. Hanya pada `build`. |
+| `dry_run` | boolean | `true` bila perintah dijalankan dengan `--dry-run`; `false` untuk build biasa. Hanya pada `build`. |
 
-`check` tidak memuat `output`, `manifest`, `slides`, atau `pages`. `build`
-selalu memuat kedelapan field di atas.
+`check` tidak memuat `output`, `presentation_url`, `manifest`, `slides`,
+`pages`, atau `dry_run`. `build` selalu memuat seluruh field di atas.
 
 ## Penamaan output
 
@@ -159,7 +168,9 @@ Input `.yaml`:
   bila `transcripts.md` ada.
 - Target `slides` membangun PPTX di workspace sementara, meng-upload, dan
   menulis state `.autooffice/state/<stem>.json` di samping YAML. Tanpa
-  `--keep`, PPTX sementara tidak ditinggalkan.
+  `--keep`, PPTX sementara tidak ditinggalkan. Keberhasilan `slides`
+  melaporkan URL presentasi di `presentation_url`; `output` tetap `null`
+  karena tidak ada artefak berkas final di mesin lokal.
 - Workspace target `pptx` memakai pola `.<stem>-*`; target `slides` memakai
   `.<stem>-slides-*`. Untuk `deck.yaml`, contohnya `.deck-*` dan
   `.deck-slides-*`. `--keep` mempertahankannya dan mencetak
@@ -183,9 +194,13 @@ Dry-run tidak menulis output, state, atau workspace dan tidak memanggil
 Google. Untuk deck, keluaran sukses memuat `[OK] dry-run <input>: valid`,
 `[INFO] slide: N`, dan `[INFO] target: <targets>`; peringatan copy dicetak
 tanpa mengubah exit code, sedangkan error copy atau aset mengembalikan 1.
+Dengan `--json`, dry-run memuat `"dry_run": true`, sedangkan `output` dan
+`manifest` bernilai `null` karena belum ada artefak yang dibuat.
 
 File final ditulis atomik. Output yang sudah selesai tidak dihapus saat target
-lain gagal, tetapi exit code tetap nonzero dan ringkasan diberikan.
+lain gagal, tetapi exit code tetap nonzero, warning tetap dilaporkan, dan
+`output` memuat path artefak yang sudah selesai (misalnya PPTX saat target
+Slides gagal).
 
 ## Exit code
 
