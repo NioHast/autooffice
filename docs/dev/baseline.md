@@ -5,8 +5,8 @@ serta baseline byte PPTX untuk dua deck v2. Baseline dipakai sebagai pembanding
 saat mengubah engine, filter, `reference.docx`, template deck, atau isi contoh;
 angka di sini bukan jaminan kualitas visual.
 
-Baseline deck v2 terakhir diukur pada commit `5f60606` setelah migrasi grid
-areas dan varian tabel; baseline DOCX tidak berubah.
+Baseline deck v2 terakhir diukur pada commit `2727234` setelah migrasi grid
+areas dan penyesuaian varian tabel; baseline DOCX tidak berubah.
 
 ## Daftar Isi
 
@@ -20,7 +20,7 @@ areas dan varian tabel; baseline DOCX tidak berubah.
 - [Template](#template)
 - [Baseline](#baseline-1)
 - [Re-baseline `bc14f4e`](#re-baseline-bc14f4e)
-- [Re-baseline grid areas](#re-baseline-grid-areas)
+- [Re-baseline grid areas dan varian tabel](#re-baseline-grid-areas-dan-varian-tabel)
 - [Kondisi pengukuran deck](#kondisi-pengukuran-1)
 - [Determinisme](#determinisme)
 - [Baseline DOCX tetap berlaku](#baseline-docx-tetap-berlaku)
@@ -112,7 +112,7 @@ output byte-identik. Jangan menyalin hash demo ke dokumen ini.
 
 Metpen diukur manual pada 2026-11-27:
 `C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo) memiliki hash
-`120d10e8efc1966be1094860e67ffbb6b04a9cd16207150c8bec31ea9f47f740`,
+`c17cd412a6da2a6115933b2bab77d66c9b385fb1195994c67e2ca537d3f448bf`,
 15 slide, dan 0 warning. Deck itu berada di repo lain sehingga tidak dapat
 diverifikasi gate `deck-corpus`; hash diukur dari dua build terpisah yang
 `cmp` byte-identik.
@@ -147,16 +147,16 @@ sama. Template tidak berubah.
 Hash demo dan metpen diverifikasi ulang pada commit final `8cae8d8` (bukan hanya
 diukur sekali di `bc14f4e`); hasilnya sama dan template tidak berubah.
 
-### Re-baseline grid areas
+### Re-baseline grid areas dan varian tabel
 
-Re-baseline pada `5f60606` mengukur ulang kedua deck dan kedua template setelah
-migrasi spec v2 ke grid areas dan penambahan varian tabel `s`/`m`/`l`. Jumlah
-slide tidak berubah: demo 26 slide, metpen 15 slide; warning kedua deck tetap
-kosong.
+Re-baseline pada `2727234` mengukur ulang kedua deck setelah migrasi spec v2 ke
+grid areas dan penyesuaian varian tabel `s`/`m`/`l`. Jumlah slide tidak
+berubah: demo 26 slide, metpen 15 slide; warning kedua deck tetap kosong.
+Template tidak berubah sejak `5f60606`, jadi kedua hash template tetap sama.
 
 | Artefak | Hash baru |
 | --- | --- |
-| Metpen | `120d10e8efc1966be1094860e67ffbb6b04a9cd16207150c8bec31ea9f47f740` |
+| Metpen | `c17cd412a6da2a6115933b2bab77d66c9b385fb1195994c67e2ca537d3f448bf` |
 | `template-indigo.pptx` | `ff90c26dde46d7feb92c110597e8af105e4cc891e4dfe811e93b08f7f4c6f819` |
 | `template-hitam.pptx` | `aa96f669c02216b74059ef1452a1481a647f4c69c3317dc1195580106813ca6b` |
 
@@ -168,9 +168,11 @@ Penyebab perubahan:
 - Spec grid areas mengubah geometri internal template. Hasil akhir geometri 16
   layout tetap sama dengan kontrak, tetapi urutan shape matrix berubah sehingga
   byte PPTX dan hash template berubah.
-- Varian tabel `s`/`m`/`l` menggantikan ukuran tabel tunggal. Demo memakai
-  varian default `m` (13 pt); metpen juga tidak menulis `size` sehingga memakai
-  default yang sama.
+- Varian tabel `s`/`m`/`l` menggantikan ukuran tabel tunggal dan ukuran teksnya
+  disesuaikan menjadi 13 pt / 15 pt / 17 pt. Demo dan metpen tidak menulis
+  `size`, sehingga keduanya memakai varian default `m` 15 pt. Perubahan hash
+  deck bukan hanya akibat urutan shape: ukuran teks tabel pada kedua deck ikut
+  berubah dari baseline `5f60606` yang masih memakai `m` 13 pt.
 - Komponen `code`/`quote` belum dipakai di demo, jadi tidak memberi kontribusi
   langsung pada hash demo.
 
@@ -181,7 +183,9 @@ tabel, picture, dan notes tidak berubah jumlahnya: demo 4 chart, 2 tabel,
 
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-27 untuk re-baseline grid areas pada `5f60606`; pengukuran sebelumnya `bc14f4e` dan verifikasi `8cae8d8` tetap tercatat di atas.
+- Tanggal 2026-11-27 untuk re-baseline grid areas dan varian tabel pada
+  `2727234`; pengukuran sebelumnya `5f60606`, `bc14f4e`, dan verifikasi
+  `8cae8d8` tetap tercatat di atas.
 - AutoOffice 4.0.0, PlantUML 1.2026.10 (jar lokal), Java 21.0.13 Temurin.
 - `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` menunjuk instalasi lokal.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.

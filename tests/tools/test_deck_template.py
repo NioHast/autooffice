@@ -85,6 +85,19 @@ def _run(*arguments: Path | str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _first_byte_difference(actual: bytes, expected: bytes) -> str:
+    """Deskripsikan perbedaan byte pertama antara hasil generator dan template."""
+    for offset in range(min(len(actual), len(expected))):
+        if actual[offset] != expected[offset]:
+            return (
+                f"offset {offset}: generator 0x{actual[offset]:02x}, "
+                f"template 0x{expected[offset]:02x}"
+            )
+    if len(actual) != len(expected):
+        return f"panjang {len(actual)} byte != {len(expected)} byte"
+    return "tidak ada perbedaan"
+
+
 def _load_spec() -> dict[str, object]:
     loader = YAML(typ="safe", pure=True)
     data = loader.load(SPEC_PATH.read_text(encoding="utf-8"))
@@ -162,6 +175,20 @@ def test_build_twice_is_byte_identical(tmp_path: Path) -> None:
         entries = [info.filename for info in archive.infolist()]
         assert entries == sorted(entries)
         assert len({info.date_time for info in archive.infolist()}) == 1
+
+
+def test_generated_templates_match_committed_bytes(tmp_path: Path) -> None:
+    result = _run("--out-dir", tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    for theme in THEME_NAMES:
+        name = f"template-{theme}.pptx"
+        generated = (tmp_path / name).read_bytes()
+        committed = (TEMPLATE_DIR / name).read_bytes()
+        assert generated == committed, (
+            f"template-{theme}: hasil generator berbeda dari template committed; "
+            f"perbedaan pertama {_first_byte_difference(generated, committed)}"
+        )
 
 
 @pytest.mark.parametrize("theme", THEME_NAMES)
