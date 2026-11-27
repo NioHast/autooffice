@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "path": "src/autooffice/docx/data/formats/undip-msi/reference.docx",
-    "sha256": "44dc50e63a38f8de39aea5b93af31474dc5f46b3bb3f4c31344a66a9804f3d87",
-    "bytes": 13259,
+    "sha256": "be0e5d53de455ab56dab26f6abf9759aca17945f88aeca518f5b70f1c6bfd503",
+    "bytes": 13280,
     "partCount": 19
   },
   "theme": {
@@ -838,13 +838,9 @@
         "after": 36,
         "before": 36
       },
-      "ind": {
-        "firstLine": 0,
-        "left": 0,
-        "right": 0
-      },
+      "ind": null,
       "tabs": [],
-      "jc": "left",
+      "jc": null,
       "keepNext": null,
       "keepLines": null,
       "outlineLvl": null,
@@ -2540,6 +2536,80 @@
       "tabs": [],
       "jc": "left",
       "keepNext": true,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TableCell",
+      "name": "TableCell",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 36,
+        "before": 36,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 0,
+        "right": 0
+      },
+      "tabs": [],
+      "jc": "left",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TableHeader",
+      "name": "TableHeader",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": true,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 36,
+        "before": 36,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 0,
+        "right": 0
+      },
+      "tabs": [],
+      "jc": "center",
+      "keepNext": null,
       "keepLines": null,
       "outlineLvl": null,
       "numPr": null

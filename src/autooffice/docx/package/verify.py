@@ -26,6 +26,7 @@ from dataclasses import dataclass
 
 from lxml import etree
 
+from ..reference_styles import REQUIRED_REFERENCE_STYLE_IDS
 from . import fields
 from .docx import (
     DOCUMENT_PART,
@@ -421,6 +422,15 @@ def _absolute_path_violations(package: DocumentPackage) -> list[Violation]:
                     )
                 )
     return violations
+
+
+def verify_reference_styles(package: DocumentPackage) -> None:
+    """Pastikan reference mendefinisikan seluruh style paragraf yang ditulis filter."""
+    if not package.has_part(STYLES_PART):
+        raise PackageVerifyError(f"{STYLES_PART} tidak ada pada reference")
+    missing = sorted(set(REQUIRED_REFERENCE_STYLE_IDS) - _style_ids(package))
+    if missing:
+        raise PackageVerifyError("reference tidak memiliki style wajib: " + ", ".join(missing))
 
 
 def verify_package(package: DocumentPackage) -> tuple[Violation, ...]:

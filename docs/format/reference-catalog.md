@@ -9,9 +9,9 @@ Katalog memuat seluruh isi reference, termasuk style bawaan
 | Ringkasan | Nilai |
 | --- | --- |
 | Sumber | `src/autooffice/docx/data/formats/undip-msi/reference.docx` |
-| SHA-256 | `44dc50e63a38f8de39aea5b93af31474dc5f46b3bb3f4c31344a66a9804f3d87` |
-| Ukuran | 13259 byte (19 part) |
-| Style | 71 |
+| SHA-256 | `be0e5d53de455ab56dab26f6abf9759aca17945f88aeca518f5b70f1c6bfd503` |
+| Ukuran | 13280 byte (19 part) |
+| Style | 73 |
 | Numbering | 3 abstractNum, 3 num, 15 level |
 | Footer | 3 |
 | Tema | major `Aptos Display`, minor `Aptos` |
@@ -133,6 +133,8 @@ setengah poin apa adanya (`w:sz`).
 | TOCHeading | TOC Heading | paragraph | Normal | Times New Roman | 24 | ya | — | 000000 |
 | Table | Table | table | TableNormal | — | — | — | — | — |
 | TableCaption | Table Caption | paragraph | Normal | Times New Roman | 24 | — | — | — |
+| TableCell | TableCell | paragraph | Normal | — | — | — | — | — |
+| TableHeader | TableHeader | paragraph | Normal | — | — | ya | — | — |
 | TableofFigures | table of figures | paragraph | Normal | Times New Roman | 24 | — | — | 000000 |
 | Title | Title | paragraph | Normal | tema majorHAnsi/majorBidi/majorEastAsia | 56 | — | — | — |
 | TitleChar | Title Char | character | DefaultParagraphFont | tema majorHAnsi/majorBidi/majorEastAsia | 56 | — | — | — |
@@ -155,7 +157,7 @@ setengah poin apa adanya (`w:sz`).
 | BodyTextChar | — | — | — | — | — | — | — | — |
 | Caption | before=0 after=120 | — | — | — | — | — | — | — |
 | CaptionedFigure | — | — | — | ya | — | — | — | — |
-| Compact | before=36 after=36 | left=0 right=0 firstLine=0 | left | — | — | — | — | — |
+| Compact | before=36 after=36 | — | — | — | — | — | — | — |
 | CoverCourse | before=454 after=0 line=300 lineRule=auto | — | center | — | — | — | — | — |
 | CoverImage | after=0 | — | center | — | — | — | — | — |
 | CoverInstitution | after=0 line=300 lineRule=auto | — | center | — | — | — | — | — |
@@ -209,6 +211,8 @@ setengah poin apa adanya (`w:sz`).
 | TOCHeading | before=0 after=0 line=360 lineRule=auto | firstLine=0 | center | — | — | 9 | numId=0 | — |
 | Table | — | — | — | — | — | — | — | — |
 | TableCaption | before=0 after=0 line=240 lineRule=auto | left=0 right=0 firstLine=0 | left | ya | — | — | — | — |
+| TableCell | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | left | — | — | — | — | — |
+| TableHeader | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | center | — | — | — | — | — |
 | TableofFigures | before=0 after=0 line=360 lineRule=auto | left=0 right=0 firstLine=0 | left | — | — | — | — | right@7937 leader=dot |
 | Title | after=80 line=240 lineRule=auto | — | center | — | — | — | — | — |
 | TitleChar | — | — | — | — | — | — | — | — |

@@ -750,3 +750,13 @@ def test_gate_wires_removed_features_before_tests() -> None:
     assert names.index("removed-features") < names.index("tests")
     assert step.blocking is True
     assert step.command == ("uv", "run", "python", "tools/quality/check_removed_features.py")
+
+
+def test_opt_in_com_measurement_import_is_allowed(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        check_removed_features.COM_MEASUREMENT_FILE,
+        "import win32com.client\n",
+    )
+
+    assert _violations(tmp_path) == ()

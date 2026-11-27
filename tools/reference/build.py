@@ -289,6 +289,21 @@ class ReferenceSpec:
     # Tabel selebar bidang teks 100%; panduan.md hal. 9 (TBL-01) menetapkan
     # tabel rata tengah terhadap batas kiri dan kanan halaman.
     table_width_pct: int = 5000
+    # Border tabel 1 pt hitam; panduan.md hal. 9 tidak mengatur border tabel,
+    # nilai ini permintaan pengguna.
+    table_border_size_eighth_points: int = 8
+    table_border_color: str = "000000"
+    # Margin sel tabel; panduan.md hal. 9 tidak mengatur margin sel, nilai
+    # mengikuti kontrak format.
+    table_cell_margin_top_twips: int = 80
+    table_cell_margin_left_twips: int = 120
+    table_cell_margin_bottom_twips: int = 80
+    table_cell_margin_right_twips: int = 120
+    # Spasi isi sel tabel; panduan.md hal. 9 tidak mengatur spasi dalam tabel,
+    # nilai mengikuti Compact dan BodyText yang berlaku.
+    table_cell_space_before_twips: int = 36
+    table_cell_space_after_twips: int = 36
+    table_cell_line_twips: int = 360
     # Indentasi butir daftar 720 twip; panduan.md tidak menetapkan angka ini,
     # nilai mengikuti kontrak format.
     list_indent_twips: int = 720
@@ -414,6 +429,8 @@ REQUIRED_STYLE_IDS = (
     "ListHeading",
     "TableofFigures",
     "Table",
+    "TableHeader",
+    "TableCell",
     "FigureTable",
     "Figure",
     "ListParagraph",
@@ -686,25 +703,6 @@ def _style_body_text(spec: ReferenceSpec) -> etree._Element:
         font=spec.body_font,
         size_half_points=spec.body_size_half_points,
     )
-    return style
-
-
-def _style_compact(spec: ReferenceSpec) -> etree._Element:
-    """Buat style ``Compact``: sel tabel dan daftar rapat tanpa indentasi."""
-
-    style = _new_style("Compact", custom=True)
-    _add_style_name(style, "Compact")
-    _add_style_child(style, "basedOn", "BodyText")
-    _add_bool(style, "qFormat")
-
-    ppr = etree.SubElement(style, _w("pPr"))
-    # Spasi rapat 36 twip sebelum dan sesudah; nilai diwarisi dari base.
-    _add_property(ppr, "spacing", {"before": "36", "after": "36"})
-    # Sel tabel dan daftar rapat tidak memakai indentasi; panduan.md hal. 9
-    # (TBL-03) tidak mengatur indentasi sel.
-    _add_property(ppr, "ind", {"left": "0", "right": "0", "firstLine": "0"})
-    # Sel tabel dan daftar rapat rata kiri; panduan.md hal. 9 (TBL-03).
-    _add_property(ppr, "jc", {"val": "left"})
     return style
 
 
@@ -1101,59 +1099,63 @@ def _style_table_of_figures(spec: ReferenceSpec) -> etree._Element:
     return style
 
 
-def _add_table_borders(tbl_pr: etree._Element) -> None:
-    """Tambahkan border penuh pada ``w:tblPr``."""
+def _add_table_borders(tbl_pr: etree._Element, spec: ReferenceSpec) -> None:
+    """Tambahkan border penuh 1 pt hitam pada ``w:tblPr``."""
 
     borders = etree.SubElement(tbl_pr, _w("tblBorders"))
-    # Border tabel tidak diatur panduan.md; nilai mengikuti kontrak format,
-    # topik tabel panduan.md hal. 9.
+    # Border tabel tidak diatur panduan.md; ukuran dan warna hitam merupakan
+    # permintaan pengguna, bukan aturan panduan.
     for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
         border = etree.SubElement(borders, _w(side))
         border.set(_w("val"), "single")
-        border.set(_w("sz"), "8")
+        border.set(_w("sz"), str(spec.table_border_size_eighth_points))
         border.set(_w("space"), "0")
-        border.set(_w("color"), "000000")
+        border.set(_w("color"), spec.table_border_color)
 
 
-def _add_table_cell_margins(tbl_pr: etree._Element) -> None:
+def _add_table_no_borders(tbl_pr: etree._Element) -> None:
+    """Tambahkan border kosong pada ``w:tblPr`` untuk tabel bergambar."""
+
+    borders = etree.SubElement(tbl_pr, _w("tblBorders"))
+    # Tabel gambar tidak menggambar border; border 1 pt milik tabel isi tidak
+    # boleh membingkai gambar.
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = etree.SubElement(borders, _w(side))
+        border.set(_w("val"), "nil")
+
+
+def _add_table_cell_margins(tbl_pr: etree._Element, spec: ReferenceSpec) -> None:
     """Tambahkan margin sel pada ``w:tblPr``."""
 
     cell_margin = etree.SubElement(tbl_pr, _w("tblCellMar"))
     # Margin sel tidak diatur panduan.md; nilai mengikuti kontrak format,
     # topik tabel panduan.md hal. 9.
-    for side, width in (("top", "80"), ("left", "120"), ("bottom", "80"), ("right", "120")):
+    margins = (
+        ("top", spec.table_cell_margin_top_twips),
+        ("left", spec.table_cell_margin_left_twips),
+        ("bottom", spec.table_cell_margin_bottom_twips),
+        ("right", spec.table_cell_margin_right_twips),
+    )
+    for side, width in margins:
         margin = etree.SubElement(cell_margin, _w(side))
-        margin.set(_w("w"), width)
+        margin.set(_w("w"), str(width))
         margin.set(_w("type"), "dxa")
 
 
 def _add_table_first_row(style: etree._Element) -> None:
-    """Tambahkan format baris judul tabel: tebal, rata tengah, spasi satu baris."""
+    """Tambahkan perataan vertikal sel header pada format kondisional tabel."""
 
     first_row = etree.SubElement(style, _w("tblStylePr"))
     first_row.set(_w("type"), "firstRow")
-    first_ppr = etree.SubElement(first_row, _w("pPr"))
-    # Sel header tabel rata tengah; panduan.md hal. 9 (TBL-01, TBL-03).
-    _add_property(first_ppr, "jc", {"val": "center"})
-    _add_property(
-        first_ppr,
-        "spacing",
-        {"before": "60", "after": "60", "line": "240", "lineRule": "auto"},
-    )
-    _add_property(
-        first_ppr,
-        "ind",
-        {"left": "0", "right": "0", "firstLine": "0"},
-    )
-    first_rpr = etree.SubElement(first_row, _w("rPr"))
-    _add_bool(first_rpr, "b")
-    _add_bool(first_rpr, "bCs")
     first_tcpr = etree.SubElement(first_row, _w("tcPr"))
+    # Perataan vertikal sel adalah properti tabel; perataan horizontal dan
+    # tebal huruf ditangani style paragraf per peran karena style paragraf
+    # mengalahkan format kondisional tabel.
     _add_property(first_tcpr, "vAlign", {"val": "center"})
 
 
-def _style_table() -> etree._Element:
-    """Buat style tabel dengan border penuh dan header tebal."""
+def _style_table(spec: ReferenceSpec) -> etree._Element:
+    """Buat style tabel dengan border penuh dan header dengan perataan vertikal."""
 
     style = _new_style("Table", style_type="table")
     _add_style_name(style, "Table")
@@ -1163,8 +1165,8 @@ def _style_table() -> etree._Element:
 
     tbl_pr = etree.SubElement(style, _w("tblPr"))
     _add_property(tbl_pr, "tblInd", {"w": "0", "type": "dxa"})
-    _add_table_borders(tbl_pr)
-    _add_table_cell_margins(tbl_pr)
+    _add_table_borders(tbl_pr, spec)
+    _add_table_cell_margins(tbl_pr, spec)
     _add_table_first_row(style)
     return style
 
@@ -1175,7 +1177,8 @@ def _style_figure_table(spec: ReferenceSpec) -> etree._Element:
     Pandoc membungkus gambar yang tidak berupa satu paragraf gambar ke dalam
     tabel dengan ``w:tblStyle`` ``FigureTable`` agar gambar dapat diratakan.
     Panduan hanya menetapkan tabel rata tengah dan selebar batas kiri-kanan
-    halaman; panduan.md hal. 9 (TBL-01).
+    halaman; panduan.md hal. 9 (TBL-01). Tabel ini tidak memakai border agar
+    bingkai gambar tidak mendapat border 1 pt milik tabel isi.
     """
 
     style = _new_style("FigureTable", style_type="table")
@@ -1195,10 +1198,60 @@ def _style_figure_table(spec: ReferenceSpec) -> etree._Element:
     # hal. 9 (TBL-01).
     _add_property(tbl_pr, "jc", {"val": "center"})
     _add_property(tbl_pr, "tblInd", {"w": "0", "type": "dxa"})
-    _add_table_borders(tbl_pr)
-    _add_table_cell_margins(tbl_pr)
-    _add_table_first_row(style)
+    _add_table_no_borders(tbl_pr)
+    _add_table_cell_margins(tbl_pr, spec)
     return style
+
+
+def _style_table_cell_role(
+    spec: ReferenceSpec,
+    style_id: str,
+    *,
+    alignment: str,
+    bold: bool,
+) -> etree._Element:
+    """Buat style paragraf satu peran sel tabel tanpa indentasi."""
+
+    style = _new_style(style_id, custom=True)
+    _add_style_name(style, style_id)
+    _add_style_child(style, "basedOn", "Normal")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    _add_property(
+        ppr,
+        "spacing",
+        {
+            "before": str(spec.table_cell_space_before_twips),
+            "after": str(spec.table_cell_space_after_twips),
+            "line": str(spec.table_cell_line_twips),
+            "lineRule": "auto",
+        },
+    )
+    _add_property(ppr, "ind", {"left": "0", "right": "0", "firstLine": "0"})
+    _add_property(ppr, "jc", {"val": alignment})
+
+    if bold:
+        rpr = etree.SubElement(style, _w("rPr"))
+        _add_bool(rpr, "b")
+        _add_bool(rpr, "bCs")
+    return style
+
+
+def _style_table_header(spec: ReferenceSpec) -> etree._Element:
+    """Buat style ``TableHeader``: header tabel rata tengah dan tebal.
+
+    Rata tengah dan tebal adalah permintaan pengguna; panduan.md hal. 9 hanya
+    mengatur caption dan posisi tabel, bukan perataan atau tebal isi tabel.
+    """
+
+    return _style_table_cell_role(spec, "TableHeader", alignment="center", bold=True)
+
+
+def _style_table_cell(spec: ReferenceSpec) -> etree._Element:
+    """Buat style ``TableCell``: isi tabel rata kiri tanpa indentasi."""
+
+    return _style_table_cell_role(spec, "TableCell", alignment="left", bold=False)
 
 
 def _style_figure() -> etree._Element:
@@ -1445,8 +1498,9 @@ def _style_replacements(spec: ReferenceSpec) -> dict[str, etree._Element]:
         "TOCHeading": _style_toc_heading(spec),
         "ListHeading": _style_list_heading(spec),
         "TableofFigures": _style_table_of_figures(spec),
-        "Compact": _style_compact(spec),
-        "Table": _style_table(),
+        "Table": _style_table(spec),
+        "TableHeader": _style_table_header(spec),
+        "TableCell": _style_table_cell(spec),
         "FigureTable": _style_figure_table(spec),
         "Figure": _style_figure(),
         "ListParagraph": _style_list_paragraph(spec),

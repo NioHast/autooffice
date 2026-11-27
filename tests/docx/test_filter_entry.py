@@ -144,6 +144,7 @@ def test_registry_runs_transforms_in_declared_order() -> None:
 def test_default_transforms_keep_canonical_order() -> None:
     assert [transform.name for transform in TRANSFORMS] == [
         "captions",
+        "tables",
         "toc",
         "equations",
         "lists",

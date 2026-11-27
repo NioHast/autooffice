@@ -22,12 +22,13 @@ from typing import Any
 from autooffice.docx.errors import FilterError
 from autooffice.docx.filter import meta
 from autooffice.docx.filter.equations import EQUATION_STYLE
+from autooffice.docx.reference_styles import LIST_HEADING_STYLE
 
 __all__ = ["CATEGORIES", "ListSpec", "apply", "category_spec"]
 
 _MARKER_PATTERN = re.compile(r"<!--\s*(?P<name>[A-Za-z0-9_-]+)\s*-->")
 _APPENDIX_PATTERN = re.compile(r"^Lampiran\s+\d+\b", re.IGNORECASE)
-_STYLE = "ListHeading"
+_STYLE = LIST_HEADING_STYLE
 _ENTRY_STYLE = "TableofFigures"
 _TITLES_KEY = "titles"
 _TEXT_BLOCKS = frozenset({"Plain", "Para"})
