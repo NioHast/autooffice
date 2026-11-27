@@ -411,6 +411,7 @@ REQUIRED_STYLE_IDS = (
     "TOC2",
     "TOC3",
     "TOCHeading",
+    "ListHeading",
     "TableofFigures",
     "Table",
     "FigureTable",
@@ -685,6 +686,25 @@ def _style_body_text(spec: ReferenceSpec) -> etree._Element:
         font=spec.body_font,
         size_half_points=spec.body_size_half_points,
     )
+    return style
+
+
+def _style_compact(spec: ReferenceSpec) -> etree._Element:
+    """Buat style ``Compact``: sel tabel dan daftar rapat tanpa indentasi."""
+
+    style = _new_style("Compact", custom=True)
+    _add_style_name(style, "Compact")
+    _add_style_child(style, "basedOn", "BodyText")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    # Spasi rapat 36 twip sebelum dan sesudah; nilai diwarisi dari base.
+    _add_property(ppr, "spacing", {"before": "36", "after": "36"})
+    # Sel tabel dan daftar rapat tidak memakai indentasi; panduan.md hal. 9
+    # (TBL-03) tidak mengatur indentasi sel.
+    _add_property(ppr, "ind", {"left": "0", "right": "0", "firstLine": "0"})
+    # Sel tabel dan daftar rapat rata kiri; panduan.md hal. 9 (TBL-03).
+    _add_property(ppr, "jc", {"val": "left"})
     return style
 
 
@@ -995,6 +1015,47 @@ def _style_toc_heading(spec: ReferenceSpec) -> etree._Element:
     return style
 
 
+def _style_list_heading(spec: ReferenceSpec) -> etree._Element:
+    """Buat style judul daftar tabel dan gambar tanpa numbering bab."""
+
+    style = _new_style("ListHeading")
+    _add_style_name(style, "List Heading")
+    _add_style_child(style, "basedOn", "TOCHeading")
+    _add_style_child(style, "next", "Normal")
+    _add_bool(style, "qFormat")
+
+    ppr = etree.SubElement(style, _w("pPr"))
+    # Judul daftar tabel/gambar tidak boleh mendapat label BAB; panduan.md
+    # hal. 27-31 (DFT-06).
+    _add_numbering(ppr, level=None, num_id=0)
+    # Judul daftar 1,5 spasi tanpa jarak tambahan; panduan.md hal. 6
+    # (FNT-03) dan hal. 27-31 (DFT-06).
+    _add_property(
+        ppr,
+        "spacing",
+        {
+            "before": "0",
+            "after": "0",
+            "line": str(spec.body_line_twips),
+            "lineRule": "auto",
+        },
+    )
+    _add_property(ppr, "ind", {"firstLine": "0"})
+    # Judul daftar rata tengah; panduan.md hal. 27-31 (DFT-06).
+    _add_property(ppr, "jc", {"val": "center"})
+    _add_property(ppr, "outlineLvl", {"val": "9"})
+
+    rpr = etree.SubElement(style, _w("rPr"))
+    _add_run_properties(
+        rpr,
+        font=spec.body_font,
+        size_half_points=spec.body_size_half_points,
+        bold=True,
+        color="000000",
+    )
+    return style
+
+
 def _style_table_of_figures(spec: ReferenceSpec) -> etree._Element:
     """Buat style entri daftar tabel dan gambar."""
 
@@ -1049,9 +1110,9 @@ def _add_table_borders(tbl_pr: etree._Element) -> None:
     for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
         border = etree.SubElement(borders, _w(side))
         border.set(_w("val"), "single")
-        border.set(_w("sz"), "4")
+        border.set(_w("sz"), "8")
         border.set(_w("space"), "0")
-        border.set(_w("color"), "8C8C8C")
+        border.set(_w("color"), "000000")
 
 
 def _add_table_cell_margins(tbl_pr: etree._Element) -> None:
@@ -1067,12 +1128,13 @@ def _add_table_cell_margins(tbl_pr: etree._Element) -> None:
 
 
 def _add_table_first_row(style: etree._Element) -> None:
-    """Tambahkan format baris judul tabel: tebal, rata kiri, spasi satu baris."""
+    """Tambahkan format baris judul tabel: tebal, rata tengah, spasi satu baris."""
 
     first_row = etree.SubElement(style, _w("tblStylePr"))
     first_row.set(_w("type"), "firstRow")
     first_ppr = etree.SubElement(first_row, _w("pPr"))
-    _add_property(first_ppr, "jc", {"val": "left"})
+    # Sel header tabel rata tengah; panduan.md hal. 9 (TBL-01, TBL-03).
+    _add_property(first_ppr, "jc", {"val": "center"})
     _add_property(
         first_ppr,
         "spacing",
@@ -1381,7 +1443,9 @@ def _style_replacements(spec: ReferenceSpec) -> dict[str, etree._Element]:
         "TOC2": _style_toc_entry(spec, 2),
         "TOC3": _style_toc_entry(spec, 3),
         "TOCHeading": _style_toc_heading(spec),
+        "ListHeading": _style_list_heading(spec),
         "TableofFigures": _style_table_of_figures(spec),
+        "Compact": _style_compact(spec),
         "Table": _style_table(),
         "FigureTable": _style_figure_table(spec),
         "Figure": _style_figure(),

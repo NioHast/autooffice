@@ -39,6 +39,7 @@ REQUIRED_STYLE_IDS = frozenset(
         "TOC2",
         "TOC3",
         "TOCHeading",
+        "ListHeading",
         "TableofFigures",
         "Table",
         "Figure",
