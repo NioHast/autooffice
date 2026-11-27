@@ -2,6 +2,6 @@
   "figures/src/01-authoring-flow.puml": {
     "output": "figures/out/01-authoring-flow.png",
     "source_sha256": "bf2751828decffd98a8b41b128a38b28aaf001abdacbfb49337a941202045dca",
-    "output_sha256": "10088478772d08817116ffd801cd45ac8916a550f043206a001bc4d334a5a672"
+    "output_sha256": "dc6e55f2c4e3c71bcc6c579c80778fbdb2a8e16bff6d0f2b915f2e3bf961af1a"
   }
 }

@@ -2,6 +2,6 @@
   "figures/src/alur-check-build.puml": {
     "output": "figures/out/alur-check-build.png",
     "source_sha256": "0a913d2360eeb92581d02590362c5917c01506752dd402c6cde55ff7004d6695",
-    "output_sha256": "18dbc7a560871b4815d8b913dd546c05efbd4f7db984165e325915218653860c"
+    "output_sha256": "282c7827555e8fe1495ecec0cf282a51de6bdcd78e8e8bec0468a5473ad71896"
   }
 }
