@@ -24,6 +24,7 @@ def _builder(
     payloads: tuple[bytes, ...],
     *,
     slide_count: int = 26,
+    slide_counts: tuple[int, ...] | None = None,
     theme: str = "indigo",
     warnings: tuple[str, ...] = (),
 ) -> tuple[check_deck_corpus.BuildCallable, list[Path]]:
@@ -32,17 +33,36 @@ def _builder(
 
     def build(source: Path, output: Path) -> _FakeBuild:
         del source
+        index = len(calls)
         calls.append(output)
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_bytes(payloads[len(calls) - 1])
+        output.write_bytes(payloads[index])
         return _FakeBuild(
             output=output,
             warnings=warnings,
-            slide_count=slide_count,
+            slide_count=slide_count if slide_counts is None else slide_counts[index],
             theme=theme,
         )
 
     return build, calls
+
+
+def _artifact(
+    *,
+    sha256: str,
+    slides: int = 26,
+    theme: str = "indigo",
+    source: str = "examples/demo-deck/deck.yaml",
+) -> dict[str, object]:
+    """Entri baseline satu artefak."""
+    return {"source": source, "sha256": sha256, "slides": slides, "theme": theme}
+
+
+def _write_baseline(tmp_path: Path, artifacts: dict[str, object]) -> Path:
+    """Tulis baseline bentuk daftar artefak."""
+    path = tmp_path / "deck-baseline.json"
+    path.write_text(json.dumps({"artifacts": artifacts}), encoding="utf-8")
+    return path
 
 
 def _baseline(
@@ -53,21 +73,37 @@ def _baseline(
     theme: str = "indigo",
     source: str = "examples/demo-deck/deck.yaml",
 ) -> Path:
-    path = tmp_path / "deck-baseline.json"
-    path.write_text(
-        json.dumps(
-            {
-                "demo": {
-                    "source": source,
-                    "sha256": sha256,
-                    "slides": slides,
-                    "theme": theme,
-                }
-            }
-        ),
-        encoding="utf-8",
+    return _write_baseline(
+        tmp_path,
+        {
+            "demo": _artifact(
+                sha256=sha256,
+                slides=slides,
+                theme=theme,
+                source=source,
+            )
+        },
     )
-    return path
+
+
+def _two_artifact_baseline(
+    tmp_path: Path,
+    *,
+    demo_sha256: str,
+    showcase_sha256: str,
+) -> Path:
+    """Baseline dua artefak dengan hash dan jumlah slide masing-masing."""
+    return _write_baseline(
+        tmp_path,
+        {
+            "demo": _artifact(sha256=demo_sha256, slides=26),
+            "showcase": _artifact(
+                sha256=showcase_sha256,
+                slides=29,
+                source="examples/showcase-deck/deck.yaml",
+            ),
+        },
+    )
 
 
 def _environ(tmp_path: Path) -> dict[str, str]:
@@ -118,6 +154,70 @@ def test_matching_hash_passes_and_cleans_workspace(
     assert calls[0].parent != calls[1].parent
     assert digest in result.messages[0]
     assert not workspace.exists()
+
+
+def test_two_artifacts_build_twice_and_report_time(tmp_path: Path) -> None:
+    demo = b"demo-bytes"
+    showcase = b"showcase-bytes"
+    build, calls = _builder(
+        (demo, demo, showcase, showcase),
+        slide_counts=(26, 26, 29, 29),
+    )
+
+    result = check_deck_corpus.check(
+        _two_artifact_baseline(
+            tmp_path,
+            demo_sha256=hashlib.sha256(demo).hexdigest(),
+            showcase_sha256=hashlib.sha256(showcase).hexdigest(),
+        ),
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    text = "\n".join(result.messages)
+    assert result.exit_code == 0
+    assert len(calls) == 4
+    assert calls[0].parent != calls[1].parent
+    assert calls[2].parent != calls[3].parent
+    assert calls[0].parent != calls[2].parent
+    assert hashlib.sha256(demo).hexdigest() in text
+    assert hashlib.sha256(showcase).hexdigest() in text
+    assert "[OK] deck-corpus demo" in text
+    assert "[OK] deck-corpus showcase" in text
+    assert "29 slide" in text
+    assert "detik" in text
+
+
+def test_wrong_hash_names_the_failing_artifact(tmp_path: Path) -> None:
+    demo = b"demo-bytes"
+    showcase = b"showcase-bytes"
+    expected = "0" * 64
+    build, calls = _builder(
+        (demo, demo, showcase, showcase),
+        slide_counts=(26, 26, 29, 29),
+    )
+
+    result = check_deck_corpus.check(
+        _two_artifact_baseline(
+            tmp_path,
+            demo_sha256=hashlib.sha256(demo).hexdigest(),
+            showcase_sha256=expected,
+        ),
+        build=build,
+        environ=_environ(tmp_path),
+    )
+
+    text = "\n".join(result.messages)
+    assert result.exit_code == 1
+    assert len(calls) == 4
+    assert "[OK] deck-corpus demo" in text
+    failures = [
+        message for message in result.messages if message.startswith("[GAGAL] deck-corpus showcase")
+    ]
+    assert failures
+    assert not any(message.startswith("[GAGAL] deck-corpus demo") for message in result.messages)
+    assert hashlib.sha256(showcase).hexdigest() in text
+    assert expected in text
 
 
 def test_builds_use_separate_temp_copies_and_leave_repo_cache_absent(
@@ -279,24 +379,42 @@ def test_missing_source_fails_before_skip(tmp_path: Path) -> None:
     ("payload", "fragment"),
     [
         ("{", "tidak dapat dibaca"),
-        ('{"demo": []}', "demo wajib"),
+        ("[]", "wajib berupa mapping"),
+        ('{"artifacts": []}', "artifacts wajib"),
+        ('{"artifacts": {}}', "minimal satu"),
+        ('{"artifacts": {"demo": []}}', "demo wajib"),
         (
-            '{"demo": {"source": "examples/demo-deck/deck.yaml", '
-            '"sha256": "abc", "slides": 26, "theme": "indigo"}}',
+            '{"artifacts": {"demo": {"source": "examples/demo-deck/deck.yaml", '
+            '"sha256": "abc", "slides": 26, "theme": "indigo"}}}',
             "sha256",
         ),
         (
-            '{"demo": {"source": "examples/demo-deck/deck.yaml", '
-            '"sha256": "' + "0" * 64 + '", "slides": "26", "theme": "indigo"}}',
+            '{"artifacts": {"demo": {"source": "examples/demo-deck/deck.yaml", '
+            '"sha256": "' + "0" * 64 + '", "slides": "26", "theme": "indigo"}}}',
             "slides",
         ),
         (
-            '{"demo": {"source": "examples/demo-deck/deck.yaml", '
-            '"sha256": "' + "0" * 64 + '", "slides": 26}}',
+            '{"artifacts": {"demo": {"source": "examples/demo-deck/deck.yaml", '
+            '"sha256": "' + "0" * 64 + '", "slides": 26}}}',
             "theme",
         ),
+        (
+            '{"demo": {"source": "examples/demo-deck/deck.yaml", '
+            '"sha256": "' + "0" * 64 + '", "slides": 26, "theme": "indigo"}}',
+            "bentuk lama",
+        ),
     ],
-    ids=["json-rusak", "demo-bukan-mapping", "sha-bukan-hex", "slides-bukan-int", "theme-hilang"],
+    ids=[
+        "json-rusak",
+        "bukan-mapping",
+        "artifacts-bukan-mapping",
+        "artifacts-kosong",
+        "demo-bukan-mapping",
+        "sha-bukan-hex",
+        "slides-bukan-int",
+        "theme-hilang",
+        "bentuk-lama",
+    ],
 )
 def test_invalid_baseline_fails(tmp_path: Path, payload: str, fragment: str) -> None:
     path = tmp_path / "baseline.json"
@@ -343,10 +461,14 @@ def test_missing_environment_is_skipped(
 ) -> None:
     _clear_corpus_environment(monkeypatch)
     payload = b"deck"
-    build, calls = _builder((payload, payload))
+    build, calls = _builder((payload, payload, payload, payload))
 
     result = check_deck_corpus.check(
-        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        _two_artifact_baseline(
+            tmp_path,
+            demo_sha256=hashlib.sha256(payload).hexdigest(),
+            showcase_sha256=hashlib.sha256(payload).hexdigest(),
+        ),
         build=build,
         environ={},
     )
@@ -354,7 +476,9 @@ def test_missing_environment_is_skipped(
     assert result.exit_code == 0
     assert result.skipped is True
     assert calls == []
+    assert len(result.messages) == 1
     assert "[LEWATI]" in result.messages[0]
+    assert "2 artefak dilewati" in result.messages[0]
     assert "AUTOOFFICE_PLANTUML belum diset" in result.messages[0]
 
 
@@ -364,10 +488,14 @@ def test_require_corpus_enabled_values_fail_without_tools(
     value: str,
 ) -> None:
     payload = b"deck"
-    build, calls = _builder((payload, payload))
+    build, calls = _builder((payload, payload, payload, payload))
 
     result = check_deck_corpus.check(
-        _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
+        _two_artifact_baseline(
+            tmp_path,
+            demo_sha256=hashlib.sha256(payload).hexdigest(),
+            showcase_sha256=hashlib.sha256(payload).hexdigest(),
+        ),
         build=build,
         environ={check_deck_corpus.REQUIRE_CORPUS_ENV_VAR: value},
     )
@@ -376,6 +504,8 @@ def test_require_corpus_enabled_values_fail_without_tools(
     assert result.exit_code == 1
     assert result.skipped is False
     assert calls == []
+    assert len(result.messages) == 1
+    assert "2 artefak" in text
     assert "AUTOOFFICE_PLANTUML" in text
     assert "AUTOOFFICE_JAVA" in text
     assert "AUTOOFFICE_REQUIRE_CORPUS" in text
@@ -496,10 +626,18 @@ def test_repository_baseline_is_valid_and_source_exists() -> None:
             encoding="utf-8"
         )
     )
-    demo = payload["demo"]
+    artifacts = payload["artifacts"]
 
+    assert set(artifacts) == {"demo", "showcase"}
+    demo = artifacts["demo"]
     assert demo["source"] == "examples/demo-deck/deck.yaml"
     assert (check_deck_corpus.REPO_ROOT / demo["source"]).is_file()
     assert demo["sha256"] == "6ea9dc0158e185dde50e9b3e374d50c45fc329cc2d12c67326c5a5f77a3ae16d"
     assert demo["slides"] == 26
     assert demo["theme"] == "indigo"
+    showcase = artifacts["showcase"]
+    assert showcase["source"] == "examples/showcase-deck/deck.yaml"
+    assert (check_deck_corpus.REPO_ROOT / showcase["source"]).is_file()
+    assert showcase["sha256"] == "d2ddd4b4bfe4a660e2146a69dcd05fe73adecd8f0a219093a578eaecedcb0593"
+    assert showcase["slides"] == 29
+    assert showcase["theme"] == "indigo"

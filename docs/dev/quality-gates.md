@@ -59,7 +59,7 @@ tanpa menjalankannya. Nama langkah yang tidak dikenal ditolak dengan exit 2.
 | `doc-refs` | `uv run python tools/quality/check_doc_refs.py` | Pemeriksa path repo dan kode error pada dokumentasi |
 | `removed-features` | `uv run python tools/quality/check_removed_features.py` | Pemeriksa import, path, istilah dokumen, dan konfigurasi fitur yang dihapus |
 | `deck-template` | `uv run python tools/quality/check_deck_template.py` | Pemeriksa spec dan kedua template PPTX deck v2 tanpa pytest |
-| `deck-corpus` | `uv run python tools/quality/check_deck_corpus.py` | Build demo dua kali dan bandingkan hash dengan baseline |
+| `deck-corpus` | `uv run python tools/quality/check_deck_corpus.py` | Build setiap artefak dua kali dan bandingkan hash dengan baseline |
 | `tests` | `uv run pytest -q --cov=autooffice --cov-branch --cov-fail-under=90` | Pytest dengan coverage line dan branch |
 | `coverage-policy` | `uv run python tools/quality/check_coverage.py` | Kebijakan coverage berbasis risiko: global 90, kritis 100, adapter 85 |
 | `lock` | `uv lock --check` | Pastikan uv.lock mutakhir tanpa menulis |
@@ -82,16 +82,18 @@ Blok tabel `cli-flags`, `config-keys`, dan `gate-steps` dihasilkan oleh
 langkah gate. `uv run python tools/quality/gen_docs.py` menulis ulang blok;
 mode `--check` hanya memeriksa dan gagal bila salah satu blok tidak sinkron.
 
-Langkah `deck-corpus` menyalin direktori demo ke dua direktori temp terpisah
-tanpa `.autooffice`, membangun masing-masing salinan, lalu membandingkan hash,
-jumlah slide, serta tema dengan `docs/dev/deck-baseline.json`; checker juga
-mewajibkan kedua build tidak menghasilkan warning. Cache, output, dan transkrip
-berada di salinan temp sehingga tidak ada cache bersama dan repo tidak berubah.
+Langkah `deck-corpus` menyalin direktori setiap artefak ke dua direktori temp
+terpisah tanpa `.autooffice`, membangun masing-masing salinan, lalu
+membandingkan hash, jumlah slide, serta tema dengan
+`docs/dev/deck-baseline.json`; checker juga mewajibkan kedua build tidak
+menghasilkan warning. Cache, output, dan transkrip berada di salinan temp
+sehingga tidak ada cache bersama dan repo tidak berubah.
 
 Bila `AUTOOFFICE_PLANTUML` atau `AUTOOFFICE_JAVA` tidak tersedia:
 
-- tanpa mode ketat: checker mencetak `[LEWATI] deck-corpus: ...` dan keluar 0,
-  tetapi output demo **tidak diperiksa** meskipun gate exit 0;
+- tanpa mode ketat: checker mencetak satu baris `[LEWATI] deck-corpus: ...`
+  yang menyebut jumlah artefak dan keluar 0, tetapi output artefak **tidak
+  diperiksa** meskipun gate exit 0;
 - dengan `AUTOOFFICE_REQUIRE_CORPUS` bernilai `1`, `true`, atau `yes`
   (case-insensitive): checker gagal dengan exit 1.
 
