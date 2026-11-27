@@ -1,12 +1,15 @@
 """Tes validasi aset gambar dan penolakan fence PlantUML pada pipeline DOCX."""
 
+import os
 import struct
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from autooffice.docx.config.resolve import resolve_reference
 from autooffice.docx.engine import pipeline
+from autooffice.docx.engine.assets import document_resource_paths
 from autooffice.docx.validate import (
     ASSET_CODE,
     AssetError,
@@ -97,13 +100,15 @@ def build_document(
     root.mkdir(parents=True, exist_ok=True)
     source = root / "document.md"
     source.write_text(markdown, encoding="utf-8", newline="\n")
+    format_dir = tmp_path / "format"
+    format_dir.mkdir(parents=True, exist_ok=True)
     recorder = _RecordingRunner() if runner is None else runner
     result = pipeline.build_document(
         source,
         root / "out" / "Tugas.docx",
         _FakePackage(),
         pipeline.PipelineOptions(
-            reference=tmp_path / "reference.docx",
+            reference=format_dir / "reference.docx",
             runner=recorder,
             pandoc_version="3.13",
         ),
@@ -124,6 +129,96 @@ def test_valid_png_and_jpeg_images_build_succeeds(tmp_path: Path) -> None:
 
     assert result.output.is_file()
     assert len(runner.commands) == 1
+
+
+def test_image_only_in_format_asset_dir_builds(tmp_path: Path) -> None:
+    format_dir = tmp_path / "format"
+    format_dir.mkdir()
+    (format_dir / "logo.jpg").write_bytes(jpeg_bytes())
+    markdown = document("![Logo](logo.jpg)\n")
+
+    result, _ = build_document(tmp_path, markdown, directory="naskah")
+
+    assert result.output.is_file()
+
+
+def test_default_format_logo_is_valid(tmp_path: Path) -> None:
+    reference = resolve_reference()
+    source = tmp_path / "naskah" / "document.md"
+
+    assert (reference.parent / "logo.jpg").is_file()
+    assert (
+        validate_image_assets(
+            "![Logo](logo.jpg)\n",
+            source,
+            resource_dirs=document_resource_paths(source, reference),
+        )
+        is None
+    )
+
+
+def test_document_folder_wins_over_format_asset_dir(tmp_path: Path) -> None:
+    source_dir = tmp_path / "naskah"
+    format_dir = tmp_path / "format"
+    source_dir.mkdir()
+    format_dir.mkdir()
+    (source_dir / "logo.png").write_bytes(png_bytes())
+    (format_dir / "logo.png").write_bytes(b"bukan png")
+    markdown = document("![Logo](logo.png)\n")
+
+    result, _ = build_document(tmp_path, markdown, directory="naskah")
+
+    assert result.output.is_file()
+
+
+def test_image_missing_from_document_and_format_rejected(tmp_path: Path) -> None:
+    markdown = document("![Logo](logo.jpg)\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown, directory="naskah")
+
+    assert error.value.code == ASSET_CODE
+    assert "logo.jpg" in str(error.value)
+    assert "tidak ditemukan" in str(error.value)
+
+
+def test_format_asset_dir_without_logo_rejected(tmp_path: Path) -> None:
+    format_dir = tmp_path / "format"
+    format_dir.mkdir()
+    (format_dir / "lain.txt").write_text("bukan gambar", encoding="utf-8")
+    markdown = document("![Logo](logo.jpg)\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown, directory="naskah")
+
+    assert error.value.code == ASSET_CODE
+    assert "logo.jpg" in str(error.value)
+    assert "tidak ditemukan" in str(error.value)
+
+
+def test_absolute_image_path_rejected(tmp_path: Path) -> None:
+    format_dir = tmp_path / "format"
+    format_dir.mkdir()
+    logo = format_dir / "logo.jpg"
+    logo.write_bytes(jpeg_bytes())
+    markdown = document(f"![Logo]({logo.as_posix()})\n")
+
+    with pytest.raises(AssetError) as error:
+        build_document(tmp_path, markdown, directory="naskah")
+
+    assert error.value.code == ASSET_CODE
+    assert "path absolut tidak didukung" in str(error.value)
+
+
+def test_pandoc_resource_path_prioritizes_document_folder(tmp_path: Path) -> None:
+    source = tmp_path / "naskah" / "document.md"
+    reference = tmp_path / "format" / "reference.docx"
+
+    command = pipeline.build_pandoc_command(source, tmp_path / "out.docx", reference)
+
+    argument = next(item for item in command if item.startswith("--resource-path="))
+    entries = argument.split("=", 1)[1].split(os.pathsep)
+    assert entries == [str(source.parent), str(reference.parent)]
 
 
 def test_missing_image_reports_reference_and_line(tmp_path: Path) -> None:
@@ -317,4 +412,11 @@ def test_remote_prefix_is_case_insensitive(tmp_path: Path) -> None:
 
 
 def test_validate_image_assets_accepts_document_without_images(tmp_path: Path) -> None:
-    assert validate_image_assets(document("Teks tanpa gambar.\n"), tmp_path / "document.md") is None
+    assert (
+        validate_image_assets(
+            document("Teks tanpa gambar.\n"),
+            tmp_path / "document.md",
+            resource_dirs=(tmp_path,),
+        )
+        is None
+    )

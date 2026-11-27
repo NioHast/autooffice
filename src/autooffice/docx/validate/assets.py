@@ -9,8 +9,9 @@ sumber diagram harus dirender ke PNG lebih dulu lalu dirujuk sebagai gambar.
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from ...media.validate import ImageAssetError, require_image
 from ..errors import DocxNextError
@@ -238,12 +239,67 @@ def _plantuml_fence_lines(markdown: str) -> tuple[int, ...]:
     return tuple(lines)
 
 
-def validate_image_assets(markdown: str, source: str | Path) -> None:
+def _is_absolute_target(target: str) -> bool:
+    """True bila tujuan gambar berupa path absolut POSIX atau Windows."""
+    return (
+        target.startswith(("/", "\\"))
+        or PurePosixPath(target).is_absolute()
+        or PureWindowsPath(target).is_absolute()
+    )
+
+
+def _resolve_image(target: str, roots: Sequence[Path]) -> tuple[Path, Path]:
+    """Pilih path gambar pertama sesuai urutan resource Pandoc.
+
+    Raises:
+        ImageAssetError: Path absolut, di luar semua root, atau tidak ditemukan.
+
+    """
+    if _is_absolute_target(target):
+        raise ImageAssetError("path absolut tidak didukung")
+    if not roots:
+        raise ImageAssetError("resource directory tidak tersedia")
+    try:
+        resolved_roots = tuple(root.resolve() for root in roots)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise ImageAssetError(f"path tidak dapat di-resolve: {error}") from error
+    inside_any = False
+    for root in roots:
+        try:
+            candidate = root / target
+            resolved = candidate.resolve()
+        except (OSError, RuntimeError, ValueError) as error:
+            raise ImageAssetError(f"path tidak dapat di-resolve: {error}") from error
+        containing = next(
+            (base for base in resolved_roots if resolved.is_relative_to(base)),
+            None,
+        )
+        if containing is None:
+            continue
+        inside_any = True
+        if candidate.exists():
+            return candidate, containing
+    if not inside_any:
+        raise ImageAssetError("path berada di luar root")
+    raise ImageAssetError("file tidak ditemukan")
+
+
+def validate_image_assets(
+    markdown: str,
+    source: str | Path,
+    *,
+    resource_dirs: Sequence[str | Path],
+) -> None:
     """Validasi setiap gambar lokal dan tolak fence PlantUML.
+
+    ``resource_dirs`` adalah direktori pencarian gambar dengan prioritas yang
+    sama dengan ``--resource-path`` Pandoc: direktori pertama menang. Pipeline
+    mengirim folder ``document.md`` lalu direktori aset format. Path absolut
+    dan path yang keluar dari semua direktori resource ditolak.
 
     Raises:
         AssetError: Fence PlantUML ditemukan, atau gambar tidak ada, berada di
-            luar folder dokumen, atau bukan PNG/JPEG valid.
+            luar semua direktori resource, atau bukan PNG/JPEG valid.
 
     """
     path = Path(source)
@@ -254,12 +310,13 @@ def validate_image_assets(markdown: str, source: str | Path) -> None:
             "fence plantuml tidak didukung; render diagram ke PNG lalu rujuk "
             "sebagai gambar, mis. ![Diagram](gambar/diagram.png).",
         )
-    root = path.parent
+    roots = tuple(Path(directory) for directory in resource_dirs)
     for reference in image_references(markdown):
         if _is_remote(reference.target):
             continue
         try:
-            require_image(root / reference.target, root)
+            image, root = _resolve_image(reference.target, roots)
+            require_image(image, root)
         except ImageAssetError as error:
             raise AssetError(
                 path,

@@ -3,8 +3,9 @@
 Aset format berada di direktori yang sama dengan ``reference.docx``: logo
 sampul, ``citation.csl``, dan bibliografi bawaan. Direktori itu ikut
 ``--resource-path`` agar gambar relatif seperti ``logo.jpg`` ditemukan, dan
-path CSL serta bibliografi dikirim sebagai flag eksplisit agar tidak bergantung
-pada direktori kerja proses Pandoc.
+validator aset gambar memakai urutan direktori resource yang sama. Path CSL
+serta bibliografi dikirim sebagai flag eksplisit agar tidak bergantung pada
+direktori kerja proses Pandoc.
 """
 
 import shutil
@@ -19,6 +20,7 @@ __all__ = [
     "DEFAULT_BIBLIOGRAPHY",
     "DEFAULT_CSL",
     "CitationAssets",
+    "document_resource_paths",
     "format_asset_dir",
     "resolve_citation_assets",
     "resource_paths",
@@ -60,6 +62,14 @@ def resource_paths(*directories: str | Path) -> tuple[Path, ...]:
     return tuple(dict.fromkeys(Path(directory) for directory in directories))
 
 
+def document_resource_paths(
+    source: str | Path,
+    reference: str | Path,
+) -> tuple[Path, ...]:
+    """Direktori resource gambar: folder dokumen lalu direktori aset format."""
+    return resource_paths(Path(source).parent, format_asset_dir(reference))
+
+
 def _asset_value(front_matter: Mapping[str, object], key: str) -> str | None:
     """Baca nama berkas aset dari front matter dan tolak nilai kosong."""
     value = front_matter.get(key)
@@ -97,7 +107,7 @@ def resolve_citation_assets(
     reference: str | Path,
 ) -> CitationAssets:
     """Tentukan CSL dan bibliografi dari front matter atau aset format."""
-    search = (Path(source).parent, format_asset_dir(reference))
+    search = document_resource_paths(source, reference)
     csl_value = _asset_value(front_matter, "csl")
     bibliography_value = _asset_value(front_matter, "bibliography")
     if csl_value is not None and _is_url(csl_value):
