@@ -10,7 +10,8 @@ diciptakan renderer.
 Status: aktif, schema `autooffice.deck/v2`.
 Sumber: `BLOCK_KINDS`, `LAYOUT_RULES`, dan validator payload di
 [`src/autooffice/deck/config/schema.py`](../../src/autooffice/deck/config/schema.py);
-renderer di `src/autooffice/deck/render/binder.py`. Lihat juga
+renderer di `src/autooffice/deck/render/binder.py` dan estimator kapasitas di
+`src/autooffice/deck/render/capacity.py`. Lihat juga
 [ADR 0025](../decisions/0025-deck-grid-areas.md).
 
 ## Daftar Isi
@@ -56,7 +57,7 @@ untuk block chart.
 - `diagram`: `source` dan `alt` wajib.
 - `metric`: `value` dan `label` wajib; `status` hanya diterima pada slot KPI.
 - `image`: `source` dan `alt` wajib.
-- `code`: `text` wajib; `language` opsional.
+- `code`: `text` wajib. Tidak ada `language`; label bahasa tidak dirender.
 - `quote`: `text` wajib; `source` opsional.
 
 Tidak ada block `divider`, `spacer`, atau `callout`. Field `caption`, `path`,
@@ -69,13 +70,16 @@ yang menerima `text`, `code`, dan `quote`, memakai urutan tetap:
 
 1. `kind` eksplisit menang. Nilainya harus kind yang diterima area; nilai lain
    ditolak `DECK-SCHEMA`.
-2. Tanpa `kind`, `language` memilih `code`, lalu `source` memilih `quote`,
-   bila area menerima kind pasangannya. Bila tidak, payload ditolak
-   `DECK-SCHEMA`.
+2. Tanpa `kind`, `source` memilih `quote` bila area menerima `quote`. `language`
+   bukan diskriminator dan bukan field payload code; payload
+   `{text, language}` di area yang menerima `text` diproses sebagai `text`
+   lalu ditolak `DECK-SCHEMA` karena `language` field asing.
 3. Bila tidak ada diskriminator dan area menerima `text`, payload menjadi
    `text`. String langsung juga menjadi `text` bila area menerima `text`.
-4. Area multi-kind yang tidak menerima `text` wajib memakai `kind`; payload
-   tanpa `kind` ditolak `DECK-SCHEMA`.
+4. Area multi-kind yang menerima `text` dan kind lain (misalnya `body` untuk
+   code) memerlukan `kind` eksplisit bila payload bukan text; tanpa `kind`,
+   mapping menjadi `text`. Area multi-kind yang tidak menerima `text` juga
+   wajib memakai `kind`.
 
 ## Payload slot khusus
 
@@ -110,29 +114,40 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
   pembeda; label tetap wajib.
 - `image`: path relatif `.png`, `.jpg`, `.jpeg`, atau `.webp`; `alt` wajib
   non-kosong. Gambar selalu contain tanpa crop dan tanpa regangan.
-- `code`: `text` adalah isi kode dan wajib tidak kosong. `language` opsional
-  berupa label bahasa; tidak ada field `filename`, `line_numbers`, atau
-  geometry. Indentasi dan baris dipertahankan. Teks code literal: math tidak
-  diproses.
+- `code`: `text` adalah isi kode dan wajib tidak kosong. Tidak ada field
+  `language`, `filename`, `line_numbers`, atau geometry. Indentasi dan baris
+  dipertahankan; indentasi memakai spasi karena karakter tab ditolak
+  `DECK-SCHEMA`. Teks code literal: math tidak diproses dan `$...$` tidak
+  perlu di-escape.
 - `quote`: `text` wajib tidak kosong. `source` opsional adalah atribusi teks,
   bukan path aset atau catatan sumber slide. Teks quote literal: `$...$` tidak
-  diproses dan `Harga $5` tetap `Harga $5`.
+  diproses, tidak perlu di-escape, dan `Harga $5` tetap `Harga $5`.
 
 ## Kapasitas
 
-- Tabel: setiap baris diukur dari teks sel, padding, wrap, dan line height
-  token; tinggi baris varian menjadi tinggi minimum. Jumlah seluruh baris,
-  termasuk header, harus kurang dari atau sama dengan tinggi area. Varian `s`,
-  `m`, dan `l` memakai pemeriksaan yang sama.
-- Code: wrap dimatikan. Batas karakter satu baris dihitung dari lebar shape dan
-  metrik monospace 0,6 em. Baris yang lebih panjang dari batas, atau total
-  tinggi baris yang melebihi area, menghasilkan **DECK-FIT**.
-- Quote: wrap diaktifkan. Jumlah baris visual diestimasi dari lebar shape dan
-  metrik 0,5 em; baris `source` ikut dihitung. Total tinggi yang melebihi area
-  menghasilkan **DECK-FIT**.
+Kapasitas dihitung binder saat build, bukan saat `check` atau `--dry-run`.
+Pemeriksaan `check`/`--dry-run` berhenti pada validasi input (schema, template,
+copy, transkrip, aset); **DECK-FIT** baru muncul saat build.
+
+- Tabel: `tinggi minimum = Σ baris × tinggi varian + header`. Tinggi aktual
+  per baris = `max(tinggi varian, hasil ukur wrap sel)`, sehingga total aktual
+  = `max(minimum, hasil ukur wrap)`. Pengukuran memakai teks sel, padding, wrap,
+  line height token, dan header. Token panjang tanpa spasi dihitung
+  `ceil(lebar_token / lebar_kolom)`. Jumlah seluruh baris, termasuk header,
+  harus kurang dari atau sama dengan tinggi area. Varian `s`, `m`, dan `l`
+  memakai pemeriksaan yang sama.
+- Code: wrap dimatikan. Kapasitas karakter satu baris =
+  `floor(lebar_area / (0,6 em × size))`; setiap baris harus ≤ kapasitas.
+  Karakter lebar (CJK) dihitung 2. Tab ditolak `DECK-SCHEMA`; indentasi memakai
+  spasi. Total tinggi baris juga harus ≤ tinggi area.
+- Quote: wrap diaktifkan. Kapasitas per baris =
+  `floor(lebar_area / (0,5 em × size))`; jumlah baris visual per paragraf =
+  `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2. Baris `source`
+  ikut dihitung. Total tinggi yang melebihi area menghasilkan **DECK-FIT**.
 - Estimasi code dan quote bersifat konservatif dan deterministik, bukan
-  pengukuran font runtime. Hasil build tidak bergantung pada font yang
-  terpasang di mesin.
+  pengukuran font runtime. Tabel memakai metrik Liberation Sans deterministik,
+  juga bukan font runtime. Font tidak di-embed, sehingga hasil build tidak
+  bergantung pada font yang terpasang di mesin.
 - Bila kapasitas terlampaui, build gagal dengan **DECK-FIT**. Bukan autofit,
   bukan shrink, dan bukan warning yang tetap menulis output.
 - Tinggi baris tabel per varian serta ukuran dan line height code/quote berasal
@@ -142,7 +157,10 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 
 - Tabel memakai `columns` sebagai header native dan `firstRow="1"`.
 - `emphasis_column` adalah indeks 1-based; nilainya harus di dalam jumlah
-  kolom. Field ini menyorot satu kolom dan diterima di tabel mana pun.
+  kolom. Field ini hanya bermakna pada block `table` di area yang memang
+  menerima tabel; layout `comparison` tidak punya area tabel, jadi field ini
+  tidak berlaku di sana. Tabel pada layout `table` dan area tabel lain memakai
+  aturan yang sama.
 - Chart `legend` adalah daftar teks manual. Bila ada, binder mengisi shape
   `ph_legend` pada layout chart. Legend tidak dihitung otomatis.
 - `unit` menjadi judul sumbu nilai untuk `bar` dan `line`; `donut` tidak
@@ -154,8 +172,10 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 
 - Tepat sembilan tipe block author.
 - Slot hanya boleh memakai tipe yang ditetapkan layout.
-- Pemilihan kind payload deterministik: `kind` eksplisit menang, lalu
-  `language`/`source`, lalu `text` bila area menerimanya.
+- Pemilihan kind payload deterministik: `kind` eksplisit menang, lalu `source`
+  untuk quote, lalu `text` bila area menerimanya.
+- `code` hanya memuat `text`; `language` ditolak sebagai field asing.
+- Karakter tab pada `code` ditolak `DECK-SCHEMA`.
 - Block tidak memiliki `x`, `y`, `left`, `top`, `width`, `height`, `z`,
   `position`, `span`, `role`, atau style inline.
 - Field wajib tidak boleh kosong atau hanya spasi.
@@ -180,7 +200,9 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 | Tabel tidak persegi, melewati batas, atau `size` tidak sah ditolak. | `tests/deck/test_schema.py` |
 | Varian tabel memilih ukuran teks 13/15/17 pt dan tinggi minimum token. | `tests/deck/test_components.py` |
 | Chart dengan nilai tidak sama panjang ditolak. | `tests/deck/test_schema.py` |
-| Code dan quote memvalidasi field wajib serta field asing. | `tests/deck/test_schema.py` |
-| Code menolak baris melebihi kapasitas monospace; quote menolak wrap yang melebihi area. | `tests/deck/test_components.py` |
+| Code dan quote memvalidasi field wajib serta field asing; `language` dan tab hanya ditolak pada code. | `tests/deck/test_schema.py` |
+| Code menolak baris melebihi kapasitas monospace, termasuk karakter lebar; quote menolak wrap yang melebihi area. | `tests/deck/test_components.py` |
+| Tabel menghitung token panjang tanpa spasi dan code/quote menghitung karakter lebar. | `tests/deck/test_components.py` |
 | Semua overflow tabel, code, dan quote menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
+| Code dan quote lolos build dan verifier lewat YAML end-to-end. | `tests/deck/test_build.py` |
 | Tabel native dan chart native terdeteksi pada output. | `tests/deck/test_build.py`, `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |

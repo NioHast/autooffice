@@ -9,6 +9,7 @@ memakai `python-pptx` dan `lxml`. Renderer tidak membaca YAML, file token, atau
 Status: aktif, schema `autooffice.deck/v2`.
 Sumber: `src/autooffice/deck/render/build.py`,
 `src/autooffice/deck/render/binder.py`,
+`src/autooffice/deck/render/capacity.py`,
 `src/autooffice/deck/verify/output.py`, dan
 `src/autooffice/deck/template/contract.py`.
 
@@ -54,6 +55,8 @@ Output:
 - Kegagalan **DECK-FIT** bila kapasitas tabel, code, atau quote melebihi
   tinggi area; tidak ada warning diam untuk kasus ini. Semua overflow tabel,
   termasuk varian default `m`, harus gagal sebelum output final ditulis.
+  `check` dan `--dry-run` tidak menghitung kapasitas; **DECK-FIT** baru muncul
+  saat build.
 - Warning untuk math Slides yang gagal dirender.
 
 ## Alur render
@@ -94,9 +97,10 @@ Output:
 - Diagram: PNG dari PlantUML sebagai picture.
 - Code dan quote: teks pada shape area yang sudah ada di template. Binder tidak
   membuat card, shape latar, atau shape dekoratif baru; ukuran dan line-height
-  berasal dari token/theme. Code memakai wrap mati; quote memakai wrap aktif
-  dan menambahkan baris `source` dengan ukuran caption. Math tidak diproses
-  pada code atau quote.
+  berasal dari token/theme. Code memakai wrap mati dan hanya memuat `text`;
+  quote memakai wrap aktif dan menambahkan baris `source` dengan ukuran
+  caption. Math tidak diproses pada code atau quote, dan `$...$` tidak perlu
+  di-escape di keduanya.
 - Notes: notes slide berisi teks persis dari `SlideIR.notes`.
 - Area yang sudah diisi diganti nama menjadi nama area tanpa `ph_`. Area yang
   tidak dipakai dihapus.
@@ -132,16 +136,23 @@ Output:
   berasal dari template/token. Varian tabel `s`/`m`/`l` memakai teks 13/15/17 pt
   dan default `m` 15 pt.
 - Binder mengukur kapasitas tabel dengan metrik Liberation Sans, lebar kolom
-  proporsional, padding token, wrap sel, dan tinggi baris varian. Header ikut
-  dihitung. Semua varian memakai pemeriksaan yang sama.
+  proporsional, padding token, wrap sel, dan tinggi baris varian.
+  `tinggi minimum = Σ baris × tinggi varian + header`; tinggi aktual per baris
+  = `max(tinggi varian, hasil ukur wrap sel)`. Token panjang tanpa spasi dihitung
+  `ceil(lebar_token / lebar_kolom)`. Header ikut dihitung dan semua varian
+  memakai pemeriksaan yang sama.
 - Code diukur dengan metrik monospace 0,6 em: wrap dimatikan dan setiap baris
-  wajib muat dalam lebar shape. Quote diukur dengan estimasi 0,5 em dan wrap
-  aktif; baris `source` ikut dihitung. Keduanya estimasi konservatif, bukan
-  pengukuran font runtime.
+  wajib ≤ `floor(lebar_shape / (0,6 em × size))`. Karakter lebar (CJK)
+  dihitung 2; tab ditolak `DECK-SCHEMA` dan indentasi memakai spasi. Quote
+  diukur dengan estimasi 0,5 em dan wrap aktif; kapasitas per baris =
+  `floor(lebar_shape / (0,5 em × size))`, karakter lebar dihitung 2, dan baris
+  `source` ikut dihitung. Keduanya estimasi konservatif, bukan pengukuran font
+  runtime; font tidak di-embed.
 - Tidak ada autofit, shrink, ellipsis, atau perubahan ukuran font otomatis.
 - Teks umum yang lebih panjang dari rect dapat meluber; engine tidak
   memperbaikinya diam-diam. Semua overflow tabel, code, dan quote gagal dengan
-  **DECK-FIT** sebelum output final ditulis.
+  **DECK-FIT** saat build, sebelum output final ditulis. `check` dan
+  `--dry-run` tidak menghitung kapasitas.
 
 ## Determinisme dan manifest
 
@@ -194,6 +205,8 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 | Teks, bullet, metric, dan notes. | `tests/deck/test_build.py`, `tests/deck/test_binder_text.py` |
 | Tabel native, header, zebra, emphasis, varian `size`, dan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
 | Code memakai wrap mati dan batas karakter; quote memakai wrap dan estimasi baris. | `tests/deck/test_components.py` |
+| Token panjang tabel, karakter lebar code/quote, dan tab pada code mengikuti aturan kapasitas. | `tests/deck/test_components.py`, `tests/deck/test_schema.py` |
+| Code dan quote lolos build dan verifier lewat YAML end-to-end. | `tests/deck/test_build.py` |
 | Chart native, data, alt, legend, unit. | `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |
 | Gambar dan diagram alt. | `tests/deck/test_build.py`, `tests/deck/test_plantuml.py` |
 | Math OMML. | `tests/deck/test_math.py` |

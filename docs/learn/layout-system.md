@@ -63,10 +63,11 @@ Sebagian layout membutuhkan minimal satu area dari grup:
 - `toc`: `group1`, `group2`, atau `group3`;
 - `kpi`: `kpi1`, `kpi2`, `kpi3`, atau `kpi4`.
 
-Grup itu dibentuk dari penanda `min_one` pada spec slot. Tidak ada konstanta
-`MIN_ONE_OF` atau field `min_one_of` terpisah; schema menurunkan grup langsung
-dari spec. Slot lain ditandai wajib atau opsional di `LAYOUT_RULES`. Schema
-menolak slide yang kehilangan slot wajib atau seluruh anggota grup min-one.
+Grup itu dibentuk dari penanda `min_one` pada spec slot dan diekspos schema
+sebagai `MIN_ONE_GROUPS`, hasil `min_one_groups(spec)`. Tidak ada field
+`min_one_of` terpisah; grup selalu diturunkan dari spec. Slot lain ditandai
+wajib atau opsional di `LAYOUT_RULES`. Schema menolak slide yang kehilangan
+slot wajib atau seluruh anggota grup min-one.
 
 ## Alignment dan komposisi
 
@@ -79,19 +80,30 @@ menggeser area, memperkecil font, atau memotong teks.
 
 ## Kapasitas dan DECK-FIT
 
-- Tabel: tinggi minimum tiap baris diukur dari teks sel, padding, wrap, dan line
-  height; tinggi baris varian menjadi batas bawah. Semua baris termasuk header
-  harus kurang dari atau sama dengan tinggi area. `size` adalah `s` 13 pt, `m`
-  15 pt (default), atau `l` 17 pt.
-- Code: wrap dimatikan. Batas karakter per baris berasal dari lebar shape dan
-  metrik monospace 0,6 em; baris terlalu panjang atau total tinggi melebihi
+Kapasitas dihitung binder saat build. `check` dan `--dry-run` tidak
+menghitungnya; keduanya berhenti pada validasi input (schema, template, copy,
+transkrip, aset), sehingga **DECK-FIT** baru muncul saat build.
+
+- Tabel: `tinggi minimum = Σ baris × tinggi varian + header`. Tinggi aktual
+  per baris = `max(tinggi varian, hasil ukur wrap sel)`, sehingga total aktual
+  = `max(minimum, hasil ukur wrap)`. Token panjang tanpa spasi dihitung
+  `ceil(lebar_token / lebar_kolom)`. Semua baris termasuk header harus kurang
+  dari atau sama dengan tinggi area. `size` adalah `s` 13 pt, `m` 15 pt
+  (default), atau `l` 17 pt.
+- Code: wrap dimatikan. Kapasitas karakter per baris =
+  `floor(lebar_shape / (0,6 em × size))`; karakter lebar (CJK) dihitung 2 dan
+  tab ditolak `DECK-SCHEMA`. Baris terlalu panjang atau total tinggi melebihi
   area menjadi **DECK-FIT**.
-- Quote: wrap aktif. Baris visual diestimasi dari lebar shape dan metrik 0,5
-  em; baris `source` ikut dihitung. Bila melebihi tinggi area, build gagal
-  dengan **DECK-FIT**.
-- Estimasi code dan quote konservatif, bukan pengukuran font runtime.
-- Semua overflow tabel, code, dan quote gagal dengan **DECK-FIT**. Tidak ada
-  autofit, shrink, ellipsis, warning diam, atau output final yang tetap ditulis.
+- Quote: wrap aktif. Kapasitas per baris =
+  `floor(lebar_shape / (0,5 em × size))`; jumlah baris visual =
+  `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
+  `source` ikut dihitung. Bila melebihi tinggi area, build gagal dengan
+  **DECK-FIT**.
+- Tabel memakai metrik Liberation Sans deterministik; estimasi code dan quote
+  konservatif, bukan pengukuran font runtime. Font tidak di-embed.
+- Semua overflow tabel, code, dan quote gagal dengan **DECK-FIT** saat build.
+  Tidak ada autofit, shrink, ellipsis, warning diam, atau output final yang
+  tetap ditulis.
 - Tabel di atas 12 kolom atau 30 baris data adalah error schema.
 - Gambar dan diagram memakai contain; tidak ada regangan.
 

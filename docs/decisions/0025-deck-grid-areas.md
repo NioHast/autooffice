@@ -54,23 +54,33 @@ dan diperiksa, bukan sekadar slot teks dalam satu row.
 4. Tipe block author menjadi sembilan: `text`, `bullets`, `metric`, `table`,
    `chart`, `image`, `diagram`, `code`, dan `quote`. `table` menerima
    `size: s | m | l` dengan ukuran teks sel 13/15/17 pt dan default `m`
-   (15 pt); `code` memakai `{text, language?}`; `quote` memakai
-   `{text, source?}`.
-5. Kapasitas area diperiksa sebelum output final:
-   - tabel: tinggi minimum tiap baris diukur dari teks sel, padding, wrap, dan
-     line height, dengan tinggi baris varian sebagai batas bawah; semua baris
-     termasuk header ≤ tinggi area;
-   - code: wrap mati; batas karakter per baris dari lebar shape dan metrik
-     monospace 0,6 em; baris terlalu panjang atau total tinggi > area;
-   - quote: wrap aktif; estimasi baris visual 0,5 em ditambah baris `source`;
-     total tinggi > area;
+   (15 pt); `code` memakai `{text}`; `quote` memakai `{text, source?}`.
+   `language` bukan field payload code dan tidak dirender.
+5. Kapasitas area dihitung binder saat build:
+   - tabel: `tinggi minimum = Σ baris × tinggi varian + header`; tinggi aktual
+     = `max(minimum, hasil ukur wrap)` dengan tiap baris `max(tinggi varian,
+     hasil ukur wrap sel)`. Ukur memakai metrik Liberation Sans, padding, line
+     height token, dan header; token panjang tanpa spasi dihitung
+     `ceil(lebar_token / lebar_kolom)`. Semua baris termasuk header ≤ tinggi
+     area.
+   - code: wrap mati. Kapasitas karakter per baris =
+     `floor(lebar_area / (0,6 em × size))`; setiap baris harus ≤ kapasitas,
+     karakter lebar (CJK) dihitung 2, dan tab ditolak dengan `DECK-SCHEMA`
+     (indentasi memakai spasi). Total tinggi baris harus ≤ tinggi area.
+   - quote: wrap aktif. Kapasitas per baris =
+     `floor(lebar_area / (0,5 em × size))`; jumlah baris visual per paragraf =
+     `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
+     `source` ikut dihitung. Total tinggi harus ≤ tinggi area.
    - **semua** overflow tabel, termasuk tabel tanpa `size` yang memakai default
-     `m`, serta overflow code dan quote, gagal dengan **DECK-FIT**, bukan
-     warning yang tetap menulis output.
+     `m`, serta overflow code dan quote, gagal dengan **DECK-FIT** saat build,
+     bukan warning yang tetap menulis output.
+   - `check` dan `--dry-run` tidak menghitung kapasitas; keduanya hanya
+     memvalidasi input (schema, template, copy, transkrip, aset). **DECK-FIT**
+     baru muncul saat build.
 6. Ukuran font, tinggi baris tabel per varian, dan line height code/quote
    berasal dari `tokens.yaml` serta `themes.yaml`. Author tidak menulis angka
-   tersebut. Estimasi kapasitas code dan quote konservatif, bukan pengukuran
-   font runtime.
+   tersebut. Estimasi kapasitas code dan quote konservatif dan deterministik,
+   bukan pengukuran font runtime; font tidak di-embed.
 
 ## Konsekuensi
 

@@ -1240,3 +1240,58 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `docs/decisions/0025-deck-grid-areas.md`,
     `docs/decisions/0016-visual-system-alignment.md`,
     `docs/decisions/README.md`.
+
+## 2026-11-27 - Rumus kapasitas sesuai implementasi
+
+- Fase/lane: DECK grid areas docs, branch `docs/deck-grid-2`; basis merge
+  `feat/deck-grid-int` `e8c2bc6`. Pengukuran baseline berasal dari kode
+  `2727234`, sedangkan `e8c2bc6` hanya mencatat hasil rebaseline.
+- Masalah:
+  - ADR 0025 dan enam dokumen aktif menulis tabel = baris × tinggi varian +
+    header, serta code/quote = jumlah baris × line height. Implementasi
+    memakai tinggi aktual `max(minimum, hasil ukur wrap)`, memeriksa lebar
+    tiap baris code, dan mengestimasi baris visual quote setelah wrap.
+  - Estimator belum tercatat menghitung karakter lebar (CJK) 2 unit; tab code
+    juga belum dinyatakan ditolak, dan token panjang tanpa spasi tabel belum
+    dihitung `ceil(lebar_token / lebar_kolom)`.
+  - `check`/`--dry-run` tidak menghitung kapasitas, tetapi dokumen tidak
+    menyatakannya sehingga pembaca mengira `DECK-FIT` bisa muncul di `check`.
+  - Rujukan lama `MIN_ONE_OF`/`min_one_of` tidak sesuai schema yang memakai
+    `MIN_ONE_GROUPS` turunan penanda `min_one`.
+  - `language` code diterima schema tetapi tidak pernah dirender; lane kode
+    menghapusnya dan mewajibkan `kind` eksplisit untuk code di area multi-kind.
+- Blocker:
+  - Tidak ada blocker dokumen. Perubahan kode `language`, CJK, tab, dan token
+    panjang berada di lane kode terpisah; lane dokumen tidak mencampur kode dan
+    hanya mencatat kontrak finalnya.
+- Resolusi:
+  - Semua dokumen kapasitas memakai rumus tabel minimum/aktual, batas karakter
+    code, estimasi quote, karakter lebar 2, tab ditolak, dan token panjang
+    tanpa spasi.
+  - `check` dan `--dry-run` dinyatakan tidak menghitung kapasitas; `DECK-FIT`
+    hanya muncul saat build.
+  - `docs/learn/layout-system.md` memakai `MIN_ONE_GROUPS` dan `min_one`;
+    `docs/contracts/deck-ir.md` membedakan `source` slide-level yang tidak ada
+    dengan `source` payload image/diagram/quote.
+  - `emphasis_column` dinyatakan hanya berlaku pada block tabel; layout
+    `comparison` tidak punya area tabel.
+  - Contoh code tidak lagi memuat `language`; `body` dijelaskan menerima string
+    atau mapping, dan code/quote literal terhadap math.
+  - Bukti code/quote memakai `tests/deck/test_components.py`; test integrasi
+    build code/quote dari lane kode dirujuk di `tests/deck/test_build.py`.
+- Efek samping:
+  - Tidak ada perubahan kode, schema, template, atau baseline DOCX; lane ini
+    hanya dokumen.
+- Catatan gate:
+  - `uv run python tools/quality/gen_docs.py --check`: exit 0, 3 blok sinkron.
+  - `uv run python tools/quality/check_doc_refs.py`: exit 0, 92 dokumen,
+    0 referensi mati.
+  - `uv run python tools/quality/check_docs.py`: exit 0, 93 dokumen, 496
+    tautan, 39 TOC, 55 entri registry, 0 broken.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/decisions/0025-deck-grid-areas.md`,
+    `docs/decisions/0008-min-one-of.md`, `docs/contracts/block-spec.md`,
+    `docs/contracts/layout-spec.md`, `docs/contracts/pptx-renderer.md`,
+    `docs/contracts/deck-ir.md`, `docs/contracts/deck-schema.md`,
+    `docs/format/panduan-deck.md`, `docs/user/deck-authoring.md`,
+    `docs/learn/layout-system.md`, `docs/dev/baseline.md`.

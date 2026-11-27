@@ -95,7 +95,8 @@ Sebagian slot menerima mapping, bukan string:
   `orientation`, `unit`, dan `legend` opsional.
 - `image1`: `source` dan `alt` wajib.
 - `diagram1`: `source` dan `alt` wajib.
-- `code`: `text` wajib; `language` opsional.
+- `code`: `text` wajib; tidak ada `language`. Tab pada `text` ditolak
+  `DECK-SCHEMA`; indentasi memakai spasi.
 - `quote`: `text` wajib; `source` opsional. `source` di sini adalah atribusi
   teks, bukan path aset.
 
@@ -107,14 +108,15 @@ yang menerima `text`, `code`, dan `quote`, memakai aturan deterministik:
 
 - `kind` eksplisit menang. Nilainya harus salah satu kind yang diterima area;
   nilai di luar daftar ditolak `DECK-SCHEMA`.
-- Tanpa `kind`, field `language` memilih `code` dan field `source` memilih
-  `quote` bila area menerima kind pasangannya. Urutan pemeriksaan adalah
-  `language` lalu `source`. Bila area tidak menerima kind tersebut, payload
-  ditolak `DECK-SCHEMA`.
+- Tanpa `kind`, field `source` memilih `quote` bila area menerima kind
+  pasangannya. `language` bukan diskriminator dan bukan field code; payload
+  `{text, language}` menjadi text lalu ditolak karena `language` field asing.
 - Bila tidak ada diskriminator dan area menerima `text`, payload menjadi
   `text`. String langsung juga menjadi `text` bila area menerima `text`.
-- Area multi-kind yang tidak menerima `text` wajib memakai `kind`; payload
-  tanpa `kind` ditolak `DECK-SCHEMA`.
+- Area multi-kind yang menerima `text` tetapi bukan text yang dimaksud wajib
+  memakai `kind`; area multi-kind yang tidak menerima `text` juga wajib
+  memakai `kind`. Payload tanpa `kind` dan tanpa diskriminator ditolak
+  `DECK-SCHEMA` bila text tidak diterima.
 
 Area dengan satu kind non-teks langsung memakai kind tersebut tanpa `kind`.
 
@@ -203,7 +205,7 @@ slides:
 | Payload multi-kind memilih kind secara deterministik; area tanpa `text` mewajibkan `kind`. | `tests/deck/test_schema.py` |
 | Batas chart dan panjang nilai divalidasi. | `tests/deck/test_schema.py`, `src/autooffice/deck/contracts/chart.py` |
 | Batas tabel, bentuk persegi, `size`, dan `emphasis_column` divalidasi. | `tests/deck/test_schema.py` |
-| Code dan quote memvalidasi field wajib serta field asing. | `tests/deck/test_schema.py` |
+| Code dan quote memvalidasi field wajib serta field asing; `language` dan tab hanya ditolak pada code. | `tests/deck/test_schema.py` |
 | Quote menyimpan `$...$` sebagai teks literal. | `tests/deck/test_schema.py` |
 | Semua overflow tabel, code, dan quote menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
 | `grid.columns` spec tidak sama dengan token theme ditolak `DECK-TEMPLATE`. | `tests/deck/test_template_contract.py` |

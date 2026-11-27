@@ -59,8 +59,9 @@ author.
 - `cover` memakai ukuran judul cover; layout lain memakai ukuran judul biasa.
 - Author tidak menulis ukuran font, warna, atau bobot.
 - Template tidak menanam font. Liberation Sans dipakai untuk mengukur tabel;
-  code memakai estimasi monospace 0,6 em dan quote memakai estimasi 0,5 em,
-  bukan pengukuran font runtime.
+  code memakai estimasi monospace 0,6 em per sel dan quote memakai estimasi
+  0,5 em per karakter. Keduanya estimasi konservatif, bukan pengukuran font
+  runtime; font tidak di-embed.
 
 Nilai aktual ada di `tokens.yaml`; jangan menyalin daftar ukuran ke dokumen
 karena akan basi.
@@ -124,10 +125,12 @@ Math adalah isi teks, bukan block:
 - Maksimum 12 kolom dan 30 baris data.
 - `size` opsional `s`, `m`, atau `l`; default `m`. Varian memilih ukuran teks
   sel dan tinggi baris dari token: `s` 13 pt, `m` 15 pt, `l` 17 pt.
-- `emphasis_column` opsional dan menyorot satu kolom.
-- Kapasitas tabel mengukur teks sel, padding, wrap, dan line height; tinggi
-  baris varian menjadi tinggi minimum. Semua baris, termasuk header, harus
-  muat di tinggi area.
+- `emphasis_column` opsional dan menyorot satu kolom pada block tabel. Layout
+  `comparison` tidak punya area tabel, jadi field ini tidak dipakai di sana.
+- Kapasitas tabel: `tinggi minimum = Σ baris × tinggi varian + header`; tinggi
+  aktual = `max(minimum, hasil ukur wrap)`. Token panjang tanpa spasi dihitung
+  `ceil(lebar_token / lebar_kolom)`. Semua baris, termasuk header, harus muat
+  di tinggi area.
 - Semua overflow tabel, termasuk tabel tanpa `size` yang memakai default `m`,
   membuat build gagal dengan **DECK-FIT**; tidak ada autofit atau warning diam.
 - Gambar `.png`, `.jpg`, `.jpeg`, atau `.webp`; `alt` wajib.
@@ -136,21 +139,25 @@ Math adalah isi teks, bukan block:
 
 ## Code dan quote
 
-- `code` memakai `{text, language?}`. `text` wajib; `language` opsional
-  menjadi label bahasa.
+- `code` memakai `{text}`. `text` wajib; tidak ada `language` karena label
+  bahasa tidak dirender. Tab ditolak; indentasi memakai spasi.
 - `quote` memakai `{text, source?}`. `text` wajib; `source` opsional adalah
   atribusi teks, bukan path aset.
 - Code dan quote dirender pada shape area yang sudah ada di template. Binder
   tidak membuat card atau shape dekoratif baru.
-- Code memakai wrap mati. Batas karakter per baris berasal dari lebar shape dan
-  metrik monospace 0,6 em; baris yang terlalu panjang atau total tinggi yang
-  melebihi area membuat build gagal dengan **DECK-FIT**.
-- Quote memakai wrap aktif. Jumlah baris visual diestimasi dari lebar shape dan
-  metrik 0,5 em; baris `source` ikut dihitung. Bila melebihi tinggi area, build
+- Code memakai wrap mati. Batas karakter per baris =
+  `floor(lebar_shape / (0,6 em × size))`; karakter lebar (CJK) dihitung 2.
+  Baris yang terlalu panjang atau total tinggi yang melebihi area membuat build
   gagal dengan **DECK-FIT**.
-- Estimasi code dan quote konservatif, bukan pengukuran font runtime.
-- Teks code dan quote literal: `$...$` tidak diproses, jadi `Harga $5` tetap
-  `Harga $5`.
+- Quote memakai wrap aktif. Kapasitas per baris =
+  `floor(lebar_shape / (0,5 em × size))`; jumlah baris visual =
+  `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
+  `source` ikut dihitung. Bila melebihi tinggi area, build gagal dengan
+  **DECK-FIT**.
+- Estimasi code dan quote konservatif, bukan pengukuran font runtime; font
+  tidak di-embed.
+- Teks code dan quote literal: `$...$` tidak diproses dan tidak perlu
+  di-escape, jadi `Harga $5` tetap `Harga $5`.
 - Ukuran dan line-height berasal dari token/theme; author tidak menulis angka.
 
 ## Overflow dan aksesibilitas
@@ -158,7 +165,10 @@ Math adalah isi teks, bukan block:
 - Tidak ada autofit, shrink, ellipsis, atau pemotongan teks otomatis.
 - Semua tabel (semua varian), code, dan quote diperiksa kapasitasnya dan gagal
   dengan **DECK-FIT** bila melebihi area. Untuk code, batas lebar per baris
-  juga diperiksa.
+  juga diperiksa; karakter lebar dihitung 2 dan tab ditolak.
+- `check` dan `--dry-run` tidak menghitung kapasitas. Keduanya memvalidasi
+  schema, template, copy, transkrip, dan aset; **DECK-FIT** baru muncul saat
+  build.
 - Teks umum di luar ketiga block itu belum diukur; teks panjang dapat meluber.
 - `alt` chart, image, dan diagram wajib.
 - Status metric selalu punya label, tidak hanya warna.
