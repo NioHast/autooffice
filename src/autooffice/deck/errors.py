@@ -1,5 +1,7 @@
 """Error domain deck dengan kode stabil dan path field."""
 
+from collections.abc import Iterator
+
 from autooffice.errors import AutoOfficeError
 
 DECK_SCHEMA = "DECK-SCHEMA"
@@ -39,5 +41,28 @@ __all__ = [
     "DECK_UNKNOWN_KEY",
     "DECK_UNSUPPORTED",
     "DECK_YAML",
+    "ERROR_CODES",
     "DeckError",
+    "iter_error_codes",
 ]
+
+
+ERROR_CODES: dict[str, str] = {
+    "DECK-COPY-UNSUPPORTED-RULE": "Aturan copy pada konfigurasi deck tidak didukung.",
+    "DECK-FIT": "Konten slide tidak muat pada area layout yang dipilih.",
+    "DECK-INPUT": "Input, aset, atau referensi deck tidak ditemukan atau tidak valid.",
+    "DECK-OUTPUT": "Output deck gagal ditulis atau tidak lolos verifikasi.",
+    "DECK-RENDER": "Render slide, diagram, atau objek deck gagal.",
+    "DECK-SCHEMA": "Struktur atau nilai YAML deck tidak sesuai schema.",
+    "DECK-SLIDES": "State atau transisi slide tidak valid.",
+    "DECK-TEMPLATE": "Template PPTX tidak ditemukan, tidak valid, atau tidak sesuai kontrak.",
+    "DECK-TOOL": "Alat eksternal yang dibutuhkan render deck tidak tersedia atau gagal.",
+    "DECK-UNKNOWN-KEY": "YAML deck memuat kunci yang tidak dikenal.",
+    "DECK-UNSUPPORTED": "Fitur deck yang diminta belum didukung.",
+    "DECK-YAML": "YAML deck tidak dapat diparse atau diserialisasi.",
+}
+
+
+def iter_error_codes() -> Iterator[tuple[str, str]]:
+    """Iterasi pasangan kode error deck dan artinya."""
+    yield from ERROR_CODES.items()
