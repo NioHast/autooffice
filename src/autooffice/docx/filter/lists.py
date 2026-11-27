@@ -27,7 +27,8 @@ __all__ = ["CATEGORIES", "ListSpec", "apply", "category_spec"]
 
 _MARKER_PATTERN = re.compile(r"<!--\s*(?P<name>[A-Za-z0-9_-]+)\s*-->")
 _APPENDIX_PATTERN = re.compile(r"^Lampiran\s+\d+\b", re.IGNORECASE)
-_STYLE = "TableofFigures"
+_STYLE = "ListHeading"
+_ENTRY_STYLE = "TableofFigures"
 _TITLES_KEY = "titles"
 _TEXT_BLOCKS = frozenset({"Plain", "Para"})
 _INLINE_WRAPPERS = frozenset(
@@ -361,7 +362,7 @@ def _list_block(spec: ListSpec, title: str) -> dict[str, Any]:
     xml = (
         f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/><w:pageBreakBefore/></w:pPr>'
         f"<w:r><w:t>{escaped_title}</w:t></w:r></w:p>"
-        f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/></w:pPr>'
+        f'<w:p><w:pPr><w:pStyle w:val="{_ENTRY_STYLE}"/></w:pPr>'
         f"{_field_xml(instruction, hidden=False)}</w:p>"
     )
     return {"t": "RawBlock", "c": ["openxml", xml]}
