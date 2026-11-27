@@ -28,8 +28,9 @@ Sumber: `src/autooffice/design/tokens.py`, `theme.py`, `contrast.py`,
 
 Token memisahkan keputusan visual dari isi deck. Author tidak menulis warna,
 ukuran font, margin, radius, atau koordinat. Generator template membaca token,
-menghitung grid, dan menulis shape; binder mempertahankan format template dan
-hanya memakai token yang dibutuhkan untuk tabel serta math.
+menghitung grid dan area, lalu menulis shape; binder mempertahankan format
+template dan hanya memakai token yang dibutuhkan untuk tabel, code, quote, dan
+math.
 
 ## Kategori token
 
@@ -38,13 +39,16 @@ diulang di sini:
 
 - `colors`: background, surface, ink, muted, border, aksen, dan warna status.
 - `typography`: family, weight, ukuran per role, line-height, dan tracking.
-- `grid`: kanvas 16:9, 12 kolom, margin, gutter, dan row gap.
+- `grid`: kanvas 16:9, 12 kolom, margin, gutter, dan row gap; bobot row dan
+  area ditentukan spec template, bukan token.
 - `spacing`: `sm`, `md`, `lg`, padding kartu, dan divider.
 - `radius`: `sm`, `md`, dan `lg`.
 - `card`: fill, padding, dan radius card.
 - `shadow`: card, overlay, dan none.
 - `chart`: empat slot warna seri, grid, axis, legend, dan title.
+- `table`: varian `s`/`m`/`l` dengan ukuran teks dan tinggi baris acuan.
 - `code`: family mono, ukuran, filename, dan line-height.
+- `quote`: ukuran dan gaya italic kutipan.
 
 `themes.yaml` memuat dua theme dan override warna aksen, cover, serta chart.
 `resolve_theme(name)` menggabungkan token dasar dan override menjadi `Theme`
@@ -64,13 +68,17 @@ Nilai warna aktual ada di `themes.yaml`, bukan di dokumen ini.
 ## Pemakaian di template dan binder
 
 - Generator template memakai token grid, typography, colors, dan chart untuk
-  membuat satu slide per layout. `cover_title_pt` dipakai untuk judul layout
-  `cover`; layout lain memakai `title_pt`.
+  membuat satu slide per layout dari grid areas. `cover_title_pt` dipakai untuk
+  judul layout `cover`; layout lain memakai `title_pt`.
 - Judul template memakai warna aksen theme. Checker
   `tools/quality/check_deck_template.py` memeriksanya untuk kedua theme.
 - Binder mempertahankan format teks dari template.
 - Binder memakai token tabel untuk header, zebra, emphasis, border, padding,
-  ukuran font, dan line-height.
+  ukuran font, tinggi baris per varian, dan line-height.
+- Binder memakai token `code` untuk ukuran dan line-height code. Quote memakai
+  token `quote` untuk ukuran/italic dan `typography.caption_pt` untuk baris
+  sumber; line-height mengikuti token tipografi. Keduanya dipakai untuk
+  pemeriksaan kapasitas **DECK-FIT**.
 - Math Slides memakai `theme.colors.ink` sebagai warna teks PNG.
 - Chart warna per seri tidak ditetapkan runtime oleh binder; color scheme
   theme dipatch dari token chart oleh generator template.
@@ -110,15 +118,18 @@ Kontras dihitung oleh helper dan test, bukan oleh YAML author.
 
 ## Known gap
 
-- Token `card`, `shadow`, dan `code` masih ada di data dan tervalidasi, tetapi
-  tidak semua dipakai deck v2. Tidak ada block `code`, `quote`, `divider`, atau
-  `spacer`; card dan shadow tidak menjadi objek runtime baru.
+- Token `card`, `shadow`, dan sebagian token `code` (misalnya `filename`) masih
+  ada di data dan tervalidasi, tetapi tidak semua dipakai deck v2. Tidak ada
+  block `divider` atau `spacer`; card dan shadow tidak menjadi objek runtime
+  baru.
 - Binder tidak menetapkan warna chart per seri. Color scheme theme berasal dari
   token, tetapi pemetaan warna final belum diverifikasi visual.
 - Tidak ada golden visual atau pixel diff. Pemeriksaan warna dan tipografi
   bergantung pada test token dan review manual.
 - `minimum_pt` dipakai generator untuk menjaga ukuran minimum, bukan autofit
   runtime.
+- Kapasitas tabel, code, dan quote diperiksa secara struktural; hasil visual di
+  PowerPoint tetap perlu review manual.
 
 ## Invariant
 
@@ -127,6 +138,8 @@ Kontras dihitung oleh helper dan test, bukan oleh YAML author.
 - Author tidak menulis warna, font, ukuran, margin, padding, atau koordinat.
 - Dua theme hanya berbeda warna.
 - Chart dibatasi empat slot warna; batas seri/kategori ditegakkan schema.
+- Tinggi baris tabel per varian dan line-height code/quote berasal dari token
+  atau theme, bukan YAML author.
 - Template dihasilkan dari spec/token, bukan diedit manual.
 - Hash template diverifikasi terhadap manifest.
 - Perubahan nilai token yang memengaruhi template harus disertai regenerasi
@@ -141,4 +154,5 @@ Kontras dihitung oleh helper dan test, bukan oleh YAML author.
 | Template memakai aksen theme dan placeholder kontrak. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
 | Hash template cocok. | `check_deck_template.py` |
 | Token tabel dipakai binder. | `tests/deck/test_build.py` |
+| Varian tabel serta line-height code/quote memakai token, bukan YAML. | `tests/deck/test_build.py` |
 | Font Liberation Sans tersedia untuk pengukuran. | `tests/design/test_design_fonts.py` |

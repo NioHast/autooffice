@@ -1,14 +1,15 @@
 # Kontrak Renderer PPTX
 
 Kontrak ini membekukan input, output, dan larangan renderer PPTX. Renderer
-membuka template theme, meng-clone slide layout, dan mengisi placeholder
+membuka template theme, meng-clone slide layout, dan mengisi area bernama
 dengan `DeckIR`. Penulisan PPTX memakai Aspose.Slides FOSS; verifikasi output
 memakai `python-pptx` dan `lxml`. Renderer tidak membaca YAML, file token, atau
-`LayoutPlan`.
+`LayoutPlan`, dan tidak membuat shape area baru.
 
 Status: aktif, schema `autooffice.deck/v2`.
 Sumber: `src/autooffice/deck/render/build.py`,
 `src/autooffice/deck/render/binder.py`,
+`src/autooffice/deck/render/capacity.py`,
 `src/autooffice/deck/verify/output.py`, dan
 `src/autooffice/deck/template/contract.py`.
 
@@ -51,20 +52,29 @@ Output:
 - PPTX native tanpa slide template asli.
 - Manifest `build.json` di direktori output.
 - Salinan `<stem>.transcript.md` bila transkrip ada dan build PPTX berhasil.
-- Warning untuk tabel yang melebihi placeholder dan math Slides yang gagal
-  dirender.
+- Kegagalan **DECK-FIT** bila kapasitas tabel, code, atau quote melebihi
+  tinggi area; tidak ada warning diam untuk kasus ini. Semua overflow tabel,
+  termasuk varian default `m`, harus gagal sebelum output final ditulis.
+  `check` dan `--dry-run` tidak menghitung kapasitas; **DECK-FIT** baru muncul
+  saat build.
+- Warning untuk math Slides yang gagal dirender.
 
 ## Alur render
 
-1. `load_deck` memvalidasi YAML dan membentuk `DeckIR`.
+1. `load_deck` memvalidasi YAML dan membentuk `DeckIR`; error schema memakai
+   `DECK-SCHEMA`/`DECK-YAML`.
 2. `require_valid_deck` menjalankan validasi input dengan urutan tetap:
-   kontrak template, copy checker, transcript, lalu aset. Aset yang hilang
+   kontrak template (termasuk `grid.columns` sama dengan token theme dan
+   placeholder), copy checker, transcript, lalu aset. Aset yang hilang
    menggagalkan build sebelum direktori output/workspace dibuat.
 3. Setelah validasi lolos, `build_deck` membuat direktori output dan workspace
    `.<stem>-*`.
 4. `AsposeBinder.open` membuka template dan memetakan 16 slide layout.
-5. Untuk setiap slide, binder meng-clone layout, menghapus placeholder yang
-   tidak dipakai, mengisi slot, mengganti objek media, dan menambahkan notes.
+5. Untuk setiap slide, binder meng-clone layout, menghapus area yang tidak
+   dipakai, mengisi area, mengganti objek media, dan menambahkan notes.
+   Binder juga memeriksa kapasitas area tabel, code, dan quote; bila melebihi,
+   build gagal dengan **DECK-FIT** sebelum output final ditulis. Pemeriksaan
+   ini mencakup tabel varian `s`/`m`/`l` dan tabel tanpa `size` (default `m`).
 6. Binder menyimpan draft PPTX. Slide template asli dihapus dari presentasi.
 7. Bila ada math, `inject_math` mengonversi LaTeX ke OMML lewat Pandoc.
 8. `normalize_package` menulis ulang ZIP dengan timestamp tetap dan metadata
@@ -77,16 +87,23 @@ Output:
 - Teks dan bullet: paragraf pada placeholder template, mempertahankan format
   run dari template.
 - Metric: dua placeholder, nilai dan label.
-- Tabel: `add_table` Aspose pada rect placeholder; header `columns`,
-  `firstRow=True`, zebra, border, padding, dan emphasis dari token.
-- Chart: chart native Aspose pada rect placeholder. Tipe mengikuti
-  `kind`/`orientation`; data ditulis ke workbook chart tertanam. Warna per
-  seri tidak ditetapkan oleh binder FOSS.
+- Tabel: `add_table` Aspose pada rect area; header `columns`, `firstRow=True`,
+  zebra, border, padding, emphasis, dan ukuran/tinggi baris dari varian
+  `size` (`s`, `m`, `l`) serta token.
+- Chart: chart native Aspose pada rect area. Tipe mengikuti `kind`/`orientation`;
+  data ditulis ke workbook chart tertanam. Warna per seri tidak ditetapkan oleh
+  binder FOSS.
 - Gambar: picture pada rect contain, WebP dinormalisasi ke PNG.
 - Diagram: PNG dari PlantUML sebagai picture.
+- Code dan quote: teks pada shape area yang sudah ada di template. Binder tidak
+  membuat card, shape latar, atau shape dekoratif baru; ukuran dan line-height
+  berasal dari token/theme. Code memakai wrap mati dan hanya memuat `text`;
+  quote memakai wrap aktif dan menambahkan baris `source` dengan ukuran
+  caption. Math tidak diproses pada code atau quote, dan `$...$` tidak perlu
+  di-escape di keduanya.
 - Notes: notes slide berisi teks persis dari `SlideIR.notes`.
-- Placeholder yang sudah diisi diganti nama menjadi nama slot tanpa `ph_`.
-  Placeholder yang tidak dipakai dihapus.
+- Area yang sudah diisi diganti nama menjadi nama area tanpa `ph_`. Area yang
+  tidak dipakai dihapus.
 
 ## Alt text
 
@@ -99,7 +116,9 @@ Output:
 
 ## Math dan diagram
 
-- Math hanya diproses dari teks, bullet, metric, dan `point`/`step`.
+- Math hanya diproses dari teks, bullet, metric, dan `point`/`step`. Math tidak
+  diproses pada sel tabel, field chart, notes, transcript, code, atau quote;
+  teks code dan quote disimpan literal.
 - PPTX: Pandoc mengubah LaTeX menjadi elemen `a14:m`/`m:oMath`, lalu
   `inject_math` menyisipkannya ke shape. Pandoc harus tersedia di `PATH`;
   kegagalan menjadi `DECK-RENDER`.
@@ -113,12 +132,27 @@ Output:
 ## Font dan ukuran
 
 - Template memakai family Arial dan tidak menanam font.
-- Ukuran, bobot, tracking, dan line-height berasal dari template/token.
-- Binder hanya mengukur tabel dengan Liberation Sans; pengukuran memakai
-  metrik kompatibel Arial.
+- Ukuran, bobot, tracking, line-height, dan tinggi baris tabel per varian
+  berasal dari template/token. Varian tabel `s`/`m`/`l` memakai teks 13/15/17 pt
+  dan default `m` 15 pt.
+- Binder mengukur kapasitas tabel dengan metrik Liberation Sans, lebar kolom
+  proporsional, padding token, wrap sel, dan tinggi baris varian.
+  `tinggi minimum = Σ baris × tinggi varian + header`; tinggi aktual per baris
+  = `max(tinggi varian, hasil ukur wrap sel)`. Token panjang tanpa spasi dihitung
+  `ceil(lebar_token / lebar_kolom)`. Header ikut dihitung dan semua varian
+  memakai pemeriksaan yang sama.
+- Code diukur dengan metrik monospace 0,6 em: wrap dimatikan dan setiap baris
+  wajib ≤ `floor(lebar_shape / (0,6 em × size))`. Karakter lebar (CJK)
+  dihitung 2; tab ditolak `DECK-SCHEMA` dan indentasi memakai spasi. Quote
+  diukur dengan estimasi 0,5 em dan wrap aktif; kapasitas per baris =
+  `floor(lebar_shape / (0,5 em × size))`, karakter lebar dihitung 2, dan baris
+  `source` ikut dihitung. Keduanya estimasi konservatif, bukan pengukuran font
+  runtime; font tidak di-embed.
 - Tidak ada autofit, shrink, ellipsis, atau perubahan ukuran font otomatis.
-- Teks yang lebih panjang dari rect dapat meluber; engine tidak memperbaikinya
-  diam-diam.
+- Teks umum yang lebih panjang dari rect dapat meluber; engine tidak
+  memperbaikinya diam-diam. Semua overflow tabel, code, dan quote gagal dengan
+  **DECK-FIT** saat build, sebelum output final ditulis. `check` dan
+  `--dry-run` tidak menghitung kapasitas.
 
 ## Determinisme dan manifest
 
@@ -148,11 +182,17 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 
 - Renderer tidak membaca YAML atau menghitung ulang geometri.
 - Renderer tidak menciptakan teks, label, angka, atau caption.
+- Renderer tidak membuat shape area baru; area code, quote, tabel, chart,
+  gambar, dan diagram sudah ada di template.
 - Semua 16 layout berasal dari template; layout asing ditolak.
 - Tidak ada placeholder `ph_*` atau teks contoh pada output final.
 - Tabel dan chart tetap native; chart bukan gambar.
 - Alt chart, gambar, dan diagram sama dengan IR.
 - Notes sama dengan IR.
+- Kapasitas tabel, code, dan quote yang melebihi area menghasilkan
+  **DECK-FIT**, termasuk tabel default `m`; tidak ada warning yang tetap
+  menulis output final. `TableFit.overflows` tidak ada dan tidak ada jalur
+  warning kapasitas terpisah.
 - Tidak ada `p:timing` atau `p:transition`.
 - Operasi pasca-render terbatas pada injeksi OMML, penyembunyian legend chart,
   normalisasi paket/workbook, dan verifikasi. Tidak ada klaim bahwa output
@@ -164,7 +204,10 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 | --- | --- |
 | Template 16 layout dan placeholder. | `tests/deck/test_template_contract.py`, `tools/quality/check_deck_template.py` |
 | Teks, bullet, metric, dan notes. | `tests/deck/test_build.py`, `tests/deck/test_binder_text.py` |
-| Tabel native, header, zebra, emphasis, overflow warning. | `tests/deck/test_build.py` |
+| Tabel native, header, zebra, emphasis, varian `size`, dan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
+| Code memakai wrap mati dan batas karakter; quote memakai wrap dan estimasi baris. | `tests/deck/test_components.py` |
+| Token panjang tabel, karakter lebar code/quote, dan tab pada code mengikuti aturan kapasitas. | `tests/deck/test_components.py`, `tests/deck/test_schema.py` |
+| Code dan quote lolos build dan verifier lewat YAML end-to-end. | `tests/deck/test_build.py` |
 | Chart native, data, alt, legend, unit. | `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |
 | Gambar dan diagram alt. | `tests/deck/test_build.py`, `tests/deck/test_plantuml.py` |
 | Math OMML. | `tests/deck/test_math.py` |

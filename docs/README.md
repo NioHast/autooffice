@@ -60,7 +60,7 @@ aturan deck v2. Isinya bukan kontrak.
 | --- | --- |
 | [learn/README.md](learn/README.md) | Indeks materi belajar AutoOffice untuk deck. |
 | [learn/deck-pipeline.md](learn/deck-pipeline.md) | Alur YAML sampai PPTX/Slides, DeckIR, template, dan invariant. |
-| [learn/layout-system.md](learn/layout-system.md) | Grid 12 kolom, template placeholder, span slot, dan overflow tabel. |
+| [learn/layout-system.md](learn/layout-system.md) | Grid 12 kolom, grid areas, template placeholder, dan kapasitas/DECK-FIT. |
 | [learn/design-system.md](learn/design-system.md) | Token, theme, font, dan kontras. |
 | [learn/humanizer.md](learn/humanizer.md) | Copy checker dan batas editorial. |
 

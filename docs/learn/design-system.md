@@ -52,13 +52,13 @@ yang tersedia. Default `resolve_theme()` adalah `indigo`.
 
 ## Token dasar
 
-`tokens.yaml` memuat kategori warna, tipografi, grid, spacing, radius, card,
-shadow, chart, dan code. Nilai aktual tidak disalin di sini; sumbernya adalah
-file token. Satu piksel kanvas sama dengan 9525 EMU; kanvas 1280 x 720 px
-menjadi 12192000 x 6858000 EMU.
+`tokens.yaml` memuat kategori warna, tipografi, table, grid, spacing, radius,
+card, shadow, chart, code, dan quote. Nilai aktual tidak disalin di sini;
+sumbernya adalah file token. Satu piksel kanvas sama dengan 9525 EMU; kanvas
+1280 x 720 px menjadi 12192000 x 6858000 EMU.
 
-Tidak semua kategori dipakai deck v2. Tidak ada block `code`, `quote`,
-`divider`, atau `spacer`, sehingga token `code`, `card`, dan `shadow` belum
+Tidak semua kategori dipakai deck v2. Block `code` memakai token `code`;
+`divider` dan `spacer` tidak ada, sehingga token `card` dan `shadow` belum
 menjadi objek runtime baru. Token tersebut tetap divalidasi karena merupakan
 bagian kontrak design system.
 
@@ -149,10 +149,10 @@ renderer.
 
 - Tidak ada golden visual atau pixel diff. Geometri, warna, dan tipografi
   diverifikasi lewat struktur, test token, dan review manual.
-- Token `card`, `shadow`, dan `code` belum dipakai penuh karena tidak ada block
-  terkait.
+- Token `card` dan `shadow` belum dipakai penuh karena tidak ada block terkait.
 - Warna chart per seri belum diverifikasi visual.
-- Overflow teks tidak diukur; hanya tabel yang diberi warning.
+- Overflow teks umum tidak diukur; tabel, code, dan quote diperiksa
+  kapasitasnya dan gagal dengan **DECK-FIT**.
 
 ## Aturan implementasi
 

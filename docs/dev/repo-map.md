@@ -23,6 +23,7 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 |       |-- cli/                 # entry point, target, output, check, doctor
 |       |-- common/              # utilitas umum lintas domain
 |       |-- deck/                # schema, IR, template, render, verify, slides
+|       |   |-- template/        # kontrak, spec.py (satu sumber spec v2), template
 |       |   `-- data/            # template-spec.yaml dan dua template PPTX
 |       |-- docx/
 |       |   |-- config/          # schema front matter dan resolusi reference
@@ -71,7 +72,7 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 | `src/autooffice/deck/model/` | `DeckIR`, `SlideIR`, `BlockIR`, `ChartIR`. |
 | `src/autooffice/deck/assets.py` | Deteksi/penyelesaian aset: `AssetReference`, `MissingAsset`, `missing_deck_assets`, `require_deck_assets`, `resolve_deck_asset`. |
 | `src/autooffice/deck/validation.py` | Validasi input terpadu: `validate_deck_inputs`, `require_valid_deck`; urutan template → copy → transcript → aset. |
-| `src/autooffice/deck/template/` | Kontrak spec dan template PPTX. |
+| `src/autooffice/deck/template/` | Kontrak, `spec.py` sebagai satu sumber spec grid areas v2, dan template PPTX. |
 | `src/autooffice/deck/render/` | Aspose binder dan build PPTX. |
 | `src/autooffice/deck/verify/` | Verifier output PPTX. |
 | `src/autooffice/deck/slides/` | Variant, Sheets, linked chart, publish, state. |
@@ -106,8 +107,10 @@ Format dipilih dari kunci `format` di front matter. Default `undip-msi`.
 
 Data template deck berada di `src/autooffice/deck/data/`:
 `template-spec.yaml`, `templates/template-indigo.pptx`,
-`templates/template-hitam.pptx`, dan `templates/templates.sha256`. Semuanya
-dibaca dari package data, bukan dari working directory pengguna.
+`templates/template-hitam.pptx`, dan `templates/templates.sha256`. Spec v2
+didefinisikan di `template/spec.py`; data YAML dibaca generator dan tidak
+diedit manual. Semuanya dibaca dari package data, bukan dari working directory
+pengguna.
 
 ## Artefak yang tidak dilacak
 

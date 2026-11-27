@@ -11,8 +11,9 @@ adalah [demo deck v2](../../examples/demo-deck/README.md): 26 slide, seluruh
 [kontrak copy](../contracts/copy.md), dan
 [kontrak transcript](../contracts/transcript.md).
 
-Sumber kebenaran daftar layout dan slot adalah
-[`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml);
+Sumber kebenaran daftar layout dan area adalah spec v2
+(`template/spec.py`, dengan data
+[`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml));
 sumber kebenaran field dan batas nilai adalah
 [`schema.py`](../../src/autooffice/deck/config/schema.py). Dokumen ini tidak
 menyalin seluruh tabelnya agar tidak basi.
@@ -21,12 +22,15 @@ menyalin seluruh tabelnya agar tidak basi.
 
 - [Berkas dan struktur](#berkas-dan-struktur)
 - [meta dan theme](#meta-dan-theme)
-- [Slide dan slot](#slide-dan-slot)
+- [Slide dan area](#slide-dan-area)
+- [Area dan grid](#area-dan-grid)
 - [Katalog layout](#katalog-layout)
 - [Bentuk slot khusus](#bentuk-slot-khusus)
 - [Teks, bullet, dan math](#teks-bullet-dan-math)
 - [Chart](#chart)
 - [Tabel](#tabel)
+- [Code dan quote](#code-dan-quote)
+- [Kapasitas dan DECK-FIT](#kapasitas-dan-deck-fit)
 - [Gambar dan diagram](#gambar-dan-diagram)
 - [notes](#notes)
 - [Aset](#aset)
@@ -78,9 +82,10 @@ Aturan umum:
   Key asing ditolak di semua level; tidak ada `extra` atau `metadata` bebas.
 - `schema` wajib `autooffice.deck/v2`. `meta`, `theme`, dan minimal satu slide
   wajib ada.
-- Tidak ada `defaults`, `blocks`, `rows`, `span`, `id` block, atau `layout:
-  custom`. Semua field visual dan geometri adalah milik template dan design
-  token.
+- Tidak ada `defaults`, `blocks`, `rows`, `areas`, `span`, `id` block, atau
+  `layout: custom`. Semua field visual dan geometri adalah milik template dan
+  design token. `rows` dan `areas` hanya ada di spec template, bukan di
+  `deck.yaml`.
 - Semua path aset relatif terhadap direktori `deck.yaml`.
 - Urutan array `slides` adalah urutan presentasi.
 
@@ -96,23 +101,57 @@ selain itu Indonesia. `meta.description` tidak dirender.
 mengganti warna. Tidak ada default theme di schema, jadi `theme.name` harus
 ditulis. Tidak ada token, path output, ID Google, atau state build di `meta`.
 
-## Slide dan slot
+## Slide dan area
 
 Setiap slide wajib punya `id` berpola `^s[0-9]{2,}$` dan unik. Field `layout`
 wajib dan harus salah satu dari 16 nama layout. Field `notes` opsional. Setelah
-field slide, key mapping adalah nama slot layout tersebut.
+field slide, key mapping adalah nama area layout tersebut.
 
 Author tidak menulis `blocks`, `id` block, `type` block, `role`, `span`, atau
-koordinat. Nama slot sudah menentukan tipe isi dan format teksnya. Contohnya
+koordinat. Nama area sudah menentukan tipe isi dan format teksnya. Contohnya
 `title` selalu teks, `points` selalu bullet, `chart1` selalu chart, dan
 `table1` selalu tabel pada layout yang menyediakannya.
 
 Slot wajib harus ada. Slot opsional boleh dihilangkan. `toc` wajib punya
 minimal satu dari `group1` sampai `group3`; `kpi` wajib punya minimal satu dari
-`kpi1` sampai `kpi4`. Daftar lengkap slot wajib dan opsional per layout ada di
-[`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml) dan
-divalidasi oleh `LAYOUT_RULES` di
+`kpi1` sampai `kpi4`. Daftar lengkap area wajib dan opsional per layout ada di
+spec v2 dan divalidasi oleh `LAYOUT_RULES` di
 [`schema.py`](../../src/autooffice/deck/config/schema.py).
+
+## Area dan grid
+
+Spec v2 mengganti rows-of-slots dengan **grid areas**. Setiap layout punya row
+berbobot dan area bernama:
+
+```yaml
+# Ini data template, bukan deck.yaml author.
+version: 2
+grid: {columns: 12}
+layouts:
+  content:
+    rows:
+      - {weight: 1.0}
+      - {weight: 0.8}
+      - {weight: 4.6}
+      - {weight: 0.6}
+    areas:
+      - {name: title,  row: 0, column: 0, column_span: 12}
+      - {name: lead,   row: 1, column: 0, column_span: 12}
+      - {name: points, row: 2, column: 0, column_span: 12}
+      - {name: note,   row: 3, column: 0, column_span: 12}
+```
+
+- `row` dan `column` adalah indeks grid 0-based; `column_span` wajib,
+  `row_span` opsional. Area boleh menempati beberapa baris atau kolom.
+- `weight` row wajib angka positif finite; `.nan`, `.inf`, dan `-.inf` ditolak.
+- `grid.columns` wajib sama dengan token grid theme, yaitu 12. Spec dengan
+  jumlah lain ditolak `DECK-TEMPLATE`.
+- Area tidak boleh bertumpuk dan seluruh area harus berada di dalam grid.
+- Nama area sama dengan nama slot author, sehingga YAML slide tidak berubah
+  saat spec diubah.
+- Katalog tetap 16 layout dengan nama yang sama. Tidak ada layout `custom`.
+- Author tidak menulis contoh di atas. Perubahan area adalah pekerjaan template:
+  ubah spec, jalankan generator, rebaseline template, lalu review visual.
 
 ## Katalog layout
 
@@ -130,10 +169,11 @@ Ringkasan pemakaian:
   dan `matrix` adalah layout isi, penutup, atau media.
 - `background` memakai tiga objek `point`; `flow` memakai empat objek `step`;
   `matrix` memakai empat objek kuadran.
-- Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, `code`,
-  `quote`, atau `custom` di v2.
+- Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, atau
+  `custom` di v2. `code` dan `quote` bukan layout; keduanya block yang
+  ditempatkan pada area yang mendukung kind tersebut.
 
-Nama layout dan slot adalah kontrak. Layout asing atau slot di luar layout
+Nama layout dan area adalah kontrak. Layout asing atau area di luar layout
 ditolak dengan `DECK-SCHEMA`/`DECK-UNKNOWN-KEY` yang menyebut path field.
 
 ## Bentuk slot khusus
@@ -160,9 +200,18 @@ boleh memakai math seperti field teks lain.
 
 ## Teks, bullet, dan math
 
-Field `title`, `lead`, `subtitle`, `body`, `note`, `credit`, `contact`, dan teks
-pada `point`/`step` menerima satu string. Field `items` pada `bullets` menerima
+Field `title`, `lead`, `subtitle`, `note`, `credit`, `contact`, dan teks pada
+`point`/`step` menerima satu string. Field `items` pada `bullets` menerima
 daftar string minimal satu item.
+
+Area `body` pada layout `prose` dan `image-split` menerima string **atau**
+mapping. String dan mapping `{text: ...}` menjadi block `text`; mapping dengan
+`kind: code` atau `kind: quote` menjadi block code/quote. Karena `body`
+menerima tiga kind,
+code wajib memakai `kind: code`; quote dapat dipilih dari `source`, tetapi
+`kind: quote` eksplisit lebih jelas. Tanpa `kind` dan tanpa `source`, mapping
+`{text: ...}` menjadi text. Di area yang hanya menerima satu kind non-teks,
+`kind` tidak perlu diulang.
 
 Teks disimpan dan dirender literal oleh binder; tidak ada parser inline
 Markdown di engine v2. Jangan menulis `**bold**`, link Markdown, HTML, atau
@@ -173,7 +222,10 @@ Math adalah isi teks, bukan block:
 
 - `$...$` untuk inline dan `$$...$$` untuk display.
 - Sintaks hanya diproses pada teks, bullet, metric, dan `point`/`step`, bukan
-  pada sel tabel, judul chart, kategori, atau legend.
+  pada sel tabel, judul chart, kategori, legend, code, atau quote.
+- Code dan quote literal: `$...$` tidak diproses dan `Harga $5` tetap
+  `Harga $5`. Jangan menulis `\$` di code atau quote karena backslash akan
+  tersimpan.
 - PPTX mengonversi LaTeX ke OMML lewat Pandoc. Pandoc harus tersedia saat
   build dan hanya dipanggil bila ada math.
 - Slides merender math menjadi PNG lewat matplotlib. Bila render gagal, build
@@ -232,6 +284,7 @@ horizontal, line, dan donut. Contohnya ada di `s09` sampai `s12` pada
 
 ```yaml
 table1:
+  size: m
   columns: ["Modul", "Status", "Progres"]
   rows:
     - ["Onboarding", "Selesai", "100%"]
@@ -243,11 +296,115 @@ nested table, rowspan, atau colspan. Batas schema adalah 12 kolom dan 30 baris
 data; tabel di atas batas ditolak. Baris pertama `columns` selalu menjadi header
 native dan `first_row` pada tabel PPTX.
 
-`emphasis_column` opsional, berupa indeks 1-based, dan menyorot satu kolom.
-Field ini diterima di layout tabel mana pun, bukan hanya `comparison`. Tabel
-wajib menjadi table native yang editable, bukan gambar. Bila estimasi tinggi
-tabel melebihi placeholder, build memberi warning dan tetap menghasilkan
-output; isi tabel tidak diperkecil otomatis.
+`size` opsional dengan nilai `s`, `m`, atau `l`; default `m`. Varian memilih
+ukuran teks sel dan tinggi baris tabel dari token: `s` 13 pt, `m` 15 pt, dan
+`l` 17 pt. `emphasis_column` opsional, berupa indeks 1-based, dan menyorot satu
+kolom pada block tabel. Layout `comparison` tidak punya area tabel, jadi field
+ini tidak dipakai di sana. Tabel wajib menjadi table native yang editable,
+bukan gambar.
+
+Kapasitas tabel memakai `tinggi minimum = Σ baris × tinggi varian + header`.
+Tinggi aktual = `max(minimum, hasil ukur wrap sel)`; token panjang tanpa spasi
+dihitung `ceil(lebar_token / lebar_kolom)`. Semua baris, termasuk header, harus
+muat di tinggi area. Semua overflow tabel, termasuk tabel tanpa `size` yang
+memakai default `m`, membuat build gagal dengan **DECK-FIT**; isi tidak
+diperkecil atau dipotong otomatis.
+
+## Code dan quote
+
+`code` dan `quote` adalah block, bukan layout. Keduanya ditempatkan pada area
+yang dideklarasikan menerima kind tersebut di spec. Pada layout `prose` dan
+`image-split`, area `body` menerima `text`, `code`, dan `quote`. Contoh berikut
+memakai `kind` eksplisit agar jenis payload tidak bergantung pada tebakan:
+
+```yaml
+- id: s20
+  layout: prose
+  title: "Query Proyek Aktif"
+  lead: "Query yang dipakai tim operasi."
+  body:
+    kind: code
+    text: |
+      SELECT nama, status, tanggal
+      FROM proyek
+      WHERE status = 'aktif'
+      ORDER BY tanggal DESC;
+```
+
+- `code` memakai `{kind: code, text}` dan wajib punya `text`; tidak ada
+  `language` karena label bahasa tidak dirender.
+- Tidak ada field `filename`, `line_numbers`, `caption`, atau `fit`.
+- Indentasi memakai spasi; karakter tab ditolak `DECK-SCHEMA`.
+- Code memakai wrap mati. Batas karakter per baris =
+  `floor(lebar_area / (0,6 em × size))`; karakter lebar (CJK) dihitung 2.
+  Baris yang terlalu panjang atau total tinggi yang melebihi area membuat build
+  gagal dengan **DECK-FIT**.
+
+```yaml
+- id: s21
+  layout: prose
+  title: "Kutipan"
+  body:
+    kind: quote
+    text: "Rapat yang baik berakhir dengan keputusan. Harga $5 bukan math."
+    source: "Catatan tim AutoOffice"
+```
+
+- `quote` wajib punya `text`; `source` opsional adalah atribusi teks.
+- `source` pada quote bukan path aset dan bukan catatan sumber slide.
+- Quote memakai wrap aktif. Kapasitas per baris =
+  `floor(lebar_area / (0,5 em × size))`; jumlah baris visual =
+  `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
+  `source` ikut dihitung. Bila melebihi tinggi area, build gagal dengan
+  **DECK-FIT**.
+- Quote literal: `$...$` tidak diproses, jadi `Harga $5` tetap `Harga $5`.
+  Jangan menulis `\$` di quote karena backslash ikut tersimpan.
+
+Aturan pemilihan kind untuk area multi-kind:
+
+1. `kind` eksplisit selalu menang.
+2. Tanpa `kind`, `source` memilih `quote` bila area menerima kind pasangannya.
+3. Bila tidak ada diskriminator dan area menerima `text`, payload menjadi
+   `text`. Karena itu code di area `body` wajib memakai `kind: code`; tanpa
+   `kind`, mapping `{text: ...}` menjadi text.
+4. Area multi-kind yang tidak menerima `text` wajib memakai `kind`; tanpa itu
+   payload ditolak `DECK-SCHEMA`.
+
+`language` bukan diskriminator dan bukan field code. Payload
+`{text, language}` di area yang menerima `text` diproses sebagai text lalu
+ditolak `DECK-UNKNOWN-KEY` di path `slides[0].body.language`. Kesalahan ini
+umum saat migrasi dari contoh code lama: hapus `language` dan pakai
+`{kind: code, text}`.
+
+Code dan quote dirender pada shape area yang sudah ada di template; binder
+tidak membuat card atau shape dekoratif baru.
+
+## Kapasitas dan DECK-FIT
+
+Tiga block punya pemeriksaan kapasitas terhadap tinggi area:
+
+| Block | Pemeriksaan kapasitas |
+| --- | --- |
+| Tabel | `tinggi minimum = Σ baris × tinggi varian + header`; tinggi aktual = `max(minimum, hasil ukur wrap)`. Token panjang tanpa spasi dihitung `ceil(lebar_token / lebar_kolom)`. Semua baris termasuk header ≤ tinggi area. |
+| Code | Wrap mati; kapasitas per baris = `floor(lebar area / (0,6 em × size))`, karakter lebar (CJK) dihitung 2, tab ditolak, dan total tinggi baris ≤ tinggi area. |
+| Quote | Wrap aktif; kapasitas per baris = `floor(lebar area / (0,5 em × size))`, jumlah baris visual = `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, ditambah baris `source`, ≤ tinggi area. |
+
+Kapasitas hanya dihitung saat build. `check` dan `--dry-run` tidak menghitung
+kapasitas; keduanya memvalidasi schema, kontrak template, copy, transkrip, dan
+aset. Karena itu **DECK-FIT** baru muncul saat build, bukan saat `check` atau
+`--dry-run`.
+
+Bila kapasitas terlampaui, build gagal dengan **DECK-FIT**. Ini bukan autofit,
+bukan shrink font, dan bukan warning yang tetap menghasilkan output. Perbaiki
+dengan salah satu cara berikut:
+
+- perkecil isi: kurangi baris tabel, baris kode, panjang baris kode, atau
+  panjang kutipan;
+- pecah baris kode secara manual bila sintaks mengizinkan, atau pindahkan
+  komentar panjang ke luar blok code;
+- pecah slide menjadi dua atau lebih;
+- pilih `size` tabel yang lebih kecil (`l` ke `m`, atau `m` ke `s`). Tabel
+  tanpa `size` memakai default `m` 15 pt dan tetap diperiksa.
 
 ## Gambar dan diagram
 
@@ -305,7 +462,8 @@ ditulis ke notes slide dan diverifikasi terhadap IR.
 - Gambar dan diagram wajib punya `alt` non-kosong.
 - Berkas yang tidak dipakai bukan error; tidak ada pemeriksaan aset yatim.
 - Font tidak diambil dari path pengguna. Template memakai Arial dan tidak
-  menanam font; Liberation Sans hanya dipakai untuk pengukuran tabel.
+  menanam font; Liberation Sans hanya dipakai untuk pengukuran tabel, bukan
+  font runtime yang di-embed.
 
 ## Transkrip pembicara
 
@@ -398,10 +556,12 @@ uv run autooffice build examples/demo-deck/deck.yaml --target pptx --theme hitam
 
 - `check` memvalidasi schema, kontrak template, copy checker, transkrip, serta
   keberadaan gambar dan `.puml` yang dirujuk. Aset yang hilang dilaporkan
-  sebagai `[ERROR] DECK-INPUT` dengan slide, slot, dan path. `check` tidak
-  merender diagram atau math.
+  sebagai `[ERROR] DECK-INPUT` dengan slide, area, dan path. `check` tidak
+  merender diagram atau math, dan tidak menghitung kapasitas tabel/code/quote.
 - `build` dan `--dry-run` memakai validasi aset yang sama; error `DECK-INPUT`
-  muncul sebelum render atau sebelum dry-run dinyatakan valid.
+  muncul sebelum render atau sebelum dry-run dinyatakan valid. Dry-run juga
+  tidak menghitung kapasitas; **DECK-FIT** baru muncul saat `build` benar-benar
+  merender.
 - `--target` wajib untuk build. Target deck hanya `pptx` dan `slides`, dan
   keduanya boleh digabung dengan koma.
 - `pptx` adalah jalur offline. `slides` memerlukan extra `google` serta
@@ -433,11 +593,13 @@ Rincian target, flag, dan kode keluar ada di [CLI AutoOffice](cli.md).
 
 | Gejala | Sebab | Tindakan |
 | --- | --- | --- |
-| Field `defaults`, `blocks`, `rows`, atau `span` ditolak | Sisa schema v1 | Hapus field; tulis isi langsung pada nama slot. |
-| Layout atau slot tidak dikenal | Nama layout/slot di luar schema v2 | Pakai nama dari 16 layout dan spec template. |
-| Slot wajib hilang | Layout mewajibkan slot yang belum diisi | Isi slot wajib; cek pesan path field. |
+| Field `defaults`, `blocks`, `rows`, `areas`, atau `span` ditolak | Sisa schema v1 atau data template ditulis di `deck.yaml` | Hapus field; tulis isi langsung pada nama area. `rows`/`areas` hanya untuk spec template. |
+| Layout atau slot tidak dikenal | Nama layout/area di luar schema v2 | Pakai nama dari 16 layout dan spec template. |
+| Slot wajib hilang | Layout mewajibkan area yang belum diisi | Isi area wajib; cek pesan path field. |
 | Chart ditolak | Seri atau kategori melewati batas | `bar`/`line` maksimal 4 seri; `donut` 1 seri dan 2 sampai 4 kategori. |
 | Baris tabel ditolak | Jumlah sel tidak sama dengan kolom | Samakan panjang setiap baris; maksimal 12 kolom dan 30 baris data. |
+| Build gagal DECK-FIT | Tabel tidak muat (termasuk default `m`), baris code terlalu panjang, atau quote meluap setelah wrap | Kurangi baris/teks, pecah baris code, pecah slide, atau pilih `size` tabel lebih kecil. |
+| Code atau quote ditolak | Field asing, tab pada code, `language`, atau payload bukan mapping yang benar | Pakai `{kind: code, text}` untuk code dan `{kind: quote, text, source?}` untuk quote; hapus `language` (`DECK-UNKNOWN-KEY` di `slides[0].body.language`) dan ganti tab dengan spasi. |
 | Gambar atau diagram gagal saat build | Berkas hilang, path keluar folder, atau format salah | Pakai path relatif dengan `/`; gambar `.png/.jpg/.jpeg/.webp`, diagram `.puml`. |
 | Math gagal di PPTX | Pandoc tidak tersedia atau LaTeX tidak didukung | Pasang Pandoc; sederhanakan ekspresi. |
 | PlantUML gagal | Environment atau render error | Set `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA`; lihat [troubleshooting](troubleshooting.md). |

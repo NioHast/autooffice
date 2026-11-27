@@ -5,8 +5,9 @@ serta baseline byte PPTX untuk dua deck v2. Baseline dipakai sebagai pembanding
 saat mengubah engine, filter, `reference.docx`, template deck, atau isi contoh;
 angka di sini bukan jaminan kualitas visual.
 
-Baseline deck v2 terakhir mengacu pada commit final `8cae8d8`; hash deck
-diverifikasi ulang pada commit tersebut dan tidak berubah dari `bc14f4e`.
+Baseline deck v2 terakhir diukur dari kode pada commit `2727234` setelah
+migrasi grid areas dan penyesuaian varian tabel; hasilnya dicatat sebagai
+rebaseline pada commit `e8c2bc6`. Baseline DOCX tidak berubah.
 
 ## Daftar Isi
 
@@ -20,6 +21,7 @@ diverifikasi ulang pada commit tersebut dan tidak berubah dari `bc14f4e`.
 - [Template](#template)
 - [Baseline](#baseline-1)
 - [Re-baseline `bc14f4e`](#re-baseline-bc14f4e)
+- [Re-baseline grid areas dan varian tabel](#re-baseline-grid-areas-dan-varian-tabel)
 - [Kondisi pengukuran deck](#kondisi-pengukuran-1)
 - [Determinisme](#determinisme)
 - [Baseline DOCX tetap berlaku](#baseline-docx-tetap-berlaku)
@@ -95,8 +97,8 @@ kualitas visual.
 
 | Template | sha256 |
 | --- | --- |
-| `template-indigo.pptx` | `4d5901577cd2a9c74d88383c9ff6f3f30196b170ae5f00bacb64c21a549e64d6` |
-| `template-hitam.pptx` | `b275d963142f2eba86286a159ceb6d93ecd0fa6f185f18432f3f0efc69cacd59` |
+| `template-indigo.pptx` | `ff90c26dde46d7feb92c110597e8af105e4cc891e4dfe811e93b08f7f4c6f819` |
+| `template-hitam.pptx` | `aa96f669c02216b74059ef1452a1481a647f4c69c3317dc1195580106813ca6b` |
 
 Kedua nilai sama dengan `src/autooffice/deck/data/templates/templates.sha256`
 dan lolos `sha256sum -c templates.sha256` dari direktori template.
@@ -109,10 +111,12 @@ Baseline demo tidak disalin di sini. Sumber kebenarannya adalah
 membandingkan hash kedua build dengan baseline; hash yang sama menunjukkan
 output byte-identik. Jangan menyalin hash demo ke dokumen ini.
 
-Metpen diukur manual: `C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo) memiliki
-hash `90bf697576149f91db38ae81910fdc00218e53992b851bffefd352dcbdd37bf3`,
+Metpen diukur manual pada 2026-11-27:
+`C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo) memiliki hash
+`c17cd412a6da2a6115933b2bab77d66c9b385fb1195994c67e2ca537d3f448bf`,
 15 slide, dan 0 warning. Deck itu berada di repo lain sehingga tidak dapat
-diverifikasi gate `deck-corpus`.
+diverifikasi gate `deck-corpus`; hash diukur dari dua build terpisah yang
+`cmp` byte-identik.
 
 Demo v2 memakai 4 chart, 2 tabel, 4 picture, dan 26 notes. Metpen v2 memakai
 0 chart, 3 tabel, 3 picture, dan 15 notes. Warning dibaca dari array
@@ -144,9 +148,48 @@ sama. Template tidak berubah.
 Hash demo dan metpen diverifikasi ulang pada commit final `8cae8d8` (bukan hanya
 diukur sekali di `bc14f4e`); hasilnya sama dan template tidak berubah.
 
+### Re-baseline grid areas dan varian tabel
+
+Pengukuran dijalankan pada kode `2727234` setelah migrasi spec v2 ke grid
+areas dan penyesuaian varian tabel `s`/`m`/`l`. Commit `e8c2bc6` adalah commit
+rebaseline yang mencatat hash hasil pengukuran itu ke `docs/dev/baseline.md`,
+`docs/dev/deck-baseline.json`, dan test corpus; commit tersebut tidak mengubah
+engine atau output deck. Jumlah slide tidak berubah: demo 26 slide, metpen 15
+slide; warning kedua deck tetap kosong. Template tidak berubah sejak `5f60606`,
+jadi kedua hash template tetap sama.
+
+| Artefak | Hash baru |
+| --- | --- |
+| Metpen | `c17cd412a6da2a6115933b2bab77d66c9b385fb1195994c67e2ca537d3f448bf` |
+| `template-indigo.pptx` | `ff90c26dde46d7feb92c110597e8af105e4cc891e4dfe811e93b08f7f4c6f819` |
+| `template-hitam.pptx` | `aa96f669c02216b74059ef1452a1481a647f4c69c3317dc1195580106813ca6b` |
+
+Hash demo baru dicatat di [`deck-baseline.json`](deck-baseline.json), bukan
+disalin ke dokumen ini.
+
+Penyebab perubahan:
+
+- Spec grid areas mengubah geometri internal template. Hasil akhir geometri 16
+  layout tetap sama dengan kontrak, tetapi urutan shape matrix berubah sehingga
+  byte PPTX dan hash template berubah.
+- Varian tabel `s`/`m`/`l` menggantikan ukuran tabel tunggal dan ukuran teksnya
+  disesuaikan menjadi 13 pt / 15 pt / 17 pt. Demo dan metpen tidak menulis
+  `size`, sehingga keduanya memakai varian default `m` 15 pt. Perubahan hash
+  deck bukan hanya akibat urutan shape: ukuran teks tabel pada kedua deck ikut
+  berubah dari baseline `5f60606` yang masih memakai `m` 13 pt.
+- Komponen `code`/`quote` belum dipakai di demo, jadi tidak memberi kontribusi
+  langsung pada hash demo.
+
+Demo dibangun dua kali ke direktori berbeda dan `cmp` byte-identik; metpen
+diukur manual dengan dua build terpisah dan juga `cmp` byte-identik. Chart,
+tabel, picture, dan notes tidak berubah jumlahnya: demo 4 chart, 2 tabel,
+4 picture, 26 notes; metpen 0 chart, 3 tabel, 3 picture, 15 notes.
+
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-26; pengukuran awal `bc14f4e`, verifikasi ulang pada commit final `8cae8d8`.
+- Tanggal 2026-11-27 untuk pengukuran grid areas dan varian tabel pada kode
+  `2727234`, dicatat sebagai rebaseline pada `e8c2bc6`; pengukuran sebelumnya
+  `5f60606`, `bc14f4e`, dan verifikasi `8cae8d8` tetap tercatat di atas.
 - AutoOffice 4.0.0, PlantUML 1.2026.10 (jar lokal), Java 21.0.13 Temurin.
 - `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` menunjuk instalasi lokal.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.

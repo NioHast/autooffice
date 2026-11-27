@@ -73,6 +73,7 @@ class TableIR:
     columns: tuple[str, ...]
     rows: tuple[tuple[str, ...], ...]
     emphasis_column: int | None = None
+    size: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "columns", tuple(self.columns))

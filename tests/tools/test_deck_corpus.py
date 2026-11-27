@@ -500,6 +500,6 @@ def test_repository_baseline_is_valid_and_source_exists() -> None:
 
     assert demo["source"] == "examples/demo-deck/deck.yaml"
     assert (check_deck_corpus.REPO_ROOT / demo["source"]).is_file()
-    assert demo["sha256"] == "b64b2808409f43bc84f51594cda4b5be1e9bd49aa17838d58aba957677fdfc12"
+    assert demo["sha256"] == "6ea9dc0158e185dde50e9b3e374d50c45fc329cc2d12c67326c5a5f77a3ae16d"
     assert demo["slides"] == 26
     assert demo["theme"] == "indigo"
