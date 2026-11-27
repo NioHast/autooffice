@@ -98,7 +98,8 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Aturan:** Setiap aset font wajib punya hash SHA-256 yang dicatat dan diuji.
   Validasi isi file, bukan hanya header atau signature pendek.
 - **Alasan:** Validasi aset font pernah hanya membaca 4 byte header; validasi
-  gambar sekarang membaca signature, ukuran, dan dimensi sebelum build.
+  gambar sekarang membaca struktur chunk/marker, ukuran, dan dimensi sebelum
+  build.
 - **Ditegakkan oleh:**
   `tests/design/test_design_fonts.py::test_font_hash_matches_manifest`,
   `tests/design/test_design_fonts.py::test_sha256_detects_tampered_font_bytes`,
@@ -205,7 +206,8 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Alasan:** Cutover deck menghapus helper ZIP bersama; beberapa dokumen lama
   masih mengklaim batas entry dan rasio kompresi yang tidak lagi ada. Loader
   deck sekarang memakai batas ukuran 1 MiB dan kedalaman 20, sedangkan
-  validator gambar membatasi ukuran dan dimensi PNG/JPEG.
+  validator gambar memeriksa struktur PNG/JPEG sampai IEND/EOI serta membatasi
+  ukuran dan dimensi.
 - **Ditegakkan oleh:** `tests/deck/test_schema.py`,
   `tests/media/test_validate.py`, `src/autooffice/deck/config/loader.py`, dan
   `src/autooffice/media/validate.py`.
