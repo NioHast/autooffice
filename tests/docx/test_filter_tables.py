@@ -122,14 +122,17 @@ def test_header_and_body_cells_get_role_styles() -> None:
 
 def test_cell_alignment_is_reset_to_default() -> None:
     document = _document(
-        {"t": "Table", "c": [
-            ["", [], []],
-            [None, []],
-            [([ALIGN_DEFAULT, {"t": "ColWidthDefault"}],)],
-            [["", [], []], [[["", [], []], [_cell("Kolom A", {"t": "AlignLeft"})]]]],
-            [[["", [], []], 0, [], [[["", [], []], [_cell("satu", {"t": "AlignRight"})]]]]],
-            [["", [], []], []],
-        ]}
+        {
+            "t": "Table",
+            "c": [
+                ["", [], []],
+                [None, []],
+                [([ALIGN_DEFAULT, {"t": "ColWidthDefault"}],)],
+                [["", [], []], [[["", [], []], [_cell("Kolom A", {"t": "AlignLeft"})]]]],
+                [[["", [], []], 0, [], [[["", [], []], [_cell("satu", {"t": "AlignRight"})]]]]],
+                [["", [], []], []],
+            ],
+        }
     )
 
     result = tables.apply(document, {})

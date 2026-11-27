@@ -44,15 +44,32 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 
 | Contoh | sha256 | Halaman |
 | --- | --- | ---: |
-| thesis-single | `e3da444865d18853fa39ab35742a59e290da3e2494cc5f32a38133e9df4312c1` | 21 |
-| proposal-single | `5142510aa1e6b34935ec310316495d7cf84f1517fe747d5b324be010ef5a5a86` | 9 |
-| assignment-single | `995fe1867222c59cbacbdcaaa8610ac719b86536d8b757307255ca3deee63d90` | 8 |
+| thesis-single | `413a6bdc3b4d8a6b0a83c914d11c53010af84d3f6a03a7be148ad809b0ed11d1` | 21 |
+| proposal-single | `a214c88e8f5e911ea919c73ea22050a72aa83836d98b8076bfb8eb35e0ef7a54` | 9 |
+| assignment-single | `6d94075bac95d6ffebdec8a984ad9f288cdc0310dd19d315a11124135a35227a` | 8 |
 
-Baseline ini diperbarui pada `feat/docx-rebaseline` setelah gaya tabel dan judul daftar berubah: sel tabel tidak lagi mewarisi indent dan justify, border tabel menjadi 1 pt hitam (`sz=8`, `color=000000`), header kolom rata tengah, dan judul daftar gambar/tabel memakai `ListHeading` (center+bold). Ketiga contoh dibangun dua kali ke direktori berbeda dan byte-identik; jumlah halaman tetap diukur Word COM read-only tanpa update field.
+Baseline ini diperbarui pada commit `7e63fe2` (`feat/docx-int`) setelah
+integrasi gaya tabel dan judul daftar. Cakupannya bukan hanya tabel dan
+gambar: judul `DAFTAR TABEL`, `DAFTAR GAMBAR`, `DAFTAR PERSAMAAN`, dan
+`DAFTAR LAMPIRAN` memakai `ListHeading` (center+bold), sedangkan entri daftar
+tetap `TableofFigures`. Sel header tabel memakai `TableHeader` (center+bold),
+sel body memakai `TableCell` (left); perataan sel dari Markdown dinormalkan
+agar tidak menimpa style peran. Border tabel 1 pt hitam (`sz=8`,
+`color=000000`), `FigureTable` tanpa border, dan `Compact` tetap hanya
+`spacing` tanpa `jc`/`ind`. Persamaan dan lampiran ikut terdampak karena
+judul daftarnya memakai `ListHeading`.
+
+Ketiga contoh dibangun dua kali ke direktori berbeda dan byte-identik. Jumlah
+halaman diukur pada 27 November 2026 dengan Word 16.0 build 16.0.20326 lewat
+`uv run --with pywin32 python tools/quality/measure_table_style.py <docx>
+--pages --check`; skrip membuka DOCX read-only, melakukan repaginasi, dan
+tidak memperbarui field (tanpa F9).
 
 ## Kondisi pengukuran
 
-- Commit `ff40043` (`main`).
+- Commit `7e63fe2` (`feat/docx-int`).
+- Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
+- Tanggal pengukuran: 27 November 2026.
 - Pandoc 3.13.
 - Java 21 (Temurin).
 - PlantUML jar lokal; build tidak memakai server atau unduhan saat berjalan.
@@ -66,12 +83,14 @@ build 2× ke dua direktori berbeda → cmp byte-identik
 sha256 sama dengan tabel
 build.json → output.sha256 == hash file
 uv run python tools/parity/corpus/snapshot.py --check  → exit 0
-halaman diukur Word COM read-only, tanpa update field (tanpa F9)
+uv run --with pywin32 python tools/quality/measure_table_style.py <docx> --pages --check  → exit 0
 ```
 
 `snapshot.py --check` membangun ulang snapshot di direktori sementara dan tidak
 menulis berkas. Jumlah halaman tidak termasuk snapshot; angka halaman berasal
-dari pengukuran Word tersebut.
+dari pengukuran Word tersebut. `measure_table_style.py` bersifat opt-in:
+`--pages` mengukur halaman setelah repaginasi tanpa update field, sedangkan
+`--check` menuntut header tabel center+bold, body left, dan border 1 pt hitam.
 
 ## Aturan perubahan baseline
 
@@ -160,10 +179,11 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Ketiga contoh DOCX dibangun ulang pada `feat/docx-rebaseline` dan hash-nya
-sama dengan tabel di atas: `e3da4448` (thesis), `5142510a` (proposal),
-`995fe186` (assignment). Jumlah halaman tetap 21, 9, dan 8; perubahan hanya
-pada gaya tabel dan judul daftar, bukan isi naskah.
+Ketiga contoh DOCX dibangun ulang pada `7e63fe2` dan hash-nya sama dengan
+tabel di atas: `413a6bdc` (thesis), `a214c88e` (proposal), `6d94075b`
+(assignment). Jumlah halaman tetap 21, 9, dan 8. Perubahan mencakup tabel,
+gambar, persamaan, dan lampiran melalui style peran sel, border, dan judul
+daftar; isi naskah tidak diubah.
 
 ### Cara menghasilkan ulang
 
