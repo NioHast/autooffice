@@ -74,7 +74,6 @@ ERROR_CODES: dict[str, str] = {
     "PACKAGE-NUMBERING": "Definisi numbering heading tidak lengkap atau gagal dipasang.",
     "PACKAGE-OPEN": "Berkas DOCX bukan ZIP valid atau part wajibnya tidak dapat dibaca.",
     "PACKAGE-SAVE": "Paket DOCX gagal ditulis secara atomik atau gagal diverifikasi.",
-    "PACKAGE-SETTINGS": "Part settings DOCX tidak ada atau w:updateFields gagal dipasang.",
     "PACKAGE-SECTPR": "Struktur w:sectPr tidak lengkap atau peran section tidak dikenal.",
     "PACKAGE-VERIFY": "Verifikasi paket DOCX menemukan pelanggaran.",
     "PIPELINE-ASSET": "Aset pipeline tidak ditemukan, di luar direktori, atau tidak dapat dibaca.",

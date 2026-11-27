@@ -49,7 +49,6 @@ PACKAGE_RELS_PART = "_rels/.rels"
 DOCUMENT_PART = "word/document.xml"
 DOCUMENT_RELS_PART = "word/_rels/document.xml.rels"
 STYLES_PART = "word/styles.xml"
-SETTINGS_PART = "word/settings.xml"
 FOOTNOTES_PART = "word/footnotes.xml"
 
 OFFICE_DOCUMENT_RELATIONSHIP = f"{R_NS}/officeDocument"

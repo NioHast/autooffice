@@ -194,8 +194,7 @@ di-parse untuk part yang dimutasi, dan relationship per part. Operasi publiknya
 
 Pipeline memanggil `load` sekali setelah Pandoc dan `save` sekali ke berkas
 sementara di direktori output. Semua mutasi section, footer, field, footnote,
-dan numbering terjadi di memori sebelum save. `apply_update_fields` menulis
-`w:updateFields` pada `word/settings.xml`. `verify_package` memeriksa
+dan numbering terjadi di memori sebelum save. `verify_package` memeriksa
 `docProps/custom.xml` dan `docProps/core.xml`, style dan section yang dirujuk,
 keseimbangan field, field `SEQ` caption/persamaan, switch `TOC`, serta
 konsistensi footnote. Verifikasi ini read-only; pelanggaran menggagalkan build
@@ -206,7 +205,6 @@ dan tidak memperbaiki nilai.
 | Part | Yang mengubah |
 | --- | --- |
 | `word/document.xml` | Pandoc dan filter (isi, caption, TOC, field `SEQ`/`TC`), lalu `apply_sections` untuk `w:sectPr` dan referensi footer. |
-| `word/settings.xml` | `apply_update_fields` menulis `w:updateFields`. |
 | `word/styles.xml` | `apply_heading_numbering` menulis `w:numPr` pada `Heading1`-`Heading3`. |
 | `word/numbering.xml` | Dibaca dari `reference.docx`; definisi numbering tidak ditulis ulang. |
 | `word/footnotes.xml` | Pandoc dan filter `terms`; package memverifikasi referensi footnote. |
@@ -301,7 +299,7 @@ Pemanggil API engine harus menangkap `DocxNextError`, termasuk `PipelineError`,
 aset sitasi memakai `PIPELINE-ASSET`.
 
 - Tidak ada Word, COM, `pywin32`, atau target PDF. Field native diisi pengguna
-  dengan Ctrl+A lalu F9.
+  dengan Ctrl+A lalu F9; daftar `TOC \c` perlu References -> Update Table.
 - Filter tidak membuka berkas dan tidak menulis stdout selain JSON.
 - Part DOCX di luar yang dimutasi tetap byte-identik.
 - Kode error yang sering muncul: `CONFIG-UNKNOWN-KEY`, `CONFIG-TYPE`,

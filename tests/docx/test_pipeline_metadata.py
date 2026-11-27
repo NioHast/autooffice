@@ -65,9 +65,6 @@ class _FakePackage:
     def apply_heading_numbering(self, num_id: int) -> None:
         """Abaikan numbering heading."""
 
-    def apply_update_fields(self) -> None:
-        """Abaikan update field."""
-
     def verify(self) -> None:
         """Abaikan verifikasi package."""
 

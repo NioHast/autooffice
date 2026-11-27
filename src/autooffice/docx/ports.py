@@ -28,8 +28,5 @@ class PackagePort(Protocol):
     def apply_heading_numbering(self, num_id: int) -> None:
         """Pasang definisi numbering heading ``num_id`` pada style Heading1-3."""
 
-    def apply_update_fields(self) -> None:
-        """Minta Word memperbarui field saat dokumen dibuka."""
-
     def verify(self) -> None:
         """Verifikasi section, footer, field, dan footnote sebelum simpan."""

@@ -662,10 +662,6 @@ class _FakePackage:
     def apply_heading_numbering(self, num_id: int) -> None:
         self.events.append("apply_heading_numbering")
 
-    def apply_update_fields(self) -> None:
-        """Catat permintaan update field."""
-        self.events.append("apply_update_fields")
-
     def verify(self) -> None:
         """Catat verifikasi package."""
 
@@ -749,7 +745,6 @@ def test_pipeline_materializes_plantuml_before_pandoc(
         "pandoc",
         "open",
         "apply_heading_numbering",
-        "apply_update_fields",
         "apply_sections",
         "verify",
         "save",

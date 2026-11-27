@@ -209,13 +209,13 @@ Heading 1. Konsekuensinya:
 - Daftar tabel, gambar, dan persamaan memakai `TOC \c"<label>"`. Daftar
   lampiran tetap memakai field `TC` dan `TOC \f "Appendix"` karena heading
   lampiran bukan caption.
-- Field diisi Word saat update. Settings meminta Word memperbarui field saat
-  membuka, tetapi pada pengujian Word 16 field tidak dihitung ulang saat
-  dibuka; teks yang terlihat sebelum update adalah hasil cache build. Tekan
-  Ctrl+A lalu F9 agar Word menghitung ulang. Setelah caption berubah, perbarui
-  juga daftar lewat klik kanan daftar lalu Update Field; `Fields.Update` saja
-  dapat menyisakan angka urut lama pada entri daftar. Jangan menyalin angka
-  field sebagai teks biasa.
+- Caption memakai field dengan cache angka hasil build; `w:updateFields` tidak
+  ditulis dan Word tidak memperbarui field otomatis saat membuka. Tekan
+  Ctrl+A lalu F9 bila ingin menghitung ulang caption. DAFTAR TABEL, DAFTAR
+  GAMBAR, dan DAFTAR PERSAMAAN kosong sampai daftar diperbarui lewat
+  References -> Update Table (atau `TablesOfFigures.Update`); `Fields.Update`
+  saja tidak cukup. Viewer non-Word dapat menampilkan cache caption, tetapi
+  daftar bisa kosong. Jangan menyalin angka field sebagai teks biasa.
 
 ## Daftar isi dokumen
 
@@ -230,9 +230,9 @@ keduanya harus konsisten dan filter tidak menyisipkan daftar isi di posisi lain.
 | `false` | tidak ada | Tidak ada daftar isi. |
 
 Dokumen dengan satu field `TOC` tidak menerima field kedua; filter membuang
-marker dan tetap idempoten. Word memperbarui field saat dibuka/dicetak; setelah
-build tekan Ctrl+A lalu F9. Jangan menulis `PAGEREF` atau daftar paragraf
-manual; daftar isi dan daftar dibuat pipeline.
+marker dan tetap idempoten. Word tidak memperbarui field otomatis saat
+membuka; setelah build tekan Ctrl+A lalu F9. Jangan menulis `PAGEREF` atau
+daftar paragraf manual; daftar isi dan daftar dibuat pipeline.
 
 ## Tabel
 
