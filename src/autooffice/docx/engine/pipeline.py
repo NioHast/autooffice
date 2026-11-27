@@ -65,7 +65,7 @@ from ..validate import (
 from ..validate.fences import masked_lines, syntax_lines
 from .assets import (
     CitationAssets,
-    format_asset_dir,
+    document_resource_paths,
     resolve_citation_assets,
     resource_paths,
     stage_citation_assets,
@@ -240,11 +240,11 @@ def build_pandoc_command(
     metadata = options.get("metadata")
     extra_paths = options.get("resource_paths")
     if extra_paths is None:
-        directories: tuple[Path, ...] = (Path(source).parent,)
+        directories: tuple[Path, ...] = ()
     else:
         entries = cast("Sequence[str | Path]", extra_paths)
         directories = tuple(Path(path) for path in entries)
-    paths = resource_paths(*directories, Path(source).parent, format_asset_dir(reference))
+    paths = resource_paths(*directories, *document_resource_paths(source, reference))
     arguments = [
         pandoc,
         str(source),
@@ -441,6 +441,15 @@ def _validate_captions(document: Document, source: Path) -> None:
     reports = validate_markdown(document.body, path=source, line_offset=line_offset)
     if reports:
         raise ValidationError(source, reports, line_offset=line_offset)
+
+
+def _validate_images(document: Document, source: Path, reference: Path) -> None:
+    """Validasi gambar dengan direktori resource yang sama seperti Pandoc."""
+    validate_image_assets(
+        document.source,
+        source,
+        resource_dirs=document_resource_paths(source, reference),
+    )
 
 
 def _workspace_path(destination: Path, settings: PipelineOptions) -> Path:
@@ -752,8 +761,7 @@ def _pandoc_command(
         numbering_body=_numbering_body(inputs.config),
         resource_paths=resource_paths(
             inputs.materialized.parent,
-            inputs.source_path.parent,
-            format_asset_dir(inputs.reference),
+            *document_resource_paths(inputs.source_path, inputs.reference),
         ),
         citeproc=citation.requested,
         reference_section_title=inputs.config.titles.bibliography,
@@ -775,9 +783,9 @@ def build_document(
     config = validate_front_matter(document.front_matter)
     source_path = Path(source)
     _validate_captions(document, source_path)
-    validate_image_assets(document.source, source_path)
     reference = _reference_path(document, settings)
     _verify_reference_styles(reference)
+    _validate_images(document, source_path, reference)
     destination = Path(output)
     workspace = _workspace_path(destination, settings)
     intermediate = intermediate_path(destination)
