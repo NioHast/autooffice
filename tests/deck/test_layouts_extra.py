@@ -181,7 +181,7 @@ def test_new_layout_builds_and_verifies(tmp_path: Path, layout: str) -> None:
 
 @pytest.mark.parametrize(
     ("suffix", "image_format"),
-    [("png", "PNG"), ("jpg", "JPEG"), ("jpeg", "JPEG"), ("webp", "WEBP")],
+    [("png", "PNG"), ("jpg", "JPEG"), ("jpeg", "JPEG")],
 )
 def test_image_sources_support_all_declared_formats(
     tmp_path: Path,

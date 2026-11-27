@@ -1,4 +1,4 @@
-"""Kontrak schema deck v2: field lama, layout, chart, tabel, diagram, dan math.
+"""Kontrak schema deck v2: field lama, layout, chart, tabel, image, dan math.
 
 Setiap kasus negatif memeriksa kode error sekaligus path field yang dilaporkan
 validator. Kasus sengaja berupa subset terkurasi: aturan yang sama juga diuji
@@ -46,9 +46,9 @@ def _table(payload: dict[str, object]) -> dict[str, object]:
     return deck_payload([slide_payload("table", title="Tabel", table1=payload)])
 
 
-def _diagram(payload: dict[str, object]) -> dict[str, object]:
-    """Payload slide diagram dengan isi diagram yang diberikan."""
-    return deck_payload([slide_payload("diagram", title="Diagram", diagram1=payload)])
+def _image(payload: dict[str, object]) -> dict[str, object]:
+    """Payload slide image-full dengan isi gambar yang diberikan."""
+    return deck_payload([slide_payload("image-full", title="Gambar", image1=payload)])
 
 
 def _kpi(payload: dict[str, object]) -> dict[str, object]:
@@ -149,9 +149,16 @@ def _table_ragged_row() -> None:
     validate_deck(_table({"columns": ["A", "B"], "rows": [["a", "b"], ["c"]]}))
 
 
-def _diagram_absolute_source() -> None:
-    """Path diagram absolut ditolak."""
-    validate_deck(_diagram({"source": "/tmp/flow.puml", "alt": "Diagram alur"}))
+def _diagram_kind_rejected() -> None:
+    """Kind diagram lama ditolak dengan arahan pengganti image."""
+    expect_deck_error(
+        lambda: validate_deck(
+            _image({"kind": "diagram", "source": "assets/foto.png", "alt": "Foto"})
+        ),
+        SCHEMA,
+        path="slides[0].image1.kind",
+        message="image",
+    )
 
 
 def _math_display_unpaired() -> None:
@@ -280,17 +287,17 @@ CONTRACT = Contract(
         ),
         _error_case(
             15,
-            "path diagram absolut ditolak",
-            _diagram_absolute_source,
+            "path gambar absolut ditolak",
+            lambda: validate_deck(_image({"source": "/tmp/foto.png", "alt": "Foto"})),
             SCHEMA,
-            "slides[0].diagram1.source",
+            "slides[0].image1.source",
         ),
         _error_case(
             16,
-            "alt diagram kosong ditolak",
-            lambda: validate_deck(_diagram({"source": "diagrams/flow.puml", "alt": ""})),
+            "alt gambar kosong ditolak",
+            lambda: validate_deck(_image({"source": "assets/foto.png", "alt": ""})),
             SCHEMA,
-            "slides[0].diagram1.alt",
+            "slides[0].image1.alt",
         ),
         _error_case(
             17,
@@ -299,12 +306,11 @@ CONTRACT = Contract(
             SCHEMA,
             "slides[0].kpi1.status",
         ),
-        _error_case(
-            18,
-            "field metric asing ditolak",
-            lambda: validate_deck(_kpi({"value": "1", "label": "Satu", "delta": "+1"})),
-            UNKNOWN,
-            "slides[0].kpi1.delta",
+        Case(
+            "DECK-SCHEMA-18: kind diagram ditolak dengan arahan image",
+            _diagram_kind_rejected,
+            DeckError,
+            SCHEMA,
         ),
         _error_case(
             19,

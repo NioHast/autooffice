@@ -16,7 +16,7 @@ from ..template.spec import LAYOUT_NAMES, Spec, default_spec
 
 SCHEMA_ID = "autooffice.deck/v2"
 THEME_NAMES: tuple[str, ...] = ("indigo", "hitam")
-IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp"})
+IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg"})
 CHART_KINDS: tuple[str, ...] = ("bar", "line", "donut")
 CHART_ORIENTATIONS: tuple[str, ...] = ("vertical", "horizontal")
 METRIC_STATUSES: tuple[str, ...] = ("neutral", "success", "warning", "danger")
@@ -120,7 +120,6 @@ BLOCK_KINDS = {
     "metric": "metric",
     "table": "table",
     "chart": "chart",
-    "diagram": "diagram",
     "image": "image",
     "point": "text",
     "step": "text",
@@ -388,14 +387,6 @@ def _relative_source(value: object, path: str) -> tuple[str, str]:
     return normalized, PurePosixPath(normalized).suffix.lower()
 
 
-def _diagram_source(value: object, path: str) -> str:
-    """Validasi path diagram relatif berekstensi .puml."""
-    source, suffix = _relative_source(value, path)
-    if suffix != ".puml":
-        _fail(DECK_SCHEMA, path, "source wajib berekstensi .puml")
-    return source
-
-
 def _image_source(value: object, path: str) -> str:
     """Validasi path gambar relatif dengan format yang didukung."""
     source, suffix = _relative_source(value, path)
@@ -403,22 +394,10 @@ def _image_source(value: object, path: str) -> str:
         _fail(
             DECK_SCHEMA,
             path,
-            "source wajib berekstensi .png, .jpg, .jpeg, atau .webp",
+            "source gambar wajib berekstensi .png, .jpg, atau .jpeg; "
+            "kind diagram tidak lagi didukung, gunakan kind image",
         )
     return source
-
-
-def _diagram_payload(value: object, path: str) -> dict[str, object]:
-    """Validasi diagram dan alt text."""
-    mapping = _mapping(value, path)
-    _reject_unknown(mapping, frozenset({"source", "alt"}), path)
-    return {
-        "source": _diagram_source(
-            _require(mapping, "source", path),
-            _field(path, "source"),
-        ),
-        "alt": _text(_require(mapping, "alt", path), _field(path, "alt")),
-    }
 
 
 def _image_payload(value: object, path: str) -> dict[str, object]:
@@ -432,6 +411,20 @@ def _image_payload(value: object, path: str) -> dict[str, object]:
         ),
         "alt": _text(_require(mapping, "alt", path), _field(path, "alt")),
     }
+
+
+def _reject_diagram_kind(value: object, path: str) -> None:
+    """Tolak kind diagram lama dengan arahan pengganti yang eksplisit."""
+    if not isinstance(value, Mapping):
+        return
+    kind = value.get("kind")
+    if not isinstance(kind, str) or kind != "diagram":
+        return
+    _fail(
+        DECK_SCHEMA,
+        _field(path, "kind"),
+        "kind 'diagram' tidak lagi didukung; gunakan kind 'image' dengan berkas PNG atau JPEG",
+    )
 
 
 def _chart_series(
@@ -710,6 +703,7 @@ def _area_payload(rule: AreaRule, value: object, path: str) -> tuple[str, object
 
 def _block(rule: AreaRule, value: object, path: str) -> BlockIR:
     """Validasi satu field area dan bangun BlockIR."""
+    _reject_diagram_kind(value, path)
     kind, payload_value = _area_payload(rule, value, path)
     chart: ChartIR | None = None
     payload: dict[str, object]
@@ -725,8 +719,6 @@ def _block(rule: AreaRule, value: object, path: str) -> BlockIR:
         payload = _table_payload(payload_value, path)
     elif kind == "chart":
         payload, chart = _chart_payload(payload_value, path)
-    elif kind == "diagram":
-        payload = _diagram_payload(payload_value, path)
     elif kind == "image":
         payload = _image_payload(payload_value, path)
     elif kind == "code":

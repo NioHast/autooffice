@@ -245,11 +245,11 @@ VALID_CASES = [
             """
             title: Diagram
             subtitle: Alur proses
-            diagram1: {source: diagrams/flow.puml, alt: Diagram alur proses}
+            diagram1: {source: assets/flow.png, alt: Diagram alur proses}
             """,
         ),
         "diagram",
-        id="diagram-full",
+        id="diagram-image",
     ),
     pytest.param(
         _valid(
@@ -328,7 +328,7 @@ VALID_CASES = [
             "image-full",
             """
             title: Gambar Penuh
-            image1: {source: assets/foto.webp, alt: Foto suasana kegiatan}
+            image1: {source: assets/foto.png, alt: Foto suasana kegiatan}
             subtitle: Subjudul gambar
             credit: "Foto: dokumentasi tim"
             """,
@@ -1006,57 +1006,24 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "diagram",
-                "title: Diagram\ndiagram1: {source: /tmp/flow.puml, alt: Diagram alur}",
-            )
-        ),
-        DECK_SCHEMA,
-        "slides[0].diagram1.source",
-        id="diagram-absolute-source",
-    ),
-    pytest.param(
-        _deck(
-            _slide(
-                "diagram",
                 "title: Diagram\n"
-                "diagram1: {source: https://example.com/flow.puml, alt: Diagram alur}",
+                "diagram1: {kind: diagram, source: assets/flow.png, alt: Diagram alur}",
             )
         ),
         DECK_SCHEMA,
-        "slides[0].diagram1.source",
-        id="diagram-url-source",
+        "slides[0].diagram1.kind",
+        id="diagram-kind-rejected",
     ),
     pytest.param(
         _deck(
             _slide(
                 "diagram",
-                "title: Diagram\ndiagram1: {source: ../flow.puml, alt: Diagram alur}",
+                "title: Diagram\ndiagram1: {source: diagrams/flow.puml, alt: Diagram alur}",
             )
         ),
         DECK_SCHEMA,
         "slides[0].diagram1.source",
-        id="diagram-parent-source",
-    ),
-    pytest.param(
-        _deck(
-            _slide(
-                "diagram",
-                "title: Diagram\ndiagram1: {source: diagrams/flow.png, alt: Diagram alur}",
-            )
-        ),
-        DECK_SCHEMA,
-        "slides[0].diagram1.source",
-        id="diagram-wrong-extension",
-    ),
-    pytest.param(
-        _deck(
-            _slide(
-                "diagram",
-                'title: Diagram\ndiagram1: {source: diagrams/flow.puml, alt: ""}',
-            )
-        ),
-        DECK_SCHEMA,
-        "slides[0].diagram1.alt",
-        id="diagram-empty-alt",
+        id="diagram-puml-source-rejected",
     ),
     pytest.param(
         _deck(_slide("content", 'title: Isi\npoints: [Satu]\nnotes: ""')),
@@ -1131,6 +1098,17 @@ INVALID_CASES = [
         DECK_SCHEMA,
         "slides[0].image1.source",
         id="image-wrong-extension",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "image-full",
+                "title: Gambar\nimage1: {source: assets/foto.webp, alt: Foto}",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].image1.source",
+        id="image-webp-rejected",
     ),
     pytest.param(
         _deck(
@@ -1241,6 +1219,38 @@ def test_invalid_deck_names_code_and_path(
     path: str,
 ) -> None:
     _expect_error(tmp_path, text, code, path)
+
+
+def test_diagram_kind_error_points_to_image_replacement(tmp_path: Path) -> None:
+    text = _deck(
+        _slide(
+            "diagram",
+            "title: Diagram\ndiagram1: {kind: diagram, source: assets/flow.png, alt: Diagram alur}",
+        )
+    )
+
+    with pytest.raises(DeckError) as caught:
+        load_deck(_write(tmp_path, text))
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].diagram1.kind"
+    assert "image" in caught.value.message
+
+
+def test_diagram_puml_source_error_points_to_image_replacement(tmp_path: Path) -> None:
+    text = _deck(
+        _slide(
+            "diagram",
+            "title: Diagram\ndiagram1: {source: diagrams/flow.puml, alt: Diagram alur}",
+        )
+    )
+
+    with pytest.raises(DeckError) as caught:
+        load_deck(_write(tmp_path, text))
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].diagram1.source"
+    assert "image" in caught.value.message
 
 
 def test_duplicate_yaml_key_is_rejected(tmp_path: Path) -> None:

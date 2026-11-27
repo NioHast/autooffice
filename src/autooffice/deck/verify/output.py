@@ -482,9 +482,9 @@ def _component_violations(
 
 
 def _picture_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
-    """Periksa picture diagram atau gambar dan kesamaan descr dengan alt IR."""
+    """Periksa picture gambar dan kesamaan descr dengan alt IR."""
     violations: list[str] = []
-    blocks = [block for block in slide_ir.blocks if block.kind in {"diagram", "image"}]
+    blocks = [block for block in slide_ir.blocks if block.kind == "image"]
     pictures = [shape for shape in slide.shapes if shape.shape_type == MSO_SHAPE_TYPE.PICTURE]
     if len(pictures) != len(blocks):
         violations.append(f"{prefix} memuat {len(pictures)} picture, wajib {len(blocks)}")
