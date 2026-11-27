@@ -144,6 +144,18 @@ def _raw_texts(value: object) -> list[str]:
     return []
 
 
+def _strings(value: object) -> list[str]:
+    """Kumpulkan teks ``Str`` dari AST untuk memeriksa caption yang tersisa."""
+    if isinstance(value, dict):
+        found = [value.get("c")] if value.get("t") == "Str" else []
+        for item in value.values():
+            found.extend(_strings(item))
+        return [text for text in found if isinstance(text, str)]
+    if isinstance(value, list):
+        return [text for item in value for text in _strings(item)]
+    return []
+
+
 def _titles(document: dict[str, Any]) -> list[str]:
     """Ambil judul daftar sesuai urutan kemunculan blok."""
     names = ("DAFTAR TABEL", "DAFTAR GAMBAR", "DAFTAR PERSAMAAN", "DAFTAR LAMPIRAN")
@@ -186,7 +198,24 @@ def test_two_tables_and_two_figures_get_one_tc_each() -> None:
     assert _count(result, '\\f "Figure" \\l 1') == 2
     assert _count(result, "TC ") == 4
     assert _count(result, "<w:vanish/>") == 4
-    assert _count(result, 'w:val="TableofFigures"') == 4
+    assert _count(result, 'w:val="ListHeading"') == 2
+    assert _count(result, 'w:val="TableofFigures"') == 2
+
+
+def test_layout_table_caption_has_no_tc_or_list_entry() -> None:
+    document = _document(
+        _marker("daftar-tabel"),
+        _marker("tabel-transparan"),
+        _table("Tata letak"),
+        _table("Tabel 1.1 Data"),
+    )
+
+    result = lists.apply(document, _context())
+
+    assert _count(result, 'TC "Tata letak"') == 0
+    assert _count(result, 'TC "Tabel 1.1 Data"') == 1
+    assert _count(result, "TC ") == 1
+    assert "Tata letak" in " ".join(_strings(result))
 
 
 def test_canonical_order_ignores_marker_order() -> None:
@@ -234,7 +263,7 @@ def test_every_list_title_starts_on_new_page() -> None:
         "DAFTAR LAMPIRAN",
     ):
         heading = (
-            f'<w:pStyle w:val="TableofFigures"/><w:pageBreakBefore/></w:pPr><w:r><w:t>{title}</w:t>'
+            f'<w:pStyle w:val="ListHeading"/><w:pageBreakBefore/></w:pPr><w:r><w:t>{title}</w:t>'
         )
         assert heading in raw
     assert _count(result, "<w:pageBreakBefore/>") == 4

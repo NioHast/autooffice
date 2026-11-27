@@ -212,12 +212,21 @@ Setiap tabel data wajib caption `: Judul tabel` sebelum/sesudah tabel; pipeline
 memindahkan caption ke atas. Caption boleh `|`: baris `: x | 1` yang menempel
 langsung pada tabel dianggap data, jadi caption bawah ber-`|` harus dipisahkan
 baris kosong. Nomor `Tabel bab.n` dibuat dari H1 dan urutan; caption hanya judul,
-label/nomor yang sudah tertulis ditolak `CAPTION-TEXT-PREFIX` saat build. Border
-mengikuti style `reference.docx`.
+label/nomor yang sudah tertulis ditolak `CAPTION-TEXT-PREFIX` saat build. Tabel
+isi memakai border 1 pt hitam dari style `Table`; header dan sel body memakai
+style peran `TableHeader`/`TableCell` dan varian kanan/tengah.
 
-Tabel transparan (tata letak) dan tabel tanpa caption (daftar singkatan) tidak
-perlu caption/nomor, tetapi hanya dikecualikan dari validasi caption. Tulis
-marker pada baris sendiri tepat di atas tabel; baris kosong di antaranya boleh.
+Tabel tata letak dan tabel tanpa caption tidak perlu caption/nomor, tetapi
+keduanya berbeda:
+
+| Marker | Border dan style | Caption/nomor |
+| --- | --- | --- |
+| `<!-- tabel-transparan -->` | `TableLayout`: tanpa border, tanpa style peran sel | tanpa caption/nomor; tidak terdaftar di daftar tabel, teks pendamping tetap |
+| `<!-- tabel-tanpa-caption -->` | `Table`: border 1 pt hitam, style peran sel tetap | tanpa caption dan nomor |
+
+Marker harus menjadi blok tepat sebelum tabel. Baris kosong di antara marker
+dan tabel boleh; paragraf atau blok lain di antaranya memutus marker sehingga
+tabel kembali diperlakukan sebagai tabel isi.
 
 | Marker | Fungsi |
 | --- | --- |
@@ -226,11 +235,12 @@ marker pada baris sendiri tepat di atas tabel; baris kosong di antaranya boleh.
 | `<!-- daftar-gambar -->` | Posisi daftar gambar. |
 | `<!-- daftar-persamaan -->` | Posisi daftar persamaan. |
 | `<!-- daftar-lampiran -->` | Posisi daftar lampiran. |
-| `<!-- tabel-transparan -->` | Tabel tata letak tanpa caption dan tanpa nomor. |
-| `<!-- tabel-tanpa-caption -->` | Tabel tanpa caption dan tanpa nomor. |
+| `<!-- tabel-transparan -->` | Penanda tabel tata letak: tanpa border, tanpa style peran, tanpa caption/nomor, dan tidak terdaftar di DAFTAR TABEL; teks pendamping tetap ada. |
+| `<!-- tabel-tanpa-caption -->` | Penanda tabel isi tanpa caption/nomor: border 1 pt hitam dan style peran tetap. |
 
-Nama marker case-insensitive dan spasi tepi diabaikan. Marker asing diabaikan
-seperti komentar HTML biasa; marker di dalam blok kode tidak diproses.
+Nama marker case-insensitive dan spasi tepi diabaikan. Marker asing atau
+komentar HTML yang hanya memuat nama marker di dalam kalimat diabaikan seperti
+komentar biasa; marker di dalam blok kode tidak diproses.
 
 Daftar singkatan memakai tabel dua kolom bertanda `tabel-tanpa-caption`. Daftar
 lampiran memakai field Word native: beri marker posisi dan heading

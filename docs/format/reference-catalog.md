@@ -9,9 +9,9 @@ Katalog memuat seluruh isi reference, termasuk style bawaan
 | Ringkasan | Nilai |
 | --- | --- |
 | Sumber | `src/autooffice/docx/data/formats/undip-msi/reference.docx` |
-| SHA-256 | `bc22ff259fdfbbce802a7e0ceba034b982dc5fa0306188d0d2e6888e8f753a71` |
-| Ukuran | 13232 byte (19 part) |
-| Style | 70 |
+| SHA-256 | `2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503` |
+| Ukuran | 13325 byte (19 part) |
+| Style | 76 |
 | Numbering | 3 abstractNum, 3 num, 15 level |
 | Footer | 3 |
 | Tema | major `Aptos Display`, minor `Aptos` |
@@ -120,6 +120,7 @@ setengah poin apa adanya (`w:sz`).
 | Heading9Char | Heading 9 Char | character | DefaultParagraphFont | tema majorBidi/majorEastAsia | — | — | — | 272727 |
 | Hyperlink | Hyperlink | character | DefaultParagraphFont | — | — | — | — | 000000 |
 | ImageCaption | Image Caption | paragraph | Normal | Times New Roman | 24 | — | — | — |
+| ListHeading | List Heading | paragraph | TOCHeading | Times New Roman | 24 | ya | — | 000000 |
 | ListParagraph | List Paragraph | paragraph | Normal | — | — | — | — | — |
 | Normal | Normal | paragraph | — | Times New Roman | 24 | — | — | — |
 | SectionNumber | Section Number | character | BodyTextChar | — | — | — | — | — |
@@ -132,6 +133,11 @@ setengah poin apa adanya (`w:sz`).
 | TOCHeading | TOC Heading | paragraph | Normal | Times New Roman | 24 | ya | — | 000000 |
 | Table | Table | table | TableNormal | — | — | — | — | — |
 | TableCaption | Table Caption | paragraph | Normal | Times New Roman | 24 | — | — | — |
+| TableCell | TableCell | paragraph | Normal | — | — | — | — | — |
+| TableCellCenter | TableCellCenter | paragraph | Normal | — | — | — | — | — |
+| TableCellRight | TableCellRight | paragraph | Normal | — | — | — | — | — |
+| TableHeader | TableHeader | paragraph | Normal | — | — | ya | — | — |
+| TableLayout | TableLayout | table | TableNormal | — | — | — | — | — |
 | TableofFigures | table of figures | paragraph | Normal | Times New Roman | 24 | — | — | 000000 |
 | Title | Title | paragraph | Normal | tema majorHAnsi/majorBidi/majorEastAsia | 56 | — | — | — |
 | TitleChar | Title Char | character | DefaultParagraphFont | tema majorHAnsi/majorBidi/majorEastAsia | 56 | — | — | — |
@@ -195,6 +201,7 @@ setengah poin apa adanya (`w:sz`).
 | Heading9Char | — | — | — | — | — | — | — | — |
 | Hyperlink | — | — | — | — | — | — | — | — |
 | ImageCaption | before=0 after=0 line=240 lineRule=auto | left=0 right=0 firstLine=0 | center | — | — | — | — | — |
+| ListHeading | before=0 after=0 line=360 lineRule=auto | firstLine=0 | center | — | — | 9 | numId=0 | — |
 | ListParagraph | — | left=720 | — | — | — | — | — | — |
 | Normal | before=0 after=0 line=360 lineRule=auto | — | both | — | — | — | — | — |
 | SectionNumber | — | — | — | — | — | — | — | — |
@@ -207,6 +214,11 @@ setengah poin apa adanya (`w:sz`).
 | TOCHeading | before=0 after=0 line=360 lineRule=auto | firstLine=0 | center | — | — | 9 | numId=0 | — |
 | Table | — | — | — | — | — | — | — | — |
 | TableCaption | before=0 after=0 line=240 lineRule=auto | left=0 right=0 firstLine=0 | left | ya | — | — | — | — |
+| TableCell | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | left | — | — | — | — | — |
+| TableCellCenter | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | center | — | — | — | — | — |
+| TableCellRight | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | right | — | — | — | — | — |
+| TableHeader | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | center | — | — | — | — | — |
+| TableLayout | — | — | — | — | — | — | — | — |
 | TableofFigures | before=0 after=0 line=360 lineRule=auto | left=0 right=0 firstLine=0 | left | — | — | — | — | right@7937 leader=dot |
 | Title | after=80 line=240 lineRule=auto | — | center | — | — | — | — | — |
 | TitleChar | — | — | — | — | — | — | — | — |

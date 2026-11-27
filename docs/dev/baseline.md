@@ -46,15 +46,41 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 
 | Contoh | sha256 | Halaman |
 | --- | --- | ---: |
-| thesis-single | `4d88e5027c1190c48e17530f8faed6d0a18485d4a6ee0965a332d31864347bfb` | 21 |
-| proposal-single | `5bec063792831118eb3800b69e8f4bff9ab6febb5105428659dcbcda0e126ead` | 9 |
-| assignment-single | `fb39ae0934fc289854e526a995db88d47dc5aa5457e1939bcb334d65d3eff1e1` | 8 |
+| thesis-single | `e1dc4cb0dbe38777be44e014fefc34653f852ca801bf8fe064543bb6b18fc517` | 21 |
+| proposal-single | `c36990265080096a28fa4e7440c3df4b52a94608858d8c4194894f456ddf2bb0` | 9 |
+| assignment-single | `f235255d20b2ed1604d8c7d30f779b97fa810bc336afc75a36749d25a42e0f8e` | 8 |
 
-Baseline ini dikonfirmasi ulang pada `main` `f5de8aa` setelah empat perbaikan pipeline (citeproc, tulis-sekali, comparator, helper intermediate): hash dan halaman identik.
+Baseline ini diperbarui pada commit `4e36908` (`feat/docx-int`) setelah
+integrasi gaya tabel dan judul daftar. Cakupannya bukan hanya tabel dan
+gambar: judul `DAFTAR TABEL`, `DAFTAR GAMBAR`, `DAFTAR PERSAMAAN`, dan
+`DAFTAR LAMPIRAN` memakai `ListHeading` (center+bold), sedangkan entri daftar
+tetap `TableofFigures`. Sel header tabel memakai `TableHeader` (center+bold)
+untuk semua perataan kolom; sel body memakai `TableCell` (left),
+`TableCellRight` (right), atau `TableCellCenter` (center) sesuai perataan
+kolom Markdown. Perataan sel dari Markdown dinormalkan agar tidak menimpa
+style peran. Sel body kosong juga memakai style peran: filter menambahkan
+`Para` dengan `Span` kosong karena Pandoc membuang `Para` kosong tanpa inline.
+Border tabel isi 1 pt hitam (`sz=8`, `color=000000`), `FigureTable` tanpa
+border, dan `Compact` tetap hanya `spacing` tanpa `jc`/`ind`. Tabel tata letak
+yang didahului marker `<!-- tabel-transparan -->` (case-insensitive, komentar
+HTML penuh) memakai `tblStyle` `TableLayout` dengan seluruh border `nil` dan
+tanpa style peran sel; marker tidak muncul sebagai teks. `tabel-tanpa-caption`
+tetap memakai tabel isi. Preflight reference memeriksa id dan tipe style wajib.
+Persamaan dan lampiran ikut terdampak karena judul daftarnya memakai
+`ListHeading`.
+
+Ketiga contoh dibangun dua kali ke direktori berbeda dan byte-identik. Jumlah
+halaman diukur pada 27 November 2026 dengan Word 16.0 build 16.0.20326 lewat
+`uv run --with pywin32 python tools/quality/measure_table_style.py <docx>
+--pages --check`; skrip membuka DOCX read-only, melakukan repaginasi, dan
+tidak memperbarui field (tanpa F9). Merge `main` `06e17ed` (pangkas docs)
+tidak mengubah hash atau halaman DOCX.
 
 ## Kondisi pengukuran
 
-- Commit `ff40043` (`main`).
+- Commit `4e36908` (`feat/docx-int`).
+- Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
+- Tanggal pengukuran: 27 November 2026.
 - Pandoc 3.13.
 - Java 21 (Temurin).
 - PlantUML jar lokal; build tidak memakai server atau unduhan saat berjalan.
@@ -68,12 +94,18 @@ build 2× ke dua direktori berbeda → cmp byte-identik
 sha256 sama dengan tabel
 build.json → output.sha256 == hash file
 uv run python tools/parity/corpus/snapshot.py --check  → exit 0
-halaman diukur Word COM read-only, tanpa update field (tanpa F9)
+uv run --with pywin32 python tools/quality/measure_table_style.py <docx> --pages --check  → exit 0
 ```
 
 `snapshot.py --check` membangun ulang snapshot di direktori sementara dan tidak
 menulis berkas. Jumlah halaman tidak termasuk snapshot; angka halaman berasal
-dari pengukuran Word tersebut.
+dari pengukuran Word tersebut. `measure_table_style.py` bersifat opt-in:
+`--pages` mengukur halaman setelah repaginasi tanpa update field, sedangkan
+`--check` mengiterasi semua tabel: tabel isi harus center+bold pada header,
+body kiri/kanan/tengah sesuai style peran, dan border 1 pt hitam; tabel
+`TableLayout` maupun `FigureTable` harus tanpa border. Hasilnya juga mencetak
+perataan setiap kolom body agar kolom angka rata kanan dan kolom tengah dapat
+diverifikasi.
 
 ## Aturan perubahan baseline
 
@@ -196,10 +228,12 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Ketiga contoh DOCX dibangun ulang pada `bc14f4e` dan hash-nya sama dengan
-tabel di atas: `4d88e502` (thesis), `5bec0637` (proposal), `fb39ae09`
-(assignment). Karena byte identik, jumlah halaman yang tercatat tetap berlaku;
-angka DOCX tidak diubah.
+Ketiga contoh DOCX dibangun ulang pada `4e36908` dan hash-nya sama dengan
+tabel di atas: `e1dc4cb0` (thesis), `c3699026` (proposal), `f235255d`
+(assignment). Jumlah halaman tetap 21, 9, dan 8. Perubahan mencakup tabel,
+gambar, persamaan, dan lampiran melalui style peran sel, border, judul daftar,
+kolom kanan/tengah, sel kosong, serta style `TableLayout` untuk tabel tata
+letak; isi naskah tidak diubah.
 
 ### Cara menghasilkan ulang
 

@@ -21,7 +21,7 @@ from lxml import etree
 
 from ..errors import PipelineError
 from ..package.docx import DOCUMENT_PART, W
-from ..validate.fences import masked_lines
+from ..validate.fences import MASKED_LINE, masked_lines
 
 __all__ = ["SECTION_BREAK_MARKER", "materialize_section_breaks"]
 
@@ -112,7 +112,11 @@ def materialize_section_breaks(markdown: str, reference: str | Path) -> str:
     changed = False
     for line, masked_line in zip(lines, masked, strict=True):
         content = line.rstrip("\r\n")
-        if not masked_line.strip() or _SECTION_BREAK.fullmatch(content.strip()) is None:
+        if (
+            masked_line == MASKED_LINE
+            or not masked_line.strip()
+            or _SECTION_BREAK.fullmatch(content.strip()) is None
+        ):
             pieces.append(line)
             continue
         if properties is None:

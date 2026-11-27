@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "fb39ae0934fc289854e526a995db88d47dc5aa5457e1939bcb334d65d3eff1e1",
+  "docx_sha256": "f235255d20b2ed1604d8c7d30f779b97fa810bc336afc75a36749d25a42e0f8e",
   "docx_file": "Tugas.docx",
   "paragraph_count": 62,
   "table_count": 1,
@@ -317,7 +317,7 @@
     },
     {
       "index": 31,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Lapisan",
       "jc": null,
       "spacing": null,
@@ -327,7 +327,7 @@
     },
     {
       "index": 32,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Berkas",
       "jc": null,
       "spacing": null,
@@ -337,7 +337,7 @@
     },
     {
       "index": 33,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Peran",
       "jc": null,
       "spacing": null,
@@ -347,7 +347,7 @@
     },
     {
       "index": 34,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Format",
       "jc": null,
       "spacing": null,
@@ -357,7 +357,7 @@
     },
     {
       "index": 35,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "reference.docx",
       "jc": null,
       "spacing": null,
@@ -367,7 +367,7 @@
     },
     {
       "index": 36,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Margin, tipografi, gaya caption, dan footer",
       "jc": null,
       "spacing": null,
@@ -377,7 +377,7 @@
     },
     {
       "index": 37,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Struktur",
       "jc": null,
       "spacing": null,
@@ -387,7 +387,7 @@
     },
     {
       "index": 38,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "document.md",
       "jc": null,
       "spacing": null,
@@ -397,7 +397,7 @@
     },
     {
       "index": 39,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Marker section, TOC, dan heading_numbering",
       "jc": null,
       "spacing": null,
@@ -407,7 +407,7 @@
     },
     {
       "index": 40,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Konten",
       "jc": null,
       "spacing": null,
@@ -417,7 +417,7 @@
     },
     {
       "index": 41,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "document.md",
       "jc": null,
       "spacing": null,
@@ -427,7 +427,7 @@
     },
     {
       "index": 42,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Front matter, naskah, tabel, gambar, dan sitasi",
       "jc": null,
       "spacing": null,
@@ -437,7 +437,7 @@
     },
     {
       "index": 43,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Aset",
       "jc": null,
       "spacing": null,
@@ -447,7 +447,7 @@
     },
     {
       "index": 44,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "references.bib, gambar/",
       "jc": null,
       "spacing": null,
@@ -457,7 +457,7 @@
     },
     {
       "index": 45,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Entri BibTeX dan gambar lokal",
       "jc": null,
       "spacing": null,

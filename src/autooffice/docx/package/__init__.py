@@ -67,7 +67,12 @@ from .sections import (
     footer_part,
     iter_sections,
 )
-from .verify import Violation, verify_or_raise, verify_package
+from .verify import (
+    Violation,
+    verify_or_raise,
+    verify_package,
+    verify_reference_styles,
+)
 
 __all__ = [
     "CONTENT_TYPES_PART",
@@ -118,6 +123,7 @@ __all__ = [
     "verify_heading_numbering",
     "verify_or_raise",
     "verify_package",
+    "verify_reference_styles",
     "verify_references",
     "write_field",
     "write_field_chunks",

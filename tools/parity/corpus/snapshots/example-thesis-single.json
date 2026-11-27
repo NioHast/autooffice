@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "4d88e5027c1190c48e17530f8faed6d0a18485d4a6ee0965a332d31864347bfb",
+  "docx_sha256": "e1dc4cb0dbe38777be44e014fefc34653f852ca801bf8fe064543bb6b18fc517",
   "docx_file": "Tugas.docx",
   "paragraph_count": 142,
   "table_count": 2,
@@ -421,7 +421,7 @@
     },
     {
       "index": 41,
-      "style": "TableofFigures",
+      "style": "ListHeading",
       "text": "DAFTAR TABEL",
       "jc": null,
       "spacing": null,
@@ -443,7 +443,7 @@
     },
     {
       "index": 43,
-      "style": "TableofFigures",
+      "style": "ListHeading",
       "text": "DAFTAR GAMBAR",
       "jc": null,
       "spacing": null,
@@ -687,7 +687,7 @@
     },
     {
       "index": 67,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Lapisan",
       "jc": null,
       "spacing": null,
@@ -697,7 +697,7 @@
     },
     {
       "index": 68,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Berkas",
       "jc": null,
       "spacing": null,
@@ -707,7 +707,7 @@
     },
     {
       "index": 69,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Tanggung jawab",
       "jc": null,
       "spacing": null,
@@ -717,7 +717,7 @@
     },
     {
       "index": 70,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Format",
       "jc": null,
       "spacing": null,
@@ -727,7 +727,7 @@
     },
     {
       "index": 71,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "reference.docx",
       "jc": null,
       "spacing": null,
@@ -737,7 +737,7 @@
     },
     {
       "index": 72,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Margin, font, gaya caption, dan footer",
       "jc": null,
       "spacing": null,
@@ -747,7 +747,7 @@
     },
     {
       "index": 73,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Struktur",
       "jc": null,
       "spacing": null,
@@ -757,7 +757,7 @@
     },
     {
       "index": 74,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "document.md",
       "jc": null,
       "spacing": null,
@@ -767,7 +767,7 @@
     },
     {
       "index": 75,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Marker section, TOC, dan heading_numbering",
       "jc": null,
       "spacing": null,
@@ -777,7 +777,7 @@
     },
     {
       "index": 76,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Konten",
       "jc": null,
       "spacing": null,
@@ -787,7 +787,7 @@
     },
     {
       "index": 77,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "document.md",
       "jc": null,
       "spacing": null,
@@ -797,7 +797,7 @@
     },
     {
       "index": 78,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Judul, abstrak, bab, tabel, gambar, dan sitasi",
       "jc": null,
       "spacing": null,
@@ -807,7 +807,7 @@
     },
     {
       "index": 79,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Pipeline",
       "jc": null,
       "spacing": null,
@@ -817,7 +817,7 @@
     },
     {
       "index": 80,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "src/autooffice/docx",
       "jc": null,
       "spacing": null,
@@ -827,7 +827,7 @@
     },
     {
       "index": 81,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Validasi, orkestrasi, dan penulisan DOCX",
       "jc": null,
       "spacing": null,
@@ -1083,7 +1083,7 @@
     },
     {
       "index": 106,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Aspek",
       "jc": null,
       "spacing": null,
@@ -1093,7 +1093,7 @@
     },
     {
       "index": 107,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Mekanisme",
       "jc": null,
       "spacing": null,
@@ -1103,7 +1103,7 @@
     },
     {
       "index": 108,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Hasil",
       "jc": null,
       "spacing": null,
@@ -1113,7 +1113,7 @@
     },
     {
       "index": 109,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Front matter",
       "jc": null,
       "spacing": null,
@@ -1123,7 +1123,7 @@
     },
     {
       "index": 110,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Kunci dikenal dan field wajib terisi",
       "jc": null,
       "spacing": null,
@@ -1133,7 +1133,7 @@
     },
     {
       "index": 111,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Lulus",
       "jc": null,
       "spacing": null,
@@ -1143,7 +1143,7 @@
     },
     {
       "index": 112,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Urutan bab",
       "jc": null,
       "spacing": null,
@@ -1153,7 +1153,7 @@
     },
     {
       "index": 113,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Body dimulai dengan Heading 1 sebelum Heading 2/3",
       "jc": null,
       "spacing": null,
@@ -1163,7 +1163,7 @@
     },
     {
       "index": 114,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Lulus",
       "jc": null,
       "spacing": null,
@@ -1173,7 +1173,7 @@
     },
     {
       "index": 115,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Caption",
       "jc": null,
       "spacing": null,
@@ -1183,7 +1183,7 @@
     },
     {
       "index": 116,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Tabel memiliki caption dan gambar memiliki alt text",
       "jc": null,
       "spacing": null,
@@ -1193,7 +1193,7 @@
     },
     {
       "index": 117,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Lulus",
       "jc": null,
       "spacing": null,

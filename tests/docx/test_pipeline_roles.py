@@ -141,6 +141,12 @@ def test_document_without_markers_uses_body_for_every_section() -> None:
     assert pipeline.roles_from_markdown(markdown) == ("body", "body", "body")
 
 
+def test_heading_and_marker_with_inline_code_use_original_line() -> None:
+    markdown = "# `Satu`\n\n`x` <!-- section: front -->\n\n# `Dua`\n"
+
+    assert pipeline.roles_from_markdown(markdown) == ("body", "body")
+
+
 def test_marker_inside_code_fence_is_ignored() -> None:
     markdown = "```markdown\n<!-- section: front -->\n# Bukan heading\n```\n\n# Bab\n"
 

@@ -27,7 +27,7 @@ TABLE_SKIP_MARKER_NAMES = frozenset(
 
 _MARKER_RE = re.compile(
     r"^[ \t]*<!--[ \t]*(?P<name>"
-    + "|".join(re.escape(name) for name in MARKER_NAMES)
+    + "|".join(re.escape(name) for name in sorted(MARKER_NAMES))
     + r")[ \t]*-->[ \t]*$",
     re.IGNORECASE,
 )

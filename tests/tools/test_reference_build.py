@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
+from autooffice.docx.reference_styles import REQUIRED_STYLE_IDS
+
 ROOT = Path(__file__).resolve().parents[2]
 BUILD_SCRIPT = ROOT / "tools" / "reference" / "build.py"
 CHECK_SCRIPT = ROOT / "tools" / "reference" / "check_ref.py"
@@ -21,41 +23,6 @@ DATA_REFERENCE_DOCX = (
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-
-REQUIRED_STYLE_IDS = frozenset(
-    {
-        "Normal",
-        "BodyText",
-        "Heading1",
-        "Heading2",
-        "Heading3",
-        "TableCaption",
-        "ImageCaption",
-        "SourceCode",
-        "VerbatimChar",
-        "TOC1",
-        "TOC2",
-        "TOC3",
-        "TOCHeading",
-        "TableofFigures",
-        "Table",
-        "Figure",
-        "ListParagraph",
-        "Hyperlink",
-        "Bibliography",
-        "ForeignTerm",
-        "AbstractBody",
-        "AbstractKeywords",
-        "CoverTitle",
-        "CoverSubtitle",
-        "CoverName",
-        "CoverInstitution",
-        "CoverCourse",
-        "CoverLecturer",
-        "CoverImage",
-        "CoverLine",
-    }
-)
 
 PNG_BYTES = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
@@ -260,6 +227,147 @@ def test_reference_has_cover_styles_with_values(tmp_path: Path) -> None:
             continue
         assert rpr.find(_tag("sz")).get(_tag("val")) == size
         assert (rpr.find(_tag("b")) is not None) is bool(bold)
+
+
+def test_reference_has_table_role_styles(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    styles = _styles(reference)
+    expected = {
+        "TableHeader": ("center", True),
+        "TableCell": ("left", False),
+        "TableCellRight": ("right", False),
+        "TableCellCenter": ("center", False),
+    }
+    for style_id, (alignment, bold) in expected.items():
+        style = styles[style_id]
+        assert style.get(_tag("customStyle")) == "1"
+        assert style.find(_tag("basedOn")).get(_tag("val")) == "Normal"
+        ppr = style.find(_tag("pPr"))
+        spacing = ppr.find(_tag("spacing"))
+        assert tuple(spacing.get(_tag(name)) for name in ("before", "after", "line")) == (
+            "36",
+            "36",
+            "360",
+        )
+        ind = ppr.find(_tag("ind"))
+        assert tuple(ind.get(_tag(name)) for name in ("left", "right", "firstLine")) == (
+            "0",
+            "0",
+            "0",
+        )
+        assert ppr.find(_tag("jc")).get(_tag("val")) == alignment
+        rpr = style.find(_tag("rPr"))
+        if bold:
+            assert rpr is not None
+            assert rpr.find(_tag("b")) is not None
+            assert rpr.find(_tag("bCs")) is not None
+        else:
+            assert rpr is None
+
+
+def test_reference_table_style_keeps_role_formatting_out_of_conditional_row(
+    tmp_path: Path,
+) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    table = _styles(reference)["Table"]
+    borders = table.find(f"{_tag('tblPr')}/{_tag('tblBorders')}")
+    assert borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = borders.find(_tag(side))
+        assert border is not None, side
+        assert border.get(_tag("sz")) == "8", side
+        assert border.get(_tag("color")) == "000000", side
+
+    first_row = table.find(_tag("tblStylePr"))
+    assert first_row is not None
+    assert first_row.get(_tag("type")) == "firstRow"
+    assert [etree.QName(child).localname for child in first_row] == ["tcPr"]
+    v_align = first_row.find(f"{_tag('tcPr')}/{_tag('vAlign')}")
+    assert v_align.get(_tag("val")) == "center"
+
+
+def test_reference_compact_keeps_spacing_only(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    compact = _styles(reference)["Compact"]
+    ppr = compact.find(_tag("pPr"))
+    assert ppr is not None
+    assert [etree.QName(child).localname for child in ppr] == ["spacing"]
+    assert ppr.find(_tag("jc")) is None
+    assert ppr.find(_tag("ind")) is None
+
+
+def test_reference_has_list_heading_style(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    styles = _styles(reference)
+    assert "TableofFigures" in styles
+    style = styles["ListHeading"]
+    assert style.find(_tag("basedOn")).get(_tag("val")) == "TOCHeading"
+    assert style.find(_tag("next")).get(_tag("val")) == "Normal"
+    assert style.find(_tag("qFormat")) is not None
+
+    ppr = style.find(_tag("pPr"))
+    assert ppr is not None
+    num_id = ppr.find(f"{_tag('numPr')}/{_tag('numId')}")
+    assert num_id is not None
+    assert num_id.get(_tag("val")) == "0"
+    assert ppr.find(_tag("jc")).get(_tag("val")) == "center"
+    assert ppr.find(_tag("ind")).get(_tag("firstLine")) == "0"
+
+    rpr = style.find(_tag("rPr"))
+    assert rpr is not None
+    assert rpr.find(_tag("rFonts")).get(_tag("ascii")) == "Times New Roman"
+    assert rpr.find(_tag("b")) is not None
+    assert rpr.find(_tag("bCs")) is not None
+    assert rpr.find(_tag("color")).get(_tag("val")) == "000000"
+    assert rpr.find(_tag("sz")).get(_tag("val")) == "24"
+    assert rpr.find(_tag("szCs")).get(_tag("val")) == "24"
+
+
+def test_reference_figure_table_has_no_borders(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    figure_table = _styles(reference)["FigureTable"]
+    borders = figure_table.find(f"{_tag('tblPr')}/{_tag('tblBorders')}")
+    assert borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = borders.find(_tag(side))
+        assert border is not None, side
+        assert border.get(_tag("val")) == "nil", side
+    assert figure_table.find(_tag("tblStylePr")) is None
+
+
+def test_reference_has_table_layout_without_borders(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    styles = _styles(reference)
+    layout = styles["TableLayout"]
+    assert layout.get(_tag("type")) == "table"
+    assert layout.find(_tag("basedOn")).get(_tag("val")) == "TableNormal"
+    borders = layout.find(f"{_tag('tblPr')}/{_tag('tblBorders')}")
+    assert borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        assert borders.find(_tag(side)).get(_tag("val")) == "nil"
+    assert layout.find(_tag("tblStylePr")) is None
+
+    table_margins = styles["Table"].find(f"{_tag('tblPr')}/{_tag('tblCellMar')}")
+    layout_margins = layout.find(f"{_tag('tblPr')}/{_tag('tblCellMar')}")
+    assert etree.tostring(layout_margins) == etree.tostring(table_margins)
 
 
 def test_reference_has_a4_geometry_and_three_footers(tmp_path: Path) -> None:
