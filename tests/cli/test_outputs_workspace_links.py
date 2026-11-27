@@ -117,7 +117,7 @@ def test_deck_outputs_rejects_state_child_link_to_git(tmp_path: Path, child: str
         _remove_dir_link(link)
 
 
-@pytest.mark.parametrize("child", [("cache", "plantuml"), ("cache", "omml")])
+@pytest.mark.parametrize("child", [("cache", "omml")])
 def test_deck_outputs_rejects_nested_cache_link_to_git(
     tmp_path: Path,
     child: tuple[str, ...],
@@ -183,7 +183,7 @@ def test_deck_outputs_accepts_regular_files_inside_state(tmp_path: Path) -> None
     source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
     autooffice = source.parent / ".autooffice"
     state_dir = autooffice / "state"
-    cache_dir = autooffice / "cache" / "plantuml"
+    cache_dir = autooffice / "cache" / "omml"
     state_dir.mkdir(parents=True)
     cache_dir.mkdir(parents=True)
     state_file = state_dir / "deck.json"
@@ -199,7 +199,7 @@ def test_deck_outputs_accepts_regular_files_inside_state(tmp_path: Path) -> None
     assert (cache_dir / "hash.png").read_bytes() == b"png"
 
 
-@pytest.mark.parametrize("name", ["plantuml", "omml"])
+@pytest.mark.parametrize("name", ["omml"])
 def test_deck_outputs_rejects_file_at_required_cache_dir(
     tmp_path: Path,
     name: str,
@@ -220,8 +220,7 @@ def test_deck_outputs_rejects_file_at_required_cache_dir(
 def test_deck_outputs_accepts_required_cache_directories(tmp_path: Path) -> None:
     source, _ = _source_with_sentinel(tmp_path, "deck.yaml")
     cache_dir = source.parent / ".autooffice" / "cache"
-    (cache_dir / "plantuml").mkdir(parents=True)
-    (cache_dir / "omml").mkdir()
+    (cache_dir / "omml").mkdir(parents=True)
 
     assert (
         validate_deck_outputs(source).state == source.parent / ".autooffice" / "state" / "deck.json"
