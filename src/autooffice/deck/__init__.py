@@ -1,6 +1,6 @@
 """Domain deck: schema, IR, dan kontrak template."""
 
-from .cache import CACHE_ROOT, OMML_SUBDIR, PLANTUML_SUBDIR, REQUIRED_CACHE_DIRS
+from .cache import CACHE_ROOT, OMML_SUBDIR, REQUIRED_CACHE_DIRS
 from .config.loader import load_deck
 from .errors import DeckError
 from .model.ir import BlockIR, ChartIR, DeckIR, SeriesIR, SlideIR, TableIR
@@ -12,7 +12,6 @@ from .verify.output import verify_output
 __all__ = [
     "CACHE_ROOT",
     "OMML_SUBDIR",
-    "PLANTUML_SUBDIR",
     "REQUIRED_CACHE_DIRS",
     "AsposeBinder",
     "BlockIR",

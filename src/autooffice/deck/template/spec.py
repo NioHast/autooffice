@@ -57,7 +57,6 @@ SLOT_KINDS: frozenset[str] = frozenset(
         "metric",
         "table",
         "chart",
-        "diagram",
         "image",
         "point",
         "step",

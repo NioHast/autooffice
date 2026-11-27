@@ -28,10 +28,11 @@ from aspose.slides_foss.charts import Chart, ChartType
 from aspose.slides_foss.drawing import Color
 from aspose.slides_foss.export import SaveFormat
 from lxml import etree
-from PIL import Image, ImageFont
+from PIL import ImageFont
 
 from autooffice.design.fonts import font_path
 from autooffice.design.theme import Theme, resolve_theme
+from autooffice.media.validate import ImageAssetError, image_dimensions
 
 from ..errors import DECK_FIT, DECK_INPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
 from ..model.ir import ChartIR, TableIR
@@ -42,7 +43,6 @@ A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 XML_NS = "http://www.w3.org/XML/1998/namespace"
 EMU_PER_POINT = 12700
 FONT_MEASURE_SIZE = 128
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 TABLE_BORDER_PT = 1.0
 
 
@@ -67,14 +67,6 @@ class _Rect:
     top: float
     width: float
     height: float
-
-
-@dataclass(frozen=True, slots=True)
-class _PictureSpec:
-    """Aturan format dan label untuk satu sumber picture."""
-
-    require_png: bool
-    label: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,12 +122,8 @@ class TemplateBinder(Protocol):
         """Isi placeholder legend dengan item teks persis."""
         ...
 
-    def replace_picture(self, shape_name: str, path: Path, alt: str) -> None:
-        """Ganti placeholder dengan picture dan alt text wajib."""
-        ...
-
     def replace_image(self, shape_name: str, path: Path, alt: str) -> None:
-        """Ganti placeholder gambar dengan picture ber-alt tanpa PlantUML."""
+        """Ganti placeholder gambar dengan picture ber-alt."""
         ...
 
     def save(self, path: Path) -> None:
@@ -181,90 +169,25 @@ def _geometry(shape: Any) -> _Rect:
     )
 
 
-def _read_picture(path: Path, label: str) -> bytes:
-    """Baca byte gambar dengan error domain input."""
+def _image_bytes(path: Path) -> tuple[bytes, int, int]:
+    """Baca gambar PNG/JPEG yang valid dan kembalikan byte serta dimensinya."""
     try:
-        return path.read_bytes()
+        width, height = image_dimensions(path)
+    except ImageAssetError as error:
+        raise DeckError(
+            DECK_INPUT,
+            f"gambar tidak valid: {error.reason}",
+            path=str(path),
+        ) from error
+    try:
+        data = path.read_bytes()
     except OSError as error:
         raise DeckError(
             DECK_INPUT,
-            f"{label} tidak dapat dibaca: {error}",
+            f"gambar tidak dapat dibaca: {error}",
             path=str(path),
         ) from error
-
-
-def _require_picture_format(image_format: str, spec: _PictureSpec, path: Path) -> None:
-    """Tolak format gambar yang tidak diizinkan oleh spesifikasi picture."""
-    if spec.require_png and image_format != "PNG":
-        raise DeckError(DECK_INPUT, f"{spec.label} wajib berformat PNG", path=str(path))
-    if not spec.require_png and image_format not in {"PNG", "JPEG", "WEBP"}:
-        raise DeckError(
-            DECK_INPUT,
-            f"{spec.label} wajib berformat PNG, JPEG, atau WebP",
-            path=str(path),
-        )
-
-
-def _require_picture_size(width: int, height: int, spec: _PictureSpec, path: Path) -> None:
-    """Tolak gambar tanpa dimensi positif."""
-    if width <= 0 or height <= 0:
-        raise DeckError(
-            DECK_INPUT,
-            f"{spec.label} memiliki ukuran tidak valid: {width}x{height}",
-            path=str(path),
-        )
-
-
-def _webp_as_png(image: Any) -> bytes:
-    """Konversi gambar WebP menjadi byte PNG."""
-    converted = image.convert("RGBA" if "A" in image.getbands() else "RGB")
-    buffer = io.BytesIO()
-    converted.save(buffer, format="PNG")
-    return buffer.getvalue()
-
-
-def _normalized_picture(
-    image: Any,
-    data: bytes,
-    path: Path,
-    spec: _PictureSpec,
-) -> tuple[bytes, int, int]:
-    """Validasi satu gambar terbuka dan normalisasi WebP menjadi PNG."""
-    image_format = image.format or ""
-    width, height = image.size
-    _require_picture_format(image_format, spec, path)
-    _require_picture_size(width, height, spec, path)
-    if not spec.require_png and image_format == "WEBP":
-        data = _webp_as_png(image)
     return data, width, height
-
-
-def _decode_picture(
-    data: bytes,
-    path: Path,
-    spec: _PictureSpec,
-) -> tuple[bytes, int, int]:
-    """Validasi format gambar dan konversi WebP bila format lain diizinkan."""
-    try:
-        with Image.open(io.BytesIO(data)) as image:
-            return _normalized_picture(image, data, path, spec)
-    except (OSError, ValueError) as error:
-        raise DeckError(
-            DECK_INPUT,
-            f"{spec.label} tidak dapat dibaca: {error}",
-            path=str(path),
-        ) from error
-
-
-def _picture_bytes(
-    path: Path,
-    spec: _PictureSpec,
-) -> tuple[bytes, int, int]:
-    """Baca gambar, validasi format, dan kembalikan byte siap semat."""
-    data = _read_picture(path, spec.label)
-    if spec.require_png and data[:8] != PNG_SIGNATURE:
-        raise DeckError(DECK_INPUT, f"{spec.label} wajib berformat PNG", path=str(path))
-    return _decode_picture(data, path, spec)
 
 
 def _contain_rect(
@@ -973,35 +896,11 @@ class AsposeBinder:
         """Isi placeholder legend dengan item teks persis."""
         self.fill_text(shape_name, "\n".join(items))
 
-    def replace_picture(self, shape_name: str, path: Path, alt: str) -> None:
-        """Ganti placeholder diagram dengan picture PNG pada rect yang sama."""
-        self._place_picture(
-            shape_name,
-            path,
-            alt,
-            _PictureSpec(require_png=True, label="gambar diagram"),
-        )
-
     def replace_image(self, shape_name: str, path: Path, alt: str) -> None:
         """Ganti placeholder gambar dengan picture pada rect yang sama."""
-        self._place_picture(
-            shape_name,
-            path,
-            alt,
-            _PictureSpec(require_png=False, label="gambar"),
-        )
-
-    def _place_picture(
-        self,
-        shape_name: str,
-        path: Path,
-        alt: str,
-        spec: _PictureSpec,
-    ) -> None:
-        """Pasang picture dengan contain, nama slot, dan alt text persis."""
         if not alt.strip():
-            raise DeckError(DECK_INPUT, f"alt {spec.label} wajib non-kosong", path=str(path))
-        data, image_width, image_height = _picture_bytes(path, spec)
+            raise DeckError(DECK_INPUT, "alt gambar wajib non-kosong", path=str(path))
+        data, image_width, image_height = _image_bytes(path)
         placeholder = self._shape(shape_name)
         rect = _geometry(placeholder)
         left, top, width, height = _contain_rect(rect, image_width, image_height)

@@ -7,6 +7,7 @@ import pytest
 from ruamel.yaml import YAML
 
 from autooffice.deck.template.spec import (
+    SLOT_KINDS,
     Grid,
     SpecError,
     area_rect,
@@ -61,6 +62,14 @@ def test_default_spec_is_version_two_grid_area() -> None:
     content = spec.layout("content")
     assert tuple(area.name for area in content.areas) == ("title", "lead", "points", "note")
     assert all(area.column_span >= 1 for layout in spec.layouts for area in layout.areas)
+
+
+def test_diagram_slot_is_an_image_and_diagram_kind_is_gone() -> None:
+    slot = default_spec().slots["diagram1"]
+
+    assert slot.kind == "image"
+    assert slot.accepted_kinds == ("image",)
+    assert "diagram" not in SLOT_KINDS
 
 
 def test_matrix_area_spans_two_rows() -> None:

@@ -23,7 +23,6 @@ from ..errors import DECK_INPUT, DECK_OUTPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, D
 from ..math.omml import PandocOmml, omml_cache_dir
 from ..math.package import inject_math
 from ..math.plan import math_shapes
-from ..media.plantuml import PlantUmlRenderer, plantuml_cache_dir
 from ..model.ir import BlockIR, DeckIR
 from ..template.contract import DATA_PACKAGE, TEMPLATE_RESOURCE_DIR
 from ..transcript import write_transcript_copy
@@ -41,15 +40,6 @@ EMBEDDED_WORKBOOK_SUFFIX = ".xlsx"
 CORE_NS = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
 DC_NS = "http://purl.org/dc/elements/1.1/"
 DCTERMS_NS = "http://purl.org/dc/terms/"
-
-
-@dataclass(frozen=True, slots=True)
-class _RenderContext:
-    """Sumber deck dan resource render yang dipakai satu build."""
-
-    source_dir: Path
-    renderer: PlantUmlRenderer
-    workspace: Path
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,44 +132,14 @@ def _table_ir(block: BlockIR) -> TableIR:
     )
 
 
-def _create_renderer(cache_dir: Path) -> PlantUmlRenderer:
-    """Buat renderer PlantUML untuk satu build."""
-    return PlantUmlRenderer(cache_dir)
-
-
 def _create_math_converter(cache_dir: Path) -> PandocOmml:
     """Buat konverter OMML untuk satu build."""
     return PandocOmml(cache_dir)
 
 
-def _diagram_source(source_dir: Path, relative: str) -> Path:
-    """Resolusi sumber .puml relatif lewat helper aset engine."""
-    return resolve_deck_asset(relative, source_dir)
-
-
 def _image_source(source_dir: Path, relative: str) -> Path:
     """Resolusi gambar relatif lewat helper aset engine."""
     return resolve_deck_asset(relative, source_dir)
-
-
-def _diagram_png(
-    relative: str,
-    context: _RenderContext,
-) -> Path:
-    """Render diagram ke workspace build dan kembalikan path PNG."""
-    source = _diagram_source(context.source_dir, relative)
-    data = context.renderer.render(source)
-    image = context.workspace / "diagrams" / f"{hashlib.sha256(data).hexdigest()}.png"
-    try:
-        image.parent.mkdir(parents=True, exist_ok=True)
-        image.write_bytes(data)
-    except OSError as error:
-        raise DeckError(
-            DECK_OUTPUT,
-            f"PNG diagram tidak dapat ditulis: {error}",
-            path=str(image),
-        ) from error
-    return image
 
 
 def _block_text(block: BlockIR) -> str:
@@ -226,43 +186,33 @@ def _fill_inline_block(binder: AsposeBinder, block: BlockIR, shape_name: str) ->
 def _fill_media_block(
     binder: AsposeBinder,
     block: BlockIR,
-    context: _RenderContext,
+    source_dir: Path,
 ) -> bool:
-    """Isi blok gambar atau diagram; False bila bukan kelompok media."""
-    shape_name = f"ph_{block.slot}"
-    if block.kind == "image":
-        binder.replace_image(
-            shape_name,
-            _image_source(
-                context.source_dir,
-                _as_text(block.payload.get("source"), block.slot),
-            ),
-            _as_text(block.payload.get("alt"), f"{block.slot}.alt"),
-        )
-    elif block.kind == "diagram":
-        binder.replace_picture(
-            shape_name,
-            _diagram_png(
-                _as_text(block.payload.get("source"), block.slot),
-                context,
-            ),
-            _as_text(block.payload.get("alt"), f"{block.slot}.alt"),
-        )
-    else:
+    """Isi blok gambar; False bila bukan kelompok media."""
+    if block.kind != "image":
         return False
+    shape_name = f"ph_{block.slot}"
+    binder.replace_image(
+        shape_name,
+        _image_source(
+            source_dir,
+            _as_text(block.payload.get("source"), block.slot),
+        ),
+        _as_text(block.payload.get("alt"), f"{block.slot}.alt"),
+    )
     return True
 
 
 def _fill_block(
     binder: AsposeBinder,
     block: BlockIR,
-    context: _RenderContext,
+    source_dir: Path,
 ) -> None:
     """Isi satu blok IR ke slide aktif."""
     shape_name = f"ph_{block.slot}"
     if _fill_inline_block(binder, block, shape_name):
         return
-    if _fill_media_block(binder, block, context):
+    if _fill_media_block(binder, block, source_dir):
         return
     if block.kind == "table":
         binder.replace_table(shape_name, _table_ir(block))
@@ -314,7 +264,7 @@ def _rename_filled(binder: AsposeBinder, used: set[str]) -> None:
 def _fill_deck(
     binder: AsposeBinder,
     deck: DeckIR,
-    context: _RenderContext,
+    source_dir: Path,
 ) -> None:
     """Clone layout dan isi seluruh slot untuk setiap slide IR."""
     for slide in deck.slides:
@@ -330,7 +280,7 @@ def _fill_deck(
             _fill_block(
                 binder,
                 block,
-                context,
+                source_dir,
             )
         _rename_filled(binder, used)
         if slide.notes is not None:
@@ -490,11 +440,9 @@ def _render_draft(
         template = Path(template_path)
         template_sha256 = _sha256(template)
         binder = AsposeBinder(theme=theme)
-        renderer = _create_renderer(plantuml_cache_dir(source_path.parent))
-        context = _RenderContext(source_path.parent, renderer, draft.parent)
         try:
             binder.open(template)
-            _fill_deck(binder, deck, context)
+            _fill_deck(binder, deck, source_path.parent)
             binder.save(draft)
         finally:
             binder.close()

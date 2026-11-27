@@ -19,57 +19,30 @@ def _a(name: str) -> str:
     return f"{{{A_NS}}}{name}"
 
 
-def _spec(*, require_png: bool, label: str = "Gambar") -> binder._PictureSpec:
-    return binder._PictureSpec(require_png=require_png, label=label)
-
-
 def _png_bytes() -> bytes:
     stream = io.BytesIO()
     Image.new("RGB", (2, 2), (1, 2, 3)).save(stream, format="PNG")
     return stream.getvalue()
 
 
-def test_read_picture_reports_missing(tmp_path: Path) -> None:
-    with pytest.raises(DeckError, match="tidak dapat dibaca"):
-        binder._read_picture(tmp_path / "missing.png", "Gambar")
-
-
-def test_require_picture_format_rejects_disallowed_formats(tmp_path: Path) -> None:
-    with pytest.raises(DeckError, match="wajib berformat PNG"):
-        binder._require_picture_format("JPEG", _spec(require_png=True), tmp_path / "x.png")
-    with pytest.raises(DeckError, match="PNG, JPEG, atau WebP"):
-        binder._require_picture_format("GIF", _spec(require_png=False), tmp_path / "x.gif")
-
-    binder._require_picture_format("JPEG", _spec(require_png=False), tmp_path / "x.jpg")
-    binder._require_picture_format("PNG", _spec(require_png=True), tmp_path / "x.png")
-
-
-def test_require_picture_size_rejects_zero_dimensions(tmp_path: Path) -> None:
-    with pytest.raises(DeckError, match="ukuran tidak valid"):
-        binder._require_picture_size(0, 10, _spec(require_png=True), tmp_path / "x.png")
-
-
-def test_decode_picture_rejects_invalid_bytes(tmp_path: Path) -> None:
-    with pytest.raises(DeckError, match="tidak dapat dibaca"):
-        binder._decode_picture(b"not an image", tmp_path / "x.png", _spec(require_png=True))
-
-
-def test_picture_bytes_validates_signature_and_decodes_png(tmp_path: Path) -> None:
+def test_image_bytes_reads_png_dimensions(tmp_path: Path) -> None:
     path = tmp_path / "image.png"
     path.write_bytes(_png_bytes())
 
-    data, width, height = binder._picture_bytes(path, _spec(require_png=True))
+    data, width, height = binder._image_bytes(path)
 
-    assert data.startswith(binder.PNG_SIGNATURE)
+    assert data.startswith(b"\x89PNG\r\n\x1a\n")
     assert (width, height) == (2, 2)
 
 
-def test_picture_bytes_rejects_png_requirement_for_other_bytes(tmp_path: Path) -> None:
-    path = tmp_path / "image.bin"
-    path.write_bytes(b"not png")
+def test_image_bytes_reports_missing_and_invalid(tmp_path: Path) -> None:
+    with pytest.raises(DeckError, match="tidak valid"):
+        binder._image_bytes(tmp_path / "missing.png")
 
-    with pytest.raises(DeckError, match="wajib berformat PNG"):
-        binder._picture_bytes(path, _spec(require_png=True))
+    invalid = tmp_path / "rusak.png"
+    invalid.write_bytes(b"not an image")
+    with pytest.raises(DeckError, match="tidak valid"):
+        binder._image_bytes(invalid)
 
 
 def test_text_frame_txbody_and_paragraph_require_elements() -> None:
