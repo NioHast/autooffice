@@ -14,7 +14,7 @@ bentuk lama itu ditolak. Jangan menulis diagram inline di naskah atau deck.
 
 1. Tulis satu diagram per berkas di `figures/src/`.
 2. Render lewat alat figures:
-   `uv run python tools/figures/build.py --render`.
+   `uv run python tools/figures/build.py --root . --render`.
 3. Rujuk PNG hasil render di `figures/out/` dari `document.md` atau
    `deck.yaml`.
 

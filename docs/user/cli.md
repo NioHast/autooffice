@@ -11,6 +11,7 @@ shim, atau entry point kedua. Kontrak normatifnya ada di
 - [Penamaan output](#penamaan-output)
 - [Flag](#flag)
 - [Dry-run](#dry-run)
+- [Keluaran JSON](#keluaran-json)
 - [Check dan doctor](#check-dan-doctor)
 - [Glosarium](#glosarium)
 - [Font PPTX](#font-pptx)
@@ -102,8 +103,10 @@ autooffice --help
 | `build` | `--dry-run` | Validasi dan cetak rencana tanpa menulis output atau memanggil Google. |
 | `build` | `--keep` | Pertahankan intermediate: DOCX/workspace .md atau workspace deck .yaml. |
 | `build` | `--sync SYNC` | Mode sinkronisasi lama; tidak didukung deck v2 dan selalu ditolak. |
+| `build` | `--json` | Cetak hasil sebagai JSON deterministik; log manusia ditekan. |
 | `check` | `--target TARGET` | Target opsional; bawaannya semua target valid untuk input. |
 | `check` | `--theme THEME` | Theme deck: indigo atau hitam (hanya .yaml). |
+| `check` | `--json` | Cetak hasil sebagai JSON deterministik; log manusia ditekan. |
 | `doctor` | `--target TARGET` | Target opsional: docx,pptx,slides. |
 | `doctor` | `--json` | Cetak hasil sebagai JSON deterministik. |
 <!-- /generated -->
@@ -113,7 +116,9 @@ autooffice --help
 `.yaml`; pada deck flag ini mempertahankan workspace `.<stem>-*` untuk `pptx`
 atau `.<stem>-slides-*` untuk `slides` (mis. `laporan.yaml` menjadi
 `.laporan-*`). `--sync` untuk deck selalu ditolak dengan kode keluar 2 dan
-pesan `--sync tidak didukung untuk input deck`.
+pesan `--sync tidak didukung untuk input deck`. `--json` berlaku untuk
+`build`, `check`, dan `doctor`; bentuknya dijelaskan di
+[Keluaran JSON](#keluaran-json).
 
 ## Dry-run
 
@@ -135,6 +140,43 @@ menulis output. Keluaran sukses memuat:
 
 Dry-run tidak membuat direktori output, state, atau workspace.
 
+## Keluaran JSON
+
+`build` dan `check` menerima `--json` (selain `doctor --json`). Untuk `build`
+dan `check`, stdout hanya berisi satu objek JSON; log manusia ditekan dan
+warning/error dipindahkan ke field JSON. Argparse yang menolak argumen tetap
+menulis pesan pemakaian ke stderr, tetapi stdout tetap satu objek JSON.
+
+`check --json`:
+
+```json
+{"issues": [], "kind": "docx", "ok": true, "warnings": []}
+```
+
+`build --json`:
+
+```json
+{"issues": [], "kind": "docx", "manifest": "out/build.json", "ok": true, "output": "out/Tugas.docx", "pages": null, "slides": null, "warnings": []}
+```
+
+Field yang selalu ada:
+
+| Field | Isi |
+| --- | --- |
+| `ok` | `true` bila exit code 0 dan tidak ada issue `error`. Warning tidak menggagalkan. |
+| `kind` | `docx`, `deck`, atau `null` bila input tidak dapat dikenali. |
+| `issues` | Daftar issue `{code, path, severity, message}`; `severity` hanya `error` atau `warning`. |
+| `warnings` | Daftar string warning manusia. |
+| `output` | Path artefak final, atau `null` bila build gagal. Hanya pada `build`. |
+| `manifest` | Path `build.json`, atau `null` bila tidak ada. Hanya pada `build`. |
+| `slides` | Jumlah slide deck, atau `null` untuk DOCX. Hanya pada `build`. |
+| `pages` | Jumlah halaman bila diukur; saat ini DOCX dan deck memakai `null`. Hanya pada `build`. |
+
+`--json` tidak mengubah exit code: 0 sukses, 1 kegagalan validasi/build, 2
+pemakaian salah. Jangan mengandalkan urutan key JSON; pakai nama field.
+`doctor --json` memakai bentuk laporan doctor sendiri, bukan bentuk `build`
+atau `check` di atas.
+
 ## Check dan doctor
 
 `autooffice check <input>` tidak memanggil Pandoc atau Google.
@@ -153,7 +195,8 @@ dinyatakan valid.
 `check` juga menjalankan validasi baca-saja untuk nama input dan identitas
 `.autooffice`. `check foo..yaml` dan `build foo..yaml` sama-sama gagal dengan
 `CLI-INPUT-NAME`. Issue validasi deck dicetak dengan format
-`[ERROR] <KODE>: <path>: <pesan>`.
+`[ERROR] <KODE>: <path>: <pesan>` pada mode manusia; dengan `--json`, issue
+masuk ke field `issues`.
 
 `autooffice doctor` memeriksa Python, Pandoc, integritas aset font pengukuran
 Liberation Sans, extra Google, kredensial OAuth lokal, dan izin tulis
@@ -211,12 +254,15 @@ Kode exit 2 khusus deck:
 
 ```bash
 autooffice build document.md --target docx
+autooffice build document.md --target docx --json
 autooffice build document.md --target docx --keep
 autooffice build document.md --target docx --out out
 autooffice build deck.yaml --target pptx --dry-run
 autooffice build deck.yaml --target pptx
+autooffice build deck.yaml --target pptx --json
 autooffice build deck.yaml --target slides
 autooffice check document.md
+autooffice check document.md --json
 autooffice check deck.yaml --target pptx
 autooffice doctor --json
 ```

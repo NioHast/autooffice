@@ -16,6 +16,7 @@ subperintah pengguna.
 - [Invarian](#invarian)
 - [Matriks target](#matriks-target)
 - [Flag](#flag)
+- [Keluaran JSON](#keluaran-json)
 - [Penamaan output](#penamaan-output)
 - [Dry-run dan penulisan](#dry-run-dan-penulisan)
 - [Exit code](#exit-code)
@@ -47,6 +48,9 @@ autooffice-pandoc-filter
    `pptx` dan `slides` untuk `.yaml`.
 5. Input selain `.md` dan `.yaml` ditolak. `docx` hanya untuk `.md`; `pptx`
    dan `slides` hanya untuk `.yaml`.
+6. `--json` pada `build` dan `check` mencetak tepat satu objek JSON ke stdout.
+   Tidak ada log manusia di stdout; warning dan error masuk ke field JSON.
+   Exit code tidak berubah oleh `--json`.
 
 ## Matriks target
 
@@ -77,6 +81,7 @@ autooffice-pandoc-filter
 | `--dry-run` | `build` | Didukung untuk `.md` dan `.yaml`; memvalidasi input dan mencetak rencana tanpa menulis output, state, atau remote. |
 | `--keep` | `build` | Mendukung `.md` dan `.yaml`; mempertahankan intermediate atau workspace sementara. |
 | `--sync MODE` | `build` | Tidak didukung untuk `.yaml`; mode valid ditolak dengan exit 2, kode `CLI-SYNC-TARGET`, dan pesan `--sync tidak didukung untuk input deck`; mode asing memakai `CLI-SYNC-MODE`. |
+| `--json` | `build`, `check`, `doctor` | Satu objek JSON deterministik di stdout; warning dan error masuk ke field JSON. |
 
 `check` dan `doctor` tidak menerima `--out` atau `--dry-run`; `check` tidak
 pernah menulis output dan `doctor` hanya memeriksa environment. `check` pada
@@ -85,6 +90,51 @@ dan tidak mempersempit pemeriksaan.
 
 Tidak ada mode sync deck. Target `slides` selalu push satu arah; `pull`,
 `diff`, dan `apply` tidak tersedia.
+
+## Keluaran JSON
+
+`--json` tersedia pada `build` dan `check`. `doctor` memakai flag yang sama
+dengan bentuk laporan doctor sendiri.
+
+Invarian:
+
+- Stdout memuat tepat satu objek JSON, tanpa log manusia. Warning dan error
+  tidak dicetak sebagai baris `[OK]`/`[ERROR]` di stdout; keduanya masuk ke
+  field JSON.
+- Argparse yang menolak argumen tetap menulis pesan pemakaian ke stderr,
+  sedangkan stdout tetap berisi satu objek JSON dengan issue `CLI-ARGS` dan
+  exit code 2.
+- Kunci diurutkan secara deterministik dan string tidak di-escape ke ASCII.
+  Konsumen harus membaca nama field, bukan urutan kunci.
+- Exit code tetap 0/1/2. `--json` tidak menambah kode keluar baru.
+
+Bentuk `check --json`:
+
+```json
+{"issues": [], "kind": "docx", "ok": true, "warnings": []}
+```
+
+Bentuk `build --json`:
+
+```json
+{"issues": [], "kind": "deck", "manifest": "out/build.json", "ok": true, "output": "out/deck.pptx", "pages": null, "slides": 2, "warnings": []}
+```
+
+Field:
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `ok` | boolean | `true` bila exit code 0 dan tidak ada issue `error`. Warning tidak menggagalkan. |
+| `kind` | string atau null | `docx`, `deck`, atau `null` bila input tidak dapat dikenali. |
+| `issues` | array | Setiap item `{code, path, severity, message}`; `severity` hanya `error` atau `warning`. |
+| `warnings` | array string | Warning manusia yang tidak menjadi issue. |
+| `output` | string atau null | Path artefak final; `null` bila build gagal. Hanya pada `build`. |
+| `manifest` | string atau null | Path manifest build; `null` bila tidak ada. Hanya pada `build`. |
+| `slides` | integer atau null | Jumlah slide deck; `null` untuk DOCX. Hanya pada `build`. |
+| `pages` | integer atau null | Jumlah halaman bila diukur; `null` bila tidak diukur. Hanya pada `build`. |
+
+`check` tidak memuat `output`, `manifest`, `slides`, atau `pages`. `build`
+selalu memuat kedelapan field di atas.
 
 ## Penamaan output
 
@@ -182,6 +232,10 @@ Issue validasi deck dicetak dengan format:
 [ERROR] <KODE>: <path>: <pesan>
 ```
 
+Format itu berlaku pada mode manusia. Dengan `--json`, issue yang sama masuk
+ke array `issues` sebagai `{code, path, severity, message}` dan tidak dicetak
+sebagai baris teks di stdout.
+
 Ini berlaku untuk `DECK-INPUT` (termasuk aset), `DECK-SCHEMA`,
 `DECK-TEMPLATE`, error copy, dan error transkrip. Error aset menyebut slide,
 slot, path relatif, dan path absolut hasil resolusi. Error Google menyebut
@@ -201,6 +255,8 @@ autooffice build examples/demo-deck/deck.yaml --target pptx --out out
 autooffice build examples/demo-deck/deck.yaml --target slides
 autooffice build examples/thesis-single/document.md --target docx --keep
 autooffice check examples/thesis-single/document.md
+autooffice check examples/thesis-single/document.md --json
+autooffice build examples/thesis-single/document.md --target docx --json
 ```
 
 Perintah pertama hanya memvalidasi dan mencetak slide/target. Perintah kedua
@@ -218,4 +274,5 @@ mempertahankan intermediate dan workspace.
 | Matriks target dan normalisasi | `tests/cli/test_targets.py`. |
 | Flag, penamaan output, dan `--out` | `tests/cli/test_outputs.py`; `tests/cli/test_build_docx.py`. |
 | Exit code dan error | `tests/cli/test_cli.py`; `tests/cli/test_build_docx.py`; `tests/cli/test_deck_build.py`. |
+| Keluaran JSON `check`/`build` | `tests/cli/test_cli_json.py`. |
 | Dry-run DOCX/deck dan penolakan sync deck | `tests/cli/test_build_docx.py`, `tests/cli/test_deck_build.py`, `tests/cli/test_cli.py`. |

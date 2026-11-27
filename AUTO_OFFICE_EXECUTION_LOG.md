@@ -1404,3 +1404,46 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `docs/user/figures.md`, `docs/user/plantuml.md`,
     `docs/user/quickstart.md`, `docs/user/troubleshooting.md`,
     `docs/user/workflows.md`.
+
+## 2026-11-28 - Sinkronisasi CLI JSON dan figures
+
+- Fase/lane: Docs images-only, branch `docs/images-only`; merge `main`
+  `e5084aa` (CLI JSON dan ringkasan verifier, tool figures).
+- Masalah:
+  - Blok generated `cli-flags` tidak sinkron setelah `build --json` dan
+    `check --json` ditambahkan. Gate gagal di `gen_docs`.
+  - Prosa `docs/user/cli.md` dan `docs/contracts/cli.md` belum menjelaskan
+    bentuk JSON, pemisahan stdout/stderr, atau jaminan exit code.
+  - Contoh perintah figures di `figures.md`, `workflows.md`, dan `AGENTS.md`
+    belum memakai `--root` wajib dan masih memakai `--check --strict` yang
+    saling eksklusif.
+- Resolusi:
+  - `gen_docs.py` meregenerasi blok `cli-flags`; dua baris `--json` untuk
+    `build` dan `check` ditambahkan tanpa mengedit blok dengan tangan.
+  - Bagian Keluaran JSON ditambahkan ke dokumen user dan kontrak CLI:
+    field `ok`/`kind`/`issues`/`warnings` untuk `check`, ditambah
+    `output`/`manifest`/`slides`/`pages` untuk `build`; issue berbentuk
+    `{code, path, severity, message}`; stdout hanya satu objek JSON; warning
+    dan error tidak dicetak sebagai log manusia; exit code tetap 0/1/2.
+  - Perintah figures diselaraskan dengan implementasi `tools/figures/build.py`:
+    `--root` wajib, mode `--render`/`--check`/`--strict` saling eksklusif,
+    output hanya PNG, manifest memuat `output`, `source_sha256`, dan
+    `output_sha256`, serta `--strict` merender ulang ke direktori sementara.
+  - Dokumen menyatakan bahwa langkah gate `figures-check` belum terpasang di
+    `gate.py`; jalankan `--check` manual sampai lane gate merge.
+- Efek samping:
+  - Tidak ada perubahan kode pada lane ini; merge membawa CLI JSON, ringkasan
+    verifier, validasi media, dan tool figures dari `main`.
+  - `uv sync --extra dev` dipakai agar perintah gate (ruff, mypy, pytest)
+    tersedia di environment lokal.
+- Catatan gate:
+  - `uv run python tools/quality/gate.py`: exit 0. 2605 passed, 2 skipped,
+    1 deselected; coverage total 90.93%.
+  - `uv run python tools/quality/gen_docs.py --check`: exit 0, 3 blok sinkron.
+  - `uv run python tools/quality/check_doc_refs.py`: exit 0, 89 dokumen,
+    0 referensi mati.
+  - `uv run python tools/quality/check_docs.py`: exit 0, 90 dokumen, 569
+    tautan, 37 TOC, 55 entri registry, 0 broken.
+- File yang berubah:
+  - `AGENTS.md`, `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/contracts/cli.md`,
+    `docs/user/cli.md`, `docs/user/figures.md`, `docs/user/workflows.md`.

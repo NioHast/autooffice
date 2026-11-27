@@ -15,7 +15,8 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 - Diagram wajib punya source di `figures/src/`. PNG hanya boleh dihasilkan
   alat figures; dilarang PNG tanpa source, dilarang mengedit output, dan
   dilarang menyinkronkan aset dengan copy atau hash manual. Manifest
-  `figures/figures.json` wajib sinkron dan gate menjalankan `figures-check`.
+  `figures/figures.json` wajib sinkron. Jalankan `figures-check` sebelum
+  commit; langkah gate otomatis menyusul.
   Lihat [docs/user/figures.md](docs/user/figures.md).
 - Build DOCX/PPTX tidak memerlukan Java, PlantUML, Graphviz, atau matplotlib.
 - Tidak ada COM, `pywin32`, `pypdf`, PowerShell, atau dependensi Windows-only.
@@ -129,8 +130,9 @@ uv run autooffice build document.md --target docx
 uv run autooffice check examples/demo-deck/deck.yaml
 uv run autooffice build examples/demo-deck/deck.yaml --target pptx
 uv run autooffice doctor
-uv run python tools/figures/build.py --render
-uv run python tools/figures/build.py --check --strict
+uv run python tools/figures/build.py --root . --render
+uv run python tools/figures/build.py --root . --check
+uv run python tools/figures/build.py --root . --strict
 ```
 
 Tidak ada target `pdf` atau `all`. `slides` memerlukan extra `google` dan
@@ -151,8 +153,9 @@ lane kode figures merge; lihat [docs/user/figures.md](docs/user/figures.md).
   ulang.
 - Jangan menyinkronkan aset dengan `copy`, `md5sum`, atau hash manual.
   Manifest diperbarui alat figures, bukan tangan.
-- Gate menjalankan `figures-check`. Jalankan `--render` sebelum memeriksa
-  output baru; gate tidak boleh menulis.
+- `figures-check` ditetapkan ADR 0027 sebagai langkah gate. Sampai langkah itu
+  terpasang di `tools/quality/gate.py`, jalankan `--check` manual sebelum
+  commit. Gate tidak boleh menulis, jadi `--render` tidak dijalankan gate.
 - Build tidak membutuhkan Java, PlantUML, Graphviz, atau matplotlib.
 - Update field DOCX dan ekspor PDF dilakukan pengguna di Word atau PowerPoint,
   bukan agent. Tidak ada Word COM di repo.

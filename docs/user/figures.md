@@ -5,15 +5,15 @@ dan PPTX hanya menerima PNG atau JPEG. PlantUML dan matplotlib adalah alat
 authoring di luar engine; hasil render disimpan sebagai berkas gambar dan
 dirujuk dari `document.md` atau `deck.yaml`.
 
-Keputusan lengkap ada di [ADR 0027](../decisions/0027-images-only.md). Selama
-lane kode images-only belum merge, engine lama masih menerima fence PlantUML
-dan block `diagram`; jangan menulis input baru dengan bentuk itu. Detail schema
-kind `image` menyusul setelah lane kode merge.
+Keputusan lengkap ada di [ADR 0027](../decisions/0027-images-only.md). Engine
+belum sepenuhnya images-only: selama lane kode engine belum merge, fence
+PlantUML dan block `diagram` lama masih diterima. Jangan menulis input baru
+dengan bentuk itu; detail schema kind `image` menyusul setelah lane kode merge.
 
 ## Alur agent
 
 1. Tulis source di `figures/src/`.
-2. Jalankan `uv run python tools/figures/build.py --render`.
+2. Jalankan `uv run python tools/figures/build.py --root . --render`.
 3. Lihat PNG di `figures/out/`.
 4. Ulangi sampai gambar sesuai.
 5. Rujuk PNG di `document.md` atau `deck.yaml`.
@@ -23,7 +23,7 @@ kind `image` menyusul setelah lane kode merge.
 figures/src/<nama>.puml atau figures/src/<nama>.py
         |
         v
-tools/figures/build.py --render
+tools/figures/build.py --root . --render
         |
         v
 figures/out/<nama>.png
@@ -32,36 +32,57 @@ figures/figures.json
 
 Source adalah satu-satunya tempat perubahan. Bila gambar salah, perbaiki source
 lalu render ulang. Menyunting `figures/out/` akan ditimpa render berikutnya dan
-gagal di figures-check.
+gagal di pemeriksaan berikutnya.
 
 ## Perintah
 
 ```bash
-uv run python tools/figures/build.py --render
-uv run python tools/figures/build.py --check
-uv run python tools/figures/build.py --check --strict
+uv run python tools/figures/build.py --root . --render
+uv run python tools/figures/build.py --root . --check
+uv run python tools/figures/build.py --root . --strict
 ```
 
-| Perintah | Arti |
+| Flag | Arti |
 | --- | --- |
-| `--render` | Render semua source, tulis PNG/JPEG ke `figures/out/`, lalu perbarui manifest. |
-| `--check` | Periksa source, output, dan manifest tanpa menulis berkas. |
-| `--strict` | Jalankan pemeriksaan dengan temuan diperlakukan sebagai kegagalan. |
+| `--root DIR` | Wajib. Akar proyek yang memuat `figures/`; gunakan `.` dari akar proyek. |
+| `--render` | Render semua source, tulis PNG ke `figures/out/`, validasi PNG, lalu tulis manifest secara atomik. |
+| `--check` | Periksa manifest, hash source, hash output, keberadaan berkas, dan keamanan path tanpa menulis berkas. |
+| `--strict` | Jalankan `--check`, lalu render ulang setiap source ke direktori sementara dan bandingkan byte dengan PNG yang ada. |
 
-Gate menjalankan langkah `figures-check`, yang memakai pemeriksaan yang sama
-dengan `--check`. Jalankan `--check` sebelum commit setelah mengubah source
-atau output. `--render` bukan bagian gate karena gate tidak boleh menulis.
+`--render`, `--check`, dan `--strict` saling eksklusif; tepat satu wajib
+dipilih. Kode keluar: 0 bersih, 1 masalah render/manifest, 2 pemakaian salah.
+
+`--check` tidak memerlukan Java atau PlantUML. `--render` dan `--strict`
+menjalankan toolchain source: `.puml` memerlukan `AUTOOFFICE_JAVA` dan
+`AUTOOFFICE_PLANTUML`, sedangkan `.py` dijalankan dengan Python yang sama
+dengan skrip figures. Skrip `.py` menerima path output sebagai argumen dan
+wajib menulis PNG ke path itu.
+
+`figures-check` adalah nama langkah gate yang ditetapkan ADR 0027. Langkah itu
+belum terpasang di `tools/quality/gate.py` pada branch ini; sampai lane gate
+merge, jalankan `--check` manual sebelum commit. Gate tidak boleh menulis, jadi
+`--render` tidak dijalankan oleh gate.
 
 ## Manifest
 
-`figures/figures.json` adalah manifest source ke output. Isinya mencatat source,
-output, format, dan hash. Manifest dihasilkan alat figures dan tidak boleh
-disunting manual. Jangan membuat pasangan source/output dengan copy, `md5sum`,
-atau skrip ad hoc; semua penulisan output harus lewat alat figures.
+`figures/figures.json` adalah object JSON yang memetakan source ke output.
+Setiap entri memuat:
 
-Detail schema manifest menyusul bersama lane kode figures. Sampai saat itu,
-perlakukan manifest sebagai berkas generated: baca untuk diagnosis, jangan
-ubah isinya.
+```json
+{
+  "figures/src/alur-pengajuan.puml": {
+    "output": "figures/out/alur-pengajuan.png",
+    "source_sha256": "<sha256>",
+    "output_sha256": "<sha256>"
+  }
+}
+```
+
+Path memakai pemisah POSIX, relatif terhadap akar proyek, tanpa `..`, dan wajib
+di bawah `figures/src/` atau `figures/out/`. Manifest dihasilkan alat figures
+dan tidak boleh disunting manual. Jangan membuat pasangan source/output dengan
+copy, `md5sum`, atau skrip ad hoc; semua penulisan output harus lewat alat
+figures.
 
 ## Aturan
 
@@ -73,12 +94,12 @@ ubah isinya.
 - Dilarang menyinkronkan aset dengan copy atau hash manual.
 - Jangan merujuk `figures/src/` dari `document.md` atau `deck.yaml`; engine
   hanya membaca gambar hasil render.
-- Nama output mengikuti nama source. Ganti nama lewat source dan render ulang,
+- Nama output mengikuti stem source. Ganti nama lewat source dan render ulang,
   bukan dengan memindahkan berkas output.
 
 JPEG boleh dipakai untuk foto yang tidak punya source render. PNG selalu
 dianggap hasil figures dan wajib punya source. Bila ada PNG lama tanpa source,
-buat source yang menghasilkannya atau hapus PNG itu; figures-check akan
+buat source yang menghasilkannya atau hapus PNG itu; pemeriksaan figures akan
 menolak PNG tanpa source.
 
 ## Merujuk gambar
@@ -109,8 +130,8 @@ Jangan menulis path absolut, URL, atau `..`.
 | PNG | Diagram, bagan, teks, tangkapan layar | Lossless, transparan, dan tajam untuk garis serta label. |
 | JPEG | Foto | Lebih kecil untuk gambar fotografi; tanpa transparansi. |
 
-SVG, WebP, GIF, dan PDF bukan format gambar yang diterima engine. PlantUML
-menghasilkan PNG; matplotlib dapat menghasilkan PNG atau JPEG sesuai kebutuhan.
+Alat figures menghasilkan PNG. JPEG dipakai untuk foto dan tidak dikelola oleh
+alat figures. SVG, WebP, GIF, dan PDF bukan format gambar yang diterima engine.
 
 ## Batas
 
@@ -119,6 +140,5 @@ menghasilkan PNG; matplotlib dapat menghasilkan PNG atau JPEG sesuai kebutuhan.
   bukan oleh agent.
 - Jangan mengedit DOCX/PPTX hasil build. Perbaiki `document.md` atau `deck.yaml`
   lalu build ulang.
-- Rincian kontrak kind `image`, kode error, dan perilaku figures-check final
-  ditetapkan lane kode images-only. Halaman ini akan diperbarui setelah lane
-  itu merge.
+- Rincian kontrak kind `image`, kode error, dan langkah gate final ditetapkan
+  lane kode images-only. Halaman ini akan diperbarui setelah lane itu merge.

@@ -113,8 +113,8 @@ Gejala:
 Tindakan:
 
 1. Pastikan source diagram ada di `figures/src/`.
-2. Render ulang: `uv run python tools/figures/build.py --render`.
-3. Periksa konsistensi: `uv run python tools/figures/build.py --check --strict`.
+2. Render ulang: `uv run python tools/figures/build.py --root . --render`.
+3. Periksa konsistensi: `uv run python tools/figures/build.py --root . --strict`.
 4. Rujuk PNG hasil render di `figures/out/` dari `document.md` atau
    `deck.yaml`.
 5. Jangan mengedit PNG atau menyalin berkas output. Perbaiki source lalu
