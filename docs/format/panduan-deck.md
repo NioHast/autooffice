@@ -132,9 +132,10 @@ Math adalah isi teks, bukan block:
   rumus ada di sana.
 - Tabel tanpa `size` (default `m`) tetap diperiksa; overflow apa pun gagal
   dengan **DECK-FIT**, tanpa autofit atau warning diam.
-- Gambar `.png`, `.jpg`, `.jpeg`, atau `.webp`; `alt` wajib.
-- Diagram `.puml` relatif dan dirender PlantUML menjadi PNG; `alt` wajib.
-- Gambar dan diagram memakai contain tanpa crop dan tanpa regangan.
+- Gambar `.png`, `.jpg`, atau `.jpeg`; `alt` wajib.
+- Diagram memakai block `image` dengan PNG/JPEG relatif dari `figures/out/`;
+  `alt` wajib. `kind: diagram` dan source `.puml` ditolak `DECK-SCHEMA`.
+- Gambar memakai contain tanpa crop dan tanpa regangan.
 
 ## Code dan quote
 

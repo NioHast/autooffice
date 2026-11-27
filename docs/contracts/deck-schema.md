@@ -7,7 +7,8 @@ daftar area per layout adalah spec v2 (`template/spec.py`, dengan data
 [`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml)).
 Dokumen ini menjelaskan invariant, bukan menyalin tabel field yang dapat basi.
 
-Status: aktif, schema `autooffice.deck/v2`.
+Status: aktif, schema `autooffice.deck/v2`; `kind: diagram` ditolak
+`DECK-SCHEMA` dan diganti `image` dengan PNG/JPEG hasil figures.
 Sumber: `SCHEMA_ID`, `LAYOUT_RULES`, grup min-one yang diturunkan dari spec,
 dan validator di `config/schema.py`; loader di `config/loader.py`.
 
@@ -93,8 +94,11 @@ Sebagian slot menerima mapping, bukan string:
   default `m`); `emphasis_column` opsional.
 - `chart1`: `kind`, `title`, `alt`, `categories`, dan `series` wajib;
   `orientation`, `unit`, dan `legend` opsional.
-- `image1`: `source` dan `alt` wajib.
-- `diagram1`: `source` dan `alt` wajib.
+- `image1`: `source` dan `alt` wajib. `source` menerima `.png`, `.jpg`, atau
+  `.jpeg`.
+- `diagram1`: slot layout `diagram` menerima block `image` dengan `source` dan
+  `alt`. `kind: diagram` dan `source` berisi `.puml` ditolak `DECK-SCHEMA`
+  dengan arahan memakai `image`.
 - `code`: bentuk kanonik `{kind: code, text}`; `text` wajib dan tidak ada
   `language`. Tab pada `text` ditolak `DECK-SCHEMA`; indentasi memakai spasi.
 - `quote`: `text` wajib; `source` opsional. `source` di sini adalah atribusi
@@ -121,22 +125,20 @@ code.
   menyimpan backslash secara literal.
 - Dolar yang tidak berpasangan ditolak dengan `DECK-SCHEMA` pada field yang
   memproses math.
-- Diagram dan gambar wajib `alt` non-kosong.
+- Gambar wajib `alt` non-kosong.
 
 ## Path dan aset
 
-- `source` gambar dan diagram menerima pemisah `\` maupun `/`; keduanya
-  dinormalisasi ke `/`. Path absolut, UNC, drive letter, URL, dan segmen `..`
-  ditolak.
+- `source` gambar menerima pemisah `\` maupun `/`; keduanya dinormalisasi ke
+  `/`. Path absolut, UNC, drive letter, URL, dan segmen `..` ditolak.
 - Spasi dan karakter kontrol di tepi path di-strip lebih dulu; karakter
   kontrol (kategori Unicode `Cc`) di dalam path ditolak `DECK-SCHEMA`.
-- Gambar hanya `.png`, `.jpg`, `.jpeg`, atau `.webp`.
-- Diagram hanya `.puml`.
-- Schema memvalidasi bentuk path. Keberadaan gambar dan `.puml` diperiksa saat
-  `check`, `build`, dan `--dry-run`; aset yang hilang ditolak dengan
-  `[ERROR] DECK-INPUT` yang menyebut slide, slot, dan path. Pembacaan/render
-  nyata tetap terjadi saat build.
-- Gambar WebP dinormalisasi menjadi PNG oleh binder.
+- Gambar hanya `.png`, `.jpg`, atau `.jpeg`.
+- Schema memvalidasi bentuk path. Keberadaan dan isi gambar diperiksa saat
+  `check`, `build`, dan `--dry-run`; aset yang hilang, keluar dari direktori
+  deck, atau bukan PNG/JPEG valid ditolak `DECK-INPUT` yang menyebut slide,
+  slot, dan path.
+- WebP, SVG, dan GIF ditolak.
 
 ## Invariant
 
@@ -147,8 +149,8 @@ code.
 - Field asing ditolak; tidak ada `extra` atau `metadata` bebas.
 - Slot wajib dan grup min-one yang diturunkan dari spec divalidasi sebelum
   render.
-- Tepat sembilan tipe block author; daftar dan aturannya ada di
-  [kontrak block](block-spec.md).
+- Delapan tipe block author; daftar dan aturannya ada di
+  [kontrak block](block-spec.md). `kind: diagram` ditolak `DECK-SCHEMA`.
 - Chart `bar`/`line` menerima 1 sampai 4 seri; batas `donut` ada di
   [kontrak chart](chart-contract.md).
 - Tabel maksimum 12 kolom dan 30 baris data; setiap baris harus selebar

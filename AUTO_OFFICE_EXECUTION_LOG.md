@@ -1344,3 +1344,176 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - Test filter, package, pipeline, conformance, dan dokumentasi caption.
   - `docs/decisions/0026-caption-prefix-verifier.md`,
     `docs/decisions/README.md`, dan amandemen ADR 0024.
+
+## 2026-11-28 - Keputusan images-only
+
+- Fase/lane: Docs images-only, branch `docs/images-only`; basis `main`
+  `4ac13c0`.
+- Masalah:
+  - Engine masih merender PlantUML saat build DOCX dan deck. Build bergantung
+    pada Java, versi PlantUML, layout Smetana, dan dua jalur environment yang
+    berbeda; cache render menjadi bagian perilaku engine.
+  - Dokumentasi user dan kontrak masih mengajarkan fence `{.plantuml ...}`,
+    block `diagram`, source `.puml`, serta environment
+    `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`.
+  - Aturan `AGENTS.md` masih mewajibkan PlantUML dan mengizinkan block
+    `diagram`, sehingga bertentangan dengan keputusan images-only.
+- Resolusi:
+  - ADR 0027 menetapkan engine hanya menerima PNG/JPEG; PlantUML dan
+    matplotlib menjadi alat authoring di luar engine. Kind `diagram` diganti
+    `image`, dan detail schema `image` menunggu lane kode.
+  - Figures memakai source `figures/src/`, output `figures/out/`, dan manifest
+    `figures/figures.json`. Alat figures mendukung `--render`, `--check`, dan
+    `--strict`; gate menjalankan `figures-check`.
+  - `docs/user/figures.md` menambahkan alur agent, larangan PNG tanpa source,
+    larangan edit output, dan rujukan PNG di `document.md`/`deck.yaml`.
+  - `docs/user/workflows.md` menambahkan tabel tugas ke perintah: figures-check,
+    `check --json`, `build --json`, serta batas update field/PDF oleh pengguna.
+  - `AGENTS.md` memuat invariant baru: setiap diagram punya source, PNG hanya
+    dari alat figures, dilarang PNG tanpa source, dilarang Word COM/update
+    field/ekspor PDF, dilarang edit DOCX/PPTX hasil build, dan dilarang
+    sinkronisasi aset manual. Aturan PlantUML lama dihapus.
+  - `document-format.md`, `deck-authoring.md`, `quickstart.md`, `cli.md`, dan
+    `troubleshooting.md` diarahkan ke figures. Kontrak PlantUML, block, deck,
+    DOCX, layout, renderer, CLI, ownership, dan copy ditandai dicabut atau
+    disesuaikan tanpa menulis kontrak final kind `image`.
+- Efek samping:
+  - Tidak ada perubahan kode, schema, template, atau dependency. Engine lama
+    masih merender PlantUML sampai lane kode images-only merge; dokumen
+    menyatakan status transisi secara eksplisit.
+  - Halaman figures dan workflows adalah alur target; perintah figures dan
+    flag `--json` baru berlaku setelah lane kode terkait merge.
+- Catatan gate:
+  - `uv run python tools/quality/gen_docs.py --check`: exit 0, 3 blok sinkron.
+  - `uv run python tools/quality/check_doc_refs.py`: exit 0, 89 dokumen,
+    0 referensi mati.
+  - `uv run python tools/quality/check_docs.py`: exit 0, 90 dokumen, 569
+    tautan, 37 TOC, 55 entri registry, 0 broken.
+  - `git diff --check`: clean.
+- File yang berubah:
+  - `AGENTS.md`, `AUTO_OFFICE_EXECUTION_LOG.md`,
+    `docs/README.md`, `docs/contracts/README.md`,
+    `docs/contracts/block-spec.md`, `docs/contracts/cli.md`,
+    `docs/contracts/copy.md`, `docs/contracts/deck-ir.md`,
+    `docs/contracts/deck-schema.md`, `docs/contracts/docx.md`,
+    `docs/contracts/layout-spec.md`, `docs/contracts/ownership.md`,
+    `docs/contracts/plantuml.md`, `docs/contracts/pptx-renderer.md`,
+    `docs/decisions/0014-plantuml.md`, `docs/decisions/0027-images-only.md`,
+    `docs/decisions/README.md`, `docs/user/README.md`, `docs/user/cli.md`,
+    `docs/user/deck-authoring.md`, `docs/user/document-format.md`,
+    `docs/user/figures.md`, `docs/user/plantuml.md`,
+    `docs/user/quickstart.md`, `docs/user/troubleshooting.md`,
+    `docs/user/workflows.md`.
+
+## 2026-11-28 - Sinkronisasi CLI JSON dan figures
+
+- Fase/lane: Docs images-only, branch `docs/images-only`; merge `main`
+  `e5084aa` (CLI JSON dan ringkasan verifier, tool figures).
+- Masalah:
+  - Blok generated `cli-flags` tidak sinkron setelah `build --json` dan
+    `check --json` ditambahkan. Gate gagal di `gen_docs`.
+  - Prosa `docs/user/cli.md` dan `docs/contracts/cli.md` belum menjelaskan
+    bentuk JSON, pemisahan stdout/stderr, atau jaminan exit code.
+  - Contoh perintah figures di `figures.md`, `workflows.md`, dan `AGENTS.md`
+    belum memakai `--root` wajib dan masih memakai `--check --strict` yang
+    saling eksklusif.
+- Resolusi:
+  - `gen_docs.py` meregenerasi blok `cli-flags`; dua baris `--json` untuk
+    `build` dan `check` ditambahkan tanpa mengedit blok dengan tangan.
+  - Bagian Keluaran JSON ditambahkan ke dokumen user dan kontrak CLI:
+    field `ok`/`kind`/`issues`/`warnings` untuk `check`, ditambah
+    `output`/`manifest`/`slides`/`pages` untuk `build`; issue berbentuk
+    `{code, path, severity, message}`; stdout hanya satu objek JSON; warning
+    dan error tidak dicetak sebagai log manusia; exit code tetap 0/1/2.
+  - Perintah figures diselaraskan dengan implementasi `tools/figures/build.py`:
+    `--root` wajib, mode `--render`/`--check`/`--strict` saling eksklusif,
+    output hanya PNG, manifest memuat `output`, `source_sha256`, dan
+    `output_sha256`, serta `--strict` merender ulang ke direktori sementara.
+  - Dokumen menyatakan bahwa langkah gate `figures-check` belum terpasang di
+    `gate.py`; jalankan `--check` manual sampai lane gate merge.
+- Efek samping:
+  - Tidak ada perubahan kode pada lane ini; merge membawa CLI JSON, ringkasan
+    verifier, validasi media, dan tool figures dari `main`.
+  - `uv sync --extra dev` dipakai agar perintah gate (ruff, mypy, pytest)
+    tersedia di environment lokal.
+- Catatan gate:
+  - `uv run python tools/quality/gate.py`: exit 0. 2605 passed, 2 skipped,
+    1 deselected; coverage total 90.93%.
+  - `uv run python tools/quality/gen_docs.py --check`: exit 0, 3 blok sinkron.
+  - `uv run python tools/quality/check_doc_refs.py`: exit 0, 89 dokumen,
+    0 referensi mati.
+  - `uv run python tools/quality/check_docs.py`: exit 0, 90 dokumen, 569
+    tautan, 37 TOC, 55 entri registry, 0 broken.
+- File yang berubah:
+  - `AGENTS.md`, `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/contracts/cli.md`,
+    `docs/user/cli.md`, `docs/user/figures.md`, `docs/user/workflows.md`.
+
+## 2026-11-28 - Bersihkan sisa pipeline PlantUML
+
+- Fase/lane: Docs images-only, branch `docs/images-only`; merge `main`
+  `10e2648` (DOCX/deck images-only) dan `37af9b3` (langkah gate
+  `figures-check`).
+- Masalah:
+  - `check_doc_refs` melaporkan 19 referensi mati ke modul dan test PlantUML
+    yang sudah dihapus: `src/autooffice/deck/media/plantuml.py`,
+    `src/autooffice/docx/plantuml/**`, `tests/deck/test_plantuml.py`, dan
+    `tests/docx/test_plantuml_stage.py`.
+  - README, docs/dev, dan beberapa kontrak masih mengajarkan fence
+    `{.plantuml}`, block `kind: diagram`, source `.puml`, Java 21,
+    `plantuml.jar`, environment `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`,
+    cache PlantUML, `-pipe`, dan Smetana sebagai bagian build.
+  - Dokumentasi belum mencatat `DOCX-ASSET` dan validasi aset gambar sebelum
+    Pandoc.
+- Resolusi:
+  - `docs/contracts/plantuml.md` dihapus karena kontrak untuk pipeline yang
+    sudah tidak ada; tautan ke kontrak itu dialihkan ke ADR 0027 dan panduan
+    figures.
+  - Semua referensi mati diganti dengan test dan modul yang ada:
+    `tests/deck/test_schema.py`, `tests/docx/test_image_assets.py`,
+    `tests/media/test_validate.py`, dan `src/autooffice/media/validate.py`.
+  - README akar, docs/dev, kontrak, dan panduan user menyatakan build hanya
+    menerima PNG/JPEG; PlantUML/matplotlib adalah alat authoring lewat
+    `tools/figures/build.py`. Fence `{.plantuml}` ditolak `DOCX-ASSET`;
+    `kind: diagram` dan `.puml` ditolak `DECK-SCHEMA`.
+  - `docs/user/figures.md` memakai bentuk final `image1`/`diagram1` dengan
+    `figures/out/01-flowchart.png`; langkah gate `figures-check` memakai
+    `tools/quality/check_figures.py` tanpa render.
+  - `DOCX-ASSET` dicatat di kontrak DOCX dan daftar kode error
+    `docs/dev/docx-engine.md`.
+- Efek samping:
+  - Tidak ada perubahan kode pada lane ini. Merge membawa penghapusan
+    `src/autooffice/deck/media/**`, `src/autooffice/docx/plantuml/**`, dan
+    test PlantUML.
+- Catatan gate:
+  - `uv run python tools/quality/check_doc_refs.py`: exit 0, 88 dokumen,
+    0 referensi mati.
+  - `uv run python tools/quality/check_docs.py`: exit 0, 89 dokumen, 551
+    tautan, 37 TOC, 55 entri registry, 0 broken.
+  - `uv run python tools/quality/gen_docs.py --check`: exit 0, 3 blok sinkron.
+  - `uv run python tools/quality/check_removed_features.py`: exit 0, 361
+    berkas, 0 pelanggaran.
+  - `uv run python tools/quality/gate.py`: exit 1 pada `deck-corpus`.
+    `figures-check` lulus untuk `examples/demo-deck` dan
+    `examples/showcase-deck`. `[GAGAL] deck-corpus showcase: hash build
+    922510e8... tidak sama dengan baseline d2ddd4b4...`. Demo lulus. Baseline
+    tidak diperbarui karena contoh masih dimigrasikan di lane lain; gate tidak
+    dilonggarkan.
+- File yang berubah:
+  - `AGENTS.md`, `AUTO_OFFICE_EXECUTION_LOG.md`, `README.md`,
+    `docs/README.md`, `docs/contracts/README.md`,
+    `docs/contracts/block-spec.md`, `docs/contracts/cli.md`,
+    `docs/contracts/deck-ir.md`, `docs/contracts/deck-schema.md`,
+    `docs/contracts/docx.md`, `docs/contracts/layout-spec.md`,
+    `docs/contracts/pptx-renderer.md`, `docs/contracts/plantuml.md` (dihapus),
+    `docs/decisions/0014-plantuml.md`, `docs/decisions/0027-images-only.md`,
+    `docs/decisions/README.md`, `docs/dev/README.md`,
+    `docs/dev/agent-rules.md`, `docs/dev/architecture.md`,
+    `docs/dev/baseline.md`, `docs/dev/docx-engine.md`,
+    `docs/dev/performance.md`, `docs/dev/prevention.md`,
+    `docs/dev/quality-gates.md`, `docs/dev/references.md`,
+    `docs/dev/repo-map.md`, `docs/dev/security.md`, `docs/dev/testing.md`,
+    `docs/format/panduan-deck.md`, `docs/user/cli.md`,
+    `docs/user/deck-authoring.md`, `docs/user/document-format.md`,
+    `docs/user/figures.md`, `docs/user/plantuml.md`,
+    `docs/user/quickstart.md`, `docs/user/troubleshooting.md`,
+    `docs/user/workflows.md`.

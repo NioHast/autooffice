@@ -34,7 +34,8 @@ masing-masing. Karena proyek tidak memiliki jalur rilis resmi, perubahan besar
 dari luar tidak dijamin akan diterima atau dipertahankan.
 
 - Tidak dipublikasikan ke PyPI; instalasi dari source.
-- Prasyarat: Python 3.15, `uv`, Pandoc, Java 21, dan PlantUML untuk diagram.
+- Prasyarat build: Python 3.15, `uv`, dan Pandoc. Java 21/PlantUML hanya
+  dipakai untuk authoring figures, bukan build.
 - Lisensi kode MIT; aset Liberation Sans memakai SIL OFL 1.1.
 - Tag `vX.Y.Z` adalah penanda milestone internal, bukan janji SemVer.
 
@@ -52,21 +53,21 @@ maupun transitif, dipasang otomatis dari `uv.lock`; jangan memasang
 | Python 3.15 | semua perintah | Dikelola `uv`; versi ada di `.python-version`. |
 | `uv` | semua perintah | Menyinkronkan `.venv` dan menjalankan `uv run`. |
 | Pandoc dengan `--citeproc` | DOCX dan math PPTX | Versi 3.x disarankan; `doctor` memeriksa ketersediaannya. Math deck memanggil Pandoc saat build. |
-| Java 21 | diagram PlantUML | Deck mewajibkan `AUTOOFFICE_JAVA`; DOCX dapat memakai `JAVA_HOME` atau `PATH` sebagai fallback. |
-| PlantUML | diagram PlantUML | Versi acuan tercatat di [kontrak PlantUML](docs/contracts/plantuml.md); kecocokan versi tidak diperiksa runtime. Deck mewajibkan `AUTOOFFICE_PLANTUML` yang menunjuk `plantuml.jar`; DOCX juga menerima executable. |
+| Java 21 dan PlantUML | opsional, authoring figures | Hanya untuk merender source `.puml` lewat `tools/figures/build.py`; build DOCX/PPTX tidak memerlukannya. |
 | Kredensial Google OAuth | hanya target `slides` | `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`; lihat [docs/user/google-oauth.md](docs/user/google-oauth.md). |
 | Microsoft Word atau PowerPoint | opsional, manual | Memperbarui field DOCX (Ctrl+A, F9) dan mengekspor PDF. |
 
-- Build DOCX dan PPTX tidak memerlukan Office, COM, `pywin32`, atau PowerShell.
+- Build DOCX dan PPTX tidak memerlukan Office, COM, `pywin32`, PowerShell, Java,
+  PlantUML, Graphviz, atau matplotlib.
 - Jaringan hanya diperlukan untuk target `slides`.
-- `uv run autooffice doctor` memeriksa Python, workspace, Pandoc, PlantUML,
-  aset font bundled, dan modul Google untuk target `slides`.
+- `uv run autooffice doctor` memeriksa Python, workspace, Pandoc, aset font
+  bundled, dan modul Google untuk target `slides`.
 
 ### Development
 
 | Kebutuhan | Catatan |
 | --- | --- |
-| Semua prasyarat runtime | Test integrasi DOCX memakai Pandoc; diagram memakai PlantUML. |
+| Semua prasyarat runtime | Test integrasi DOCX memakai Pandoc. Authoring figures memakai Java/PlantUML secara terpisah. |
 | `uv sync --extra dev --extra google` | Memasang paket dev dan Google ke `.venv` untuk menjalankan tes/CLI Slides. |
 | Python 3.15 dan `uv` | Sama seperti runtime. |
 
@@ -99,16 +100,16 @@ TABEL/GAMBAR/PERSAMAAN juga memerlukan References > Update Table
 [docs/user/document-format.md](docs/user/document-format.md), dan alur ekspor
 PDF ada di [docs/user/pdf-export.md](docs/user/pdf-export.md).
 
-Diagram ditulis sebagai fence `{.plantuml caption="..."}`. Build merender PNG
-dengan Java 21 dan PlantUML; versi acuan ada di
-[kontrak PlantUML](docs/contracts/plantuml.md). Rincian ada di
-[docs/user/plantuml.md](docs/user/plantuml.md).
+Diagram dan gambar ditulis sebagai source di `figures/src/`, dirender menjadi
+PNG di `figures/out/` lewat `tools/figures/build.py`, lalu dirujuk sebagai
+gambar Markdown biasa. Build tidak merender diagram dan tidak memerlukan Java
+atau PlantUML. Rincian ada di [docs/user/figures.md](docs/user/figures.md).
 
 Deck dari YAML. Contoh demo v2 berisi 26 slide dan memakai seluruh layout.
 Target `pptx` memakai family Arial tanpa embedding font. Geometri berasal dari
 template; Liberation Sans dipakai untuk mengukur tabel. Slot `diagram1`
-menunjuk berkas `.puml` di `diagrams/`, misalnya
-`diagrams/01-flowchart.puml`; PlantUML merender PNG saat build.
+menunjuk PNG di `figures/out/`, misalnya `figures/out/01-flowchart.png`;
+tidak ada `kind: diagram` atau sumber `.puml` di `deck.yaml`.
 
 ```bash
 uv run autooffice check examples/demo-deck/deck.yaml
@@ -123,14 +124,14 @@ Hasil ditulis ke `examples/demo-deck/out/`. Target `slides` memerlukan extra
 
 | Path | Isi |
 | --- | --- |
-| `src/autooffice/docx/` | Pipeline DOCX: loader, stage, API package, dan terms. |
+| `src/autooffice/docx/` | Pipeline DOCX: loader, stage, validasi aset, API package, dan terms. |
 | `src/autooffice/deck/` | Schema v2, IR, template, binder Aspose, verifier, math, media, Slides, copy, dan transkrip. |
 | `src/autooffice/design/` | Token, theme, font Arial, pengukuran tabel, dan kontras. |
 | `src/autooffice/google/` | OAuth dan helper Drive. |
 | `src/autooffice/cli/` | Entry point `autooffice`, target, check, doctor, dan output. |
-| `examples/` | Contoh DOCX dan `demo-deck`. |
+| `examples/` | Contoh DOCX, `demo-deck`, dan figures. |
 | `docs/` | Panduan pengguna, developer, learn, kontrak, dan ADR. |
-| `tools/` | Quality gate dan checker. |
+| `tools/` | Quality gate, checker, figures, dan builder template. |
 
 ## Kualitas
 
@@ -150,8 +151,9 @@ lane-contracts. Perintah di atas tidak memanggil Office, COM, atau Google.
 ## Dokumentasi
 
 - [docs/user/quickstart.md](docs/user/quickstart.md): alur DOCX dan deck.
+- [docs/user/figures.md](docs/user/figures.md): authoring figures, manifest, dan rujukan PNG/JPEG.
 - [docs/user/deck-authoring.md](docs/user/deck-authoring.md): authoring `deck.yaml`.
-- [docs/user/plantuml.md](docs/user/plantuml.md): diagram PlantUML, Java 21, dan instalasi engine.
+- [docs/user/plantuml.md](docs/user/plantuml.md): PlantUML sebagai alat authoring di luar engine.
 - [docs/user/pdf-export.md](docs/user/pdf-export.md): ekspor PDF manual dari Word/PowerPoint.
 - [docs/user/google-oauth.md](docs/user/google-oauth.md): tutorial OAuth Google.
 - [docs/dev/README.md](docs/dev/README.md): arsitektur, pipeline, testing, gate.

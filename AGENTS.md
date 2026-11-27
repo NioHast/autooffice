@@ -9,9 +9,16 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 
 - Produk hanya DOCX dan PPTX/Slides. Tidak ada target `pdf` atau `all`; ekspor
   PDF dilakukan di luar pipeline.
-- Diagram memakai PlantUML dengan Java 21, bukan Mermaid. Sumber deck `.puml`,
-  fence DOCX `{.plantuml ...}`, dan output PNG. Deck mewajibkan
-  `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`; DOCX boleh memakai fallback `PATH`.
+- DOCX dan PPTX hanya menerima PNG/JPEG. PlantUML dan matplotlib adalah alat
+  authoring di luar engine; hasil render ada di `figures/out/` dan dirujuk
+  sebagai gambar biasa.
+- Diagram wajib punya source di `figures/src/`. PNG hanya boleh dihasilkan
+  alat figures; dilarang PNG tanpa source, dilarang mengedit output, dan
+  dilarang menyinkronkan aset dengan copy atau hash manual. Manifest
+  `figures/figures.json` wajib sinkron. Jalankan `figures-check` sebelum
+  commit.
+  Lihat [docs/user/figures.md](docs/user/figures.md).
+- Build DOCX/PPTX tidak memerlukan Java, PlantUML, Graphviz, atau matplotlib.
 - Tidak ada COM, `pywin32`, `pypdf`, PowerShell, atau dependensi Windows-only.
 - Theme PPTX memakai `Arial` tanpa embedding. Geometri berasal dari template;
   `Liberation Sans` bundled di
@@ -43,9 +50,9 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
   DOCX dan PPTX adalah artefak build dan tidak boleh disunting langsung.
 - Artefak DOCX tidak boleh memuat path absolut di metadata paket; verifikasi
   menggagalkan build. PPTX belum punya verifier setara.
-- Permukaan resmi hanya package `autooffice`, `tools/quality/`, dan
-  `tools/mutation/`. Jangan menambah entry point, path, atau dependency baru
-  tanpa memperbarui `pyproject.toml` dan `uv.lock`.
+- Permukaan resmi hanya package `autooffice`, `tools/quality/`, alat figures di
+  bawah `tools/`, dan `tools/mutation/`. Jangan menambah entry point, path,
+  atau dependency baru tanpa memperbarui `pyproject.toml` dan `uv.lock`.
 - Input wajib gagal keras. Tidak ada fallback senyap, nilai default tersembunyi,
   atau jalur alternatif untuk input yang hilang atau tidak valid.
 - Test harus menguji perilaku nyata di boundary eksternal dan packaging/wheel
@@ -56,14 +63,19 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 
 ## DOCX authoring
 
-- Sumber kebenaran: `document.md`, `references.bib`, `terms.txt`, dan `gambar/`;
-  DOCX adalah artefak build, sedangkan PDF diekspor manual dari Word.
+- Sumber kebenaran: `document.md`, `references.bib`, `terms.txt`, foto di
+  `gambar/`, dan source gambar di `figures/src/` beserta output
+  `figures/out/` dan manifest `figures/figures.json`; DOCX adalah artefak
+  build, sedangkan PDF diekspor manual dari Word.
 - Satu dokumen adalah satu `document.md`; tidak ada mode folder atau file bab
   terpisah. Setiap Heading 1 body harus berurutan sesuai peran section yang
   ditandai marker `<!-- section: ... -->`.
 - Jangan menulis nomor bab, tabel, gambar, atau persamaan secara manual.
 - Tabel wajib memiliki baris `: Judul tabel`. Gambar wajib memiliki alt text
   non-kosong.
+- Diagram ditulis sebagai source di `figures/src/`, dirender ke
+  `figures/out/`, lalu dirujuk sebagai gambar Markdown biasa. Jangan menulis
+  fence `{.plantuml ...}` baru. Jangan mengedit PNG hasil render.
 - Jangan mengarang sitasi. Tulis `TODO-SITASI: <klaim>`.
 - Jangan menebak istilah. Tulis `{{?istilah?}}` sampai diputuskan.
 - Jangan memakai em dash.
@@ -71,18 +83,22 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 
 ## Deck authoring
 
-- Sumber kebenaran: `deck.yaml`, `copy.yaml`, `transcripts.md`, `assets/`, dan
-  `diagrams/`; PPTX dan Slides adalah artefak build, sedangkan PDF diekspor
-  manual dari PowerPoint.
+- Sumber kebenaran: `deck.yaml`, `copy.yaml`, `transcripts.md`, foto di
+  `assets/`, dan source gambar di `figures/src/` beserta output
+  `figures/out/` dan manifest `figures/figures.json`; PPTX dan Slides adalah
+  artefak build, sedangkan PDF diekspor manual dari PowerPoint.
 - Satu deck adalah satu `deck.yaml`; tidak ada include, partial, atau file slide
   terpisah.
 - Jangan memakai absolute positioning atau koordinat. Geometri berasal dari
   template dan `template-spec.yaml`; tidak ada `layout: custom`, `rows`, atau
   `span` author di schema v2.
 - Jangan memakai `callout`, `divider`, atau `spacer`. Slot author memakai
-  sembilan tipe block: `text`, `bullets`, `table`, `chart`, `diagram`,
-  `metric`, `image`, `code`, dan `quote`; `point`, `step`, dan kuadran
-  `matrix` adalah payload khusus, bukan tipe block tambahan.
+  delapan tipe block: `text`, `bullets`, `table`, `chart`, `metric`, `image`,
+  `code`, dan `quote`; `point`, `step`, dan kuadran `matrix` adalah payload
+  khusus, bukan tipe block tambahan.
+- `kind: diagram` dan source `.puml` ditolak `DECK-SCHEMA`. Diagram memakai
+  `image` dengan PNG/JPEG hasil figures di `figures/out/`. Jangan menulis
+  `kind: diagram` baru.
 - Tabel dan chart wajib native di PPTX dan Google Slides, bukan gambar. Chart
   hanya `bar`, `line`, atau `donut`; tabel tidak boleh memakai merged cell.
 - ID slide wajib stabil, unik, dan berpola `^s[0-9]{2,}$`. Jangan mengubah ID
@@ -97,8 +113,10 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
 
 ## Permukaan edit
 
-- DOCX: `document.md`, `references.bib`, `terms.txt`, dan `gambar/`.
-- Deck: `deck.yaml`, `copy.yaml`, `transcripts.md`, `assets/`, dan `diagrams/`.
+- DOCX: `document.md`, `references.bib`, `terms.txt`, foto di `gambar/`,
+  `figures/src/`, `figures/out/`, dan `figures/figures.json`.
+- Deck: `deck.yaml`, `copy.yaml`, `transcripts.md`, foto di `assets/`,
+  `figures/src/`, `figures/out/`, dan `figures/figures.json`.
 - Output build (`.laporan/`, `.laporan-build/`, `.autooffice/`,
   `.autooffice-build/`, `out/`, DOCX, dan PPTX) tidak boleh disunting. PDF
   adalah hasil ekspor manual, bukan output build.
@@ -111,24 +129,37 @@ uv run autooffice build document.md --target docx
 uv run autooffice check examples/demo-deck/deck.yaml
 uv run autooffice build examples/demo-deck/deck.yaml --target pptx
 uv run autooffice doctor
+uv run python tools/figures/build.py --root . --render
+uv run python tools/figures/build.py --root . --check
+uv run python tools/figures/build.py --root . --strict
 ```
 
 Tidak ada target `pdf` atau `all`. `slides` memerlukan extra `google` dan
 kredensial OAuth. Gunakan `--dry-run` untuk validasi tanpa output dan `--keep`
-untuk menyimpan intermediate/workspace build.
+untuk menyimpan intermediate/workspace build. Perintah figures memakai `--root`
+wajib; lihat [docs/user/figures.md](docs/user/figures.md).
 
-## Prasyarat diagram
+## Gambar dan figures
 
-- Java 21 dan PlantUML; rujukan versi ada di
-  [kontrak PlantUML](docs/contracts/plantuml.md).
-- Deck: `AUTOOFFICE_PLANTUML` harus menunjuk `plantuml.jar` dan
-  `AUTOOFFICE_JAVA` harus menunjuk executable Java; tidak ada fallback `PATH`.
-- DOCX: `AUTOOFFICE_PLANTUML` menerima jar/executable/skrip; Java dapat
-  memakai `AUTOOFFICE_JAVA`, `JAVA_HOME`, atau `PATH`.
-- Tidak ada Node.js, Chromium, browser headless, atau Graphviz.
-
-Field DOCX diisi manual di Word sebelum review. Ekspor PDF dilakukan di luar
-pipeline; lihat [docs/user/pdf-export.md](docs/user/pdf-export.md).
+- Source gambar authoring ada di `figures/src/`. Render menghasilkan PNG/JPEG
+  di `figures/out/` dan manifest `figures/figures.json`.
+- Alat figures adalah satu-satunya penulis PNG. Jangan menyalin, mengunduh,
+  atau membuat PNG dengan skrip ad hoc. Lihat
+  [docs/user/figures.md](docs/user/figures.md) dan
+  [ADR 0027](docs/decisions/0027-images-only.md).
+- Setiap diagram wajib punya source. Dilarang PNG tanpa source.
+- Jangan mengedit PNG/JPEG di `figures/out/`; perbaiki source lalu render
+  ulang.
+- Jangan menyinkronkan aset dengan `copy`, `md5sum`, atau hash manual.
+  Manifest diperbarui alat figures, bukan tangan.
+- `figures-check` adalah langkah gate
+  (`uv run python tools/quality/check_figures.py`). Gate tidak menulis dan
+  tidak merender, jadi `--render` tetap dijalankan terpisah saat authoring.
+- Build tidak membutuhkan Java, PlantUML, Graphviz, atau matplotlib.
+- Update field DOCX dan ekspor PDF dilakukan pengguna di Word atau PowerPoint,
+  bukan agent. Tidak ada Word COM di repo.
+- Jangan mengedit DOCX/PPTX hasil build. Perbaiki `document.md` atau
+  `deck.yaml` lalu build ulang.
 
 ## Larangan
 
@@ -137,8 +168,15 @@ pipeline; lihat [docs/user/pdf-export.md](docs/user/pdf-export.md).
 - Jangan mengubah output build atau state Google.
 - Jangan memperbaiki naskah dengan menyunting DOCX atau PPTX. Perbaiki Markdown
   atau YAML lalu build ulang.
+- Jangan memakai Word COM, mengupdate field, atau mengekspor PDF. Itu langkah
+  pengguna di Word atau PowerPoint.
+- Jangan menyinkronkan aset dengan copy, `md5sum`, atau hash manual.
+- Jangan membuat atau mengedit PNG di `figures/out/`. Render lewat alat figures
+  dan perbaiki source di `figures/src/`.
+- Jangan menambahkan PNG tanpa source.
 - Jangan menambahkan kembali nama package, entry point, path, atau alat lama.
-  Permukaan resmi hanya `autooffice`, `tools/quality/`, dan `tools/mutation/`.
+  Permukaan resmi hanya `autooffice`, `tools/quality/`, alat figures di bawah
+  `tools/`, dan `tools/mutation/`.
 - Jangan menambahkan kembali target `pdf`/`all`, COM, `pywin32`, PowerPoint
   embedding, Plus Jakarta Sans, atau dependensi Windows-only. Sumber lama
   hanya ada di tag `pre-pdf-removal` dan branch archive/pdf-com.
@@ -206,6 +244,8 @@ log AutoOffice di bawah tetap berlaku.
   [docs/user/document-format.md](docs/user/document-format.md)
 - [docs/user/deck-authoring.md](docs/user/deck-authoring.md),
   [docs/user/cli.md](docs/user/cli.md)
+- [docs/user/figures.md](docs/user/figures.md),
+  [docs/user/workflows.md](docs/user/workflows.md)
 - [docs/user/plantuml.md](docs/user/plantuml.md)
 - [docs/user/pdf-export.md](docs/user/pdf-export.md),
   [docs/user/google-oauth.md](docs/user/google-oauth.md)

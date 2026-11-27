@@ -36,11 +36,9 @@ jalankan `uv run python tools/quality/check_tests.py`.
 
 Langkah `deck-corpus` membangun setiap artefak dari dua salinan temp terpisah,
 membandingkan hash, jumlah slide, dan tema dengan baseline, serta mewajibkan
-kedua build tidak menghasilkan warning. Bila
-`AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA` tidak tersedia, langkah ini mencetak
-satu baris `[LEWATI] deck-corpus: ...` yang menyebut jumlah artefak dan gate
-tetap exit 0, tetapi output artefak tidak diperiksa. Mode ketat untuk
-verifikasi rilis dijelaskan di
+kedua build tidak menghasilkan warning. Gambar yang dipakai sudah berupa
+PNG/JPEG di `figures/out/`, sehingga corpus tidak merender diagram. Mode ketat
+untuk verifikasi rilis dijelaskan di
 [quality-gates](quality-gates.md#langkah-gate).
 
 ## Peta suite
@@ -52,7 +50,8 @@ verifikasi rilis dijelaskan di
 | `tests/docx/test_package_*.py` | `DocumentPackage`, section, field, numbering, roundtrip. |
 | `tests/docx/test_manifest.py` | Skema `build.json`, hash, tulis atomik. |
 | `tests/docx/test_validate_stage.py` | Caption tabel, alt text, marker, urutan heading. |
-| `tests/docx/test_plantuml_stage.py` | Ekstraksi, render, cache, dan materialisasi PlantUML. |
+| `tests/docx/test_image_assets.py` | Validasi PNG/JPEG, path aset, dan penolakan fence plantuml. |
+| `tests/media/test_validate.py` | Signature, ukuran, dimensi, dan containment gambar. |
 | `tests/docx/test_numbering_modes.py` | Mode `bab_roman` dan `arabic_dotted`. |
 | `tests/formats/` | Harness konformasi keluaran per fixture format. |
 | `tests/cli/` | Parser, target, output, build Markdown/deck, doctor, filter entry point. |
@@ -75,8 +74,8 @@ uv run pytest -m "not slow" -q
 ## Tes engine DOCX
 
 - `tests/docx/test_pipeline_skeleton.py` menjaga urutan
-  `read -> validate -> plantuml -> pandoc -> package -> manifest`, perintah
-  Pandoc, metadata, dan pembersihan workspace.
+  `read -> validate -> validate_image_assets -> pandoc -> package -> manifest`,
+  perintah Pandoc, metadata, dan pembersihan workspace.
 - `tests/docx/test_pipeline_roles.py` menjaga rencana peran section, jumlah
   section, dan error `PIPELINE-ROLES`.
 - `tests/docx/test_pipeline_section_break.py` menjaga materialisasi
@@ -91,8 +90,8 @@ uv run pytest -m "not slow" -q
   `autooffice-pandoc-filter`: satu JSON masuk, satu JSON keluar, diagnostik di
   stderr.
 
-Marker `unit` tidak menyentuh Pandoc atau PlantUML; test yang membutuhkannya
-memakai fake di level unit atau marker `integration` dengan executable nyata.
+Marker `unit` tidak menyentuh Pandoc; test yang membutuhkannya memakai fake di
+level unit atau marker `integration` dengan executable nyata.
 
 ## Harness konformasi
 
@@ -127,9 +126,9 @@ uv run python tools/parity/corpus/snapshot.py --check
 ```
 
 Mode `--check` membangun ulang snapshot di direktori sementara, lalu
-membandingkannya dengan `snapshots/` tanpa menulis ke repo. Bila PlantUML
-dipakai, isi `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` dengan executable
-lokal; jangan menulis path mesin di snapshot atau dokumen. Contoh nyata
+membandingkannya dengan `snapshots/` tanpa menulis ke repo. Snapshot tidak
+memerlukan PlantUML/Java; gambar yang dirujuk sudah dirender di `figures/out/`.
+Jangan menulis path mesin di snapshot atau dokumen. Contoh nyata
 `thesis-single`, `proposal-single`, dan `assignment-single` terdaftar di
 `tools/parity/corpus/real.json`; snapshot-nya memakai nama `example-<id>.json`.
 
@@ -224,7 +223,7 @@ gagal dengan kode lain membuat skrip berhenti dengan kode keluar 2.
 
 Test yang baik memberi sinyal saat perilaku rusak dan tetap lulus saat kode
 dirapikan. Pilih level test terendah yang masih menangkap risiko; test yang
-lebih predictive lebih mahal karena memakai Pandoc, `plantuml`, atau pipeline.
+lebih predictive lebih mahal karena memakai Pandoc, subprocess, atau pipeline.
 
 - **Perilaku, bukan implementasi.** Assert hasil yang terlihat pemanggil, bukan
   nama helper atau urutan pemanggilan internal.
@@ -254,8 +253,8 @@ diuji di level paling murah yang masih meyakinkan.
 - **Invariant data dan format.** Urutan elemen OOXML, field daftar isi, target
   relationship, dan hash manifest; tulis invariant yang dilindungi.
 - **Idempotency.** Operasi dua kali harus menghasilkan keadaan yang sama.
-- **Integrasi boundary eksternal.** Satu test pada Pandoc, `plantuml`, atau
-  filesystem nyata lebih bernilai daripada banyak unit yang memalsukan semua.
+- **Integrasi boundary eksternal.** Satu test pada Pandoc, filesystem nyata,
+  atau subprocess lebih bernilai daripada banyak unit yang memalsukan semua.
 - **Trust dan security boundary.** Kode pipeline hanya berasal dari package,
   input pengguna tidak dieksekusi, dan path tidak keluar dari direktori izin.
 - **Golden output bila output adalah produk.** DOCX dan PPTX adalah produk
@@ -300,8 +299,8 @@ untuk peran section, jumlah `sectPr`, dan footer. Lihat
 
 Mock memotong boundary yang mahal atau tidak deterministik, bukan mengganti
 kolaborator internal. Boundary yang biasa dimock atau difake: Pandoc,
-`plantuml`, filesystem untuk kegagalan yang sulit dibuat nyata, serta waktu,
-jaringan, dan environment variable.
+filesystem untuk kegagalan yang sulit dibuat nyata, serta waktu, jaringan, dan
+environment variable.
 
 - Mock di seam yang dimiliki repo, misalnya pemanggil proses. Assert kontrak
   seam, bukan urutan pemanggilan helper internal.
@@ -310,8 +309,8 @@ jaringan, dan environment variable.
   memastikan pipeline tidak memanggil shell.
 - Jika satu test butuh banyak mock untuk berjalan, level test atau desain seam
   perlu dipertanyakan. Fake lebih baik daripada mock bila perilaku yang ditiru
-  sederhana. `tests/docx/test_plantuml_stage.py` memakai executable `plantuml`
-  palsu untuk menguji proses, path output, dan kegagalan render.
+  sederhana. `tests/docx/test_image_assets.py` memakai berkas gambar nyata dan
+  fake pembaca untuk menguji path, signature, dan kegagalan validasi.
 
 ## Golden dan snapshot
 
@@ -409,11 +408,10 @@ golden membandingkan invariant, bukan seluruh byte output. Bersihkan artefak di
 akhir test; jangan memakai `sleep`, tunggu kondisi eksplisit; assertion error
 memeriksa tipe dan pesan kunci, bukan seluruh teks.
 
-Test renderer PlantUML PPTX di `tests/deck/test_plantuml.py` memakai
-executable `plantuml` palsu untuk menguji `-pipe`, validasi PNG, dan cache.
-Test integrasi deck memakai engine nyata hanya bila `AUTOOFFICE_PLANTUML` dan
-`AUTOOFFICE_JAVA` diset; deck tidak memakai fallback `PATH`. DOCX dapat memakai
-`AUTOOFFICE_PLANTUML` atau `PATH` sesuai kontraknya.
+Test validasi gambar di `tests/docx/test_image_assets.py` memakai berkas PNG
+dan JPEG nyata serta fake pembaca untuk menguji path, signature, dan
+`DOCX-ASSET`. Test deck memakai gambar di `figures/out/`; build tidak
+memerlukan Java atau environment PlantUML.
 
 ## Marker
 
@@ -427,6 +425,6 @@ Word, Windows, atau COM.
 - Field caption memakai cache build; TOC diperbarui dengan Ctrl+A lalu F9,
   sedangkan daftar tabel/gambar/persamaan memerlukan References > Update Table
   (`TablesOfFigures.Update`).
-- PlantUML membutuhkan Java 21 dan PlantUML; rujukan versi ada di
-  [kontrak PlantUML](../contracts/plantuml.md). Tanpa engine, tes integrasi terkait
-  di-skip dengan alasan, bukan dianggap lulus.
+- PlantUML dan matplotlib adalah alat authoring di luar engine; build tidak
+  memerlukan Java atau PlantUML. Gambar divalidasi sebagai PNG/JPEG sebelum
+  Pandoc/render, bukan dirender saat build.
