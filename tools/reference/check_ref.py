@@ -49,6 +49,8 @@ REQUIRED_STYLE_IDS = (
     "TOCHeading",
     "TableofFigures",
     "Table",
+    "TableHeader",
+    "TableCell",
     "FigureTable",
     "Figure",
     "ListParagraph",

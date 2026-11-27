@@ -690,6 +690,19 @@ def _pipeline_error(error: PackageError) -> PipelineError:
     )
 
 
+def _verify_reference_styles(reference: Path) -> None:
+    """Pastikan reference punya style peran sel tabel sebelum Pandoc merender."""
+    if not reference.is_file():
+        return
+    from ..package.docx import DocumentPackage
+    from ..package.verify import verify_reference_table_styles
+
+    try:
+        verify_reference_table_styles(DocumentPackage.load(reference))
+    except PackageError as error:
+        raise _pipeline_error(error) from error
+
+
 def _verify_package(package: PackagePort) -> None:
     """Verifikasi package dan ubah kegagalan domain menjadi ``PipelineError``."""
     try:
@@ -767,6 +780,7 @@ def build_document(
     source_path = Path(source)
     _validate_captions(document, source_path)
     reference = _reference_path(document, settings)
+    _verify_reference_styles(reference)
     destination = Path(output)
     workspace = _workspace_path(destination, settings)
     intermediate = intermediate_path(destination)

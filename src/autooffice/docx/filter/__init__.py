@@ -1,7 +1,8 @@
 """Registry transformasi AST filter Pandoc.
 
-Registry memakai urutan tetap :data:`TRANSFORMS`: caption, daftar isi,
-persamaan, daftar tabel/gambar/persamaan/lampiran, istilah, lalu front matter.
+Registry memakai urutan tetap :data:`TRANSFORMS`: caption, style sel tabel,
+daftar isi, persamaan, daftar tabel/gambar/persamaan/lampiran, istilah, lalu
+front matter.
 Persamaan berjalan sebelum daftar agar field ``TC`` daftar persamaan memakai
 nomor literal yang sudah ditulis filter persamaan. Setiap transformasi
 mengimplementasikan :class:`Transform` dan menerima dokumen JSON Pandoc tanpa
@@ -12,7 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from . import captions, equations, frontmatter, lists, terms, toc
+from . import captions, equations, frontmatter, lists, tables, terms, toc
 
 __all__ = [
     "REGISTRY",
@@ -49,6 +50,7 @@ class FunctionTransform:
 
 TRANSFORMS: tuple[FunctionTransform, ...] = (
     FunctionTransform("captions", captions.apply),
+    FunctionTransform("tables", tables.apply),
     FunctionTransform("toc", toc.apply),
     FunctionTransform("equations", equations.apply),
     FunctionTransform("lists", lists.apply),

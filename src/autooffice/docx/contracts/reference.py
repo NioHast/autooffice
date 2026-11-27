@@ -41,6 +41,8 @@ REQUIRED_STYLE_IDS = frozenset(
         "TOCHeading",
         "TableofFigures",
         "Table",
+        "TableHeader",
+        "TableCell",
         "Figure",
         "ListParagraph",
         "Hyperlink",

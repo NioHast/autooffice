@@ -39,6 +39,8 @@ REQUIRED_STYLE_IDS = frozenset(
         "TOCHeading",
         "TableofFigures",
         "Table",
+        "TableHeader",
+        "TableCell",
         "Figure",
         "ListParagraph",
         "Hyperlink",
@@ -260,6 +262,95 @@ def test_reference_has_cover_styles_with_values(tmp_path: Path) -> None:
             continue
         assert rpr.find(_tag("sz")).get(_tag("val")) == size
         assert (rpr.find(_tag("b")) is not None) is bool(bold)
+
+
+def test_reference_has_table_role_styles(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    styles = _styles(reference)
+    expected = {
+        "TableHeader": ("center", True),
+        "TableCell": ("left", False),
+    }
+    for style_id, (alignment, bold) in expected.items():
+        style = styles[style_id]
+        assert style.get(_tag("customStyle")) == "1"
+        assert style.find(_tag("basedOn")).get(_tag("val")) == "Normal"
+        ppr = style.find(_tag("pPr"))
+        spacing = ppr.find(_tag("spacing"))
+        assert tuple(spacing.get(_tag(name)) for name in ("before", "after", "line")) == (
+            "36",
+            "36",
+            "360",
+        )
+        ind = ppr.find(_tag("ind"))
+        assert tuple(ind.get(_tag(name)) for name in ("left", "right", "firstLine")) == (
+            "0",
+            "0",
+            "0",
+        )
+        assert ppr.find(_tag("jc")).get(_tag("val")) == alignment
+        rpr = style.find(_tag("rPr"))
+        if bold:
+            assert rpr is not None
+            assert rpr.find(_tag("b")) is not None
+            assert rpr.find(_tag("bCs")) is not None
+        else:
+            assert rpr is None
+
+
+def test_reference_table_style_keeps_role_formatting_out_of_conditional_row(
+    tmp_path: Path,
+) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    table = _styles(reference)["Table"]
+    borders = table.find(f"{_tag('tblPr')}/{_tag('tblBorders')}")
+    assert borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = borders.find(_tag(side))
+        assert border is not None, side
+        assert border.get(_tag("sz")) == "8", side
+        assert border.get(_tag("color")) == "000000", side
+
+    first_row = table.find(_tag("tblStylePr"))
+    assert first_row is not None
+    assert first_row.get(_tag("type")) == "firstRow"
+    assert [etree.QName(child).localname for child in first_row] == ["tcPr"]
+    v_align = first_row.find(f"{_tag('tcPr')}/{_tag('vAlign')}")
+    assert v_align.get(_tag("val")) == "center"
+
+
+def test_reference_compact_keeps_spacing_only(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    compact = _styles(reference)["Compact"]
+    ppr = compact.find(_tag("pPr"))
+    assert ppr is not None
+    assert [etree.QName(child).localname for child in ppr] == ["spacing"]
+    assert ppr.find(_tag("jc")) is None
+    assert ppr.find(_tag("ind")) is None
+
+
+def test_reference_figure_table_has_no_borders(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    figure_table = _styles(reference)["FigureTable"]
+    borders = figure_table.find(f"{_tag('tblPr')}/{_tag('tblBorders')}")
+    assert borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = borders.find(_tag(side))
+        assert border is not None, side
+        assert border.get(_tag("val")) == "nil", side
+    assert figure_table.find(_tag("tblStylePr")) is None
 
 
 def test_reference_has_a4_geometry_and_three_footers(tmp_path: Path) -> None:

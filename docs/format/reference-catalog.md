@@ -9,9 +9,9 @@ Katalog memuat seluruh isi reference, termasuk style bawaan
 | Ringkasan | Nilai |
 | --- | --- |
 | Sumber | `src/autooffice/docx/data/formats/undip-msi/reference.docx` |
-| SHA-256 | `bc22ff259fdfbbce802a7e0ceba034b982dc5fa0306188d0d2e6888e8f753a71` |
-| Ukuran | 13232 byte (19 part) |
-| Style | 70 |
+| SHA-256 | `23499d0a5c5eaf0f4fea1881bd82f17aa8dc08553ce141311cf9a5f182de9484` |
+| Ukuran | 13259 byte (19 part) |
+| Style | 72 |
 | Numbering | 3 abstractNum, 3 num, 15 level |
 | Footer | 3 |
 | Tema | major `Aptos Display`, minor `Aptos` |
@@ -132,6 +132,8 @@ setengah poin apa adanya (`w:sz`).
 | TOCHeading | TOC Heading | paragraph | Normal | Times New Roman | 24 | ya | — | 000000 |
 | Table | Table | table | TableNormal | — | — | — | — | — |
 | TableCaption | Table Caption | paragraph | Normal | Times New Roman | 24 | — | — | — |
+| TableCell | TableCell | paragraph | Normal | — | — | — | — | — |
+| TableHeader | TableHeader | paragraph | Normal | — | — | ya | — | — |
 | TableofFigures | table of figures | paragraph | Normal | Times New Roman | 24 | — | — | 000000 |
 | Title | Title | paragraph | Normal | tema majorHAnsi/majorBidi/majorEastAsia | 56 | — | — | — |
 | TitleChar | Title Char | character | DefaultParagraphFont | tema majorHAnsi/majorBidi/majorEastAsia | 56 | — | — | — |
@@ -207,6 +209,8 @@ setengah poin apa adanya (`w:sz`).
 | TOCHeading | before=0 after=0 line=360 lineRule=auto | firstLine=0 | center | — | — | 9 | numId=0 | — |
 | Table | — | — | — | — | — | — | — | — |
 | TableCaption | before=0 after=0 line=240 lineRule=auto | left=0 right=0 firstLine=0 | left | ya | — | — | — | — |
+| TableCell | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | left | — | — | — | — | — |
+| TableHeader | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | center | — | — | — | — | — |
 | TableofFigures | before=0 after=0 line=360 lineRule=auto | left=0 right=0 firstLine=0 | left | — | — | — | — | right@7937 leader=dot |
 | Title | after=80 line=240 lineRule=auto | — | center | — | — | — | — | — |
 | TitleChar | — | — | — | — | — | — | — | — |

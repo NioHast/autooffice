@@ -96,16 +96,18 @@ stdin dan menulis satu dokumen JSON ke stdout tanpa menyentuh filesystem.
 Registry menjalankan transformasi dengan urutan tetap:
 
 1. `captions` menulis label dan nomor `bab.urut` pada caption tabel/gambar.
-2. `toc` mengganti marker `<!-- daftar-isi -->` dengan judul `TOCHeading` dan
+2. `tables` membungkus paragraf sel header dengan style `TableHeader` dan sel
+   body dengan `TableCell`; sel non-paragraf dibiarkan.
+3. `toc` mengganti marker `<!-- daftar-isi -->` dengan judul `TOCHeading` dan
    satu field `TOC`.
-3. `equations` memberi nomor `(bab.n)` pada persamaan display.
-4. `lists` mengganti marker daftar dan menulis field `TC` serta `TOC \f`.
-5. `terms` membungkus istilah glosarium dengan style `ForeignTerm` hanya pada
+4. `equations` memberi nomor `(bab.n)` pada persamaan display.
+5. `lists` mengganti marker daftar dan menulis field `TC` serta `TOC \f`.
+6. `terms` membungkus istilah glosarium dengan style `ForeignTerm` hanya pada
    section berperan `body` dan `back`; di dalamnya, prosa dan footnote
    diproses, sedangkan sel tabel dilewati. Div daftar pustaka citeproc
    (`id="refs"`, class `csl-bib-body`) dilewati. Cover, front matter, dan TOC
    dilewati.
-6. `frontmatter` meng-uppercase Heading 1 body dan menambah `w:br` pada mode
+7. `frontmatter` meng-uppercase Heading 1 body dan menambah `w:br` pada mode
    `bab_roman`.
 
 Filter tidak menghitung bab dari front matter atau back matter. Nomor bab hanya
