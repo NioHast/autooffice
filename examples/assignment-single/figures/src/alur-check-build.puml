@@ -1,0 +1,11 @@
+@startuml
+start
+:document.md;
+:autooffice check;
+:autooffice build;
+:Pandoc;
+:Filter JSON + package pass;
+:DOCX;
+:PDF manual;
+stop
+@enduml
