@@ -7,7 +7,6 @@ import sys
 import zipfile
 from pathlib import Path
 
-import pytest
 from lxml import etree
 
 from autooffice.docx.reference_styles import REQUIRED_STYLE_IDS
@@ -426,9 +425,6 @@ def test_build_comments_reference_panduan() -> None:
 
 
 def test_pandoc_accepts_built_reference(tmp_path: Path) -> None:
-    if shutil.which("pandoc") is None:
-        pytest.skip("pandoc tidak tersedia")
-
     reference = tmp_path / "reference.docx"
     build = _run(BUILD_SCRIPT, "--out", reference)
     assert build.returncode == 0, build.stderr

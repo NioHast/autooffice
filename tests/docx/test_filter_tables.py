@@ -9,7 +9,6 @@ peran sel gagal sebagai ``PACKAGE-VERIFY`` sebelum render.
 """
 
 import json
-import shutil
 import subprocess
 import zipfile
 from pathlib import Path
@@ -24,7 +23,6 @@ from autooffice.docx.filter import tables
 
 ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = ROOT / "tools" / "reference" / "reference.docx"
-PANDOC = shutil.which("pandoc")
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 ALIGN_DEFAULT = {"t": "AlignDefault"}
@@ -394,7 +392,7 @@ def test_non_table_blocks_are_not_styled() -> None:
 def _pandoc_json(markdown: Path) -> dict[str, Any]:
     """Render Markdown menjadi AST JSON Pandoc."""
     completed = subprocess.run(
-        [PANDOC or "pandoc", "-f", "markdown", "-t", "json", str(markdown)],
+        ["pandoc", "-f", "markdown", "-t", "json", str(markdown)],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -407,7 +405,7 @@ def _pandoc_docx(document: dict[str, Any], output: Path) -> None:
     """Render AST JSON terfilter menjadi DOCX dengan reference final."""
     subprocess.run(
         [
-            PANDOC or "pandoc",
+            "pandoc",
             "-f",
             "json",
             "-t",
@@ -442,8 +440,6 @@ def _paragraph_styles(path: Path) -> list[tuple[str, str | None]]:
 
 
 @pytest.mark.integration
-@pytest.mark.requires_pandoc
-@pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
     markdown = tmp_path / "tabel.md"
     markdown.write_text(
@@ -490,8 +486,6 @@ def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.requires_pandoc
-@pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_pandoc_writes_table_layout_without_borders_or_role_styles(tmp_path: Path) -> None:
     markdown = tmp_path / "layout.md"
     markdown.write_text(
@@ -530,8 +524,6 @@ def test_pandoc_writes_table_layout_without_borders_or_role_styles(tmp_path: Pat
 
 
 @pytest.mark.integration
-@pytest.mark.requires_pandoc
-@pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_lists_keep_their_paragraph_styles(tmp_path: Path) -> None:
     markdown = tmp_path / "daftar.md"
     markdown.write_text(

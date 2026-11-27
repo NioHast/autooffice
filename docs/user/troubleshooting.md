@@ -143,7 +143,8 @@ Gejala:
 ```
 
 `doctor` juga menampilkan baris `pandoc` dengan detail `tidak ditemukan; install
-Pandoc ...` bila executable tidak ada.
+Pandoc ...` bila executable tidak ada. Bila prasyarat test tidak terpenuhi,
+pytest berhenti sebelum koleksi dengan pesan `Pandoc tidak ditemukan ...`.
 
 Tindakan:
 
@@ -153,9 +154,10 @@ Tindakan:
 3. Jalankan `doctor` lagi.
 
 Pipeline mencari `pandoc` di `PATH`. Tidak ada variabel lingkungan pengganti
-untuk executable Pandoc. Saat menjalankan suite test,
-`AUTOOFFICE_REQUIRE_PANDOC=1` membuat test bermarker `requires_pandoc` gagal
-alih-alih di-skip; ringkasan skip Pandoc tetap dicetak ke stderr setelah sesi.
+untuk executable Pandoc. Suite test juga mewajibkan Pandoc: `tests/conftest.py`
+memeriksa `pandoc` di awal sesi dan pytest berhenti dengan kode keluar 1 bila
+tidak ditemukan. Pasang Pandoc seperti langkah di atas, lalu jalankan ulang
+`uv run pytest`. Tidak ada skip karena Pandoc atau filter.
 
 ## Python terlalu lama
 
