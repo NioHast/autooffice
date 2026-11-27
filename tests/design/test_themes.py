@@ -130,7 +130,7 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
     assert theme.table == TableTokens(
         header_bold=True,
         header_fill="#FFFFFF",
-        header_color="#111827",
+        header_color="#4F46E5",
         body_fill="#FFFFFF",
         body_alt_fill="#FAFAFB",
         body_color="#111827",

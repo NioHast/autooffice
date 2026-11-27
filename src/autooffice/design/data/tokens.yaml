@@ -49,7 +49,7 @@ typography:
 table:
   header_bold: true
   header_fill: "#FFFFFF"
-  header_color: "#111827"
+  header_color: "#4F46E5"
   body_fill: "#FFFFFF"
   body_alt_fill: "#FAFAFB"
   body_color: "#111827"
