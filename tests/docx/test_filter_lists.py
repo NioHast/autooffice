@@ -186,7 +186,8 @@ def test_two_tables_and_two_figures_get_one_tc_each() -> None:
     assert _count(result, '\\f "Figure" \\l 1') == 2
     assert _count(result, "TC ") == 4
     assert _count(result, "<w:vanish/>") == 4
-    assert _count(result, 'w:val="TableofFigures"') == 4
+    assert _count(result, 'w:val="ListHeading"') == 2
+    assert _count(result, 'w:val="TableofFigures"') == 2
 
 
 def test_canonical_order_ignores_marker_order() -> None:
@@ -234,7 +235,7 @@ def test_every_list_title_starts_on_new_page() -> None:
         "DAFTAR LAMPIRAN",
     ):
         heading = (
-            f'<w:pStyle w:val="TableofFigures"/><w:pageBreakBefore/></w:pPr><w:r><w:t>{title}</w:t>'
+            f'<w:pStyle w:val="ListHeading"/><w:pageBreakBefore/></w:pPr><w:r><w:t>{title}</w:t>'
         )
         assert heading in raw
     assert _count(result, "<w:pageBreakBefore/>") == 4
