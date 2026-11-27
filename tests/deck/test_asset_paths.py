@@ -215,25 +215,14 @@ def test_missing_deck_assets_wraps_resolve_value_error(
     assert missing[0].reason == "path aset tidak dapat di-resolve"
 
 
-def test_image_and_diagram_resolution_use_same_helper(tmp_path: Path) -> None:
-    assets = tmp_path / "assets"
-    assets.mkdir()
-    path = assets / "berkas.bin"
-    path.write_bytes(b"x")
-
-    assert build_module._image_source(tmp_path, "assets/berkas.bin") == path
-    assert build_module._diagram_source(tmp_path, "assets/berkas.bin") == path
-
-    directory = tmp_path / "folder"
-    directory.mkdir()
-    for resolve in (build_module._image_source, build_module._diagram_source):
-        with pytest.raises(DeckError, match="tidak ditemukan"):
-            resolve(tmp_path, "folder")
-        with pytest.raises(DeckError, match="keluar dari folder deck"):
-            resolve(tmp_path, "../outside.bin")
+def test_image_source_rejects_traversal_and_missing(tmp_path: Path) -> None:
+    with pytest.raises(DeckError, match="keluar dari folder deck"):
+        build_module._image_source(tmp_path, "../outside.png")
+    with pytest.raises(DeckError, match="tidak ditemukan"):
+        build_module._image_source(tmp_path, "missing.png")
 
 
-def test_diagram_source_is_normalized_too(tmp_path: Path) -> None:
+def test_diagram_slot_source_is_normalized_to_image(tmp_path: Path) -> None:
     deck_path = tmp_path / "deck.yaml"
     deck_path.write_text(
         r"""schema: autooffice.deck/v2
@@ -246,9 +235,51 @@ slides:
   - id: s01
     layout: diagram
     title: Diagram
-    diagram1: {source: 'diagrams\alur.puml', alt: Diagram alur}
+    diagram1: {source: 'assets\alur.png', alt: Diagram alur}
 """,
         encoding="utf-8",
     )
 
-    assert _sources(deck_path) == ["diagrams/alur.puml"]
+    assert _sources(deck_path) == ["assets/alur.png"]
+
+
+def test_build_deck_rejects_corrupt_image_before_creating_output(tmp_path: Path) -> None:
+    deck_path = _write_deck(tmp_path, "assets/rusak.png")
+    (tmp_path / "assets" / "rusak.png").write_bytes(b"bukan png")
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(deck_path, output)
+
+    error = caught.value
+    assert error.code == DECK_INPUT
+    assert error.path == str(deck_path)
+    assert "slide 's01', block 'image1' (image)" in error.message
+    assert "signature PNG tidak valid" in error.message
+    assert "assets/rusak.png" in error.message
+    assert not output.parent.exists()
+
+
+def test_build_deck_rejects_image_outside_deck_before_creating_output(tmp_path: Path) -> None:
+    root = tmp_path / "deck"
+    root.mkdir()
+    deck_path = _write_deck(root, "assets/foto.png")
+    outside = tmp_path / "luar.png"
+    Image.new("RGB", (64, 64), "white").save(outside, format="PNG")
+    link = root / "assets" / "foto.png"
+    link.unlink()
+    try:
+        link.symlink_to(outside)
+    except OSError as error:  # pragma: no cover - izin symlink Windows
+        pytest.skip(f"symlink tidak tersedia: {error}")
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(deck_path, output)
+
+    error = caught.value
+    assert error.code == DECK_INPUT
+    assert error.path == str(deck_path)
+    assert "slide 's01', block 'image1' (image)" in error.message
+    assert "path aset keluar dari direktori deck" in error.message
+    assert not output.parent.exists()

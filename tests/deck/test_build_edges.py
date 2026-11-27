@@ -97,31 +97,11 @@ def test_table_ir_accepts_emphasis_column() -> None:
     assert table.emphasis_column == 0
 
 
-def test_diagram_source_rejects_traversal(tmp_path: Path) -> None:
-    with pytest.raises(DeckError, match="keluar dari folder deck"):
-        build._diagram_source(tmp_path, "../outside.puml")
-
-
 def test_image_source_rejects_traversal_and_missing(tmp_path: Path) -> None:
     with pytest.raises(DeckError, match="keluar dari folder deck"):
         build._image_source(tmp_path, "../outside.png")
     with pytest.raises(DeckError, match="tidak ditemukan"):
         build._image_source(tmp_path, "missing.png")
-
-
-def test_diagram_png_wraps_workspace_error(tmp_path: Path) -> None:
-    workspace = tmp_path / "workspace"
-    workspace.write_text("not a directory", encoding="utf-8")
-    source = tmp_path / "flow.puml"
-    source.write_text("@startuml\n@enduml\n", encoding="utf-8")
-    context = build._RenderContext(
-        source_dir=tmp_path,
-        renderer=SimpleNamespace(render=lambda _path: b"png"),
-        workspace=workspace,
-    )
-
-    with pytest.raises(DeckError, match="PNG diagram"):
-        build._diagram_png("flow.puml", context)
 
 
 def test_block_text_includes_optional_heading() -> None:
@@ -133,17 +113,12 @@ def test_block_text_includes_optional_heading() -> None:
 
 
 def test_fill_block_rejects_chart_without_data_and_unknown_kind(tmp_path: Path) -> None:
-    context = build._RenderContext(
-        source_dir=tmp_path,
-        renderer=SimpleNamespace(),
-        workspace=tmp_path,
-    )
     binder = SimpleNamespace()
 
     with pytest.raises(DeckError, match="tidak memiliki data chart"):
-        build._fill_block(binder, BlockIR(slot="c", kind="chart", payload={}), context)  # type: ignore[arg-type]
+        build._fill_block(binder, BlockIR(slot="c", kind="chart", payload={}), tmp_path)  # type: ignore[arg-type]
     with pytest.raises(DeckError, match="belum didukung"):
-        build._fill_block(binder, BlockIR(slot="x", kind="unknown", payload={}), context)  # type: ignore[arg-type]
+        build._fill_block(binder, BlockIR(slot="x", kind="unknown", payload={}), tmp_path)  # type: ignore[arg-type]
 
 
 def test_fill_block_chart_with_legend_uses_binder(tmp_path: Path) -> None:
@@ -152,7 +127,6 @@ def test_fill_block_chart_with_legend_uses_binder(tmp_path: Path) -> None:
         fill_legend=lambda name, legend: calls.append((name, legend)),
         replace_chart=lambda name, chart: calls.append((name, chart)),
     )
-    context = build._RenderContext(tmp_path, SimpleNamespace(), tmp_path)
     block = BlockIR(
         slot="chart1",
         kind="chart",
@@ -167,7 +141,7 @@ def test_fill_block_chart_with_legend_uses_binder(tmp_path: Path) -> None:
         ),
     )
 
-    build._fill_block(binder, block, context)  # type: ignore[arg-type]
+    build._fill_block(binder, block, tmp_path)  # type: ignore[arg-type]
 
     assert calls[0] == ("ph_legend", ("L",))
     assert calls[1][0] == "ph_chart1"

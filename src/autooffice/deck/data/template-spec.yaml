@@ -268,5 +268,5 @@ slots:
   table1: {type: table, role: label, sample: "Tabel data", required: true}
   chart1: {type: chart, role: label, sample: "Chart: tren bulanan", required: true}
   legend: {type: bullets, role: body, sample: "Seri A\nSeri B", field: false}
-  diagram1: {type: diagram, role: label, sample: "Diagram alur", required: true}
+  diagram1: {type: image, role: label, sample: "Diagram alur", required: true}
   image1: {type: image, role: label, sample: "Gambar: suasana kegiatan", required: true}

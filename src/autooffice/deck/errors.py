@@ -52,7 +52,7 @@ ERROR_CODES: dict[str, str] = {
     "DECK-FIT": "Konten slide tidak muat pada area layout yang dipilih.",
     "DECK-INPUT": "Input, aset, atau referensi deck tidak ditemukan atau tidak valid.",
     "DECK-OUTPUT": "Output deck gagal ditulis atau tidak lolos verifikasi.",
-    "DECK-RENDER": "Render slide, diagram, atau objek deck gagal.",
+    "DECK-RENDER": "Render slide atau objek deck gagal.",
     "DECK-SCHEMA": "Struktur atau nilai YAML deck tidak sesuai schema.",
     "DECK-SLIDES": "State atau transisi slide tidak valid.",
     "DECK-TEMPLATE": "Template PPTX tidak ditemukan, tidak valid, atau tidak sesuai kontrak.",

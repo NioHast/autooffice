@@ -1,6 +1,5 @@
-"""Tes build pipeline deck v2: teks, tabel native, dan diagram."""
+"""Tes build pipeline deck v2: teks, tabel native, chart, dan gambar."""
 
-import base64
 import hashlib
 import io
 import json
@@ -17,16 +16,13 @@ from pptx.oxml.ns import qn
 
 import autooffice.deck.render.build as build_module
 from autooffice.deck.config.loader import load_deck
-from autooffice.deck.errors import DECK_FIT, DECK_OUTPUT, DECK_TOOL, DeckError
+from autooffice.deck.errors import DECK_FIT, DECK_OUTPUT, DeckError
 from autooffice.deck.render.binder import _contain_rect, _Rect
 from autooffice.deck.render.build import build_deck
 from autooffice.deck.template.contract import check_template
 from autooffice.deck.verify.output import verify_output
 from autooffice.design.theme import resolve_theme
 
-PNG_1X1 = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
-)
 A14_NS = "http://schemas.microsoft.com/office/drawing/2010/main"
 M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 
@@ -63,7 +59,7 @@ slides:
     layout: diagram
     title: Diagram
     diagram1:
-      source: diagram.puml
+      source: assets/foto.png
       alt: Diagram alur proses
 """
 
@@ -143,7 +139,7 @@ slides:
     layout: diagram
     title: Diagram
     diagram1:
-      source: diagram.puml
+      source: assets/foto.png
       alt: Diagram alur proses
 """
 
@@ -215,20 +211,6 @@ def _png_bytes(width: int, height: int) -> bytes:
     return stream.getvalue()
 
 
-class _FakeRenderer:
-    """Renderer diagram palsu untuk build tanpa Java."""
-
-    def __init__(self, png: bytes = PNG_1X1) -> None:
-        self.calls = 0
-        self._png = png
-
-    def render(self, source: Path) -> bytes:
-        """Kembalikan PNG valid dan catat pemanggilan."""
-        assert source.suffix == ".puml"
-        self.calls += 1
-        return self._png
-
-
 class _FakeMathConverter:
     """Konverter OMML palsu untuk build tanpa Pandoc."""
 
@@ -247,13 +229,14 @@ class _FakeMathConverter:
 
 
 @pytest.fixture()
-def deck_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Fixture deck kecil dengan renderer diagram palsu."""
+def deck_root(tmp_path: Path) -> Path:
+    """Fixture deck kecil dengan satu gambar PNG valid."""
     root = tmp_path / "deck"
     root.mkdir()
-    (root / "diagram.puml").write_text("@startuml\nA -> B\n@enduml\n", encoding="utf-8")
+    assets = root / "assets"
+    assets.mkdir()
+    (assets / "foto.png").write_bytes(_png_bytes(400, 200))
     (root / "deck.yaml").write_text(DECK_YAML, encoding="utf-8")
-    monkeypatch.setattr(build_module, "_create_renderer", lambda cache_dir: _FakeRenderer())
     return root
 
 
@@ -425,17 +408,16 @@ def test_contain_rect_fits_portrait_and_centers_horizontally() -> None:
 
 
 @pytest.mark.parametrize("image_size", [(400, 200), (200, 400)], ids=("landscape", "portrait"))
-def test_diagram_picture_is_contained_with_source_aspect_ratio(
+def test_image_picture_is_contained_with_source_aspect_ratio(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     image_size: tuple[int, int],
 ) -> None:
     root = tmp_path / "deck"
     root.mkdir()
-    (root / "diagram.puml").write_text("@startuml\nA -> B\n@enduml\n", encoding="utf-8")
+    assets = root / "assets"
+    assets.mkdir()
+    (assets / "foto.png").write_bytes(_png_bytes(*image_size))
     (root / "deck.yaml").write_text(DECK_YAML, encoding="utf-8")
-    renderer = _FakeRenderer(_png_bytes(*image_size))
-    monkeypatch.setattr(build_module, "_create_renderer", lambda cache_dir: renderer)
     output = tmp_path / "out" / "deck.pptx"
 
     build_deck(root / "deck.yaml", output)
@@ -516,17 +498,17 @@ def test_build_is_byte_identical(deck_root: Path, tmp_path: Path) -> None:
     assert first_manifest["output_sha256"] == first.output_sha256
 
 
-def test_math_chart_diagram_build_is_byte_identical(
+def test_math_chart_image_build_is_byte_identical(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = tmp_path / "deck"
     root.mkdir()
-    (root / "diagram.puml").write_text("@startuml\nA -> B\n@enduml\n", encoding="utf-8")
+    assets = root / "assets"
+    assets.mkdir()
+    (assets / "foto.png").write_bytes(_png_bytes(400, 200))
     (root / "deck.yaml").write_text(COMBINED_YAML, encoding="utf-8")
-    renderer = _FakeRenderer()
     converter = _FakeMathConverter()
-    monkeypatch.setattr(build_module, "_create_renderer", lambda cache_dir: renderer)
     monkeypatch.setattr(build_module, "_create_math_converter", lambda cache_dir: converter)
 
     first = build_deck(root / "deck.yaml", tmp_path / "first" / "deck.pptx")
@@ -534,7 +516,6 @@ def test_math_chart_diagram_build_is_byte_identical(
 
     assert first.output.read_bytes() == second.output.read_bytes()
     assert first.output_sha256 == second.output_sha256
-    assert renderer.calls == 2
     assert converter.calls == 2
 
     presentation = Presentation(str(first.output))
@@ -554,25 +535,6 @@ def test_math_chart_diagram_build_is_byte_identical(
             for name in slide_parts
         )
     assert math_found
-
-
-def test_build_without_plantuml_environment_fails_loud(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    root = tmp_path / "deck"
-    root.mkdir()
-    (root / "diagram.puml").write_text("@startuml\nA -> B\n@enduml\n", encoding="utf-8")
-    (root / "deck.yaml").write_text(DECK_YAML, encoding="utf-8")
-    monkeypatch.delenv("AUTOOFFICE_PLANTUML", raising=False)
-    monkeypatch.delenv("AUTOOFFICE_JAVA", raising=False)
-
-    with pytest.raises(DeckError) as caught:
-        build_deck(root / "deck.yaml", tmp_path / "out" / "deck.pptx")
-
-    assert caught.value.code == DECK_TOOL
-    assert "AUTOOFFICE_PLANTUML" in caught.value.message
-    assert "AUTOOFFICE_JAVA" in caught.value.message
 
 
 def test_failed_build_keeps_existing_output(deck_root: Path, tmp_path: Path) -> None:

@@ -1,18 +1,25 @@
-"""Deteksi dan validasi aset gambar/diagram deck v2.
+"""Deteksi dan validasi aset gambar deck v2.
 
 IR deck v2 menyimpan sumber aset di ``BlockIR.payload["source"]`` untuk block
-``image`` dan ``diagram``. Modul ini dipakai engine dan CLI agar validasi aset
-memakai satu implementasi dan satu pesan error.
+``image``. Modul ini dipakai engine dan CLI agar validasi aset memakai satu
+implementasi dan satu pesan error. Validasi isi gambar memakai
+:func:`autooffice.media.validate.require_image`.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from autooffice.media.validate import ImageAssetError, require_image
+
 from .errors import DECK_INPUT, DeckError
 from .model.ir import DeckIR
 
-_ASSET_KINDS = frozenset({"image", "diagram"})
+_ASSET_KINDS = frozenset({"image"})
+_REASON_ALIASES = {
+    "file tidak ditemukan": "aset tidak ditemukan",
+    "path berada di luar root": "path aset keluar dari direktori deck",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,7 +34,7 @@ class AssetReference:
 
 @dataclass(frozen=True, slots=True)
 class MissingAsset:
-    """Satu aset deck yang tidak ada atau keluar dari direktori deck."""
+    """Satu aset deck yang tidak ada, keluar dari direktori deck, atau rusak."""
 
     reference: AssetReference
     absolute_path: Path
@@ -44,7 +51,7 @@ class MissingAsset:
 
 
 def deck_asset_references(deck: DeckIR) -> tuple[AssetReference, ...]:
-    """Kumpulkan referensi gambar dan diagram dalam urutan slide dan block."""
+    """Kumpulkan referensi gambar dalam urutan slide dan block."""
     references: list[AssetReference] = []
     for slide in deck.slides:
         for block in slide.blocks:
@@ -64,43 +71,41 @@ def deck_asset_references(deck: DeckIR) -> tuple[AssetReference, ...]:
     return tuple(references)
 
 
-def missing_deck_assets(deck: DeckIR, deck_root: Path) -> tuple[MissingAsset, ...]:
-    """Validasi keberadaan setiap aset relatif terhadap direktori deck.
+def _resolved_path(candidate: Path) -> Path:
+    """Resolve path aset untuk laporan; fallback ke path absolut bila gagal."""
+    try:
+        return candidate.resolve()
+    except OSError, RuntimeError, ValueError:
+        return candidate.absolute()
 
-    Path yang tidak dapat di-resolve, hasil resolve di luar direktori deck, dan
-    berkas yang tidak ada dilaporkan sebagai temuan. Symlink yang keluar dari
-    direktori deck ikut tertangkap karena path di-resolve lebih dulu.
+
+def _asset_reason(reason: str) -> str:
+    """Samakan alasan validator gambar dengan pesan aset deck yang stabil."""
+    if reason.startswith("path tidak dapat di-resolve"):
+        return "path aset tidak dapat di-resolve"
+    return _REASON_ALIASES.get(reason, reason)
+
+
+def missing_deck_assets(deck: DeckIR, deck_root: Path) -> tuple[MissingAsset, ...]:
+    """Validasi setiap aset gambar relatif terhadap direktori deck.
+
+    Path yang tidak dapat di-resolve, hasil resolve di luar direktori deck,
+    berkas yang tidak ada, format selain PNG/JPEG, dan gambar rusak dilaporkan
+    sebagai temuan. Symlink yang keluar dari direktori deck ikut tertangkap
+    karena :func:`require_image` me-resolve path lebih dulu.
     """
     root = deck_root.resolve()
     missing: list[MissingAsset] = []
     for reference in deck_asset_references(deck):
         candidate = root / reference.relative_path
         try:
-            resolved = candidate.resolve()
-        except OSError, RuntimeError, ValueError:
+            require_image(candidate, root)
+        except ImageAssetError as error:
             missing.append(
                 MissingAsset(
                     reference=reference,
-                    absolute_path=candidate.absolute(),
-                    reason="path aset tidak dapat di-resolve",
-                )
-            )
-            continue
-        if not resolved.is_relative_to(root):
-            missing.append(
-                MissingAsset(
-                    reference=reference,
-                    absolute_path=resolved,
-                    reason="path aset keluar dari direktori deck",
-                )
-            )
-            continue
-        if not resolved.is_file():
-            missing.append(
-                MissingAsset(
-                    reference=reference,
-                    absolute_path=resolved,
-                    reason="aset tidak ditemukan",
+                    absolute_path=_resolved_path(candidate),
+                    reason=_asset_reason(error.reason),
                 )
             )
     return tuple(missing)
@@ -109,8 +114,8 @@ def missing_deck_assets(deck: DeckIR, deck_root: Path) -> tuple[MissingAsset, ..
 def resolve_deck_asset(source: str | Path, deck_root: str | Path) -> Path:
     """Resolve aset relatif, pastikan berada di bawah deck, dan berupa berkas.
 
-    Dipakai jalur gambar dan diagram agar containment serta keberadaan berkas
-    tidak punya dua perilaku berbeda.
+    Isi gambar divalidasi oleh :func:`require_deck_assets` sebelum build;
+    helper ini hanya menyelesaikan path yang sudah lolos schema.
     """
     relative = str(source)
     root = Path(deck_root).resolve()

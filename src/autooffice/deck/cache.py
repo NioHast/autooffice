@@ -3,9 +3,8 @@
 from pathlib import Path
 
 CACHE_ROOT = Path(".autooffice") / "cache"
-PLANTUML_SUBDIR = "plantuml"
 OMML_SUBDIR = "omml"
-REQUIRED_CACHE_DIRS: tuple[str, ...] = (PLANTUML_SUBDIR, OMML_SUBDIR)
+REQUIRED_CACHE_DIRS: tuple[str, ...] = (OMML_SUBDIR,)
 
 
 def cache_dir(deck_root: str | Path, subdir: str) -> Path:
@@ -16,7 +15,6 @@ def cache_dir(deck_root: str | Path, subdir: str) -> Path:
 __all__ = [
     "CACHE_ROOT",
     "OMML_SUBDIR",
-    "PLANTUML_SUBDIR",
     "REQUIRED_CACHE_DIRS",
     "cache_dir",
 ]
