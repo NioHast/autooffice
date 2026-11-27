@@ -12,6 +12,7 @@ gutter, dan margin theme oleh :func:`area_rect` sehingga generator template dan
 kontrak memakai geometri yang sama.
 """
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
@@ -301,9 +302,11 @@ def _integer(value: object, path: str) -> int:
 
 
 def _weight(value: object, path: str) -> Fraction:
-    """Validasi bobot row positif dan ubah ke pecahan eksak."""
+    """Validasi bobot row positif dan finite, lalu ubah ke pecahan eksak."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         _fail(path, "wajib berupa angka positif")
+    if isinstance(value, float) and not math.isfinite(value):
+        _fail(path, "wajib berupa angka finite")
     result = Fraction(str(value))
     if result <= 0:
         _fail(path, "wajib lebih besar dari nol")

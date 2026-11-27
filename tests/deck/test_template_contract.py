@@ -18,6 +18,7 @@ from autooffice.deck.template.contract import (
     check_template,
 )
 from autooffice.deck.template.spec import SpecError, parse_spec
+from autooffice.design.theme import resolve_theme
 
 EXPECTED_COUNTS = (7, 5, 4, 6, 6, 11, 4, 5, 3, 4, 4, 4, 4, 5, 7, 11)
 
@@ -341,6 +342,27 @@ def test_spec_overlapping_area_is_rejected(tmp_path: Path) -> None:
     assert caught.value.code == DECK_TEMPLATE
     assert caught.value.path == "layouts.content.areas[2].name"
     assert "bertumpuk" in caught.value.message
+
+
+def test_spec_grid_columns_must_match_theme(tmp_path: Path) -> None:
+    expected = resolve_theme("indigo").grid.columns
+    wrong = expected + 1
+    spec_path = tmp_path / "spec.yaml"
+    spec_path.write_text(
+        _spec_with_replacement(
+            "grid:\n  columns: 12\n",
+            f"grid:\n  columns: {wrong}\n",
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(DeckError) as caught:
+        check_template("indigo", spec_path=spec_path)
+
+    assert caught.value.code == DECK_TEMPLATE
+    assert caught.value.path == "grid.columns"
+    assert str(expected) in caught.value.message
+    assert str(wrong) in caught.value.message
 
 
 def test_area_span_mismatch_is_detected(tmp_path: Path) -> None:

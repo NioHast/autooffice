@@ -227,6 +227,16 @@ def _geometry_violations(
     return tuple(violations)
 
 
+def _validate_grid_columns(spec: Spec, grid: Grid) -> None:
+    """Pastikan jumlah kolom spec sama dengan token grid theme."""
+    if spec.columns == grid.columns:
+        return
+    _fail(
+        "grid.columns",
+        f"spec.grid.columns {spec.columns} tidak sama dengan grid theme {grid.columns}",
+    )
+
+
 def _open_presentation(theme: str, path: Path | None) -> PresentationType:
     """Buka template dari path eksplisit atau package data."""
     try:
@@ -251,9 +261,10 @@ def check_template(
     if theme not in THEME_NAMES:
         _fail("theme", f"theme {theme!r} tidak dikenal; pilihan: {', '.join(THEME_NAMES)}")
     spec = _load_spec_or_fail(spec_path)
+    grid = Grid.from_theme(resolve_theme(theme))
+    _validate_grid_columns(spec, grid)
     contracts = _layout_contracts(spec)
     presentation = _open_presentation(theme, path)
-    grid = Grid.from_theme(resolve_theme(theme))
     slides = tuple(presentation.slides)
     violations: list[str] = []
     shape_counts: list[int] = []

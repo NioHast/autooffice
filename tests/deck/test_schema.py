@@ -1400,7 +1400,7 @@ def test_quote_payload_accepts_optional_source() -> None:
 def test_code_payload_requires_non_empty_text() -> None:
     with pytest.raises(DeckError) as caught:
         validate_deck(
-            _payload("prose", title="Kode", body={"text": "  "}),
+            _payload("prose", title="Kode", body={"kind": "code", "text": "  "}),
             spec=_spec_with_body_kind("code"),
         )
 
@@ -1411,7 +1411,11 @@ def test_code_payload_requires_non_empty_text() -> None:
 def test_quote_payload_rejects_unknown_field() -> None:
     with pytest.raises(DeckError) as caught:
         validate_deck(
-            _payload("prose", title="Kutipan", body={"text": "Isi", "author": "A"}),
+            _payload(
+                "prose",
+                title="Kutipan",
+                body={"kind": "quote", "text": "Isi", "author": "A"},
+            ),
             spec=_spec_with_body_kind("quote"),
         )
 
@@ -1421,7 +1425,7 @@ def test_quote_payload_rejects_unknown_field() -> None:
 
 def test_code_payload_without_language_omits_key() -> None:
     deck = validate_deck(
-        _payload("prose", title="Kode", body={"text": "print('halo')"}),
+        _payload("prose", title="Kode", body={"kind": "code", "text": "print('halo')"}),
         spec=_spec_with_body_kind("code"),
     )
     block = next(item for item in deck.slides[0].blocks if item.slot == "body")
@@ -1433,7 +1437,7 @@ def test_code_payload_without_language_omits_key() -> None:
 def test_code_payload_rejects_non_text() -> None:
     with pytest.raises(DeckError) as caught:
         validate_deck(
-            _payload("prose", title="Kode", body={"text": 1}),
+            _payload("prose", title="Kode", body={"kind": "code", "text": 1}),
             spec=_spec_with_body_kind("code"),
         )
 
@@ -1451,7 +1455,7 @@ def test_body_string_rejected_when_text_not_accepted() -> None:
 
     assert caught.value.code == DECK_SCHEMA
     assert caught.value.path == "slides[0].body"
-    assert "payload teks tidak diterima" in caught.value.message
+    assert "kind wajib" in caught.value.message
 
 
 def test_body_rejects_kind_outside_accepted_kinds() -> None:
@@ -1557,10 +1561,64 @@ def test_body_accepts_explicit_kind_without_optional_field() -> None:
     assert block.payload["text"] == "Kutipan tanpa sumber"
 
 
-def test_body_ambiguous_mapping_is_rejected() -> None:
+@pytest.mark.parametrize(
+    ("body", "expected_kind", "expected_payload"),
+    [
+        ({"text": "Paragraf biasa"}, "text", {"text": "Paragraf biasa"}),
+        ({"kind": "text", "text": "Paragraf eksplisit"}, "text", {"text": "Paragraf eksplisit"}),
+        (
+            {"text": "print('halo')", "language": "python"},
+            "code",
+            {"text": "print('halo')", "language": "python"},
+        ),
+        (
+            {"text": "Kutipan uji", "source": "Wawancara"},
+            "quote",
+            {"text": "Kutipan uji", "source": "Wawancara"},
+        ),
+        ({"kind": "code", "text": "print('halo')"}, "code", {"text": "print('halo')"}),
+        (
+            {"kind": "quote", "text": "Kutipan tanpa sumber"},
+            "quote",
+            {"text": "Kutipan tanpa sumber"},
+        ),
+    ],
+    ids=("text", "kind-text", "language-code", "source-quote", "kind-code", "kind-quote"),
+)
+def test_body_payload_kind_is_deterministic(
+    body: dict[str, object],
+    expected_kind: str,
+    expected_payload: dict[str, object],
+) -> None:
+    deck = validate_deck(_payload("prose", title="Prosa", body=body), spec=default_spec())
+    block = next(item for item in deck.slides[0].blocks if item.slot == "body")
+
+    assert block.kind == expected_kind
+    assert block.payload == expected_payload
+
+
+def test_body_requires_kind_when_text_not_accepted() -> None:
     with pytest.raises(DeckError) as caught:
-        validate_deck(_payload("prose", title="Prosa", body={"text": "Tanpa pembeda"}))
+        validate_deck(
+            _payload("prose", title="Kode", body={"text": "print('halo')"}),
+            spec=_spec_with_body_kinds(("code", "quote")),
+        )
 
     assert caught.value.code == DECK_SCHEMA
     assert caught.value.path == "slides[0].body"
-    assert "ambigu" in caught.value.message
+    assert "kind wajib" in caught.value.message
+
+
+def test_quote_payload_accepts_literal_dollars_without_math() -> None:
+    deck = validate_deck(
+        _payload(
+            "prose",
+            title="Kutipan",
+            body={"text": "Harga $5", "source": "Sumber $x$"},
+        )
+    )
+    block = next(item for item in deck.slides[0].blocks if item.slot == "body")
+
+    assert block.kind == "quote"
+    assert block.payload["text"] == "Harga $5"
+    assert block.payload["source"] == "Sumber $x$"

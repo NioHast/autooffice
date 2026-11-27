@@ -338,7 +338,7 @@ CONTRACT = Contract(
             23,
             "teks code kosong ditolak",
             lambda: validate_deck(
-                _prose_body({"text": ""}),
+                _prose_body({"kind": "code", "text": ""}),
                 spec=_spec_with_body_kind("code"),
             ),
             SCHEMA,

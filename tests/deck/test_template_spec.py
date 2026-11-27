@@ -1,6 +1,7 @@
 """Tes loader spec grid area dan matematika rect area."""
 
 from importlib import resources
+from pathlib import Path
 
 import pytest
 from ruamel.yaml import YAML
@@ -10,6 +11,7 @@ from autooffice.deck.template.spec import (
     SpecError,
     area_rect,
     default_spec,
+    load_spec,
     parse_spec,
     row_heights,
     row_rect,
@@ -17,13 +19,18 @@ from autooffice.deck.template.spec import (
 from autooffice.design.theme import resolve_theme
 
 
-def _spec_mapping() -> dict[str, object]:
-    """Baca spec bawaan sebagai mapping yang bisa dimutasi kasus uji."""
-    text = (
+def _spec_text() -> str:
+    """Teks spec bawaan sebagai sumber kasus uji berbasis YAML."""
+    return (
         resources.files("autooffice.deck")
         .joinpath("data", "template-spec.yaml")
         .read_text(encoding="utf-8")
     )
+
+
+def _spec_mapping() -> dict[str, object]:
+    """Baca spec bawaan sebagai mapping yang bisa dimutasi kasus uji."""
+    text = _spec_text()
     loader = YAML(typ="safe", pure=True)
     loaded = loader.load(text)
     assert isinstance(loaded, dict)
@@ -196,3 +203,24 @@ def test_missing_column_span_is_rejected() -> None:
         parse_spec(mapping)
 
     assert caught.value.path == "layouts.content.areas[2].column_span"
+
+
+@pytest.mark.parametrize("token", [".nan", ".inf", "-.inf"])
+def test_non_finite_row_weight_is_rejected(tmp_path: Path, token: str) -> None:
+    old = (
+        "  content:\n"
+        "    rows:\n"
+        "      - weight: 1.0\n"
+        "      - weight: 0.8\n"
+        "      - weight: 4.6\n"
+        "      - weight: 0.6\n"
+    )
+    text = _spec_text().replace(old, old.replace("weight: 1.0", f"weight: {token}", 1), 1)
+    path = tmp_path / "spec.yaml"
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(SpecError) as caught:
+        load_spec(path)
+
+    assert caught.value.path == "layouts.content.rows[0].weight"
+    assert "finite" in caught.value.message

@@ -111,15 +111,9 @@ def min_one_groups(spec: Spec) -> dict[str, tuple[tuple[str, ...], ...]]:
     return groups
 
 
-def _first_min_one(groups: dict[str, tuple[tuple[str, ...], ...]]) -> dict[str, tuple[str, ...]]:
-    """Ambil kelompok pertama per layout untuk pemakaian luar schema."""
-    return {layout: layout_groups[0] for layout, layout_groups in groups.items() if layout_groups}
-
-
 DEFAULT_SPEC = default_spec()
 LAYOUT_RULES: dict[str, tuple[AreaRule, ...]] = layout_rules(DEFAULT_SPEC)
 MIN_ONE_GROUPS = min_one_groups(DEFAULT_SPEC)
-MIN_ONE_OF: dict[str, tuple[str, ...]] = _first_min_one(MIN_ONE_GROUPS)
 BLOCK_KINDS = {
     "text": "text",
     "bullets": "bullets",
@@ -611,47 +605,98 @@ def _code_payload(value: object, path: str) -> dict[str, object]:
 
 
 def _quote_payload(value: object, path: str) -> dict[str, object]:
-    """Validasi kutipan beserta sumber opsional."""
+    """Validasi kutipan beserta sumber opsional.
+
+    Math tidak diproses pada quote, sehingga dolar literal tidak ditafsirkan
+    sebagai pasangan math dan tidak perlu di-escape.
+    """
     mapping = _mapping(value, path)
     _reject_unknown(mapping, frozenset({"text", "source"}), path)
     payload: dict[str, object] = {
-        "text": _math_text(_require(mapping, "text", path), _field(path, "text"))
+        "text": _text(_require(mapping, "text", path), _field(path, "text"))
     }
     if "source" in mapping:
-        payload["source"] = _math_text(mapping["source"], _field(path, "source"))
+        payload["source"] = _text(mapping["source"], _field(path, "source"))
     return payload
 
 
+def _text_payload(value: object, path: str) -> dict[str, object]:
+    """Validasi payload teks: string langsung atau mapping dengan field ``text``."""
+    if not isinstance(value, Mapping):
+        return {"text": _math_text(value, path)}
+    mapping = _mapping(value, path)
+    _reject_unknown(mapping, frozenset({"text"}), path)
+    return {"text": _math_text(_require(mapping, "text", path), _field(path, "text"))}
+
+
+_TEXT_KINDS = frozenset({"text", "code", "quote"})
+
+
+def _kind_required(kinds: tuple[str, ...]) -> str:
+    """Pesan deterministik saat payload tidak dapat dipetakan ke satu kind."""
+    choices = ", ".join(kinds)
+    return f"kind wajib diisi karena payload tidak dapat dipetakan ke kind area; pilihan: {choices}"
+
+
+def _explicit_kind(
+    mapping: Mapping[str, object],
+    kinds: tuple[str, ...],
+    path: str,
+) -> tuple[str, object] | None:
+    """Ambil ``kind`` eksplisit dan buang field diskriminatornya."""
+    if "kind" not in mapping:
+        return None
+    kind = _text(mapping["kind"], _field(path, "kind"))
+    if kind not in kinds:
+        choices = ", ".join(kinds)
+        _fail(
+            DECK_SCHEMA,
+            _field(path, "kind"),
+            f"kind {kind!r} tidak diterima area ini; pilihan: {choices}",
+        )
+    return kind, {key: item for key, item in mapping.items() if key != "kind"}
+
+
+def _discriminator_kind(
+    mapping: Mapping[str, object],
+    kinds: tuple[str, ...],
+    path: str,
+) -> str | None:
+    """Pilih kind dari diskriminator opsional ``language`` atau ``source``."""
+    for key, kind in (("language", "code"), ("source", "quote")):
+        if key not in mapping:
+            continue
+        if kind not in kinds:
+            _fail(DECK_SCHEMA, path, _kind_required(kinds))
+        return kind
+    return None
+
+
 def _area_payload(rule: AreaRule, value: object, path: str) -> tuple[str, object]:
-    """Pilih kind author yang diterima area dan buang diskriminator ``kind``."""
+    """Pilih kind author yang diterima area secara deterministik.
+
+    Aturan: ``kind`` eksplisit selalu menang; tanpa ``kind``, ``language``
+    memilih code dan ``source`` memilih quote; bila tidak ada diskriminator dan
+    area menerima text, payload menjadi text; selain itu ``kind`` wajib diisi.
+    Area dengan satu kind non-teks langsung memakai kind tersebut.
+    """
     kinds = rule.accepted_kinds
-    if len(kinds) == 1:
+    if len(kinds) == 1 and kinds[0] not in _TEXT_KINDS:
         return kinds[0], value
     if isinstance(value, str):
         if "text" not in kinds:
-            _fail(DECK_SCHEMA, path, "payload teks tidak diterima area ini")
+            _fail(DECK_SCHEMA, path, _kind_required(kinds))
         return "text", value
     mapping = _mapping(value, path)
-    if "kind" in mapping:
-        kind = _text(mapping["kind"], _field(path, "kind"))
-        if kind not in kinds:
-            choices = ", ".join(kinds)
-            _fail(
-                DECK_SCHEMA,
-                _field(path, "kind"),
-                f"kind {kind!r} tidak diterima area ini; pilihan: {choices}",
-            )
-        return kind, {key: item for key, item in mapping.items() if key != "kind"}
-    if "language" in mapping and "code" in kinds:
-        return "code", value
-    if "source" in mapping and "quote" in kinds:
-        return "quote", value
-    choices = ", ".join(kinds)
-    _fail(
-        DECK_SCHEMA,
-        path,
-        f"payload ambigu; tambahkan kind atau field pembeda; pilihan: {choices}",
-    )
+    explicit = _explicit_kind(mapping, kinds, path)
+    if explicit is not None:
+        return explicit
+    discriminated = _discriminator_kind(mapping, kinds, path)
+    if discriminated is not None:
+        return discriminated, value
+    if "text" in kinds:
+        return "text", value
+    _fail(DECK_SCHEMA, path, _kind_required(kinds))
 
 
 def _block(rule: AreaRule, value: object, path: str) -> BlockIR:
@@ -660,7 +705,7 @@ def _block(rule: AreaRule, value: object, path: str) -> BlockIR:
     chart: ChartIR | None = None
     payload: dict[str, object]
     if kind == "text":
-        payload = {"text": _math_text(payload_value, path)}
+        payload = _text_payload(payload_value, path)
     elif kind == "bullets":
         payload = {"items": _math_list(payload_value, path)}
     elif kind == "metric":
