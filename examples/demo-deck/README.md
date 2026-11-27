@@ -35,7 +35,7 @@ visual berasal dari token dan template.
 | s10 | `chart-split` | Bar horizontal dan `text1` |
 | s11 | `chart` | Line, 2 seri, 6 kategori, `unit` |
 | s12 | `chart` | Donut, 1 seri, 4 kategori, `legend` 4 item |
-| s13 | `diagram` | PlantUML `01-flowchart.puml` |
+| s13 | `diagram` | Gambar `figures/out/01-flowchart.png` |
 | s14 | `prose` | Lead dan note |
 | s15 | `image-full` | Subtitle dan credit |
 | s16 | `image-split` | Body dan gambar |
@@ -80,12 +80,13 @@ bagian dengan ID yang sama.
 | `assets/nature.jpg` | Danau dan hutan hijau | Unsplash via Lorem Picsum, id 10 |
 | `assets/architecture.jpg` | Istana di atas lembah hutan | Unsplash via Lorem Picsum, id 1040 |
 
-| Diagram | Slide |
+| Gambar | Sumber | Slide |
 |---|---|---|
-| `diagrams/01-flowchart.puml` | s13 |
+| `figures/out/01-flowchart.png` | `figures/src/01-flowchart.puml` | s13 |
 
-PlantUML tidak ditulis inline di YAML. Setiap diagram hanya menunjuk berkas
-`.puml` dan menyertakan alt text.
+PlantUML tidak ditulis inline di YAML. Sumber diagram berada di `figures/src/`
+dan dirender menjadi PNG di `figures/out/` oleh `tools/figures/build.py`
+sebelum build. Deck hanya menunjuk PNG dan menyertakan alt text.
 
 ## Catatan
 
