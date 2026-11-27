@@ -2,6 +2,6 @@
   "figures/src/01-flowchart.puml": {
     "output": "figures/out/01-flowchart.png",
     "source_sha256": "f01580f847c35d50ff038ef370b2dd2f134a0a7700530d2604b57657a9e28ba7",
-    "output_sha256": "f9841ce18a2871658abd10812b974fe3370ece8baeeae9b5300128a87621ccb5"
+    "output_sha256": "007c5c5e1b858de5fd899953e3192638445c200e5b605e3c4f1a530f20968dd5"
   }
 }

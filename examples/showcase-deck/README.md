@@ -125,7 +125,7 @@ berada di `figures/src/` dan dirender menjadi PNG di `figures/out/` oleh
 Build indigo dijalankan dua kali dengan hasil hash yang sama:
 
 ```text
-output_sha256: 922510e8fe8e0981301ab11640c0008a6a71a7eba900e52c6bd34322db7a8457
+output_sha256: c7a260ef4f42d762455b4d4b63d851e32386aaaeac36039d85c83f3ad9044d98
 warnings: []
 slide: 29
 ```
@@ -134,7 +134,7 @@ Build tema kedua juga berhasil:
 
 ```text
 theme: hitam
-output_sha256: f11fbbb13be9d3dd5e822565b05d5e5d43c92972341602d800de9a58d1cf64d6
+output_sha256: 3d02bbbd7739ee1f3a6ffe33c60180ac2fc66aa19d48ccea85c03b2e4acd75a5
 warnings: []
 slide: 29
 ```
