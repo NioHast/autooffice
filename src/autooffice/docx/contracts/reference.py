@@ -46,6 +46,7 @@ REQUIRED_STYLE_IDS = frozenset(
         "TableCell",
         "TableCellRight",
         "TableCellCenter",
+        "TableLayout",
         "Figure",
         "ListParagraph",
         "Hyperlink",

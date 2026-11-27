@@ -9,9 +9,9 @@ Katalog memuat seluruh isi reference, termasuk style bawaan
 | Ringkasan | Nilai |
 | --- | --- |
 | Sumber | `src/autooffice/docx/data/formats/undip-msi/reference.docx` |
-| SHA-256 | `92e738b998fff35b1c86837cf2b3ec40936f824eeef132f0b606da1bfceb9fb8` |
-| Ukuran | 13311 byte (19 part) |
-| Style | 75 |
+| SHA-256 | `2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503` |
+| Ukuran | 13325 byte (19 part) |
+| Style | 76 |
 | Numbering | 3 abstractNum, 3 num, 15 level |
 | Footer | 3 |
 | Tema | major `Aptos Display`, minor `Aptos` |
@@ -137,6 +137,7 @@ setengah poin apa adanya (`w:sz`).
 | TableCellCenter | TableCellCenter | paragraph | Normal | — | — | — | — | — |
 | TableCellRight | TableCellRight | paragraph | Normal | — | — | — | — | — |
 | TableHeader | TableHeader | paragraph | Normal | — | — | ya | — | — |
+| TableLayout | TableLayout | table | TableNormal | — | — | — | — | — |
 | TableofFigures | table of figures | paragraph | Normal | Times New Roman | 24 | — | — | 000000 |
 | Title | Title | paragraph | Normal | tema majorHAnsi/majorBidi/majorEastAsia | 56 | — | — | — |
 | TitleChar | Title Char | character | DefaultParagraphFont | tema majorHAnsi/majorBidi/majorEastAsia | 56 | — | — | — |
@@ -217,6 +218,7 @@ setengah poin apa adanya (`w:sz`).
 | TableCellCenter | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | center | — | — | — | — | — |
 | TableCellRight | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | right | — | — | — | — | — |
 | TableHeader | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | center | — | — | — | — | — |
+| TableLayout | — | — | — | — | — | — | — | — |
 | TableofFigures | before=0 after=0 line=360 lineRule=auto | left=0 right=0 firstLine=0 | left | — | — | — | — | right@7937 leader=dot |
 | Title | after=80 line=240 lineRule=auto | — | center | — | — | — | — | — |
 | TitleChar | — | — | — | — | — | — | — | — |

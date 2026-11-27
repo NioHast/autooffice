@@ -8,9 +8,13 @@ Skrip ini opt-in dan tidak dipanggil gate. Pemakaian:
     uv run --with pywin32 python tools/quality/measure_table_style.py DOCX --check
     uv run --with pywin32 python tools/quality/measure_table_style.py DOCX --pages
 
-``--check`` menuntut header tabel rata tengah dan tebal, sel body rata kiri,
-serta border tabel 1 pt hitam. Daftar rapat dan longgar hanya dilaporkan agar
-perubahan perataan dapat dibandingkan dengan hasil sebelumnya. ``--pages``
+``--check`` mengiterasi semua tabel tingkat dokumen. Tabel isi harus memakai
+header center+bold, body sesuai style peran, dan border 1 pt hitam. Tabel
+``TableLayout`` harus tanpa border. Daftar rapat dan longgar hanya dilaporkan
+agar perubahan perataan dapat dibandingkan dengan hasil sebelumnya.
+
+Batasan: tabel bersarang dan sel gabungan tidak diukur per kolom karena
+``Table.Cell(row, column)`` tidak lagi menunjuk satu kolom logis. ``--pages``
 opt-in dan menambahkan jumlah halaman Word setelah repaginasi, tanpa
 memperbarui field.
 """
@@ -26,7 +30,11 @@ WD_STATISTIC_PAGES = 2
 HEADER_ALIGNMENT = 1
 BODY_ALIGNMENT = 0
 BOLD = -1
+BORDER_LINE_STYLE_NONE = 0
 BORDER_LINE_STYLE_SINGLE = 1
+# Word mengembalikan 9999999 (wdUndefined) untuk border style yang seluruhnya
+# nil; nilai itu bukan border yang terlihat.
+BORDER_LINE_STYLE_UNDEFINED = 9999999
 BORDER_WIDTH_1PT = 8
 BORDER_COLOR_BLACK = 0
 BORDER_SIDES = (
@@ -44,6 +52,7 @@ ALIGNMENT_NAMES = {
     3: "justify",
 }
 LIST_STYLES = ("Compact", "First Paragraph")
+TABLE_LAYOUT_STYLE = "TableLayout"
 
 
 def _paragraph(paragraph: Any) -> dict[str, Any]:
@@ -57,11 +66,8 @@ def _paragraph(paragraph: Any) -> dict[str, Any]:
     }
 
 
-def _table_roles(document: Any) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-    """Ukur paragraf pertama sel header dan sel body tabel pertama."""
-    if document.Tables.Count == 0:
-        return None, None
-    table = document.Tables(1)
+def _table_roles(table: Any) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Ukur paragraf pertama sel header dan sel body satu tabel."""
     header = _paragraph(table.Cell(1, 1).Range.Paragraphs(1))
     body = None
     if table.Rows.Count >= 2:
@@ -69,11 +75,8 @@ def _table_roles(document: Any) -> tuple[dict[str, Any] | None, dict[str, Any] |
     return header, body
 
 
-def _body_columns(document: Any) -> list[dict[str, Any]]:
-    """Ukur paragraf pertama setiap sel body pada baris kedua tabel pertama."""
-    if document.Tables.Count == 0:
-        return []
-    table = document.Tables(1)
+def _body_columns(table: Any) -> list[dict[str, Any]]:
+    """Ukur paragraf pertama setiap sel body pada baris kedua satu tabel."""
     if table.Rows.Count < 2:
         return []
     return [
@@ -83,7 +86,7 @@ def _body_columns(document: Any) -> list[dict[str, Any]]:
 
 
 def _borders(table: Any) -> dict[str, dict[str, int]]:
-    """Ukur border efektif tabel pertama dari Word."""
+    """Ukur border efektif satu tabel dari Word."""
     result: dict[str, dict[str, int]] = {}
     for name, index in BORDER_SIDES:
         border = table.Borders(index)
@@ -93,6 +96,26 @@ def _borders(table: Any) -> dict[str, dict[str, int]]:
             "color": int(border.Color),
         }
     return result
+
+
+def _table(table: Any, index: int) -> dict[str, Any]:
+    """Ukur satu tabel beserta peran header, body, dan bordernya."""
+    style = str(table.Style.NameLocal)
+    header, body = _table_roles(table)
+    return {
+        "index": index,
+        "style": style,
+        "is_layout": style == TABLE_LAYOUT_STYLE,
+        "header": header,
+        "body": body,
+        "body_columns": _body_columns(table),
+        "borders": _borders(table),
+    }
+
+
+def _tables(document: Any) -> list[dict[str, Any]]:
+    """Ukur semua tabel tingkat dokumen."""
+    return [_table(document.Tables(index), index) for index in range(1, document.Tables.Count + 1)]
 
 
 def _lists(document: Any) -> dict[str, dict[str, Any]]:
@@ -128,13 +151,9 @@ def measure(path: Path, *, include_pages: bool = False) -> dict[str, Any]:
             ReadOnly=True,
             AddToRecentFiles=False,
         )
-        header, body = _table_roles(document)
         result = {
             "path": str(path),
-            "header": header,
-            "body": body,
-            "body_columns": _body_columns(document),
-            "borders": _borders(document.Tables(1)) if document.Tables.Count else {},
+            "tables": _tables(document),
             "lists": _lists(document),
         }
         if include_pages:
@@ -148,45 +167,83 @@ def measure(path: Path, *, include_pages: bool = False) -> dict[str, Any]:
         application.Quit()
 
 
-def _check(result: dict[str, Any]) -> list[str]:
-    """Kembalikan daftar kegagalan ekspektasi hasil efektif."""
+def _check_content_table(table: dict[str, Any]) -> list[str]:
+    """Periksa satu tabel isi: header, body per kolom, dan border."""
+    prefix = f"tabel {table['index']}"
     failures: list[str] = []
-    header = result.get("header")
-    body = result.get("body")
+    header = table.get("header")
+    body = table.get("body")
     if header is None:
-        failures.append("tabel tidak ditemukan")
+        failures.append(f"{prefix}: header tidak ditemukan")
     else:
         if header["alignment"] != HEADER_ALIGNMENT:
-            failures.append(f"header align {header['alignment']}, diharapkan {HEADER_ALIGNMENT}")
+            failures.append(
+                f"{prefix}: header align {header['alignment']}, diharapkan {HEADER_ALIGNMENT}"
+            )
         if header["bold"] != BOLD:
-            failures.append(f"header bold {header['bold']}, diharapkan {BOLD}")
+            failures.append(f"{prefix}: header bold {header['bold']}, diharapkan {BOLD}")
     if body is None:
-        failures.append("baris body tabel tidak ditemukan")
-    elif body["alignment"] != BODY_ALIGNMENT:
-        failures.append(f"body align {body['alignment']}, diharapkan {BODY_ALIGNMENT}")
-    for index, column in enumerate(result.get("body_columns") or [], start=1):
+        failures.append(f"{prefix}: baris body tidak ditemukan")
+    else:
+        if body["alignment"] != BODY_ALIGNMENT:
+            failures.append(
+                f"{prefix}: body align {body['alignment']}, diharapkan {BODY_ALIGNMENT}"
+            )
+    for index, column in enumerate(table.get("body_columns") or [], start=1):
         style = column["style"]
         if style == "TableCellRight" and column["alignment"] != 2:
-            failures.append(f"body kolom {index} align {column['alignment']}, diharapkan 2 (right)")
+            failures.append(
+                f"{prefix}: body kolom {index} align {column['alignment']}, diharapkan 2 (right)"
+            )
         if style == "TableCellCenter" and column["alignment"] != 1:
             failures.append(
-                f"body kolom {index} align {column['alignment']}, diharapkan 1 (center)"
+                f"{prefix}: body kolom {index} align {column['alignment']}, diharapkan 1 (center)"
             )
         if style == "TableCell" and column["alignment"] != BODY_ALIGNMENT:
             failures.append(
-                f"body kolom {index} align {column['alignment']}, "
+                f"{prefix}: body kolom {index} align {column['alignment']}, "
                 f"diharapkan {BODY_ALIGNMENT} (left)"
             )
-    borders = result.get("borders") or {}
+    borders = table.get("borders") or {}
     if not borders:
-        failures.append("border tabel tidak ditemukan")
+        failures.append(f"{prefix}: border tidak ditemukan")
     for name, value in borders.items():
         if value["line_style"] != BORDER_LINE_STYLE_SINGLE:
-            failures.append(f"border {name} style {value['line_style']}, diharapkan single")
+            failures.append(
+                f"{prefix}: border {name} style {value['line_style']}, diharapkan single"
+            )
         if value["width"] != BORDER_WIDTH_1PT:
-            failures.append(f"border {name} width {value['width']}, diharapkan 1 pt")
+            failures.append(f"{prefix}: border {name} width {value['width']}, diharapkan 1 pt")
         if value["color"] != BORDER_COLOR_BLACK:
-            failures.append(f"border {name} color {value['color']}, diharapkan hitam")
+            failures.append(f"{prefix}: border {name} color {value['color']}, diharapkan hitam")
+    return failures
+
+
+def _check_layout_table(table: dict[str, Any]) -> list[str]:
+    """Periksa tabel layout: seluruh border harus tidak ada."""
+    prefix = f"tabel {table['index']}"
+    failures: list[str] = []
+    no_border = {BORDER_LINE_STYLE_NONE, BORDER_LINE_STYLE_UNDEFINED}
+    for name, value in (table.get("borders") or {}).items():
+        if value["line_style"] not in no_border:
+            failures.append(
+                f"{prefix}: border layout {name} style {value['line_style']}, "
+                "diharapkan tanpa border"
+            )
+    return failures
+
+
+def _check(result: dict[str, Any]) -> list[str]:
+    """Kembalikan daftar kegagalan ekspektasi hasil efektif."""
+    tables = result.get("tables") or []
+    if not tables:
+        return ["tabel tidak ditemukan"]
+    failures: list[str] = []
+    for table in tables:
+        if table["is_layout"]:
+            failures.extend(_check_layout_table(table))
+        else:
+            failures.extend(_check_content_table(table))
     return failures
 
 
@@ -196,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("docx", type=Path, help="berkas DOCX yang diukur")
     parser.add_argument("--json", action="store_true", help="cetak hasil sebagai JSON")
     parser.add_argument(
-        "--check", action="store_true", help="gagalkan bila header/body tidak sesuai"
+        "--check", action="store_true", help="gagalkan bila tabel/daftar tidak sesuai"
     )
     parser.add_argument(
         "--pages",
@@ -217,23 +274,26 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        for role in ("header", "body"):
-            value = result[role]
-            if value is not None:
+        for table in result["tables"]:
+            kind = "layout" if table["is_layout"] else "content"
+            print(f"table {table['index']}: style={table['style']} ({kind})")
+            for role in ("header", "body"):
+                value = table[role]
+                if value is not None:
+                    print(
+                        f"{role}: style={value['style']} align={value['alignment']} "
+                        f"({value['alignment_name']}) bold={value['bold']}"
+                    )
+            for index, column in enumerate(table["body_columns"], start=1):
                 print(
-                    f"{role}: style={value['style']} align={value['alignment']} "
-                    f"({value['alignment_name']}) bold={value['bold']}"
+                    f"body column {index}: style={column['style']} "
+                    f"align={column['alignment']} ({column['alignment_name']})"
                 )
-        for index, column in enumerate(result["body_columns"], start=1):
-            print(
-                f"body column {index}: style={column['style']} "
-                f"align={column['alignment']} ({column['alignment_name']})"
-            )
-        for name, value in result["borders"].items():
-            print(
-                f"border {name}: style={value['line_style']} width={value['width']} "
-                f"(1 pt) color={value['color']} (hitam)"
-            )
+            for name, value in table["borders"].items():
+                print(
+                    f"border {name}: style={value['line_style']} width={value['width']} "
+                    f"color={value['color']}"
+                )
         for style, value in result["lists"].items():
             print(
                 f"list {style}: align={value['alignment']} ({value['alignment_name']}) "

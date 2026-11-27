@@ -4,12 +4,18 @@ Pandoc memakai satu style paragraf yang sama untuk seluruh sel tabel, sehingga
 header tidak dapat dibedakan dari body. Filter ini membungkus paragraf sel
 header dengan ``Div`` ``custom-style`` :data:`TABLE_HEADER_STYLE`; paragraf sel
 body memakai :data:`TABLE_CELL_STYLE`, :data:`TABLE_CELL_RIGHT_STYLE`, atau
-:data:`TABLE_CELL_CENTER_STYLE` mengikuti perataan kolom Markdown.
+:data:`TABLE_CELL_CENTER_STYLE` mengikuti perataan kolom Markdown. Tabel yang
+didahului ``<!-- tabel-transparan -->`` tetap tabel tata letak: filter hanya
+memasang ``tblStyle`` :data:`TABLE_LAYOUT_STYLE` dan tidak menyentuh sel.
 
 Pandoc hanya memetakan ``custom-style`` menjadi ``w:pStyle`` bila ``Div``
 membungkus ``Para``. Sel tabel Markdown umumnya berisi ``Plain``, jadi blok itu
-diubah menjadi ``Para`` lebih dulu. Blok non-paragraf dibiarkan agar daftar,
-gambar, dan persamaan di dalam sel tidak kehilangan gayanya sendiri.
+diubah menjadi ``Para`` lebih dulu.
+
+Batasan: blok non-paragraf di dalam sel (list, code block, figure, persamaan)
+dibiarkan apa adanya. Blok itu tidak mendapat style peran dan perataan kolom
+tidak berlaku karena ``w:pStyle`` hanya menempel pada paragraf, bukan wadah
+blok; memperbaikinya memerlukan package pass setelah render yang dilarang.
 """
 
 from collections.abc import Mapping
@@ -21,6 +27,7 @@ from ..reference_styles import (
     TABLE_CELL_RIGHT_STYLE,
     TABLE_CELL_STYLE,
     TABLE_HEADER_STYLE,
+    TABLE_LAYOUT_STYLE,
     TABLE_ROLE_STYLE_IDS,
 )
 
@@ -29,6 +36,7 @@ __all__ = [
     "TABLE_CELL_RIGHT_STYLE",
     "TABLE_CELL_STYLE",
     "TABLE_HEADER_STYLE",
+    "TABLE_LAYOUT_STYLE",
     "TABLE_ROLE_STYLE_IDS",
     "apply",
 ]
@@ -48,12 +56,55 @@ def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, 
 def _style_blocks(value: object) -> Any:
     """Telusuri blok dan terapkan style sel pada setiap node ``Table``."""
     if isinstance(value, list):
-        return [_style_blocks(item) for item in value]
+        result: list[Any] = []
+        for index, item in enumerate(value):
+            if isinstance(item, dict) and item.get("t") == "Table":
+                previous = value[index - 1] if index else None
+                result.append(
+                    _style_layout_table(item) if _is_layout_marker(previous) else _style_table(item)
+                )
+            else:
+                result.append(_style_blocks(item))
+        return result
     if not isinstance(value, dict):
         return value
     if value.get("t") == "Table":
         return _style_table(value)
     return {key: _style_blocks(item) for key, item in value.items()}
+
+
+def _is_layout_marker(block: object) -> bool:
+    """True bila blok adalah ``RawBlock`` html ``tabel-transparan``."""
+    if not isinstance(block, dict) or block.get("t") != "RawBlock":
+        return False
+    content = block.get("c")
+    return (
+        isinstance(content, list)
+        and len(content) >= 2
+        and content[0] == "html"
+        and isinstance(content[1], str)
+        and "tabel-transparan" in content[1]
+    )
+
+
+def _style_layout_table(table: dict[str, Any]) -> dict[str, Any]:
+    """Pasang ``tblStyle`` layout tanpa memberi style peran pada sel."""
+    content = table.get("c")
+    if not isinstance(content, list) or not content:
+        return table
+    attributes = content[0]
+    if not isinstance(attributes, list) or len(attributes) < 3:
+        return table
+    pairs = attributes[2]
+    if not isinstance(pairs, list):
+        pairs = []
+        attributes[2] = pairs
+    for pair in pairs:
+        if isinstance(pair, list) and len(pair) == 2 and pair[0] == "custom-style":
+            pair[1] = TABLE_LAYOUT_STYLE
+            return table
+    pairs.append(["custom-style", TABLE_LAYOUT_STYLE])
+    return table
 
 
 def _style_table(table: dict[str, Any]) -> dict[str, Any]:

@@ -44,6 +44,7 @@ REQUIRED_STYLE_IDS = frozenset(
         "TableCell",
         "TableCellRight",
         "TableCellCenter",
+        "TableLayout",
         "Figure",
         "ListParagraph",
         "Hyperlink",
@@ -386,6 +387,26 @@ def test_reference_figure_table_has_no_borders(tmp_path: Path) -> None:
         assert border is not None, side
         assert border.get(_tag("val")) == "nil", side
     assert figure_table.find(_tag("tblStylePr")) is None
+
+
+def test_reference_has_table_layout_without_borders(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    build = _run(BUILD_SCRIPT, "--out", reference)
+    assert build.returncode == 0, build.stderr
+
+    styles = _styles(reference)
+    layout = styles["TableLayout"]
+    assert layout.get(_tag("type")) == "table"
+    assert layout.find(_tag("basedOn")).get(_tag("val")) == "TableNormal"
+    borders = layout.find(f"{_tag('tblPr')}/{_tag('tblBorders')}")
+    assert borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        assert borders.find(_tag(side)).get(_tag("val")) == "nil"
+    assert layout.find(_tag("tblStylePr")) is None
+
+    table_margins = styles["Table"].find(f"{_tag('tblPr')}/{_tag('tblCellMar')}")
+    layout_margins = layout.find(f"{_tag('tblPr')}/{_tag('tblCellMar')}")
+    assert etree.tostring(layout_margins) == etree.tostring(table_margins)
 
 
 def test_reference_has_a4_geometry_and_three_footers(tmp_path: Path) -> None:

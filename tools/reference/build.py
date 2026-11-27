@@ -412,46 +412,6 @@ FOOTER_PARTS = {
     "even": "word/footer-empty.xml",
 }
 
-REQUIRED_STYLE_IDS = (
-    "Normal",
-    "BodyText",
-    "Heading1",
-    "Heading2",
-    "Heading3",
-    "TableCaption",
-    "ImageCaption",
-    "SourceCode",
-    "VerbatimChar",
-    "TOC1",
-    "TOC2",
-    "TOC3",
-    "TOCHeading",
-    "ListHeading",
-    "TableofFigures",
-    "Table",
-    "TableHeader",
-    "TableCell",
-    "TableCellRight",
-    "TableCellCenter",
-    "FigureTable",
-    "Figure",
-    "ListParagraph",
-    "Hyperlink",
-    "Bibliography",
-    "ForeignTerm",
-    "AbstractBody",
-    "AbstractKeywords",
-    "Equation",
-    "CoverTitle",
-    "CoverSubtitle",
-    "CoverName",
-    "CoverInstitution",
-    "CoverCourse",
-    "CoverLecturer",
-    "CoverImage",
-    "CoverLine",
-)
-
 
 def _w(local_name: str) -> str:
     """Kembalikan nama tag WordprocessingML."""
@@ -1268,6 +1228,27 @@ def _style_table_cell_center(spec: ReferenceSpec) -> etree._Element:
     return _style_table_cell_role(spec, "TableCellCenter", alignment="center", bold=False)
 
 
+def _style_table_layout(spec: ReferenceSpec) -> etree._Element:
+    """Buat style ``TableLayout`` untuk tabel tata letak tanpa border.
+
+    Tabel tata letak ditandai ``<!-- tabel-transparan -->``. Style ini memakai
+    margin sel yang sama dengan tabel isi, tetapi seluruh border ``nil`` dan
+    tidak memasang format kondisional baris.
+    """
+
+    style = _new_style("TableLayout", style_type="table")
+    _add_style_name(style, "TableLayout")
+    _add_style_child(style, "basedOn", "TableNormal")
+    _add_style_child(style, "uiPriority", "59")
+    _add_bool(style, "qFormat")
+
+    tbl_pr = etree.SubElement(style, _w("tblPr"))
+    _add_property(tbl_pr, "tblInd", {"w": "0", "type": "dxa"})
+    _add_table_no_borders(tbl_pr)
+    _add_table_cell_margins(tbl_pr, spec)
+    return style
+
+
 def _style_figure() -> etree._Element:
     """Buat style paragraf gambar yang mewarisi ``Normal``."""
 
@@ -1517,6 +1498,7 @@ def _style_replacements(spec: ReferenceSpec) -> dict[str, etree._Element]:
         "TableCell": _style_table_cell(spec),
         "TableCellRight": _style_table_cell_right(spec),
         "TableCellCenter": _style_table_cell_center(spec),
+        "TableLayout": _style_table_layout(spec),
         "FigureTable": _style_figure_table(spec),
         "Figure": _style_figure(),
         "ListParagraph": _style_list_paragraph(spec),

@@ -617,9 +617,9 @@ def test_examples_have_expected_bibliography_entries(tmp_path: Path) -> None:
 
 
 BASE_EXAMPLE_HASHES = {
-    "thesis-single": "57a131353d7b6f7e4b3fa7f0fef93d323b4b097c8a9522e69ebe552a16f82a19",
-    "proposal-single": "1cc8608624c99f58038623788ee02a58f3b1f53fb9022190c41ec75cd35c7645",
-    "assignment-single": "77e69f01743571cf850160af87b2647cd53129b402264bc40610b45f93c91ce6",
+    "thesis-single": "e1dc4cb0dbe38777be44e014fefc34653f852ca801bf8fe064543bb6b18fc517",
+    "proposal-single": "c36990265080096a28fa4e7440c3df4b52a94608858d8c4194894f456ddf2bb0",
+    "assignment-single": "f235255d20b2ed1604d8c7d30f779b97fa810bc336afc75a36749d25a42e0f8e",
 }
 
 

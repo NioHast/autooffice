@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "path": "src/autooffice/docx/data/formats/undip-msi/reference.docx",
-    "sha256": "92e738b998fff35b1c86837cf2b3ec40936f824eeef132f0b606da1bfceb9fb8",
-    "bytes": 13311,
+    "sha256": "2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503",
+    "bytes": 13325,
     "partCount": 19
   },
   "theme": {
@@ -2683,6 +2683,34 @@
       },
       "tabs": [],
       "jc": "center",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TableLayout",
+      "name": "TableLayout",
+      "type": "table",
+      "basedOn": "TableNormal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": null,
+      "ind": null,
+      "tabs": [],
+      "jc": null,
       "keepNext": null,
       "keepLines": null,
       "outlineLvl": null,

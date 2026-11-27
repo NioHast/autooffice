@@ -98,7 +98,12 @@ Registry menjalankan transformasi dengan urutan tetap:
 1. `captions` menulis label dan nomor `bab.urut` pada caption tabel/gambar.
 2. `tables` membungkus paragraf sel header dengan style `TableHeader` dan sel
    body dengan `TableCell`, `TableCellRight`, atau `TableCellCenter` mengikuti
-   perataan kolom; sel non-paragraf dibiarkan.
+   perataan kolom; sel non-paragraf dibiarkan. Tabel yang didahului marker
+   `<!-- tabel-transparan -->` memakai `tblStyle` `TableLayout` tanpa border
+   dan tanpa style peran sel. Batasan: sel yang berisi list, code block,
+   figure, atau persamaan tidak mendapat style peran dan perataan kolom karena
+   `w:pStyle` hanya berlaku pada paragraf; memperbaikinya butuh package pass
+   setelah render yang dilarang.
 3. `toc` mengganti marker `<!-- daftar-isi -->` dengan judul `TOCHeading` dan
    satu field `TOC`.
 4. `equations` memberi nomor `(bab.n)` pada persamaan display.

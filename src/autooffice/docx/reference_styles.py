@@ -1,8 +1,8 @@
-"""Style paragraf yang wajib ada pada reference sebelum Pandoc merender.
+"""Style yang wajib ada pada reference sebelum Pandoc merender.
 
 Filter menulis nama style ini ke AST. Bila reference tidak mendefinisikannya,
-Pandoc membuang format yang diminta, jadi pipeline memeriksa keberadaannya
-sebelum menjalankan Pandoc.
+Pandoc membuang format yang diminta, jadi pipeline memeriksa keberadaan dan
+tipe style sebelum menjalankan Pandoc.
 """
 
 LIST_HEADING_STYLE = "ListHeading"
@@ -10,10 +10,19 @@ TABLE_HEADER_STYLE = "TableHeader"
 TABLE_CELL_STYLE = "TableCell"
 TABLE_CELL_RIGHT_STYLE = "TableCellRight"
 TABLE_CELL_CENTER_STYLE = "TableCellCenter"
+TABLE_LAYOUT_STYLE = "TableLayout"
 TABLE_ROLE_STYLE_IDS = (
     TABLE_HEADER_STYLE,
     TABLE_CELL_STYLE,
     TABLE_CELL_RIGHT_STYLE,
     TABLE_CELL_CENTER_STYLE,
 )
-REQUIRED_REFERENCE_STYLE_IDS = (LIST_HEADING_STYLE, *TABLE_ROLE_STYLE_IDS)
+REQUIRED_REFERENCE_STYLES = {
+    LIST_HEADING_STYLE: "paragraph",
+    TABLE_HEADER_STYLE: "paragraph",
+    TABLE_CELL_STYLE: "paragraph",
+    TABLE_CELL_RIGHT_STYLE: "paragraph",
+    TABLE_CELL_CENTER_STYLE: "paragraph",
+    TABLE_LAYOUT_STYLE: "table",
+}
+REQUIRED_REFERENCE_STYLE_IDS = tuple(REQUIRED_REFERENCE_STYLES)

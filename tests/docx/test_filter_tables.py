@@ -199,6 +199,63 @@ def test_cell_alignment_is_reset_to_default() -> None:
     assert body_cell[1] == ALIGN_DEFAULT
 
 
+def test_layout_marker_sets_table_layout_without_cell_styles() -> None:
+    marker = {"t": "RawBlock", "c": ["html", "<!-- tabel-transparan -->"]}
+    document = _document(marker, _table(_row("Kiri", "Kanan"), _row("satu", "dua")))
+
+    result = tables.apply(document, {})
+
+    table = result["blocks"][1]
+    assert ["custom-style", "TableLayout"] in table["c"][0][2]
+    header_cell = table["c"][3][1][0][1][0]
+    assert header_cell[4][0]["t"] == "Plain"
+    assert header_cell[1] == ALIGN_DEFAULT
+
+
+def test_table_without_caption_marker_keeps_content_style() -> None:
+    marker = {"t": "RawBlock", "c": ["html", "<!-- tabel-tanpa-caption -->"]}
+    document = _document(marker, _table(_row("Kiri", "Kanan"), _row("satu", "dua")))
+
+    result = tables.apply(document, {})
+
+    table = result["blocks"][1]
+    assert not any(pair[0] == "custom-style" for pair in table["c"][0][2])
+    header, body = _block_styles(result)
+    assert header == ["TableHeader", "TableHeader"]
+    assert body == ["TableCell", "TableCell"]
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        pytest.param(
+            {"t": "BulletList", "c": [[{"t": "Plain", "c": _inlines("butir")}]]},
+            id="list",
+        ),
+        pytest.param({"t": "CodeBlock", "c": [["", [], []], "kode"]}, id="code"),
+        pytest.param(
+            {
+                "t": "Figure",
+                "c": [["", [], []], [None, []], [[{"t": "Plain", "c": _inlines("gambar")}]]],
+            },
+            id="figure",
+        ),
+    ],
+)
+def test_non_paragraph_cell_blocks_are_left_unstyled(block: dict[str, Any]) -> None:
+    header = _row("Kanan", alignments=[ALIGN_RIGHT])
+    body_cell = [["", [], []], ALIGN_RIGHT, 1, 1, [block]]
+    body = [["", [], []], [body_cell]]
+    document = _document(_table(header, body, alignments=[ALIGN_RIGHT]))
+
+    result = tables.apply(document, {})
+
+    cell = result["blocks"][0]["c"][4][0][3][0][1][0]
+    assert cell[4][0]["t"] == block["t"]
+    assert cell[1] == ALIGN_DEFAULT
+    assert "custom-style" not in str(cell)
+
+
 def test_transform_is_idempotent() -> None:
     document = _document(_table(_row("Kolom A"), _row("satu")))
 
@@ -289,7 +346,13 @@ def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
 
     table = next(document.iter(_tag("tbl")))
     rows = table.findall(_tag("tr"))
-    assert rows
+    assert len(rows) == 4
+    assert sum(len(row.findall(_tag("tc"))) for row in rows) == 12
+    for row in rows:
+        cells = row.findall(_tag("tc"))
+        assert len(cells) == 3
+        for cell in cells:
+            assert cell.findall(_tag("p")), "sel tanpa paragraf"
     expected_body = [
         ["TableCell", "TableCellRight", "TableCellCenter"],
         ["TableCell", "TableCellRight", "TableCellCenter"],
@@ -306,6 +369,45 @@ def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
 
     style_ids = {style.get(_tag("styleId")) for style in styles.findall(_tag("style"))}
     assert {"TableHeader", "TableCell", "TableCellRight", "TableCellCenter"} <= style_ids
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
+def test_pandoc_writes_table_layout_without_borders_or_role_styles(tmp_path: Path) -> None:
+    markdown = tmp_path / "layout.md"
+    markdown.write_text(
+        "# Bab\n\n<!-- tabel-transparan -->\n\n| Kiri | Kanan |\n| --- | --- |\n| satu | dua |\n",
+        encoding="utf-8",
+    )
+    filtered = tables.apply(_pandoc_json(markdown), {})
+    output = tmp_path / "layout.docx"
+    _pandoc_docx(filtered, output)
+
+    with zipfile.ZipFile(output) as archive:
+        document = etree.fromstring(archive.read("word/document.xml"))
+        styles = etree.fromstring(archive.read("word/styles.xml"))
+        document_xml = archive.read("word/document.xml").decode("utf-8")
+
+    table = next(document.iter(_tag("tbl")))
+    table_style = table.find(f"{_tag('tblPr')}/{_tag('tblStyle')}")
+    assert table_style is not None
+    assert table_style.get(_tag("val")) == "TableLayout"
+    for cell in table.iter(_tag("tc")):
+        for paragraph in cell.iter(_tag("p")):
+            style = paragraph.find(f"{_tag('pPr')}/{_tag('pStyle')}")
+            assert style is None or style.get(_tag("val")) not in tables.TABLE_ROLE_STYLE_IDS
+
+    layout = next(
+        style
+        for style in styles.findall(_tag("style"))
+        if style.get(_tag("styleId")) == "TableLayout"
+    )
+    borders = layout.find(f"{_tag('tblPr')}/{_tag('tblBorders')}")
+    assert borders is not None
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        assert borders.find(_tag(side)).get(_tag("val")) == "nil"
+    assert layout.find(_tag("tblStylePr")) is None
+    assert "tabel-transparan" not in document_xml
 
 
 @pytest.mark.integration

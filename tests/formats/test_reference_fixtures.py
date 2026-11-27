@@ -38,6 +38,33 @@ def _styles(reference: Path) -> dict[str, etree._Element]:
     }
 
 
+def _reference_with_style_type(
+    source: Path,
+    target: Path,
+    style_id: str,
+    style_type: str,
+) -> None:
+    """Salin reference sambil mengubah ``w:type`` satu style wajib."""
+    with zipfile.ZipFile(source) as archive:
+        parts = {
+            info.filename: archive.read(info.filename)
+            for info in archive.infolist()
+            if not info.is_dir()
+        }
+    styles = etree.fromstring(parts["word/styles.xml"])
+    for style in styles.findall(_tag("style")):
+        if style.get(_tag("styleId")) == style_id:
+            style.set(_tag("type"), style_type)
+    parts["word/styles.xml"] = etree.tostring(
+        styles,
+        encoding="UTF-8",
+        xml_declaration=True,
+    )
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in parts.items():
+            archive.writestr(name, data)
+
+
 def _reference_without_style(source: Path, target: Path, style_id: str) -> None:
     """Salin reference sambil menghapus satu style wajib."""
     with zipfile.ZipFile(source) as archive:
@@ -139,3 +166,32 @@ def test_reference_without_required_style_fails_package_verify(
     assert error.value.code == "PACKAGE-VERIFY"
     assert "style wajib" in error.value.message
     assert style_id in error.value.message
+    assert "Gunakan reference bawaan" in error.value.message
+    assert "tools/reference/build.py" in error.value.message
+
+
+def test_reference_with_wrong_style_type_fails_package_verify(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.docx"
+    _reference_with_style_type(ALIEN_REFERENCE, reference, "TableLayout", "paragraph")
+    source = tmp_path / "document.md"
+    source.write_text(
+        "---\ntoc: false\ncaptions:\n  enabled: false\n---\n\n# Bab\n\nTeks.\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(PipelineError) as error:
+        pipeline.build_document(
+            source,
+            tmp_path / "out.docx",
+            _UnusedPackage(),
+            pipeline.PipelineOptions(
+                reference=reference,
+                runner=_unexpected_runner,
+                pandoc_version="3.13",
+            ),
+        )
+
+    assert error.value.code == "PACKAGE-VERIFY"
+    assert "tipe salah" in error.value.message
+    assert "TableLayout" in error.value.message
+    assert "jalankan" in error.value.message
