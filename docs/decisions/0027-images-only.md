@@ -42,8 +42,9 @@ authoring figures menghasilkan berkas gambar, dan engine hanya menerima gambar.
    images-only; ADR ini hanya membekukan arah dan larangan render di engine.
 4. **Figures adalah alat authoring terpisah.** Source ditulis di `figures/src/`
    (PlantUML, skrip matplotlib, atau source lain yang disepakati). Render
-   menghasilkan PNG atau JPEG di `figures/out/` dan manifest
-   `figures/figures.json`. Alatnya adalah skrip build figures di `tools/`.
+   menghasilkan PNG di `figures/out/` dan manifest `figures/figures.json`.
+   JPEG adalah aset foto naskah atau deck, bukan output figures. Alatnya adalah
+   skrip build figures di `tools/`.
 5. **Manifest adalah graf source ke output.** `figures/figures.json` mencatat
    pasangan source, `output`, `source_sha256`, dan `output_sha256`. Manifest
    dihasilkan alat figures; penulis tidak menyuntingnya manual.

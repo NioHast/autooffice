@@ -310,6 +310,129 @@ def test_check_json_rejects_manual_caption_prefix(
     assert "Tabel 1.1" in str(issues[0]["message"])
 
 
+def test_check_json_ignores_caption_like_line_outside_table(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _document(
+        tmp_path,
+        body=("# Pendahuluan\n\n: Tabel 1.1 hanya catatan biasa\n\n# Penutup\n\nTeks penutup.\n"),
+    )
+
+    code, payload, stderr = _json_result(capsys, ["check", str(source), "--json"])
+
+    assert code == 0
+    assert stderr == ""
+    assert payload == {"ok": True, "kind": "docx", "issues": [], "warnings": []}
+
+
+def test_check_json_rejects_manual_caption_prefix_below_table(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _document(
+        tmp_path,
+        body=(
+            "# Pendahuluan\n\n"
+            "| A | B |\n"
+            "| --- | --- |\n"
+            "| 1 | 2 |\n\n"
+            ": Tabel 1.1 Manual\n\n"
+            "# Penutup\n\nTeks penutup.\n"
+        ),
+    )
+
+    code, payload, stderr = _json_result(capsys, ["check", str(source), "--json"])
+
+    assert code == 1
+    assert stderr == ""
+    issues = payload["issues"]
+    assert isinstance(issues, list)
+    assert issues[0]["code"] == "CAPTION-TEXT-PREFIX"
+    assert "caption tabel" in str(issues[0]["message"])
+
+
+def test_check_json_ignores_figure_prefix_inside_table_cell(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _document(
+        tmp_path,
+        body=(
+            "# Pendahuluan\n\n"
+            ": Data\n\n"
+            "| A | B |\n"
+            "| --- | --- |\n"
+            "| ![Gambar 1.1 Foto](gambar/foto.png) | 1 |\n\n"
+            "# Penutup\n\nTeks penutup.\n"
+        ),
+    )
+
+    code, payload, stderr = _json_result(capsys, ["check", str(source), "--json"])
+
+    assert code == 0
+    assert stderr == ""
+    assert payload["ok"] is True
+    assert payload["issues"] == []
+
+
+def test_check_json_rejects_figure_prefix_in_body(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _document(
+        tmp_path,
+        body=(
+            "# Pendahuluan\n\n![Gambar 1.1 Foto](gambar/foto.png)\n\n# Penutup\n\nTeks penutup.\n"
+        ),
+    )
+
+    code, payload, stderr = _json_result(capsys, ["check", str(source), "--json"])
+
+    assert code == 1
+    assert stderr == ""
+    issues = payload["issues"]
+    assert isinstance(issues, list)
+    assert issues[0]["code"] == "CAPTION-TEXT-PREFIX"
+    assert "caption gambar" in str(issues[0]["message"])
+
+
+def test_check_json_still_rejects_plantuml_with_caption_like_line(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = _document(
+        tmp_path,
+        body=(
+            "# Pendahuluan\n\n"
+            ": Tabel 1.1 hanya catatan biasa\n\n"
+            "```plantuml\n@startuml\nA -> B\n@enduml\n```\n"
+        ),
+    )
+
+    code, payload, stderr = _json_result(capsys, ["check", str(source), "--json"])
+
+    assert code == 1
+    assert stderr == ""
+    issues = payload["issues"]
+    assert isinstance(issues, list)
+    assert issues[0]["code"] == "DOCX-ASSET"
+    assert "plantuml" in str(issues[0]["message"])
+
+
+def test_check_json_accepts_thesis_example(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = Path(__file__).resolve().parents[2] / "examples" / "thesis-single" / "document.md"
+
+    code, payload, stderr = _json_result(capsys, ["check", str(source), "--json"])
+
+    assert code == 0
+    assert stderr == ""
+    assert payload["ok"] is True
+    assert payload["issues"] == []
+
+
 @pytest.mark.parametrize("info", ["plantuml", "{.plantuml}"])
 def test_check_json_rejects_plantuml_fence(
     tmp_path: Path,

@@ -11,11 +11,11 @@ gunakan `uv run --project <repo> autooffice ...`:
 uv run autooffice <perintah> ...
 ```
 
-Pandoc 3.x wajib terpasang dan dapat dipanggil sebagai `pandoc` dari `PATH`
-sebelum `build` DOCX atau math PPTX; suite test juga berhenti di awal bila
-Pandoc tidak ditemukan. Petunjuk pemasangan ada di label `Pandoc installation`
-pada [registry referensi](../dev/references.md); pastikan `pandoc --version`
-berhasil dari shell yang sama.
+Pandoc 3.13 atau lebih baru wajib terpasang dan dapat dipanggil sebagai
+`pandoc` dari `PATH` sebelum `build` DOCX atau math PPTX; suite test juga
+berhenti di awal bila Pandoc tidak ditemukan. Petunjuk pemasangan ada di label
+`Pandoc installation` pada [registry referensi](../dev/references.md); pastikan
+`pandoc --version` berhasil dari shell yang sama.
 
 ## Daftar isi
 

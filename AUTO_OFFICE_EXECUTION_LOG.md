@@ -1517,3 +1517,35 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `docs/user/figures.md`, `docs/user/plantuml.md`,
     `docs/user/quickstart.md`, `docs/user/troubleshooting.md`,
     `docs/user/workflows.md`.
+
+## 2026-11-28 - Bukti `--strict` figures pasca-hardening
+
+- Fase/lane: figures-refresh, branch `chore/figures-refresh`, di-merge ke
+  `main` di `b7f3e0d`.
+- Masalah:
+  - Langkah gate `figures-check` hanya menjalankan `--check`, sehingga hash
+    manifest dan PNG tersimpan diperiksa tanpa membuktikan bahwa render ulang
+    menghasilkan byte yang sama.
+- Resolusi:
+  - Jalankan `--strict` untuk empat proyek figures. Mode ini memeriksa
+    manifest, merender ulang setiap sumber ke direktori sementara, lalu
+    membandingkan byte PNG dengan berkas tersimpan; tidak menulis output atau
+    manifest proyek.
+  - `examples/thesis-single`, `examples/assignment-single`, `examples/demo-deck`,
+    dan `examples/showcase-deck` semuanya lulus tanpa temuan.
+- Catatan gate:
+  - `uv run python tools/figures/build.py --root examples/thesis-single --strict`:
+    exit 0.
+  - `uv run python tools/figures/build.py --root examples/assignment-single --strict`:
+    exit 0.
+  - `uv run python tools/figures/build.py --root examples/demo-deck --strict`:
+    exit 0.
+  - `uv run python tools/figures/build.py --root examples/showcase-deck --strict`:
+    exit 0.
+  - `git status --porcelain` tidak menunjukkan perubahan pada
+    `examples/*/figures`; tidak ada output atau manifest yang ditulis.
+- Efek samping:
+  - Tidak ada output figures yang berubah; hash DOCX dan deck tetap seperti
+    dicatat di `docs/dev/baseline.md` dan `docs/dev/deck-baseline.json`.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`.
