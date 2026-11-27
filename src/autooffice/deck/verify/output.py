@@ -15,6 +15,7 @@ from pptx.oxml.ns import qn
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+from ...design.theme import Theme, resolve_theme
 from ..errors import DECK_OUTPUT, DeckError
 from ..math.verify import verify_math
 from ..model.ir import DeckIR, SlideIR
@@ -271,7 +272,44 @@ def _table_block_violations(table: Any, block: Any, prefix: str) -> list[str]:
     return violations
 
 
-def _table_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
+def _table_font_violations(
+    shape: Any,
+    block: Any,
+    theme: Theme,
+    prefix: str,
+) -> list[str]:
+    """Periksa ukuran font sel terhadap varian tabel yang diminta."""
+    size_value = block.payload.get("size", "m")
+    if not isinstance(size_value, str):
+        return [f"{prefix} tabel {block.slot!r} size wajib berupa teks"]
+    variant = theme.table.variants.get(size_value)
+    if variant is None:
+        return [f"{prefix} tabel {block.slot!r} size {size_value!r} tidak dikenal"]
+    expected = round(variant.size_pt, 2)
+    violations: list[str] = []
+    for row_index, row in enumerate(shape.table.rows):
+        for column_index, cell in enumerate(row.cells):
+            if not cell.text.strip():
+                continue
+            sizes = tuple(
+                None if run.font.size is None else round(run.font.size.pt, 2)
+                for paragraph in cell.text_frame.paragraphs
+                for run in paragraph.runs
+            )
+            if not sizes or any(size != expected for size in sizes):
+                violations.append(
+                    f"{prefix} tabel {block.slot!r} sel[{row_index}][{column_index}] "
+                    f"ukuran font {sizes!r} tidak sama dengan token {expected:.2f} pt"
+                )
+    return violations
+
+
+def _table_violations(
+    slide: Any,
+    slide_ir: SlideIR,
+    prefix: str,
+    theme: Theme | None = None,
+) -> list[str]:
     """Periksa header, isi, jumlah baris/kolom, dan larangan merged cell."""
     violations: list[str] = []
     blocks = [block for block in slide_ir.blocks if block.kind == "table"]
@@ -287,6 +325,128 @@ def _table_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
             violations.append(f"{prefix} tabel {block.slot!r} tidak ditemukan sebagai a:tbl")
             continue
         violations.extend(_table_block_violations(frame[1], block, prefix))
+        if theme is not None:
+            violations.extend(_table_font_violations(frame[0], block, theme, prefix))
+    return violations
+
+
+def _normalized_lines(text: str) -> tuple[str, ...]:
+    """Pecah teks menjadi baris dengan normalisasi akhir baris."""
+    return tuple(text.replace("\r\n", "\n").replace("\r", "\n").split("\n"))
+
+
+def _paragraph_font_violations(
+    paragraph: Any,
+    expected_pt: float,
+    prefix: str,
+    label: str,
+) -> list[str]:
+    """Bandingkan ukuran font seluruh run satu paragraf dengan token."""
+    if not paragraph.text:
+        return []
+    sizes = tuple(
+        None if run.font.size is None else round(run.font.size.pt, 2) for run in paragraph.runs
+    )
+    expected = round(expected_pt, 2)
+    if sizes and all(size == expected for size in sizes):
+        return []
+    return [f"{prefix} {label} ukuran font {sizes!r} tidak sama dengan token {expected:.2f} pt"]
+
+
+def _component_text_violations(
+    actual: tuple[str, ...],
+    expected: tuple[str, ...],
+    prefix: str,
+    label: str,
+) -> list[str]:
+    """Laporkan teks komponen yang tidak sama dengan baris IR."""
+    if actual == expected:
+        return []
+    return [f"{prefix} {label} {actual!r} tidak sama dengan IR {expected!r}"]
+
+
+def _quote_expectations(
+    block: Any,
+    actual: tuple[str, ...],
+    theme: Theme,
+    prefix: str,
+) -> tuple[list[float], list[str]]:
+    """Bangun ukuran font per paragraf dan pelanggaran source kutipan."""
+    body = _normalized_lines(str(block.payload.get("text", "")))
+    violations = _component_text_violations(
+        actual[: len(body)],
+        body,
+        prefix,
+        f"quote {block.slot!r}",
+    )
+    sizes = [theme.quote.size_pt] * min(len(actual), len(body))
+    if "source" not in block.payload:
+        if len(actual) != len(body):
+            violations.append(
+                f"{prefix} quote {block.slot!r} memuat paragraf tambahan {actual[len(body) :]!r}"
+            )
+        return sizes, violations
+    source = block.payload["source"]
+    if not isinstance(source, str):
+        violations.append(f"{prefix} quote {block.slot!r} source wajib berupa teks")
+        return sizes, violations
+    expected_source = _normalized_lines(source)
+    actual_source = actual[len(body) :]
+    violations.extend(
+        _component_text_violations(
+            actual_source,
+            expected_source,
+            prefix,
+            f"quote {block.slot!r} source",
+        )
+    )
+    sizes.extend([theme.typography.caption_pt] * len(actual_source))
+    return sizes, violations
+
+
+def _component_violations(
+    slide: Any,
+    slide_ir: SlideIR,
+    theme: Theme,
+    prefix: str,
+) -> list[str]:
+    """Periksa teks, source, dan ukuran font blok code serta quote."""
+    violations: list[str] = []
+    for block in slide_ir.blocks:
+        if block.kind not in {"code", "quote"}:
+            continue
+        shape = next((item for item in slide.shapes if item.name == block.slot), None)
+        if shape is None or not shape.has_text_frame:
+            violations.append(
+                f"{prefix} {block.kind} {block.slot!r} tidak ditemukan sebagai shape teks"
+            )
+            continue
+        text = block.payload.get("text")
+        if not isinstance(text, str):
+            violations.append(f"{prefix} {block.kind} {block.slot!r} tidak memiliki teks")
+            continue
+        paragraphs = tuple(shape.text_frame.paragraphs)
+        actual = tuple(paragraph.text for paragraph in paragraphs)
+        if block.kind == "code":
+            expected = _normalized_lines(text)
+            violations.extend(
+                _component_text_violations(actual, expected, prefix, f"code {block.slot!r}")
+            )
+            sizes = [theme.code.size_pt] * len(actual)
+        else:
+            sizes, quote_violations = _quote_expectations(block, actual, theme, prefix)
+            violations.extend(quote_violations)
+        for index, paragraph in enumerate(paragraphs):
+            if index >= len(sizes):
+                break
+            violations.extend(
+                _paragraph_font_violations(
+                    paragraph,
+                    sizes[index],
+                    prefix,
+                    f"{block.kind} {block.slot!r} paragraf[{index}]",
+                )
+            )
     return violations
 
 
@@ -483,7 +643,12 @@ def _xml_violations(slide: Any, prefix: str) -> list[str]:
     return violations
 
 
-def _slide_violations(slide: Any, slide_ir: SlideIR, index: int) -> list[str]:
+def _slide_violations(
+    slide: Any,
+    slide_ir: SlideIR,
+    index: int,
+    theme: Theme | None = None,
+) -> list[str]:
     """Periksa satu slide terhadap IR dan kontrak output."""
     prefix = f"slides[{index}] {slide_ir.slide_id!r}"
     violations: list[str] = []
@@ -495,9 +660,11 @@ def _slide_violations(slide: Any, slide_ir: SlideIR, index: int) -> list[str]:
     for part in _layout_sample_parts().get(slide_ir.layout, ()):
         if part in texts and part not in expected_texts:
             violations.append(f"{prefix} memuat teks contoh {part!r}")
-    violations.extend(_table_violations(slide, slide_ir, prefix))
+    violations.extend(_table_violations(slide, slide_ir, prefix, theme))
     violations.extend(_picture_violations(slide, slide_ir, prefix))
     violations.extend(_chart_violations(slide, slide_ir, prefix))
+    if theme is not None:
+        violations.extend(_component_violations(slide, slide_ir, theme, prefix))
     violations.extend(_notes_violations(slide, slide_ir, prefix))
     violations.extend(_xml_violations(slide, prefix))
     return violations
@@ -540,8 +707,9 @@ def verify_output(path: Path, deck: DeckIR) -> None:
         violations.append(
             f"jumlah slide {len(presentation.slides)} tidak sama dengan IR {len(deck.slides)}"
         )
+    theme = resolve_theme(deck.theme_name)
     for index, (slide, slide_ir) in enumerate(zip(presentation.slides, deck.slides, strict=False)):
-        violations.extend(_slide_violations(slide, slide_ir, index))
+        violations.extend(_slide_violations(slide, slide_ir, index, theme))
     violations.extend(_chart_part_violations(path, deck))
     violations.extend(verify_math(path, deck))
     if violations:
