@@ -7,7 +7,6 @@ integrasi di bawah menjalankan Pandoc nyata dan menghitung ``w:sectPr`` pada
 ``word/document.xml``.
 """
 
-import shutil
 import subprocess
 import zipfile
 from pathlib import Path
@@ -18,7 +17,6 @@ from lxml import etree
 from autooffice.docx.config.resolve import resolve_reference
 from autooffice.docx.engine import pipeline
 
-PANDOC = shutil.which("pandoc")
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 
@@ -38,8 +36,6 @@ def test_pandoc_command_requests_chapter_sections(tmp_path: Path) -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.requires_pandoc
-@pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_cover_custom_style_uses_reference_definition(tmp_path: Path) -> None:
     source = tmp_path / "document.md"
     source.write_text(

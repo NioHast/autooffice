@@ -8,7 +8,6 @@ filter tanpa paragraf ``Title``/``Author`` tambahan.
 
 import json
 import os
-import shutil
 import tempfile
 import zipfile
 from pathlib import Path
@@ -31,8 +30,6 @@ from autooffice.docx.errors import ConfigError
 from autooffice.docx.filter.toc import TOC_METADATA_KEY
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-PANDOC = shutil.which("pandoc")
-FILTER = shutil.which("autooffice-pandoc-filter")
 FORBIDDEN_PAYLOAD_KEYS = frozenset(
     {
         "title",
@@ -357,8 +354,6 @@ def test_strip_front_matter_keeps_body_verbatim() -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.requires_pandoc
-@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_build_with_toc_disabled_writes_no_toc_field(tmp_path: Path) -> None:
     source = tmp_path / "document.md"
     source.write_text(

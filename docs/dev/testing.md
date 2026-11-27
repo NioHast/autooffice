@@ -34,6 +34,12 @@ berhenti pada kegagalan pertama dan tidak memanggil Word, PowerPoint, Google
 live, atau jaringan. Untuk membaca temuan test quality tanpa menjalankan gate,
 jalankan `uv run python tools/quality/check_tests.py`.
 
+Suite test mewajibkan Pandoc 3.x terpasang dan dapat dipanggil sebagai
+`pandoc` dari `PATH`. `tests/conftest.py` memeriksa prasyarat itu di awal sesi;
+bila tidak ditemukan, pytest berhenti dengan kode keluar 1 dan menunjuk
+[quickstart pengguna](../user/quickstart.md). Tidak ada skip karena Pandoc atau
+filter Lua: filter berada di repo dan ketersediaannya tidak diperiksa terpisah.
+
 Langkah `deck-corpus` membangun setiap artefak dari dua salinan temp terpisah,
 membandingkan hash, jumlah slide, dan tema dengan baseline, serta mewajibkan
 kedua build tidak menghasilkan warning. Gambar yang dipakai sudah berupa
@@ -91,7 +97,7 @@ uv run pytest -m "not slow" -q
   stderr.
 
 Marker `unit` tidak menyentuh Pandoc; test yang membutuhkannya memakai fake di
-level unit atau marker `integration`/`requires_pandoc` dengan executable nyata.
+level unit atau marker `integration` dengan executable nyata.
 
 ## Harness konformasi
 
@@ -415,15 +421,12 @@ memerlukan Java atau environment PlantUML.
 
 ## Marker
 
-`pytest.ini` mendaftarkan `unit`, `integration`, `packaging`, `slow`, dan
-`requires_pandoc` dengan `--strict-markers`. `addopts` default melewati marker
-`slow` dan memakai `-rs` agar alasan skip terlihat. Test bermarker
-`requires_pandoc` di-skip bila Pandoc atau filter tidak tersedia; setelah sesi,
-pytest mencetak ringkasan skip Pandoc ke stderr berisi jumlah test, file, dan
-cakupannya (hash baseline, caption end-to-end, filter tabel/persamaan).
-`AUTOOFFICE_REQUIRE_PANDOC=1` mengubah skip itu menjadi kegagalan, sejalan
-dengan `AUTOOFFICE_REQUIRE_CORPUS` untuk gate deck. Tidak ada marker Word,
-Windows, atau COM.
+`pytest.ini` mendaftarkan `unit`, `integration`, `packaging`, dan `slow` dengan
+`--strict-markers`. `addopts` default melewati marker `slow` dan memakai `-rs`
+agar alasan skip terlihat. Pandoc wajib untuk seluruh suite; tidak ada marker
+khusus Pandoc dan tidak ada skip karena Pandoc atau filter. Sesi berhenti di
+awal bila `pandoc` tidak ditemukan, sehingga kegagalan prasyarat terlihat jelas
+alih-alih menjadi skip. Tidak ada marker Word, Windows, atau COM.
 
 ## Batas offline
 

@@ -7,7 +7,6 @@ tersedia. Nama berawalan garis bawah dipakai untuk template atau catatan yang
 tidak dibangun.
 """
 
-import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,8 +30,6 @@ __all__ = [
 ]
 
 FIXTURES_ROOT = Path(__file__).resolve().parent / "fixtures"
-PANDOC = "pandoc"
-PANDOC_FILTER = "autooffice-pandoc-filter"
 
 
 @dataclass(frozen=True)
@@ -130,20 +127,12 @@ class PackageAdapter:
         return self._package
 
 
-def _require_build_tools() -> None:
-    """Lewati build bila Pandoc atau filter belum tersedia di lingkungan."""
-    missing = [name for name in (PANDOC, PANDOC_FILTER) if shutil.which(name) is None]
-    if missing:
-        pytest.skip(f"perkakas build tidak tersedia: {', '.join(missing)}")
-
-
 @pytest.fixture(scope="session")
 def built(
     format_case: FormatFixture,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> BuiltDocument:
     """Bangun satu format lewat ``run_pipeline`` dan buka paket hasilnya."""
-    _require_build_tools()
     workspace = tmp_path_factory.mktemp(f"conformance-{format_case.name}")
     output = workspace / "document.docx"
     result = run_pipeline(

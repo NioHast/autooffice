@@ -6,7 +6,6 @@ mekanisme ``Div`` dengan ``custom-style="Equation"`` benar-benar menghasilkan
 """
 
 import json
-import shutil
 import subprocess
 import zipfile
 from pathlib import Path
@@ -20,7 +19,6 @@ from autooffice.docx.filter import equations
 
 ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = ROOT / "tools" / "reference" / "reference.docx"
-PANDOC = shutil.which("pandoc")
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
@@ -466,8 +464,6 @@ def test_reference_equation_style_carries_right_tab() -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.requires_pandoc
-@pytest.mark.skipif(PANDOC is None, reason="Pandoc tidak terpasang")
 def test_pandoc_writes_equation_pstyle_and_tab_to_xml(tmp_path: Path) -> None:
     markdown = tmp_path / "persamaan.md"
     markdown.write_text(
@@ -475,7 +471,7 @@ def test_pandoc_writes_equation_pstyle_and_tab_to_xml(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     ast = subprocess.run(
-        [PANDOC or "pandoc", "-f", "markdown", "-t", "json", str(markdown)],
+        ["pandoc", "-f", "markdown", "-t", "json", str(markdown)],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -485,7 +481,7 @@ def test_pandoc_writes_equation_pstyle_and_tab_to_xml(tmp_path: Path) -> None:
     output = tmp_path / "persamaan.docx"
     subprocess.run(
         [
-            PANDOC or "pandoc",
+            "pandoc",
             "-f",
             "json",
             "-t",
