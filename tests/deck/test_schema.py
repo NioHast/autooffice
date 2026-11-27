@@ -1446,6 +1446,34 @@ def test_code_payload_rejects_non_text() -> None:
     assert "wajib berupa teks" in caught.value.message
 
 
+def test_quote_payload_rejects_non_text() -> None:
+    with pytest.raises(DeckError) as caught:
+        validate_deck(
+            _payload("prose", title="Kutipan", body={"kind": "quote", "text": 1}),
+            spec=_spec_with_body_kind("quote"),
+        )
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].body.text"
+    assert "wajib berupa teks" in caught.value.message
+
+
+def test_discriminator_rejects_kind_outside_accepted_kinds() -> None:
+    with pytest.raises(DeckError) as caught:
+        validate_deck(
+            _payload(
+                "prose",
+                title="Kutipan",
+                body={"text": "Kutipan", "source": "Wawancara"},
+            ),
+            spec=_spec_with_body_kinds(("text", "code")),
+        )
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].body"
+    assert "kind wajib" in caught.value.message
+
+
 def test_body_string_rejected_when_text_not_accepted() -> None:
     with pytest.raises(DeckError) as caught:
         validate_deck(
