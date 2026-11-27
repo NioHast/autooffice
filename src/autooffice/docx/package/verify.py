@@ -31,7 +31,7 @@ from dataclasses import dataclass
 
 from lxml import etree
 
-from ..caption_prefix import find_prefix
+from ..caption_prefix import ENGLISH_LABELS, find_prefix
 from ..reference_styles import REQUIRED_REFERENCE_STYLES
 from . import fields
 from .docx import (
@@ -430,23 +430,30 @@ def _without_seq_violations(
     caption nonaktif) dilewati. Caption berprefix label aktif tetap wajib
     berfield.
     """
-    if not literal.strip():
-        return []
-    if expectation.required:
-        if style == EQUATION_STYLE:
-            if REQUIRED_EQUATION_PATTERN.match(literal) is None:
-                return []
-        elif find_prefix(literal, expectation.labels.values()) is None:
-            return []
-        return [_field_violation(f"{label} tidak memuat field SEQ: {literal.strip()!r}")]
     violations: list[Violation] = []
-    if _literal_pattern(style).match(literal) is not None:
-        violations.append(
-            _field_violation(f"{label} memuat nomor literal tanpa field SEQ: {literal.strip()!r}")
-        )
     if any(instruction.startswith("TC ") for instruction in instructions):
         violations.append(
             _field_violation(f"{label} memuat field TC; daftar caption memakai TOC \\c")
+        )
+    if not literal.strip():
+        return violations
+    if expectation.required:
+        if style == EQUATION_STYLE:
+            if REQUIRED_EQUATION_PATTERN.match(literal) is None:
+                return violations
+        elif (
+            find_prefix(
+                literal,
+                (*expectation.labels.values(), *ENGLISH_LABELS),
+            )
+            is None
+        ):
+            return violations
+        violations.append(_field_violation(f"{label} tidak memuat field SEQ: {literal.strip()!r}"))
+        return violations
+    if _literal_pattern(style).match(literal) is not None:
+        violations.append(
+            _field_violation(f"{label} memuat nomor literal tanpa field SEQ: {literal.strip()!r}")
         )
     return violations
 

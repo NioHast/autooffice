@@ -96,7 +96,7 @@ def _has_equation_node(blocks: list[object]) -> bool:
         if (
             tag == "Div"
             and isinstance(content, list)
-            and content
+            and len(content) == 2
             and _style_name(content[0]) == EQUATION_STYLE
         ):
             return True

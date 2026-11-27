@@ -27,14 +27,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..caption_prefix import find_prefix
+from ..caption_prefix import ENGLISH_LABELS, find_prefix
 from ..errors import FilterError
 from . import meta, roles, word_fields
 from .markers import is_layout_marker
 
 __all__ = ["apply", "caption_labels"]
 
-_ENGLISH_LABELS: tuple[str, ...] = ("Table", "Figure")
 _CONFIG_KEYS = frozenset({"enabled", "table", "figure", "equation", "separator"})
 _LABEL_KEYS = frozenset({"label"})
 _REQUIRED_KINDS: tuple[str, ...] = ("table", "figure")
@@ -221,7 +220,7 @@ def caption_labels(
 
 def _source_prefix(text: str, config: _CaptionConfig) -> str | None:
     """Kembalikan prefix label dan nomor dengan parser caption bersama."""
-    return find_prefix(text, (*config.labels.values(), *_ENGLISH_LABELS))
+    return find_prefix(text, (*config.labels.values(), *ENGLISH_LABELS))
 
 
 def _first_text_block(blocks: list[Any]) -> dict[str, Any] | None:

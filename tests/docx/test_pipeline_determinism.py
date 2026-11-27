@@ -646,6 +646,7 @@ def _math_source(tmp_path: Path, body: str) -> Path:
     return source
 
 
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_inline_math_does_not_require_equation_label(tmp_path: Path) -> None:
     source = _math_source(tmp_path, "Nilai $x$ di prosa.")
 
@@ -654,6 +655,7 @@ def test_inline_math_does_not_require_equation_label(tmp_path: Path) -> None:
     assert result.output.is_file()
 
 
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_display_math_without_equation_label_is_rejected(tmp_path: Path) -> None:
     source = _math_source(tmp_path, "$$x^2$$")
 
@@ -661,6 +663,7 @@ def test_display_math_without_equation_label_is_rejected(tmp_path: Path) -> None
         _build(source, tmp_path / "out" / "Tugas.docx")
 
 
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 @pytest.mark.parametrize(
     "body",
     ["> $$x$$", ": Rumus\n\n| Rumus |\n| --- |\n| $$x$$ |"],
@@ -676,6 +679,7 @@ def test_display_math_outside_top_level_is_not_numbered(
     assert "SEQ Persamaan" not in _field_instructions(result.output)
 
 
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_disabled_captions_reject_manual_numbered_caption(tmp_path: Path) -> None:
     source = tmp_path / "document.md"
     source.write_text(
@@ -700,6 +704,7 @@ def test_disabled_captions_reject_manual_numbered_caption(tmp_path: Path) -> Non
         _build(source, tmp_path / "out" / "Tugas.docx")
 
 
+@pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_disabled_captions_allow_ordinary_numbered_title(tmp_path: Path) -> None:
     source = tmp_path / "document.md"
     source.write_text(

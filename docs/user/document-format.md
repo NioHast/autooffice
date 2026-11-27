@@ -187,9 +187,9 @@ memakai label bawaan, label dari `reference.docx`, atau label dari format.
   ditolak `PACKAGE-VERIFY`. Judul biasa yang kebetulan memuat angka, mis.
   `Siklus 2. Tahapan`, tetap sah. Tulis judul saja atau aktifkan caption
   otomatis.
-- `captions.equation.label` wajib bila dokumen memuat persamaan tampilan atau
-  marker `<!-- daftar-persamaan -->`; label ini menjadi identifier `SEQ` dan
-  `TOC \c` dan tidak tampil sebagai teks.
+- `captions.equation.label` wajib bila dokumen memuat persamaan tampilan
+  top-level yang diberi nomor atau marker `<!-- daftar-persamaan -->`; label
+  ini menjadi identifier `SEQ` dan `TOC \c` dan tidak tampil sebagai teks.
 - Label caption wajib satu token: diawali huruf, lalu hanya huruf, angka, atau
   underscore. Label menjadi identifier field `SEQ`/`TOC \c`, sehingga spasi
   atau tanda baca ditolak `CONFIG-TYPE`. Label `table`, `figure`, dan

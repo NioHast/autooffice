@@ -8,7 +8,11 @@ tidak ada label tampilan yang ditulis tetap di modul ini.
 import re
 from collections.abc import Iterable
 
-__all__ = ["find_prefix"]
+__all__ = ["ENGLISH_LABELS", "find_prefix"]
+
+# Label Inggris tetap dikenali sebagai prefix manual agar perilaku filter dan
+# verifier sama, meskipun label aktif dokumen memakai bahasa lain.
+ENGLISH_LABELS: tuple[str, ...] = ("Table", "Figure")
 
 
 def _pattern(labels: tuple[str, ...]) -> re.Pattern[str] | None:

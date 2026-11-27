@@ -109,13 +109,15 @@ def _caption(
 def _violations(
     package: DocumentPackage,
     labels: dict[str, str] | None = None,
+    *,
+    required: bool = True,
 ) -> list[str]:
     """Pesan pelanggaran field pada package."""
     return [
         violation.message
         for violation in verify_package(
             package,
-            require_caption_fields=True,
+            require_caption_fields=required,
             caption_labels=CAPTION_LABELS if labels is None else labels,
         )
         if violation.code == FIELD_CODE
@@ -318,6 +320,66 @@ def test_tc_inside_caption_is_rejected() -> None:
     violations = _violations(package)
     assert len(violations) == 1
     assert "field TC" in violations[0]
+
+
+def test_tc_without_seq_is_rejected_when_required() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Tabel 2. Data")
+    write_field(paragraph, 'TC "Tabel 2. Data" \\f "Tabel" \\l 1')
+    _insert(package, paragraph)
+
+    violations = _violations(package)
+    assert any("field TC" in message for message in violations)
+
+
+def test_tc_without_seq_is_rejected_in_normal_mode() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Judul tanpa nomor")
+    write_field(paragraph, 'TC "Judul" \\f "Tabel" \\l 1')
+    _insert(package, paragraph)
+
+    violations = _violations(package, required=False)
+    assert len(violations) == 1
+    assert "field TC" in violations[0]
+
+
+def test_custom_labels_reject_active_prefixes() -> None:
+    labels = {"table": "Tab", "figure": "Gbr", "equation": "Pers"}
+    for text in ("Tab 2.1 Data", "Tab 2 Data"):
+        package = _package()
+        paragraph = _paragraph("TableCaption")
+        _text_run(paragraph, text)
+        _insert(package, paragraph)
+
+        violations = _violations(package, labels)
+        assert len(violations) == 1
+        assert "tidak memuat field SEQ" in violations[0]
+
+
+def test_inactive_label_is_not_treated_as_prefix() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Tabel 2.1 Data")
+    _insert(package, paragraph)
+
+    violations = _violations(
+        package,
+        {"table": "Tab", "figure": "Gbr", "equation": "Pers"},
+    )
+    assert violations == []
+
+
+def test_english_manual_prefix_is_rejected() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Table 2 Data")
+    _insert(package, paragraph)
+
+    violations = _violations(package)
+    assert len(violations) == 1
+    assert "tidak memuat field SEQ" in violations[0]
 
 
 def test_caption_list_toc_c_passes_and_toc_f_fails() -> None:
