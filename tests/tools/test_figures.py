@@ -442,6 +442,30 @@ def test_render_rejects_output_directory_outside_root(tmp_path: Path) -> None:
     assert not (project / build.MANIFEST_RELATIVE).exists()
 
 
+def test_render_rejects_output_file_symlink_outside_root(tmp_path: Path) -> None:
+    project = tmp_path / "proyek"
+    _write(project, "figures/src/alur.puml", "@startuml\nA -> B\n@enduml\n")
+    outside = tmp_path / "luar" / "alur.png"
+    outside.parent.mkdir()
+    outside.write_bytes(PNG_BLUE)
+    output = project / "figures/out/alur.png"
+    output.parent.mkdir(parents=True)
+    try:
+        output.symlink_to(outside)
+    except OSError as error:
+        pytest.skip(f"symlink tidak tersedia: {error}")
+
+    problems = build.render_figures(
+        project,
+        runner=FakeRunner(),
+        environment=PLANTUML_ENVIRONMENT,
+    )
+
+    assert any("keluar dari root" in problem for problem in problems)
+    assert outside.read_bytes() == PNG_BLUE
+    assert not (project / build.MANIFEST_RELATIVE).exists()
+
+
 def test_check_passes_after_render(tmp_path: Path) -> None:
     _render_puml(tmp_path)
 

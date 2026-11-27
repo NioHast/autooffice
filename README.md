@@ -52,7 +52,7 @@ maupun transitif, dipasang otomatis dari `uv.lock`; jangan memasang
 | --- | --- | --- |
 | Python 3.15 | semua perintah | Dikelola `uv`; versi ada di `.python-version`. |
 | `uv` | semua perintah | Menyinkronkan `.venv` dan menjalankan `uv run`. |
-| Pandoc dengan `--citeproc` | DOCX dan math PPTX | Versi 3.x disarankan; `doctor` memeriksa ketersediaannya. Math deck memanggil Pandoc saat build. |
+| Pandoc dengan `--citeproc` | DOCX dan math PPTX | Versi minimum 3.13; `doctor` memeriksa ketersediaannya. Math deck memanggil Pandoc saat build. |
 | Java 21 dan PlantUML | opsional, authoring figures | Hanya untuk merender source `.puml` lewat `tools/figures/build.py`; build DOCX/PPTX tidak memerlukannya. |
 | Kredensial Google OAuth | hanya target `slides` | `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`; lihat [docs/user/google-oauth.md](docs/user/google-oauth.md). |
 | Microsoft Word atau PowerPoint | opsional, manual | Memperbarui field DOCX (Ctrl+A, F9) dan mengekspor PDF. |

@@ -34,8 +34,9 @@ berhenti pada kegagalan pertama dan tidak memanggil Word, PowerPoint, Google
 live, atau jaringan. Untuk membaca temuan test quality tanpa menjalankan gate,
 jalankan `uv run python tools/quality/check_tests.py`.
 
-Suite test mewajibkan Pandoc 3.x terpasang dan dapat dipanggil sebagai
-`pandoc` dari `PATH`. `tests/conftest.py` memeriksa prasyarat itu di awal sesi;
+Suite test mewajibkan Pandoc 3.13 atau lebih baru terpasang dan dapat dipanggil
+sebagai `pandoc` dari `PATH`. `tests/conftest.py` memeriksa prasyarat itu di
+awal sesi;
 bila tidak ditemukan, pytest berhenti dengan kode keluar 1 dan menunjuk
 [quickstart pengguna](../user/quickstart.md). Tidak ada skip karena Pandoc atau
 filter Lua: filter berada di repo dan ketersediaannya tidak diperiksa terpisah.

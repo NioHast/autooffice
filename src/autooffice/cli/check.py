@@ -1,13 +1,11 @@
 """Perintah ``check``: validasi Markdown/DOCX tanpa menulis output."""
 
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
 from .targets import InputKind
 
-_CAPTION_LINE = re.compile(r"^\s*:\s+(?P<text>\S.*)$")
 _PLANTUML_MESSAGE = (
     "fence plantuml tidak didukung; render diagram ke PNG lalu rujuk "
     "sebagai gambar, mis. ![Diagram](gambar/diagram.png)."
@@ -140,35 +138,33 @@ def _caption_prefix_findings(
     source: Path,
     line_offset: int,
 ) -> tuple[Finding, ...]:
-    """Tolak prefix label dan nomor yang ditulis manual pada caption sumber."""
+    """Tolak prefix label dan nomor pada caption yang benar-benar diproses build.
+
+    Caption tabel hanya yang menempel pada tabel, sedangkan alt gambar hanya
+    di luar sel tabel. Pemeriksaan dimulai dari Heading 1 bernomor pertama,
+    sama seperti :func:`autooffice.docx.validate.validate_markdown`.
+    """
     from autooffice.docx.caption_prefix import ENGLISH_LABELS, find_prefix
-    from autooffice.docx.validate.captions import IMAGE_START_RE, _looks_like_image
-    from autooffice.docx.validate.fences import MASKED_LINE, masked_lines
+    from autooffice.docx.validate.captions import source_captions
 
     recognized = (*labels, *ENGLISH_LABELS)
     code = "CAPTION-TEXT-PREFIX" if captions_enabled else "PACKAGE-VERIFY"
-    masked = masked_lines(body)
     findings: list[Finding] = []
-    for index, line in enumerate(body.splitlines()):
-        if masked[index] == MASKED_LINE:
+    for caption in source_captions(body):
+        prefix = find_prefix(caption.text, recognized)
+        if prefix is None:
             continue
-        caption = _CAPTION_LINE.match(line)
-        if caption is not None:
-            text = caption.group("text").strip()
-            prefix = find_prefix(text, recognized)
-            if prefix is not None:
-                findings.append(
-                    _prefix_finding("tabel", text, prefix, code, source, index, line_offset)
-                )
-        for match in IMAGE_START_RE.finditer(line):
-            if masked[index][match.start()] != "!" or not _looks_like_image(line, match):
-                continue
-            alt = match.group("alt").strip()
-            prefix = find_prefix(alt, recognized)
-            if prefix is not None:
-                findings.append(
-                    _prefix_finding("gambar", alt, prefix, code, source, index, line_offset)
-                )
+        findings.append(
+            _prefix_finding(
+                caption.kind,
+                caption.text,
+                prefix,
+                code,
+                source,
+                caption.line,
+                line_offset,
+            )
+        )
     return tuple(findings)
 
 

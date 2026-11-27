@@ -16,17 +16,17 @@ apakah temuan menggagalkan build.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from .body_order import BodyOrderIssue, check_body_order
 from .errors import CAPTION_CODE, ValidationError
 from .fences import masked_lines, syntax_lines
 from .markers import TABLE_SKIP_MARKER_NAMES, marker_name
 
-CAPTION_LINE_RE = re.compile(r"^\s*:\s+\S")
+CAPTION_LINE_RE = re.compile(r"^\s*:\s+(?P<text>\S.*)$")
 IMAGE_START_RE = re.compile(r"(?<!\\)!\[(?P<alt>[^\]]*)\]")
 DELIMITER_CELL_RE = re.compile(r"^:?-{3,}:?$")
 _HEADING_ONE_RE = re.compile(r"^ {0,3}#(?!#)[ \t]+\S")
@@ -48,6 +48,41 @@ class CaptionIssue:
 
         prefix = f"{self.path}:{self.line}: " if self.path is not None else f"{self.line}: "
         return f"{prefix}{self.kind} {self.message}"
+
+
+@dataclass(frozen=True, slots=True)
+class SourceCaption:
+    """Caption yang benar-benar diproses build, bukan sekadar baris berawalan ``:``."""
+
+    kind: Literal["tabel", "gambar"]
+    line: int
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class _TableScan:
+    """Tabel yang ditemukan beserta caption dan status marker layout."""
+
+    header_line: int
+    skipped: bool
+    caption: SourceCaption | None
+
+
+@dataclass(frozen=True, slots=True)
+class _ImageScan:
+    """Gambar yang ditemukan; alt di dalam tabel tidak menjadi caption."""
+
+    line: int
+    alt: str
+    in_table: bool
+
+
+@dataclass(frozen=True, slots=True)
+class _CaptionScan:
+    """Hasil pemindaian tabel dan gambar pada satu teks Markdown."""
+
+    tables: tuple[_TableScan, ...]
+    images: tuple[_ImageScan, ...]
 
 
 def _split_row(line: str) -> list[str]:
@@ -194,6 +229,81 @@ def _looks_like_image(line: str, match: re.Match[str]) -> bool:
     return line[position] in "(["
 
 
+def _caption_text(line: str) -> str:
+    """Ambil teks judul dari baris caption ``: Judul``."""
+
+    match = CAPTION_LINE_RE.match(line)
+    return "" if match is None else match.group("text").strip()
+
+
+def _image_matches(line: str, masked: str) -> Iterator[re.Match[str]]:
+    """Hasilkan ``![...]`` nyata yang tidak tersamar code span atau HTML code."""
+
+    for match in IMAGE_START_RE.finditer(line):
+        if match.start() >= len(masked) or masked[match.start()] != "!":
+            continue
+        if not _looks_like_image(line, match):
+            continue
+        yield match
+
+
+def _scan_captions(text: str) -> _CaptionScan:
+    """Pindai tabel dan gambar dengan aturan adjacency caption yang sama.
+
+    Caption tabel hanya diklaim bila menempel pada tabel dan tabel tidak
+    didahului marker layout. Alt gambar dicatat beserta status sel tabel agar
+    pemanggil dapat melewati caption gambar di dalam tabel.
+    """
+
+    masked = masked_lines(text)
+    lines = syntax_lines(text)
+    table_rows = _table_row_indexes(lines)
+    claimed: set[int] = set()
+    tables: list[_TableScan] = []
+    for index in range(1, len(lines)):
+        if not _is_table_start(lines, index):
+            continue
+        header_index = index - 1
+        skipped = _has_skip_marker_before(lines, header_index)
+        caption_index = None if skipped else _claim_caption(lines, header_index, index, claimed)
+        caption = None
+        if caption_index is not None:
+            caption = SourceCaption("tabel", caption_index, _caption_text(lines[caption_index]))
+        tables.append(_TableScan(header_index, skipped, caption))
+    images = [
+        _ImageScan(index, match.group("alt"), index in table_rows)
+        for index, line in enumerate(lines)
+        for match in _image_matches(line, masked[index])
+    ]
+    return _CaptionScan(tuple(tables), tuple(images))
+
+
+def source_captions(text: str) -> list[SourceCaption]:
+    """Kembalikan caption yang benar-benar diproses build.
+
+    Caption tabel harus menempel pada tabel, tabel layout bertanda marker tidak
+    memakai caption, dan alt gambar hanya menjadi caption di luar sel tabel.
+    Pemeriksaan dimulai dari Heading 1 bernomor pertama seperti
+    :func:`validate_markdown`; gambar dekoratif dan tabel tata letak sebelum
+    body tidak ikut diperiksa. Nomor baris mengikuti ``text``.
+    """
+
+    body, start = _body_slice(text)
+    scan = _scan_captions(body)
+    captions: list[SourceCaption] = []
+    for table in scan.tables:
+        if table.caption is not None:
+            captions.append(
+                SourceCaption(table.caption.kind, table.caption.line + start, table.caption.text)
+            )
+    for image in scan.images:
+        alt = image.alt.strip()
+        if not image.in_table and alt:
+            captions.append(SourceCaption("gambar", image.line + start, alt))
+    captions.sort(key=lambda item: (item.line, item.kind))
+    return captions
+
+
 def _is_unnumbered_heading(line: str) -> bool:
     """True bila heading H1 bertanda ``{-}`` atau ``.unnumbered``."""
 
@@ -221,6 +331,34 @@ def body_start_line(text: str) -> int:
     return 0
 
 
+def _missing_table_caption(line: int, path: Path | None) -> CaptionIssue:
+    """Temuan tabel tanpa caption pada baris header."""
+
+    return CaptionIssue(
+        line=line,
+        kind="tabel",
+        message=(
+            "tanpa caption; tambahkan baris ': Judul tabel' "
+            "sebelum atau sesudah tabel, atau marker "
+            "'<!-- tabel-transparan -->' / "
+            "'<!-- tabel-tanpa-caption -->' bila tabel memang "
+            "tanpa caption."
+        ),
+        path=path,
+    )
+
+
+def _missing_image_alt(line: int, path: Path | None) -> CaptionIssue:
+    """Temuan gambar tanpa alt text pada satu baris."""
+
+    return CaptionIssue(
+        line=line,
+        kind="gambar",
+        message=("tanpa alt text; tulis ![deskripsi gambar](path) agar caption gambar terisi."),
+        path=path,
+    )
+
+
 def check_text(
     text: str,
     *,
@@ -234,53 +372,18 @@ def check_text(
     """
 
     resolved = Path(path) if path is not None else None
-    masked = masked_lines(text)
-    lines = syntax_lines(text)
-    table_rows = _table_row_indexes(lines)
-    issues: list[CaptionIssue] = []
-    claimed_captions: set[int] = set()
-
-    for index, line in enumerate(lines):
-        if _is_table_start(lines, index):
-            header_index = index - 1
-            skipped = _has_skip_marker_before(lines, header_index)
-            if not skipped and _claim_caption(lines, header_index, index, claimed_captions) is None:
-                issues.append(
-                    CaptionIssue(
-                        line=header_index + 1 + line_offset,
-                        kind="tabel",
-                        message=(
-                            "tanpa caption; tambahkan baris ': Judul tabel' "
-                            "sebelum atau sesudah tabel, atau marker "
-                            "'<!-- tabel-transparan -->' / "
-                            "'<!-- tabel-tanpa-caption -->' bila tabel memang "
-                            "tanpa caption."
-                        ),
-                        path=resolved,
-                    )
-                )
-
-        if index in table_rows:
-            continue
-
-        for match in IMAGE_START_RE.finditer(line):
-            if match.start() >= len(masked[index]) or masked[index][match.start()] != "!":
-                continue
-            if not _looks_like_image(line, match):
-                continue
-            if not match.group("alt").strip():
-                issues.append(
-                    CaptionIssue(
-                        line=index + 1 + line_offset,
-                        kind="gambar",
-                        message=(
-                            "tanpa alt text; tulis ![deskripsi gambar](path) "
-                            "agar caption gambar terisi."
-                        ),
-                        path=resolved,
-                    )
-                )
-
+    scan = _scan_captions(text)
+    issues = [
+        _missing_table_caption(table.header_line + 1 + line_offset, resolved)
+        for table in scan.tables
+        if not table.skipped and table.caption is None
+    ]
+    issues.extend(
+        _missing_image_alt(image.line + 1 + line_offset, resolved)
+        for image in scan.images
+        if not image.in_table and not image.alt.strip()
+    )
+    issues.sort(key=lambda issue: issue.line)
     return issues
 
 
@@ -345,10 +448,12 @@ def ensure_valid(
 
 __all__ = [
     "CaptionIssue",
+    "SourceCaption",
     "ValidationError",
     "body_start_line",
     "check_markdown",
     "check_text",
     "ensure_valid",
+    "source_captions",
     "validate_markdown",
 ]

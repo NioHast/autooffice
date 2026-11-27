@@ -102,7 +102,9 @@ tidak menjalankan `Fields.Update`, dan tidak menyimpan DOCX.
 
 ## Kondisi pengukuran
 
-- Commit rebaseline pada branch `chore/rebaseline`, basis `main` `96ee341`.
+- Commit rebaseline figures terakhir `0f9cdc8` pada branch
+  `chore/figures-refresh`, di-merge ke `main` di `b7f3e0d`; hash DOCX
+  `67a3fd10`/`5c5fd22e` dan deck `a61c0bfe`/`c7a260ef` berasal dari commit itu.
 - Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
 - Tanggal pengukuran: 28 November 2026.
 - Pengukuran halaman memakai `measure_table_style.py --pages` dengan Word 16,
@@ -266,9 +268,9 @@ dan `examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
 
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-28 untuk rebaseline images-only di branch `chore/rebaseline`;
-  pengukuran grid areas `2727234`/`e8c2bc6` dan sebelumnya tetap tercatat di
-  atas.
+- Tanggal 2026-11-28 untuk rebaseline figures terakhir di branch
+  `chore/figures-refresh` (`0f9cdc8`, di-merge di `b7f3e0d`); pengukuran grid
+  areas `2727234`/`e8c2bc6` dan sebelumnya tetap tercatat di atas.
 - AutoOffice 4.0.0; gambar PNG/JPEG sudah dirender di `figures/out/`.
 - Tidak ada environment PlantUML/Java yang diperlukan build.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.
