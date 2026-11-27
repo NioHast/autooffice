@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "1ee976b12bae8e909b4c65734e780efd6365d42d2392ce3a95866018105a335e",
+  "docx_sha256": "048c716f1e14cf45647851bcebb30e2576324dd5bfd0aa0a353b8e47b66e64a3",
   "docx_file": "07-lampiran.docx",
   "paragraph_count": 27,
   "table_count": 1,
@@ -186,7 +186,7 @@
     },
     {
       "index": 18,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Field",
       "jc": null,
       "spacing": null,
@@ -196,7 +196,7 @@
     },
     {
       "index": 19,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Tipe",
       "jc": null,
       "spacing": null,
@@ -206,7 +206,7 @@
     },
     {
       "index": 20,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "id",
       "jc": null,
       "spacing": null,
@@ -216,7 +216,7 @@
     },
     {
       "index": 21,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "integer",
       "jc": null,
       "spacing": null,
@@ -226,7 +226,7 @@
     },
     {
       "index": 22,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "nama",
       "jc": null,
       "spacing": null,
@@ -236,7 +236,7 @@
     },
     {
       "index": 23,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "string",
       "jc": null,
       "spacing": null,

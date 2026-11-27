@@ -96,26 +96,37 @@ stdin dan menulis satu dokumen JSON ke stdout tanpa menyentuh filesystem.
 Registry menjalankan transformasi dengan urutan tetap:
 
 1. `captions` menulis label, angka bab Arab literal, dan field `SEQ` pada
-   caption tabel/gambar.
-2. `toc` mengganti marker `<!-- daftar-isi -->` dengan judul `TOCHeading` dan
+   caption tabel isi/gambar; tabel layout tidak dinomori dan teks pendampingnya
+   dibiarkan.
+2. `tables` membungkus paragraf sel header dengan style `TableHeader` dan sel
+   body dengan `TableCell`, `TableCellRight`, atau `TableCellCenter` mengikuti
+   perataan kolom; sel non-paragraf dibiarkan. Tabel yang didahului marker
+   `<!-- tabel-transparan -->` memakai `tblStyle` `TableLayout` tanpa border
+   dan tanpa style peran sel. Batasan: sel yang berisi list, code block, atau
+   figure tidak mendapat style peran dan perataan kolom karena `w:pStyle` hanya
+   berlaku pada paragraf; memperbaikinya butuh package pass setelah render yang
+   dilarang. Display math berbentuk `Para [Math]` sehingga tetap mendapat style
+   peran.
+3. `toc` mengganti marker `<!-- daftar-isi -->` dengan judul `TOCHeading` dan
    satu field `TOC`.
-3. `equations` menulis angka bab Arab literal dan field `SEQ` pada persamaan
+4. `equations` menulis angka bab Arab literal dan field `SEQ` pada persamaan
    display.
-4. `lists` mengganti marker daftar dengan `TOC \c` untuk tabel/gambar/
-   persamaan, serta `TC` dan `TOC \f` untuk lampiran.
+5. `lists` mengganti marker daftar dengan `TOC \c` untuk tabel isi/gambar/
+   persamaan, serta `TC` dan `TOC \f` untuk lampiran. Caption tabel layout tidak
+   mendapat `SEQ` sehingga tidak masuk daftar.
+6. `terms` membungkus istilah glosarium dengan style `ForeignTerm` hanya pada
+   section berperan `body` dan `back`; di dalamnya, prosa dan footnote
+   diproses, sedangkan sel tabel dilewati. Div daftar pustaka citeproc
+   (`id="refs"`, class `csl-bib-body`) dilewati. Cover, front matter, dan TOC
+   dilewati.
+7. `frontmatter` meng-uppercase Heading 1 body dan menambah `w:br` pada mode
+   `bab_roman`.
 
 Pengujian Word 16 pada bab kedua mode `bab_roman` (`BAB II`): `STYLEREF 1 \s`
 menghasilkan `II`, `\n`, `\r`, dan `\w` menghasilkan `BAB II`, sedangkan
 `\s \* Arabic`, `\s \* ARABIC`, dan `\s \* MERGEFORMAT` tetap `II`. Tidak ada
 switch yang menghasilkan `2`, sehingga angka bab caption ditulis literal Arab
 oleh engine dan hanya nomor urutnya yang menjadi field `SEQ`.
-5. `terms` membungkus istilah glosarium dengan style `ForeignTerm` hanya pada
-   section berperan `body` dan `back`; di dalamnya, prosa dan footnote
-   diproses, sedangkan sel tabel dilewati. Div daftar pustaka citeproc
-   (`id="refs"`, class `csl-bib-body`) dilewati. Cover, front matter, dan TOC
-   dilewati.
-6. `frontmatter` meng-uppercase Heading 1 body dan menambah `w:br` pada mode
-   `bab_roman`.
 
 Glosarium dibaca dari `terms.txt` di samping `document.md`; kunci front matter
 `glossary` dapat menunjuk berkas lain. Formatnya satu istilah per baris, UTF-8,

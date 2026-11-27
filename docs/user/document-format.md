@@ -206,7 +206,7 @@ Heading 1. Konsekuensinya:
   heading; tidak ada switch bawaan yang memaksa angka Arab.
 - Memindah atau menyisipkan bab di Word tidak mengubah angka bab pada caption
   sampai dokumen dibangun ulang. Nomor urut caption tetap diperbarui Word.
-- Daftar tabel, gambar, dan persamaan memakai `TOC \c"<label>"`. Daftar
+- Daftar tabel, gambar, dan persamaan memakai `TOC \c "<label>"`. Daftar
   lampiran tetap memakai field `TC` dan `TOC \f "Appendix"` karena heading
   lampiran bukan caption.
 - Caption memakai field dengan cache angka hasil build; `w:updateFields` tidak
@@ -241,11 +241,21 @@ memindahkan caption ke atas. Caption boleh `|`: baris `: x | 1` yang menempel
 langsung pada tabel dianggap data, jadi caption bawah ber-`|` harus dipisahkan
 baris kosong. Caption hanya judul; label dan nomor yang sudah tertulis ditolak
 `CAPTION-TEXT-PREFIX` saat build. Pipeline menulis label, angka bab Arab, dan
-field `SEQ`; border mengikuti style `reference.docx`.
+field `SEQ`. Tabel isi memakai border 1 pt hitam dari style `Table`; header dan
+sel body memakai style peran `TableHeader`/`TableCell` dan varian
+kanan/tengah.
 
-Tabel transparan (tata letak) dan tabel tanpa caption (daftar singkatan) tidak
-perlu caption/nomor, tetapi hanya dikecualikan dari validasi caption. Tulis
-marker pada baris sendiri tepat di atas tabel; baris kosong di antaranya boleh.
+Tabel tata letak dan tabel tanpa caption tidak perlu caption/nomor, tetapi
+keduanya berbeda:
+
+| Marker | Border dan style | Caption/nomor |
+| --- | --- | --- |
+| `<!-- tabel-transparan -->` | `TableLayout`: tanpa border, tanpa style peran sel | tanpa caption/nomor; tidak terdaftar di daftar tabel, teks pendamping tetap |
+| `<!-- tabel-tanpa-caption -->` | `Table`: border 1 pt hitam, style peran sel tetap | tanpa caption dan nomor |
+
+Marker harus menjadi blok tepat sebelum tabel. Baris kosong di antara marker
+dan tabel boleh; paragraf atau blok lain di antaranya memutus marker sehingga
+tabel kembali diperlakukan sebagai tabel isi.
 
 | Marker | Fungsi |
 | --- | --- |
@@ -254,11 +264,12 @@ marker pada baris sendiri tepat di atas tabel; baris kosong di antaranya boleh.
 | `<!-- daftar-gambar -->` | Posisi daftar gambar. |
 | `<!-- daftar-persamaan -->` | Posisi daftar persamaan. |
 | `<!-- daftar-lampiran -->` | Posisi daftar lampiran. |
-| `<!-- tabel-transparan -->` | Tabel tata letak tanpa caption dan tanpa nomor. |
-| `<!-- tabel-tanpa-caption -->` | Tabel tanpa caption dan tanpa nomor. |
+| `<!-- tabel-transparan -->` | Penanda tabel tata letak: tanpa border, tanpa style peran, tanpa caption/nomor, dan tidak terdaftar di DAFTAR TABEL; teks pendamping tetap ada. |
+| `<!-- tabel-tanpa-caption -->` | Penanda tabel isi tanpa caption/nomor: border 1 pt hitam dan style peran tetap. |
 
-Nama marker case-insensitive dan spasi tepi diabaikan. Marker asing diabaikan
-seperti komentar HTML biasa; marker di dalam blok kode tidak diproses.
+Nama marker case-insensitive dan spasi tepi diabaikan. Marker asing atau
+komentar HTML yang hanya memuat nama marker di dalam kalimat diabaikan seperti
+komentar biasa; marker di dalam blok kode tidak diproses.
 
 Daftar singkatan memakai tabel dua kolom bertanda `tabel-tanpa-caption`. Daftar
 lampiran memakai field Word native: beri marker posisi dan heading

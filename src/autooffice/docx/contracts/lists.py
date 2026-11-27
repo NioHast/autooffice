@@ -1,9 +1,8 @@
-r"""Kontrak filter daftar: urutan kanonik, satu TC per caption, marker dihormati.
+r"""Kontrak filter daftar: urutan kanonik, ``TOC \c``, marker dihormati.
 
 Kasus memakai dokumen Pandoc kecil dan menjalankan filter ``lists``. Daftar
-memakai field ``TC`` dan ``TOC \f`` karena nomor caption ditulis literal oleh
-filter caption, sehingga tidak ada field ``SEQ`` yang dapat ditemukan oleh
-``TOC \c``.
+tabel, gambar, dan persamaan memakai ``TOC \c`` dengan identifier label
+caption; daftar lampiran tetap memakai ``TC`` dan ``TOC \f``.
 """
 
 from typing import Any
@@ -136,11 +135,15 @@ def _apply(*blocks: dict[str, Any]) -> dict[str, Any]:
 
 
 def _each_list_starts_new_page() -> bool:
-    """Setiap judul daftar memakai ``w:pageBreakBefore`` pada paragraf judul."""
+    """Setiap judul daftar bergaya ``ListHeading`` dan memakai ``w:pageBreakBefore``."""
     result = _apply(*(_marker(spec) for spec in lists.CATEGORIES))
     raw = _raw_texts(result)
     headings = [text for text in raw if "<w:pageBreakBefore/>" in text]
-    return len(headings) == len(lists.CATEGORIES) and _titles(result) == list(_TITLES)
+    return (
+        len(headings) == len(lists.CATEGORIES)
+        and all('w:val="ListHeading"' in text for text in headings)
+        and _titles(result) == list(_TITLES)
+    )
 
 
 def _tables_before_figures() -> bool:
@@ -217,7 +220,7 @@ def _appendix_uses_toc_f() -> bool:
 
 
 def _missing_marker_is_ignored() -> bool:
-    """Dokumen tanpa marker tidak menerima daftar maupun field TC."""
+    """Dokumen tanpa marker tidak menerima daftar maupun field."""
     document = _document(
         _table("Tabel 1.1 Data"),
         _figure("Gambar 1.1 Diagram"),

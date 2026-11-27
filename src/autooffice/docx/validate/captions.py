@@ -23,7 +23,7 @@ from typing import ClassVar
 
 from .body_order import BodyOrderIssue, check_body_order
 from .errors import CAPTION_CODE, ValidationError
-from .fences import masked_lines
+from .fences import masked_lines, syntax_lines
 from .markers import TABLE_SKIP_MARKER_NAMES, marker_name
 
 CAPTION_LINE_RE = re.compile(r"^\s*:\s+\S")
@@ -215,7 +215,7 @@ def body_start_line(text: str) -> int:
     disamarkan lebih dulu.
     """
 
-    for index, line in enumerate(masked_lines(text)):
+    for index, line in enumerate(syntax_lines(text)):
         if _HEADING_ONE_RE.match(line) and not _is_unnumbered_heading(line):
             return index
     return 0
@@ -235,18 +235,16 @@ def check_text(
 
     resolved = Path(path) if path is not None else None
     masked = masked_lines(text)
-    table_rows = _table_row_indexes(masked)
+    lines = syntax_lines(text)
+    table_rows = _table_row_indexes(lines)
     issues: list[CaptionIssue] = []
     claimed_captions: set[int] = set()
 
-    for index, line in enumerate(masked):
-        if _is_table_start(masked, index):
+    for index, line in enumerate(lines):
+        if _is_table_start(lines, index):
             header_index = index - 1
-            skipped = _has_skip_marker_before(masked, header_index)
-            if (
-                not skipped
-                and _claim_caption(masked, header_index, index, claimed_captions) is None
-            ):
+            skipped = _has_skip_marker_before(lines, header_index)
+            if not skipped and _claim_caption(lines, header_index, index, claimed_captions) is None:
                 issues.append(
                     CaptionIssue(
                         line=header_index + 1 + line_offset,
@@ -266,6 +264,8 @@ def check_text(
             continue
 
         for match in IMAGE_START_RE.finditer(line):
+            if match.start() >= len(masked[index]) or masked[index][match.start()] != "!":
+                continue
             if not _looks_like_image(line, match):
                 continue
             if not match.group("alt").strip():

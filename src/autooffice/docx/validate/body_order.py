@@ -4,7 +4,8 @@ Body dimulai setelah marker ``<!-- section: body -->`` bila marker itu ada.
 Tanpa marker, body dimulai pada Heading 1 pertama sehingga halaman front matter
 boleh memakai Heading 2/3. Heading 2/3 sebelum Heading 1 pertama di body dan
 body tanpa Heading 1 dilaporkan sebagai :class:`BodyOrderIssue` dengan kode
-``CFG-BODY-ORDER``. Baris di dalam code fence disamarkan sebelum pemindaian.
+``CFG-BODY-ORDER``. Baris kode disamarkan untuk menentukan posisi, sedangkan
+sintaks heading dibaca dari baris asli agar inline code tidak mengubah heading.
 """
 
 import re
@@ -14,7 +15,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from .errors import BODY_ORDER_CODE
-from .fences import masked_lines
+from .fences import MASKED_LINE, syntax_lines
 
 __all__ = ["BodyOrderIssue", "check_body_order"]
 
@@ -113,12 +114,12 @@ def check_body_order(
     resolved = Path(path) if path is not None else None
     if not text.strip():
         return []
-    masked = masked_lines(text)
-    front_matter_end = _front_matter_end(masked)
-    if not any(line.strip() for line in masked[front_matter_end:]):
+    lines = syntax_lines(text)
+    front_matter_end = _front_matter_end(lines)
+    if not any(line.strip() and line != MASKED_LINE for line in lines[front_matter_end:]):
         return []
-    start = _body_order_start(masked, front_matter_end)
-    first_heading_one = _first_heading(masked, start, 1)
+    start = _body_order_start(lines, front_matter_end)
+    first_heading_one = _first_heading(lines, start, 1)
     if first_heading_one is None:
         return [
             BodyOrderIssue(
@@ -133,7 +134,7 @@ def check_body_order(
         ]
 
     for index in range(start, first_heading_one):
-        level = _heading_level(masked[index])
+        level = _heading_level(lines[index])
         if level in (2, 3):
             return [
                 BodyOrderIssue(

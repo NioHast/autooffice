@@ -37,7 +37,7 @@ REFERENCE = (
     Path(__file__).resolve().parents[4]
     / "src/autooffice/docx/data/formats/undip-msi/reference.docx"
 )
-REFERENCE_SHA256 = "bc22ff259fdfbbce802a7e0ceba034b982dc5fa0306188d0d2e6888e8f753a71"
+REFERENCE_SHA256 = "2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503"
 
 
 def _reference() -> DocumentPackage:

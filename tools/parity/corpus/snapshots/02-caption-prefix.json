@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "73a87a57314d32dee397f1c201bd79a4258b1ebf8ac9c1f2d974459280508aa9",
+  "docx_sha256": "a6bb0edfd27862f4fb5e28ccd9e80f0d6ad13d8a058b7ea2237658578f0707a2",
   "docx_file": "02-caption-prefix.docx",
   "paragraph_count": 21,
   "table_count": 1,
@@ -57,7 +57,7 @@
     },
     {
       "index": 5,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Nama",
       "jc": null,
       "spacing": null,
@@ -67,7 +67,7 @@
     },
     {
       "index": 6,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Nilai",
       "jc": null,
       "spacing": null,
@@ -77,7 +77,7 @@
     },
     {
       "index": 7,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Ahmad",
       "jc": null,
       "spacing": null,
@@ -87,7 +87,7 @@
     },
     {
       "index": 8,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "90",
       "jc": null,
       "spacing": null,
@@ -97,7 +97,7 @@
     },
     {
       "index": 9,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Budi",
       "jc": null,
       "spacing": null,
@@ -107,7 +107,7 @@
     },
     {
       "index": 10,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "85",
       "jc": null,
       "spacing": null,

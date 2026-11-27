@@ -22,6 +22,8 @@ from pathlib import Path
 
 from lxml import etree
 
+from autooffice.docx.reference_styles import REQUIRED_STYLE_IDS
+
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 XML_NS = "http://www.w3.org/XML/1998/namespace"
@@ -32,41 +34,6 @@ DEFAULT_BASE = HERE / "base.docx"
 DEFAULT_REFERENCE = HERE / "reference.docx"
 
 MAX_DIFFERENCES = 50
-
-REQUIRED_STYLE_IDS = (
-    "Normal",
-    "BodyText",
-    "Heading1",
-    "Heading2",
-    "Heading3",
-    "TableCaption",
-    "ImageCaption",
-    "SourceCode",
-    "VerbatimChar",
-    "TOC1",
-    "TOC2",
-    "TOC3",
-    "TOCHeading",
-    "TableofFigures",
-    "Table",
-    "FigureTable",
-    "Figure",
-    "ListParagraph",
-    "Hyperlink",
-    "Bibliography",
-    "ForeignTerm",
-    "AbstractBody",
-    "AbstractKeywords",
-    "Equation",
-    "CoverTitle",
-    "CoverSubtitle",
-    "CoverName",
-    "CoverInstitution",
-    "CoverCourse",
-    "CoverLecturer",
-    "CoverImage",
-    "CoverLine",
-)
 
 
 @dataclass(frozen=True)

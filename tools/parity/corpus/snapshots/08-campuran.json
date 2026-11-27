@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "3331f408c7063a4d913b184b0170a8518d16ce2d148d729add6761c6c7be6131",
+  "docx_sha256": "0fd0934b296cedbcf67044abdb6e59b7aeb3b28d8d92cc854d5a4b3048e4a5bc",
   "docx_file": "08-campuran.docx",
   "paragraph_count": 23,
   "table_count": 1,
@@ -99,7 +99,7 @@
     },
     {
       "index": 9,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Kasus",
       "jc": null,
       "spacing": null,
@@ -109,7 +109,7 @@
     },
     {
       "index": 10,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Status",
       "jc": null,
       "spacing": null,
@@ -119,7 +119,7 @@
     },
     {
       "index": 11,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Satu",
       "jc": null,
       "spacing": null,
@@ -129,7 +129,7 @@
     },
     {
       "index": 12,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Lulus",
       "jc": null,
       "spacing": null,
@@ -139,7 +139,7 @@
     },
     {
       "index": 13,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Dua",
       "jc": null,
       "spacing": null,
@@ -149,7 +149,7 @@
     },
     {
       "index": 14,
-      "style": "Compact",
+      "style": "TableCell",
       "text": "Lulus",
       "jc": null,
       "spacing": null,

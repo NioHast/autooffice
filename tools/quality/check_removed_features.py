@@ -75,6 +75,10 @@ FORBIDDEN_IMPORT_ROOTS: tuple[str, ...] = (
     "pywin32",
     *REMOVED_MODULES,
 )
+COM_MEASUREMENT_FILE = "tools/quality/measure_table_style.py"
+COM_IMPORT_ALLOWANCES = {
+    COM_MEASUREMENT_FILE: frozenset({"win32com", "pythoncom", "pywin32"}),
+}
 REMOVED_MODULE_PATHS: tuple[str, ...] = tuple(
     path
     for module in REMOVED_MODULES
@@ -423,11 +427,12 @@ def _import_violations(
     package: tuple[str, ...],
 ) -> list[Violation]:
     """Periksa satu statement import dan kembalikan temuan."""
+    allowed = COM_IMPORT_ALLOWANCES.get(display, frozenset())
     if isinstance(node, ast.Import):
         findings: list[Violation] = []
         for alias in node.names:
             root = _forbidden_root(alias.name)
-            if root is not None:
+            if root is not None and root not in allowed:
                 findings.append(
                     Violation(
                         display,
@@ -445,7 +450,8 @@ def _import_violations(
         f"{base}.{alias.name}" if base else alias.name for alias in node.names if alias.name != "*"
     )
     for candidate in candidates:
-        if _forbidden_root(candidate) is not None:
+        root = _forbidden_root(candidate)
+        if root is not None and root not in allowed:
             return [
                 Violation(
                     display,

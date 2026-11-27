@@ -12,6 +12,7 @@ from types import ModuleType
 from lxml import etree
 
 from autooffice.docx.contracts import Case, Contract, Invariant
+from autooffice.docx.reference_styles import REQUIRED_STYLE_IDS
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -23,41 +24,6 @@ BUILD_PATH = REFERENCE_DIR / "build.py"
 CHECK_PATH = REFERENCE_DIR / "check_ref.py"
 BASE_PATH = REFERENCE_DIR / "base.docx"
 REFERENCE_PATH = REFERENCE_DIR / "reference.docx"
-
-REQUIRED_STYLE_IDS = frozenset(
-    {
-        "Normal",
-        "BodyText",
-        "Heading1",
-        "Heading2",
-        "Heading3",
-        "TableCaption",
-        "ImageCaption",
-        "SourceCode",
-        "VerbatimChar",
-        "TOC1",
-        "TOC2",
-        "TOC3",
-        "TOCHeading",
-        "TableofFigures",
-        "Table",
-        "Figure",
-        "ListParagraph",
-        "Hyperlink",
-        "Bibliography",
-        "ForeignTerm",
-        "AbstractBody",
-        "AbstractKeywords",
-        "CoverTitle",
-        "CoverSubtitle",
-        "CoverName",
-        "CoverInstitution",
-        "CoverCourse",
-        "CoverLecturer",
-        "CoverImage",
-        "CoverLine",
-    }
-)
 
 FOOTER_ROLES = frozenset({"default", "first", "even"})
 

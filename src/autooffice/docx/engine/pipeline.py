@@ -68,7 +68,7 @@ from ..plantuml import (
 from ..plantuml.cache import default_cache_dir
 from ..ports import PackagePort
 from ..validate import ValidationError, validate_markdown
-from ..validate.fences import masked_lines
+from ..validate.fences import masked_lines, syntax_lines
 from .assets import (
     CitationAssets,
     format_asset_dir,
@@ -300,7 +300,7 @@ def roles_from_markdown(markdown: str, *, generated_sections: int = 0) -> tuple[
     roles: list[str] = []
     current = DEFAULT_ROLES[0]
     marked = False
-    for line in masked_lines(markdown):
+    for line in syntax_lines(markdown):
         content = line.strip()
         marker = _ROLE_MARKER.fullmatch(content)
         if marker is not None:
@@ -680,7 +680,6 @@ def _apply_heading_numbering(package: PackagePort, num_id: int) -> None:
         raise _pipeline_error(error) from error
 
 
-
 def _pipeline_error(error: PackageError) -> PipelineError:
     """Ubah error package menjadi ``PipelineError`` dengan kode yang sama."""
     message = str(error)
@@ -689,6 +688,19 @@ def _pipeline_error(error: PackageError) -> PipelineError:
         error.code,
         message[len(prefix) :] if message.startswith(prefix) else message,
     )
+
+
+def _verify_reference_styles(reference: Path) -> None:
+    """Pastikan reference punya style wajib filter sebelum Pandoc merender."""
+    if not reference.is_file():
+        return
+    from ..package.docx import DocumentPackage
+    from ..package.verify import verify_reference_styles
+
+    try:
+        verify_reference_styles(DocumentPackage.load(reference))
+    except PackageError as error:
+        raise _pipeline_error(error) from error
 
 
 def _verify_package(package: PackagePort) -> None:
@@ -768,6 +780,7 @@ def build_document(
     source_path = Path(source)
     _validate_captions(document, source_path)
     reference = _reference_path(document, settings)
+    _verify_reference_styles(reference)
     destination = Path(output)
     workspace = _workspace_path(destination, settings)
     intermediate = intermediate_path(destination)

@@ -3,8 +3,10 @@ r"""Transformasi daftar tabel, gambar, persamaan, dan lampiran.
 Filter mengganti marker daftar dengan judul dan field ``TOC \c`` untuk tabel,
 gambar, serta persamaan. Identifier ``\c`` berasal dari label caption di
 ``document.md``, sama dengan identifier field ``SEQ`` yang ditulis filter
-caption dan persamaan. Daftar lampiran tetap memakai field ``TC`` tersembunyi
-pada heading lampiran dan ``TOC \f`` karena heading bukan caption.
+caption dan persamaan. Caption tabel layout tidak menerima field ``SEQ`` dari
+filter caption, sehingga tidak muncul di daftar tabel; teks pendampingnya
+dibiarkan. Daftar lampiran tetap memakai field ``TC`` tersembunyi pada heading
+lampiran dan ``TOC \f`` karena heading bukan caption.
 
 Judul daftar wajib berasal dari ``titles`` di ``document.md``; tidak ada judul
 cadangan di kode. Heading lampiran yang sudah memuat field ``TC`` tidak
@@ -19,12 +21,14 @@ from typing import Any
 
 from autooffice.docx.errors import FilterError
 from autooffice.docx.filter import captions, meta, word_fields
+from autooffice.docx.reference_styles import LIST_HEADING_STYLE
 
 __all__ = ["CATEGORIES", "ListSpec", "apply", "category_spec"]
 
 _MARKER_PATTERN = re.compile(r"<!--\s*(?P<name>[A-Za-z0-9_-]+)\s*-->")
 _APPENDIX_PATTERN = re.compile(r"^Lampiran\s+\d+\b", re.IGNORECASE)
-_STYLE = "TableofFigures"
+_STYLE = LIST_HEADING_STYLE
+_ENTRY_STYLE = "TableofFigures"
 _TITLES_KEY = "titles"
 
 
@@ -232,7 +236,7 @@ def _list_block(spec: ListSpec, title: str, identifier: str) -> dict[str, Any]:
     xml = (
         f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/><w:pageBreakBefore/></w:pPr>'
         f"<w:r><w:t>{escaped_title}</w:t></w:r></w:p>"
-        f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/></w:pPr>'
+        f'<w:p><w:pPr><w:pStyle w:val="{_ENTRY_STYLE}"/></w:pPr>'
         f"{word_fields.field_runs(instruction)}</w:p>"
     )
     return {"t": "RawBlock", "c": ["openxml", xml]}

@@ -26,6 +26,7 @@ from dataclasses import dataclass
 
 from lxml import etree
 
+from ..reference_styles import REQUIRED_REFERENCE_STYLES
 from . import fields
 from .docx import (
     DOCUMENT_PART,
@@ -72,6 +73,7 @@ SEQ_PATTERN = re.compile(r"^SEQ\s+(?P<identifier>\S+)(?:\s|$)")
 LITERAL_CAPTION_PATTERN = re.compile(r"^\s*\S+\s+\d+\.\d+\b")
 LITERAL_EQUATION_PATTERN = re.compile(r"^\s*\(\d+\.\d+\)")
 APPENDIX_TOC_SWITCH = '\\f "Appendix"'
+REFERENCE_FIX = "Gunakan reference bawaan atau jalankan `uv run python tools/reference/build.py`."
 
 
 @dataclass(frozen=True)
@@ -248,6 +250,18 @@ def _body_violations(package: DocumentPackage) -> list[Violation]:
     for position, paragraph in enumerate(body.iter(W + "p"), start=1):
         violations.extend(_paragraph_violations(paragraph, position, bibliography_styles))
     return violations
+
+
+def _style_types(package: DocumentPackage) -> dict[str, str | None]:
+    """Peta ``styleId`` ke atribut ``w:type`` pada ``styles.xml``."""
+    if not package.has_part(STYLES_PART):
+        return {}
+    root = package.xml(STYLES_PART)
+    return {
+        style.get(W + "styleId"): style.get(W + "type")
+        for style in root.findall(W + "style")
+        if style.get(W + "styleId") is not None
+    }
 
 
 def _style_ids(package: DocumentPackage) -> set[str]:
@@ -569,6 +583,36 @@ def _absolute_path_violations(package: DocumentPackage) -> list[Violation]:
                     )
                 )
     return violations
+
+
+def verify_reference_styles(package: DocumentPackage) -> None:
+    """Pastikan reference punya style wajib dengan tipe yang benar.
+
+    Pesan menyertakan langkah perbaikan karena reference yang salah biasanya
+    berasal dari salinan lama atau file yang diedit manual.
+    """
+    if not package.has_part(STYLES_PART):
+        raise PackageVerifyError(f"reference tidak memiliki {STYLES_PART}. {REFERENCE_FIX}")
+    present = _style_types(package)
+    missing = sorted(set(REQUIRED_REFERENCE_STYLES) - set(present))
+    wrong_type = sorted(
+        f"{style_id} (tipe {present[style_id]}, harus {style_type})"
+        for style_id, style_type in REQUIRED_REFERENCE_STYLES.items()
+        if style_id in present and present[style_id] != style_type
+    )
+    if not missing and not wrong_type:
+        return
+    details: list[str] = []
+    if missing:
+        details.append("tidak ada: " + ", ".join(missing))
+    if wrong_type:
+        details.append("tipe salah: " + "; ".join(wrong_type))
+    raise PackageVerifyError(
+        "reference tidak memiliki style wajib bertipe benar ("
+        + "; ".join(details)
+        + "). "
+        + REFERENCE_FIX
+    )
 
 
 def verify_package(package: DocumentPackage) -> tuple[Violation, ...]:

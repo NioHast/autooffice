@@ -17,6 +17,9 @@ MARKDOWN = MarkdownIt("commonmark").enable("table")
 
 INLINE_CODE_RE = re.compile(r"(`+)(.*?)\1")
 _CODE_TOKEN_TYPES = frozenset({"fence", "code_block"})
+# Baris kode disamarkan dengan sentinel non-kosong agar pemeriksa adjacency
+# tidak melewatinya seperti baris kosong.
+MASKED_LINE = "\x00"
 _HTML_CODE_OPEN_RE = re.compile(r"<(pre|code)(?:\s[^>]*)?>", re.IGNORECASE)
 _HTML_CODE_CLOSE_RE = {
     "pre": re.compile(r"</pre\s*>", re.IGNORECASE),
@@ -25,10 +28,13 @@ _HTML_CODE_CLOSE_RE = {
 
 __all__ = [
     "INLINE_CODE_RE",
+    "MASKED_LINE",
     "find_marker_spans",
     "inline_code_text",
+    "line_is_code",
     "mask_inline_code",
     "masked_lines",
+    "syntax_lines",
 ]
 
 
@@ -239,6 +245,40 @@ def _next_blank_lines(lines: Sequence[str]) -> list[int]:
     return result
 
 
+def _apply_code_line_sentinels(
+    masked: list[str],
+    lines: Sequence[str],
+    code_lines: set[int],
+) -> list[str]:
+    """Ganti setiap baris non-kosong yang seluruhnya tersamar dengan sentinel."""
+    result = "".join(masked).split("\n")
+    for index, line in enumerate(lines):
+        if index in code_lines or (line.strip() and not result[index].strip()):
+            result[index] = MASKED_LINE
+    return result
+
+
+def line_is_code(masked: Sequence[str], index: int) -> bool:
+    """True bila baris pada ``index`` adalah baris kode tersamar."""
+    return 0 <= index < len(masked) and masked[index] == MASKED_LINE
+
+
+def syntax_lines(text: str) -> list[str]:
+    """Kembalikan baris asli untuk baris non-kode dan sentinel untuk baris kode.
+
+    Pengenalan sintaks (marker, caption, heading, alt) wajib memakai baris
+    asli: masking hanya dipakai untuk menentukan bahwa satu baris adalah kode.
+    Baris kode tetap berupa sentinel non-kosong agar pemeriksa adjacency tidak
+    melewatinya seperti baris kosong.
+    """
+    original = text.splitlines()
+    masked = masked_lines(text)
+    return [
+        MASKED_LINE if line_is_code(masked, index) else original[index]
+        for index in range(len(original))
+    ]
+
+
 def masked_lines(
     text: str,
     *,
@@ -247,11 +287,15 @@ def masked_lines(
     """Samarkan baris kode, code span, dan HTML ``<pre>``/``<code>``.
 
     Baris kode berasal dari ``token.map`` token ``fence`` dan ``code_block``.
-    Posisi baris tetap; isi kode diganti spasi. Code span backtick yang
-    melewati baris dalam blok inline yang sama dan ``<code>``/``<pre>`` ikut
-    disamarkan; code span tidak melewati baris kosong atau batas blok inline,
-    dan ``<pre>`` tanpa penutup berlaku sampai akhir dokumen. Inline code di
-    dalam marker hanya dipertahankan bila ``preserve_marker_code=True``.
+    Posisi baris tetap; isi kode diganti spasi. Setiap baris non-kosong yang
+    seluruh isinya tersamarkan (fence, indented code, inline-code-only, atau
+    ``<pre>``/``<code>``) diganti ``MASKED_LINE`` yang bukan baris kosong,
+    sehingga marker/caption di atasnya tidak dianggap beradjacency dengan tabel
+    di bawahnya. Code span backtick yang melewati baris dalam blok inline yang
+    sama dan ``<code>``/``<pre>`` ikut disamarkan; code span tidak melewati
+    baris kosong atau batas blok inline, dan ``<pre>`` tanpa penutup berlaku
+    sampai akhir dokumen. Inline code di dalam marker hanya dipertahankan bila
+    ``preserve_marker_code=True``.
     """
 
     lines = text.splitlines()
@@ -291,7 +335,4 @@ def masked_lines(
         for start, end in find_marker_spans("".join(masked)):
             masked[start:end] = normalized[start:end]
 
-    result = "".join(masked).split("\n")
-    for index in code_lines:
-        result[index] = ""
-    return result
+    return _apply_code_line_sentinels(masked, lines, code_lines)

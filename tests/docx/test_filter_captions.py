@@ -176,6 +176,25 @@ def _top_level_captions(blocks: list[Any]) -> list[dict[str, Any]]:
     return [block["c"][1] for block in blocks if block.get("t") in {"Table", "Figure"}]
 
 
+def _prefix_visible_text(caption_node: object) -> str:
+    """Teks prefix termasuk hasil cache field."""
+    root = ElementTree.fromstring(f'<root xmlns:w="{_W_NS}">{_raw_prefix(caption_node)}</root>')
+    return "".join(element.text or "" for element in root.iter(_W + "t"))
+
+
+def _caption_visible_text(caption_node: object) -> str:
+    """Teks caption lengkap dengan cache field, atau judulnya bila tanpa prefix."""
+    inlines = _first_inlines(caption_node)
+    if inlines and inlines[0].get("t") == "RawInline":
+        return _prefix_visible_text(caption_node) + _caption_title(caption_node)
+    return _caption_title(caption_node)
+
+
+def _top_level_texts(blocks: list[Any]) -> list[str]:
+    """Teks caption tabel dan gambar pada level blok teratas."""
+    return [_caption_visible_text(caption) for caption in _top_level_captions(blocks)]
+
+
 def _find_nodes(value: object, tag: str) -> list[dict[str, Any]]:
     """Kumpulkan semua node bertag tertentu secara rekursif."""
     found: list[dict[str, Any]] = []
@@ -427,6 +446,26 @@ def test_code_and_math_are_untouched() -> None:
     assert result["blocks"][1] == code_block
     assert result["blocks"][2] == paragraph
     assert _outside_text(_top_level_captions(result["blocks"])[0]) == "Tabel 1. "
+
+
+@pytest.mark.parametrize(
+    "marker",
+    ["<!-- tabel-transparan -->", "<!-- TABEL-TRANSPARAN -->"],
+)
+def test_layout_table_caption_is_not_numbered(marker: str) -> None:
+    document = _document(
+        [
+            _header(1, "Bab"),
+            {"t": "RawBlock", "c": ["html", marker]},
+            _table(_caption("Tata letak")),
+            _table(_caption("Data")),
+        ],
+        _labels(),
+    )
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == ["Tata letak", "Tabel 1.1 Data"]
 
 
 def test_disabled_captions_leave_document_unchanged() -> None:

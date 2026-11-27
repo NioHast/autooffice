@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "3954ecd90e613ece9e05f28111394ca02a10cbef80e27a65599462b3bd7445b7",
+  "docx_sha256": "bda952f822bc6f84d719acaaa24cb4d66a0506d5e64257d453c18046ca8dbdfb",
   "docx_file": "01-tabel-header-only.docx",
   "paragraph_count": 13,
   "table_count": 1,
@@ -56,7 +56,7 @@
     },
     {
       "index": 5,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Kolom A",
       "jc": null,
       "spacing": null,
@@ -66,7 +66,7 @@
     },
     {
       "index": 6,
-      "style": "Compact",
+      "style": "TableHeader",
       "text": "Kolom B",
       "jc": null,
       "spacing": null,
