@@ -61,6 +61,15 @@ class Typography:
     affiliation_pt: float
     minimum_pt: float
     line_height: float
+    cover_title_line_height: float
+    title_line_height: float
+    lead_line_height: float
+    author_line_height: float
+    kicker_line_height: float
+    note_line_height: float
+    label_line_height: float
+    caption_line_height: float
+    metric_line_height: float
     tracking_em: float
     kicker_tracking_em: float
 
@@ -86,8 +95,14 @@ class TableTokens:
     emphasis_fill: str
     emphasis_color: str
     border_color: str
-    padding_pt: float
+    border_emu: int
+    padding_left_emu: int
+    padding_right_emu: int
+    padding_top_emu: int
+    padding_bottom_emu: int
     header_size_pt: float
+    header_row_height_pt: float
+    body_row_height_pt: float
     variants: Mapping[str, TableVariant]
 
     def __post_init__(self) -> None:
@@ -154,7 +169,19 @@ class NoteTokens:
 
     height_emu: int
     padding_x_emu: int
+    padding_y_emu: int
     radius_ratio: float
+
+
+@dataclass(frozen=True, slots=True)
+class SlideNumberTokens:
+    """Rect dan ukuran teks nomor slide."""
+
+    left_emu: int
+    top_emu: int
+    width_emu: int
+    height_emu: int
+    size_pt: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,6 +229,7 @@ class Theme:
     card: CardTokens
     note: NoteTokens
     cover: CoverTokens
+    slide_number: SlideNumberTokens
     shadow: ShadowTokens
     code: CodeTokens
     quote: QuoteTokens
@@ -257,6 +285,15 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             affiliation_pt=tokens["typography"]["affiliation_pt"],
             minimum_pt=tokens["typography"]["minimum_pt"],
             line_height=tokens["typography"]["line_height"],
+            cover_title_line_height=tokens["typography"]["cover_title_line_height"],
+            title_line_height=tokens["typography"]["title_line_height"],
+            lead_line_height=tokens["typography"]["lead_line_height"],
+            author_line_height=tokens["typography"]["author_line_height"],
+            kicker_line_height=tokens["typography"]["kicker_line_height"],
+            note_line_height=tokens["typography"]["note_line_height"],
+            label_line_height=tokens["typography"]["label_line_height"],
+            caption_line_height=tokens["typography"]["caption_line_height"],
+            metric_line_height=tokens["typography"]["metric_line_height"],
             tracking_em=tokens["typography"]["tracking_em"],
             kicker_tracking_em=tokens["typography"]["kicker_tracking_em"],
         ),
@@ -270,8 +307,14 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             emphasis_fill=tokens["table"]["emphasis_fill"],
             emphasis_color=tokens["table"]["emphasis_color"],
             border_color=tokens["table"]["border_color"],
-            padding_pt=tokens["table"]["padding_pt"],
+            border_emu=tokens["table"]["border_emu"],
+            padding_left_emu=tokens["table"]["padding_left_emu"],
+            padding_right_emu=tokens["table"]["padding_right_emu"],
+            padding_top_emu=tokens["table"]["padding_top_emu"],
+            padding_bottom_emu=tokens["table"]["padding_bottom_emu"],
             header_size_pt=tokens["table"]["header_size_pt"],
+            header_row_height_pt=tokens["table"]["header_row_height_pt"],
+            body_row_height_pt=tokens["table"]["body_row_height_pt"],
             variants={
                 name: TableVariant(
                     size_pt=variant["size_pt"],
@@ -313,6 +356,7 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
         note=NoteTokens(
             height_emu=tokens["note"]["height_emu"],
             padding_x_emu=tokens["note"]["padding_x_emu"],
+            padding_y_emu=tokens["note"]["padding_y_emu"],
             radius_ratio=tokens["note"]["radius_ratio"],
         ),
         cover=CoverTokens(
@@ -320,6 +364,13 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             rule_width_emu=tokens["cover"]["rule_width_emu"],
             rule_height_emu=tokens["cover"]["rule_height_emu"],
             rule_gap_emu=tokens["cover"]["rule_gap_emu"],
+        ),
+        slide_number=SlideNumberTokens(
+            left_emu=tokens["slide_number"]["left_emu"],
+            top_emu=tokens["slide_number"]["top_emu"],
+            width_emu=tokens["slide_number"]["width_emu"],
+            height_emu=tokens["slide_number"]["height_emu"],
+            size_pt=tokens["slide_number"]["size_pt"],
         ),
         shadow=ShadowTokens(
             card=tokens["shadow"]["card"],

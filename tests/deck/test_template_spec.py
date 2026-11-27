@@ -63,7 +63,14 @@ def test_default_spec_is_version_two_grid_area() -> None:
     assert spec.columns == 12
     assert len(spec.layouts) == 16
     content = spec.layout("content")
-    assert tuple(area.name for area in content.areas) == ("title", "lead", "points", "note")
+    assert content.frame is True
+    assert tuple(area.name for area in content.areas) == (
+        "kicker",
+        "title",
+        "lead",
+        "points",
+        "note",
+    )
     assert all(area.column_span >= 1 for layout in spec.layouts for area in layout.areas)
 
 
@@ -84,12 +91,32 @@ def test_matrix_area_spans_two_rows() -> None:
     assert all(area.column_span == 6 for area in quadrants.values())
 
 
+def test_frame_areas_use_absolute_inches() -> None:
+    spec = default_spec()
+    cover = spec.layout("cover")
+    content = spec.layout("content")
+    title = next(area for area in cover.areas if area.name == "title")
+    points = next(area for area in content.areas if area.name == "points")
+
+    assert cover.frame is True
+    assert content.frame is True
+    assert title.rect is not None
+    assert points.rect is not None
+    assert tuple(round(value / 914400, 3) for value in title.rect) == (0.9, 1.28, 10.9, 2.2)
+    assert tuple(round(value / 914400, 3) for value in points.rect) == (
+        0.9,
+        1.95,
+        11.53,
+        4.02,
+    )
+
+
 def test_content_card_and_note_inset_text_boxes() -> None:
     spec = default_spec()
     theme = resolve_theme("indigo")
     grid = Grid.from_theme(theme)
     layout = spec.layout("content")
-    heights = row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    heights: tuple[int, ...] = ()
     points = next(area for area in layout.areas if area.name == "points")
     note = next(area for area in layout.areas if area.name == "note")
 
@@ -139,7 +166,7 @@ def test_unknown_surface_is_rejected() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.content.areas[2].surface"
+    assert caught.value.path == "layouts.content.areas[3].surface"
     assert "surface" in caught.value.message
 
 
@@ -179,49 +206,49 @@ def test_column_span_rect_is_contiguous() -> None:
 
 def test_overlapping_area_is_rejected() -> None:
     mapping = _spec_mapping()
-    points = _area(mapping, "content", "points")
-    points["row"] = 0
-    points["column"] = 0
+    body = _area(mapping, "prose", "body")
+    body["row"] = 0
+    body["column"] = 0
 
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.content.areas[2].name"
+    assert caught.value.path == "layouts.prose.areas[2].name"
     assert "bertumpuk" in caught.value.message
 
 
 def test_area_outside_grid_is_rejected() -> None:
     mapping = _spec_mapping()
-    points = _area(mapping, "content", "points")
-    points["column"] = 8
-    points["column_span"] = 5
+    body = _area(mapping, "prose", "body")
+    body["column"] = 8
+    body["column_span"] = 5
 
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.content.areas[2].column"
+    assert caught.value.path == "layouts.prose.areas[2].column"
 
 
 def test_area_outside_rows_is_rejected() -> None:
     mapping = _spec_mapping()
-    points = _area(mapping, "content", "points")
-    points["row"] = 3
-    points["row_span"] = 2
+    body = _area(mapping, "prose", "body")
+    body["row"] = 3
+    body["row_span"] = 2
 
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.content.areas[2].row"
+    assert caught.value.path == "layouts.prose.areas[2].row"
 
 
 def test_column_span_must_be_positive() -> None:
     mapping = _spec_mapping()
-    _area(mapping, "content", "points")["column_span"] = 0
+    _area(mapping, "prose", "body")["column_span"] = 0
 
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.content.areas[2].column_span"
+    assert caught.value.path == "layouts.prose.areas[2].column_span"
 
 
 def test_row_span_must_be_positive() -> None:
@@ -246,40 +273,40 @@ def test_matrix_area_requires_two_rows() -> None:
 
 def test_duplicate_area_name_is_rejected() -> None:
     mapping = _spec_mapping()
-    _area(mapping, "content", "lead")["name"] = "title"
+    _area(mapping, "prose", "lead")["name"] = "title"
 
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.content.areas[1].name"
+    assert caught.value.path == "layouts.prose.areas[1].name"
     assert "duplikat" in caught.value.message
 
 
 def test_unknown_area_name_is_rejected() -> None:
     mapping = _spec_mapping()
-    _area(mapping, "content", "points")["name"] = "tidak_ada"
+    _area(mapping, "prose", "body")["name"] = "tidak_ada"
 
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.content.areas[2].name"
+    assert caught.value.path == "layouts.prose.areas[2].name"
     assert "tidak ada di slots" in caught.value.message
 
 
 def test_missing_column_span_is_rejected() -> None:
     mapping = _spec_mapping()
-    del _area(mapping, "content", "points")["column_span"]
+    del _area(mapping, "prose", "body")["column_span"]
 
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.content.areas[2].column_span"
+    assert caught.value.path == "layouts.prose.areas[2].column_span"
 
 
 @pytest.mark.parametrize("token", [".nan", ".inf", "-.inf"])
 def test_non_finite_row_weight_is_rejected(tmp_path: Path, token: str) -> None:
     old = (
-        "  content:\n"
+        "  prose:\n"
         "    rows:\n"
         "      - weight: 1.0\n"
         "      - weight: 0.8\n"
@@ -293,5 +320,5 @@ def test_non_finite_row_weight_is_rejected(tmp_path: Path, token: str) -> None:
     with pytest.raises(SpecError) as caught:
         load_spec(path)
 
-    assert caught.value.path == "layouts.content.rows[0].weight"
+    assert caught.value.path == "layouts.prose.rows[0].weight"
     assert "finite" in caught.value.message

@@ -39,7 +39,16 @@ typography:
   author_pt: 20.0
   affiliation_pt: 14.0
   minimum_pt: 10.0
-  line_height: 1.2
+  line_height: 1.08
+  cover_title_line_height: 1.04
+  title_line_height: 1.05
+  lead_line_height: 1.0
+  author_line_height: 1.12
+  kicker_line_height: 1.0
+  note_line_height: 1.0
+  label_line_height: 1.0
+  caption_line_height: 1.0
+  metric_line_height: 0.95
   tracking_em: -0.01
   kicker_tracking_em: 0.08
 
@@ -55,9 +64,15 @@ table:
   body_color: "#111827"
   emphasis_fill: "#EEF2FF"
   emphasis_color: "#111827"
-  border_color: "#E5E7EB"
-  padding_pt: 4.0
+  border_color: "#4F46E5"
+  border_emu: 15875
+  padding_left_emu: 73152
+  padding_right_emu: 54864
+  padding_top_emu: 36576
+  padding_bottom_emu: 27432
   header_size_pt: 14.0
+  header_row_height_pt: 30.24
+  body_row_height_pt: 38.88
   variants:
     s:
       size_pt: 11.0
@@ -76,8 +91,8 @@ grid:
   gutter_emu: 91440
   margin_left_emu: 822960
   margin_right_emu: 822960
-  margin_top_emu: 609600
-  margin_bottom_emu: 609600
+  margin_top_emu: 502920
+  margin_bottom_emu: 128016
   row_gap_emu: 182880
   slide_width_emu: 12192000
   slide_height_emu: 6858000
@@ -103,18 +118,29 @@ card:
   padding_y_emu: 228600
   radius_ratio: 0.06
 
-# Bar catatan memakai accent_soft, tinggi 0,68 in, tanpa border.
+# Bar catatan memakai accent_soft, tinggi 0,68 in, tanpa border. Padding
+# horizontal 0,28 in dan vertikal 0,10 in agar text box 10,97 x 0,48 in.
 note:
   height_emu: 621792
   padding_x_emu: 256032
+  padding_y_emu: 91440
   radius_ratio: 0.06
 
-# Dekorasi cover: bar aksen di tepi kiri dan garis aksen di bawah subjudul.
+# Dekorasi cover: bar aksen 0,14 in, garis 1,25 x 0,05 in berjarak 0,24 in
+# dari bawah subjudul.
 cover:
   bar_width_emu: 128016
   rule_width_emu: 1143000
   rule_height_emu: 45720
-  rule_gap_emu: 45720
+  rule_gap_emu: 219456
+
+# Nomor slide di kanan bawah, tidak dipakai pada cover.
+slide_number:
+  left_emu: 10881360
+  top_emu: 6528816
+  width_emu: 484632
+  height_emu: 201168
+  size_pt: 10.0
 
 shadow:
   card: "0 1 2 0 rgba(17, 24, 39, 0.08)"

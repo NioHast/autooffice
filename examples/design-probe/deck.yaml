@@ -17,18 +17,22 @@ slides:
     layout: cover
     notes: |
       Buka dengan satu pesan: klaim diperiksa sebelum dikirim, bukan sesudah ditolak.
-    kicker: "AUDIT KLAIM BPJS"
     title: "Audit Klaim Sebelum Pengajuan"
     subtitle: "Menyaring klaim pending dengan rule engine sebelum dikirim ke BPJS."
     author: "Tim Casemix"
-    role: "Rumah Sakit Umum Daerah"
+    role: |
+      Ketua Tim Casemix
+      Instalasi Casemix
+      Program Manajemen Klaim
+      Rumah Sakit Umum Daerah
+      2026
 
   - id: s02
     layout: content
     notes: |
       Tiga penyebab utama ini yang paling sering menahan pembayaran.
+    kicker: "LATAR BELAKANG"
     title: "Klaim Pending Menahan Arus Kas"
-    lead: "Satu klaim tertahan berarti satu tagihan tertunda."
     points:
       - "Verifikasi manual menumpuk di tim casemix."
       - "Koding yang tidak seragam memicu pengembalian."
@@ -39,8 +43,8 @@ slides:
     layout: table
     notes: |
       Tabel ini merangkum tiga titik lemah yang paling sering muncul.
+    kicker: "TITIK LEMAH"
     title: "Tiga Titik Lemah"
-    lead: "Tiga titik yang paling sering menahan klaim."
     table1:
       columns: ["Titik lemah", "Dampak", "Bukti"]
       rows:

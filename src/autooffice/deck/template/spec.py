@@ -77,16 +77,37 @@ ROLE_NAMES: frozenset[str] = frozenset(
         "metric",
         "author",
         "affiliation",
+        "subtitle",
         "note",
     }
 )
 ALIGN_NAMES: frozenset[str] = frozenset({"left", "center"})
 SURFACE_NAMES: frozenset[str] = frozenset({"card", "note"})
+ANCHOR_NAMES: frozenset[str] = frozenset({"top", "middle", "bottom"})
 TOP_LEVEL_KEYS = frozenset({"version", "grid", "layouts", "slots"})
 GRID_KEYS = frozenset({"columns"})
-LAYOUT_KEYS = frozenset({"rows", "areas", "align"})
+LAYOUT_KEYS = frozenset({"rows", "areas", "align", "frame"})
 ROW_KEYS = frozenset({"weight"})
-AREA_KEYS = frozenset({"name", "row", "column", "column_span", "row_span", "surface"})
+AREA_KEYS = frozenset(
+    {
+        "name",
+        "row",
+        "column",
+        "column_span",
+        "row_span",
+        "surface",
+        "x",
+        "y",
+        "width",
+        "height",
+        "anchor",
+    }
+)
+FRAME_AREA_KEYS = frozenset({"name", "x", "y", "width", "height", "surface", "anchor"})
+EMU_PER_INCH = 914400
+SLIDE_WIDTH_EMU = 12192000
+SLIDE_HEIGHT_EMU = 6858000
+OVERLAP_TOLERANCE_EMU = 9144
 SLOT_KEYS = frozenset(
     {
         "type",
@@ -115,14 +136,16 @@ class SpecError(AutoOfficeError):
 
 @dataclass(frozen=True, slots=True)
 class Area:
-    """Satu area bernama pada grid satu layout."""
+    """Satu area bernama pada grid atau rect absolut satu layout."""
 
     name: str
-    row: int
-    column: int
-    column_span: int
+    row: int = 0
+    column: int = 0
+    column_span: int = 12
     row_span: int = 1
     surface: str | None = None
+    rect: tuple[int, int, int, int] | None = None
+    anchor: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,12 +173,13 @@ class SlotSpec:
 
 @dataclass(frozen=True, slots=True)
 class LayoutSpec:
-    """Satu layout: bobot row, area bernama, dan perataan teks."""
+    """Satu layout: bobot row atau frame absolut, area, dan perataan teks."""
 
     layout_id: str
     rows: tuple[Fraction, ...]
     areas: tuple[Area, ...]
     align: str = "left"
+    frame: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -326,6 +350,33 @@ def _weight(value: object, path: str) -> Fraction:
     return result
 
 
+def _inches(value: object, path: str, *, positive: bool) -> int:
+    """Validasi ukuran inci dan ubah ke EMU."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        _fail(path, "wajib berupa angka inci")
+    if isinstance(value, float) and not math.isfinite(value):
+        _fail(path, "wajib berupa angka finite")
+    if positive and value <= 0:
+        _fail(path, "wajib lebih besar dari nol")
+    if not positive and value < 0:
+        _fail(path, "wajib nol atau lebih")
+    return round(Fraction(str(value)) * EMU_PER_INCH)
+
+
+def _parse_anchor(mapping: Mapping[str, object], path: str) -> str | None:
+    """Validasi anchor opsional satu area."""
+    if "anchor" not in mapping:
+        return None
+    anchor = _text(mapping["anchor"], _field(path, "anchor"))
+    if anchor not in ANCHOR_NAMES:
+        choices = ", ".join(sorted(ANCHOR_NAMES))
+        _fail(
+            _field(path, "anchor"),
+            f"anchor {anchor!r} tidak dikenal; pilihan: {choices}",
+        )
+    return anchor
+
+
 def _parse_slot_samples(
     kind: str,
     mapping: Mapping[str, object],
@@ -448,21 +499,12 @@ def _parse_slot(name: str, value: object) -> SlotSpec:
     )
 
 
-def _parse_area(index: int, value: object, path: str) -> Area:
-    """Validasi satu area pada layout."""
+def _parse_area(index: int, value: object, path: str, *, frame: bool) -> Area:
+    """Validasi satu area grid atau frame absolut pada layout."""
     where = _item(f"{path}.areas", index)
     mapping = _mapping(value, where)
-    _reject_unknown(mapping, AREA_KEYS, where)
+    _reject_unknown(mapping, FRAME_AREA_KEYS if frame else AREA_KEYS, where)
     name = _text(_require(mapping, "name", where), _field(where, "name"))
-    row = _integer(_require(mapping, "row", where), _field(where, "row"))
-    column = _integer(_require(mapping, "column", where), _field(where, "column"))
-    column_span = _integer(
-        _require(mapping, "column_span", where),
-        _field(where, "column_span"),
-    )
-    row_span = 1
-    if "row_span" in mapping:
-        row_span = _integer(mapping["row_span"], _field(where, "row_span"))
     surface: str | None = None
     if "surface" in mapping:
         surface = _text(mapping["surface"], _field(where, "surface"))
@@ -472,6 +514,33 @@ def _parse_area(index: int, value: object, path: str) -> Area:
                 _field(where, "surface"),
                 f"surface {surface!r} tidak dikenal; pilihan: {choices}",
             )
+    anchor = _parse_anchor(mapping, where)
+    if frame:
+        x = _inches(_require(mapping, "x", where), _field(where, "x"), positive=False)
+        y = _inches(_require(mapping, "y", where), _field(where, "y"), positive=False)
+        width = _inches(
+            _require(mapping, "width", where), _field(where, "width"), positive=True
+        )
+        height = _inches(
+            _require(mapping, "height", where), _field(where, "height"), positive=True
+        )
+        if x + width > SLIDE_WIDTH_EMU or y + height > SLIDE_HEIGHT_EMU:
+            _fail(_field(where, "width"), f"area {name!r} melewati kanvas slide")
+        return Area(
+            name=name,
+            surface=surface,
+            rect=(x, y, width, height),
+            anchor=anchor,
+        )
+    row = _integer(_require(mapping, "row", where), _field(where, "row"))
+    column = _integer(_require(mapping, "column", where), _field(where, "column"))
+    column_span = _integer(
+        _require(mapping, "column_span", where),
+        _field(where, "column_span"),
+    )
+    row_span = 1
+    if "row_span" in mapping:
+        row_span = _integer(mapping["row_span"], _field(where, "row_span"))
     if row < 0:
         _fail(_field(where, "row"), f"wajib nol atau lebih, bukan {row}")
     if column < 0:
@@ -487,6 +556,7 @@ def _parse_area(index: int, value: object, path: str) -> Area:
         column_span=column_span,
         row_span=row_span,
         surface=surface,
+        anchor=anchor,
     )
 
 
@@ -517,6 +587,14 @@ def _validate_area_placement(
     """Validasi area terhadap slot, grid, dan syarat row span matrix."""
     if area.name not in slots:
         _fail(_field(area_path, "name"), f"area {area.name!r} tidak ada di slots")
+    if area.rect is not None:
+        slot = slots[area.name]
+        if slot.kind == "matrix":
+            _fail(
+                _field(area_path, "x"),
+                f"area matrix {area.name!r} belum didukung pada frame absolut",
+            )
+        return
     if area.row + area.row_span > row_count:
         _fail(
             _field(area_path, "row"),
@@ -533,6 +611,15 @@ def _validate_area_placement(
             _field(area_path, "row_span"),
             f"area matrix {area.name!r} wajib menempati minimal dua row",
         )
+
+
+def _rects_overlap(first: tuple[int, int, int, int], second: tuple[int, int, int, int]) -> bool:
+    """True bila dua rect bertumpuk melebihi toleransi tepi 0,01 in."""
+    left = max(first[0], second[0])
+    top = max(first[1], second[1])
+    right = min(first[0] + first[2], second[0] + second[2])
+    bottom = min(first[1] + first[3], second[1] + second[3])
+    return right - left > OVERLAP_TOLERANCE_EMU and bottom - top > OVERLAP_TOLERANCE_EMU
 
 
 def _occupy_area(
@@ -558,21 +645,36 @@ def _parse_layout_areas(
     columns: int,
     rows: Sequence[Fraction],
     slots: Mapping[str, SlotSpec],
+    *,
+    frame: bool,
 ) -> tuple[Area, ...]:
     """Validasi area satu layout beserta keunikan dan tumpang tindihnya."""
     raw_areas = _items(_require(mapping, "areas", path), _field(path, "areas"))
     if not raw_areas:
         _fail(_field(path, "areas"), "wajib berisi minimal satu area")
-    areas = tuple(_parse_area(index, raw_area, path) for index, raw_area in enumerate(raw_areas))
+    areas = tuple(
+        _parse_area(index, raw_area, path, frame=frame)
+        for index, raw_area in enumerate(raw_areas)
+    )
     names: set[str] = set()
     occupied: dict[tuple[int, int], str] = {}
+    rects: list[Area] = []
     for index, area in enumerate(areas):
         area_path = _item(f"{path}.areas", index)
         if area.name in names:
             _fail(_field(area_path, "name"), f"area {area.name!r} duplikat")
         names.add(area.name)
         _validate_area_placement(area, area_path, columns, len(rows), slots)
-        _occupy_area(area, area_path, occupied)
+        if area.rect is None:
+            _occupy_area(area, area_path, occupied)
+        else:
+            for other in rects:
+                if other.rect is not None and _rects_overlap(area.rect, other.rect):
+                    _fail(
+                        _field(area_path, "name"),
+                        f"area {area.name!r} bertumpuk dengan {other.name!r}",
+                    )
+            rects.append(area)
     return areas
 
 
@@ -582,14 +684,22 @@ def _parse_layout(
     columns: int,
     slots: Mapping[str, SlotSpec],
 ) -> LayoutSpec:
-    """Validasi satu layout: row, area, rentang, dan tumpang tindih."""
+    """Validasi satu layout: row/frame, area, rentang, dan tumpang tindih."""
     path = f"layouts.{layout_id}"
     if layout_id not in LAYOUT_NAMES:
         _fail(path, f"layout {layout_id!r} tidak dikenal")
     mapping = _mapping(value, path)
     _reject_unknown(mapping, LAYOUT_KEYS, path)
-    rows = _parse_layout_rows(path, mapping)
-    areas = _parse_layout_areas(path, mapping, columns, rows, slots)
+    frame = False
+    if "frame" in mapping:
+        frame = _boolean(mapping["frame"], _field(path, "frame"))
+    if frame:
+        if "rows" in mapping:
+            _fail(_field(path, "rows"), "tidak boleh ada pada layout frame")
+        rows: list[Fraction] = []
+    else:
+        rows = _parse_layout_rows(path, mapping)
+    areas = _parse_layout_areas(path, mapping, columns, rows, slots, frame=frame)
     align = "left"
     if "align" in mapping:
         align = _text(mapping["align"], _field(path, "align"))
@@ -601,6 +711,7 @@ def _parse_layout(
         rows=tuple(rows),
         areas=areas,
         align=align,
+        frame=frame,
     )
 
 
@@ -709,6 +820,8 @@ def row_rect(
     grid: Grid,
 ) -> tuple[int, int, int, int]:
     """Rect satu row di dalam rentang kolom sebuah area."""
+    if area.rect is not None:
+        return area.rect
     if not 0 <= row < len(heights):
         _fail("layouts", f"row {row} di luar rentang layout")
     top = grid.content_top_emu + sum(heights[:row]) + grid.row_gap_emu * row
@@ -725,7 +838,9 @@ def area_rect(
     heights: Sequence[int],
     grid: Grid,
 ) -> tuple[int, int, int, int]:
-    """Rect area dari baris awal, rentang row, dan rentang kolom."""
+    """Rect area dari frame absolut atau baris, kolom, dan span grid."""
+    if area.rect is not None:
+        return area.rect
     if area.row + area.row_span > len(heights):
         _fail("layouts", f"area {area.name!r} melewati row layout")
     left, top, width, _ = row_rect(area, area.row, heights, grid)
@@ -769,8 +884,11 @@ def text_rect(
         height -= 2 * pad_y
     elif area.surface == "note":
         pad_x = theme.note.padding_x_emu
+        pad_y = theme.note.padding_y_emu
         left += pad_x
+        top += pad_y
         width -= 2 * pad_x
+        height -= 2 * pad_y
     if width <= 0 or height <= 0:
         _fail("layouts", f"surface padding menghabiskan area {area.name!r}")
     return (left, top, width, height)
@@ -803,6 +921,7 @@ def matrix_text_rects(
 
 __all__ = [
     "ALIGN_NAMES",
+    "ANCHOR_NAMES",
     "LAYOUT_NAMES",
     "ROLE_NAMES",
     "SLOT_KINDS",

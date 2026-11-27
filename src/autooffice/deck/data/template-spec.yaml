@@ -26,20 +26,14 @@ grid:
 
 layouts:
   cover:
+    frame: true
     align: left
-    rows:
-      - weight: 1.0
-      - weight: 3.2
-      - weight: 1.0
-      - weight: 1.0
-      - weight: 1.4
     areas:
-      - {name: kicker, row: 0, column: 0, column_span: 12}
-      - {name: title, row: 1, column: 0, column_span: 12}
-      - {name: subtitle, row: 2, column: 0, column_span: 12}
-      - {name: author, row: 3, column: 0, column_span: 6}
-      - {name: role, row: 3, column: 6, column_span: 6}
-      - {name: summary, row: 4, column: 0, column_span: 4}
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
+      - {name: title, x: 0.9, y: 1.28, width: 10.9, height: 2.2}
+      - {name: subtitle, x: 0.9, y: 3.72, width: 10.9, height: 0.42}
+      - {name: author, x: 0.9, y: 4.72, width: 8.0, height: 1.95}
+      - {name: summary, x: 0.9, y: 6.67, width: 4.0, height: 0.69}
   toc:
     rows:
       - weight: 1.0
@@ -52,16 +46,13 @@ layouts:
       - {name: group2, row: 2, column: 4, column_span: 4}
       - {name: group3, row: 2, column: 8, column_span: 4}
   content:
-    rows:
-      - weight: 1.0
-      - weight: 0.8
-      - weight: 4.6
-      - weight: 0.6
+    frame: true
     areas:
-      - {name: title, row: 0, column: 0, column_span: 12}
-      - {name: lead, row: 1, column: 0, column_span: 12}
-      - {name: points, row: 2, column: 0, column_span: 12, surface: card}
-      - {name: note, row: 3, column: 0, column_span: 12, surface: note}
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
+      - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: lead, x: 0.9, y: 1.8, width: 11.53, height: 0.15, anchor: bottom}
+      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}
+      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   background:
     rows:
       - weight: 0.7
@@ -102,16 +93,13 @@ layouts:
       - {name: kpi4, row: 2, column: 9, column_span: 3, surface: card}
       - {name: note, row: 3, column: 0, column_span: 12, surface: note}
   table:
-    rows:
-      - weight: 1.0
-      - weight: 0.8
-      - weight: 4.4
-      - weight: 0.6
+    frame: true
     areas:
-      - {name: title, row: 0, column: 0, column_span: 12}
-      - {name: lead, row: 1, column: 0, column_span: 12}
-      - {name: table1, row: 2, column: 0, column_span: 12}
-      - {name: note, row: 3, column: 0, column_span: 12, surface: note}
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
+      - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: lead, x: 0.9, y: 1.8, width: 11.53, height: 0.15, anchor: bottom}
+      - {name: table1, x: 0.9, y: 1.95, width: 11.53, height: 4.02}
+      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   chart:
     rows:
       - weight: 1.0
@@ -226,9 +214,8 @@ slots:
   # Teks judul dan pendukung.
   kicker: {type: text, role: kicker, sample: "LAPORAN KINERJA 2026"}
   title: {type: text, role: title, sample: "Judul Slide", required: true}
-  subtitle: {type: text, role: lead, sample: "Subjudul yang menjelaskan isi deck"}
+  subtitle: {type: text, role: subtitle, sample: "Subjudul yang menjelaskan isi deck"}
   author: {type: text, role: author, sample: "Nama Penyusun", required: true}
-  role: {type: text, role: affiliation, sample: "Peran atau unit"}
   lead: {type: text, role: lead, sample: "Satu kalimat yang merangkum pesan utama slide ini"}
   body: {type: text, role: body, sample: "Paragraf isi yang menjelaskan pesan utama slide ini", accepts: [text, code, quote], required: true}
   note: {type: text, role: note, sample: "Sumber: data internal, 2026"}

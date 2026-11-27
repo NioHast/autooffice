@@ -74,14 +74,16 @@ def test_checker_rejects_spec_area_not_matching_template(tmp_path: Path) -> None
     text = spec_path.read_text(encoding="utf-8")
     text = text.replace(
         "    areas:\n"
-        "      - {name: title, row: 0, column: 0, column_span: 12}\n"
-        "      - {name: lead, row: 1, column: 0, column_span: 12}\n"
-        "      - {name: points, row: 2, column: 0, column_span: 12, surface: card}\n"
-        "      - {name: note, row: 3, column: 0, column_span: 12, surface: note}",
+        "      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}\n"
+        "      - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}\n"
+        "      - {name: lead, x: 0.9, y: 1.8, width: 11.53, height: 0.15, anchor: bottom}\n"
+        "      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}\n"
+        "      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}",
         "    areas:\n"
-        "      - {name: lead, row: 1, column: 0, column_span: 12}\n"
-        "      - {name: points, row: 2, column: 0, column_span: 12, surface: card}\n"
-        "      - {name: note, row: 3, column: 0, column_span: 12, surface: note}",
+        "      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}\n"
+        "      - {name: lead, x: 0.9, y: 1.8, width: 11.53, height: 0.15, anchor: bottom}\n"
+        "      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}\n"
+        "      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}",
     )
     spec_path.write_text(text, encoding="utf-8")
 

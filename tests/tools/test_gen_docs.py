@@ -216,7 +216,7 @@ def test_deck_catalog_lists_layouts_and_slots() -> None:
     table = gen_docs.deck_catalog_table()
 
     assert "Spec versi" in table
-    assert "| `cover` | 5 |" in table
+    assert "| `cover` | 0 |" in table
     assert "`title` (1, 0, 12, 1)" in table
     assert "| `body` | `text`, `code`, `quote` | ya | - |" in table
     assert "| `group1` | `bullets` | tidak | `toc` |" in table

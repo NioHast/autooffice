@@ -362,7 +362,7 @@ def test_table_header_and_zebra_styles_come_from_theme(tmp_path: Path) -> None:
     assert str(emphasized_run.font.color.rgb) == theme.table.emphasis_color.lstrip("#").upper()
 
 
-def test_table_borders_are_visible_on_header_and_data_cells(tmp_path: Path) -> None:
+def test_table_borders_follow_header_bottom_rule(tmp_path: Path) -> None:
     source = tmp_path / "table.yaml"
     source.write_text(
         _table_deck(["Nama", "Nilai"], [["A", "1"], ["B", "2"]]),
@@ -381,20 +381,32 @@ def test_table_borders_are_visible_on_header_and_data_cells(tmp_path: Path) -> N
     style_id = table_properties.find(qn("a:tableStyleId"))
     assert style_id is not None
     assert style_id.text == "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"
-    border_color = theme.colors.border.lstrip("#").upper()
+    border_color = theme.table.border_color.lstrip("#").upper()
+    for column_index in range(len(table.columns)):
+        cell_properties = table.cell(0, column_index)._tc.find(qn("a:tcPr"))
+        assert cell_properties is not None
+        for tag in ("a:lnL", "a:lnR", "a:lnT"):
+            line = cell_properties.find(qn(tag))
+            assert line is not None, (0, column_index, tag)
+            assert line.find(qn("a:noFill")) is not None, (0, column_index, tag)
+        bottom = cell_properties.find(qn("a:lnB"))
+        assert bottom is not None
+        assert bottom.get("w") == str(theme.table.border_emu)
+        fill = bottom.find(qn("a:solidFill"))
+        assert fill is not None
+        color = fill.find(qn("a:srgbClr"))
+        assert color is not None
+        assert color.get("val") == border_color
     for row_index, row in enumerate(table.rows):
+        if row_index == 0:
+            continue
         for column_index, cell in enumerate(row.cells):
             cell_properties = cell._tc.find(qn("a:tcPr"))
             assert cell_properties is not None
             for tag in ("a:lnL", "a:lnR", "a:lnT", "a:lnB"):
                 line = cell_properties.find(qn(tag))
                 assert line is not None, (row_index, column_index, tag)
-                assert int(line.get("w", "0")) > 0, (row_index, column_index, tag)
-                fill = line.find(qn("a:solidFill"))
-                assert fill is not None, (row_index, column_index, tag)
-                color = fill.find(qn("a:srgbClr"))
-                assert color is not None, (row_index, column_index, tag)
-                assert color.get("val") == border_color, (row_index, column_index, tag)
+                assert line.find(qn("a:noFill")) is not None, (row_index, column_index, tag)
 
 
 def test_contain_rect_fits_landscape_and_centers_vertically() -> None:
@@ -468,6 +480,59 @@ def test_image_picture_is_contained_with_source_aspect_ratio(
     assert abs(picture.width - picture.height * image_ratio) <= 1
     assert abs((picture.top - placeholder.top) - (placeholder.height - picture.height) / 2) <= 1
     assert abs((picture.left - placeholder.left) - (placeholder.width - picture.width) / 2) <= 1
+
+
+def test_cover_author_merges_role_and_slide_number_is_filled(tmp_path: Path) -> None:
+    source = tmp_path / "deck.yaml"
+    source.write_text(
+        "schema: autooffice.deck/v2\n"
+        "meta:\n"
+        "  title: Cover\n"
+        "  author: Tim\n"
+        "theme:\n"
+        "  name: indigo\n"
+        "slides:\n"
+        "  - id: s01\n"
+        "    layout: cover\n"
+        "    title: Judul\n"
+        "    subtitle: Subjudul\n"
+        "    author: Nama Penyusun\n"
+        "    role: |\n"
+        "      Peran\n"
+        "      Afiliasi\n"
+        "      2026\n"
+        "  - id: s02\n"
+        "    layout: content\n"
+        "    kicker: LATAR\n"
+        "    title: Isi\n"
+        "    points: [Satu]\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+
+    presentation = Presentation(str(output))
+    cover = {shape.name: shape for shape in presentation.slides[0].shapes}
+    assert "decor_slide_number" not in cover
+    assert "kicker" not in cover
+    assert not any(name.startswith("summary") for name in cover)
+    author = cover["author"]
+    paragraphs = author.text_frame.paragraphs
+    assert [paragraph.runs[0].font.size.pt for paragraph in paragraphs] == [20.0, 14.0, 14.0, 14.0]
+    assert [paragraph.runs[0].font.bold for paragraph in paragraphs] == [
+        True,
+        True,
+        False,
+        True,
+    ]
+    content = {shape.name: shape for shape in presentation.slides[1].shapes}
+    number = content["decor_slide_number"]
+    assert number.text_frame.text == "02"
+    assert number.left == 10881360
+    assert number.top == 6528816
+    assert number.width == 484632
+    assert number.height == 201168
 
 
 def test_absent_optional_slots_are_removed(deck_root: Path, tmp_path: Path) -> None:
@@ -643,7 +708,7 @@ def test_build_prose_code_overflow_raises_deck_fit_without_output(tmp_path: Path
     assert error.code == DECK_FIT
     assert error.path == "slides[0].body"
     assert "butuh 275.4 pt" in error.message
-    assert "tersedia 227.4 pt" in error.message
+    assert "tersedia 257.8 pt" in error.message
     assert not output.exists()
 
 
@@ -667,8 +732,8 @@ def test_table_overflow_raises_deck_fit_without_warning_or_output(tmp_path: Path
     assert error.code == DECK_FIT
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
-    assert "butuh 4025.6 pt" in error.message
-    assert "tersedia 259.3 pt" in error.message
+    assert "butuh 3977.3 pt" in error.message
+    assert "tersedia 289.4 pt" in error.message
     assert not output.exists()
 
 
@@ -692,8 +757,8 @@ def test_table_explicit_size_overflow_raises_deck_fit(tmp_path: Path) -> None:
     assert error.code == DECK_FIT
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
-    assert "butuh 4025.6 pt" in error.message
-    assert "tersedia 259.3 pt" in error.message
+    assert "butuh 3977.3 pt" in error.message
+    assert "tersedia 289.4 pt" in error.message
     assert not output.exists()
 
 
@@ -709,7 +774,7 @@ def test_normal_table_has_no_overflow_warning(tmp_path: Path) -> None:
     assert result.warnings == ()
 
 
-def test_metpen_table_6x10_uses_13pt_without_overflow(tmp_path: Path) -> None:
+def test_metpen_table_6x10_overflows_with_target_row_heights(tmp_path: Path) -> None:
     source = tmp_path / "table.yaml"
     source.write_text(
         _table_deck(_METPEN_TABLE_COLUMNS, _METPEN_TABLE_ROWS),
@@ -717,21 +782,15 @@ def test_metpen_table_6x10_uses_13pt_without_overflow(tmp_path: Path) -> None:
     )
     output = tmp_path / "out" / "deck.pptx"
 
-    result = build_deck(source, output)
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
 
-    assert result.warnings == ()
-    presentation = Presentation(str(output))
-    table_shape = next(shape for shape in presentation.slides[0].shapes if shape.has_table)
-    table = table_shape.table
-    assert len(table.rows) == 10
-    assert len(table.columns) == 6
-    header_run = table.cell(0, 1).text_frame.paragraphs[0].runs[0]
-    data_run = table.cell(9, 1).text_frame.paragraphs[0].runs[0]
-    assert header_run.font.size is not None
-    assert data_run.font.size is not None
-    assert header_run.font.size.pt == 14.0
-    assert data_run.font.size.pt == 13.0
-    assert header_run.font.bold is True
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert error.path == "slides[0].table1"
+    assert "butuh 380.2 pt" in error.message
+    assert "tersedia 289.4 pt" in error.message
+    assert not output.exists()
 
 
 def test_keep_preserves_intermediate_artifacts(deck_root: Path, tmp_path: Path) -> None:

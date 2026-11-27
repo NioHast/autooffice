@@ -221,7 +221,11 @@ def _geometry_violations(
     theme: Theme,
 ) -> tuple[str, ...]:
     """Bandingkan rect shape dengan rect area yang dihitung dari spec."""
-    heights = row_heights(contract.layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    heights = (
+        ()
+        if contract.layout.frame
+        else row_heights(contract.layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    )
     shapes = {
         shape.name: shape for shape in slide.shapes if shape.name.startswith(PLACEHOLDER_PREFIX)
     }
@@ -254,7 +258,11 @@ def _surface_violations(
     theme: Theme,
 ) -> tuple[str, ...]:
     """Bandingkan rect shape surface dengan area ber-surface pada spec."""
-    heights = row_heights(contract.layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    heights = (
+        ()
+        if contract.layout.frame
+        else row_heights(contract.layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    )
     shapes = {shape.name: shape for shape in slide.shapes if shape.name.startswith("surface_")}
     prefix = f"slides[{index}] layout {contract.layout.layout_id!r}"
     violations: list[str] = []

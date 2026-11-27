@@ -43,7 +43,6 @@ A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 XML_NS = "http://www.w3.org/XML/1998/namespace"
 EMU_PER_POINT = 12700
 FONT_MEASURE_SIZE = 128
-TABLE_BORDER_PT = 1.0
 
 
 def _a(tag: str) -> str:
@@ -102,6 +101,14 @@ class TemplateBinder(Protocol):
         """Isi pasangan placeholder nilai dan label metric."""
         ...
 
+    def fill_cover_author(self, shape_name: str, author: str, role: str | None) -> None:
+        """Isi blok penulis cover dengan nama dan peran multi-baris."""
+        ...
+
+    def fill_slide_number(self, number: int) -> None:
+        """Isi nomor slide pada shape dekorasi."""
+        ...
+
     def fill_code(self, shape_name: str, text: str) -> None:
         """Isi blok kode pada shape yang ada tanpa membuat shape baru."""
         ...
@@ -148,7 +155,13 @@ class _TableStyle:
     emphasis_fill: str
     emphasis_color: str
     border_color: str
-    padding_pt: float
+    border_emu: int
+    padding_left_pt: float
+    padding_right_pt: float
+    padding_top_pt: float
+    padding_bottom_pt: float
+    header_row_height_pt: float
+    body_row_height_pt: float
     row_height_pt: float
     line_height: float
 
@@ -385,6 +398,23 @@ def _set_line_spacing(paragraph: Any, points: float) -> None:
     properties.insert(0, spacing)
 
 
+def _set_line_spacing_ratio(paragraph: Any, ratio: float) -> None:
+    """Patok jarak baris paragraf pada rasio persen dari token."""
+    element = getattr(paragraph, "_p_element", None)
+    if element is None:
+        return
+    properties = element.find(_a("pPr"))
+    if properties is None:
+        properties = etree.Element(_a("pPr"))
+        element.insert(0, properties)
+    for existing in properties.findall(_a("lnSpc")):
+        properties.remove(existing)
+    spacing = etree.Element(_a("lnSpc"))
+    percent = etree.SubElement(spacing, _a("spcPct"))
+    percent.set("val", str(round(ratio * 100000)))
+    properties.insert(0, spacing)
+
+
 def _format_paragraphs(
     paragraphs: Sequence[Any],
     *,
@@ -450,7 +480,13 @@ def _table_style(theme: Theme, size: str | None, path: str) -> _TableStyle:
         emphasis_fill=theme.table.emphasis_fill,
         emphasis_color=theme.table.emphasis_color,
         border_color=theme.table.border_color,
-        padding_pt=theme.table.padding_pt,
+        border_emu=theme.table.border_emu,
+        padding_left_pt=theme.table.padding_left_emu / EMU_PER_POINT,
+        padding_right_pt=theme.table.padding_right_emu / EMU_PER_POINT,
+        padding_top_pt=theme.table.padding_top_emu / EMU_PER_POINT,
+        padding_bottom_pt=theme.table.padding_bottom_emu / EMU_PER_POINT,
+        header_row_height_pt=theme.table.header_row_height_pt,
+        body_row_height_pt=theme.table.body_row_height_pt,
         row_height_pt=variant.row_height_pt,
         line_height=theme.typography.line_height,
     )
@@ -473,7 +509,7 @@ def _column_widths(
             if index < len(row):
                 bold = style.body_bold or table.emphasis_column == index + 1
                 widths.append(_text_width_pt(row[index], style.body_pt, bold=bold))
-        padding = 2 * style.padding_pt
+        padding = style.padding_left_pt + style.padding_right_pt
         natural.append(max(1, round((max(widths, default=0.0) + padding) * 100)))
     weights = sum(natural)
     allocated = [max(1, total * weight // weights) for weight in natural]
@@ -491,8 +527,16 @@ def _row_required_heights(
     column_widths_pt: Sequence[float],
     style: _TableStyle,
 ) -> tuple[float, ...]:
-    """Hitung tinggi minimum setiap baris dari token varian dan wrap sel."""
-    heights = [_row_required_height_pt(table.columns, column_widths_pt, style, header=True)]
+    """Hitung tinggi minimum setiap baris dari token dan wrap sel."""
+    heights = [
+        _row_required_height_pt(
+            table.columns,
+            column_widths_pt,
+            style,
+            header=True,
+            row_height_pt=style.header_row_height_pt,
+        )
+    ]
     for row in table.rows:
         heights.append(
             _row_required_height_pt(
@@ -500,22 +544,11 @@ def _row_required_heights(
                 column_widths_pt,
                 style,
                 header=False,
+                row_height_pt=style.body_row_height_pt,
                 emphasis_column=table.emphasis_column,
             )
         )
     return tuple(heights)
-
-
-def _allocated_row_heights(
-    required_heights: Sequence[float],
-    total_height_pt: float,
-) -> tuple[float, ...]:
-    """Bagi sisa tinggi shape rata, atau pakai tinggi minimum saat meluap."""
-    total_required = sum(required_heights)
-    if total_required >= total_height_pt:
-        return tuple(required_heights)
-    extra = (total_height_pt - total_required) / len(required_heights)
-    return tuple(height + extra for height in required_heights)
 
 
 def _wrapped_line_count(text: str, width_pt: float, size_pt: float, *, bold: bool) -> int:
@@ -556,30 +589,40 @@ def _row_required_height_pt(
     style: _TableStyle,
     *,
     header: bool,
+    row_height_pt: float,
     emphasis_column: int | None = None,
 ) -> float:
-    """Ukur tinggi satu baris; tinggi varian menjadi batas bawah."""
+    """Ukur tinggi satu baris; tinggi token menjadi batas bawah."""
     size_pt = style.header_pt if header else style.body_pt
-    padding = 2 * style.padding_pt
-    row_height = style.row_height_pt
+    padding = style.padding_top_pt + style.padding_bottom_pt
+    row_height = row_height_pt
     for column_index, value in enumerate(values):
         if column_index >= len(column_widths_pt):
             continue
         emphasis = not header and emphasis_column == column_index + 1
         bold = style.header_bold if header else style.body_bold or emphasis
-        available = max(1.0, column_widths_pt[column_index] - 2 * style.padding_pt)
+        available = max(
+            1.0,
+            column_widths_pt[column_index] - style.padding_left_pt - style.padding_right_pt,
+        )
         lines = _wrapped_line_count(value, available, size_pt, bold=bold)
         measured = lines * size_pt * style.line_height + padding
         row_height = max(row_height, measured)
     return row_height
 
 
-def _style_border(border: Any, color: Color) -> None:
+def _style_border(border: Any, color: Color, width_pt: float) -> None:
     """Terapkan garis tipis solid pada satu sisi sel."""
     border.fill_format.fill_type = FillType.SOLID
     border.fill_format.solid_fill_color.color = color
     border.style = LineStyle.SINGLE
-    border.width = TABLE_BORDER_PT
+    border.width = width_pt
+
+
+def _clear_border(border: Any) -> None:
+    """Hapus garis satu sisi sel."""
+    border.fill_format.fill_type = FillType.NO_FILL
+    border.width = 0.0
 
 
 def _fill_cell(
@@ -610,17 +653,24 @@ def _fill_cell(
 
     cell.cell_format.fill_format.fill_type = FillType.SOLID
     cell.cell_format.fill_format.solid_fill_color.color = _color(fill)
-    for border in (
-        cell.cell_format.border_left,
-        cell.cell_format.border_top,
-        cell.cell_format.border_right,
-        cell.cell_format.border_bottom,
-    ):
-        _style_border(border, border_color)
-    cell.margin_left = style.padding_pt
-    cell.margin_right = style.padding_pt
-    cell.margin_top = style.padding_pt
-    cell.margin_bottom = style.padding_pt
+    if role.header:
+        _clear_border(cell.cell_format.border_left)
+        _clear_border(cell.cell_format.border_top)
+        _clear_border(cell.cell_format.border_right)
+        _style_border(
+            cell.cell_format.border_bottom,
+            border_color,
+            style.border_emu / EMU_PER_POINT,
+        )
+    else:
+        _clear_border(cell.cell_format.border_left)
+        _clear_border(cell.cell_format.border_top)
+        _clear_border(cell.cell_format.border_right)
+        _clear_border(cell.cell_format.border_bottom)
+    cell.margin_left = style.padding_left_pt
+    cell.margin_right = style.padding_right_pt
+    cell.margin_top = style.padding_top_pt
+    cell.margin_bottom = style.padding_bottom_pt
     cell.text_anchor_type = TextAnchorType.CENTER
 
     paragraph = cell.text_frame.paragraphs[0]
@@ -719,6 +769,59 @@ class AsposeBinder:
         self.fill_text(f"{base}_value", value)
         self.fill_text(f"{base}_label", label)
 
+    def fill_cover_author(self, shape_name: str, author: str, role: str | None) -> None:
+        """Isi blok penulis cover: nama 20 pt dan peran multi-baris 14 pt."""
+        shape = self._shape(shape_name)
+        text_frame = _text_frame(shape, shape_name)
+        paragraphs = list(text_frame.paragraphs)
+        if not paragraphs:
+            raise DeckError(
+                DECK_TEMPLATE,
+                f"shape {shape_name!r} tidak memiliki paragraf prototipe",
+                path=shape_name,
+            )
+        prototype = copy.deepcopy(_paragraph_element(paragraphs[0], shape_name))
+        role_lines = _lines(role) if role is not None and role.strip() else ()
+        lines = (author, *role_lines)
+        body = _txbody(text_frame, shape_name)
+        for existing in body.findall(_a("p")):
+            body.remove(existing)
+        for _ in lines:
+            body.append(_new_paragraph(prototype))
+        typography = self._theme.typography
+        color = _color(self._theme.colors.ink)
+        for index, (paragraph, line) in enumerate(
+            zip(text_frame.paragraphs, lines, strict=True)
+        ):
+            paragraph.portions[0].text = line
+            properties = paragraph.portions[0].portion_format
+            properties.font_height = (
+                typography.author_pt if index == 0 else typography.affiliation_pt
+            )
+            properties.font_bold = NullableBool.TRUE if (
+                index == 0 or index == 1 or index == len(lines) - 1
+            ) else NullableBool.FALSE
+            properties.latin_font = FontData(typography.family)
+            properties.font_italic = NullableBool.FALSE
+            properties.fill_format.fill_type = FillType.SOLID
+            properties.fill_format.solid_fill_color.color = color
+            paragraph.paragraph_format.alignment = TextAlignment.LEFT
+            paragraph.paragraph_format.bullet.type = BulletType.NONE
+            paragraph.paragraph_format.margin_left = 0.0
+            paragraph.paragraph_format.margin_right = 0.0
+            paragraph.paragraph_format.indent = 0.0
+            paragraph.paragraph_format.space_before = 0.0
+            paragraph.paragraph_format.space_after = (
+                6.0 if index == 0 else 0.0 if index == len(lines) - 1 else 3.0
+            )
+            _set_line_spacing_ratio(paragraph, typography.author_line_height)
+
+    def fill_slide_number(self, number: int) -> None:
+        """Isi nomor slide pada shape dekorasi tanpa mengubah format."""
+        shape = self._shape("decor_slide_number")
+        text_frame = _text_frame(shape, "decor_slide_number")
+        self._replace_paragraphs(text_frame, (f"{number:02d}",), "decor_slide_number")
+
     def fill_code(self, shape_name: str, text: str) -> None:
         """Isi blok kode pada shape area yang sudah ada tanpa shape baru."""
         shape = self._shape(shape_name)
@@ -814,7 +917,7 @@ class AsposeBinder:
                 rect.height,
                 f"tabel {shape_name.removeprefix('ph_')!r} meluap ({len(table.rows) + 1} baris)",
             )
-        row_heights = _allocated_row_heights(required_heights, rect.height)
+        row_heights = required_heights
         shapes = self._require_current().shapes
         native = shapes.add_table(
             rect.left,

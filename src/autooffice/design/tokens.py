@@ -45,6 +45,7 @@ _TOKEN_KEYS = (
     "card",
     "note",
     "cover",
+    "slide_number",
     "shadow",
     "chart",
     "code",
@@ -104,6 +105,15 @@ class TypographyData(TypedDict):
     affiliation_pt: float
     minimum_pt: float
     line_height: float
+    cover_title_line_height: float
+    title_line_height: float
+    lead_line_height: float
+    author_line_height: float
+    kicker_line_height: float
+    note_line_height: float
+    label_line_height: float
+    caption_line_height: float
+    metric_line_height: float
     tracking_em: float
     kicker_tracking_em: float
 
@@ -127,8 +137,14 @@ class TableData(TypedDict):
     emphasis_fill: str
     emphasis_color: str
     border_color: str
-    padding_pt: float
+    border_emu: int
+    padding_left_emu: int
+    padding_right_emu: int
+    padding_top_emu: int
+    padding_bottom_emu: int
     header_size_pt: float
+    header_row_height_pt: float
+    body_row_height_pt: float
     variants: dict[str, TableVariantData]
 
 
@@ -186,7 +202,18 @@ class NoteData(TypedDict):
 
     height_emu: int
     padding_x_emu: int
+    padding_y_emu: int
     radius_ratio: float
+
+
+class SlideNumberData(TypedDict):
+    """Rect dan ukuran teks nomor slide."""
+
+    left_emu: int
+    top_emu: int
+    width_emu: int
+    height_emu: int
+    size_pt: float
 
 
 class CoverGeometryData(TypedDict):
@@ -238,6 +265,7 @@ class TokensData(TypedDict):
     card: CardData
     note: NoteData
     cover: CoverGeometryData
+    slide_number: SlideNumberData
     shadow: ShadowData
     chart: ChartDefaultsData
     code: CodeData
@@ -430,6 +458,15 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
             "affiliation_pt",
             "minimum_pt",
             "line_height",
+            "cover_title_line_height",
+            "title_line_height",
+            "lead_line_height",
+            "author_line_height",
+            "kicker_line_height",
+            "note_line_height",
+            "label_line_height",
+            "caption_line_height",
+            "metric_line_height",
             "tracking_em",
             "kicker_tracking_em",
         ),
@@ -460,6 +497,17 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         affiliation_pt=_positive_number(mapping, "affiliation_pt", where),
         minimum_pt=_positive_number(mapping, "minimum_pt", where),
         line_height=_positive_number(mapping, "line_height", where),
+        cover_title_line_height=_positive_number(
+            mapping, "cover_title_line_height", where
+        ),
+        title_line_height=_positive_number(mapping, "title_line_height", where),
+        lead_line_height=_positive_number(mapping, "lead_line_height", where),
+        author_line_height=_positive_number(mapping, "author_line_height", where),
+        kicker_line_height=_positive_number(mapping, "kicker_line_height", where),
+        note_line_height=_positive_number(mapping, "note_line_height", where),
+        label_line_height=_positive_number(mapping, "label_line_height", where),
+        caption_line_height=_positive_number(mapping, "caption_line_height", where),
+        metric_line_height=_positive_number(mapping, "metric_line_height", where),
         tracking_em=_number(mapping, "tracking_em", where),
         kicker_tracking_em=_positive_number(mapping, "kicker_tracking_em", where),
     )
@@ -478,8 +526,14 @@ def _validate_table(mapping: Mapping[str, object], where: str) -> TableData:
             "emphasis_fill",
             "emphasis_color",
             "border_color",
-            "padding_pt",
+            "border_emu",
+            "padding_left_emu",
+            "padding_right_emu",
+            "padding_top_emu",
+            "padding_bottom_emu",
             "header_size_pt",
+            "header_row_height_pt",
+            "body_row_height_pt",
             "variants",
         ),
         where,
@@ -505,8 +559,14 @@ def _validate_table(mapping: Mapping[str, object], where: str) -> TableData:
         emphasis_fill=_hex(mapping, "emphasis_fill", where),
         emphasis_color=_hex(mapping, "emphasis_color", where),
         border_color=_hex(mapping, "border_color", where),
-        padding_pt=_positive_number(mapping, "padding_pt", where),
+        border_emu=_integer(mapping, "border_emu", where),
+        padding_left_emu=_integer(mapping, "padding_left_emu", where),
+        padding_right_emu=_integer(mapping, "padding_right_emu", where),
+        padding_top_emu=_integer(mapping, "padding_top_emu", where),
+        padding_bottom_emu=_integer(mapping, "padding_bottom_emu", where),
         header_size_pt=_positive_number(mapping, "header_size_pt", where),
+        header_row_height_pt=_positive_number(mapping, "header_row_height_pt", where),
+        body_row_height_pt=_positive_number(mapping, "body_row_height_pt", where),
         variants=variants,
     )
 
@@ -591,11 +651,27 @@ def _validate_card(mapping: Mapping[str, object], where: str) -> CardData:
 
 
 def _validate_note(mapping: Mapping[str, object], where: str) -> NoteData:
-    _require_exact(mapping, ("height_emu", "padding_x_emu", "radius_ratio"), where)
+    _require_exact(mapping, ("height_emu", "padding_x_emu", "padding_y_emu", "radius_ratio"), where)
     return NoteData(
         height_emu=_integer(mapping, "height_emu", where),
         padding_x_emu=_integer(mapping, "padding_x_emu", where),
+        padding_y_emu=_integer(mapping, "padding_y_emu", where),
         radius_ratio=_positive_number(mapping, "radius_ratio", where),
+    )
+
+
+def _validate_slide_number(mapping: Mapping[str, object], where: str) -> SlideNumberData:
+    _require_exact(
+        mapping,
+        ("left_emu", "top_emu", "width_emu", "height_emu", "size_pt"),
+        where,
+    )
+    return SlideNumberData(
+        left_emu=_integer(mapping, "left_emu", where),
+        top_emu=_integer(mapping, "top_emu", where),
+        width_emu=_integer(mapping, "width_emu", where),
+        height_emu=_integer(mapping, "height_emu", where),
+        size_pt=_positive_number(mapping, "size_pt", where),
     )
 
 
@@ -665,6 +741,10 @@ def load_tokens() -> TokensData:
         note=_validate_note(_mapping(data["note"], "tokens.note"), "tokens.note"),
         cover=_validate_cover_geometry(
             _mapping(data["cover"], "tokens.cover"), "tokens.cover"
+        ),
+        slide_number=_validate_slide_number(
+            _mapping(data["slide_number"], "tokens.slide_number"),
+            "tokens.slide_number",
         ),
         shadow=_validate_shadow(_mapping(data["shadow"], "tokens.shadow"), "tokens.shadow"),
         chart=_validate_chart_defaults(_mapping(data["chart"], "tokens.chart"), "tokens.chart"),

@@ -17,6 +17,7 @@ from autooffice.design.theme import (
     QuoteTokens,
     RadiusTokens,
     ShadowTokens,
+    SlideNumberTokens,
     SpacingTokens,
     TableTokens,
     TableVariant,
@@ -123,7 +124,16 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         author_pt=20.0,
         affiliation_pt=14.0,
         minimum_pt=10.0,
-        line_height=1.2,
+        line_height=1.08,
+        cover_title_line_height=1.04,
+        title_line_height=1.05,
+        lead_line_height=1.0,
+        author_line_height=1.12,
+        kicker_line_height=1.0,
+        note_line_height=1.0,
+        label_line_height=1.0,
+        caption_line_height=1.0,
+        metric_line_height=0.95,
         tracking_em=-0.01,
         kicker_tracking_em=0.08,
     )
@@ -136,9 +146,15 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         body_color="#111827",
         emphasis_fill="#EEF2FF",
         emphasis_color="#111827",
-        border_color="#E5E7EB",
-        padding_pt=4.0,
+        border_color="#4F46E5",
+        border_emu=15875,
+        padding_left_emu=73152,
+        padding_right_emu=54864,
+        padding_top_emu=36576,
+        padding_bottom_emu=27432,
         header_size_pt=14.0,
+        header_row_height_pt=30.24,
+        body_row_height_pt=38.88,
         variants={
             "s": TableVariant(size_pt=11.0, row_height_pt=22.0),
             "m": TableVariant(size_pt=13.0, row_height_pt=25.0),
@@ -150,8 +166,8 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         gutter_emu=91440,
         margin_left_emu=822960,
         margin_right_emu=822960,
-        margin_top_emu=609600,
-        margin_bottom_emu=609600,
+        margin_top_emu=502920,
+        margin_bottom_emu=128016,
         row_gap_emu=182880,
         slide_width_emu=12192000,
         slide_height_emu=6858000,
@@ -174,13 +190,21 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
     assert theme.note == NoteTokens(
         height_emu=621792,
         padding_x_emu=256032,
+        padding_y_emu=91440,
         radius_ratio=0.06,
     )
     assert theme.cover == CoverTokens(
         bar_width_emu=128016,
         rule_width_emu=1143000,
         rule_height_emu=45720,
-        rule_gap_emu=45720,
+        rule_gap_emu=219456,
+    )
+    assert theme.slide_number == SlideNumberTokens(
+        left_emu=10881360,
+        top_emu=6528816,
+        width_emu=484632,
+        height_emu=201168,
+        size_pt=10.0,
     )
     assert theme.shadow == ShadowTokens(
         card="0 1 2 0 rgba(17, 24, 39, 0.08)",
@@ -259,6 +283,7 @@ def test_theme_changes_color_but_not_geometry() -> None:
     assert indigo.card == hitam.card
     assert indigo.note == hitam.note
     assert indigo.cover == hitam.cover
+    assert indigo.slide_number == hitam.slide_number
     assert indigo.shadow == hitam.shadow
     assert indigo.code == hitam.code
     assert indigo.quote == hitam.quote
@@ -316,6 +341,7 @@ def test_resolved_theme_keeps_contract_shape() -> None:
         "card",
         "note",
         "cover",
+        "slide_number",
         "shadow",
         "code",
         "quote",
