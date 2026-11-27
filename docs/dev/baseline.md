@@ -50,7 +50,7 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 | proposal-single | `c36990265080096a28fa4e7440c3df4b52a94608858d8c4194894f456ddf2bb0` | 9 |
 | assignment-single | `f235255d20b2ed1604d8c7d30f779b97fa810bc336afc75a36749d25a42e0f8e` | 8 |
 
-Baseline ini diperbarui pada commit `65da314` (`feat/docx-int`) setelah
+Baseline ini diperbarui pada commit `d9e4efb` (`feat/docx-int`) setelah
 integrasi gaya tabel dan judul daftar. Cakupannya bukan hanya tabel dan
 gambar: judul `DAFTAR TABEL`, `DAFTAR GAMBAR`, `DAFTAR PERSAMAAN`, dan
 `DAFTAR LAMPIRAN` memakai `ListHeading` (center+bold), sedangkan entri daftar
@@ -62,9 +62,9 @@ style peran. Sel body kosong juga memakai style peran: filter menambahkan
 `Para` dengan `Span` kosong karena Pandoc membuang `Para` kosong tanpa inline.
 Border tabel isi 1 pt hitam (`sz=8`, `color=000000`), `FigureTable` tanpa
 border, dan `Compact` tetap hanya `spacing` tanpa `jc`/`ind`. Tabel tata letak
-yang didahului `<!-- tabel-transparan -->` memakai `tblStyle` `TableLayout`
-dengan seluruh border `nil` dan tanpa style peran sel; marker tidak muncul
-sebagai teks. `tabel-tanpa-caption` tetap memakai tabel isi. Preflight
+yang didahului marker `<!-- tabel-transparan -->` (case-insensitive, komentar
+HTML penuh) memakai `tblStyle` `TableLayout` dengan seluruh border `nil` dan
+tanpa style peran sel; marker tidak muncul sebagai teks. `tabel-tanpa-caption` tetap memakai tabel isi. Preflight
 reference memeriksa id dan tipe style wajib. Persamaan dan lampiran ikut
 terdampak karena judul daftarnya memakai `ListHeading`.
 
@@ -76,7 +76,7 @@ tidak memperbarui field (tanpa F9).
 
 ## Kondisi pengukuran
 
-- Commit `65da314` (`feat/docx-int`).
+- Commit `d9e4efb` (`feat/docx-int`).
 - Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
 - Tanggal pengukuran: 27 November 2026.
 - Pandoc 3.13.
@@ -101,8 +101,9 @@ dari pengukuran Word tersebut. `measure_table_style.py` bersifat opt-in:
 `--pages` mengukur halaman setelah repaginasi tanpa update field, sedangkan
 `--check` mengiterasi semua tabel: tabel isi harus center+bold pada header,
 body kiri/kanan/tengah sesuai style peran, dan border 1 pt hitam; tabel
-`TableLayout` harus tanpa border. Hasilnya juga mencetak perataan setiap kolom
-body agar kolom angka rata kanan dan kolom tengah dapat diverifikasi.
+`TableLayout` maupun `FigureTable` harus tanpa border. Hasilnya juga mencetak
+perataan setiap kolom body agar kolom angka rata kanan dan kolom tengah dapat
+diverifikasi.
 
 ## Aturan perubahan baseline
 
@@ -232,7 +233,7 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Ketiga contoh DOCX dibangun ulang pada `65da314` dan hash-nya sama dengan
+Ketiga contoh DOCX dibangun ulang pada `d9e4efb` dan hash-nya sama dengan
 tabel di atas: `e1dc4cb0` (thesis), `c3699026` (proposal), `f235255d`
 (assignment). Jumlah halaman tetap 21, 9, dan 8. Perubahan mencakup tabel,
 gambar, persamaan, dan lampiran melalui style peran sel, border, judul daftar,
