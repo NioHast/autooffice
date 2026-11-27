@@ -54,7 +54,7 @@ class _PackageAdapter:
             raise RuntimeError("package belum dibuka")
         apply_sections(self._package, tuple(roles))
 
-    def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
+    def verify(self, *, caption_labels: Mapping[str, str]) -> None:
         """Verifikasi package sebelum disimpan."""
         if self._package is None:
             raise RuntimeError("package belum dibuka")

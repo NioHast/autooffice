@@ -46,7 +46,7 @@ class _FakePackage:
     def apply_heading_numbering(self, num_id: int) -> None:
         self.events.append("apply_heading_numbering")
 
-    def verify(self, *, caption_labels: dict[str, str] | None = None) -> None:
+    def verify(self, *, caption_labels: dict[str, str]) -> None:
         """Catat verifikasi package dan label caption yang dipakai."""
         self.events.append("verify")
         self.verified_caption_labels = caption_labels
@@ -483,7 +483,7 @@ def test_pipeline_wraps_package_verify_error(
     source = tmp_path / "document.md"
     source.write_text("---\n---\n", encoding="utf-8")
 
-    def fail_verify(*, caption_labels: dict[str, str] | None = None) -> None:
+    def fail_verify(*, caption_labels: dict[str, str]) -> None:
         raise PackageVerifyError(
             "1 pelanggaran: PACKAGE-ABSOLUTE-PATH docProps/custom.xml: csl",
             code="PACKAGE-ABSOLUTE-PATH",

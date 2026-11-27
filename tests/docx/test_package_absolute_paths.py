@@ -116,7 +116,7 @@ def _insert_paragraph(package: DocumentPackage) -> None:
 def test_verify_rejects_absolute_custom_property(value: str) -> None:
     package = _package_with_custom_value(value)
 
-    violations = verify_package(package)
+    violations = verify_package(package, caption_labels={})
 
     assert len(violations) == 1
     assert violations[0].code == ABSOLUTE_PATH_CODE
@@ -139,7 +139,7 @@ def test_verify_rejects_absolute_value_inside_nested_vector() -> None:
     )
     package.set_xml(CUSTOM_PROPERTIES_PART, root)
 
-    violations = verify_package(package)
+    violations = verify_package(package, caption_labels={})
 
     assert len(violations) == 1
     assert violations[0].code == ABSOLUTE_PATH_CODE
@@ -174,7 +174,7 @@ def test_save_with_absolute_custom_path_fails_verification(tmp_path: Path) -> No
 def test_verify_rejects_absolute_core_property() -> None:
     package = _package_with_core_value(r"C:\x\title.docx")
 
-    violations = verify_package(package)
+    violations = verify_package(package, caption_labels={})
 
     assert len(violations) == 1
     assert violations[0].code == ABSOLUTE_PATH_CODE
@@ -196,19 +196,19 @@ def test_verify_rejects_absolute_core_property() -> None:
 def test_verify_allows_non_absolute_metadata(value: str) -> None:
     package = _package_with_custom_value(value)
 
-    assert verify_package(package) == ()
+    assert verify_package(package, caption_labels={}) == ()
 
 
 def test_verify_allows_url_in_core_metadata() -> None:
     package = _package_with_core_value("https://example.com/dokumen")
 
-    assert verify_package(package) == ()
+    assert verify_package(package, caption_labels={}) == ()
 
 
 def test_verify_or_raise_uses_absolute_path_code() -> None:
     package = _package_with_custom_value(r"C:\x\y.csl")
 
     with pytest.raises(PackageVerifyError) as error:
-        verify_or_raise(package)
+        verify_or_raise(package, caption_labels={})
 
     assert error.value.code == ABSOLUTE_PATH_CODE

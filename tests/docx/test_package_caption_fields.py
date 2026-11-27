@@ -10,6 +10,7 @@ from autooffice.docx.package import (
     DOCUMENT_PART,
     DocumentPackage,
     read_instructions,
+    verify_or_raise,
     verify_package,
     write_field,
 )
@@ -338,6 +339,33 @@ def test_save_requires_caption_labels_keyword() -> None:
 
     assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
     assert parameter.default is inspect.Parameter.empty
+
+
+def test_verify_requires_caption_labels_keyword() -> None:
+    for function in (verify_package, verify_or_raise):
+        parameter = inspect.signature(function).parameters["caption_labels"]
+
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+        assert parameter.default is inspect.Parameter.empty
+
+    with pytest.raises(TypeError, match="caption_labels"):
+        verify_package(_package())
+
+
+def test_verify_rejects_manual_prefix_with_labels() -> None:
+    package = _package()
+    paragraph = _paragraph("ImageCaption")
+    _text_run(paragraph, "Gambar:2.1 Data")
+    _insert(package, paragraph)
+
+    violations = [
+        violation
+        for violation in verify_package(package, caption_labels=CAPTION_LABELS)
+        if violation.code == FIELD_CODE
+    ]
+
+    assert len(violations) == 1
+    assert "tidak memuat field SEQ" in violations[0].message
 
 
 def test_save_rejects_manual_prefix_with_labels(tmp_path: Path) -> None:

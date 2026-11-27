@@ -59,7 +59,7 @@ bila merujuk dokumentasi eksternal. Label harus unik; URL harus memakai skema
 | cosmic-ray | https://github.com/sixty-north/cosmic-ray | Mutation testing manual modul kritis; `docs/dev/quality.md`. |
 | uv documentation | https://docs.astral.sh/uv/ | Environment, `uv run`, dan `uv sync`; `README.md`, `docs/dev/contributing.md`. |
 | PlantUML command line | https://plantuml.com/command-line | Opsi authoring `-tpng` dan `-secure`; dipakai `tools/figures/build.py`, bukan build engine; `docs/user/plantuml.md`. |
-| PlantUML documentation | https://plantuml.com/ | Sintaks diagram authoring dan Smetana; `docs/user/plantuml.md`. |
+| PlantUML documentation | https://plantuml.com/ | Sintaks diagram authoring dan pragma layout opsional; `docs/user/plantuml.md`. |
 | PlantUML security | https://plantuml.com/security | Mode `-secure` dan pembatasan fitur berisiko saat authoring; `docs/user/plantuml.md`. |
 | lxml documentation | https://lxml.de/ | API `lxml.etree`; `src/autooffice/docx/package/`, `docs/contracts/docx.md`. |
 | python-docx documentation | https://python-docx.readthedocs.io/ | Referensi pembanding untuk API DOCX; `docs/contracts/docx.md`. |

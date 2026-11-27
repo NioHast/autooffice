@@ -252,7 +252,7 @@ def deck_counts(deck: DeckIR) -> DeckCounts:
     return DeckCounts(
         charts=sum(1 for block in blocks if block.kind == "chart"),
         tables=sum(1 for block in blocks if block.kind == "table"),
-        images=sum(1 for block in blocks if block.kind in {"image", "diagram"}),
+        images=sum(1 for block in blocks if block.kind == "image"),
     )
 
 

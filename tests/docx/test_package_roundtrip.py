@@ -273,8 +273,8 @@ def test_save_verifies_by_default(tmp_path: Path) -> None:
 
 
 def test_verify_clean_document_has_no_violations() -> None:
-    assert verify_package(_clean_package()) == ()
-    verify_or_raise(_clean_package())
+    assert verify_package(_clean_package(), caption_labels={}) == ()
+    verify_or_raise(_clean_package(), caption_labels={})
 
 
 def test_verify_flags_forbidden_direct_formatting() -> None:
@@ -293,7 +293,7 @@ def test_verify_flags_forbidden_direct_formatting() -> None:
     etree.SubElement(run_properties, W + "sz").set(W + "val", "20")
     package.touch(DOCUMENT_PART)
 
-    violations = verify_package(package)
+    violations = verify_package(package, caption_labels={})
     messages = " ".join(violation.message for violation in violations)
 
     assert violations
@@ -326,7 +326,7 @@ def test_verify_exempts_caption_table_and_code() -> None:
         _insert_before_section(body, element)
     package.touch(DOCUMENT_PART)
 
-    assert verify_package(package) == ()
+    assert verify_package(package, caption_labels={}) == ()
 
 
 def _indented_paragraph(style_id: str) -> etree._Element:
@@ -347,7 +347,7 @@ def test_verify_exempts_bibliography_indent_and_alignment() -> None:
         _insert_before_section(body, _indented_paragraph(style_id))
     package.touch(DOCUMENT_PART)
 
-    assert verify_package(package) == ()
+    assert verify_package(package, caption_labels={}) == ()
 
 
 def test_verify_flags_body_paragraph_indent_and_alignment() -> None:
@@ -356,7 +356,7 @@ def test_verify_flags_body_paragraph_indent_and_alignment() -> None:
     _insert_before_section(body, _indented_paragraph("BodyText"))
     package.touch(DOCUMENT_PART)
 
-    violations = verify_package(package)
+    violations = verify_package(package, caption_labels={})
 
     assert [violation.message for violation in violations] == [
         "paragraf body 2: jc",
@@ -378,7 +378,7 @@ def test_verify_flags_bibliography_run_fonts_and_size() -> None:
     _insert_before_section(body, paragraph)
     package.touch(DOCUMENT_PART)
 
-    violations = verify_package(package)
+    violations = verify_package(package, caption_labels={})
 
     assert [violation.message for violation in violations] == [
         "paragraf body 2 (rPr paragraf): rFonts",
@@ -395,7 +395,7 @@ def test_verify_flags_missing_style_reference() -> None:
     _insert_before_section(body, paragraph)
     package.touch(DOCUMENT_PART)
 
-    violations = verify_package(package)
+    violations = verify_package(package, caption_labels={})
 
     assert any("MissingStyle" in violation.message for violation in violations)
 
@@ -409,7 +409,7 @@ def test_verify_flags_section_without_default_footer() -> None:
         sect_pr.remove(reference)
     package.touch(DOCUMENT_PART)
 
-    violations = verify_package(package)
+    violations = verify_package(package, caption_labels={})
 
     assert any(violation.code == FOOTER_CODE for violation in violations)
 
@@ -423,7 +423,7 @@ def test_verify_flags_unbalanced_field() -> None:
     _insert_before_section(body, paragraph)
     package.touch(DOCUMENT_PART)
 
-    violations = verify_package(package)
+    violations = verify_package(package, caption_labels={})
 
     assert any(violation.code == FIELD_CODE for violation in violations)
 
@@ -438,7 +438,7 @@ def test_verify_or_raise_uses_verify_code() -> None:
     package.touch(DOCUMENT_PART)
 
     with pytest.raises(PackageVerifyError, match="PACKAGE-VERIFY"):
-        verify_or_raise(package)
+        verify_or_raise(package, caption_labels={})
 
 
 def test_reference_footnotes_are_readable() -> None:
@@ -478,7 +478,7 @@ def test_add_footnote_creates_missing_part_and_relationship() -> None:
         and package.resolve_relationship(DOCUMENT_PART, relationship.id) == FOOTNOTES_PART
         for relationship in package.relationships(DOCUMENT_PART)
     )
-    assert verify_package(package) == ()
+    assert verify_package(package, caption_labels={}) == ()
 
 
 def test_add_footnote_reference_rejects_unknown_id() -> None:

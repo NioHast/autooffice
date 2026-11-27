@@ -908,7 +908,9 @@ def test_foreign_terms_styled_in_body_and_footnote(built: BuiltDocument) -> None
 def test_no_forbidden_direct_formatting(built: BuiltDocument) -> None:
     """Tidak ada direct formatting di luar allowlist menurut verify package."""
     violations = [
-        violation for violation in verify_package(built.package) if violation.code == FORMAT_CODE
+        violation
+        for violation in verify_package(built.package, caption_labels={})
+        if violation.code == FORMAT_CODE
     ]
 
     assert violations == [], f"{built.case.name}: {violations}"

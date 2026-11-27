@@ -117,7 +117,7 @@ class PackageAdapter:
         """Pasang numbering heading pilihan pada style Heading1-3."""
         apply_heading_numbering(self._require(), num_id)
 
-    def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
+    def verify(self, *, caption_labels: Mapping[str, str]) -> None:
         """Verifikasi paket sebelum disimpan."""
         verify_or_raise(self._require(), caption_labels=caption_labels)
 
