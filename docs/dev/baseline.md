@@ -44,17 +44,20 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 
 | Contoh | sha256 | Halaman |
 | --- | --- | ---: |
-| thesis-single | `413a6bdc3b4d8a6b0a83c914d11c53010af84d3f6a03a7be148ad809b0ed11d1` | 21 |
-| proposal-single | `a214c88e8f5e911ea919c73ea22050a72aa83836d98b8076bfb8eb35e0ef7a54` | 9 |
-| assignment-single | `6d94075bac95d6ffebdec8a984ad9f288cdc0310dd19d315a11124135a35227a` | 8 |
+| thesis-single | `9b866c828ea5edb63a5d79cbaa6fe8026ab950f77f7efb5604b9af2bd2fcb757` | 21 |
+| proposal-single | `7f4420013a712c7674ce97d1d7a5b20b6a2e34ee00964258ef0783e26ff7b66f` | 9 |
+| assignment-single | `387e460bc217052599d90a3329ef29cad250efe48277dd77e010f89c8cd05ec2` | 8 |
 
-Baseline ini diperbarui pada commit `7e63fe2` (`feat/docx-int`) setelah
+Baseline ini diperbarui pada commit `a67e7c7` (`feat/docx-int`) setelah
 integrasi gaya tabel dan judul daftar. Cakupannya bukan hanya tabel dan
 gambar: judul `DAFTAR TABEL`, `DAFTAR GAMBAR`, `DAFTAR PERSAMAAN`, dan
 `DAFTAR LAMPIRAN` memakai `ListHeading` (center+bold), sedangkan entri daftar
-tetap `TableofFigures`. Sel header tabel memakai `TableHeader` (center+bold),
-sel body memakai `TableCell` (left); perataan sel dari Markdown dinormalkan
-agar tidak menimpa style peran. Border tabel 1 pt hitam (`sz=8`,
+tetap `TableofFigures`. Sel header tabel memakai `TableHeader` (center+bold)
+untuk semua perataan kolom; sel body memakai `TableCell` (left) dan kolom
+`AlignRight` memakai `TableCellRight` (right). Kolom `AlignCenter` tetap
+memakai `TableCell` karena kontrak body tabel rata kiri; `TableCellCenter`
+tidak ditambahkan tanpa kebutuhan nyata. Perataan sel dari Markdown
+dinormalkan agar tidak menimpa style peran. Border tabel 1 pt hitam (`sz=8`,
 `color=000000`), `FigureTable` tanpa border, dan `Compact` tetap hanya
 `spacing` tanpa `jc`/`ind`. Persamaan dan lampiran ikut terdampak karena
 judul daftarnya memakai `ListHeading`.
@@ -67,7 +70,7 @@ tidak memperbarui field (tanpa F9).
 
 ## Kondisi pengukuran
 
-- Commit `7e63fe2` (`feat/docx-int`).
+- Commit `a67e7c7` (`feat/docx-int`).
 - Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
 - Tanggal pengukuran: 27 November 2026.
 - Pandoc 3.13.
@@ -90,7 +93,9 @@ uv run --with pywin32 python tools/quality/measure_table_style.py <docx> --pages
 menulis berkas. Jumlah halaman tidak termasuk snapshot; angka halaman berasal
 dari pengukuran Word tersebut. `measure_table_style.py` bersifat opt-in:
 `--pages` mengukur halaman setelah repaginasi tanpa update field, sedangkan
-`--check` menuntut header tabel center+bold, body left, dan border 1 pt hitam.
+`--check` menuntut header tabel center+bold, body kiri/kanan sesuai style peran,
+dan border 1 pt hitam. Hasilnya juga mencetak perataan setiap kolom body agar
+kolom angka rata kanan dapat diverifikasi.
 
 ## Aturan perubahan baseline
 
@@ -179,11 +184,11 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Ketiga contoh DOCX dibangun ulang pada `7e63fe2` dan hash-nya sama dengan
-tabel di atas: `413a6bdc` (thesis), `a214c88e` (proposal), `6d94075b`
+Ketiga contoh DOCX dibangun ulang pada `a67e7c7` dan hash-nya sama dengan
+tabel di atas: `9b866c82` (thesis), `7f442001` (proposal), `387e460b`
 (assignment). Jumlah halaman tetap 21, 9, dan 8. Perubahan mencakup tabel,
-gambar, persamaan, dan lampiran melalui style peran sel, border, dan judul
-daftar; isi naskah tidak diubah.
+gambar, persamaan, dan lampiran melalui style peran sel, border, judul daftar,
+serta kolom angka `TableCellRight`; isi naskah tidak diubah.
 
 ### Cara menghasilkan ulang
 
