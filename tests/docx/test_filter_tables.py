@@ -44,9 +44,15 @@ def _inlines(text: str) -> list[dict[str, Any]]:
     return result
 
 
-def _cell(text: str) -> list[Any]:
+def _cell(text: str, alignment: dict[str, Any] | None = None) -> list[Any]:
     """Bangun satu sel Pandoc berisi ``Plain``."""
-    return [["", [], []], ALIGN_DEFAULT, 1, 1, [{"t": "Plain", "c": _inlines(text)}]]
+    return [
+        ["", [], []],
+        alignment or ALIGN_DEFAULT,
+        1,
+        1,
+        [{"t": "Plain", "c": _inlines(text)}],
+    ]
 
 
 def _row(*texts: str) -> list[Any]:
@@ -112,6 +118,27 @@ def test_header_and_body_cells_get_role_styles() -> None:
     styled = result["blocks"][0]["c"][3][1][0][1][0][4][0]
     assert styled["t"] == "Div"
     assert styled["c"][1][0]["t"] == "Para"
+
+
+def test_cell_alignment_is_reset_to_default() -> None:
+    document = _document(
+        {"t": "Table", "c": [
+            ["", [], []],
+            [None, []],
+            [([ALIGN_DEFAULT, {"t": "ColWidthDefault"}],)],
+            [["", [], []], [[["", [], []], [_cell("Kolom A", {"t": "AlignLeft"})]]]],
+            [[["", [], []], 0, [], [[["", [], []], [_cell("satu", {"t": "AlignRight"})]]]]],
+            [["", [], []], []],
+        ]}
+    )
+
+    result = tables.apply(document, {})
+
+    table = result["blocks"][0]["c"]
+    header_cell = table[3][1][0][1][0]
+    body_cell = table[4][0][3][0][1][0]
+    assert header_cell[1] == ALIGN_DEFAULT
+    assert body_cell[1] == ALIGN_DEFAULT
 
 
 def test_transform_is_idempotent() -> None:
@@ -190,7 +217,7 @@ def _paragraph_styles(path: Path) -> list[tuple[str, str | None]]:
 def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
     markdown = tmp_path / "tabel.md"
     markdown.write_text(
-        "# Bab\n\n| Kolom A | Kolom B |\n| --- | --- |\n| satu | dua |\n",
+        "# Bab\n\n| Kolom A | Kolom B |\n| :--- | ---: |\n| satu | dua |\n",
         encoding="utf-8",
     )
     filtered = tables.apply(_pandoc_json(markdown), {})
@@ -210,6 +237,7 @@ def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
             style = paragraph.find(f"{_tag('pPr')}/{_tag('pStyle')}")
             assert style is not None
             assert style.get(_tag("val")) == expected
+            assert paragraph.find(f"{_tag('pPr')}/{_tag('jc')}") is None
 
     style_ids = {style.get(_tag("styleId")) for style in styles.findall(_tag("style"))}
     assert {"TableHeader", "TableCell"} <= style_ids

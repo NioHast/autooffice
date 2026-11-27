@@ -52,6 +52,7 @@ def _style_table(table: dict[str, Any]) -> dict[str, Any]:
     content = table.get("c")
     if not isinstance(content, list) or len(content) < 6:
         return table
+    _reset_column_alignment(content[2])
     _style_rows(_container_rows(content[3]), TABLE_HEADER_STYLE)
     bodies = content[4]
     if isinstance(bodies, list):
@@ -59,6 +60,15 @@ def _style_table(table: dict[str, Any]) -> dict[str, Any]:
             _style_table_body(body)
     _style_rows(_container_rows(content[5]), TABLE_CELL_STYLE)
     return table
+
+
+def _reset_column_alignment(specs: object) -> None:
+    """Normalkan perataan kolom agar Pandoc tidak menulis ``w:jc`` sel."""
+    if not isinstance(specs, list):
+        return
+    for spec in specs:
+        if isinstance(spec, list) and len(spec) >= 2:
+            spec[0] = {"t": "AlignDefault"}
 
 
 def _container_rows(container: object) -> list[Any]:
@@ -88,9 +98,16 @@ def _style_rows(rows: object, style: str) -> None:
 
 
 def _style_cell(cell: object, style: str) -> None:
-    """Bungkus paragraf di dalam satu sel dengan ``custom-style``."""
+    """Bungkus paragraf di dalam satu sel dengan ``custom-style``.
+
+    Perataan sel dari Markdown dinormalkan ke ``AlignDefault`` agar Pandoc tidak
+    menulis ``w:jc`` langsung yang mengalahkan perataan style peran. Dengan
+    begitu header mengikuti ``TableHeader`` (center) dan body mengikuti
+    ``TableCell`` (left), termasuk kolom angka yang ditandai rata kanan.
+    """
     if not isinstance(cell, list) or len(cell) < 5 or not isinstance(cell[4], list):
         return
+    cell[1] = {"t": "AlignDefault"}
     cell[4] = [_style_cell_block(block, style) for block in cell[4]]
 
 

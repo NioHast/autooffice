@@ -6,10 +6,13 @@ Skrip ini opt-in dan tidak dipanggil gate. Pemakaian:
     uv run --with pywin32 python tools/quality/measure_table_style.py DOCX
     uv run --with pywin32 python tools/quality/measure_table_style.py DOCX --json
     uv run --with pywin32 python tools/quality/measure_table_style.py DOCX --check
+    uv run --with pywin32 python tools/quality/measure_table_style.py DOCX --pages
 
-``--check`` menuntut header tabel rata tengah dan tebal, serta sel body rata
-kiri. Daftar rapat dan longgar hanya dilaporkan agar perubahan perataan dapat
-dibandingkan dengan hasil sebelumnya.
+``--check`` menuntut header tabel rata tengah dan tebal, sel body rata kiri,
+serta border tabel 1 pt hitam. Daftar rapat dan longgar hanya dilaporkan agar
+perubahan perataan dapat dibandingkan dengan hasil sebelumnya. ``--pages``
+opt-in dan menambahkan jumlah halaman Word setelah repaginasi, tanpa
+memperbarui field.
 """
 
 import argparse
@@ -19,9 +22,21 @@ from pathlib import Path
 from typing import Any
 
 WD_WITH_IN_TABLE = 12
+WD_STATISTIC_PAGES = 2
 HEADER_ALIGNMENT = 1
 BODY_ALIGNMENT = 0
 BOLD = -1
+BORDER_LINE_STYLE_SINGLE = 1
+BORDER_WIDTH_1PT = 8
+BORDER_COLOR_BLACK = 0
+BORDER_SIDES = (
+    ("top", -1),
+    ("left", -2),
+    ("bottom", -3),
+    ("right", -4),
+    ("insideH", -5),
+    ("insideV", -6),
+)
 ALIGNMENT_NAMES = {
     0: "left",
     1: "center",
@@ -54,6 +69,19 @@ def _table_roles(document: Any) -> tuple[dict[str, Any] | None, dict[str, Any] |
     return header, body
 
 
+def _borders(table: Any) -> dict[str, dict[str, int]]:
+    """Ukur border efektif tabel pertama dari Word."""
+    result: dict[str, dict[str, int]] = {}
+    for name, index in BORDER_SIDES:
+        border = table.Borders(index)
+        result[name] = {
+            "line_style": int(border.LineStyle),
+            "width": int(border.LineWidth),
+            "color": int(border.Color),
+        }
+    return result
+
+
 def _lists(document: Any) -> dict[str, dict[str, Any]]:
     """Ukur paragraf pertama tiap style daftar di luar tabel."""
     found: dict[str, dict[str, Any]] = {}
@@ -70,7 +98,7 @@ def _lists(document: Any) -> dict[str, dict[str, Any]]:
     return found
 
 
-def measure(path: Path) -> dict[str, Any]:
+def measure(path: Path, *, include_pages: bool = False) -> dict[str, Any]:
     """Buka DOCX read-only dan kembalikan hasil pengukuran Word."""
     try:
         import win32com.client
@@ -88,12 +116,18 @@ def measure(path: Path) -> dict[str, Any]:
             AddToRecentFiles=False,
         )
         header, body = _table_roles(document)
-        return {
+        result = {
             "path": str(path),
             "header": header,
             "body": body,
+            "borders": _borders(document.Tables(1)) if document.Tables.Count else {},
             "lists": _lists(document),
         }
+        if include_pages:
+            # Repaginasi memakai layout Word saat ini; field TOC tidak diperbarui.
+            document.Repaginate()
+            result["pages"] = int(document.ComputeStatistics(WD_STATISTIC_PAGES))
+        return result
     finally:
         if document is not None:
             document.Close(False)
@@ -116,6 +150,16 @@ def _check(result: dict[str, Any]) -> list[str]:
         failures.append("baris body tabel tidak ditemukan")
     elif body["alignment"] != BODY_ALIGNMENT:
         failures.append(f"body align {body['alignment']}, diharapkan {BODY_ALIGNMENT}")
+    borders = result.get("borders") or {}
+    if not borders:
+        failures.append("border tabel tidak ditemukan")
+    for name, value in borders.items():
+        if value["line_style"] != BORDER_LINE_STYLE_SINGLE:
+            failures.append(f"border {name} style {value['line_style']}, diharapkan single")
+        if value["width"] != BORDER_WIDTH_1PT:
+            failures.append(f"border {name} width {value['width']}, diharapkan 1 pt")
+        if value["color"] != BORDER_COLOR_BLACK:
+            failures.append(f"border {name} color {value['color']}, diharapkan hitam")
     return failures
 
 
@@ -127,13 +171,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check", action="store_true", help="gagalkan bila header/body tidak sesuai"
     )
+    parser.add_argument(
+        "--pages",
+        action="store_true",
+        help="ukur jumlah halaman setelah repaginasi tanpa update field",
+    )
     arguments = parser.parse_args(argv)
 
     if not arguments.docx.is_file():
         print(f"DOCX tidak ditemukan: {arguments.docx}", file=sys.stderr)
         return 2
     try:
-        result = measure(arguments.docx)
+        result = measure(arguments.docx, include_pages=arguments.pages)
     except RuntimeError as error:
         print(str(error), file=sys.stderr)
         return 2
@@ -148,11 +197,18 @@ def main(argv: list[str] | None = None) -> int:
                     f"{role}: style={value['style']} align={value['alignment']} "
                     f"({value['alignment_name']}) bold={value['bold']}"
                 )
+        for name, value in result["borders"].items():
+            print(
+                f"border {name}: style={value['line_style']} width={value['width']} "
+                f"(1 pt) color={value['color']} (hitam)"
+            )
         for style, value in result["lists"].items():
             print(
                 f"list {style}: align={value['alignment']} ({value['alignment_name']}) "
                 f"bold={value['bold']}"
             )
+        if "pages" in result:
+            print(f"pages: {result['pages']}")
 
     failures = _check(result) if arguments.check else []
     for failure in failures:
