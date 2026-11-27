@@ -57,7 +57,7 @@ untuk verifikasi rilis dijelaskan di
 | `tests/docx/test_manifest.py` | Skema `build.json`, hash, tulis atomik. |
 | `tests/docx/test_validate_stage.py` | Caption tabel, alt text, marker, urutan heading. |
 | `tests/docx/test_image_assets.py` | Validasi PNG/JPEG, path aset, dan penolakan fence plantuml. |
-| `tests/media/test_validate.py` | Signature, ukuran, dimensi, dan containment gambar. |
+| `tests/media/test_validate.py` | Struktur chunk/marker, CRC, ukuran, dimensi, dan containment gambar. |
 | `tests/docx/test_numbering_modes.py` | Mode `bab_roman` dan `arabic_dotted`. |
 | `tests/formats/` | Harness konformasi keluaran per fixture format. |
 | `tests/cli/` | Parser, target, output, build Markdown/deck, doctor, filter entry point. |
@@ -316,7 +316,7 @@ environment variable.
 - Jika satu test butuh banyak mock untuk berjalan, level test atau desain seam
   perlu dipertanyakan. Fake lebih baik daripada mock bila perilaku yang ditiru
   sederhana. `tests/docx/test_image_assets.py` memakai berkas gambar nyata dan
-  fake pembaca untuk menguji path, signature, dan kegagalan validasi.
+  fake pembaca untuk menguji path, struktur gambar, dan kegagalan validasi.
 
 ## Golden dan snapshot
 
@@ -415,7 +415,7 @@ akhir test; jangan memakai `sleep`, tunggu kondisi eksplisit; assertion error
 memeriksa tipe dan pesan kunci, bukan seluruh teks.
 
 Test validasi gambar di `tests/docx/test_image_assets.py` memakai berkas PNG
-dan JPEG nyata serta fake pembaca untuk menguji path, signature, dan
+dan JPEG valid lengkap serta fake pembaca untuk menguji path, struktur, dan
 `DOCX-ASSET`. Test deck memakai gambar di `figures/out/`; build tidak
 memerlukan Java atau environment PlantUML.
 

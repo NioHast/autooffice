@@ -2,6 +2,7 @@
 
 import os
 import struct
+import zlib
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,19 +22,34 @@ from autooffice.docx.validate import (
 pytestmark = pytest.mark.unit
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+JPEG_SCAN = b"\x00\x01\xff\x00\x02\xff\xd0\x03"
+
+
+def _png_chunk(kind: bytes, data: bytes) -> bytes:
+    """Bentuk satu chunk PNG lengkap dengan CRC."""
+    checksum = zlib.crc32(kind + data) & 0xFFFFFFFF
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", checksum)
 
 
 def png_bytes(width: int = 2, height: int = 2) -> bytes:
-    """Bentuk PNG minimal dengan signature dan chunk IHDR."""
+    """Bentuk PNG valid lengkap: signature, IHDR, IDAT, dan IEND."""
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return PNG_SIGNATURE + struct.pack(">I", 13) + b"IHDR" + ihdr
+    row = b"\x00" + b"\xff\xff\xff" * width
+    return (
+        PNG_SIGNATURE
+        + _png_chunk(b"IHDR", ihdr)
+        + _png_chunk(b"IDAT", zlib.compress(row * height))
+        + _png_chunk(b"IEND", b"")
+    )
 
 
 def jpeg_bytes(width: int = 2, height: int = 2) -> bytes:
-    """Bentuk JPEG minimal dengan satu segmen SOF0 dan EOI."""
+    """Bentuk JPEG valid lengkap dengan SOF0, SOS, scan, dan EOI."""
     frame = struct.pack(">BHHB", 8, height, width, 1) + b"\x01\x11\x00"
     sof = b"\xff\xc0" + struct.pack(">H", len(frame) + 2) + frame
-    return b"\xff\xd8" + sof + b"\xff\xd9"
+    sos_header = b"\x01" + b"\x01\x00" + b"\x00\x3f\x00"
+    sos = b"\xff\xda" + struct.pack(">H", len(sos_header) + 2) + sos_header
+    return b"\xff\xd8" + sof + sos + JPEG_SCAN + b"\xff\xd9"
 
 
 def document(body: str) -> str:
