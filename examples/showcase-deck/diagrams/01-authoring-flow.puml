@@ -1,0 +1,20 @@
+@startuml
+skinparam defaultFontSize 20
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam nodesep 40
+skinparam ranksep 50
+
+start
+:Tulis deck.yaml;
+:Jalankan check;
+if (Check bersih?) then (ya)
+  :Build PPTX;
+  :Verifikasi output;
+  :Deck siap;
+else (tidak)
+  :Perbaiki isi;
+  stop
+endif
+stop
+@enduml
