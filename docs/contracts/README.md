@@ -14,7 +14,7 @@ DOCX mengikuti engine DOCX saat ini.
 | --- | --- |
 | [deck-schema.md](deck-schema.md) | Bentuk `deck.yaml` v2, meta, theme, slide, slot, math, path. |
 | [deck-ir.md](deck-ir.md) | `DeckIR`, `SlideIR`, `BlockIR`, `ChartIR`, immutability. |
-| [layout-spec.md](layout-spec.md) | Spec v2 grid areas, 16 layout, placeholder, geometri, kapasitas, DECK-FIT. |
+| [layout-spec.md](layout-spec.md) | Spec v2 grid areas, katalog layout, placeholder, geometri, kapasitas, DECK-FIT. |
 | [block-spec.md](block-spec.md) | Sembilan block author, payload slot khusus, tabel `size`, code, quote, media. |
 | [pptx-renderer.md](pptx-renderer.md) | Aspose binder, verifier `python-pptx`, math, alt, determinisme, DECK-FIT. |
 | [chart-contract.md](chart-contract.md) | Chart native PPTX dan linked chart Slides. |
@@ -22,7 +22,7 @@ DOCX mengikuti engine DOCX saat ini.
 | [copy.md](copy.md) | Copy checker, tiga rule aktif, severity, allowlist. |
 | [transcript.md](transcript.md) | Transcript parser, output, dan validasi. |
 | [google-state.md](google-state.md) | State remote Slides, workbook, linked chart, kegagalan. |
-| [cli.md](cli.md) | Permukaan CLI, target, output, flag, dan exit code. |
+| [cli.md](cli.md) | Perintah, target, output, flag, dan kode keluar. |
 | [coverage.md](coverage.md) | Coverage, exclusion, dan report. |
 | [design-token.md](design-token.md) | Token, theme, font, kontras, dan known gap. |
 | [docx.md](docx.md) | Pipeline DOCX, filter, package, reference, numbering, dan manifest. |

@@ -9,7 +9,7 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 
 | Dokumen | Isi |
 | --- | --- |
-| [architecture.md](architecture.md) | Lapisan konten, pipeline DOCX/deck, dan invariant utama. |
+| [architecture.md](architecture.md) | Lapisan konten, pipeline DOCX/deck, konsep deck, layout dan desain, batas verifikasi, dan invariant utama. |
 | [repo-map.md](repo-map.md) | Peta direktori dan tanggung jawab berkas. |
 | [glossary.md](glossary.md) | Istilah codebase: build, filter, package, manifest, dan sejenisnya. |
 
@@ -17,14 +17,12 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 
 | Dokumen | Isi |
 | --- | --- |
-| [docx-engine.md](docx-engine.md) | Dokumentasi utama engine: pipeline, filter, package pass, urutan commit output, staging aset sitasi, verifikasi path, dan manifest. |
-| [docx/terms.md](docx/terms.md) | Glosarium istilah asing dan style `ForeignTerm`. |
+| [docx-engine.md](docx-engine.md) | Dokumentasi utama engine: pipeline, filter, glosarium istilah asing, package pass, urutan commit output, staging aset sitasi, verifikasi path, dan manifest. |
 
 ## Deck v2
 
 | Dokumen | Isi |
 | --- | --- |
-| [deck-v2-plan.md](deck-v2-plan.md) | Status akhir engine deck v2: arsitektur template + binder + verifier, fase selesai, dan verifikasi yang belum tertutup. |
 | [../format/panduan-deck.md](../format/panduan-deck.md) | Ringkasan prinsip visual deck v2; kontrak dan spec tetap menjadi sumber aturan. |
 
 ## Kontrak
@@ -32,7 +30,7 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | Dokumen | Isi |
 | --- | --- |
 | [../contracts/docx.md](../contracts/docx.md) | Kontrak engine DOCX: pipeline, API, reference, numbering, dan manifest. |
-| [../contracts/cli.md](../contracts/cli.md) | Permukaan CLI, target, output, flag, dan exit code. |
+| [../contracts/cli.md](../contracts/cli.md) | Perintah, target, output, flag, dan kode keluar. |
 | [../contracts/documentation.md](../contracts/documentation.md) | Struktur dokumentasi, TOC, tautan, dan aturan isi. |
 
 ## Kerja dan verifikasi
@@ -47,8 +45,7 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | [testing.md](testing.md) | Suite tes, prinsip dan anti-pola test, coverage, harness konformasi, dan korpus parity. |
 | [quality-gates.md](quality-gates.md) | Gate lokal, checker, dan urutan verifikasi. |
 | [performance.md](performance.md) | Tes performa deck dan cache PlantUML DOCX. |
-| [mutation-testing.md](mutation-testing.md) | Mutation testing manual modul kritis. |
-| [visual-testing.md](visual-testing.md) | Verifikasi visual PPTX manual dan batas harness. |
+| [quality.md](quality.md) | Batas mutation testing manual dan verifikasi visual PPTX; keduanya bukan langkah gate. |
 | [lanes/README.md](lanes/README.md) | Indeks kontrak kerja beserta status. |
 | [lanes/_template.md](lanes/_template.md) | Templat kontrak kerja. |
 | [archive/audit-register.md](archive/audit-register.md) | Arsip register ID yang dirujuk kontrak kerja lama. |

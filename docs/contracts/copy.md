@@ -3,7 +3,7 @@
 Kontrak ini membekukan copy checker deterministik untuk deck dan transkrip.
 Checker tidak memanggil LLM, jaringan, atau Office. Rule yang tidak dapat
 diperiksa secara mekanis tetap menjadi checklist editorial di
-[humanizer.md](../learn/humanizer.md), bukan gate.
+[aturan menulis](../user/writing-rules.md#copy-checker-deck), bukan gate.
 
 Status: aktif, schema `copy.yaml` versi 1.
 Sumber: `src/autooffice/deck/copy/config.py`,

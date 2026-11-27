@@ -82,7 +82,7 @@ yang ikut dirender sebagai baris caption. `code`, `text`, `bullets`, `metric`,
 - `DeckIR` dan turunannya immutable; mapping dan tuple dibekukan saat dibuat.
 - `schema` selalu `autooffice.deck/v2`.
 - `slides` mempertahankan urutan YAML; `order` adalah indeks 0-based.
-- `slide_id` unik dan `layout` sudah divalidasi terhadap 16 layout.
+- `slide_id` unik dan `layout` sudah divalidasi terhadap katalog layout.
 - `BlockIR.slot` adalah nama area layout, bukan ID block author.
 - `BlockIR.kind` hanya tipe renderer yang dikenal: text, bullets, metric,
   table, chart, diagram, image, code, quote.

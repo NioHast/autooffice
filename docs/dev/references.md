@@ -55,8 +55,8 @@ bila merujuk dokumentasi eksternal. Label harus unik; URL harus memakai skema
 | coverage.py | https://coverage.readthedocs.io/ | Pengukuran coverage sebagai diagnostik; `docs/dev/testing.md`. |
 | coverage.py contexts | https://coverage.readthedocs.io/en/latest/contexts.html | Format dan pembacaan context dinamis dari `.coverage`; `docs/dev/testing.md`. |
 | pytest-cov contexts | https://pytest-cov.readthedocs.io/en/stable/contexts.html | Opsi `--cov-context=test` untuk mencatat context per test; `docs/dev/testing.md`. |
-| mutmut | https://github.com/boxed/mutmut | Mutation testing opsional untuk modul kritis; dicoba tetapi belum kompatibel dengan Python 3.15 Windows; `docs/dev/mutation-testing.md`. |
-| cosmic-ray | https://github.com/sixty-north/cosmic-ray | Mutation testing manual modul kritis; `docs/dev/mutation-testing.md`. |
+| mutmut | https://github.com/boxed/mutmut | Mutation testing opsional untuk modul kritis; dicoba tetapi belum kompatibel dengan Python 3.15 Windows; `docs/dev/quality.md`. |
+| cosmic-ray | https://github.com/sixty-north/cosmic-ray | Mutation testing manual modul kritis; `docs/dev/quality.md`. |
 | uv documentation | https://docs.astral.sh/uv/ | Environment, `uv run`, dan `uv sync`; `README.md`, `docs/dev/contributing.md`. |
 | PlantUML command line | https://plantuml.com/command-line | Opsi render `-pipe`, `-secure`, `--disable-metadata`, `--threads`, `--stop-on-error`, dan `--no-error-image`; `src/autooffice/docx/plantuml/render.py`, `src/autooffice/deck/media/plantuml.py`, `docs/user/plantuml.md`. |
 | PlantUML documentation | https://plantuml.com/ | Sintaks diagram PlantUML dan Smetana; `docs/user/plantuml.md`, `docs/contracts/plantuml.md`. |

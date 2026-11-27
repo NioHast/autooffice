@@ -128,43 +128,26 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 ## Kapasitas
 
 Kapasitas dihitung binder saat build, bukan saat `check` atau `--dry-run`.
-Pemeriksaan `check`/`--dry-run` berhenti pada validasi input (schema, template,
-copy, transkrip, aset); **DECK-FIT** baru muncul saat build.
+Rumus, batas karakter, aturan wrap, dan varian tabel adalah milik
+[kontrak layout](layout-spec.md#kapasitas-dan-deck-fit); dokumen ini tidak
+mengulang rumus itu. Yang menjadi aturan block:
 
-- Tabel: `tinggi minimum = Σ baris × tinggi varian + header`. Tinggi aktual
-  per baris = `max(tinggi varian, hasil ukur wrap sel)`, sehingga total aktual
-  = `max(minimum, hasil ukur wrap)`. Pengukuran memakai teks sel, padding, wrap,
-  line height token, dan header. Token panjang tanpa spasi dihitung
-  `ceil(lebar_token / lebar_kolom)`. Jumlah seluruh baris, termasuk header,
-  harus kurang dari atau sama dengan tinggi area. Varian `s`, `m`, dan `l`
-  memakai pemeriksaan yang sama.
-- Code: wrap dimatikan. Kapasitas karakter satu baris =
-  `floor(lebar_area / (0,6 em × size))`; setiap baris harus ≤ kapasitas.
-  Karakter lebar (CJK) dihitung 2. Tab ditolak `DECK-SCHEMA`; indentasi memakai
-  spasi. Total tinggi baris juga harus ≤ tinggi area.
-- Quote: wrap diaktifkan. Kapasitas per baris =
-  `floor(lebar_area / (0,5 em × size))`; jumlah baris visual per paragraf =
-  `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2. Baris `source`
-  ikut dihitung. Total tinggi yang melebihi area menghasilkan **DECK-FIT**.
-- Estimasi code dan quote bersifat konservatif dan deterministik, bukan
-  pengukuran font runtime. Tabel memakai metrik Liberation Sans deterministik,
-  juga bukan font runtime. Font tidak di-embed, sehingga hasil build tidak
-  bergantung pada font yang terpasang di mesin.
-- Bila kapasitas terlampaui, build gagal dengan **DECK-FIT**. Bukan autofit,
-  bukan shrink, dan bukan warning yang tetap menulis output. Tidak ada properti
-  `TableFit.overflows` atau jalur warning terpisah; `TableFit` hanya membawa
-  tinggi aktual dan tinggi area, lalu build langsung gagal saat meluap.
+- Semua varian tabel memakai pemeriksaan kapasitas yang sama.
+- Code memakai wrap mati, indentasi spasi, dan menolak tab.
+- Quote memakai wrap aktif dan menghitung baris `source`.
+- Kapasitas yang terlampaui menghasilkan **DECK-FIT**, bukan autofit, shrink,
+  atau warning yang tetap menulis output.
 - Tinggi baris tabel per varian serta ukuran dan line height code/quote berasal
-  dari token dan theme, bukan dari YAML author.
+  dari token dan theme, bukan YAML author.
 
 ## Statistik dan isi turunan
 
 - Tabel memakai `columns` sebagai header native dan `firstRow="1"`.
 - `emphasis_column` adalah indeks 1-based; nilainya harus di dalam jumlah
   kolom. Field ini hanya bermakna pada block `table` di area yang memang
-  menerima tabel; layout `comparison` tidak punya area tabel, jadi field ini
-  tidak berlaku di sana. Tabel pada layout `table` dan area tabel lain memakai
-  aturan yang sama.
+  menerima tabel; layout `comparison` tidak menyediakan area tabel, sehingga
+  field ini tidak berlaku di sana. Tabel pada layout `table` dan area tabel lain
+  memakai aturan yang sama.
 - Chart `legend` adalah daftar teks manual. Bila ada, binder mengisi shape
   `ph_legend` pada layout chart. Legend tidak dihitung otomatis.
 - `unit` menjadi judul sumbu nilai untuk `bar` dan `line`; `donut` tidak
@@ -209,5 +192,5 @@ copy, transkrip, aset); **DECK-FIT** baru muncul saat build.
 | Code menolak baris melebihi kapasitas monospace, termasuk karakter lebar; quote menolak wrap yang melebihi area. | `tests/deck/test_components.py` |
 | Tabel menghitung token panjang tanpa spasi dan code/quote menghitung karakter lebar. | `tests/deck/test_components.py` |
 | Semua overflow tabel, code, dan quote menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
-| Code dan quote lolos build dan verifier lewat YAML end-to-end. | `tests/deck/test_build.py` |
+| Kapasitas code dan quote diuji lewat build serta verifier end-to-end. | `tests/deck/test_build.py` |
 | Tabel native dan chart native terdeteksi pada output. | `tests/deck/test_build.py`, `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |

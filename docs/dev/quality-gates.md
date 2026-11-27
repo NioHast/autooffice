@@ -136,11 +136,12 @@ Inggris. Langkah `source-style` menolak komentar dan docstring yang memakai
 bahasa rencana, fase, atau riwayat. Keduanya blocking.
 
 Langkah `contracts` bersifat blocking dan memeriksa kontrak kode di
-`src/autooffice/docx/contracts/`: setiap modul wajib mengekspor
-`CONTRACT`, nama lane unik, minimal enam kasus dengan satu kasus error, cakupan
-path relatif repo, serta jumlah kasus yang sama dengan
+`src/autooffice/docx/contracts/` dan `src/autooffice/deck/contracts/`: setiap
+modul wajib mengekspor `CONTRACT`, nama lane unik, minimal enam kasus dengan
+satu kasus error, cakupan path relatif repo, serta jumlah kasus yang sama dengan
 `docs/dev/lanes/<lane>.md` atau arsipnya di
-`docs/dev/archive/lanes/<lane>.md`. Setiap `ConfigKey` wajib menunjuk path schema yang
+`docs/dev/archive/lanes/<lane>.md`. Checker memakai `CONTRACT_DIRS` dan
+melaporkan kedua direktori. Setiap `ConfigKey` wajib menunjuk path schema yang
 benar dan `negative_case` yang ada di `cases`; `literals` hanya boleh berisi
 literal beralasan. Checker mencetak pelanggaran yang menyebut berkas dan cara
 memperbaikinya.

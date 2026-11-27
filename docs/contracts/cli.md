@@ -64,9 +64,9 @@ autooffice-pandoc-filter
 - Target `slides` menjalankan urutan: validasi output/state (termasuk state
   yang dapat ditulis) → validasi deck dan aset → kredensial Google →
   build/publish. Deck invalid tidak memuat kredensial atau menyimpan token.
-- DOCX memakai field native yang tidak diisi otomatis. Pengguna membuka DOCX
-  di Word, menekan Ctrl+A lalu F9, sebelum review atau ekspor PDF.
-- PDF diekspor manual dari Word atau PowerPoint; tidak ada target PDF.
+- Field DOCX diisi manual di Word sebelum review atau ekspor; lihat
+  [panduan ekspor PDF](../user/pdf-export.md).
+- Tidak ada target PDF; ekspor dilakukan di luar CLI.
 
 ## Flag
 

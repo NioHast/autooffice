@@ -135,8 +135,8 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
   `file_size = 0`. Mutation run `title_case` menyisakan 22 survivor karena
   assertion lemah.
 - **Ditegakkan oleh:** `tools/quality/check_tests.py` (langkah gate
-  `test-quality`), `tests/docx/test_package_roundtrip.py`, dan
-  `tools/mutation/cosmic-ray.toml`.
+  `test-quality`) dan `tests/docx/test_package_roundtrip.py`. Mutation testing
+  manual bukan penegak gate; lihat [quality.md](quality.md).
 
 ## 10. Jangan menulis nama fase, task, atau plan di kode dan dokumen aktif
 
@@ -171,9 +171,9 @@ Aturan ini bukan pengganti gate. Sebelum commit, jalankan
 - **Alasan:** Perbaikan renderer dan keamanan ZIP berulang kali menemukan
   regresi yang tidak tertangkap test lama; pengukuran tabel emphasis dan
   validasi byte ZIP baru benar setelah test regresi ditambahkan.
-- **Ditegakkan oleh:** `tools/quality/check_tests.py`, konfigurasi mutation
-  `tools/mutation/cosmic-ray.toml`, dan test regresi di
-  `tests/deck/` serta `tests/docx/test_package_roundtrip.py`.
+- **Ditegakkan oleh:** `tools/quality/check_tests.py` dan test regresi di
+  `tests/deck/` serta `tests/docx/test_package_roundtrip.py`. Mutation manual
+  bukan langkah gate; lihat [quality.md](quality.md).
 
 ## 13. Verifikasi artefak final, bukan metadata build
 

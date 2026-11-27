@@ -28,11 +28,11 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | Dokumen | Isi |
 | --- | --- |
 | [dev/README.md](dev/README.md) | Indeks lengkap dokumentasi developer. |
-| [dev/architecture.md](dev/architecture.md) | Lapisan konten, pipeline DOCX dan deck, serta invariant. |
-| [dev/deck-v2-plan.md](dev/deck-v2-plan.md) | Status akhir engine deck v2: arsitektur, fase yang selesai, dan verifikasi yang belum tertutup. |
+| [dev/architecture.md](dev/architecture.md) | Lapisan konten, pipeline DOCX dan deck, konsep, batas verifikasi, serta invariant. |
 | [dev/docx-engine.md](dev/docx-engine.md) | Alur build DOCX, filter, peran section, reference, numbering, dan manifest. |
 | [dev/testing.md](dev/testing.md) | Suite tes, prinsip test, harness konformasi, korpus parity, dan perintah verifikasi. |
 | [dev/quality-gates.md](dev/quality-gates.md) | Gate lokal dan checker deterministik. |
+| [dev/quality.md](dev/quality.md) | Batas mutation testing manual dan verifikasi visual. |
 | [dev/repo-map.md](dev/repo-map.md) | Peta direktori dan tanggung jawab berkas. |
 | [dev/contributing.md](dev/contributing.md) | Alur kontribusi dan aturan perubahan. |
 | [dev/packaging.md](dev/packaging.md) | Entry point, package data, dan pemakaian repo-local. |
@@ -58,11 +58,7 @@ aturan deck v2. Isinya bukan kontrak.
 
 | Dokumen | Isi |
 | --- | --- |
-| [learn/README.md](learn/README.md) | Indeks materi belajar AutoOffice untuk deck. |
-| [learn/deck-pipeline.md](learn/deck-pipeline.md) | Alur YAML sampai PPTX/Slides, DeckIR, template, dan invariant. |
-| [learn/layout-system.md](learn/layout-system.md) | Grid 12 kolom, grid areas, template placeholder, dan kapasitas/DECK-FIT. |
-| [learn/design-system.md](learn/design-system.md) | Token, theme, font, dan kontras. |
-| [learn/humanizer.md](learn/humanizer.md) | Copy checker dan batas editorial. |
+| [learn/README.md](learn/README.md) | Indeks materi belajar AutoOffice; konsep inti ada di [dev/architecture.md](dev/architecture.md). |
 
 ## Kontrak dan keputusan
 

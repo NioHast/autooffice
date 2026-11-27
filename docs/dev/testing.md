@@ -39,8 +39,8 @@ membandingkan hash, jumlah slide, dan tema dengan baseline, serta mewajibkan
 kedua build tidak menghasilkan warning. Bila
 `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA` tidak tersedia, langkah ini mencetak
 `[LEWATI] deck-corpus: ...` dan gate tetap exit 0, tetapi output demo tidak
-diperiksa. Untuk verifikasi rilis, set `AUTOOFFICE_REQUIRE_CORPUS=1` agar tool
-yang tidak tersedia menggagalkan gate (nilai lain yang diakui: `true`, `yes`).
+diperiksa. Mode ketat untuk verifikasi rilis dijelaskan di
+[quality-gates](quality-gates.md#langkah-gate).
 
 ## Peta suite
 
@@ -351,9 +351,8 @@ kebijakan gagal dan 2 bila data tidak ada atau tidak dapat dianalisis.
   100 persen tetap bisa punya test yang tidak mungkin gagal.
 - Pengecualian seperti `if TYPE_CHECKING`, platform-specific branch, dan kode
   defensif perlu dikecualikan secara sadar dan terdaftar di kontrak.
-- Mutation testing opsional untuk modul kritis. Mutan yang bertahan menunjukkan
-  assertion lemah; jalankan pada subset modul dan interpretasikan bersama review
-  manusia. Lihat [mutation-testing.md](mutation-testing.md).
+- Mutation testing manual dan batas verifikasi visual ada di
+  [quality.md](quality.md); keduanya bukan langkah gate default.
 
 ## Memeriksa test baru
 
@@ -426,6 +425,6 @@ Word, Windows, atau COM.
 - Tidak ada Word, PowerPoint, COM, `pywin32`, atau konversi PDF.
 - Field DOCX tidak dihitung otomatis; pengguna memperbaruinya di Word dengan
   Ctrl+A lalu F9.
-- PlantUML membutuhkan Java 21 dan PlantUML; versi 1.2026.10 adalah acuan
-  dokumentasi, bukan pemeriksaan runtime. Tanpa engine, tes integrasi terkait
+- PlantUML membutuhkan Java 21 dan PlantUML; rujukan versi ada di
+  [kontrak PlantUML](../contracts/plantuml.md). Tanpa engine, tes integrasi terkait
   di-skip dengan alasan, bukan dianggap lulus.
