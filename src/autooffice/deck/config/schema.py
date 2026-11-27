@@ -12,31 +12,15 @@ from urllib.parse import urlsplit
 from ..errors import DECK_SCHEMA, DECK_UNKNOWN_KEY, DeckError
 from ..math.text import split_math
 from ..model.ir import BlockIR, ChartIR, DeckIR, SeriesIR, SlideIR
+from ..template.spec import LAYOUT_NAMES, Spec, default_spec
 
 SCHEMA_ID = "autooffice.deck/v2"
-LAYOUT_NAMES: tuple[str, ...] = (
-    "cover",
-    "toc",
-    "content",
-    "background",
-    "flow",
-    "kpi",
-    "table",
-    "chart",
-    "diagram",
-    "closing",
-    "prose",
-    "image-full",
-    "image-split",
-    "chart-split",
-    "comparison",
-    "matrix",
-)
 THEME_NAMES: tuple[str, ...] = ("indigo", "hitam")
 IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 CHART_KINDS: tuple[str, ...] = ("bar", "line", "donut")
 CHART_ORIENTATIONS: tuple[str, ...] = ("vertical", "horizontal")
 METRIC_STATUSES: tuple[str, ...] = ("neutral", "success", "warning", "danger")
+TABLE_SIZES: tuple[str, ...] = ("s", "m", "l")
 MAX_TABLE_COLUMNS = 12
 MAX_TABLE_ROWS = 30
 SLIDE_ID_PATTERN = re.compile(r"^s[0-9]{2,}$")
@@ -76,133 +60,66 @@ BLOCK_FIELDS = frozenset(
 
 
 @dataclass(frozen=True, slots=True)
-class SlotRule:
-    """Kontrak satu slot pada satu layout."""
+class AreaRule:
+    """Kontrak satu field area yang diturunkan dari spec template."""
 
     name: str
     kind: str
+    kinds: tuple[str, ...] = ()
     required: bool = False
     status: bool = False
 
+    @property
+    def accepted_kinds(self) -> tuple[str, ...]:
+        """Kind author yang diterima area."""
+        return self.kinds if self.kinds else (self.kind,)
 
-LAYOUT_RULES: dict[str, tuple[SlotRule, ...]] = {
-    "cover": (
-        SlotRule("kicker", "text"),
-        SlotRule("title", "text", required=True),
-        SlotRule("subtitle", "text"),
-        SlotRule("author", "text", required=True),
-        SlotRule("role", "text"),
-        SlotRule("summary", "metric"),
-    ),
-    "toc": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("group1", "bullets"),
-        SlotRule("group2", "bullets"),
-        SlotRule("group3", "bullets"),
-    ),
-    "content": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("points", "bullets", required=True),
-        SlotRule("note", "text"),
-    ),
-    "background": (
-        SlotRule("kicker", "text"),
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("point1", "point", required=True),
-        SlotRule("point2", "point", required=True),
-        SlotRule("point3", "point", required=True),
-    ),
-    "flow": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("step1", "step", required=True),
-        SlotRule("step2", "step", required=True),
-        SlotRule("step3", "step", required=True),
-        SlotRule("step4", "step", required=True),
-    ),
-    "kpi": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("kpi1", "metric", status=True),
-        SlotRule("kpi2", "metric", status=True),
-        SlotRule("kpi3", "metric", status=True),
-        SlotRule("kpi4", "metric", status=True),
-        SlotRule("note", "text"),
-    ),
-    "table": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("table1", "table", required=True),
-        SlotRule("note", "text"),
-    ),
-    "chart": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("chart1", "chart", required=True),
-        SlotRule("note", "text"),
-    ),
-    "diagram": (
-        SlotRule("title", "text", required=True),
-        SlotRule("subtitle", "text"),
-        SlotRule("diagram1", "diagram", required=True),
-    ),
-    "closing": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("contact", "text", required=True),
-        SlotRule("note", "text"),
-    ),
-    "prose": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("body", "text", required=True),
-        SlotRule("note", "text"),
-    ),
-    "image-full": (
-        SlotRule("title", "text", required=True),
-        SlotRule("image1", "image", required=True),
-        SlotRule("subtitle", "text"),
-        SlotRule("credit", "text"),
-    ),
-    "image-split": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("body", "text", required=True),
-        SlotRule("image1", "image", required=True),
-    ),
-    "chart-split": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("chart1", "chart", required=True),
-        SlotRule("text1", "text", required=True),
-        SlotRule("note", "text"),
-    ),
-    "comparison": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("left_heading", "text", required=True),
-        SlotRule("right_heading", "text", required=True),
-        SlotRule("left_points", "bullets", required=True),
-        SlotRule("right_points", "bullets", required=True),
-        SlotRule("note", "text"),
-    ),
-    "matrix": (
-        SlotRule("title", "text", required=True),
-        SlotRule("lead", "text"),
-        SlotRule("q1", "matrix", required=True),
-        SlotRule("q2", "matrix", required=True),
-        SlotRule("q3", "matrix", required=True),
-        SlotRule("q4", "matrix", required=True),
-        SlotRule("note", "text"),
-    ),
-}
-MIN_ONE_OF: dict[str, tuple[str, ...]] = {
-    "toc": ("group1", "group2", "group3"),
-    "kpi": ("kpi1", "kpi2", "kpi3", "kpi4"),
-}
+
+def layout_rules(spec: Spec) -> dict[str, tuple[AreaRule, ...]]:
+    """Turunkan field area per layout dari spec; area pendukung dilewati."""
+    rules: dict[str, tuple[AreaRule, ...]] = {}
+    for layout in spec.layouts:
+        areas: list[AreaRule] = []
+        for area in layout.areas:
+            slot = spec.slots[area.name]
+            if not slot.field:
+                continue
+            areas.append(
+                AreaRule(
+                    name=area.name,
+                    kind=slot.kind,
+                    kinds=slot.accepted_kinds,
+                    required=slot.required,
+                    status=slot.status,
+                )
+            )
+        rules[layout.layout_id] = tuple(areas)
+    return rules
+
+
+def min_one_groups(spec: Spec) -> dict[str, tuple[tuple[str, ...], ...]]:
+    """Kelompokkan field area yang berbagi ``min_one`` per layout."""
+    groups: dict[str, tuple[tuple[str, ...], ...]] = {}
+    for layout in spec.layouts:
+        by_name: dict[str, list[str]] = {}
+        for area in layout.areas:
+            slot = spec.slots[area.name]
+            if not slot.field or slot.min_one is None:
+                continue
+            by_name.setdefault(slot.min_one, []).append(area.name)
+        groups[layout.layout_id] = tuple(tuple(items) for items in by_name.values())
+    return groups
+
+
+def _first_min_one(groups: dict[str, tuple[tuple[str, ...], ...]]) -> dict[str, tuple[str, ...]]:
+    """Ambil kelompok pertama per layout untuk pemakaian luar schema."""
+    return {layout: layout_groups[0] for layout, layout_groups in groups.items() if layout_groups}
+
+
+DEFAULT_SPEC = default_spec()
+LAYOUT_RULES: dict[str, tuple[AreaRule, ...]] = layout_rules(DEFAULT_SPEC)
+MIN_ONE_GROUPS = min_one_groups(DEFAULT_SPEC)
+MIN_ONE_OF: dict[str, tuple[str, ...]] = _first_min_one(MIN_ONE_GROUPS)
 BLOCK_KINDS = {
     "text": "text",
     "bullets": "bullets",
@@ -213,6 +130,9 @@ BLOCK_KINDS = {
     "image": "image",
     "point": "text",
     "step": "text",
+    "matrix": "matrix",
+    "code": "code",
+    "quote": "quote",
 }
 
 
@@ -394,13 +314,23 @@ def _metric_payload(value: object, path: str, *, with_status: bool) -> dict[str,
 
 
 def _table_payload(value: object, path: str) -> dict[str, object]:
-    """Validasi tabel persegi dengan batas kolom, baris, dan emphasis."""
+    """Validasi tabel persegi, ukuran tampil, dan emphasis."""
     mapping = _mapping(value, path)
     _reject_unknown(
         mapping,
-        frozenset({"columns", "rows", "emphasis_column"}),
+        frozenset({"columns", "rows", "emphasis_column", "size"}),
         path,
     )
+    size = "m"
+    if "size" in mapping:
+        size = _text(mapping["size"], _field(path, "size"))
+        if size not in TABLE_SIZES:
+            choices = ", ".join(TABLE_SIZES)
+            _fail(
+                DECK_SCHEMA,
+                _field(path, "size"),
+                f"size {size!r} tidak dikenal; pilihan: {choices}",
+            )
     columns_path = _field(path, "columns")
     columns = _string_list(
         _require(mapping, "columns", path),
@@ -426,7 +356,7 @@ def _table_payload(value: object, path: str) -> dict[str, object]:
         rows.append(
             tuple(_text(cell, _item(row_path, cell_index)) for cell_index, cell in enumerate(cells))
         )
-    result: dict[str, object] = {"columns": columns, "rows": tuple(rows)}
+    result: dict[str, object] = {"columns": columns, "rows": tuple(rows), "size": size}
     if "emphasis_column" in mapping:
         emphasis = _integer(
             mapping["emphasis_column"],
@@ -662,30 +592,104 @@ def _chart_payload(value: object, path: str) -> tuple[dict[str, object], ChartIR
     return payload, chart
 
 
-def _block(rule: SlotRule, value: object, path: str) -> BlockIR:
-    """Validasi satu field slot dan bangun BlockIR."""
+def _code_payload(value: object, path: str) -> dict[str, object]:
+    """Validasi blok kode literal; indentasi dan baris dipertahankan."""
+    mapping = _mapping(value, path)
+    _reject_unknown(mapping, frozenset({"text", "language"}), path)
+    text_path = _field(path, "text")
+    raw_text = _require(mapping, "text", path)
+    if not isinstance(raw_text, str):
+        _fail(DECK_SCHEMA, text_path, "wajib berupa teks")
+    if not raw_text.strip():
+        _fail(DECK_SCHEMA, text_path, "wajib berisi teks tidak kosong")
+    payload: dict[str, object] = {"text": raw_text}
+    if "language" in mapping:
+        payload["language"] = _text(mapping["language"], _field(path, "language"))
+    return payload
+
+
+def _quote_payload(value: object, path: str) -> dict[str, object]:
+    """Validasi kutipan beserta sumber opsional."""
+    mapping = _mapping(value, path)
+    _reject_unknown(mapping, frozenset({"text", "source"}), path)
+    payload: dict[str, object] = {
+        "text": _math_text(_require(mapping, "text", path), _field(path, "text"))
+    }
+    if "source" in mapping:
+        payload["source"] = _math_text(mapping["source"], _field(path, "source"))
+    return payload
+
+
+def _area_payload(rule: AreaRule, value: object, path: str) -> tuple[str, object]:
+    """Pilih kind author yang diterima area dan buang diskriminator ``kind``."""
+    kinds = rule.accepted_kinds
+    if len(kinds) == 1:
+        return kinds[0], value
+    if isinstance(value, str):
+        if "text" not in kinds:
+            _fail(DECK_SCHEMA, path, "payload teks tidak diterima area ini")
+        return "text", value
+    mapping = _mapping(value, path)
+    if "kind" in mapping:
+        kind = _text(mapping["kind"], _field(path, "kind"))
+        if kind not in kinds:
+            choices = ", ".join(kinds)
+            _fail(
+                DECK_SCHEMA,
+                _field(path, "kind"),
+                f"kind {kind!r} tidak diterima area ini; pilihan: {choices}",
+            )
+        return kind, {key: item for key, item in mapping.items() if key != "kind"}
+    if "language" in mapping and "code" in kinds:
+        return "code", value
+    if "source" in mapping and "quote" in kinds:
+        return "quote", value
+    choices = ", ".join(kinds)
+    _fail(
+        DECK_SCHEMA,
+        path,
+        f"payload ambigu; tambahkan kind atau field pembeda; pilihan: {choices}",
+    )
+
+
+def _block(rule: AreaRule, value: object, path: str) -> BlockIR:
+    """Validasi satu field area dan bangun BlockIR."""
+    kind, payload_value = _area_payload(rule, value, path)
     chart: ChartIR | None = None
-    if rule.kind == "text":
-        payload: dict[str, object] = {"text": _math_text(value, path)}
-    elif rule.kind == "bullets":
-        payload = {"items": _math_list(value, path)}
-    elif rule.kind == "metric":
-        payload = _metric_payload(value, path, with_status=rule.status)
-    elif rule.kind in {"point", "step"}:
-        payload = _point_payload(value, path)
-    elif rule.kind == "table":
-        payload = _table_payload(value, path)
-    elif rule.kind == "chart":
-        payload, chart = _chart_payload(value, path)
-    elif rule.kind == "diagram":
-        payload = _diagram_payload(value, path)
+    payload: dict[str, object]
+    if kind == "text":
+        payload = {"text": _math_text(payload_value, path)}
+    elif kind == "bullets":
+        payload = {"items": _math_list(payload_value, path)}
+    elif kind == "metric":
+        payload = _metric_payload(payload_value, path, with_status=rule.status)
+    elif kind in {"point", "step"}:
+        payload = _point_payload(payload_value, path)
+    elif kind == "table":
+        payload = _table_payload(payload_value, path)
+    elif kind == "chart":
+        payload, chart = _chart_payload(payload_value, path)
+    elif kind == "diagram":
+        payload = _diagram_payload(payload_value, path)
+    elif kind == "image":
+        payload = _image_payload(payload_value, path)
+    elif kind == "code":
+        payload = _code_payload(payload_value, path)
+    elif kind == "quote":
+        payload = _quote_payload(payload_value, path)
     else:
-        payload = _image_payload(value, path)
-    return BlockIR(slot=rule.name, kind=BLOCK_KINDS[rule.kind], payload=payload, chart=chart)
+        _fail(DECK_SCHEMA, path, f"kind area {kind!r} tidak dapat diisi langsung")
+    return BlockIR(slot=rule.name, kind=BLOCK_KINDS[kind], payload=payload, chart=chart)
 
 
-def _slide(value: object, index: int) -> SlideIR:
-    """Validasi satu slide beserta field slot sesuai layout."""
+def _slide(
+    value: object,
+    index: int,
+    rules_by_layout: Mapping[str, tuple[AreaRule, ...]],
+    groups_by_layout: Mapping[str, tuple[tuple[str, ...], ...]],
+    layout_names: tuple[str, ...],
+) -> SlideIR:
+    """Validasi satu slide beserta field area sesuai layout."""
     path = _item("slides", index)
     mapping = _mapping(value, path)
     slide_id = _text(_require(mapping, "id", path), _field(path, "id"))
@@ -696,13 +700,13 @@ def _slide(value: object, index: int) -> SlideIR:
             "id slide wajib berpola ^s[0-9]{2,}$",
         )
     layout = _text(_require(mapping, "layout", path), _field(path, "layout"))
-    if layout not in LAYOUT_RULES:
+    if layout not in rules_by_layout:
         _fail(
             DECK_SCHEMA,
             _field(path, "layout"),
-            f"layout {layout!r} tidak dikenal; pilihan: {', '.join(LAYOUT_NAMES)}",
+            f"layout {layout!r} tidak dikenal; pilihan: {', '.join(layout_names)}",
         )
-    rules = LAYOUT_RULES[layout]
+    rules = rules_by_layout[layout]
     allowed = SLIDE_FIELDS | {rule.name for rule in rules}
     _reject_unknown(mapping, frozenset(allowed), path)
     notes = None
@@ -733,13 +737,13 @@ def _slide(value: object, index: int) -> SlideIR:
             present.add(rule.name)
         elif rule.required:
             _fail(DECK_SCHEMA, _field(path, rule.name), "wajib diisi")
-    required_group = MIN_ONE_OF.get(layout)
-    if required_group is not None and not present.intersection(required_group):
-        _fail(
-            DECK_SCHEMA,
-            _field(path, required_group[0]),
-            f"wajib berisi minimal satu dari {', '.join(required_group)}",
-        )
+    for required_group in groups_by_layout.get(layout, ()):
+        if not present.intersection(required_group):
+            _fail(
+                DECK_SCHEMA,
+                _field(path, required_group[0]),
+                f"wajib berisi minimal satu dari {', '.join(required_group)}",
+            )
     return SlideIR(
         slide_id=slide_id,
         layout=layout,
@@ -749,8 +753,11 @@ def _slide(value: object, index: int) -> SlideIR:
     )
 
 
-def validate_deck(value: object) -> DeckIR:
+def validate_deck(value: object, *, spec: Spec | None = None) -> DeckIR:
     """Validasi mapping YAML deck dan kembalikan IR immutable."""
+    rules_by_layout = LAYOUT_RULES if spec is None else layout_rules(spec)
+    groups_by_layout = MIN_ONE_GROUPS if spec is None else min_one_groups(spec)
+    layout_names = LAYOUT_NAMES if spec is None else tuple(rules_by_layout)
     root = _mapping(value, "")
     _reject_unknown(root, frozenset({"schema", "meta", "theme", "slides"}), "")
     schema = _text(_require(root, "schema", ""), "schema")
@@ -764,7 +771,13 @@ def validate_deck(value: object) -> DeckIR:
     slides: list[SlideIR] = []
     seen: set[str] = set()
     for index, raw_slide in enumerate(raw_slides):
-        slide = _slide(raw_slide, index)
+        slide = _slide(
+            raw_slide,
+            index,
+            rules_by_layout,
+            groups_by_layout,
+            layout_names,
+        )
         if slide.slide_id in seen:
             _fail(
                 DECK_SCHEMA,
@@ -794,8 +807,11 @@ __all__ = [
     "MAX_TABLE_ROWS",
     "METRIC_STATUSES",
     "SCHEMA_ID",
+    "TABLE_SIZES",
     "THEME_NAMES",
-    "SlotRule",
+    "AreaRule",
+    "layout_rules",
+    "min_one_groups",
     "parse_deck",
     "validate_deck",
 ]

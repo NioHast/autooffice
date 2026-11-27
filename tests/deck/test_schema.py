@@ -1,13 +1,15 @@
 """Tes schema, loader, dan IR deck."""
 
 import textwrap
+from dataclasses import replace
 from pathlib import Path
+from types import MappingProxyType
 
 import pytest
 
 from autooffice.deck import load_deck
 from autooffice.deck.config.loader import MAX_DEPTH, MAX_FILE_BYTES
-from autooffice.deck.config.schema import SCHEMA_ID
+from autooffice.deck.config.schema import SCHEMA_ID, validate_deck
 from autooffice.deck.errors import (
     DECK_INPUT,
     DECK_SCHEMA,
@@ -16,6 +18,7 @@ from autooffice.deck.errors import (
     DeckError,
 )
 from autooffice.deck.model.ir import BlockIR, DeckIR
+from autooffice.deck.template.spec import Spec, default_spec
 
 DEFAULT_META = "meta:\n  title: Laporan\n  author: Penulis"
 DEFAULT_THEME = "theme:\n  name: indigo"
@@ -822,6 +825,17 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "table",
+                "title: Tabel\ntable1:\n  columns: [A]\n  rows:\n    - [a]\n  size: xl",
+            )
+        ),
+        DECK_SCHEMA,
+        "slides[0].table1.size",
+        id="table-invalid-size",
+    ),
+    pytest.param(
+        _deck(
+            _slide(
+                "table",
                 "title: Tabel\ntable1:\n  columns: [A, B]\n  rows: [teks]",
             )
         ),
@@ -1321,3 +1335,170 @@ def test_empty_yaml_is_rejected(tmp_path: Path) -> None:
         load_deck(deck_path)
     assert caught.value.code == DECK_SCHEMA
     assert caught.value.path == "$"
+
+
+def _payload(layout: str, **fields: object) -> dict[str, object]:
+    """Payload deck satu slide untuk validasi tanpa berkas."""
+    return {
+        "schema": SCHEMA_ID,
+        "meta": {"title": "Laporan", "author": "Penulis"},
+        "theme": {"name": "indigo"},
+        "slides": [{"id": "s01", "layout": layout, **fields}],
+    }
+
+
+def _spec_with_body_kind(kind: str) -> Spec:
+    """Spec bawaan dengan area body berubah menjadi kind yang diuji."""
+    base = default_spec()
+    slots = dict(base.slots)
+    slots["body"] = replace(base.slots["body"], kind=kind, kinds=(kind,))
+    return Spec(
+        version=base.version,
+        columns=base.columns,
+        layouts=base.layouts,
+        slots=MappingProxyType(slots),
+    )
+
+
+def test_code_payload_keeps_indentation_and_language() -> None:
+    deck = validate_deck(
+        _payload(
+            "prose",
+            title="Kode",
+            body={"text": "if x:\n    pass", "language": "python"},
+        ),
+        spec=_spec_with_body_kind("code"),
+    )
+    block = next(item for item in deck.slides[0].blocks if item.slot == "body")
+
+    assert block.kind == "code"
+    assert block.payload["text"] == "if x:\n    pass"
+    assert block.payload["language"] == "python"
+
+
+def test_quote_payload_accepts_optional_source() -> None:
+    deck = validate_deck(
+        _payload(
+            "prose",
+            title="Kutipan",
+            body={"text": "Satu kutipan", "source": "Wawancara"},
+        ),
+        spec=_spec_with_body_kind("quote"),
+    )
+    block = next(item for item in deck.slides[0].blocks if item.slot == "body")
+
+    assert block.kind == "quote"
+    assert block.payload["text"] == "Satu kutipan"
+    assert block.payload["source"] == "Wawancara"
+
+
+def test_code_payload_requires_non_empty_text() -> None:
+    with pytest.raises(DeckError) as caught:
+        validate_deck(
+            _payload("prose", title="Kode", body={"text": "  "}),
+            spec=_spec_with_body_kind("code"),
+        )
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].body.text"
+
+
+def test_quote_payload_rejects_unknown_field() -> None:
+    with pytest.raises(DeckError) as caught:
+        validate_deck(
+            _payload("prose", title="Kutipan", body={"text": "Isi", "author": "A"}),
+            spec=_spec_with_body_kind("quote"),
+        )
+
+    assert caught.value.code == DECK_UNKNOWN_KEY
+    assert caught.value.path == "slides[0].body.author"
+
+
+def test_table_size_defaults_to_medium(tmp_path: Path) -> None:
+    deck = _load(
+        tmp_path,
+        _valid(
+            "table",
+            """
+            title: Tabel
+            table1:
+              columns: [A]
+              rows:
+                - [a]
+            """,
+        ),
+    )
+    block = next(item for item in deck.slides[0].blocks if item.slot == "table1")
+
+    assert block.payload["size"] == "m"
+
+
+def test_table_size_accepts_small_and_large(tmp_path: Path) -> None:
+    for size in ("s", "m", "l"):
+        deck = _load(
+            tmp_path,
+            _valid(
+                "table",
+                f"""
+                title: Tabel
+                table1:
+                  columns: [A]
+                  rows:
+                    - [a]
+                  size: {size}
+                """,
+            ),
+        )
+        block = next(item for item in deck.slides[0].blocks if item.slot == "table1")
+        assert block.payload["size"] == size
+
+
+def test_body_accepts_code_with_language() -> None:
+    deck = validate_deck(
+        _payload(
+            "prose",
+            title="Kode",
+            body={"text": "print('halo')", "language": "python"},
+        )
+    )
+    block = next(item for item in deck.slides[0].blocks if item.slot == "body")
+
+    assert block.kind == "code"
+    assert block.payload["language"] == "python"
+
+
+def test_body_accepts_quote_with_source() -> None:
+    deck = validate_deck(
+        _payload(
+            "prose",
+            title="Kutipan",
+            body={"text": "Kutipan uji", "source": "Wawancara"},
+        )
+    )
+    block = next(item for item in deck.slides[0].blocks if item.slot == "body")
+
+    assert block.kind == "quote"
+    assert block.payload["source"] == "Wawancara"
+
+
+def test_body_accepts_explicit_kind_without_optional_field() -> None:
+    deck = validate_deck(
+        _payload(
+            "prose",
+            title="Kutipan",
+            body={"kind": "quote", "text": "Kutipan tanpa sumber"},
+        )
+    )
+    block = next(item for item in deck.slides[0].blocks if item.slot == "body")
+
+    assert block.kind == "quote"
+    assert block.payload["text"] == "Kutipan tanpa sumber"
+
+
+def test_body_ambiguous_mapping_is_rejected() -> None:
+    with pytest.raises(DeckError) as caught:
+        validate_deck(_payload("prose", title="Prosa", body={"text": "Tanpa pembeda"}))
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].body"
+    assert "ambigu" in caught.value.message

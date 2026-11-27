@@ -7,6 +7,8 @@ tetap benar saat gate dijalankan.
 """
 
 from collections.abc import Callable
+from dataclasses import replace
+from types import MappingProxyType
 
 from autooffice.deck.config.schema import LAYOUT_NAMES, LAYOUT_RULES, validate_deck
 from autooffice.deck.contracts import (
@@ -19,6 +21,7 @@ from autooffice.deck.contracts import (
     slide_payload,
 )
 from autooffice.deck.errors import DECK_SCHEMA, DECK_UNKNOWN_KEY, DeckError
+from autooffice.deck.template.spec import Spec, default_spec
 
 SCHEMA = DECK_SCHEMA
 UNKNOWN = DECK_UNKNOWN_KEY
@@ -51,6 +54,32 @@ def _diagram(payload: dict[str, object]) -> dict[str, object]:
 def _kpi(payload: dict[str, object]) -> dict[str, object]:
     """Payload slide kpi dengan satu metric yang diberikan."""
     return deck_payload([slide_payload("kpi", title="KPI", kpi1=payload)])
+
+
+def _spec_with_body_kind(kind: str) -> Spec:
+    """Spec bawaan dengan area body berubah menjadi kind yang diuji."""
+    base = default_spec()
+    slots = dict(base.slots)
+    slots["body"] = replace(base.slots["body"], kind=kind, kinds=(kind,))
+    return Spec(
+        version=base.version,
+        columns=base.columns,
+        layouts=base.layouts,
+        slots=MappingProxyType(slots),
+    )
+
+
+def _prose_body(body: object) -> dict[str, object]:
+    """Payload slide prose dengan body yang diberikan."""
+    return deck_payload(
+        [slide_payload("prose", title="Prosa", body=body)],
+    )
+
+
+def _valid(action: Callable[[], object]) -> bool:
+    """True bila aksi selesai tanpa error."""
+    action()
+    return True
 
 
 def _error_case(
@@ -290,6 +319,37 @@ CONTRACT = Contract(
             _math_display_unpaired,
             SCHEMA,
             "slides[0].body",
+        ),
+        Case(
+            "DECK-SCHEMA-21: blok code diterima area body",
+            lambda: _valid(
+                lambda: validate_deck(_prose_body({"text": "print('halo')", "language": "python"}))
+            ),
+            True,
+        ),
+        Case(
+            "DECK-SCHEMA-22: blok quote diterima area body",
+            lambda: _valid(
+                lambda: validate_deck(_prose_body({"text": "Kutipan uji", "source": "Wawancara"}))
+            ),
+            True,
+        ),
+        _error_case(
+            23,
+            "teks code kosong ditolak",
+            lambda: validate_deck(
+                _prose_body({"text": ""}),
+                spec=_spec_with_body_kind("code"),
+            ),
+            SCHEMA,
+            "slides[0].body.text",
+        ),
+        _error_case(
+            24,
+            "ukuran tabel asing ditolak",
+            lambda: validate_deck(_table({"columns": ["A"], "rows": [["a"]], "size": "xl"})),
+            SCHEMA,
+            "slides[0].table1.size",
         ),
     ),
 )
