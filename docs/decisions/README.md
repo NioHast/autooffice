@@ -36,6 +36,7 @@ setelah F0 wajib memiliki ADR.
 | [0022-lane-contracts.md](0022-lane-contracts.md) | Kontrak produk di `docs/contracts/` dan kontrak lane di `docs/dev/lanes/`; perubahan kontrak lane tidak butuh ADR, perubahan kontrak produk tetap butuh. | diterima |
 | [0023-caption-prefix-fail-loud.md](0023-caption-prefix-fail-loud.md) | Satu parser prefix caption; tanda baca setelah nomor adalah separator; label Inggris `Table`/`Figure` termasuk bersufiks gagal keras; front matter dan gambar sel tabel dikecualikan. | superseded oleh 0024 (caption judul saja; parser prefix dihapus) |
 | [0024-clean-room-docx-engine.md](0024-clean-room-docx-engine.md) | Engine clean room dengan Pandoc, satu filter JSON Python, dan package pass `lxml`; mencabut ADR 0019 dan 0023; menggantikan kunci dokumen ADR 0020; menegaskan ADR 0013; manifest `out/build.json`; terms tanpa marker. | diterima |
+| [0025-deck-grid-areas.md](0025-deck-grid-areas.md) | Spec template v2 memakai grid areas: row berbobot dan area bernama yang dapat menempati beberapa baris/kolom, ditambah block `code`/`quote`, varian tabel, dan kegagalan **DECK-FIT**. | diterima |
 
 ## Aturan ADR
 

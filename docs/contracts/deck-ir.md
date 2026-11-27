@@ -68,7 +68,8 @@ class DeckIR:
 
 `payload` adalah mapping immutable berisi field spesifik slot. `chart` hanya
 diisi untuk block chart. `TableIR` juga tersedia sebagai bentuk tabel native
-yang dipakai binder.
+yang dipakai binder; ukuran tampil disimpan sebagai `size` (`s`, `m`, `l`;
+default `m`).
 
 ## Invariant
 
@@ -76,9 +77,10 @@ yang dipakai binder.
 - `schema` selalu `autooffice.deck/v2`.
 - `slides` mempertahankan urutan YAML; `order` adalah indeks 0-based.
 - `slide_id` unik dan `layout` sudah divalidasi terhadap 16 layout.
-- `BlockIR.slot` adalah nama slot layout, bukan ID block author.
+- `BlockIR.slot` adalah nama area layout, bukan ID block author.
 - `BlockIR.kind` hanya tipe renderer yang dikenal: text, bullets, metric,
-  table, chart, diagram, image.
+  table, chart, diagram, image, code, quote.
+- `TableIR.size` hanya `s`, `m`, atau `l`; default `m`.
 - `ChartIR` menyimpan data chart tanpa warna, font, atau posisi.
 - `DeckIR` tidak memuat path output, ID Google, state build, atau template
   path.
