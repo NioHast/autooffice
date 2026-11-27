@@ -732,9 +732,9 @@ def test_disabled_captions_allow_ordinary_numbered_title(tmp_path: Path) -> None
 
 
 BASE_EXAMPLE_HASHES = {
-    "thesis-single": "1c77c90cf984b14bc730f3c488efad4020eda38f08a9e78ab5aff26749abb4b1",
+    "thesis-single": "e725acd7ada052bc10015ca7b4ebf4784dcaf733852c7da93cfbb66834323711",
     "proposal-single": "9393d302dfbfe65b29b8703abad3a5b9cb6fdc354f176b15e78dbbeda6699bd9",
-    "assignment-single": "0ba36b7033666341a59cb06b1f461853da6ff810ec46fe8cf7d9f871f775fc1c",
+    "assignment-single": "f4affc44ce727f94adb2136a4046edc9a5c6c80a56ebc2e9c765f6d1066e89a8",
 }
 
 

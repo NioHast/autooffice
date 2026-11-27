@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "document": "examples/assignment-single/document.md",
-  "source_sha256": "178a69799e50d8c589d445efc8cd52f28e362db7c98be0adf1e9467f34ce2848",
+  "source_sha256": "5aa123dc149d590661940339a8913537cdb1374678a2fcdbab3197b23c9f49e3",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "0ba36b7033666341a59cb06b1f461853da6ff810ec46fe8cf7d9f871f775fc1c",
+  "docx_sha256": "f4affc44ce727f94adb2136a4046edc9a5c6c80a56ebc2e9c765f6d1066e89a8",
   "docx_file": "Tugas.docx",
   "paragraph_count": 62,
   "table_count": 1,
@@ -490,7 +490,7 @@
     {
       "index": 48,
       "style": "FirstParagraph",
-      "text": "Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah autooffice check memvalidasi front matter, caption tabel, alt text gambar, dan urutan heading body. Perintah autooffice build merender PlantUML, membuang front matter dan mengirim metadata JSON terkurasi, menjalankan Pandoc dengan filter JSON, lalu menjalankan package pass DOCX untuk section, numbering, field, dan verifikasi.",
+      "text": "Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah autooffice check memvalidasi front matter, caption tabel, alt text gambar, dan urutan heading body. Perintah autooffice build memuat gambar yang dirujuk Markdown, membuang front matter dan mengirim metadata JSON terkurasi, menjalankan Pandoc dengan filter JSON, lalu menjalankan package pass DOCX untuk section, numbering, field, dan verifikasi.",
       "jc": null,
       "spacing": null,
       "ind": null,

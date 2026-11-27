@@ -638,6 +638,6 @@ def test_repository_baseline_is_valid_and_source_exists() -> None:
     showcase = artifacts["showcase"]
     assert showcase["source"] == "examples/showcase-deck/deck.yaml"
     assert (check_deck_corpus.REPO_ROOT / showcase["source"]).is_file()
-    assert showcase["sha256"] == "d2ddd4b4bfe4a660e2146a69dcd05fe73adecd8f0a219093a578eaecedcb0593"
+    assert showcase["sha256"] == "922510e8fe8e0981301ab11640c0008a6a71a7eba900e52c6bd34322db7a8457"
     assert showcase["slides"] == 29
     assert showcase["theme"] == "indigo"

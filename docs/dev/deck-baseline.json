@@ -8,7 +8,7 @@
     },
     "showcase": {
       "source": "examples/showcase-deck/deck.yaml",
-      "sha256": "d2ddd4b4bfe4a660e2146a69dcd05fe73adecd8f0a219093a578eaecedcb0593",
+      "sha256": "922510e8fe8e0981301ab11640c0008a6a71a7eba900e52c6bd34322db7a8457",
       "slides": 29,
       "theme": "indigo"
     }

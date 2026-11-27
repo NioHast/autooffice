@@ -6,7 +6,7 @@
     "status": "error",
     "exit_code": 1,
     "error_code": "CFG-BODY-ORDER",
-    "message": "[ERROR] <stage>/04-tanpa-heading-1.md: CFG-BODY-ORDER: <stage>/04-tanpa-heading-1.md: urutan heading body tidak valid:"
+    "message": "Mulai body dengan Heading 1 sebelum Heading 2/3. (CFG-BODY-ORDER)"
   },
   "docx_sha256": null,
   "docx_file": null,
