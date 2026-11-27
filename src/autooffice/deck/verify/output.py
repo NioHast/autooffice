@@ -2,6 +2,7 @@
 
 import zipfile
 from collections.abc import Mapping
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Never
@@ -290,22 +291,71 @@ def _normalized_lines(text: str) -> tuple[str, ...]:
     return tuple(text.replace("\r\n", "\n").replace("\r", "\n").split("\n"))
 
 
-def _paragraph_font_violations(
+@dataclass(frozen=True, slots=True)
+class _ParagraphExpectation:
+    """Format paragraf komponen yang wajib dihasilkan binder."""
+
+    size_pt: float
+    family: str
+    italic: bool
+    spacing_pt: float
+
+
+def _paragraph_spacing_pt(paragraph: Any) -> float | None:
+    """Baca jarak baris spcPts satu paragraf dalam point."""
+    properties = paragraph._p.pPr
+    if properties is None:
+        return None
+    spacing = properties.find(qn("a:lnSpc"))
+    if spacing is None:
+        return None
+    points = spacing.find(qn("a:spcPts"))
+    if points is None:
+        return None
+    value = points.get("val")
+    if value is None:
+        return None
+    try:
+        return int(value) / 100
+    except ValueError:
+        return None
+
+
+def _paragraph_format_violations(
     paragraph: Any,
-    expected_pt: float,
+    expected: _ParagraphExpectation,
     prefix: str,
     label: str,
 ) -> list[str]:
-    """Bandingkan ukuran font seluruh run satu paragraf dengan token."""
+    """Bandingkan ukuran, family, italic, dan jarak baris satu paragraf."""
     if not paragraph.text:
         return []
-    sizes = tuple(
-        None if run.font.size is None else round(run.font.size.pt, 2) for run in paragraph.runs
-    )
-    expected = round(expected_pt, 2)
-    if sizes and all(size == expected for size in sizes):
-        return []
-    return [f"{prefix} {label} ukuran font {sizes!r} tidak sama dengan token {expected:.2f} pt"]
+    runs = tuple(paragraph.runs)
+    sizes = tuple(None if run.font.size is None else round(run.font.size.pt, 2) for run in runs)
+    expected_size = round(expected.size_pt, 2)
+    violations: list[str] = []
+    if not sizes or any(size != expected_size for size in sizes):
+        violations.append(
+            f"{prefix} {label} ukuran font {sizes!r} tidak sama dengan token {expected_size:.2f} pt"
+        )
+    names = tuple(run.font.name for run in runs)
+    if any(name != expected.family for name in names):
+        violations.append(
+            f"{prefix} {label} family font {names!r} tidak sama dengan token {expected.family!r}"
+        )
+    italics = tuple(run.font.italic for run in runs)
+    if any(italic != expected.italic for italic in italics):
+        violations.append(
+            f"{prefix} {label} italic {italics!r} tidak sama dengan token {expected.italic!r}"
+        )
+    spacing = _paragraph_spacing_pt(paragraph)
+    expected_spacing = round(expected.spacing_pt, 2)
+    if spacing is None or round(spacing, 2) != expected_spacing:
+        violations.append(
+            f"{prefix} {label} line spacing {spacing!r} tidak sama dengan token "
+            f"{expected_spacing:.2f} pt"
+        )
+    return violations
 
 
 def _component_text_violations(
@@ -325,8 +375,8 @@ def _quote_expectations(
     actual: tuple[str, ...],
     theme: Theme,
     prefix: str,
-) -> tuple[list[float], list[str]]:
-    """Bangun ukuran font per paragraf dan pelanggaran source kutipan."""
+) -> tuple[list[_ParagraphExpectation], list[str]]:
+    """Bangun format per paragraf dan pelanggaran source kutipan."""
     body = _normalized_lines(str(block.payload.get("text", "")))
     violations = _component_text_violations(
         actual[: len(body)],
@@ -334,17 +384,25 @@ def _quote_expectations(
         prefix,
         f"quote {block.slot!r}",
     )
-    sizes = [theme.quote.size_pt] * min(len(actual), len(body))
+    family = theme.typography.family
+    line_height = theme.typography.line_height
+    body_format = _ParagraphExpectation(
+        size_pt=theme.quote.size_pt,
+        family=family,
+        italic=theme.quote.italic,
+        spacing_pt=theme.quote.size_pt * line_height,
+    )
+    expectations = [body_format] * min(len(actual), len(body))
     if "source" not in block.payload:
         if len(actual) != len(body):
             violations.append(
                 f"{prefix} quote {block.slot!r} memuat paragraf tambahan {actual[len(body) :]!r}"
             )
-        return sizes, violations
+        return expectations, violations
     source = block.payload["source"]
     if not isinstance(source, str):
         violations.append(f"{prefix} quote {block.slot!r} source wajib berupa teks")
-        return sizes, violations
+        return expectations, violations
     expected_source = _normalized_lines(source)
     actual_source = actual[len(body) :]
     violations.extend(
@@ -355,8 +413,14 @@ def _quote_expectations(
             f"quote {block.slot!r} source",
         )
     )
-    sizes.extend([theme.typography.caption_pt] * len(actual_source))
-    return sizes, violations
+    source_format = _ParagraphExpectation(
+        size_pt=theme.typography.caption_pt,
+        family=family,
+        italic=False,
+        spacing_pt=theme.typography.caption_pt * line_height,
+    )
+    expectations.extend([source_format] * len(actual_source))
+    return expectations, violations
 
 
 def _component_violations(
@@ -365,7 +429,7 @@ def _component_violations(
     theme: Theme,
     prefix: str,
 ) -> list[str]:
-    """Periksa teks, source, dan ukuran font blok code serta quote."""
+    """Periksa teks, source, dan format blok code serta quote."""
     violations: list[str] = []
     for block in slide_ir.blocks:
         if block.kind not in {"code", "quote"}:
@@ -382,22 +446,34 @@ def _component_violations(
             continue
         paragraphs = tuple(shape.text_frame.paragraphs)
         actual = tuple(paragraph.text for paragraph in paragraphs)
+        expectations: list[_ParagraphExpectation]
         if block.kind == "code":
             expected = _normalized_lines(text)
             violations.extend(
                 _component_text_violations(actual, expected, prefix, f"code {block.slot!r}")
             )
-            sizes = [theme.code.size_pt] * len(actual)
+            expectations = [
+                _ParagraphExpectation(
+                    size_pt=theme.code.size_pt,
+                    family=theme.code.family,
+                    italic=False,
+                    spacing_pt=theme.code.size_pt * theme.code.line_height,
+                )
+            ] * len(actual)
+            if shape.text_frame.word_wrap is not False:
+                violations.append(f"{prefix} code {block.slot!r} word wrap wajib nonaktif")
         else:
-            sizes, quote_violations = _quote_expectations(block, actual, theme, prefix)
+            expectations, quote_violations = _quote_expectations(block, actual, theme, prefix)
             violations.extend(quote_violations)
-        for index, paragraph in enumerate(paragraphs):
-            if index >= len(sizes):
-                break
+            if shape.text_frame.word_wrap is not True:
+                violations.append(f"{prefix} quote {block.slot!r} word wrap wajib aktif")
+        for index, (paragraph, expectation) in enumerate(
+            zip(paragraphs, expectations, strict=False)
+        ):
             violations.extend(
-                _paragraph_font_violations(
+                _paragraph_format_violations(
                     paragraph,
-                    sizes[index],
+                    expectation,
                     prefix,
                     f"{block.kind} {block.slot!r} paragraf[{index}]",
                 )

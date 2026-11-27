@@ -31,13 +31,21 @@ def _template_copy(tmp_path: Path) -> Path:
     return target
 
 
-def _rename_content_shape(template: Path, name: str, *, height_pt: float) -> None:
-    """Ganti nama shape isi content dan patok tinggi area untuk kapasitas."""
+def _rename_content_shape(
+    template: Path,
+    name: str,
+    *,
+    height_pt: float,
+    width_pt: float | None = None,
+) -> None:
+    """Ganti nama shape isi content dan patok ukuran area untuk kapasitas."""
     presentation = Presentation(str(template))
     slide = presentation.slides[2]
     shape = next(item for item in slide.shapes if item.name == "ph_points")
     shape.name = name
     shape.height = Pt(height_pt)
+    if width_pt is not None:
+        shape.width = Pt(width_pt)
     presentation.save(str(template))
 
 
@@ -104,6 +112,7 @@ def test_fill_code_keeps_lines_and_uses_monospace_token(tmp_path: Path) -> None:
 
     presentation = Presentation(str(output))
     shape = _shape(presentation.slides[0], "code1")
+    assert shape.text_frame.word_wrap is False
     paragraphs = shape.text_frame.paragraphs
     assert [paragraph.text for paragraph in paragraphs] == ["alpha()", "beta()"]
     for paragraph in paragraphs:
@@ -136,6 +145,27 @@ def test_fill_code_rejects_overflow_with_slide_slot_and_numbers(tmp_path: Path) 
     assert "slides[0].code" in error.path
     assert "48.6 pt" in error.message
     assert "20.0 pt" in error.message
+
+
+def test_fill_code_rejects_line_longer_than_monospace_capacity(tmp_path: Path) -> None:
+    template = _template_copy(tmp_path)
+    _rename_content_shape(template, "ph_code", height_pt=300)
+    binder = _clone_with_slot(template, "content", "ph_code")
+    text = "x" * 200
+
+    try:
+        with pytest.raises(DeckError) as caught:
+            binder.fill_code("ph_code", text)
+    finally:
+        binder.close()
+
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert "slides[0].code" in error.path
+    assert "200 karakter" in error.message
+    assert "maksimum 113 karakter" in error.message
+    assert "butuh 1440.0 pt" in error.message
+    assert "tersedia 816.0 pt" in error.message
 
 
 def test_fill_quote_uses_italic_and_smaller_source_paragraph(tmp_path: Path) -> None:
@@ -182,8 +212,62 @@ def test_fill_quote_rejects_overflow_with_slide_slot_and_numbers(tmp_path: Path)
     assert "40.0 pt" in error.message
 
 
+def test_fill_quote_rejects_wrapped_text_over_capacity(tmp_path: Path) -> None:
+    template = _template_copy(tmp_path)
+    _rename_content_shape(template, "ph_quote", height_pt=200, width_pt=400)
+    binder = _clone_with_slot(template, "content", "ph_quote")
+    text = ("kata " * 120)[:600]
+
+    try:
+        with pytest.raises(DeckError) as caught:
+            binder.fill_quote("ph_quote", text)
+    finally:
+        binder.close()
+
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert "slides[0].quote" in error.path
+    assert "butuh 360.0 pt" in error.message
+    assert "tersedia 200.0 pt" in error.message
+
+
+def test_fill_quote_accepts_short_text_that_wraps(tmp_path: Path) -> None:
+    template = _template_copy(tmp_path)
+    _rename_content_shape(template, "ph_quote", height_pt=200, width_pt=400)
+    output = tmp_path / "quote.pptx"
+    text = ("kata " * 20)[:100]
+
+    _render_quote(template, output, text)
+
+    presentation = Presentation(str(output))
+    shape = _shape(presentation.slides[0], "quote1")
+    assert shape.text_frame.word_wrap is True
+    assert [paragraph.text for paragraph in shape.text_frame.paragraphs] == [text]
+
+
+def test_fill_quote_rejects_one_long_paragraph_that_only_overflows_after_wrap(
+    tmp_path: Path,
+) -> None:
+    template = _template_copy(tmp_path)
+    _rename_content_shape(template, "ph_quote", height_pt=60, width_pt=400)
+    binder = _clone_with_slot(template, "content", "ph_quote")
+    text = ("kata " * 20)[:100]
+
+    try:
+        with pytest.raises(DeckError) as caught:
+            binder.fill_quote("ph_quote", text)
+    finally:
+        binder.close()
+
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert "slides[0].quote" in error.path
+    assert "butuh 72.0 pt" in error.message
+    assert "tersedia 60.0 pt" in error.message
+
+
 @pytest.mark.parametrize("size", ["s", "m", "l"])
-def test_table_size_variant_selects_token_font_and_reference_height(
+def test_table_size_variant_selects_token_font_and_minimum_height(
     tmp_path: Path,
     size: str,
 ) -> None:
@@ -202,7 +286,8 @@ def test_table_size_variant_selects_token_font_and_reference_height(
     finally:
         binder.close()
 
-    assert fit.required_height_pt == pytest.approx(3 * variant.row_height_pt)
+    assert fit.required_height_pt >= 3 * variant.row_height_pt
+    assert fit.required_height_pt <= 3 * (variant.row_height_pt + 1)
     presentation = Presentation(str(output))
     shape = next(item for item in presentation.slides[0].shapes if item.has_table)
     for row in shape.table.rows:
@@ -231,6 +316,70 @@ def test_verify_output_accepts_code_then_rejects_wrong_font(tmp_path: Path) -> N
 
     assert caught.value.code == DECK_OUTPUT
     assert "code 'code1' paragraf[0] ukuran font" in caught.value.message
+
+
+def test_verify_output_rejects_wrong_code_family(tmp_path: Path) -> None:
+    template = _template_copy(tmp_path)
+    _rename_content_shape(template, "ph_code", height_pt=300)
+    output = tmp_path / "code.pptx"
+    text = "baris satu"
+    _render_code(template, output, text)
+    deck = _deck(BlockIR(slot="code1", kind="code", payload={"text": text}))
+    verify_output(output, deck)
+
+    presentation = Presentation(str(output))
+    shape = _shape(presentation.slides[0], "code1")
+    shape.text_frame.paragraphs[0].runs[0].font.name = "Courier New"
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "family font" in caught.value.message
+    assert "Courier New" in caught.value.message
+
+
+def test_verify_output_rejects_wrong_quote_italic(tmp_path: Path) -> None:
+    template = _template_copy(tmp_path)
+    _rename_content_shape(template, "ph_quote", height_pt=300)
+    output = tmp_path / "quote.pptx"
+    _render_quote(template, output, "Kutipan")
+    deck = _deck(BlockIR(slot="quote1", kind="quote", payload={"text": "Kutipan"}))
+    verify_output(output, deck)
+
+    presentation = Presentation(str(output))
+    shape = _shape(presentation.slides[0], "quote1")
+    shape.text_frame.paragraphs[0].runs[0].font.italic = False
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "italic" in caught.value.message
+
+
+def test_verify_output_rejects_wrong_quote_line_spacing(tmp_path: Path) -> None:
+    template = _template_copy(tmp_path)
+    _rename_content_shape(template, "ph_quote", height_pt=300)
+    output = tmp_path / "quote.pptx"
+    _render_quote(template, output, "Kutipan")
+    deck = _deck(BlockIR(slot="quote1", kind="quote", payload={"text": "Kutipan"}))
+    verify_output(output, deck)
+
+    presentation = Presentation(str(output))
+    shape = _shape(presentation.slides[0], "quote1")
+    paragraph = shape.text_frame.paragraphs[0]
+    spacing = paragraph._p.pPr.find(qn("a:lnSpc")).find(qn("a:spcPts"))
+    spacing.set("val", "999")
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "line spacing" in caught.value.message
 
 
 def test_verify_output_requires_declared_quote_source(tmp_path: Path) -> None:
@@ -294,7 +443,7 @@ def test_verify_output_rejects_table_font_from_wrong_variant(tmp_path: Path) -> 
 
     assert caught.value.code == DECK_OUTPUT
     assert "ukuran font" in caught.value.message
-    assert "13.00 pt" in caught.value.message
+    assert "15.00 pt" in caught.value.message
 
 
 def test_code_quote_binder_output_is_byte_identical(tmp_path: Path) -> None:

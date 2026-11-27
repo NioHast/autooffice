@@ -35,6 +35,7 @@ from autooffice.design.theme import Theme, resolve_theme
 from ..errors import DECK_FIT, DECK_INPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
 from ..model.ir import ChartIR, TableIR
 from ..template.contract import LAYOUT_NAMES
+from . import capacity
 
 A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 XML_NS = "http://www.w3.org/XML/1998/namespace"
@@ -796,6 +797,18 @@ class AsposeBinder:
         text_frame = _text_frame(shape, shape_name)
         lines = _lines(text)
         code = self._theme.code
+        overlong = capacity.code_overlong_lines(lines, rect.width, code.size_pt)
+        if overlong:
+            index, length = overlong[0]
+            limit = capacity.code_columns(rect.width, code.size_pt)
+            raise _fit_error(
+                shape_name,
+                self._slide_index,
+                capacity.code_line_width_pt(length, code.size_pt),
+                rect.width,
+                f"kode {shape_name.removeprefix('ph_')!r} baris {index + 1} memuat "
+                f"{length} karakter, maksimum {limit} karakter",
+            )
         required = len(lines) * code.size_pt * code.line_height
         if required > rect.height:
             raise _fit_error(
@@ -806,6 +819,7 @@ class AsposeBinder:
                 f"kode {shape_name.removeprefix('ph_')!r} memuat {len(lines)} baris "
                 f"x {code.size_pt:.2f} pt x {code.line_height:.2f}",
             )
+        text_frame.text_frame_format.wrap_text = NullableBool.FALSE
         self._replace_paragraphs(text_frame, lines, shape_name)
         _format_paragraphs(
             list(text_frame.paragraphs),
@@ -825,19 +839,19 @@ class AsposeBinder:
         body_lines = _lines(text)
         source_lines = _lines(source) if source is not None else ()
         source_pt = self._theme.typography.caption_pt
-        required = len(body_lines) * quote.size_pt * line_height + len(source_lines) * (
-            source_pt * line_height
-        )
+        body_count = capacity.quote_line_count(body_lines, rect.width, quote.size_pt)
+        source_count = capacity.quote_line_count(source_lines, rect.width, source_pt)
+        required = body_count * quote.size_pt * line_height + source_count * source_pt * line_height
         if required > rect.height:
             raise _fit_error(
                 shape_name,
                 self._slide_index,
                 required,
                 rect.height,
-                f"kutipan {shape_name.removeprefix('ph_')!r} memuat "
-                f"{len(body_lines)} baris x {quote.size_pt:.2f} pt dan "
-                f"{len(source_lines)} baris sumber x {source_pt:.2f} pt",
+                f"kutipan {shape_name.removeprefix('ph_')!r} meluap setelah wrap "
+                f"({body_count} baris isi dan {source_count} baris sumber)",
             )
+        text_frame.text_frame_format.wrap_text = NullableBool.TRUE
         self._replace_paragraphs(text_frame, body_lines + source_lines, shape_name)
         paragraphs = list(text_frame.paragraphs)
         _format_paragraphs(
@@ -863,7 +877,7 @@ class AsposeBinder:
         column_widths = _column_widths(table, rect.width, style)
         required_heights = _row_required_heights(table, column_widths, style)
         required_height = sum(required_heights)
-        if table.size is not None and required_height > rect.height:
+        if required_height > rect.height:
             raise _fit_error(
                 shape_name,
                 self._slide_index,

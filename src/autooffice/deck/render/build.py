@@ -29,7 +29,7 @@ from ..template.contract import DATA_PACKAGE, TEMPLATE_RESOURCE_DIR
 from ..transcript import write_transcript_copy
 from ..validation import require_valid_deck
 from ..verify.output import verify_output
-from .binder import AsposeBinder, TableFit, TableIR
+from .binder import AsposeBinder, TableIR
 
 BUILD_SCHEMA = "autooffice.deck-build/v1"
 MANIFEST_NAME = "build.json"
@@ -257,15 +257,16 @@ def _fill_block(
     binder: AsposeBinder,
     block: BlockIR,
     context: _RenderContext,
-) -> TableFit | None:
-    """Isi satu blok IR ke slide aktif dan kembalikan ukuran tabel bila ada."""
+) -> None:
+    """Isi satu blok IR ke slide aktif."""
     shape_name = f"ph_{block.slot}"
     if _fill_inline_block(binder, block, shape_name):
-        return None
+        return
     if _fill_media_block(binder, block, context):
-        return None
+        return
     if block.kind == "table":
-        return binder.replace_table(shape_name, _table_ir(block))
+        binder.replace_table(shape_name, _table_ir(block))
+        return
     if block.kind == "chart":
         chart = block.chart
         if chart is None:
@@ -277,7 +278,7 @@ def _fill_block(
         if chart.legend:
             binder.fill_legend("ph_legend", chart.legend)
         binder.replace_chart(shape_name, chart)
-        return None
+        return
     raise DeckError(
         DECK_UNSUPPORTED,
         f"tipe blok {block.kind!r} belum didukung",
@@ -313,7 +314,6 @@ def _rename_filled(binder: AsposeBinder, used: set[str]) -> None:
 def _fill_deck(
     binder: AsposeBinder,
     deck: DeckIR,
-    warnings: list[str],
     context: _RenderContext,
 ) -> None:
     """Clone layout dan isi seluruh slot untuk setiap slide IR."""
@@ -327,17 +327,11 @@ def _fill_deck(
         _drop_unused(binder, used)
         # Chart ditulis terakhir agar shape teks lain tidak memicu penulisan ulang part chart.
         for block in sorted(slide.blocks, key=lambda item: item.kind == "chart"):
-            fit = _fill_block(
+            _fill_block(
                 binder,
                 block,
                 context,
             )
-            if fit is not None and fit.overflows:
-                warnings.append(
-                    f"slides[{slide.order}] tabel {block.slot!r} meluap: "
-                    f"tinggi isi {fit.required_height_pt:.1f} pt melebihi "
-                    f"rect {fit.available_height_pt:.1f} pt"
-                )
         _rename_filled(binder, used)
         if slide.notes is not None:
             binder.add_notes(slide.notes)
@@ -488,7 +482,6 @@ def _render_draft(
     deck: DeckIR,
     source_path: Path,
     draft: Path,
-    warnings: list[str],
     *,
     theme: str,
 ) -> str:
@@ -501,7 +494,7 @@ def _render_draft(
         context = _RenderContext(source_path.parent, renderer, draft.parent)
         try:
             binder.open(template)
-            _fill_deck(binder, deck, warnings, context)
+            _fill_deck(binder, deck, context)
             binder.save(draft)
         finally:
             binder.close()
@@ -542,7 +535,6 @@ def build_deck(
             deck,
             source_path,
             draft,
-            warnings,
             theme=selected_theme,
         )
 

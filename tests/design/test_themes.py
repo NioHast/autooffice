@@ -124,9 +124,9 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
     assert theme.table == TableTokens(
         header_bold=True,
         variants={
-            "s": TableVariant(size_pt=11.0, row_height_pt=21.0),
-            "m": TableVariant(size_pt=13.0, row_height_pt=23.0),
-            "l": TableVariant(size_pt=14.5, row_height_pt=25.0),
+            "s": TableVariant(size_pt=13.0, row_height_pt=23.0),
+            "m": TableVariant(size_pt=15.0, row_height_pt=25.0),
+            "l": TableVariant(size_pt=17.0, row_height_pt=28.0),
         },
     )
     assert theme.grid == GridTokens(

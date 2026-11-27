@@ -45,14 +45,14 @@ table:
   header_bold: true
   variants:
     s:
-      size_pt: 11.0
-      row_height_pt: 21.0
-    m:
       size_pt: 13.0
       row_height_pt: 23.0
-    l:
-      size_pt: 14.5
+    m:
+      size_pt: 15.0
       row_height_pt: 25.0
+    l:
+      size_pt: 17.0
+      row_height_pt: 28.0
 
 # Kanvas 16:9 1280 x 720 px; 1 px = 9525 EMU.
 grid:

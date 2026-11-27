@@ -597,7 +597,7 @@ def test_build_renders_notes_exactly(tmp_path: Path) -> None:
     assert presentation.slides[1].has_notes_slide is False
 
 
-def test_table_overflow_adds_warning_without_failing(tmp_path: Path) -> None:
+def test_table_overflow_raises_deck_fit_without_warning_or_output(tmp_path: Path) -> None:
     columns = [f"Kolom {index}" for index in range(1, 13)]
     rows = [
         [
@@ -610,12 +610,16 @@ def test_table_overflow_adds_warning_without_failing(tmp_path: Path) -> None:
     source.write_text(_table_deck(columns, rows), encoding="utf-8")
     output = tmp_path / "out" / "deck.pptx"
 
-    result = build_deck(source, output)
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
 
-    assert output.is_file()
-    assert any("tabel 'table1' meluap" in warning for warning in result.warnings)
-    manifest = _manifest(result.manifest)
-    assert manifest["warnings"] == list(result.warnings)
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert error.path == "slides[0].table1"
+    assert "tabel 'table1' meluap" in error.message
+    assert "butuh 4579.2 pt" in error.message
+    assert "tersedia 259.3 pt" in error.message
+    assert not output.exists()
 
 
 def test_table_explicit_size_overflow_raises_deck_fit(tmp_path: Path) -> None:
@@ -638,7 +642,7 @@ def test_table_explicit_size_overflow_raises_deck_fit(tmp_path: Path) -> None:
     assert error.code == DECK_FIT
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
-    assert "butuh 3983.0 pt" in error.message
+    assert "butuh 4579.2 pt" in error.message
     assert "tersedia 259.3 pt" in error.message
     assert not output.exists()
 
@@ -655,7 +659,7 @@ def test_normal_table_has_no_overflow_warning(tmp_path: Path) -> None:
     assert result.warnings == ()
 
 
-def test_metpen_table_6x10_uses_13pt_without_overflow(tmp_path: Path) -> None:
+def test_metpen_table_6x10_uses_15pt_without_overflow(tmp_path: Path) -> None:
     source = tmp_path / "table.yaml"
     source.write_text(
         _table_deck(_METPEN_TABLE_COLUMNS, _METPEN_TABLE_ROWS),
@@ -675,8 +679,8 @@ def test_metpen_table_6x10_uses_13pt_without_overflow(tmp_path: Path) -> None:
     data_run = table.cell(9, 1).text_frame.paragraphs[0].runs[0]
     assert header_run.font.size is not None
     assert data_run.font.size is not None
-    assert header_run.font.size.pt == 13.0
-    assert data_run.font.size.pt == 13.0
+    assert header_run.font.size.pt == 15.0
+    assert data_run.font.size.pt == 15.0
     assert header_run.font.bold is True
 
 
