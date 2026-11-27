@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "document": "examples/thesis-single/document.md",
-  "source_sha256": "d1d8b094b1257c467e09f20c6e90d99a6ef889024910faf4933e017bb931cc11",
+  "source_sha256": "9521d29c55ecb00e33b7b0ccf88e39e8c62f1c1161ddf0825072d79e92dd3341",
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "1c77c90cf984b14bc730f3c488efad4020eda38f08a9e78ab5aff26749abb4b1",
+  "docx_sha256": "e725acd7ada052bc10015ca7b4ebf4784dcaf733852c7da93cfbb66834323711",
   "docx_file": "Tugas.docx",
   "paragraph_count": 142,
   "table_count": 2,
@@ -320,7 +320,7 @@
     {
       "index": 31,
       "style": "AbstractBody",
-      "text": "Penulisan laporan akademik menuntut struktur, penomoran, dan sitasi yang konsisten. Perubahan kecil pada naskah sering menggeser tata letak ketika dokumen disunting langsung di pengolah kata. Contoh ini membahas pipeline AutoOffice yang memisahkan naskah Markdown dari aturan format dan struktur. Pipeline memvalidasi front matter dan caption, merender diagram PlantUML, memanggil Pandoc dengan filter JSON, lalu menerapkan package pass pada DOCX. Pembahasan difokuskan pada rancangan lapisan, mekanisme validasi, dan struktur keluaran. Hasil yang ditunjukkan adalah keluaran contoh untuk struktur tesis, bukan pengukuran kinerja produksi.",
+      "text": "Penulisan laporan akademik menuntut struktur, penomoran, dan sitasi yang konsisten. Perubahan kecil pada naskah sering menggeser tata letak ketika dokumen disunting langsung di pengolah kata. Contoh ini membahas pipeline AutoOffice yang memisahkan naskah Markdown dari aturan format dan struktur. Pipeline memvalidasi front matter dan caption, memuat gambar diagram, memanggil Pandoc dengan filter JSON, lalu menerapkan package pass pada DOCX. Pembahasan difokuskan pada rancangan lapisan, mekanisme validasi, dan struktur keluaran. Hasil yang ditunjukkan adalah keluaran contoh untuk struktur tesis, bukan pengukuran kinerja produksi.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -370,7 +370,7 @@
     {
       "index": 36,
       "style": "AbstractBodyEn",
-      "text": "Academic reports require consistent structure, numbering, and citations. Small edits often shift the layout when a document is edited directly in a word processor. This example discusses the AutoOffice pipeline, which separates Markdown manuscripts from formatting and structure rules. The pipeline validates front matter and captions, renders PlantUML diagrams, invokes Pandoc with a JSON filter, and then applies a package pass to the DOCX file. The discussion focuses on the layer design, validation mechanism, and output structure. The results show sample output for the thesis structure rather than production performance measurements.",
+      "text": "Academic reports require consistent structure, numbering, and citations. Small edits often shift the layout when a document is edited directly in a word processor. This example discusses the AutoOffice pipeline, which separates Markdown manuscripts from formatting and structure rules. The pipeline validates front matter and captions, includes diagram images, invokes Pandoc with a JSON filter, and then applies a package pass to the DOCX file. The discussion focuses on the layer design, validation mechanism, and output structure. The results show sample output for the thesis structure rather than production performance measurements.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -900,7 +900,7 @@
     {
       "index": 88,
       "style": "FirstParagraph",
-      "text": "Validasi awal memeriksa caption tabel, alt text gambar, dan urutan heading sebelum Pandoc dijalankan. Blok PlantUML dirender menjadi PNG sebelum Pandoc membaca Markdown. Filter JSON kemudian mengubah AST; setelah Pandoc menulis DOCX, package pass menerapkan section, numbering heading, field, dan verifikasi paket.",
+      "text": "Validasi awal memeriksa caption tabel, alt text gambar, dan urutan heading sebelum Pandoc dijalankan. Gambar diagram dirujuk dari figures/out/ dan divalidasi sebelum Pandoc dijalankan. Filter JSON kemudian mengubah AST; setelah Pandoc menulis DOCX, package pass menerapkan section, numbering heading, field, dan verifikasi paket.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -1064,7 +1064,7 @@
     {
       "index": 104,
       "style": "FirstParagraph",
-      "text": "Contoh tesis ini memuat lima bab, dua tabel, dua diagram PlantUML, satu persamaan display, satu blok kode, dan beberapa sitasi. Hasil pemeriksaan konfigurasi dirangkum pada tabel berikut.",
+      "text": "Contoh tesis ini memuat lima bab, dua tabel, dua gambar, satu persamaan display, satu blok kode, dan beberapa sitasi. Hasil pemeriksaan konfigurasi dirangkum pada tabel berikut.",
       "jc": null,
       "spacing": null,
       "ind": null,
@@ -1366,7 +1366,7 @@
     {
       "index": 134,
       "style": "Compact",
-      "text": "Diagram arsitektur ditulis inline di document.md; PNG hasil render berada di workspace build dan tidak dilacak oleh Git.",
+      "text": "Diagram arsitektur bersumber dari figures/src/arsitektur-pipeline.puml; PNG hasil render berada di figures/out/ dan dilacak oleh Git.",
       "jc": null,
       "spacing": null,
       "ind": null,

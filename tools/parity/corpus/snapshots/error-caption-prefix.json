@@ -6,7 +6,7 @@
     "status": "error",
     "exit_code": 1,
     "error_code": "CAPTION-TEXT-PREFIX",
-    "message": "[ERROR] <stage>/caption-prefix.md: PIPELINE-PANDOC: pandoc gagal dengan status 83: CAPTION-TEXT-PREFIX: caption table 'Tabel 1.1 Data responden' memuat prefix 'Tabel 1.1'; tulis judul saja tanpa label dan nomor"
+    "message": "[ERROR] <stage>/caption-prefix.md: pandoc gagal dengan status 83: CAPTION-TEXT-PREFIX: caption table 'Tabel 1.1 Data responden' memuat prefix 'Tabel 1.1'; tulis judul saja tanpa label dan nomor"
   },
   "docx_sha256": null,
   "docx_file": null,

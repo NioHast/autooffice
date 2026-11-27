@@ -358,7 +358,10 @@ def _failure_snapshot(
         for code in ERROR_CODE_PATTERN.findall(output)
         if code not in {"CLI-DOCX", "CLI-ENGINE"}
     ]
-    code = codes[-1] if codes else None
+    if case.expected_error is not None and case.expected_error in codes:
+        code = case.expected_error
+    else:
+        code = codes[-1] if codes else None
     if case.expected_error is None:
         message = _scrub(output.strip().splitlines()[-1], stage_root)
         raise SnapshotError(f"{case.display_path}: build gagal: {message}")

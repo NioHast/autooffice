@@ -5,10 +5,11 @@ serta baseline byte PPTX untuk dua deck v2. Baseline dipakai sebagai pembanding
 saat mengubah engine, filter, `reference.docx`, template deck, atau isi contoh;
 angka di sini bukan jaminan kualitas visual.
 
-Baseline deck v2 terakhir diukur dari kode pada commit `2727234` setelah
-migrasi grid areas dan penyesuaian varian tabel; hasilnya dicatat sebagai
-rebaseline pada commit `e8c2bc6`. Baseline DOCX diperbarui pada rebaseline
-caption native.
+Baseline deck v2 terakhir diukur pada rebaseline 28 November 2026 di branch
+`chore/rebaseline` setelah contoh deck memakai gambar statis dan subtitle
+showcase `s17` berubah. Baseline DOCX diperbarui pada rebaseline yang sama
+setelah caption native, gambar contoh menjadi PNG statis, dan pipeline PlantUML
+DOCX dihapus.
 
 ## Daftar Isi
 
@@ -23,6 +24,7 @@ caption native.
 - [Baseline](#baseline-1)
 - [Re-baseline `bc14f4e`](#re-baseline-bc14f4e)
 - [Re-baseline grid areas dan varian tabel](#re-baseline-grid-areas-dan-varian-tabel)
+- [Re-baseline images-only](#re-baseline-images-only)
 - [Kondisi pengukuran deck](#kondisi-pengukuran-1)
 - [Determinisme](#determinisme)
 - [Baseline DOCX tetap berlaku](#baseline-docx-tetap-berlaku)
@@ -47,13 +49,13 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 
 | Contoh | sha256 | Halaman |
 | --- | --- | ---: |
-| thesis-single | `1c77c90cf984b14bc730f3c488efad4020eda38f08a9e78ab5aff26749abb4b1` | 21 |
+| thesis-single | `e725acd7ada052bc10015ca7b4ebf4784dcaf733852c7da93cfbb66834323711` | 20 |
 | proposal-single | `9393d302dfbfe65b29b8703abad3a5b9cb6fdc354f176b15e78dbbeda6699bd9` | 9 |
-| assignment-single | `0ba36b7033666341a59cb06b1f461853da6ff810ec46fe8cf7d9f871f775fc1c` | 8 |
+| assignment-single | `f4affc44ce727f94adb2136a4046edc9a5c6c80a56ebc2e9c765f6d1066e89a8` | 7 |
 
-Baseline ini diperbarui pada commit `4e36908` (`feat/docx-int`) setelah
-integrasi gaya tabel dan judul daftar. Cakupannya bukan hanya tabel dan
-gambar: judul `DAFTAR TABEL`, `DAFTAR GAMBAR`, `DAFTAR PERSAMAAN`, dan
+Gaya tabel dan judul daftar yang berlaku sejak commit `4e36908`
+(`feat/docx-int`) mencakup tabel, gambar, serta judul daftar. Judul
+`DAFTAR TABEL`, `DAFTAR GAMBAR`, `DAFTAR PERSAMAAN`, dan
 `DAFTAR LAMPIRAN` memakai `ListHeading` (center+bold), sedangkan entri daftar
 tetap `TableofFigures`. Sel header tabel memakai `TableHeader` (center+bold)
 untuk semua perataan kolom; sel body memakai `TableCell` (left),
@@ -75,20 +77,28 @@ dan daftar `TOC \c`; `w:updateFields` dihapus karena Word 16 tidak
 menghormatinya. Caption menyimpan cache angka hasil build, sedangkan daftar
 tabel/gambar/persamaan kosong sampai References -> Update Table
 (`TablesOfFigures.Update`). Angka bab tetap literal Arab sehingga pindah bab
-memerlukan rebuild. Hash berubah; halaman tetap 21, 9, dan 8.
+memerlukan rebuild.
+
+Rebaseline 28 November 2026 di branch `chore/rebaseline` mencatat hash setelah
+caption native, gambar contoh menjadi PNG statis, dan pipeline PlantUML DOCX
+dihapus. Thesis berubah menjadi 20 halaman dan assignment menjadi 7 halaman
+karena gambar isi kini memakai PNG statis dengan ukuran berbeda dari hasil
+render PlantUML; proposal tetap 9 halaman karena hanya memuat logo. Hash thesis
+dan assignment berubah, sedangkan hash proposal tetap.
 
 Ketiga contoh dibangun dua kali ke direktori berbeda dan byte-identik. Jumlah
-halaman diukur pada 27 November 2026 dengan Word 16.0 build 16.0.20326 lewat
+halaman diukur pada 28 November 2026 dengan Word 16.0 build 16.0.20326 lewat
 `uv run --with pywin32 python tools/quality/measure_table_style.py <docx>
---pages --check`; skrip membuka DOCX read-only, melakukan repaginasi, dan
-tidak memperbarui field (tanpa F9). Merge `main` `06e17ed` (pangkas docs)
-tidak mengubah hash atau halaman DOCX.
+--pages`; skrip membuka DOCX dengan `ReadOnly=True`, melakukan `Repaginate`,
+tidak menjalankan `Fields.Update`, dan tidak menyimpan DOCX.
 
 ## Kondisi pengukuran
 
-- Commit rebaseline caption native pada branch `feat/docx-native-captions`.
+- Commit rebaseline pada branch `chore/rebaseline`, basis `main` `96ee341`.
 - Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
-- Tanggal pengukuran: 27 November 2026.
+- Tanggal pengukuran: 28 November 2026.
+- Pengukuran halaman memakai `measure_table_style.py --pages` dengan Word 16,
+  `ReadOnly=True`, `Repaginate`, tanpa `Fields.Update`, dan tanpa Save.
 - Pandoc 3.13.
 - Gambar PNG/JPEG sudah dirender di `figures/out/`; build tidak memerlukan
   Java atau PlantUML.
@@ -156,10 +166,11 @@ Metpen diukur manual pada 2026-11-27:
 diverifikasi gate `deck-corpus`; hash diukur dari dua build terpisah yang
 `cmp` byte-identik.
 
-Demo v2 memakai 4 chart, 2 tabel, 4 picture, dan 26 notes. Metpen v2 memakai
-0 chart, 3 tabel, 3 picture, dan 15 notes. Warning dibaca dari array
-`warnings` di `build.json`; keduanya kosong. Rename berkas demo tidak mengubah
-hash karena nama berkas input tidak masuk byte output.
+Demo v2 memakai 4 chart, 2 tabel, 4 picture, dan 26 notes. Showcase v2 memakai
+4 chart, 3 tabel, 4 picture, dan 0 notes. Metpen v2 memakai 0 chart, 3 tabel,
+3 picture, dan 15 notes. Warning dibaca dari array `warnings` di `build.json`;
+ketiganya kosong. Rename berkas demo tidak mengubah hash karena nama berkas
+input tidak masuk byte output.
 
 `deck-corpus` membangun artefak dari source YAML dan gambar PNG/JPEG yang
 sudah ada di `figures/out/`; tidak ada render diagram saat gate. Bila baseline
@@ -217,11 +228,28 @@ diukur manual dengan dua build terpisah dan juga `cmp` byte-identik. Chart,
 tabel, picture, dan notes tidak berubah jumlahnya: demo 4 chart, 2 tabel,
 4 picture, 26 notes; metpen 0 chart, 3 tabel, 3 picture, 15 notes.
 
+### Re-baseline images-only
+
+Baseline deck diukur ulang pada 28 November 2026 di branch `chore/rebaseline`
+setelah contoh deck memakai gambar PNG statis di `figures/out/`. Commit
+`22d7d74` (`refactor: contoh deck memakai figures`) mengubah slide `s17`
+showcase: diagram tidak lagi merujuk `.puml`, melainkan PNG statis, dan
+subtitle-nya menjadi "Gambar PNG dari sumber PlantUML di figures/src."
+Perubahan subtitle dan gambar itu mengubah byte PPTX showcase, sehingga
+hash-nya berubah; demo tidak berubah. Jumlah slide tetap: demo 26 slide,
+showcase 29 slide; warning kedua deck tetap kosong. Template tidak berubah.
+
+Demo dan showcase dibangun dua kali ke direktori berbeda dan `cmp`
+byte-identik. Build tema `hitam` showcase juga dibangun dua kali dan `cmp`
+byte-identik; hash-nya tidak berubah dan tetap dicatat di
+`examples/showcase-deck/README.md`. Hash baru showcase tema indigo dicatat di
+[`deck-baseline.json`](deck-baseline.json), bukan disalin ke dokumen ini.
+
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-27 untuk pengukuran grid areas dan varian tabel pada kode
-  `2727234`, dicatat sebagai rebaseline pada `e8c2bc6`; pengukuran sebelumnya
-  `5f60606`, `bc14f4e`, dan verifikasi `8cae8d8` tetap tercatat di atas.
+- Tanggal 2026-11-28 untuk rebaseline images-only di branch `chore/rebaseline`;
+  pengukuran grid areas `2727234`/`e8c2bc6` dan sebelumnya tetap tercatat di
+  atas.
 - AutoOffice 4.0.0; gambar PNG/JPEG sudah dirender di `figures/out/`.
 - Tidak ada environment PlantUML/Java yang diperlukan build.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.
@@ -235,13 +263,14 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Baseline DOCX terbaru mencakup rebaseline caption native dan hash tabel di
-atas: `1c77c90c` (thesis), `9393d302` (proposal), dan `0ba36b70`
-(assignment). Jumlah halaman tetap 21, 9, dan 8. Perubahan mencakup field
-`SEQ` caption/persamaan, `TOC \c`, penghapusan `w:updateFields`, serta cache
-angka build caption; style tabel, border, `ListHeading`, `TableofFigures`, dan
-`TableLayout` dari integrasi sebelumnya tetap berlaku. Daftar tabel, gambar,
-dan persamaan kosong sampai Update Table dijalankan. Isi naskah tidak diubah.
+Baseline DOCX terbaru adalah hasil rebaseline 28 November 2026 di branch
+`chore/rebaseline`: `e725acd7` (thesis, 20 halaman), `9393d302` (proposal,
+9 halaman), dan `f4affc44` (assignment, 7 halaman). Perubahan mencakup field
+`SEQ` caption/persamaan, `TOC \c`, penghapusan `w:updateFields`, cache angka
+build caption, gambar contoh PNG statis, dan penghapusan pipeline PlantUML
+DOCX; style tabel, border, `ListHeading`, `TableofFigures`, dan `TableLayout`
+dari integrasi sebelumnya tetap berlaku. Daftar tabel, gambar, dan persamaan
+kosong sampai Update Table dijalankan. Isi naskah tidak diubah.
 
 ### Cara menghasilkan ulang
 
@@ -253,8 +282,9 @@ sha256sum "$a/deck.pptx" "$b/deck.pptx"
 cmp "$a/deck.pptx" "$b/deck.pptx"
 ```
 
-Ulangi dua build terakhir dengan `C:/dev/apps/metpen/deck/deck.v2.yaml` untuk
-metpen. Hitung chart, tabel, picture, dan notes dari PPTX: `ppt/charts/*.xml`,
+Ulangi dua build terakhir dengan `examples/showcase-deck/deck.yaml` untuk
+showcase, lalu dengan `C:/dev/apps/metpen/deck/deck.v2.yaml` untuk metpen.
+Hitung chart, tabel, picture, dan notes dari PPTX: `ppt/charts/*.xml`,
 `<a:tbl>` dan `<p:pic>` di `ppt/slides/*.xml`, serta `ppt/notesSlides/*.xml`.
 `build.json` memuat `output_sha256`, `template_sha256`, dan `warnings`.
 
