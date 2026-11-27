@@ -50,7 +50,7 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 | proposal-single | `c36990265080096a28fa4e7440c3df4b52a94608858d8c4194894f456ddf2bb0` | 9 |
 | assignment-single | `f235255d20b2ed1604d8c7d30f779b97fa810bc336afc75a36749d25a42e0f8e` | 8 |
 
-Baseline ini diperbarui pada commit `d9e4efb` (`feat/docx-int`) setelah
+Baseline ini diperbarui pada commit `4e36908` (`feat/docx-int`) setelah
 integrasi gaya tabel dan judul daftar. Cakupannya bukan hanya tabel dan
 gambar: judul `DAFTAR TABEL`, `DAFTAR GAMBAR`, `DAFTAR PERSAMAAN`, dan
 `DAFTAR LAMPIRAN` memakai `ListHeading` (center+bold), sedangkan entri daftar
@@ -64,19 +64,21 @@ Border tabel isi 1 pt hitam (`sz=8`, `color=000000`), `FigureTable` tanpa
 border, dan `Compact` tetap hanya `spacing` tanpa `jc`/`ind`. Tabel tata letak
 yang didahului marker `<!-- tabel-transparan -->` (case-insensitive, komentar
 HTML penuh) memakai `tblStyle` `TableLayout` dengan seluruh border `nil` dan
-tanpa style peran sel; marker tidak muncul sebagai teks. `tabel-tanpa-caption` tetap memakai tabel isi. Preflight
-reference memeriksa id dan tipe style wajib. Persamaan dan lampiran ikut
-terdampak karena judul daftarnya memakai `ListHeading`.
+tanpa style peran sel; marker tidak muncul sebagai teks. `tabel-tanpa-caption`
+tetap memakai tabel isi. Preflight reference memeriksa id dan tipe style wajib.
+Persamaan dan lampiran ikut terdampak karena judul daftarnya memakai
+`ListHeading`.
 
 Ketiga contoh dibangun dua kali ke direktori berbeda dan byte-identik. Jumlah
 halaman diukur pada 27 November 2026 dengan Word 16.0 build 16.0.20326 lewat
 `uv run --with pywin32 python tools/quality/measure_table_style.py <docx>
 --pages --check`; skrip membuka DOCX read-only, melakukan repaginasi, dan
-tidak memperbarui field (tanpa F9).
+tidak memperbarui field (tanpa F9). Merge `main` `06e17ed` (pangkas docs)
+tidak mengubah hash atau halaman DOCX.
 
 ## Kondisi pengukuran
 
-- Commit `d9e4efb` (`feat/docx-int`).
+- Commit `4e36908` (`feat/docx-int`).
 - Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
 - Tanggal pengukuran: 27 November 2026.
 - Pandoc 3.13.
@@ -225,7 +227,7 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Ketiga contoh DOCX dibangun ulang pada `d9e4efb` dan hash-nya sama dengan
+Ketiga contoh DOCX dibangun ulang pada `4e36908` dan hash-nya sama dengan
 tabel di atas: `e1dc4cb0` (thesis), `c3699026` (proposal), `f235255d`
 (assignment). Jumlah halaman tetap 21, 9, dan 8. Perubahan mencakup tabel,
 gambar, persamaan, dan lampiran melalui style peran sel, border, judul daftar,
