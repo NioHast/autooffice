@@ -6,7 +6,8 @@ dengan `DeckIR`. Penulisan PPTX memakai Aspose.Slides FOSS; verifikasi output
 memakai `python-pptx` dan `lxml`. Renderer tidak membaca YAML, file token, atau
 `LayoutPlan`, dan tidak membuat shape area baru.
 
-Status: aktif, schema `autooffice.deck/v2`.
+Status: aktif, schema `autooffice.deck/v2`. Kind `image` menerima PNG/JPEG;
+`kind: diagram` ditolak `DECK-SCHEMA`.
 Sumber: `src/autooffice/deck/render/build.py`,
 `src/autooffice/deck/render/binder.py`,
 `src/autooffice/deck/render/capacity.py`,
@@ -19,7 +20,7 @@ Sumber: `src/autooffice/deck/render/build.py`,
 - [Alur render](#alur-render)
 - [Objek native](#objek-native)
 - [Alt text](#alt-text)
-- [Math dan diagram](#math-dan-diagram)
+- [Math dan gambar](#math-dan-gambar)
 - [Font dan ukuran](#font-dan-ukuran)
 - [Determinisme dan manifest](#determinisme-dan-manifest)
 - [Staging Slides](#staging-slides)
@@ -44,7 +45,7 @@ def build(deck: DeckIR, theme: Theme, source_dir: Path, output: Path) -> None:
 - `DeckIR` tervalidasi.
 - `Theme` hasil `resolve_theme` (`indigo` atau `hitam`).
 - Template PPTX package data untuk theme tersebut.
-- Folder deck untuk aset gambar dan diagram.
+- Folder deck untuk aset gambar.
 - Path output PPTX.
 
 Output:
@@ -93,8 +94,8 @@ Output:
 - Chart: chart native Aspose pada rect area. Tipe mengikuti `kind`/`orientation`;
   data ditulis ke workbook chart tertanam. Warna per seri tidak ditetapkan oleh
   binder FOSS.
-- Gambar: picture pada rect contain, WebP dinormalisasi ke PNG.
-- Diagram: PNG dari PlantUML sebagai picture.
+- Gambar: picture pada rect contain. Hanya PNG/JPEG yang diterima; WebP, SVG,
+  dan GIF ditolak. Diagram adalah `image` dengan berkas hasil `figures/out/`.
 - Code dan quote: teks pada shape area yang sudah ada di template. Binder tidak
   membuat card, shape latar, atau shape dekoratif baru; ukuran dan line-height
   berasal dari token/theme. Code memakai wrap mati dan hanya memuat `text`;
@@ -108,13 +109,13 @@ Output:
 ## Alt text
 
 - Chart: `chart.alt` ditulis ke `descr` shape chart.
-- Gambar: `image.alt` ditulis ke `descr` picture.
-- Diagram: `diagram.alt` ditulis ke `descr` picture.
+- Gambar: `image.alt` ditulis ke `descr` picture. Diagram memakai jalur gambar
+  yang sama; tidak ada alt diagram terpisah.
 - Verifier membandingkan `descr` dengan alt IR dan menolak perbedaan.
 - Math Slides memakai teks LaTeX tanpa delimiter sebagai alt PNG.
 - Alt bukan judul slide dan bukan nama placeholder.
 
-## Math dan diagram
+## Math dan gambar
 
 - Math hanya diproses dari teks, bullet, metric, dan `point`/`step`. Math tidak
   diproses pada sel tabel, field chart, notes, transcript, code, atau quote;
@@ -123,11 +124,9 @@ Output:
   `inject_math` menyisipkannya ke shape. Pandoc harus tersedia di `PATH`;
   kegagalan menjadi `DECK-RENDER`.
 - Verifier memeriksa elemen math pada paket.
-- Diagram: PlantUML dan Java 21, `-pipe`, `-secure`, serta environment
-  `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`. Versi acuan ada di
-  [kontrak PlantUML](plantuml.md); kecocokan versi tidak diperiksa runtime.
-  Output divalidasi sebagai PNG sebelum disematkan.
-- Tidak ada fallback diagram kosong atau shape pengganti.
+- Gambar: `image` menerima PNG/JPEG yang sudah dirender; engine tidak
+  memakai Java, PlantUML, atau environment authoring figures.
+- Tidak ada fallback gambar kosong atau shape pengganti.
 
 ## Font dan ukuran
 
@@ -176,12 +175,12 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 
 - Renderer tidak membaca YAML atau menghitung ulang geometri.
 - Renderer tidak menciptakan teks, label, angka, atau caption.
-- Renderer tidak membuat shape area baru; area code, quote, tabel, chart,
-  gambar, dan diagram sudah ada di template.
+- Renderer tidak membuat shape area baru; area code, quote, tabel, chart, dan
+  gambar sudah ada di template.
 - Semua layout berasal dari template; layout asing ditolak.
 - Tidak ada placeholder `ph_*` atau teks contoh pada output final.
 - Tabel dan chart tetap native; chart bukan gambar.
-- Alt chart, gambar, dan diagram sama dengan IR.
+- Alt chart dan gambar sama dengan IR.
 - Notes sama dengan IR.
 - Kapasitas tabel, code, dan quote yang melebihi area menghasilkan
   **DECK-FIT**, termasuk tabel default `m`; tidak ada warning yang tetap
@@ -203,7 +202,7 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 | Token panjang tabel, karakter lebar code/quote, dan tab pada code mengikuti aturan kapasitas. | `tests/deck/test_components.py`, `tests/deck/test_schema.py` |
 | Code dan quote diverifikasi lewat build dan verifier. | `tests/deck/test_build.py` |
 | Chart native, data, alt, legend, unit. | `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |
-| Gambar dan diagram alt. | `tests/deck/test_build.py`, `tests/deck/test_plantuml.py` |
+| Gambar alt, termasuk PNG hasil figures. | `tests/deck/test_build.py` |
 | Math OMML. | `tests/deck/test_math.py` |
 | Determinisme paket dan manifest. | `tests/deck/test_packaging.py` |
 | Verifier menolak sisa placeholder/teks contoh. | `tests/deck/test_verify_output_edges.py` |

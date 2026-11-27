@@ -32,8 +32,7 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 |       |   |-- engine/          # pipeline, metadata, manifest, section break
 |       |   |-- filter/          # transformasi AST Pandoc
 |       |   |-- package/         # DocumentPackage dan mutasi XML
-|       |   |-- plantuml/        # render, cache, materialisasi
-|       |   |-- validate/        # caption, alt text, urutan heading
+|       |   |-- validate/        # caption, aset PNG/JPEG, fence plantuml, heading
 |       |   |-- document.py      # pembaca document.md
 |       |   |-- numbering.py     # mode heading_numbering dan numId
 |       |   `-- errors.py
@@ -65,8 +64,7 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 | `src/autooffice/docx/document.py` | Baca UTF-8 dan pisahkan front matter. |
 | `src/autooffice/docx/filter/` | Caption, TOC, persamaan, daftar, istilah, heading. |
 | `src/autooffice/docx/package/` | Model package, section, footer, field, footnote, verifikasi. |
-| `src/autooffice/docx/plantuml/` | Render PNG, cache persisten, materialisasi Markdown. |
-| `src/autooffice/docx/validate/` | Validasi caption, alt text, marker, urutan heading. |
+| `src/autooffice/docx/validate/` | Validasi caption, alt text, aset PNG/JPEG, penolakan fence plantuml, dan urutan heading. |
 | `src/autooffice/docx/contracts/` | Kontrak kode dan kasus yang diperiksa gate. |
 | `src/autooffice/deck/config/` | Loader dan schema v2. |
 | `src/autooffice/deck/model/` | `DeckIR`, `SlideIR`, `BlockIR`, `ChartIR`. |
@@ -86,6 +84,7 @@ contoh, tes, dan dokumentasi. Semua path relatif terhadap akar repo.
 | `docs/user/` | Panduan pengguna dan penulis. |
 | `docs/dev/` | Arsitektur engine, tes, gate, dan panduan kontribusi. |
 | `tools/quality/` | Gate dan checker deterministik. |
+| `tools/figures/` | Render dan pemeriksaan manifest gambar authoring. |
 | `tools/reference/` | Builder, checker, dan katalog `reference.docx`. |
 | `tests/` | Suite CLI, DOCX, deck, design, Google, dan packaging. |
 
@@ -120,11 +119,10 @@ Artefak berikut ditulis di samping input atau di `examples/<name>/`:
 - manifest: `build.json` di direktori output;
 - intermediate DOCX: `<report_name>.pandoc.docx` saat `--keep`;
 - workspace DOCX: `<report_name>.build` saat `--keep`;
-- cache PlantUML DOCX: `.laporan/cache/plantuml/`;
 - deck: `<stem>.pptx`, `<stem>.transcript.md`, dan workspace `.<stem>-*`
   (target `pptx`) atau `.<stem>-slides-*` (target `slides`) saat `--keep`;
 - state deck: `.autooffice/state/<stem>.json`;
-- cache deck: `.autooffice/cache/plantuml/`, `.autooffice/cache/omml/`;
+- cache OMML deck: `.autooffice/cache/omml/`;
 - output contoh: `examples/<name>/out/`.
 
 Semua di-ignore Git. Jangan menyunting artefak ini sebagai sumber.

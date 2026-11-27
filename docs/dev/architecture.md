@@ -22,10 +22,10 @@ satu `deck.yaml` adalah sumber konten. Tampilan DOCX berasal dari
 
 | Lapisan | Lokasi | Tanggung jawab | Tidak boleh berisi |
 | --- | --- | --- | --- |
-| Konten DOCX | `document.md`, `references.bib`, `terms.txt`, `gambar/` | Teks, sitasi, glosarium, dan aset | Margin, font, field Word |
+| Konten DOCX | `document.md`, `references.bib`, `terms.txt`, `figures/src/`, `figures/out/`, `gambar/` | Teks, sitasi, glosarium, dan aset gambar | Margin, font, field Word |
 | Visual DOCX | `src/autooffice/docx/data/formats/undip-msi/reference.docx` | Style, numbering, ukuran halaman, margin, footer | Teks naskah, urutan bab |
-| Engine DOCX | `src/autooffice/docx/` | Validasi, PlantUML, filter AST, package pass, manifest | Teks naskah, nilai visual duplikat |
-| Konten deck | `deck.yaml`, `copy.yaml`, `transcripts.md`, `assets/`, `diagrams/` | Meta, slide, slot, aset, transkrip | Token warna, geometri, kode renderer |
+| Engine DOCX | `src/autooffice/docx/` | Validasi aset, filter AST, package pass, manifest | Teks naskah, nilai visual duplikat |
+| Konten deck | `deck.yaml`, `copy.yaml`, `transcripts.md`, `assets/`, `figures/src/`, `figures/out/` | Meta, slide, slot, aset, transkrip | Token warna, geometri, kode renderer |
 | Template deck | `src/autooffice/deck/data/`, `src/autooffice/deck/template/` | Spec layout, template PPTX, hash, kontrak placeholder | Teks naskah DOCX |
 | Engine deck | `src/autooffice/deck/` | Schema, IR, copy checker, binder Aspose, verifier, media, Slides, transkrip | Teks naskah DOCX, aturan format Word |
 | Design deck | `src/autooffice/design/`, `tools/deck_template/` | Token, theme, kontras, generator template | Isi deck, data bisnis |
@@ -37,7 +37,7 @@ satu `deck.yaml` adalah sumber konten. Tampilan DOCX berasal dari
 document.md
   |
   +-- validate             front matter, caption, alt text, urutan heading
-  +-- plantuml             fence PlantUML menjadi PNG di workspace
+  +-- validate_image_assets PNG/JPEG, path aset, fence plantuml ditolak
   +-- pandoc               Markdown materialized menjadi DOCX mentah
   |     +-- autooffice-pandoc-filter
   |           caption, TOC, persamaan, daftar, istilah, heading
@@ -62,14 +62,14 @@ diekspor manual.
 ## Alur deck
 
 ```text
-deck.yaml + copy.yaml + transcripts.md + assets/ + diagrams/
+deck.yaml + copy.yaml + transcripts.md + assets/ + figures/out/
   |
   +-- schema v2           loader strict, slot, batas chart/tabel, math
   +-- DeckIR              IR immutable tanpa key teks
   +-- copy + transcript   error menghentikan sebelum render
   +-- template contract   layout, placeholder, hash, dua theme
   +-- Aspose binder       clone layout, isi slot, objek native
-  +-- media + math        PlantUML PNG, OMML lewat Pandoc
+  +-- media + math        gambar PNG/JPEG, OMML lewat Pandoc
   +-- verifier            struktur PPTX terhadap DeckIR
   |
   +-- PPTX + build.json
@@ -115,8 +115,10 @@ Math mengikuti aturan field di
 [skema deck](../contracts/deck-schema.md#teks-dan-math); hanya field teks yang
 memproses LaTeX. PPTX mengubah LaTeX
 menjadi OMML lewat Pandoc; Slides merender PNG lewat matplotlib dan memakai teks
-polos bila render gagal. Diagram `.puml` dirender PlantUML dari
-`AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA` dan tetap gambar di Slides. Target Slides
+polos bila render gagal. Gambar dan diagram disimpan sebagai PNG/JPEG di
+`figures/out/`, divalidasi sebelum render, dan tetap gambar di Slides. PlantUML
+dan matplotlib adalah alat authoring di luar engine; lihat
+[panduan figures](../user/figures.md). Target Slides
 adalah push satu arah: chart native menjadi linked chart Sheets, math menjadi
 PNG, lalu state disimpan. Tidak ada pull, diff, atau apply.
 
@@ -209,9 +211,8 @@ Entry point filter dipanggil Pandoc, bukan pengguna. Kontrak CLI ada di
 | Linux/macOS | ya | ya | ya dengan Google OAuth |
 | Android atau viewer tanpa Arial | ya | ya, dengan substitusi font | ya dengan Google OAuth |
 
-Tidak ada dependensi Office, COM, atau `pywin32`. Deck memerlukan
-`AUTOOFFICE_PLANTUML` (jar) dan Java 21 dari `AUTOOFFICE_JAVA` tanpa fallback
-`PATH` untuk diagram; DOCX punya fallback sesuai kontraknya. Tidak ada
-kebutuhan Node.js, Chromium, atau Graphviz. Arial umumnya tersedia di Windows
-dan macOS; lingkungan tanpa Arial dapat memakai Liberation Sans atau font
-substitusi lain.
+Tidak ada dependensi Office, COM, atau `pywin32`. Build DOCX dan deck tidak
+memerlukan Java atau PlantUML; PlantUML/matplotlib hanya dipakai saat authoring
+figures di luar engine. Tidak ada kebutuhan Node.js, Chromium, atau Graphviz.
+Arial umumnya tersedia di Windows dan macOS; lingkungan tanpa Arial dapat
+memakai Liberation Sans atau font substitusi lain.

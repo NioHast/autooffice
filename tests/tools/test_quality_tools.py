@@ -819,6 +819,7 @@ def test_gate_step_order_matches_documented_gate() -> None:
         "gen-docs",
         "doc-refs",
         "removed-features",
+        "figures-check",
         "deck-template",
         "deck-corpus",
         "tests",

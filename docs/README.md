@@ -17,11 +17,13 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | [user/cli.md](user/cli.md) | Perintah `autooffice`, target, output, flag, dan kode keluar. |
 | [user/deck-authoring.md](user/deck-authoring.md) | Authoring `deck.yaml`: meta, layout preset, block, aset, transkrip, dan copy. |
 | [user/document-format.md](user/document-format.md) | Front matter, heading, caption, gambar, tabel, kode, persamaan, dan sitasi. |
+| [user/figures.md](user/figures.md) | Alur figures images-only, source `figures/src/`, render, manifest, dan rujukan PNG/JPEG. |
+| [user/workflows.md](user/workflows.md) | Tabel tugas ke perintah dan larangan sinkronisasi aset manual. |
 | [user/pdf-export.md](user/pdf-export.md) | Ekspor PDF manual dari Word atau PowerPoint dan catatan font. |
 | [user/google-oauth.md](user/google-oauth.md) | Tutorial OAuth Google untuk target Slides. |
-| [user/plantuml.md](user/plantuml.md) | Diagram PlantUML, caption wajib, Java 21, dan engine lokal. |
+| [user/plantuml.md](user/plantuml.md) | PlantUML sebagai alat authoring di luar engine dan render lewat figures. |
 | [user/writing-rules.md](user/writing-rules.md) | Aturan prosa, istilah, sitasi, dan perintah pemeriksa. |
-| [user/troubleshooting.md](user/troubleshooting.md) | Masalah umum caption, PlantUML, Pandoc, Word, dan path. |
+| [user/troubleshooting.md](user/troubleshooting.md) | Masalah umum caption, gambar/figures, Pandoc, Word, dan path. |
 
 ## Untuk developer
 
@@ -69,8 +71,8 @@ keputusan ada di [decisions/README.md](decisions/README.md).
 | --- | --- |
 | [contracts/docx.md](contracts/docx.md) | Kontrak engine DOCX: pipeline, API, reference, numbering, dan manifest. |
 | [contracts/cli.md](contracts/cli.md) | Permukaan CLI, target, output, flag, dan exit code. |
-| [contracts/plantuml.md](contracts/plantuml.md) | Render PlantUML, PNG, cache, dan error `PLANTUML-*`. |
 | [decisions/0024-clean-room-docx-engine.md](decisions/0024-clean-room-docx-engine.md) | Keputusan engine DOCX saat ini. |
+| [decisions/0027-images-only.md](decisions/0027-images-only.md) | Keputusan pipeline images-only: PNG/JPEG, figures di luar engine, dan figures-check. |
 
 ## Referensi
 

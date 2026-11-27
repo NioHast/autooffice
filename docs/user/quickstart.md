@@ -32,15 +32,15 @@ tugas/
 |-- document.md
 |-- references.bib
 |-- terms.txt          # opsional, glosarium istilah asing
-`-- gambar/            # opsional, dipakai bila ada gambar
-    |-- diagram.png
-    `-- plantuml-<hash>.png
+|-- gambar/            # opsional, foto
+|-- figures/src/       # source diagram dan gambar
+`-- figures/out/       # PNG/JPEG hasil render
 ```
 
 Path relatif di `document.md` dicari dari direktori berkas itu. `bibliography`,
 `csl`, dan `glossary` juga menerima path absolut; hindari `..` agar naskah
-portabel. Gambar tidak divalidasi engine, jadi pastikan path relatif dan
-berkasnya benar. `terms.txt` berisi satu istilah per baris dengan `#` untuk
+portabel. Rujuk gambar hasil render di `figures/out/`; PNG wajib punya source
+di `figures/src/`. `terms.txt` berisi satu istilah per baris dengan `#` untuk
 komentar; `references.bib` berisi entri BibTeX untuk sitasi. Bibliografi dan
 CSL lokal di-stage ke workspace build.
 
@@ -137,12 +137,13 @@ uv run autooffice check document.md
 ```
 
 `check` memvalidasi skema front matter, caption tabel dan alt text gambar,
-serta urutan heading body. Perintah ini tidak memanggil Pandoc atau PlantUML
-dan tidak menulis berkas. `report_name` yang kosong baru ditolak saat build.
+serta urutan heading body. Perintah ini tidak memanggil Pandoc dan tidak
+menulis berkas. `report_name` yang kosong baru ditolak saat build.
 Aturan prosa ada di [writing-rules.md](writing-rules.md). Jalankan
 `uv run autooffice doctor` untuk memeriksa perkakas build. Untuk diagram,
-pasang Java 21 dan PlantUML, lalu set `AUTOOFFICE_PLANTUML` (dan
-`AUTOOFFICE_JAVA` untuk deck). Rinciannya ada di [plantuml.md](plantuml.md).
+tulis source di `figures/src/`, render lewat alat figures, lalu rujuk PNG di
+`figures/out/`. Rinciannya ada di [figures.md](figures.md); Java/PlantUML hanya
+dibutuhkan saat authoring, bukan saat build.
 
 ## 5. Build
 
@@ -157,8 +158,8 @@ PERSAMAAN perlu References > Update Table (`TablesOfFigures.Update`); F9 saja
 tidak cukup.
 
 Flag `--keep` mempertahankan `<nama>.pandoc.docx` dan `<nama>.build/`; tanpa
-flag keduanya dibersihkan. Diagram ditulis sebagai fence
-`{.plantuml caption="..."}` dan dirender menjadi PNG saat build. Istilah dari
+flag keduanya dibersihkan. Diagram dirujuk sebagai gambar Markdown biasa dari
+`figures/out/`; tidak ada fence PlantUML yang dirender saat build. Istilah dari
 `terms.txt` diterapkan otomatis tanpa flag tambahan. Tidak ada target `pdf`
 atau `all`; PDF diekspor manual dari Word (lihat [pdf-export.md](pdf-export.md)).
 
@@ -190,8 +191,9 @@ cp -r examples/demo-deck deck-saya
 rm -rf deck-saya/out deck-saya/.autooffice
 ```
 
-Edit `deck.yaml`, lalu sesuaikan `copy.yaml`, `transcripts.md`, `assets/`, dan
-`diagrams/` bila ada. Path aset relatif terhadap `deck.yaml`.
+Edit `deck.yaml`, lalu sesuaikan `copy.yaml`, `transcripts.md`, `assets/`,
+`figures/src/`, dan `figures/out/` bila ada. Path aset relatif terhadap
+`deck.yaml`.
 
 ```bash
 uv run autooffice check deck-saya/deck.yaml
@@ -226,16 +228,17 @@ ada di [deck-authoring.md](deck-authoring.md), target dan flag di
 ### Deck
 
 - `check` deck memeriksa schema v2, kontrak template, copy, transkrip, serta
-  keberadaan aset gambar dan `.puml`. Ia tidak merender PlantUML atau math.
-- `build` deck juga memeriksa aset saat render. Diagram memerlukan
-  `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA`; math PPTX memerlukan Pandoc.
+  keberadaan aset gambar. Ia tidak merender gambar atau math.
+- `build` deck juga memeriksa aset saat render. Diagram memakai block `image`
+  dengan PNG/JPEG dari `figures/out/`; math PPTX memerlukan Pandoc. `kind:
+  diagram` dan `.puml` ditolak `DECK-SCHEMA`.
 - PDF deck diekspor manual dari PowerPoint; tidak ada target `pdf` atau `all`.
 
 ## Contoh
 
-- [assignment-single](../../examples/assignment-single/document.md): tiga bab, satu tabel, PlantUML, dan `terms.txt`.
+- [assignment-single](../../examples/assignment-single/document.md): tiga bab, satu tabel, diagram, dan `terms.txt`.
 - [proposal-single](../../examples/proposal-single/document.md): empat bab, satu tabel, daftar isi, dan `terms.txt`.
-- [thesis-single](../../examples/thesis-single/document.md): lima bab, front matter lengkap, gambar, PlantUML, persamaan, kode, dan lampiran.
+- [thesis-single](../../examples/thesis-single/document.md): lima bab, front matter lengkap, gambar, diagram, persamaan, kode, dan lampiran.
 
 Lanjutkan ke [writing-rules.md](writing-rules.md) sebelum menulis naskah
 panjang. Bila ada kegagalan, lihat [troubleshooting.md](troubleshooting.md).

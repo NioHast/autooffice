@@ -28,7 +28,7 @@ section, numbering, verifikasi, dan penyimpanan.
 document.md
   -> read_document + validate_front_matter
   -> validate_markdown (caption, alt text, urutan heading body)
-  -> render PlantUML ke workspace (PNG) dan hitung teks materialized
+  -> validate_image_assets (PNG/JPEG, path aset, fence plantuml ditolak)
   -> buang front matter dan materialisasi <!-- section-break -->
   -> tulis Markdown materialized sekali
   -> tulis metadata Pandoc terkurasi
@@ -48,11 +48,11 @@ document.md
 ```
 
 Pipeline ada di `src/autooffice/docx/engine/pipeline.py`. Workspace
-`<stem>.build` menyimpan Markdown materialized, PNG PlantUML, dan aset sitasi
-bertanda nama tetap. Pipeline menghapus workspace di blok `finally` kecuali
-`keep=True`. Intermediate `<stem>.pandoc.docx` selalu ditulis pipeline di
-direktori output; CLI yang menghapusnya setelah build kecuali `--keep`. `<stem>`
-adalah stem nama DOCX output, yaitu `report_name` untuk build CLI.
+`<stem>.build` menyimpan Markdown materialized dan aset sitasi bertanda nama
+tetap. Pipeline menghapus workspace di blok `finally` kecuali `keep=True`.
+Intermediate `<stem>.pandoc.docx` selalu ditulis pipeline di direktori output;
+CLI yang menghapusnya setelah build kecuali `--keep`. `<stem>` adalah stem nama
+DOCX output, yaitu `report_name` untuk build CLI.
 
 ## Tanggung jawab modul
 
@@ -61,8 +61,7 @@ adalah stem nama DOCX output, yaitu `report_name` untuk build CLI.
 | `config/schema.py` | Validasi front matter, label caption, judul daftar, `toc`, `heading_numbering`, dan `glossary`. |
 | `config/resolve.py` | Resolusi `reference.docx` dari id `format`; default `undip-msi`. |
 | `document.py` | Baca UTF-8, pisahkan front matter YAML, dan sediakan body Markdown. |
-| `validate/` | Caption tabel, alt text gambar, marker tabel, dan urutan heading body. |
-| `plantuml/` | Ekstraksi fence PlantUML, render PNG, cache, dan materialisasi Markdown. |
+| `validate/` | Caption tabel, alt text gambar, validasi aset PNG/JPEG, penolakan fence plantuml, dan urutan heading body. |
 | `engine/metadata.py` | Kurasi metadata Pandoc dan pemisahan front matter dari body. |
 | `engine/section_break.py` | Ganti `<!-- section-break -->` dengan raw OpenXML `w:sectPr`. |
 | `engine/assets.py` | Resolusi dan staging `citation.csl` serta `references.bib`. |
@@ -295,14 +294,13 @@ Pipeline memanggil Pandoc dengan environment yang memuat
 `SOURCE_DATE_EPOCH=1577836800` (2020-01-01T00:00:00Z). Nilai ini dipasang
 terakhir sehingga override pemanggil tidak dapat mengembalikan ketergantungan
 pada jam dinding. Pandoc memakai nilai itu untuk `dcterms:created`,
-`dcterms:modified`, dan timestamp entri ZIP. Render PlantUML memakai nilai yang
-sama, dan cache key-nya ikut memuat nilai itu.
+`dcterms:modified`, dan timestamp entri ZIP.
 
 Dengan input, reference, opsi, dan versi alat yang sama, byte DOCX dan hash
 `build.json` dapat dibandingkan antar mesin dan antar waktu. Manifest mencatat
-versi Pandoc di `tools.pandoc`; versi PlantUML tidak dicatat di manifest.
-Perubahan versi PlantUML dapat mengubah PNG dan DOCX, tetapi tidak muncul di
-`tools` atau warnings manifest.
+versi Pandoc di `tools.pandoc`. Gambar yang dirujuk adalah byte PNG/JPEG yang
+sudah dirender; pipeline tidak merender ulang dan tidak mencatat versi alat
+authoring figures.
 
 ## Batas dan error
 
@@ -319,9 +317,10 @@ aset sitasi memakai `PIPELINE-ASSET`.
 - Part DOCX di luar yang dimutasi tetap byte-identik.
 - Kode error yang sering muncul: `CONFIG-UNKNOWN-KEY`, `CONFIG-TYPE`,
   `CAPTION-CONFIG`, `CAPTION-TEXT-PREFIX`, `TOC-MARKER-MISSING`,
-  `TOC-MARKER-UNEXPECTED`, `TERMS-DUPLICATE`, `PIPELINE-PANDOC`,
-  `PIPELINE-ROLES`, `PIPELINE-ASSET`, `PACKAGE-ABSOLUTE-PATH`,
-  `PACKAGE-VERIFY`, `PIPELINE-COMMIT`, dan `MANIFEST-WRITE`.
+  `TOC-MARKER-UNEXPECTED`, `TERMS-DUPLICATE`, `DOCX-ASSET`,
+  `PIPELINE-PANDOC`, `PIPELINE-ROLES`, `PIPELINE-ASSET`,
+  `PACKAGE-ABSOLUTE-PATH`, `PACKAGE-VERIFY`, `PIPELINE-COMMIT`, dan
+  `MANIFEST-WRITE`.
 
 Kontrak perilaku ada di [contracts/docx.md](../contracts/docx.md). Cara
 menjalankan tes ada di [testing.md](testing.md).

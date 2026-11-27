@@ -44,7 +44,7 @@ area yang sedang diubah. Indeks dokumentasi pengguna dan developer ada di
 | [coding.md](coding.md) | Aturan menulis kode: konfigurasi, nama, docstring, tipe, error, kompleksitas, dan Python 3.15. |
 | [testing.md](testing.md) | Suite tes, prinsip dan anti-pola test, coverage, harness konformasi, dan korpus parity. |
 | [quality-gates.md](quality-gates.md) | Gate lokal, checker, dan urutan verifikasi. |
-| [performance.md](performance.md) | Tes performa deck dan cache PlantUML DOCX. |
+| [performance.md](performance.md) | Cache OMML dan pembacaan performa build. |
 | [quality.md](quality.md) | Batas mutation testing manual dan verifikasi visual PPTX; keduanya bukan langkah gate. |
 | [lanes/README.md](lanes/README.md) | Indeks kontrak kerja beserta status. |
 | [lanes/_template.md](lanes/_template.md) | Templat kontrak kerja. |

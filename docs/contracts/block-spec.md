@@ -1,13 +1,15 @@
 # Kontrak Spesifikasi Block
 
 Kontrak ini membekukan konten yang boleh muncul pada area `deck.yaml` schema
-v2. Ada sembilan tipe block author: `text`, `bullets`, `table`, `chart`,
-`diagram`, `metric`, `image`, `code`, dan `quote`. Slot `point`, `step`, dan
+v2. Ada delapan tipe block author: `text`, `bullets`, `table`, `chart`,
+`metric`, `image`, `code`, dan `quote`; `diagram` dicabut
+[ADR 0027](../decisions/0027-images-only.md). Slot `point`, `step`, dan
 kuadran `matrix` adalah payload khusus yang dipetakan ke block teks, bukan tipe
 block tambahan. Block tidak memiliki geometri, style inline, atau teks yang
 diciptakan renderer.
 
-Status: aktif, schema `autooffice.deck/v2`.
+Status: aktif, schema `autooffice.deck/v2`; `kind: diagram` ditolak
+`DECK-SCHEMA` dan diganti `image`.
 Sumber: `BLOCK_KINDS`, `LAYOUT_RULES`, dan validator payload di
 [`src/autooffice/deck/config/schema.py`](../../src/autooffice/deck/config/schema.py);
 renderer di `src/autooffice/deck/render/binder.py` dan estimator kapasitas di
@@ -54,9 +56,10 @@ untuk block chart.
   atau `l` dan default `m`; `emphasis_column` opsional.
 - `chart`: `kind`, `title`, `alt`, `categories`, dan `series` wajib;
   `orientation`, `unit`, dan `legend` opsional.
-- `diagram`: `source` dan `alt` wajib.
 - `metric`: `value` dan `label` wajib; `status` hanya diterima pada slot KPI.
-- `image`: `source` dan `alt` wajib.
+- `image`: `source` dan `alt` wajib. `source` menerima PNG atau JPEG. Diagram
+  memakai `image` dengan berkas hasil `figures/out/`; `kind: diagram` ditolak
+  `DECK-SCHEMA` dan `source` `.puml` juga ditolak.
 - `code`: bentuk kanonik `{kind: code, text}`; `text` wajib. Tidak ada
   `language`; label bahasa tidak dirender.
 - `quote`: `text` wajib; `source` opsional.
@@ -109,13 +112,14 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 - `chart`: `bar`, `line`, atau `donut`; batas seri dan kategori ada di
   [chart-contract.md](chart-contract.md). Chart native di PPTX dan linked
   chart di Slides, bukan gambar.
-- `diagram`: `source` menunjuk satu berkas `.puml` relatif; dirender PlantUML
-  menjadi PNG. Diagram tetap gambar di Slides.
+- `diagram`: bukan tipe block author. `kind: diagram` ditolak `DECK-SCHEMA`
+  dengan arahan memakai `image`; `source` `.puml` juga ditolak.
 - `metric`: `value` dan `label` teks tidak kosong; `status` hanya `neutral`,
   `success`, `warning`, atau `danger`. Status tidak boleh menjadi satu-satunya
   pembeda; label tetap wajib.
-- `image`: path relatif `.png`, `.jpg`, `.jpeg`, atau `.webp`; `alt` wajib
-  non-kosong. Gambar selalu contain tanpa crop dan tanpa regangan.
+- `image`: path relatif `.png`, `.jpg`, atau `.jpeg`; `alt` wajib non-kosong.
+  Gambar selalu contain tanpa crop dan tanpa regangan. PNG wajib punya source
+  di `figures/src/`. `kind: diagram` dan source `.puml` ditolak `DECK-SCHEMA`.
 - `code`: `text` adalah isi kode dan wajib tidak kosong. Tidak ada field
   `language`, `filename`, `line_numbers`, atau geometry. Indentasi dan baris
   dipertahankan; indentasi memakai spasi karena karakter tab ditolak
@@ -152,12 +156,12 @@ mengulang rumus itu. Yang menjadi aturan block:
   `ph_legend` pada layout chart. Legend tidak dihitung otomatis.
 - `unit` menjadi judul sumbu nilai untuk `bar` dan `line`; `donut` tidak
   memakai axis.
-- `alt` chart, diagram, dan image disimpan sebagai alt/deskripsi pada objek
-  native dan diverifikasi terhadap IR.
+- `alt` chart dan image disimpan sebagai alt/deskripsi pada objek native dan
+  diverifikasi terhadap IR.
 
 ## Invariant
 
-- Tepat sembilan tipe block author.
+- Delapan tipe block author; `kind: diagram` ditolak `DECK-SCHEMA`.
 - Slot hanya boleh memakai tipe yang ditetapkan layout.
 - Pemilihan kind payload deterministik: `kind` eksplisit menang, lalu `source`
   untuk quote, lalu `text` bila area menerimanya.
@@ -167,14 +171,14 @@ mengulang rumus itu. Yang menjadi aturan block:
 - Block tidak memiliki `x`, `y`, `left`, `top`, `width`, `height`, `z`,
   `position`, `span`, `role`, atau style inline.
 - Field wajib tidak boleh kosong atau hanya spasi.
-- `image.alt` dan `diagram.alt` wajib non-kosong; `chart.alt` wajib non-kosong.
+- `image.alt` wajib non-kosong; `chart.alt` wajib non-kosong.
 - `table.size` hanya `s`, `m`, atau `l`; default `m` dengan teks 15 pt.
 - Tabel wajib native di PPTX dan Google Slides, bukan gambar atau kumpulan
   shape.
 - Chart wajib native di PPTX dan linked Sheets chart di Google Slides.
 - Renderer tidak menciptakan teks, label, angka, atau caption untuk block.
-- `notes` adalah field slide, bukan block. `source` pada image/diagram adalah
-  path media; `source` pada quote adalah atribusi teks.
+- `notes` adalah field slide, bukan block. `source` pada image adalah path
+  media; `source` pada quote adalah atribusi teks.
 
 ## Acceptance
 

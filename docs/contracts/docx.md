@@ -77,7 +77,8 @@ Urutan tetap:
 read_document
 -> validate_front_matter
 -> validate_markdown
--> render PlantUML + strip front matter + materialize section-break
+-> validate_image_assets (PNG/JPEG, fence plantuml ditolak)
+-> strip front matter + materialize section-break
 -> tulis Markdown materialized sekali
 -> tulis metadata Pandoc terkurasi
 -> pandoc + autooffice-pandoc-filter
@@ -98,6 +99,12 @@ output, yaitu `report_name` untuk build CLI. Materialized Markdown hanya ditulis
 setelah seluruh transformasi berhasil, sehingga kegagalan tidak meninggalkan
 berkas setengah jadi, termasuk saat `--keep` aktif.
 Kegagalan jumlah section peran dilempar sebagai `PIPELINE-ROLES`.
+
+`validate_image_assets` berjalan sebelum Pandoc dan memeriksa setiap referensi
+gambar lokal: path harus di dalam direktori `document.md`, berkas harus PNG
+atau JPEG yang valid, dan fence `{.plantuml ...}` ditolak. Kegagalan memakai
+kode `DOCX-ASSET`; build tidak merender diagram dan tidak membutuhkan Java,
+PlantUML, atau Graphviz.
 
 ## API publik
 
