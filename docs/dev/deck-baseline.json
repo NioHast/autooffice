@@ -1,8 +1,16 @@
 {
-  "demo": {
-    "source": "examples/demo-deck/deck.yaml",
-    "sha256": "6ea9dc0158e185dde50e9b3e374d50c45fc329cc2d12c67326c5a5f77a3ae16d",
-    "slides": 26,
-    "theme": "indigo"
+  "artifacts": {
+    "demo": {
+      "source": "examples/demo-deck/deck.yaml",
+      "sha256": "6ea9dc0158e185dde50e9b3e374d50c45fc329cc2d12c67326c5a5f77a3ae16d",
+      "slides": 26,
+      "theme": "indigo"
+    },
+    "showcase": {
+      "source": "examples/showcase-deck/deck.yaml",
+      "sha256": "d2ddd4b4bfe4a660e2146a69dcd05fe73adecd8f0a219093a578eaecedcb0593",
+      "slides": 29,
+      "theme": "indigo"
+    }
   }
 }

@@ -134,11 +134,12 @@ keduanya. Bila template berubah, perbarui berkas hash itu, bukan tabel manual.
 
 ### Baseline
 
-Baseline demo tidak disalin di sini. Sumber kebenarannya adalah
-[`deck-baseline.json`](deck-baseline.json), yang memuat `source`, `sha256`,
-`slides`, dan `theme`. Gate `deck-corpus` membangun demo dua kali dan
-membandingkan hash kedua build dengan baseline; hash yang sama menunjukkan
-output byte-identik. Jangan menyalin hash demo ke dokumen ini.
+Baseline artefak tidak disalin di sini. Sumber kebenarannya adalah
+[`deck-baseline.json`](deck-baseline.json), yang memuat `artifacts` dengan
+`source`, `sha256`, `slides`, dan `theme` per artefak. Gate `deck-corpus`
+membangun setiap artefak dua kali dan membandingkan hash kedua build dengan
+baseline; hash yang sama menunjukkan output byte-identik. Jangan menyalin hash
+artefak ke dokumen ini.
 
 Metpen diukur manual pada 2026-11-27:
 `C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo) memiliki hash
@@ -155,7 +156,7 @@ hash karena nama berkas input tidak masuk byte output.
 `deck-corpus` membutuhkan `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` yang
 valid. Bila keduanya tidak tersedia, checker mencetak
 `[LEWATI] deck-corpus: ...` dan keluar 0, sehingga gate tidak memeriksa output
-demo pada kondisi itu. Mode ketat untuk verifikasi rilis mengikuti
+artefak pada kondisi itu. Mode ketat untuk verifikasi rilis mengikuti
 [quality-gates](quality-gates.md#langkah-gate).
 
 ### Re-baseline `bc14f4e`
@@ -188,7 +189,7 @@ slide; warning kedua deck tetap kosong. Template tidak berubah sejak `5f60606`,
 jadi kedua hash template tetap sama.
 
 Hash template baru tetap sama dengan `templates.sha256`; nilainya tidak disalin
-di sini. Hash demo baru dicatat di [`deck-baseline.json`](deck-baseline.json),
+di sini. Hash artefak baru dicatat di [`deck-baseline.json`](deck-baseline.json),
 bukan disalin ke dokumen ini.
 
 Penyebab perubahan:
