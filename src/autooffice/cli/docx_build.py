@@ -53,11 +53,15 @@ class DocumentPackageAdapter:
 
         apply_heading_numbering(self._require(), num_id)
 
-    def verify(self) -> None:
+    def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
         """Verifikasi section, footer, field, dan footnote sebelum simpan."""
         from autooffice.docx.package import verify_or_raise
 
-        verify_or_raise(self._require(), require_caption_fields=True)
+        verify_or_raise(
+            self._require(),
+            require_caption_fields=True,
+            caption_labels=caption_labels,
+        )
 
     def _require(self) -> DocumentPackage:
         if self._package is None:

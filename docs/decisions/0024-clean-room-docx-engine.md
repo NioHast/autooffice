@@ -67,7 +67,9 @@ kepemilikan berkas ada di [indeks lane](../dev/lanes/README.md).
 6. **ADR 0013 ditegaskan.** Tidak ada COM, Word, `pywin32`, atau dependensi
    Windows-only di produk maupun gate. Jumlah halaman diverifikasi manual di
    luar repo, tidak ditulis ke manifest, dan tidak menjadi langkah gate.
-   Field DOCX tetap diisi pengguna dengan Ctrl+A lalu F9.
+   Caption DOCX memakai cache build; pengguna memperbarui caption/TOC dengan
+   Ctrl+A lalu F9, sedangkan daftar tabel/gambar/persamaan memerlukan
+   References > Update Table (`TablesOfFigures.Update`).
 7. **Adeu, manifest lama, dan paragraph ID dihapus.** Bookmark `pNNNN`,
    `.laporan/manifest.json`, source scan, dan rekonsiliasi paragraph ID tidak
    dibawa. Manifest baru ditulis ke `out/build.json` dan berisi path serta

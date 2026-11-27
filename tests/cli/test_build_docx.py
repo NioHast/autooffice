@@ -422,8 +422,13 @@ def test_package_adapter_delegates_to_document_package(
     def fake_apply(package: object, roles: object) -> None:
         events.append(("sections", (package, tuple(roles))))
 
-    def fake_verify(package: object, *, require_caption_fields: bool = False) -> None:
-        events.append(("verify", (package, require_caption_fields)))
+    def fake_verify(
+        package: object,
+        *,
+        require_caption_fields: bool = False,
+        caption_labels: dict[str, str] | None = None,
+    ) -> None:
+        events.append(("verify", (package, require_caption_fields, caption_labels)))
 
     monkeypatch.setattr(package_module.DocumentPackage, "load", fake_load)
     monkeypatch.setattr(package_module, "apply_sections", fake_apply)
@@ -438,7 +443,7 @@ def test_package_adapter_delegates_to_document_package(
     assert events == [
         ("open", tmp_path / "raw.docx"),
         ("sections", (loaded, ("body",))),
-        ("verify", (loaded, True)),
+        ("verify", (loaded, True, None)),
         ("save", tmp_path / "final.docx"),
     ]
 

@@ -183,8 +183,10 @@ memakai label bawaan, label dari `reference.docx`, atau label dari format.
   Caption aktif (bawaan) juga mewajibkan label; `separator` default spasi dan
   dipakai antara nomor dan judul.
 - `captions.enabled: false` mematikan caption otomatis, tetapi caption manual
-  yang menulis prefix label dan nomor tanpa field `SEQ` tetap ditolak
-  `PACKAGE-VERIFY`. Tulis judul saja atau aktifkan caption otomatis.
+  yang memakai prefix label aktif (mis. `Tabel 1.1`) tanpa field `SEQ` tetap
+  ditolak `PACKAGE-VERIFY`. Judul biasa yang kebetulan memuat angka, mis.
+  `Siklus 2. Tahapan`, tetap sah. Tulis judul saja atau aktifkan caption
+  otomatis.
 - `captions.equation.label` wajib bila dokumen memuat persamaan tampilan atau
   marker `<!-- daftar-persamaan -->`; label ini menjadi identifier `SEQ` dan
   `TOC \c` dan tidak tampil sebagai teks.
@@ -337,7 +339,9 @@ di-stage ke workspace sebagai `citation.csl` dan `references.bib`; URL
   menentukan format angka. Jangan menulis nomor daftar manual.
 - Persamaan display ditulis dengan LaTeX; Pandoc mengubahnya menjadi OMML, lalu
   filter `equations` menulis `(<bab Arab>.<field SEQ>)` setelah tab kanan.
-  Nomor urut berasal dari field yang direset pada setiap Heading 1.
+  Nomor urut berasal dari field yang direset pada setiap Heading 1. Hanya
+  persamaan display pada blok top-level yang dinomori; display math di dalam
+  blockquote, sel tabel, figure, atau catatan tidak diberi nomor.
 
 ## Lampiran
 

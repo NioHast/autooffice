@@ -8,7 +8,7 @@ tidak dibangun.
 """
 
 import shutil
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -120,9 +120,13 @@ class PackageAdapter:
         """Pasang numbering heading pilihan pada style Heading1-3."""
         apply_heading_numbering(self._require(), num_id)
 
-    def verify(self) -> None:
+    def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
         """Verifikasi paket sebelum disimpan."""
-        verify_or_raise(self._require(), require_caption_fields=True)
+        verify_or_raise(
+            self._require(),
+            require_caption_fields=True,
+            caption_labels=caption_labels,
+        )
 
     def _require(self) -> DocumentPackage:
         if self._package is None:

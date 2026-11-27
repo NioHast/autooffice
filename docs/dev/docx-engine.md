@@ -112,7 +112,9 @@ Registry menjalankan transformasi dengan urutan tetap:
    satu field `TOC`.
 4. `equations` menulis angka bab Arab literal dan field `SEQ` pada persamaan
    display dengan reset ordinal pada setiap Heading 1; nomor bab hanya naik
-   pada Heading 1 body.
+   pada Heading 1 body. Transformasi hanya menyentuh `Para`/`Plain` top-level
+   dengan satu `DisplayMath` dan `Div` bergaya `Equation`; display math di
+   dalam blockquote, sel tabel, figure, atau catatan tidak diberi nomor.
 5. `lists` mengganti marker daftar dengan `TOC \c` untuk tabel isi/gambar/
    persamaan, serta `TC` dan `TOC \f` untuk lampiran. Caption tabel layout tidak
    mendapat `SEQ` sehingga tidak masuk daftar.

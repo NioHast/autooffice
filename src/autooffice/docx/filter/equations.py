@@ -77,28 +77,30 @@ def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, 
     return {**document, "blocks": updated}
 
 
-def _has_equation_node(value: object) -> bool:
-    """True bila AST memuat ``Math`` atau ``Div`` bergaya ``Equation``."""
-    if isinstance(value, list):
-        return any(_has_equation_node(item) for item in value)
-    if not isinstance(value, Mapping):
-        return False
-    tag = value.get("t")
-    if tag == "Math":
-        content = _content(value)
-        if isinstance(content, list) and content:
-            kind = _tag(content[0])
-            return kind != "InlineMath"
-        return True
-    content = _content(value)
-    if (
-        tag == "Div"
-        and isinstance(content, list)
-        and content
-        and _style_name(content[0]) == EQUATION_STYLE
-    ):
-        return True
-    return any(_has_equation_node(child) for child in value.values())
+def _has_equation_node(blocks: list[object]) -> bool:
+    """True bila ada blok top-level yang akan diberi nomor.
+
+    Deteksi harus sama dengan transformasi: ``Para``/``Plain`` dengan tepat
+    satu ``DisplayMath`` atau ``Div`` bergaya ``Equation``. Display math di
+    dalam blockquote, tabel, figure, atau catatan tidak dihitung.
+    """
+    for block in blocks:
+        if not isinstance(block, Mapping):
+            continue
+        tag = block.get("t")
+        if tag in PARAGRAPH_TAGS:
+            if _display_math(_inlines(block)) is not None:
+                return True
+            continue
+        content = _content(block)
+        if (
+            tag == "Div"
+            and isinstance(content, list)
+            and content
+            and _style_name(content[0]) == EQUATION_STYLE
+        ):
+            return True
+    return False
 
 
 def _transform_block(block: object, position: int, numbering: _Numbering) -> object:

@@ -27,6 +27,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..caption_prefix import find_prefix
 from ..errors import FilterError
 from . import meta, roles, word_fields
 from .markers import is_layout_marker
@@ -218,22 +219,9 @@ def caption_labels(
     return _caption_config_from_metadata(document, context).labels
 
 
-def _source_prefix_pattern(config: _CaptionConfig) -> re.Pattern[str]:
-    """Bangun pola label dan nomor yang tidak boleh muncul di caption sumber."""
-    labels = {*config.labels.values(), *_ENGLISH_LABELS}
-    ordered = sorted(labels, key=lambda value: (-len(value), value.casefold()))
-    alternation = "|".join(re.escape(label) for label in ordered)
-    return re.compile(
-        rf"^\s*(?P<label>{alternation})(?![A-Za-z0-9_])[\W_]*"
-        r"(?P<number>\d+(?:\.\d+)*)(?![A-Za-z0-9_])(?!\.\d)",
-        re.IGNORECASE,
-    )
-
-
 def _source_prefix(text: str, config: _CaptionConfig) -> str | None:
-    """Kembalikan prefix label dan nomor pada caption sumber, bila ada."""
-    match = _source_prefix_pattern(config).match(text)
-    return None if match is None else match.group(0).strip()
+    """Kembalikan prefix label dan nomor dengan parser caption bersama."""
+    return find_prefix(text, (*config.labels.values(), *_ENGLISH_LABELS))
 
 
 def _first_text_block(blocks: list[Any]) -> dict[str, Any] | None:

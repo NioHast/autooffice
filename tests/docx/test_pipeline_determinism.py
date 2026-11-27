@@ -4,7 +4,7 @@ import json
 import os
 import shutil
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
@@ -67,11 +67,15 @@ class _PackageAdapter:
             raise RuntimeError("package belum dibuka")
         apply_sections(self._package, tuple(roles))
 
-    def verify(self) -> None:
+    def verify(self, *, caption_labels: Mapping[str, str] | None = None) -> None:
         """Verifikasi package sebelum disimpan."""
         if self._package is None:
             raise RuntimeError("package belum dibuka")
-        verify_or_raise(self._package, require_caption_fields=True)
+        verify_or_raise(
+            self._package,
+            require_caption_fields=True,
+            caption_labels=caption_labels,
+        )
 
     def save(self, path: str | Path) -> None:
         """Simpan package final."""
@@ -128,6 +132,13 @@ def _document_text(path: Path) -> str:
     with zipfile.ZipFile(path) as archive:
         root = etree.fromstring(archive.read("word/document.xml"))
     return "".join(root.itertext())
+
+
+def _field_instructions(path: Path) -> list[str]:
+    """Instruksi field pada ``word/document.xml``."""
+    with zipfile.ZipFile(path) as archive:
+        root = etree.fromstring(archive.read("word/document.xml"))
+    return [element.text or "" for element in root.iter(f"{{{W}}}instrText")]
 
 
 def _media_blobs(path: Path) -> list[bytes]:
@@ -650,6 +661,21 @@ def test_display_math_without_equation_label_is_rejected(tmp_path: Path) -> None
         _build(source, tmp_path / "out" / "Tugas.docx")
 
 
+@pytest.mark.parametrize(
+    "body",
+    ["> $$x$$", ": Rumus\n\n| Rumus |\n| --- |\n| $$x$$ |"],
+)
+def test_display_math_outside_top_level_is_not_numbered(
+    tmp_path: Path,
+    body: str,
+) -> None:
+    source = _math_source(tmp_path, body)
+
+    result = _build(source, tmp_path / "out" / "Tugas.docx")
+
+    assert "SEQ Persamaan" not in _field_instructions(result.output)
+
+
 def test_disabled_captions_reject_manual_numbered_caption(tmp_path: Path) -> None:
     source = tmp_path / "document.md"
     source.write_text(
@@ -659,6 +685,8 @@ def test_disabled_captions_reject_manual_numbered_caption(tmp_path: Path) -> Non
         "toc: false\n"
         "captions:\n"
         "  enabled: false\n"
+        "  table: {label: Tabel}\n"
+        "  figure: {label: Gambar}\n"
         "---\n\n"
         "# Bab\n\n"
         ": Tabel 1.1 Manual\n\n"
@@ -670,6 +698,31 @@ def test_disabled_captions_reject_manual_numbered_caption(tmp_path: Path) -> Non
 
     with pytest.raises(PipelineError, match="PACKAGE-VERIFY"):
         _build(source, tmp_path / "out" / "Tugas.docx")
+
+
+def test_disabled_captions_allow_ordinary_numbered_title(tmp_path: Path) -> None:
+    source = tmp_path / "document.md"
+    source.write_text(
+        "---\n"
+        'report_name: "Uji Judul Biasa"\n'
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  enabled: false\n"
+        "  table: {label: Tabel}\n"
+        "  figure: {label: Gambar}\n"
+        "---\n\n"
+        "# Bab\n\n"
+        ": Siklus 2. Tahapan\n\n"
+        "| Kolom | Nilai |\n"
+        "| --- | --- |\n"
+        "| A | 1 |\n",
+        encoding="utf-8",
+    )
+
+    result = _build(source, tmp_path / "out" / "Tugas.docx")
+
+    assert result.output.is_file()
 
 
 BASE_EXAMPLE_HASHES = {

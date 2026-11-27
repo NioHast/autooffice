@@ -16,6 +16,7 @@ from autooffice.docx.package.verify import FIELD_CODE
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = REPO_ROOT / "src/autooffice/docx/data/formats/undip-msi/reference.docx"
+CAPTION_LABELS = {"table": "Tabel", "figure": "Gambar", "equation": "Persamaan"}
 XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 
 
@@ -105,11 +106,18 @@ def _caption(
     return paragraph
 
 
-def _violations(package: DocumentPackage) -> list[str]:
+def _violations(
+    package: DocumentPackage,
+    labels: dict[str, str] | None = None,
+) -> list[str]:
     """Pesan pelanggaran field pada package."""
     return [
         violation.message
-        for violation in verify_package(package, require_caption_fields=True)
+        for violation in verify_package(
+            package,
+            require_caption_fields=True,
+            caption_labels=CAPTION_LABELS if labels is None else labels,
+        )
         if violation.code == FIELD_CODE
     ]
 
@@ -179,6 +187,37 @@ def test_caption_without_seq_is_rejected() -> None:
     package = _package()
     paragraph = _paragraph("TableCaption")
     _text_run(paragraph, "Tabel 2. Data")
+    _insert(package, paragraph)
+
+    violations = _violations(package)
+    assert len(violations) == 1
+    assert "tidak memuat field SEQ" in violations[0]
+
+
+def test_ordinary_numbered_title_is_accepted() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Siklus 2. Tahapan")
+    _insert(package, paragraph)
+
+    assert _violations(package) == []
+
+
+def test_manual_prefix_with_colon_is_rejected() -> None:
+    package = _package()
+    paragraph = _paragraph("ImageCaption")
+    _text_run(paragraph, "Gambar:2.1 Data")
+    _insert(package, paragraph)
+
+    violations = _violations(package)
+    assert len(violations) == 1
+    assert "tidak memuat field SEQ" in violations[0]
+
+
+def test_manual_prefix_without_ordinal_dot_is_rejected() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Tabel 2 Data")
     _insert(package, paragraph)
 
     violations = _violations(package)
