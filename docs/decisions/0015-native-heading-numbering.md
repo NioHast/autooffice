@@ -66,21 +66,22 @@ setiap paragraf.
    Tidak ada run atau teks heading yang dibangun ulang.
 3. **`TOCHeading` memakai `numId=0`.** Judul daftar isi tidak boleh ikut
    mendapat label `BAB`.
-4. **Nomor bab caption dan persamaan dihitung dari hitungan H1 bernomor
-   berurutan**, bukan parsing teks. Klasifikasi memakai `structure.body`,
-   keberadaan `structure.back_matter`, dan `numId=0` (`classify_chapters`) sehingga heading front matter bernama tak
-   dikenal dan H1 unnumbered di tengah body tetap dikenali. Caption dan
-   persamaan sama-sama menerima `ChapterTitle`. Caption tetap memakai `SEQ` +
-   prefix bab literal; nomor persamaan `(bab.n)` tetap literal.
+4. **Nomor bab caption dan persamaan dihitung dari urutan H1 body**, bukan
+   parsing teks. H1 body menaikkan nomor bab; setiap H1, termasuk back matter,
+   mereset ordinal caption/persamaan. Caption memakai prefix bab Arab literal
+   dan field `SEQ <label> \s 1`; persamaan memakai
+   `(<bab Arab literal>.<SEQ Persamaan \s 1>)`. Lihat
+   [Amandemen: kembali ke `\s 1` dan reset back matter](#amandemen-kembali-ke-s-1-dan-reset-back-matter).
 5. **`STYLEREF` memakai dua field**: `STYLEREF "heading 1" \n` untuk nomor dan
    `STYLEREF "heading 1"` untuk judul. Section back matter memakai header
    `PAGE` saja karena `\n` pada heading tak bernomor menghasilkan `0`.
    `STYLEREF` kemudian dicabut, dan nomor halaman dipindah ke footer; lihat
    [Amandemen: STYLEREF dihapus](#amandemen-styleref-dihapus) dan
    [Amandemen: nomor halaman body di footer](#amandemen-nomor-halaman-body-di-footer).
-6. **Caption tidak ikut dipindah ke list numbering.** Caption tetap
-   `SEQ <label> \* ARABIC \r <indeks>` + teks literal (lihat
-   [Amandemen: reset SEQ caption](#amandemen-reset-seq-caption)).
+6. **Caption tidak ikut dipindah ke list numbering.** Caption memakai field
+   `SEQ <label> \s 1` dengan cache ordinal build dan prefix bab Arab literal
+   (lihat
+   [Amandemen: kembali ke `\s 1` dan reset back matter](#amandemen-kembali-ke-s-1-dan-reset-back-matter)).
 7. **Judul H1 `BAB_ROMAN` tetap dua baris.** `finalize_markdown_headings`
    menyisipkan raw inline `w:br` sebelum judul, dan level numbering memakai
    `w:suff="nothing"` sehingga label `BAB N` berada di baris pertama.

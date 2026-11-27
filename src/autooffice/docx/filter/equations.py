@@ -1,15 +1,16 @@
 r"""Penomoran persamaan tampilan per bab dengan field Word native.
 
-Filter memastikan setiap persamaan tampilan berada di bawah ``Header`` level 1
-berperan ``body`` pada metadata ``autooffice-roles``, lalu mengganti nomor
-literal ``(bab.n)`` dengan ``(<bab Arab literal>. SEQ <identifier> \\s 1)``.
-Nomor bab ditulis Arab saat build karena tidak ada switch ``STYLEREF`` yang
-memaksa angka Arab saat heading memakai Romawi; nomor urut tetap field ``SEQ``
-yang direset Word pada setiap Heading 1. Front matter dan back matter tidak
-menaikkan nomor bab. Nomor ditulis setelah tab kanan; posisi tab berasal dari
-style ``Equation`` di ``reference.docx``, bukan dari format langsung. Identifier
-berasal dari ``captions.equation.label`` di ``document.md`` dan wajib satu
-token.
+Filter mengambil nomor bab dari ``Header`` level 1 berperan ``body`` pada
+metadata ``autooffice-roles``, lalu mengganti nomor literal ``(bab.n)`` dengan
+``(<bab Arab literal>. SEQ <identifier> \\s 1)``. Nomor bab ditulis Arab saat
+build karena tidak ada switch ``STYLEREF`` yang memaksa angka Arab saat heading
+memakai Romawi. Nomor urut adalah field ``SEQ`` yang direset Word pada setiap
+Heading 1; filter juga mereset ordinal pada setiap Heading 1, termasuk back
+matter, sedangkan nomor bab hanya naik pada Heading 1 body. Nomor ditulis
+setelah tab kanan; posisi tab berasal dari style ``Equation`` di
+``reference.docx``, bukan dari format langsung. Identifier berasal dari
+``captions.equation.label`` di ``document.md`` dan wajib satu token. Hanya
+``DisplayMath`` yang diberi nomor; ``InlineMath`` di prosa tidak disentuh.
 
 Pandoc menulis ``DisplayMath`` sebagai ``m:oMathPara`` dan memindahkan sisa
 inline paragraf ke paragraf baru. Agar nomor tetap berada pada baris persamaan,
@@ -84,6 +85,10 @@ def _has_equation_node(value: object) -> bool:
         return False
     tag = value.get("t")
     if tag == "Math":
+        content = _content(value)
+        if isinstance(content, list) and content:
+            kind = _tag(content[0])
+            return kind != "InlineMath"
         return True
     content = _content(value)
     if (

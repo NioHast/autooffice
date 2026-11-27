@@ -543,6 +543,28 @@ def test_front_and_back_headings_do_not_increment_chapter() -> None:
     assert [_outside_text(node) for node in nodes] == ["Tabel 1. ", "Tabel 2. "]
 
 
+def test_h1_resets_caption_cache_and_h2_keeps_ordinal() -> None:
+    document = _document(
+        [
+            _header(1, "Bab satu"),
+            _table(_caption("A")),
+            _header(2, "Subbab"),
+            _table(_caption("B")),
+            _header(1, "Bab dua"),
+            _table(_caption("C")),
+        ],
+        _labels(),
+    )
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == [
+        "Tabel 1.1 A",
+        "Tabel 1.2 B",
+        "Tabel 2.1 C",
+    ]
+
+
 def test_appendix_h1_resets_ordinal_but_keeps_body_chapter() -> None:
     document = _document(
         [

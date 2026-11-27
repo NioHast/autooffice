@@ -81,6 +81,15 @@ def _layout_table() -> etree._Element:
     return table
 
 
+def _table_with_paragraph(paragraph: etree._Element) -> etree._Element:
+    """Bangun tabel minimal yang memuat paragraf tertentu di sel."""
+    table = etree.Element(W + "tbl")
+    row = etree.SubElement(table, W + "tr")
+    cell = etree.SubElement(row, W + "tc")
+    cell.append(paragraph)
+    return table
+
+
 def _caption(
     style: str,
     label: str,
@@ -133,10 +142,33 @@ def test_empty_caption_placeholder_is_ignored() -> None:
     assert _violations(package) == []
 
 
+def test_numbered_caption_inside_table_cell_is_ignored() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Tabel 1.1 Logo")
+    _insert(package, _table_with_paragraph(paragraph))
+
+    assert _violations(package) == []
+
+
+def test_normal_caption_is_still_checked_next_to_table_cell() -> None:
+    package = _package()
+    in_table = _paragraph("TableCaption")
+    _text_run(in_table, "Tabel 1.1 Logo")
+    _insert(package, _table_with_paragraph(in_table))
+    normal = _paragraph("TableCaption")
+    _text_run(normal, "Tabel 2. Data")
+    _insert(package, normal)
+
+    violations = _violations(package)
+    assert len(violations) == 1
+    assert "Tabel 2. Data" in violations[0]
+
+
 def test_layout_table_caption_without_seq_is_ignored() -> None:
     package = _package()
     paragraph = _paragraph("TableCaption")
-    _text_run(paragraph, "Tata letak")
+    _text_run(paragraph, "Tabel 1.1 Tata letak")
     _insert(package, paragraph)
     _insert(package, _layout_table())
 
@@ -170,6 +202,32 @@ def test_non_numeric_cached_seq_result_is_rejected() -> None:
     violations = _violations(package)
     assert len(violations) == 1
     assert "tanpa cache numerik" in violations[0]
+
+
+def test_two_seq_fields_are_rejected() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Tabel 2.")
+    write_field(paragraph, r"SEQ Tabel \s 1", cached="1")
+    write_field(paragraph, r"SEQ Tabel \s 1", cached="1")
+    _text_run(paragraph, " Data")
+    _insert(package, paragraph)
+
+    violations = _violations(package)
+    assert len(violations) == 1
+    assert "2 field SEQ" in violations[0]
+
+
+def test_literal_number_outside_field_with_seq_is_rejected() -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Tabel 2.1 Data")
+    write_field(paragraph, r"SEQ Tabel \s 1", cached="1")
+    _insert(package, paragraph)
+
+    violations = _violations(package)
+    assert len(violations) == 1
+    assert "nomor literal di luar field" in violations[0]
 
 
 def test_literal_caption_number_without_field_is_rejected() -> None:

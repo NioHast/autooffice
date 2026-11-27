@@ -31,7 +31,7 @@ Schema `src/autooffice/docx/config/schema.py` saat ini menerima kunci berikut:
 
 - `heading_numbering`: `bab_roman` (default) atau `arabic_dotted`;
 - `captions`: boolean atau map dengan kunci `enabled`, `separator`, `table`,
-  dan `figure`; `table` dan `figure` masing-masing berisi map `label`;
+  `figure`, dan `equation`; setiap kategori berisi map `label`;
 - `titles`: map dengan kunci `toc`, `tables`, `figures`, `equations`,
   `appendices`, dan `bibliography`;
 - `toc`: boolean;
@@ -111,7 +111,7 @@ captions: on              # on | off
 | | `none` | Tanpa nomor halaman. |
 | `tables` | `scientific` | Border atas dan bawah 1 pt, garis bawah header, tanpa garis vertikal. |
 | | `grid` | `TableGrid` penuh 0,5 pt. |
-| `captions` | `on` | Caption tabel dan gambar ditulis. |
+| `captions` | `on` | Caption tabel, gambar, dan persamaan ditulis. |
 | | `off` | Caption tabel dan gambar tidak ditulis. |
 
 Default keempat key bila tidak ditulis adalah `heading_numbering: thesis`,

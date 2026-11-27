@@ -1,15 +1,16 @@
 r"""Transformasi caption tabel dan gambar menjadi field Word native.
 
-Filter menelusuri AST secara topdown, memastikan caption berada di bawah
-``Header`` level 1 berperan ``body``, lalu menulis prefix
+Filter menelusuri AST secara topdown, mengambil nomor bab dari ``Header``
+level 1 berperan ``body``, lalu menulis prefix
 ``label <bab Arab literal>. SEQ <identifier> \\s 1 separator`` pada caption
 ``Table`` dan ``Figure``. Nomor bab ditulis Arab dari urutan Heading 1 saat
 build karena ``STYLEREF 1 \\s`` mengikuti format heading dan berubah menjadi
-Romawi pada mode ``bab_roman``. Nomor urut tetap field ``SEQ`` yang direset
-Word pada setiap Heading 1. Front matter dan back matter tidak menaikkan nomor
-bab. Caption di dalam sel tabel dilewati agar logo atau tanda tangan tidak
-menerima nomor, dan isi ``Code``, ``CodeBlock``, serta ``Math`` tidak pernah
-diubah.
+Romawi pada mode ``bab_roman``. Nomor urut adalah field ``SEQ`` yang direset
+Word pada setiap Heading 1; filter juga mereset ordinal pada setiap Heading 1,
+termasuk back matter, sedangkan nomor bab hanya naik pada Heading 1 body.
+Front matter dan back matter tidak menaikkan nomor bab. Caption di dalam sel
+tabel dilewati agar logo atau tanda tangan tidak menerima nomor, dan isi
+``Code``, ``CodeBlock``, serta ``Math`` tidak pernah diubah.
 
 Label caption wajib berasal dari metadata ``captions`` di ``document.md``:
 ``captions.table.label`` dan ``captions.figure.label`` tidak memiliki nilai

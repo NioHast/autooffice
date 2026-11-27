@@ -54,7 +54,7 @@ kepemilikan berkas ada di [indeks lane](../dev/lanes/README.md).
    matriks sebelas kasusnya dihapus.
 4. **ADR 0020 diperluas.** Semua setelan dokumen berada di front matter
    `document.md`. Schema `src/autooffice/docx/config/schema.py` menerima
-   `captions` (boolean atau map `enabled`, `separator`, `table`, `figure`),
+   `captions` (boolean atau map `enabled`, `separator`, `table`, `figure`, `equation`),
    `titles` (map `toc`, `tables`, `figures`, `equations`, `appendices`, dan
    `bibliography`), `toc` (boolean), `heading_numbering` (`bab_roman` atau
    `arabic_dotted`), `glossary`, serta metadata `bibliography`, `csl`,

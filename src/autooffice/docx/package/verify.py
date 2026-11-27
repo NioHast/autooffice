@@ -14,7 +14,8 @@ Pemeriksaan yang dijalankan:
    footer nyata;
 4. struktur ``w:fldChar`` seimbang;
 5. referensi footnote dan part footnote konsisten;
-6. caption non-layout memuat tepat satu field ``SEQ`` dengan cache numerik;
+6. caption non-layout di luar sel tabel memuat tepat satu field ``SEQ``
+   dengan cache numerik; caption berprefix nomor tanpa field ditolak;
 7. daftar caption memakai ``TOC \\c`` dan hanya lampiran boleh ``TOC \\f``;
 8. reference memiliki style wajib dengan tipe yang benar.
 
@@ -515,6 +516,8 @@ def _caption_violations(
         return []
     violations: list[Violation] = []
     for position, paragraph in enumerate(body.iter(W + "p"), start=1):
+        if _inside_table(paragraph):
+            continue
         style = _paragraph_style(paragraph)
         if style not in CAPTION_STYLES and style != EQUATION_STYLE:
             continue

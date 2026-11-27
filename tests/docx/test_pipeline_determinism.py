@@ -616,6 +616,62 @@ def test_examples_have_expected_bibliography_entries(tmp_path: Path) -> None:
         assert _bibliography_count(result.output) == count
 
 
+def _math_source(tmp_path: Path, body: str) -> Path:
+    """Tulis dokumen dengan label tabel/gambar tetapi tanpa label persamaan."""
+    source = tmp_path / "document.md"
+    source.write_text(
+        "---\n"
+        'report_name: "Uji Matematika"\n'
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  table: {label: Tabel}\n"
+        "  figure: {label: Gambar}\n"
+        "---\n\n"
+        "# Bab\n\n"
+        f"{body}\n",
+        encoding="utf-8",
+    )
+    return source
+
+
+def test_inline_math_does_not_require_equation_label(tmp_path: Path) -> None:
+    source = _math_source(tmp_path, "Nilai $x$ di prosa.")
+
+    result = _build(source, tmp_path / "out" / "Tugas.docx")
+
+    assert result.output.is_file()
+
+
+def test_display_math_without_equation_label_is_rejected(tmp_path: Path) -> None:
+    source = _math_source(tmp_path, "$$x^2$$")
+
+    with pytest.raises(PipelineError, match="CAPTION-CONFIG"):
+        _build(source, tmp_path / "out" / "Tugas.docx")
+
+
+def test_disabled_captions_reject_manual_numbered_caption(tmp_path: Path) -> None:
+    source = tmp_path / "document.md"
+    source.write_text(
+        "---\n"
+        'report_name: "Uji Caption Manual"\n'
+        "format: undip-msi\n"
+        "toc: false\n"
+        "captions:\n"
+        "  enabled: false\n"
+        "---\n\n"
+        "# Bab\n\n"
+        ": Tabel 1.1 Manual\n\n"
+        "| Kolom | Nilai |\n"
+        "| --- | --- |\n"
+        "| A | 1 |\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(PipelineError, match="PACKAGE-VERIFY"):
+        _build(source, tmp_path / "out" / "Tugas.docx")
+
+
 BASE_EXAMPLE_HASHES = {
     "thesis-single": "1c77c90cf984b14bc730f3c488efad4020eda38f08a9e78ab5aff26749abb4b1",
     "proposal-single": "9393d302dfbfe65b29b8703abad3a5b9cb6fdc354f176b15e78dbbeda6699bd9",

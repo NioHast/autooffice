@@ -45,8 +45,10 @@ autooffice --help
   Jalur offline untuk deck adalah `pptx`. Urutannya: validasi output dan state,
   validasi isi deck serta aset, kredensial Google, lalu build dan publish.
 - Input selain `.md` dan `.yaml` ditolak.
-- DOCX memakai field native yang tidak diisi otomatis. Pengguna membuka DOCX
-  di Word, menekan Ctrl+A lalu F9, sebelum review atau ekspor PDF.
+- DOCX memakai field native dengan cache caption dari build. Pengguna membuka
+  DOCX di Word dan menekan Ctrl+A lalu F9 untuk caption/TOC; DAFTAR
+  TABEL/GAMBAR/PERSAMAAN memerlukan References > Update Table
+  (`TablesOfFigures.Update`) sebelum review atau ekspor PDF.
 - PDF diekspor manual dari Word atau PowerPoint; lihat
   [pdf-export.md](pdf-export.md).
 

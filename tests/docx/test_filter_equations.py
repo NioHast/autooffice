@@ -177,6 +177,23 @@ def test_two_equations_in_one_chapter_count_up() -> None:
     assert _numbers(document) == ["(1.)", "(1.)"]
 
 
+def test_h1_resets_equation_cache_and_h2_keeps_ordinal() -> None:
+    document = _applied(
+        _header(),
+        _equation("a"),
+        _header(level=2),
+        _equation("b"),
+        _header(),
+        _equation("c"),
+    )
+
+    assert [_visible_number(block) for block in _equation_blocks(document)] == [
+        "(1.1)",
+        "(1.2)",
+        "(2.1)",
+    ]
+
+
 def test_appendix_h1_resets_equation_ordinal_but_keeps_chapter() -> None:
     document = equations.apply(
         _document(
@@ -396,6 +413,20 @@ def test_missing_equation_label_is_rejected() -> None:
 
 def test_document_without_equations_needs_no_caption_config() -> None:
     document = _document(_header(), {"t": "Para", "c": [{"t": "Str", "c": "Teks"}]})
+
+    assert equations.apply(document, {}) == document
+
+
+def test_inline_math_needs_no_equation_label() -> None:
+    inline = {
+        "t": "Para",
+        "c": [
+            {"t": "Str", "c": "Nilai"},
+            {"t": "Space"},
+            {"t": "Math", "c": [{"t": "InlineMath"}, "x"]},
+        ],
+    }
+    document = _document(_header(), inline)
 
     assert equations.apply(document, {}) == document
 

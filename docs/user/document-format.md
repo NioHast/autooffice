@@ -182,6 +182,9 @@ memakai label bawaan, label dari `reference.docx`, atau label dari format.
   tidak ada label; gunakan map `captions` dengan `table.label`/`figure.label`.
   Caption aktif (bawaan) juga mewajibkan label; `separator` default spasi dan
   dipakai antara nomor dan judul.
+- `captions.enabled: false` mematikan caption otomatis, tetapi caption manual
+  yang menulis prefix label dan nomor tanpa field `SEQ` tetap ditolak
+  `PACKAGE-VERIFY`. Tulis judul saja atau aktifkan caption otomatis.
 - `captions.equation.label` wajib bila dokumen memuat persamaan tampilan atau
   marker `<!-- daftar-persamaan -->`; label ini menjadi identifier `SEQ` dan
   `TOC \c` dan tidak tampil sebagai teks.

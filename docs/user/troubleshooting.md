@@ -93,7 +93,9 @@ Tindakan:
    `<!-- daftar-lampiran -->` pada posisi yang diinginkan.
 4. Isi `titles.tables`, `titles.figures`, `titles.equations`, atau
    `titles.appendices` sesuai marker yang dipakai.
-5. Build ulang, buka DOCX di Word, lalu tekan Ctrl+A dan F9.
+5. Build ulang, buka DOCX di Word, lalu tekan Ctrl+A dan F9 untuk caption
+   serta daftar isi. DAFTAR TABEL/GAMBAR/PERSAMAAN memerlukan References >
+   Update Table (`TablesOfFigures.Update`).
 
 `check` tidak memeriksa keberadaan marker daftar. Marker baru diproses saat
 build.
