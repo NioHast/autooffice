@@ -1,0 +1,13 @@
+@startuml
+start
+:document.md;
+:autooffice check;
+if (Valid?) then (Ya)
+  :Pandoc;
+  :Filter JSON + package pass;
+  :out/Tugas.docx;
+else (Tidak)
+  :Perbaiki front matter;
+endif
+stop
+@enduml

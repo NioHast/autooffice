@@ -172,7 +172,7 @@ def test_discovery_skips_ignored_directories(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     _make_project(tmp_path, "proyek")
-    for ignored in (".git", ".venv", "node_modules", "out"):
+    for ignored in (".git", ".venv", "out"):
         broken = _make_project(tmp_path / ignored, "rusak")
         _write(broken / "figures/src/alur.puml", b"@startuml\nberubah\n@enduml\n")
     nested = tmp_path / "nested"

@@ -114,26 +114,14 @@ Berkas `document.md` menyimpan naskah sekaligus penanda strukturnya. Dengan begi
 
 ## Lapisan Konten dan Pipeline
 
-Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah `autooffice check` memvalidasi front matter, caption tabel, alt text gambar, dan urutan heading body. Perintah `autooffice build` merender PlantUML, membuang front matter dan mengirim metadata JSON terkurasi, menjalankan Pandoc dengan filter JSON, lalu menjalankan package pass DOCX untuk section, numbering, field, dan verifikasi.
+Konten berisi front matter, bab Markdown, gambar, dan bibliografi. Perintah `autooffice check` memvalidasi front matter, caption tabel, alt text gambar, dan urutan heading body. Perintah `autooffice build` memuat gambar yang dirujuk Markdown, membuang front matter dan mengirim metadata JSON terkurasi, menjalankan Pandoc dengan filter JSON, lalu menjalankan package pass DOCX untuk section, numbering, field, dan verifikasi.
 
 ```bash
 uv run --project . autooffice check examples/assignment-single/document.md
 uv run --project . autooffice build examples/assignment-single/document.md --target docx
 ```
 
-```{.plantuml caption="Alur check dan build satu berkas"}
-@startuml
-start
-:document.md;
-:autooffice check;
-:autooffice build;
-:Pandoc;
-:Filter JSON + package pass;
-:DOCX;
-:PDF manual;
-stop
-@enduml
-```
+![Alur check dan build satu berkas](figures/out/alur-check-build.png){width=5.4cm}
 
 Pandoc menangani konversi dokumen [@pandoc2024]. Sebelum DOCX ada, filter JSON Python mengubah AST untuk caption, daftar isi, persamaan, daftar, istilah, dan heading; setelah DOCX terbentuk, package pass mengatur section, numbering, field, dan verifikasi paket Office Open XML [@iso2021openxml]. Sumber Markdown yang sama dipakai untuk DOCX. PDF diekspor manual dari DOCX melalui Microsoft Word setelah pengguna memperbarui field dengan Ctrl+A lalu F9.
 
