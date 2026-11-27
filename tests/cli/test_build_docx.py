@@ -410,8 +410,13 @@ def test_package_adapter_delegates_to_document_package(
     events: list[tuple[str, object]] = []
 
     class _FakePackage:
-        def save(self, path: str | Path) -> None:
-            events.append(("save", Path(path)))
+        def save(
+            self,
+            path: str | Path,
+            *,
+            caption_labels: dict[str, str] | None = None,
+        ) -> None:
+            events.append(("save", Path(path), caption_labels))
 
     loaded = _FakePackage()
 
@@ -425,10 +430,9 @@ def test_package_adapter_delegates_to_document_package(
     def fake_verify(
         package: object,
         *,
-        require_caption_fields: bool = False,
         caption_labels: dict[str, str] | None = None,
     ) -> None:
-        events.append(("verify", (package, require_caption_fields, caption_labels)))
+        events.append(("verify", (package, caption_labels)))
 
     monkeypatch.setattr(package_module.DocumentPackage, "load", fake_load)
     monkeypatch.setattr(package_module, "apply_sections", fake_apply)
@@ -437,14 +441,15 @@ def test_package_adapter_delegates_to_document_package(
     adapter = DocumentPackageAdapter()
     adapter.open(tmp_path / "raw.docx")
     adapter.apply_sections(["body"])
-    adapter.verify()
+    labels = {"table": "Tabel"}
+    adapter.verify(caption_labels=labels)
     adapter.save(tmp_path / "final.docx")
 
     assert events == [
         ("open", tmp_path / "raw.docx"),
         ("sections", (loaded, ("body",))),
-        ("verify", (loaded, True, None)),
-        ("save", tmp_path / "final.docx"),
+        ("verify", (loaded, labels)),
+        ("save", tmp_path / "final.docx", labels),
     ]
 
 

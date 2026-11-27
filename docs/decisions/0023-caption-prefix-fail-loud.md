@@ -2,7 +2,9 @@
 
 > **Superseded oleh [ADR 0024](0024-clean-room-docx-engine.md).** Caption di
 > `document.md` wajib judul saja; prefix asing menjadi error, dan parser
-> prefix dihapus.
+> prefix dihapus untuk penomoran/penulisan ulang. Pengenal prefix read-only
+> dihidupkan kembali oleh
+> [ADR 0026](0026-caption-prefix-verifier.md) untuk filter dan verifier.
 
 - Status: superseded by ADR 0024
 - Tanggal: 2026-11-17

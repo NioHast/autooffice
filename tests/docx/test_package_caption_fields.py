@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from lxml import etree
 
 from autooffice.docx.package import (
@@ -12,6 +13,7 @@ from autooffice.docx.package import (
     write_field,
 )
 from autooffice.docx.package.docx import W
+from autooffice.docx.package.errors import PackageVerifyError
 from autooffice.docx.package.verify import FIELD_CODE
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -109,15 +111,12 @@ def _caption(
 def _violations(
     package: DocumentPackage,
     labels: dict[str, str] | None = None,
-    *,
-    required: bool = True,
 ) -> list[str]:
     """Pesan pelanggaran field pada package."""
     return [
         violation.message
         for violation in verify_package(
             package,
-            require_caption_fields=required,
             caption_labels=CAPTION_LABELS if labels is None else labels,
         )
         if violation.code == FIELD_CODE
@@ -199,7 +198,7 @@ def test_caption_without_seq_is_rejected() -> None:
 def test_ordinary_numbered_title_is_accepted() -> None:
     package = _package()
     paragraph = _paragraph("TableCaption")
-    _text_run(paragraph, "Siklus 2. Tahapan")
+    _text_run(paragraph, "Siklus 2.1 Tahapan")
     _insert(package, paragraph)
 
     assert _violations(package) == []
@@ -333,16 +332,41 @@ def test_tc_without_seq_is_rejected_when_required() -> None:
     assert any("field TC" in message for message in violations)
 
 
-def test_tc_without_seq_is_rejected_in_normal_mode() -> None:
+def test_save_rejects_manual_prefix_with_labels(tmp_path: Path) -> None:
     package = _package()
-    paragraph = _paragraph("TableCaption")
-    _text_run(paragraph, "Judul tanpa nomor")
-    write_field(paragraph, 'TC "Judul" \\f "Tabel" \\l 1')
+    paragraph = _paragraph("ImageCaption")
+    _text_run(paragraph, "Gambar:2.1 Data")
     _insert(package, paragraph)
 
-    violations = _violations(package, required=False)
-    assert len(violations) == 1
-    assert "field TC" in violations[0]
+    with pytest.raises(PackageVerifyError, match="tidak memuat field SEQ"):
+        package.save(tmp_path / "out.docx", caption_labels=CAPTION_LABELS)
+
+
+def test_save_accepts_ordinary_numbered_title(tmp_path: Path) -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Siklus 2.1 Tahapan")
+    _insert(package, paragraph)
+    destination = tmp_path / "out.docx"
+
+    package.save(destination, caption_labels=CAPTION_LABELS)
+
+    assert destination.is_file()
+
+
+def test_save_custom_labels_ignore_inactive_prefix(tmp_path: Path) -> None:
+    package = _package()
+    paragraph = _paragraph("TableCaption")
+    _text_run(paragraph, "Tabel 2.1 Data")
+    _insert(package, paragraph)
+    destination = tmp_path / "out.docx"
+
+    package.save(
+        destination,
+        caption_labels={"table": "Tab", "figure": "Gbr", "equation": "Pers"},
+    )
+
+    assert destination.is_file()
 
 
 def test_custom_labels_reject_active_prefixes() -> None:

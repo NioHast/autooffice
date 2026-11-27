@@ -50,6 +50,7 @@ class _PackageAdapter:
 
     def __init__(self) -> None:
         self._package: DocumentPackage | None = None
+        self._caption_labels: Mapping[str, str] | None = None
 
     def open(self, path: str | Path) -> None:
         """Buka DOCX mentah hasil Pandoc."""
@@ -71,17 +72,14 @@ class _PackageAdapter:
         """Verifikasi package sebelum disimpan."""
         if self._package is None:
             raise RuntimeError("package belum dibuka")
-        verify_or_raise(
-            self._package,
-            require_caption_fields=True,
-            caption_labels=caption_labels,
-        )
+        self._caption_labels = caption_labels
+        verify_or_raise(self._package, caption_labels=caption_labels)
 
     def save(self, path: str | Path) -> None:
         """Simpan package final."""
         if self._package is None:
             raise RuntimeError("package belum dibuka")
-        self._package.save(path)
+        self._package.save(path, caption_labels=self._caption_labels)
 
 
 def _prepare_source(root: Path) -> Path:
@@ -680,7 +678,11 @@ def test_display_math_outside_top_level_is_not_numbered(
 
 
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
-def test_disabled_captions_reject_manual_numbered_caption(tmp_path: Path) -> None:
+@pytest.mark.parametrize("caption", [": Tabel 1.1 Manual", ": Gambar:2.1 Data"])
+def test_disabled_captions_reject_manual_prefix(
+    tmp_path: Path,
+    caption: str,
+) -> None:
     source = tmp_path / "document.md"
     source.write_text(
         "---\n"
@@ -693,7 +695,7 @@ def test_disabled_captions_reject_manual_numbered_caption(tmp_path: Path) -> Non
         "  figure: {label: Gambar}\n"
         "---\n\n"
         "# Bab\n\n"
-        ": Tabel 1.1 Manual\n\n"
+        f"{caption}\n\n"
         "| Kolom | Nilai |\n"
         "| --- | --- |\n"
         "| A | 1 |\n",
@@ -718,7 +720,7 @@ def test_disabled_captions_allow_ordinary_numbered_title(tmp_path: Path) -> None
         "  figure: {label: Gambar}\n"
         "---\n\n"
         "# Bab\n\n"
-        ": Siklus 2. Tahapan\n\n"
+        ": Siklus 2.1 Tahapan\n\n"
         "| Kolom | Nilai |\n"
         "| --- | --- |\n"
         "| A | 1 |\n",

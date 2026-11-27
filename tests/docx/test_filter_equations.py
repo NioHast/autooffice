@@ -291,6 +291,18 @@ def test_equation_before_chapter_is_rejected() -> None:
         _applied(_equation("x^2"))
 
 
+def test_malformed_div_is_ignored_without_equation_label() -> None:
+    attributes = ["", [], [["custom-style", "Equation"]]]
+    paragraph = {"t": "Para", "c": [_display("x^2")]}
+    malformed = (
+        {"t": "Div", "c": [attributes]},
+        {"t": "Div", "c": [attributes, [paragraph], "extra"]},
+    )
+    document = _document(_header(), *malformed)
+
+    assert equations.apply(document, {}) == document
+
+
 def test_malformed_math_node_is_rejected() -> None:
     malformed = {"t": "Para", "c": [{"t": "Math", "c": [{"t": "DisplayMath"}]}]}
 

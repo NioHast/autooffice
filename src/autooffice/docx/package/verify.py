@@ -87,9 +87,8 @@ REFERENCE_FIX = "Gunakan reference bawaan atau jalankan `uv run python tools/ref
 
 @dataclass(frozen=True)
 class _CaptionExpectation:
-    """Status verifikasi caption dan label aktif untuk parser prefix."""
+    """Label aktif untuk parser prefix caption."""
 
-    required: bool
     labels: Mapping[str, str]
 
 
@@ -437,24 +436,18 @@ def _without_seq_violations(
         )
     if not literal.strip():
         return violations
-    if expectation.required:
-        if style == EQUATION_STYLE:
-            if REQUIRED_EQUATION_PATTERN.match(literal) is None:
-                return violations
-        elif (
-            find_prefix(
-                literal,
-                (*expectation.labels.values(), *ENGLISH_LABELS),
-            )
-            is None
-        ):
+    if style == EQUATION_STYLE:
+        if REQUIRED_EQUATION_PATTERN.match(literal) is None:
             return violations
-        violations.append(_field_violation(f"{label} tidak memuat field SEQ: {literal.strip()!r}"))
-        return violations
-    if _literal_pattern(style).match(literal) is not None:
-        violations.append(
-            _field_violation(f"{label} memuat nomor literal tanpa field SEQ: {literal.strip()!r}")
+    elif (
+        find_prefix(
+            literal,
+            (*expectation.labels.values(), *ENGLISH_LABELS),
         )
+        is None
+    ):
+        return violations
+    violations.append(_field_violation(f"{label} tidak memuat field SEQ: {literal.strip()!r}"))
     return violations
 
 
@@ -515,7 +508,6 @@ def _next_table_is_layout(paragraph: etree._Element) -> bool:
 def _caption_violations(
     package: DocumentPackage,
     *,
-    require_caption_fields: bool,
     caption_labels: Mapping[str, str] | None,
 ) -> list[Violation]:
     """Caption dan persamaan wajib memakai field ``SEQ`` native.
@@ -529,7 +521,6 @@ def _caption_violations(
     if body is None:
         return []
     expectation = _CaptionExpectation(
-        required=require_caption_fields,
         labels={} if caption_labels is None else caption_labels,
     )
     violations: list[Violation] = []
@@ -699,7 +690,6 @@ def verify_reference_styles(package: DocumentPackage) -> None:
 def verify_package(
     package: DocumentPackage,
     *,
-    require_caption_fields: bool = False,
     caption_labels: Mapping[str, str] | None = None,
 ) -> tuple[Violation, ...]:
     """Jalankan seluruh pemeriksaan read-only dan kembalikan pelanggaran."""
@@ -711,13 +701,7 @@ def verify_package(
         violations.extend(_style_violations(package))
         violations.extend(_section_violations(package))
         violations.extend(_field_violations(package))
-        violations.extend(
-            _caption_violations(
-                package,
-                require_caption_fields=require_caption_fields,
-                caption_labels=caption_labels,
-            )
-        )
+        violations.extend(_caption_violations(package, caption_labels=caption_labels))
         violations.extend(_list_field_violations(package))
         violations.extend(_footnote_violations(package))
     except PackageError as error:
@@ -728,16 +712,11 @@ def verify_package(
 def verify_or_raise(
     package: DocumentPackage,
     *,
-    require_caption_fields: bool = False,
     caption_labels: Mapping[str, str] | None = None,
 ) -> None:
     """Lempar :class:`PackageVerifyError` bila verifikasi menemukan pelanggaran."""
 
-    problems = verify_package(
-        package,
-        require_caption_fields=require_caption_fields,
-        caption_labels=caption_labels,
-    )
+    problems = verify_package(package, caption_labels=caption_labels)
     if not problems:
         return
     details = "; ".join(f"{problem.code} {problem.part}: {problem.message}" for problem in problems)
