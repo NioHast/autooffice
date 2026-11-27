@@ -5,7 +5,7 @@
   "build": {
     "status": "ok"
   },
-  "docx_sha256": "4d88e5027c1190c48e17530f8faed6d0a18485d4a6ee0965a332d31864347bfb",
+  "docx_sha256": "e3da444865d18853fa39ab35742a59e290da3e2494cc5f32a38133e9df4312c1",
   "docx_file": "Tugas.docx",
   "paragraph_count": 142,
   "table_count": 2,
@@ -421,7 +421,7 @@
     },
     {
       "index": 41,
-      "style": "TableofFigures",
+      "style": "ListHeading",
       "text": "DAFTAR TABEL",
       "jc": null,
       "spacing": null,
@@ -443,7 +443,7 @@
     },
     {
       "index": 43,
-      "style": "TableofFigures",
+      "style": "ListHeading",
       "text": "DAFTAR GAMBAR",
       "jc": null,
       "spacing": null,

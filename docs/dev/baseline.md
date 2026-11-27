@@ -44,11 +44,11 @@ baca Word. Build memakai `reference.docx` dan filter dari commit yang sama.
 
 | Contoh | sha256 | Halaman |
 | --- | --- | ---: |
-| thesis-single | `4d88e5027c1190c48e17530f8faed6d0a18485d4a6ee0965a332d31864347bfb` | 21 |
-| proposal-single | `5bec063792831118eb3800b69e8f4bff9ab6febb5105428659dcbcda0e126ead` | 9 |
-| assignment-single | `fb39ae0934fc289854e526a995db88d47dc5aa5457e1939bcb334d65d3eff1e1` | 8 |
+| thesis-single | `e3da444865d18853fa39ab35742a59e290da3e2494cc5f32a38133e9df4312c1` | 21 |
+| proposal-single | `5142510aa1e6b34935ec310316495d7cf84f1517fe747d5b324be010ef5a5a86` | 9 |
+| assignment-single | `995fe1867222c59cbacbdcaaa8610ac719b86536d8b757307255ca3deee63d90` | 8 |
 
-Baseline ini dikonfirmasi ulang pada `main` `f5de8aa` setelah empat perbaikan pipeline (citeproc, tulis-sekali, comparator, helper intermediate): hash dan halaman identik.
+Baseline ini diperbarui pada `feat/docx-rebaseline` setelah gaya tabel dan judul daftar berubah: sel tabel tidak lagi mewarisi indent dan justify, border tabel menjadi 1 pt hitam (`sz=8`, `color=000000`), header kolom rata tengah, dan judul daftar gambar/tabel memakai `ListHeading` (center+bold). Ketiga contoh dibangun dua kali ke direktori berbeda dan byte-identik; jumlah halaman tetap diukur Word COM read-only tanpa update field.
 
 ## Kondisi pengukuran
 
@@ -160,10 +160,10 @@ Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
 
 ### Baseline DOCX tetap berlaku
 
-Ketiga contoh DOCX dibangun ulang pada `bc14f4e` dan hash-nya sama dengan
-tabel di atas: `4d88e502` (thesis), `5bec0637` (proposal), `fb39ae09`
-(assignment). Karena byte identik, jumlah halaman yang tercatat tetap berlaku;
-angka DOCX tidak diubah.
+Ketiga contoh DOCX dibangun ulang pada `feat/docx-rebaseline` dan hash-nya
+sama dengan tabel di atas: `e3da4448` (thesis), `5142510a` (proposal),
+`995fe186` (assignment). Jumlah halaman tetap 21, 9, dan 8; perubahan hanya
+pada gaya tabel dan judul daftar, bukan isi naskah.
 
 ### Cara menghasilkan ulang
 
