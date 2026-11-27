@@ -100,10 +100,11 @@ Registry menjalankan transformasi dengan urutan tetap:
    body dengan `TableCell`, `TableCellRight`, atau `TableCellCenter` mengikuti
    perataan kolom; sel non-paragraf dibiarkan. Tabel yang didahului marker
    `<!-- tabel-transparan -->` memakai `tblStyle` `TableLayout` tanpa border
-   dan tanpa style peran sel. Batasan: sel yang berisi list, code block,
-   figure, atau persamaan tidak mendapat style peran dan perataan kolom karena
-   `w:pStyle` hanya berlaku pada paragraf; memperbaikinya butuh package pass
-   setelah render yang dilarang.
+   dan tanpa style peran sel. Batasan: sel yang berisi list, code block, atau
+   figure tidak mendapat style peran dan perataan kolom karena `w:pStyle` hanya
+   berlaku pada paragraf; memperbaikinya butuh package pass setelah render yang
+   dilarang. Display math berbentuk `Para [Math]` sehingga tetap mendapat style
+   peran.
 3. `toc` mengganti marker `<!-- daftar-isi -->` dengan judul `TOCHeading` dan
    satu field `TOC`.
 4. `equations` memberi nomor `(bab.n)` pada persamaan display.

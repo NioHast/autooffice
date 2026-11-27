@@ -12,10 +12,11 @@ Pandoc hanya memetakan ``custom-style`` menjadi ``w:pStyle`` bila ``Div``
 membungkus ``Para``. Sel tabel Markdown umumnya berisi ``Plain``, jadi blok itu
 diubah menjadi ``Para`` lebih dulu.
 
-Batasan: blok non-paragraf di dalam sel (list, code block, figure, persamaan)
-dibiarkan apa adanya. Blok itu tidak mendapat style peran dan perataan kolom
-tidak berlaku karena ``w:pStyle`` hanya menempel pada paragraf, bukan wadah
-blok; memperbaikinya memerlukan package pass setelah render yang dilarang.
+Batasan: blok non-paragraf di dalam sel (list, code block, figure) dibiarkan
+apa adanya. Blok itu tidak mendapat style peran dan perataan kolom tidak
+berlaku karena ``w:pStyle`` hanya menempel pada paragraf, bukan wadah blok;
+memperbaikinya memerlukan package pass setelah render yang dilarang. Display
+math tetap berupa ``Para [Math]`` sehingga mendapat style peran.
 """
 
 from collections.abc import Mapping
@@ -30,6 +31,7 @@ from ..reference_styles import (
     TABLE_LAYOUT_STYLE,
     TABLE_ROLE_STYLE_IDS,
 )
+from ..validate.markers import TABLE_TRANSPARENT_MARKER_NAMES, marker_name
 
 __all__ = [
     "TABLE_CELL_CENTER_STYLE",
@@ -74,17 +76,16 @@ def _style_blocks(value: object) -> Any:
 
 
 def _is_layout_marker(block: object) -> bool:
-    """True bila blok adalah ``RawBlock`` html ``tabel-transparan``."""
+    """True bila blok adalah ``RawBlock`` html marker ``tabel-transparan``."""
     if not isinstance(block, dict) or block.get("t") != "RawBlock":
         return False
     content = block.get("c")
-    return (
-        isinstance(content, list)
-        and len(content) >= 2
-        and content[0] == "html"
-        and isinstance(content[1], str)
-        and "tabel-transparan" in content[1]
-    )
+    if not isinstance(content, list) or len(content) < 2 or content[0] != "html":
+        return False
+    text = content[1]
+    if not isinstance(text, str):
+        return False
+    return marker_name(text) in TABLE_TRANSPARENT_MARKER_NAMES
 
 
 def _style_layout_table(table: dict[str, Any]) -> dict[str, Any]:

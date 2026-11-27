@@ -199,8 +199,16 @@ def test_cell_alignment_is_reset_to_default() -> None:
     assert body_cell[1] == ALIGN_DEFAULT
 
 
-def test_layout_marker_sets_table_layout_without_cell_styles() -> None:
-    marker = {"t": "RawBlock", "c": ["html", "<!-- tabel-transparan -->"]}
+@pytest.mark.parametrize(
+    "marker_text",
+    [
+        "<!-- tabel-transparan -->",
+        "<!-- TABEL-TRANSPARAN -->",
+        "<!-- Tabel-Transparan -->",
+    ],
+)
+def test_layout_marker_sets_table_layout_without_cell_styles(marker_text: str) -> None:
+    marker = {"t": "RawBlock", "c": ["html", marker_text]}
     document = _document(marker, _table(_row("Kiri", "Kanan"), _row("satu", "dua")))
 
     result = tables.apply(document, {})
@@ -210,6 +218,27 @@ def test_layout_marker_sets_table_layout_without_cell_styles() -> None:
     header_cell = table["c"][3][1][0][1][0]
     assert header_cell[4][0]["t"] == "Plain"
     assert header_cell[1] == ALIGN_DEFAULT
+
+
+@pytest.mark.parametrize(
+    "marker_text",
+    [
+        "<!-- jangan pakai tabel-transparan -->",
+        "<div>tabel-transparan</div>",
+        "<!-- tabel-transparan tambahan -->",
+    ],
+)
+def test_non_marker_html_keeps_content_style(marker_text: str) -> None:
+    marker = {"t": "RawBlock", "c": ["html", marker_text]}
+    document = _document(marker, _table(_row("Kiri", "Kanan"), _row("satu", "dua")))
+
+    result = tables.apply(document, {})
+
+    table = result["blocks"][1]
+    assert not any(pair[0] == "custom-style" for pair in table["c"][0][2])
+    header, body = _block_styles(result)
+    assert header == ["TableHeader", "TableHeader"]
+    assert body == ["TableCell", "TableCell"]
 
 
 def test_table_without_caption_marker_keeps_content_style() -> None:
@@ -254,6 +283,19 @@ def test_non_paragraph_cell_blocks_are_left_unstyled(block: dict[str, Any]) -> N
     assert cell[4][0]["t"] == block["t"]
     assert cell[1] == ALIGN_DEFAULT
     assert "custom-style" not in str(cell)
+
+
+def test_display_math_paragraph_gets_role_style() -> None:
+    math = {"t": "Math", "c": [{"t": "DisplayMath"}, "x"]}
+    body_cell = [["", [], []], ALIGN_DEFAULT, 1, 1, [{"t": "Para", "c": [math]}]]
+    body = [["", [], []], [body_cell]]
+    document = _document(_table(_row("Rumus"), body))
+
+    result = tables.apply(document, {})
+
+    cell = result["blocks"][0]["c"][4][0][3][0][1][0]
+    assert cell[4][0]["t"] == "Div"
+    assert cell[4][0]["c"][0][2] == [["custom-style", "TableCell"]]
 
 
 def test_transform_is_idempotent() -> None:
@@ -376,7 +418,7 @@ def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
 def test_pandoc_writes_table_layout_without_borders_or_role_styles(tmp_path: Path) -> None:
     markdown = tmp_path / "layout.md"
     markdown.write_text(
-        "# Bab\n\n<!-- tabel-transparan -->\n\n| Kiri | Kanan |\n| --- | --- |\n| satu | dua |\n",
+        "# Bab\n\n<!-- TABEL-TRANSPARAN -->\n\n| Kiri | Kanan |\n| --- | --- |\n| satu | dua |\n",
         encoding="utf-8",
     )
     filtered = tables.apply(_pandoc_json(markdown), {})

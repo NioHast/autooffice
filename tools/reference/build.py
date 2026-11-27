@@ -1076,11 +1076,11 @@ def _add_table_borders(tbl_pr: etree._Element, spec: ReferenceSpec) -> None:
 
 
 def _add_table_no_borders(tbl_pr: etree._Element) -> None:
-    """Tambahkan border kosong pada ``w:tblPr`` untuk tabel bergambar."""
+    """Tambahkan border kosong pada ``w:tblPr`` untuk ``TableLayout``/``FigureTable``."""
 
     borders = etree.SubElement(tbl_pr, _w("tblBorders"))
-    # Tabel gambar tidak menggambar border; border 1 pt milik tabel isi tidak
-    # boleh membingkai gambar.
+    # Tabel layout dan tabel gambar tidak menggambar border; border 1 pt milik
+    # tabel isi tidak boleh membingkainya.
     for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
         border = etree.SubElement(borders, _w(side))
         border.set(_w("val"), "nil")

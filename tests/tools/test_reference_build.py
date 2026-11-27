@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
+from autooffice.docx.reference_styles import REQUIRED_STYLE_IDS
+
 ROOT = Path(__file__).resolve().parents[2]
 BUILD_SCRIPT = ROOT / "tools" / "reference" / "build.py"
 CHECK_SCRIPT = ROOT / "tools" / "reference" / "check_ref.py"
@@ -21,47 +23,6 @@ DATA_REFERENCE_DOCX = (
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-
-REQUIRED_STYLE_IDS = frozenset(
-    {
-        "Normal",
-        "BodyText",
-        "Heading1",
-        "Heading2",
-        "Heading3",
-        "TableCaption",
-        "ImageCaption",
-        "SourceCode",
-        "VerbatimChar",
-        "TOC1",
-        "TOC2",
-        "TOC3",
-        "TOCHeading",
-        "ListHeading",
-        "TableofFigures",
-        "Table",
-        "TableHeader",
-        "TableCell",
-        "TableCellRight",
-        "TableCellCenter",
-        "TableLayout",
-        "Figure",
-        "ListParagraph",
-        "Hyperlink",
-        "Bibliography",
-        "ForeignTerm",
-        "AbstractBody",
-        "AbstractKeywords",
-        "CoverTitle",
-        "CoverSubtitle",
-        "CoverName",
-        "CoverInstitution",
-        "CoverCourse",
-        "CoverLecturer",
-        "CoverImage",
-        "CoverLine",
-    }
-)
 
 PNG_BYTES = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="

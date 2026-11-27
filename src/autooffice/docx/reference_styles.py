@@ -5,6 +5,49 @@ Pandoc membuang format yang diminta, jadi pipeline memeriksa keberadaan dan
 tipe style sebelum menjalankan Pandoc.
 """
 
+REQUIRED_STYLE_IDS = frozenset(
+    {
+        "Normal",
+        "BodyText",
+        "Heading1",
+        "Heading2",
+        "Heading3",
+        "TableCaption",
+        "ImageCaption",
+        "SourceCode",
+        "VerbatimChar",
+        "TOC1",
+        "TOC2",
+        "TOC3",
+        "TOCHeading",
+        "ListHeading",
+        "TableofFigures",
+        "Table",
+        "TableHeader",
+        "TableCell",
+        "TableCellRight",
+        "TableCellCenter",
+        "TableLayout",
+        "FigureTable",
+        "Figure",
+        "ListParagraph",
+        "Hyperlink",
+        "Bibliography",
+        "ForeignTerm",
+        "AbstractBody",
+        "AbstractKeywords",
+        "Equation",
+        "CoverTitle",
+        "CoverSubtitle",
+        "CoverName",
+        "CoverInstitution",
+        "CoverCourse",
+        "CoverLecturer",
+        "CoverImage",
+        "CoverLine",
+    }
+)
+
 LIST_HEADING_STYLE = "ListHeading"
 TABLE_HEADER_STYLE = "TableHeader"
 TABLE_CELL_STYLE = "TableCell"

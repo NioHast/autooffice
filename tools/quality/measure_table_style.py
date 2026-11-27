@@ -29,7 +29,11 @@ from typing import Any
 WD_WITH_IN_TABLE = 12
 WD_STATISTIC_PAGES = 2
 HEADER_ALIGNMENT = 1
-BODY_ALIGNMENT = 0
+BODY_ALIGNMENTS = {
+    "TableCell": 0,
+    "TableCellRight": 2,
+    "TableCellCenter": 1,
+}
 BOLD = -1
 BORDER_LINE_STYLE_NONE = 0
 BORDER_LINE_STYLE_SINGLE = 1
@@ -86,17 +90,33 @@ def _body_columns(table: Any) -> list[dict[str, Any]]:
     ]
 
 
+def _border(border: Any) -> dict[str, int]:
+    """Ambil nilai satu objek border Word."""
+    return {
+        "line_style": int(border.LineStyle),
+        "width": int(border.LineWidth),
+        "color": int(border.Color),
+    }
+
+
 def _borders(table: Any) -> dict[str, dict[str, int]]:
     """Ukur border efektif satu tabel dari Word."""
-    result: dict[str, dict[str, int]] = {}
-    for name, index in BORDER_SIDES:
-        border = table.Borders(index)
-        result[name] = {
-            "line_style": int(border.LineStyle),
-            "width": int(border.LineWidth),
-            "color": int(border.Color),
-        }
-    return result
+    return {name: _border(table.Borders(index)) for name, index in BORDER_SIDES}
+
+
+def _cell_borders(cell: Any) -> dict[str, dict[str, int]]:
+    """Ukur empat border luar satu sel.
+
+    Word tidak menyediakan ``insideH``/``insideV`` pada objek ``Cell``; border
+    dalam tetap diperiksa pada level tabel.
+    """
+    sides = (
+        ("top", -1),
+        ("left", -2),
+        ("bottom", -3),
+        ("right", -4),
+    )
+    return {name: _border(cell.Borders(index)) for name, index in sides}
 
 
 def _table(table: Any, index: int) -> dict[str, Any]:
@@ -111,6 +131,10 @@ def _table(table: Any, index: int) -> dict[str, Any]:
         "body": body,
         "body_columns": _body_columns(table),
         "borders": _borders(table),
+        "cell_borders": [
+            _cell_borders(table.Range.Cells(index))
+            for index in range(1, table.Range.Cells.Count + 1)
+        ],
     }
 
 
@@ -186,25 +210,9 @@ def _check_content_table(table: dict[str, Any]) -> list[str]:
     if body is None:
         failures.append(f"{prefix}: baris body tidak ditemukan")
     else:
-        if body["alignment"] != BODY_ALIGNMENT:
-            failures.append(
-                f"{prefix}: body align {body['alignment']}, diharapkan {BODY_ALIGNMENT}"
-            )
+        failures.extend(_body_alignment_failure(prefix, "body", body))
     for index, column in enumerate(table.get("body_columns") or [], start=1):
-        style = column["style"]
-        if style == "TableCellRight" and column["alignment"] != 2:
-            failures.append(
-                f"{prefix}: body kolom {index} align {column['alignment']}, diharapkan 2 (right)"
-            )
-        if style == "TableCellCenter" and column["alignment"] != 1:
-            failures.append(
-                f"{prefix}: body kolom {index} align {column['alignment']}, diharapkan 1 (center)"
-            )
-        if style == "TableCell" and column["alignment"] != BODY_ALIGNMENT:
-            failures.append(
-                f"{prefix}: body kolom {index} align {column['alignment']}, "
-                f"diharapkan {BODY_ALIGNMENT} (left)"
-            )
+        failures.extend(_body_alignment_failure(prefix, f"body kolom {index}", column))
     borders = table.get("borders") or {}
     if not borders:
         failures.append(f"{prefix}: border tidak ditemukan")
@@ -220,17 +228,52 @@ def _check_content_table(table: dict[str, Any]) -> list[str]:
     return failures
 
 
+def _body_alignment_failure(
+    prefix: str,
+    label: str,
+    cell: dict[str, Any],
+) -> list[str]:
+    """Bandingkan perataan sel body dengan perataan style perannya."""
+    expected = BODY_ALIGNMENTS.get(cell["style"])
+    if expected is None:
+        return [f"{prefix}: {label} style {cell['style']} bukan style peran tabel"]
+    if cell["alignment"] != expected:
+        return [
+            f"{prefix}: {label} style {cell['style']} align {cell['alignment']}, "
+            f"diharapkan {expected}"
+        ]
+    return []
+
+
 def _check_layout_table(table: dict[str, Any]) -> list[str]:
-    """Periksa tabel layout: seluruh border harus tidak ada."""
+    """Periksa tabel layout: seluruh border tabel dan sel harus tidak ada.
+
+    ``wdUndefined`` hanya diterima bila semua sel juga melaporkan border tanpa
+    garis. Nilai itu tidak otomatis dianggap aman karena Word memakainya untuk
+    campuran border juga.
+    """
     prefix = f"tabel {table['index']}"
     failures: list[str] = []
     no_border = {BORDER_LINE_STYLE_NONE, BORDER_LINE_STYLE_UNDEFINED}
-    for name, value in (table.get("borders") or {}).items():
+    borders = table.get("borders") or {}
+    if not borders:
+        failures.append(f"{prefix}: border layout tidak ditemukan")
+    for name, value in borders.items():
         if value["line_style"] not in no_border:
             failures.append(
                 f"{prefix}: border layout {name} style {value['line_style']}, "
                 "diharapkan tanpa border"
             )
+    cells = table.get("cell_borders") or []
+    if not cells:
+        failures.append(f"{prefix}: border sel layout tidak ditemukan")
+    for index, cell in enumerate(cells, start=1):
+        for name, value in cell.items():
+            if value["line_style"] not in no_border:
+                failures.append(
+                    f"{prefix}: border sel {index} {name} style {value['line_style']}, "
+                    "diharapkan tanpa border"
+                )
     return failures
 
 

@@ -66,6 +66,7 @@ RUN_FORMATTING_TAGS = ("rFonts", "sz")
 STYLE_REFERENCE_TAGS = ("pStyle", "rStyle", "tblStyle")
 EXEMPT_STYLE_TOKENS = ("caption", "table", "code", "verbatim", "source")
 BIBLIOGRAPHY_STYLE_TOKEN = "bibliography"
+REFERENCE_FIX = "Gunakan reference bawaan atau jalankan `uv run python tools/reference/build.py`."
 
 
 @dataclass(frozen=True)
@@ -443,7 +444,7 @@ def verify_reference_styles(package: DocumentPackage) -> None:
     berasal dari salinan lama atau file yang diedit manual.
     """
     if not package.has_part(STYLES_PART):
-        raise PackageVerifyError(f"{STYLES_PART} tidak ada pada reference")
+        raise PackageVerifyError(f"reference tidak memiliki {STYLES_PART}. {REFERENCE_FIX}")
     present = _style_types(package)
     missing = sorted(set(REQUIRED_REFERENCE_STYLES) - set(present))
     wrong_type = sorted(
@@ -461,8 +462,8 @@ def verify_reference_styles(package: DocumentPackage) -> None:
     raise PackageVerifyError(
         "reference tidak memiliki style wajib bertipe benar ("
         + "; ".join(details)
-        + "). Gunakan reference bawaan atau jalankan "
-        "`uv run python tools/reference/build.py`."
+        + "). "
+        + REFERENCE_FIX
     )
 
 
