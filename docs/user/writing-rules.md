@@ -12,6 +12,8 @@ editorial; paket AutoOffice tidak menyertakan pemeriksa prosa terpisah.
 - [Istilah asing](#istilah-asing)
 - [Glosarium](#glosarium)
 - [Pemeriksaan otomatis](#pemeriksaan-otomatis)
+- [Copy checker deck](#copy-checker-deck)
+- [Checklist editorial](#checklist-editorial)
 - [Presedensi](#presedensi)
 - [Contoh](#contoh)
 
@@ -118,9 +120,42 @@ glosarium.
 ## Pemeriksaan otomatis
 
 AutoOffice tidak menyertakan pemeriksa prosa terpisah. `autooffice check`
-memvalidasi skema front matter, caption tabel dan alt text gambar, serta urutan
+memvalidasi skema front matter, caption tabel, alt text gambar, dan urutan
 heading body, bukan gaya prosa. Glosarium divalidasi saat build, bukan saat
 `check`. Aturan di halaman ini dipakai saat review editorial.
+
+## Copy checker deck
+
+Deck memakai copy checker deterministik: tidak ada LLM, tidak ada jaringan, dan
+tidak ada pemeriksaan selera. Hanya tiga rule yang didukung:
+
+| Rule | Yang ditolak | Sifat |
+| --- | --- | --- |
+| `banned_phrases` | Frasa stok Indonesia dan Inggris | error |
+| `dash` | Em dash U+2014 dan en dash U+2013 | error |
+| `sentence_length` | Kalimat lebih dari 25 kata (dapat dikonfigurasi) | warning |
+
+Error menghentikan build sebelum render; warning dicetak dan build tetap jalan.
+Escape hatch hanya `copy.yaml`: severity, disable, atau allowlist dengan alasan.
+Nama rule lama di luar tiga rule itu ditolak saat load dengan
+`DECK-COPY-UNSUPPORTED-RULE`; daftar dan detail ada di
+[kontrak copy](../contracts/copy.md). Kriteria di baliknya tetap bisa dipakai
+sebagai checklist editorial, bukan gate mesin.
+
+## Checklist editorial
+
+- Setiap klaim penting punya angka, nama, atau sumber.
+- Tidak ada superlatif tanpa pembanding dan tidak ada atribusi samar.
+- Setiap kalimat membawa satu informasi baru; pembuka langsung menyebut hal
+  konkret.
+- Daftar memakai jumlah item sesuai isi, bukan demi irama.
+- Label dua fragmen sudah diganti frasa benda yang jelas.
+- Istilah teknis dan angka tidak diubah hanya demi gaya.
+- Transkrip Indonesia dan Inggris menyampaikan isi yang sama.
+
+Alur kerja: tulis naskah dalam bahasa utama deck, jalankan `check` atau `build`,
+perbaiki seluruh error, tinjau warning, lalu jalankan checklist ini sebelum
+review manusia.
 
 ## Presedensi
 

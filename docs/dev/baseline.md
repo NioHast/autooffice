@@ -125,13 +125,10 @@ kualitas visual.
 
 ### Template
 
-| Template | sha256 |
-| --- | --- |
-| `template-indigo.pptx` | `ff90c26dde46d7feb92c110597e8af105e4cc891e4dfe811e93b08f7f4c6f819` |
-| `template-hitam.pptx` | `aa96f669c02216b74059ef1452a1481a647f4c69c3317dc1195580106813ca6b` |
-
-Kedua nilai sama dengan `src/autooffice/deck/data/templates/templates.sha256`
-dan lolos `sha256sum -c templates.sha256` dari direktori template.
+Hash kedua template adalah isi
+`src/autooffice/deck/data/templates/templates.sha256`. Nilainya tidak disalin di
+sini; `sha256sum -c templates.sha256` dari direktori template memverifikasi
+keduanya. Bila template berubah, perbarui berkas hash itu, bukan tabel manual.
 
 ### Baseline
 
@@ -156,8 +153,8 @@ hash karena nama berkas input tidak masuk byte output.
 `deck-corpus` membutuhkan `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` yang
 valid. Bila keduanya tidak tersedia, checker mencetak
 `[LEWATI] deck-corpus: ...` dan keluar 0, sehingga gate tidak memeriksa output
-demo pada kondisi itu. Untuk verifikasi rilis, set
-`AUTOOFFICE_REQUIRE_CORPUS=1` agar kondisi itu menjadi kegagalan.
+demo pada kondisi itu. Mode ketat untuk verifikasi rilis mengikuti
+[quality-gates](quality-gates.md#langkah-gate).
 
 ### Re-baseline `bc14f4e`
 
@@ -188,14 +185,9 @@ engine atau output deck. Jumlah slide tidak berubah: demo 26 slide, metpen 15
 slide; warning kedua deck tetap kosong. Template tidak berubah sejak `5f60606`,
 jadi kedua hash template tetap sama.
 
-| Artefak | Hash baru |
-| --- | --- |
-| Metpen | `c17cd412a6da2a6115933b2bab77d66c9b385fb1195994c67e2ca537d3f448bf` |
-| `template-indigo.pptx` | `ff90c26dde46d7feb92c110597e8af105e4cc891e4dfe811e93b08f7f4c6f819` |
-| `template-hitam.pptx` | `aa96f669c02216b74059ef1452a1481a647f4c69c3317dc1195580106813ca6b` |
-
-Hash demo baru dicatat di [`deck-baseline.json`](deck-baseline.json), bukan
-disalin ke dokumen ini.
+Hash template baru tetap sama dengan `templates.sha256`; nilainya tidak disalin
+di sini. Hash demo baru dicatat di [`deck-baseline.json`](deck-baseline.json),
+bukan disalin ke dokumen ini.
 
 Penyebab perubahan:
 
@@ -262,8 +254,8 @@ metpen. Hitung chart, tabel, picture, dan notes dari PPTX: `ppt/charts/*.xml`,
 Hash hanya boleh berubah bila penyebabnya bisa ditunjuk: isi YAML, template,
 tema/token, renderer, atau versi PlantUML. Setiap perubahan wajib mencantumkan
 artefak, penyebab, dan bukti dua build byte-identik pada commit baru. Perubahan
-template wajib memperbarui `templates.sha256`, tabel template, dan hash kedua
-deck. Warning baru di atas 0 dianggap regresi sampai dijelaskan. Baseline tidak
+template wajib memperbarui `templates.sha256`; jangan menyalin hash ke dokumen.
+Warning baru di atas 0 dianggap regresi sampai dijelaskan. Baseline tidak
 boleh diperbarui hanya agar gate lulus. Tanggal dan commit diperbarui saat
 re-baseline.
 

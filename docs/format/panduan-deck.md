@@ -3,8 +3,8 @@
 Halaman ini merangkum prinsip visual dan authoring deck v2. Ini bukan kontrak
 normatif. Kontrak ada di [indeks kontrak](../contracts/README.md), panduan
 menulis ada di [deck-authoring.md](../user/deck-authoring.md), dan daftar
-layout/area yang mengikat ada di spec v2 (`template/spec.py`, dengan data
-[`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml)).
+layout/area yang mengikat ada di
+[kontrak layout](../contracts/layout-spec.md).
 
 Status: acuan desain aktif untuk schema `autooffice.deck/v2`.
 
@@ -26,8 +26,8 @@ Status: acuan desain aktif untuk schema `autooffice.deck/v2`.
 
 - Satu deck adalah satu `deck.yaml` schema v2. Tidak ada include, partial,
   `rows` author, `areas` author, layout `custom`, atau koordinat.
-- Sembilan block author: `text`, `bullets`, `table`, `chart`, `diagram`,
-  `metric`, `image`, `code`, dan `quote`.
+- Sembilan tipe block author; daftar dan aturannya ada di
+  [kontrak block](../contracts/block-spec.md).
 - Target: PPTX native dan Google Slides push satu arah. Tidak ada PDF, HTML,
   DOCX dari YAML, pull, diff, apply, atau key teks.
 - Author memilih layout dan mengisi area. Nilai visual berasal dari template,
@@ -59,23 +59,20 @@ author.
 - `cover` memakai ukuran judul cover; layout lain memakai ukuran judul biasa.
 - Author tidak menulis ukuran font, warna, atau bobot.
 - Template tidak menanam font. Liberation Sans dipakai untuk mengukur tabel;
-  code memakai estimasi monospace 0,6 em per sel dan quote memakai estimasi
-  0,5 em per karakter. Keduanya estimasi konservatif, bukan pengukuran font
-  runtime; font tidak di-embed.
+  estimasi code dan quote mengikuti
+  [kontrak layout](../contracts/layout-spec.md); font tidak di-embed.
 
 Nilai aktual ada di `tokens.yaml`; jangan menyalin daftar ukuran ke dokumen
 karena akan basi.
 
 ## Layout
 
-Schema v2 mengenal 16 layout: `cover`, `toc`, `content`, `background`, `flow`,
-`kpi`, `table`, `chart`, `diagram`, `closing`, `prose`, `image-full`,
-`image-split`, `chart-split`, `comparison`, dan `matrix`.
+Schema v2 memakai katalog layout dari spec template. Daftar nama, area,
+row, dan span ada di [kontrak layout](../contracts/layout-spec.md) dan spec v2.
+Author hanya memilih nama layout dan mengisi area yang tersedia.
 
 Setiap layout punya area wajib dan opsional. Nama area adalah field YAML. Area
-menentukan tipe isi dan format; author tidak menulis `role` atau `type`. Daftar
-lengkap area, row, span, dan sample ada di spec v2. Jangan menduplikasi tabel
-itu di panduan manual.
+menentukan tipe isi dan format; author tidak menulis `role` atau `type`.
 
 Prinsip pemilihan:
 
@@ -92,13 +89,15 @@ ditempatkan pada area yang mendukung kind tersebut.
 
 ## Chart
 
-Chart hanya ada di slot `chart1` pada layout `chart` atau `chart-split`.
+Chart memakai area yang disediakan layout chart; daftar area ada di
+[kontrak chart](../contracts/chart-contract.md).
 Kind yang sah: `bar`, `line`, `donut`. `bar` punya orientasi vertikal dan
 horizontal. Empat tampilan demo adalah bar vertikal, bar horizontal, line, dan
 donut.
 
 - `bar`/`line`: 1 sampai 4 seri, minimal 2 kategori.
-- `donut`: tepat 1 seri dan 2 sampai 4 kategori.
+- `donut`: batas seri dan kategori mengikuti
+  [kontrak chart](../contracts/chart-contract.md).
 - `alt` wajib dan harus menjelaskan isi.
 - `legend` opsional berupa teks manual; tidak dihitung otomatis.
 - `unit` menjadi judul sumbu nilai untuk `bar`/`line`.
@@ -112,7 +111,8 @@ Math adalah isi teks, bukan block:
 
 - `$...$` inline dan `$$...$$` display.
 - Dolar literal ditulis `\$` pada field yang memproses math.
-- Math diproses pada teks, bullet, metric, dan `point`/`step`. Math tidak
+- Field yang memproses math mengikuti
+  [skema deck](../contracts/deck-schema.md#teks-dan-math). Math tidak
   diproses pada `code` dan `quote`: keduanya literal, sehingga `Harga $5`
   tetap `Harga $5`.
 - PPTX memakai Pandoc untuk OMML; Slides memakai matplotlib untuk PNG.
@@ -126,13 +126,12 @@ Math adalah isi teks, bukan block:
 - `size` opsional `s`, `m`, atau `l`; default `m`. Varian memilih ukuran teks
   sel dan tinggi baris dari token: `s` 13 pt, `m` 15 pt, `l` 17 pt.
 - `emphasis_column` opsional dan menyorot satu kolom pada block tabel. Layout
-  `comparison` tidak punya area tabel, jadi field ini tidak dipakai di sana.
-- Kapasitas tabel: `tinggi minimum = Σ baris × tinggi varian + header`; tinggi
-  aktual = `max(minimum, hasil ukur wrap)`. Token panjang tanpa spasi dihitung
-  `ceil(lebar_token / lebar_kolom)`. Semua baris, termasuk header, harus muat
-  di tinggi area.
-- Semua overflow tabel, termasuk tabel tanpa `size` yang memakai default `m`,
-  membuat build gagal dengan **DECK-FIT**; tidak ada autofit atau warning diam.
+  `comparison` tidak menyediakan area tabel; field ini tidak berlaku di sana.
+- Kapasitas tabel mengikuti
+  [kontrak layout](../contracts/layout-spec.md#kapasitas-dan-deck-fit); detail
+  rumus ada di sana.
+- Tabel tanpa `size` (default `m`) tetap diperiksa; overflow apa pun gagal
+  dengan **DECK-FIT**, tanpa autofit atau warning diam.
 - Gambar `.png`, `.jpg`, `.jpeg`, atau `.webp`; `alt` wajib.
 - Diagram `.puml` relatif dan dirender PlantUML menjadi PNG; `alt` wajib.
 - Gambar dan diagram memakai contain tanpa crop dan tanpa regangan.
@@ -155,19 +154,17 @@ Math adalah isi teks, bukan block:
       FROM proyek;
 ```
 
-- Code dan quote dirender pada shape area yang sudah ada di template. Binder
-  tidak membuat card atau shape dekoratif baru.
-- Code memakai wrap mati. Batas karakter per baris =
-  `floor(lebar_shape / (0,6 em × size))`; karakter lebar (CJK) dihitung 2.
-  Baris yang terlalu panjang atau total tinggi yang melebihi area membuat build
-  gagal dengan **DECK-FIT**.
-- Quote memakai wrap aktif. Kapasitas per baris =
-  `floor(lebar_shape / (0,5 em × size))`; jumlah baris visual =
-  `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
-  `source` ikut dihitung. Bila melebihi tinggi area, build gagal dengan
-  **DECK-FIT**.
-- Estimasi code dan quote konservatif, bukan pengukuran font runtime; font
-  tidak di-embed.
+- Code dan quote memakai shape area dari template; binder tidak membuat card
+  atau shape dekoratif baru.
+- Code memakai wrap mati. Batas karakter per baris dan total tinggi mengikuti
+  [kontrak layout](../contracts/layout-spec.md#kapasitas-dan-deck-fit). Baris
+  yang terlalu panjang atau total tinggi yang melebihi area membuat build gagal
+  dengan **DECK-FIT**.
+- Quote memakai wrap aktif. Kapasitas per baris, karakter lebar, dan baris
+  `source` mengikuti
+  [kontrak layout](../contracts/layout-spec.md#kapasitas-dan-deck-fit). Bila
+  melebihi tinggi area, build gagal dengan **DECK-FIT**.
+- Estimasi kapasitas mengikuti kontrak layout; font tidak di-embed.
 - Teks code dan quote literal: `$...$` tidak diproses dan tidak perlu
   di-escape, jadi `Harga $5` tetap `Harga $5`.
 - Ukuran dan line-height berasal dari token/theme; author tidak menulis angka.
@@ -189,8 +186,8 @@ Math adalah isi teks, bukan block:
 ## Copy, transkrip, dan tema
 
 - `copy.yaml` hanya mendukung `banned_phrases`, `dash`, dan
-  `sentence_length`. Nama rule lama lain ditolak saat load dengan
-  `DECK-COPY-UNSUPPORTED-RULE`.
+  `sentence_length`. Nama rule lain ditolak saat load; daftar dan kode error ada
+  di [kontrak copy](../contracts/copy.md).
 - `transcripts.md` opsional; bila ada, setiap slide punya satu bagian.
 - Hanya ada theme `indigo` dan `hitam`, keduanya light.
 - Theme hanya mengganti warna; geometri dan tipografi tetap.

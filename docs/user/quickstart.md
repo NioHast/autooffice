@@ -1,7 +1,7 @@
 # Quickstart
 
 Panduan singkat dari naskah kosong sampai DOCX, lalu dari `deck.yaml` sampai
-PPTX/Slides. PDF diekspor manual dari Word atau PowerPoint setelah review.
+PPTX/Slides. PDF bukan target build; ekspor dilakukan manual setelah review.
 Sumber DOCX adalah satu berkas `document.md`: tidak ada direktori bab terpisah
 dan `check` maupun `build` menerima path berkas itu secara langsung. Semua
 perintah `autooffice` dijalankan dari akar repo. Dari luar direktori repo,
@@ -116,10 +116,9 @@ build gagal dengan `TOC-MARKER-MISSING`.
 ## 3. Tulis body
 
 Setiap Heading 1 adalah satu bab dan body harus dimulai dengan Heading 1.
-Jangan menulis nomor bab; nomor ditambahkan sesuai `heading_numbering`:
-
-- `bab_roman`: `BAB I`, `1.1.`, `1.1.1.`
-- `arabic_dotted`: `1.`, `1.1.`, `1.1.1.`
+Jangan menulis nomor bab; nomor ditambahkan sesuai `heading_numbering`. Mode dan
+formatnya ada di
+[document-format.md](document-format.md#heading-dan-penomoran).
 
 Heading 2 dan 3 boleh berbeda antar dokumen selama tetap bersarang dan tidak
 melompati level. Urutan heading tidak ditentukan daftar bab tetap; body
@@ -150,8 +149,8 @@ uv run autooffice build document.md --target docx
 ```
 
 DOCX memakai field native Word yang tidak diisi otomatis. Sebelum review atau
-ekspor PDF, buka DOCX di Word, tekan Ctrl+A lalu F9. Untuk daftar isi, pengguna
-juga dapat memakai References > Update Table.
+ekspor PDF, perbarui field di Word dengan Ctrl+A lalu F9. Untuk daftar isi,
+pengguna juga dapat memakai References > Update Table.
 
 Flag `--keep` mempertahankan `<nama>.pandoc.docx` dan `<nama>.build/`; tanpa
 flag keduanya dibersihkan. Diagram ditulis sebagai fence
@@ -207,7 +206,7 @@ uv run autooffice build deck-saya/deck.yaml --target slides
 Tutorial OAuth ada di [google-oauth.md](google-oauth.md). Rincian authoring
 ada di [deck-authoring.md](deck-authoring.md), target dan flag di
 [CLI AutoOffice](cli.md), dan konsep pipeline di
-[deck-pipeline.md](../learn/deck-pipeline.md).
+[arsitektur](../dev/architecture.md#alur-deck).
 
 ## Batasan
 
@@ -218,7 +217,7 @@ ada di [deck-authoring.md](deck-authoring.md), target dan flag di
 - `check` DOCX tidak memeriksa keberadaan gambar atau bibliografi.
 - DOCX bukan sumber. Edit `document.md`, lalu build ulang.
 - AutoOffice tidak memakai COM, `pywin32`, atau Office desktop. PDF DOCX
-  diekspor manual dari Word.
+  diekspor manual di luar pipeline.
 
 ### Deck
 

@@ -184,7 +184,7 @@ PlantUML sebagai output diagram.
 
 ### Cache deck
 
-- Lokasi: `.autooffice/cache/plantuml/` di samping `deck.yaml`.
+- Lokasi: mengikuti [kontrak PlantUML](../contracts/plantuml.md).
 - Nama: `plantuml-<sha256>.png`.
 - Key: hash isi `.puml` dan opsi render deck.
 - Tidak ada sidecar, fingerprint theme, atau versi engine di key.

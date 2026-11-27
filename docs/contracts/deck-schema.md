@@ -76,8 +76,8 @@ Daftar area dan tipenya tidak diulang di sini. Sumbernya adalah
 `template-spec.yaml`). Keduanya diperiksa konsisten oleh
 `tools/quality/check_deck_template.py`.
 
-`grid.columns` pada spec wajib sama dengan token grid theme, yaitu 12. Spec
-dengan jumlah kolom lain ditolak `DECK-TEMPLATE` sebelum template dibuka.
+`grid.columns` pada spec wajib mengikuti token grid theme; jumlah lain ditolak
+`DECK-TEMPLATE` sebelum template dibuka.
 
 ## Bentuk payload khusus
 
@@ -103,23 +103,11 @@ Sebagian slot menerima mapping, bukan string:
 `code` dan `quote` adalah tipe block. Area yang menerimanya mengikuti spec
 layout; tidak ada key area baru di luar spec.
 
-**Pemilihan kind.** Area yang menerima lebih dari satu kind, seperti `body`
-yang menerima `text`, `code`, dan `quote`, memakai aturan deterministik:
-
-- `kind` eksplisit menang. Nilainya harus salah satu kind yang diterima area;
-  nilai di luar daftar ditolak `DECK-SCHEMA`.
-- Tanpa `kind`, field `source` memilih `quote` bila area menerima kind
-  pasangannya. `language` bukan diskriminator dan bukan field code; payload
-  `{text, language}` menjadi text lalu ditolak `DECK-UNKNOWN-KEY` di path
-  `slides[0].body.language`.
-- Bila tidak ada diskriminator dan area menerima `text`, payload menjadi
-  `text`. String langsung juga menjadi `text` bila area menerima `text`.
-- Area multi-kind yang menerima `text` tetapi bukan text yang dimaksud wajib
-  memakai `kind`; area multi-kind tanpa `text` juga wajib memakai `kind`.
-  Payload tanpa `kind` dan tanpa diskriminator ditolak `DECK-SCHEMA` bila text
-  tidak diterima. Area dengan satu kind non-teks langsung memakai kind itu.
-
-Area dengan satu kind non-teks langsung memakai kind tersebut tanpa `kind`.
+**Pemilihan kind.** Aturan deterministik untuk area multi-kind ada di
+[kontrak block](block-spec.md#pemilihan-kind); dokumen ini tidak mengulang
+urutannya. Ringkasnya: `kind` eksplisit menang, `source` memilih `quote`, lalu
+`text` bila area menerimanya. `language` bukan diskriminator dan bukan field
+code.
 
 ## Teks dan math
 
@@ -159,10 +147,10 @@ Area dengan satu kind non-teks langsung memakai kind tersebut tanpa `kind`.
 - Field asing ditolak; tidak ada `extra` atau `metadata` bebas.
 - Slot wajib dan grup min-one yang diturunkan dari spec divalidasi sebelum
   render.
-- Tepat sembilan tipe block author: `text`, `bullets`, `table`, `chart`,
-  `diagram`, `metric`, `image`, `code`, dan `quote`.
-- Chart `bar`/`line` menerima 1 sampai 4 seri; `donut` menerima tepat 1 seri
-  dan 2 sampai 4 kategori.
+- Tepat sembilan tipe block author; daftar dan aturannya ada di
+  [kontrak block](block-spec.md).
+- Chart `bar`/`line` menerima 1 sampai 4 seri; batas `donut` ada di
+  [kontrak chart](chart-contract.md).
 - Tabel maksimum 12 kolom dan 30 baris data; setiap baris harus selebar
   `columns`; `size` hanya `s`, `m`, atau `l`. Varian teks tabel adalah `s`
   13 pt, `m` 15 pt (default), dan `l` 17 pt.

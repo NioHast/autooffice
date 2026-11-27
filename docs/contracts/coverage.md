@@ -81,8 +81,8 @@ dijelaskan di PR dan disetujui integration owner.
   modul kritis tetap 100%; angka global 90% adalah lantai untuk suite, bukan
   izin melemahkan test pada jalur berisiko.
 - Mutation testing, misalnya `mutmut`, menguji kekuatan assertion. Coverage
-  100% tetap bisa memiliki mutan yang bertahan; mutation testing menyusul untuk
-  modul kritis dan bukan pengganti gate coverage.
+  100% tetap bisa memiliki mutan yang bertahan; mutation testing belum menjadi
+  gate dan batasnya ada di [quality.md](../dev/quality.md).
 
 Label referensi tersedia di [registry referensi](../dev/references.md#registry).
 Target 100% global tidak cost-effective: biaya mengejar baris terakhir lebih

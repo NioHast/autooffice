@@ -20,7 +20,7 @@ tambahan adalah tinggi tabel.
 
 ## Cache PlantUML deck
 
-- Lokasi: `.autooffice/cache/plantuml/` di samping `deck.yaml`.
+- Lokasi: mengikuti [kontrak PlantUML](../contracts/plantuml.md).
 - Nama entri: SHA-256 dari isi sumber dan opsi render.
 - Isi: PNG tervalidasi.
 - Entri rusak dibuat ulang, tetapi symlink/junction di `.autooffice` termasuk

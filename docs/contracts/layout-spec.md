@@ -140,16 +140,16 @@ saat build.
   = `max(minimum, hasil ukur wrap)`. Pengukuran memakai teks sel, padding, wrap,
   line height token, dan header. Token panjang tanpa spasi dihitung
   `ceil(lebar_token / lebar_kolom)`. Jumlah seluruh baris, termasuk header,
-  harus kurang dari atau sama dengan tinggi area. Varian `size` adalah `s`
-  13 pt, `m` 15 pt (default), atau `l` 17 pt.
+  harus kurang dari atau sama dengan tinggi area. Varian `size` mengikuti
+  [kontrak block](block-spec.md#aturan-per-tipe).
 - Code: wrap dimatikan. Kapasitas karakter satu baris =
-  `floor(lebar_rect / (0,6 em × size))`; setiap baris harus ≤ kapasitas,
+  `floor(lebar_area / (0,6 em × size))`; setiap baris harus ≤ kapasitas,
   karakter lebar (CJK) dihitung 2, dan tab ditolak `DECK-SCHEMA`. Total tinggi
-  baris juga harus ≤ rect.
+  baris juga harus ≤ tinggi area.
 - Quote: wrap diaktifkan. Kapasitas per baris =
-  `floor(lebar_rect / (0,5 em × size))`; jumlah baris visual per paragraf =
+  `floor(lebar_area / (0,5 em × size))`; jumlah baris visual per paragraf =
   `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
-  `source` ikut dihitung. Total tinggi yang melebihi rect menghasilkan
+  `source` ikut dihitung. Total tinggi yang melebihi area menghasilkan
   **DECK-FIT**.
 - Tabel memakai metrik Liberation Sans deterministik; estimasi code dan quote
   konservatif dan deterministik, bukan pengukuran font runtime. Font tidak
@@ -190,6 +190,6 @@ saat build.
 | Rect area dipertahankan saat objek diganti. | `tests/deck/test_build.py`, `tests/deck/test_binder_edges.py` |
 | Code memakai wrap mati dan batas karakter monospace; quote memakai wrap dan estimasi baris. | `tests/deck/test_components.py` |
 | Token panjang tabel dan karakter lebar code/quote ikut dihitung. | `tests/deck/test_components.py` |
-| Code dan quote lolos build dan verifier lewat YAML end-to-end. | `tests/deck/test_build.py` |
+| Kapasitas code dan quote diverifikasi lewat build end-to-end. | `tests/deck/test_build.py` |
 | Semua varian tabel dan semua overflow menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
 | Tidak ada sisa placeholder atau teks contoh. | `src/autooffice/deck/verify/output.py`, `tests/deck/test_verify_output_edges.py` |

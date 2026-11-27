@@ -5,8 +5,8 @@ AutoOffice adalah pipeline dokumen dan presentasi dari satu sumber teks:
 Pandoc lalu merapikan package Word; pipeline deck memakai schema v2, template
 PPTX, binder Aspose, dan verifier output, dengan tabel serta chart native di
 PowerPoint dan linked chart di Google Slides. Deck dapat di-push satu arah ke
-Google Slides. AutoOffice tidak membangun PDF: PDF diekspor manual dari Word
-atau PowerPoint setelah review.
+Google Slides. AutoOffice tidak membangun PDF; ekspor dilakukan manual dari
+aplikasi Office setelah review.
 
 ## Daftar Isi
 
@@ -53,7 +53,7 @@ maupun transitif, dipasang otomatis dari `uv.lock`; jangan memasang
 | `uv` | semua perintah | Menyinkronkan `.venv` dan menjalankan `uv run`. |
 | Pandoc dengan `--citeproc` | DOCX dan math PPTX | Versi 3.x disarankan; `doctor` memeriksa ketersediaannya. Math deck memanggil Pandoc saat build. |
 | Java 21 | diagram PlantUML | Deck mewajibkan `AUTOOFFICE_JAVA`; DOCX dapat memakai `JAVA_HOME` atau `PATH` sebagai fallback. |
-| PlantUML | diagram PlantUML | Versi 1.2026.10 adalah acuan dokumentasi, bukan pemeriksaan runtime. Deck mewajibkan `AUTOOFFICE_PLANTUML` yang menunjuk `plantuml.jar`; DOCX juga menerima executable. |
+| PlantUML | diagram PlantUML | Versi acuan tercatat di [kontrak PlantUML](docs/contracts/plantuml.md); kecocokan versi tidak diperiksa runtime. Deck mewajibkan `AUTOOFFICE_PLANTUML` yang menunjuk `plantuml.jar`; DOCX juga menerima executable. |
 | Kredensial Google OAuth | hanya target `slides` | `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`; lihat [docs/user/google-oauth.md](docs/user/google-oauth.md). |
 | Microsoft Word atau PowerPoint | opsional, manual | Memperbarui field DOCX (Ctrl+A, F9) dan mengekspor PDF. |
 
@@ -92,18 +92,18 @@ DOCX dari Markdown. Siapkan `document.md` dengan front matter:
 uv run autooffice build document.md --target docx
 ```
 
-DOCX memakai field native Word. AutoOffice tidak mengisi hasil field; buka
-DOCX di Word, tekan Ctrl+A lalu F9, sebelum review atau ekspor PDF. Rincian
+DOCX memakai field native Word. AutoOffice tidak mengisi hasil field; perbarui
+field di Word (Ctrl+A, F9) sebelum review atau ekspor PDF. Rincian
 front matter ada di
 [docs/user/document-format.md](docs/user/document-format.md), dan alur ekspor
 PDF ada di [docs/user/pdf-export.md](docs/user/pdf-export.md).
 
 Diagram ditulis sebagai fence `{.plantuml caption="..."}`. Build merender PNG
-dengan Java 21 dan PlantUML; versi 1.2026.10 adalah acuan dokumentasi, bukan
-pemeriksaan runtime. Rincian ada di
+dengan Java 21 dan PlantUML; versi acuan ada di
+[kontrak PlantUML](docs/contracts/plantuml.md). Rincian ada di
 [docs/user/plantuml.md](docs/user/plantuml.md).
 
-Deck dari YAML. Contoh demo v2 berisi 26 slide dan memakai seluruh 16 layout.
+Deck dari YAML. Contoh demo v2 berisi 26 slide dan memakai seluruh layout.
 Target `pptx` memakai family Arial tanpa embedding font. Geometri berasal dari
 template; Liberation Sans dipakai untuk mengukur tabel. Slot `diagram1`
 menunjuk berkas `.puml` di `diagrams/`, misalnya

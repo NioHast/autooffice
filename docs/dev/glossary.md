@@ -2,7 +2,7 @@
 
 Glosarium ini menjelaskan istilah internal yang dipakai di kode, tes, dan
 dokumentasi developer. Untuk perilaku istilah asing dalam naskah, lihat
-[docx/terms.md](docx/terms.md).
+[Engine DOCX](docx-engine.md#filter-pandoc).
 
 | Istilah | Arti | Rujukan |
 | --- | --- | --- |
@@ -25,5 +25,5 @@ dokumentasi developer. Untuk perilaku istilah asing dalam naskah, lihat
 | Relationship | Relasi OPC antarpart, misalnya `document.xml` ke footer. | [contracts/docx.md](../contracts/docx.md) |
 | `report_name` | Kunci front matter wajib yang menentukan stem nama DOCX. | [contracts/cli.md](../contracts/cli.md) |
 | State Slides | JSON lokal berisi ID presentasi/spreadsheet, chart key, sheet/chart ID, dan hash data. | [contracts/google-state.md](../contracts/google-state.md) |
-| Template spec | Spec v2 grid areas (`template/spec.py` dengan data `template-spec.yaml`) yang mendefinisikan 16 layout, row, area, span, dan sample. | [contracts/layout-spec.md](../contracts/layout-spec.md) |
+| Template spec | Spec v2 grid areas (`template/spec.py` dengan data `template-spec.yaml`) yang mendefinisikan katalog layout, row, area, span, dan sample. | [contracts/layout-spec.md](../contracts/layout-spec.md) |
 | Workspace | Direktori `<stem>.build` untuk Markdown materialized dan PNG selama build; pipeline menghapusnya kecuali `--keep`. | [docx-engine.md](docx-engine.md#alur-build) |
