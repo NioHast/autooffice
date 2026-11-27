@@ -3,8 +3,8 @@
 Kontrak ini membekukan bentuk `deck.yaml` schema v2 sebagai satu-satunya input
 authoring deck. Daftar field dan batas nilai yang mengikat adalah
 [`src/autooffice/deck/config/schema.py`](../../src/autooffice/deck/config/schema.py);
-daftar slot per layout adalah
-[`src/autooffice/deck/data/template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml).
+daftar area per layout adalah spec v2 (`template/spec.py`, dengan data
+[`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml)).
 Dokumen ini menjelaskan invariant, bukan menyalin tabel field yang dapat basi.
 
 Status: aktif, schema `autooffice.deck/v2`.
@@ -53,24 +53,28 @@ bahasa Inggris bila nilai diawali `en`, selain itu Indonesia.
 ## Slide dan slot
 
 Setiap slide adalah mapping dengan field `id`, `layout`, dan `notes` opsional,
-ditambah nama slot layout. Field `blocks`, `rows`, `span`, `defaults`, dan `id`
-block tidak ada di v2.
+ditambah nama area layout. Field `blocks`, `rows`, `areas`, `span`, `defaults`,
+dan `id` block tidak ada di v2.
 
 - `id` wajib cocok `^s[0-9]{2,}$` dan unik.
 - `layout` wajib salah satu dari 16 nama di `LAYOUT_RULES`.
 - `notes` opsional, teks tidak kosong, boleh multiline.
-- Key selain field slide harus nama slot layout. Slot asing ditolak.
-- Slot wajib harus ada. Slot opsional boleh dihilangkan.
+- Key selain field slide harus nama area layout. Area asing ditolak.
+- Area wajib harus ada. Area opsional boleh dihilangkan.
 - `toc` wajib punya minimal satu dari `group1`, `group2`, `group3`.
 - `kpi` wajib punya minimal satu dari `kpi1`, `kpi2`, `kpi3`, `kpi4`.
 - `summary` pada `cover` menerima metric tanpa `status`; `kpi1` sampai `kpi4`
   menerima metric dengan `status` opsional.
 - Tidak ada field `role`, `type`, `id` block, `span`, atau geometri. Format
-  ditentukan slot dan template.
+  ditentukan area dan template.
 
-Daftar slot dan tipenya tidak diulang di sini. Sumbernya adalah
-`LAYOUT_RULES` di schema dan `layouts`/`slots` di `template-spec.yaml`. Keduanya
-diperiksa konsisten oleh `tools/quality/check_deck_template.py`.
+`rows` dan `areas` yang dimaksud sebagai data template adalah milik spec v2;
+keduanya bukan field `deck.yaml`. Author tetap hanya menulis nama area.
+
+Daftar area dan tipenya tidak diulang di sini. Sumbernya adalah
+`LAYOUT_RULES` di schema dan spec v2 (`template/spec.py` serta
+`template-spec.yaml`). Keduanya diperiksa konsisten oleh
+`tools/quality/check_deck_template.py`.
 
 ## Bentuk payload khusus
 
@@ -82,11 +86,18 @@ Sebagian slot menerima mapping, bukan string:
 - `summary` dan `kpi1` sampai `kpi4`: `value` dan `label` wajib; `status`
   opsional hanya pada KPI. Nilai status: `neutral`, `success`, `warning`,
   `danger`.
-- `table1`: `columns` dan `rows` wajib; `emphasis_column` opsional.
+- `table1`: `columns` dan `rows` wajib; `size` opsional (`s`, `m`, `l`;
+  default `m`); `emphasis_column` opsional.
 - `chart1`: `kind`, `title`, `alt`, `categories`, dan `series` wajib;
   `orientation`, `unit`, dan `legend` opsional.
 - `image1`: `source` dan `alt` wajib.
 - `diagram1`: `source` dan `alt` wajib.
+- `code`: `text` wajib; `language` opsional.
+- `quote`: `text` wajib; `source` opsional. `source` di sini adalah atribusi
+  teks, bukan path aset.
+
+`code` dan `quote` adalah tipe block. Area yang menerimanya mengikuti spec
+layout; tidak ada key area baru di luar spec.
 
 ## Teks dan math
 
@@ -117,15 +128,19 @@ Sebagian slot menerima mapping, bukan string:
 
 - Satu berkas YAML per deck; tidak ada sumber kedua.
 - YAML tidak mendefinisikan warna, font, ukuran, margin, padding, koordinat,
-  atau layout custom.
+  atau layout custom. `rows`/`areas` milik spec template, bukan YAML.
 - Semua ID slide unik dan urutannya deterministik.
 - Field asing ditolak; tidak ada `extra` atau `metadata` bebas.
 - Slot wajib dan `min_one_of` divalidasi sebelum render.
+- Tepat sembilan tipe block author: `text`, `bullets`, `table`, `chart`,
+  `diagram`, `metric`, `image`, `code`, dan `quote`.
 - Chart `bar`/`line` menerima 1 sampai 4 seri; `donut` menerima tepat 1 seri
   dan 2 sampai 4 kategori.
 - Tabel maksimum 12 kolom dan 30 baris data; setiap baris harus selebar
-  `columns`.
+  `columns`; `size` hanya `s`, `m`, atau `l`.
 - Semua angka chart finite; panjang `values` sama dengan `categories`.
+- Kapasitas tabel, code, dan quote yang melebihi tinggi area menghasilkan
+  DECK-FIT, bukan warning.
 - `DeckIR` tidak memuat path output, state Google, atau objek remote.
 
 ## Contoh minimal
@@ -161,6 +176,8 @@ slides:
 | Layout asing dan slot asing ditolak. | `tests/deck/test_schema.py` |
 | Slot wajib hilang dan `min_one_of` kosong ditolak. | `tests/deck/test_schema.py` |
 | Batas chart dan panjang nilai divalidasi. | `tests/deck/test_schema.py`, `src/autooffice/deck/contracts/chart.py` |
-| Batas tabel, bentuk persegi, dan `emphasis_column` divalidasi. | `tests/deck/test_schema.py` |
+| Batas tabel, bentuk persegi, `size`, dan `emphasis_column` divalidasi. | `tests/deck/test_schema.py` |
+| Code dan quote memvalidasi field wajib serta field asing. | `tests/deck/test_schema.py` |
+| Kapasitas tabel, code, dan quote menghasilkan DECK-FIT. | `tests/deck/test_build.py` |
 | Path absolut, URL, `..`, dan ekstensi salah ditolak. | `tests/deck/test_schema.py` |
 | Math tidak berpasangan ditolak; teks tetap literal. | `tests/deck/test_schema.py`, `tests/deck/test_math.py` |

@@ -6,6 +6,10 @@ batas verifikasi yang masih terbuka. Panduan authoring ada di
 [deck-authoring.md](../user/deck-authoring.md); kontrak normatif ada di
 [kontrak deck](../contracts/README.md).
 
+Catatan 2026-11-27: [ADR 0025](../decisions/0025-deck-grid-areas.md) mengubah
+representasi spec template menjadi grid areas dan menambah block `code` serta
+`quote`. Larangan author menulis `rows`/`areas`/`span` tetap berlaku.
+
 ## Daftar Isi
 
 - [Hasil akhir](#hasil-akhir)
@@ -19,9 +23,10 @@ batas verifikasi yang masih terbuka. Panduan authoring ada di
 ## Hasil akhir
 
 - Satu `deck.yaml` schema `autooffice.deck/v2` adalah sumber konten.
-- Ada 16 layout dan 7 tipe block author: `text`, `bullets`, `table`, `chart`,
-  `diagram`, `metric`, dan `image`. Slot `point`, `step`, dan kuadran `matrix`
-  adalah bentuk payload khusus, bukan tipe block tambahan.
+- Ada 16 layout dan sembilan tipe block author: `text`, `bullets`, `table`,
+  `chart`, `diagram`, `metric`, `image`, `code`, dan `quote`. Slot `point`,
+  `step`, dan kuadran `matrix` adalah bentuk payload khusus, bukan tipe block
+  tambahan.
 - Template PPTX dihasilkan dari spec dan token; binder mengisi placeholder
   pada template. Tidak ada layout engine runtime, `LayoutPlan`, `rows` author,
   atau `layout: custom`.
@@ -40,18 +45,18 @@ batas verifikasi yang masih terbuka. Panduan authoring ada di
 | --- | --- | --- |
 | Schema | `src/autooffice/deck/config/schema.py`, `config/loader.py` | YAML strict, field slot, batas chart/tabel, path, math, dan `DeckIR`. |
 | IR | `src/autooffice/deck/model/ir.py` | `DeckIR`, `SlideIR`, `BlockIR`, `ChartIR`, `SeriesIR`, `TableIR` immutable. |
-| Template | `src/autooffice/deck/data/template-spec.yaml`, `template/contract.py` | Spec 16 layout, row/weight, slot, placeholder `ph_*`, dua theme, dan pemeriksaan template. |
+| Template | `template/spec.py`, `src/autooffice/deck/data/template-spec.yaml`, `template/contract.py` | Spec v2 grid areas, 16 layout, row/weight, area, placeholder `ph_*`, dua theme, dan pemeriksaan template. |
 | Desain | `src/autooffice/design/` , `tools/deck_template/build.py` | Token, theme, kontras, generator template, dan hash template. |
 | Binder | `src/autooffice/deck/render/binder.py` | Clone layout, isi placeholder, tabel native, chart native, gambar, diagram, notes. |
 | Build | `src/autooffice/deck/render/build.py` | Copy checker, transkrip, PlantUML, math OMML, normalisasi paket, manifest. |
 | Verifier | `src/autooffice/deck/verify/output.py` | Struktur slide, tabel, chart, picture alt, notes, math, dan part chart/workbook. |
 | Slides | `src/autooffice/deck/slides/` | Variant staging, preflight, workbook Sheets, linked chart, state, publish. |
 
-Template adalah sumber geometri. `template-spec.yaml` hanya menyimpan urutan
-row, bobot relatif, slot, dan span; nilai warna, font, margin, gutter, dan
-radius berasal dari `tokens.yaml` serta `themes.yaml`. Generator menulis satu
-slide per layout dengan shape `ph_<slot>`; slot metric memakai
-`ph_<slot>_value` dan `ph_<slot>_label`.
+Template adalah sumber geometri. Spec v2 menyimpan row berbobot dan area
+bernama; nilai warna, font, margin, gutter, dan radius berasal dari
+`tokens.yaml` serta `themes.yaml`. Generator menulis satu slide per layout
+dengan shape `ph_<area>`; slot metric memakai `ph_<slot>_value` dan
+`ph_<slot>_label`.
 
 Binder tidak menghitung ulang posisi. Ia membuka template, meng-clone slide
 layout, mengisi shape yang sudah ada, mengganti placeholder tabel/chart/gambar
@@ -95,7 +100,7 @@ kontrak template, copy checker, transkrip, serta keberadaan gambar dan `.puml`;
 | Fase | Hasil |
 | --- | --- |
 | 0. Kontrak dan oracle | Spec template, generator dua theme, hash template, kontrak schema/chart/state/template, dan fixture valid/invalid. |
-| 1. Schema, loader, IR | Schema v2 strict, 16 layout, 7 block author, path relatif, math parser, IR immutable, dan pesan error ber-path. |
+| 1. Schema, loader, IR | Schema v2 strict, 16 layout, sembilan block author, path relatif, math parser, IR immutable, dan pesan error ber-path. |
 | 2. Desain dan template | Dua theme light, token, kontras, generator template deterministik, dan checker `deck-template`. |
 | 3. Penempatan | Template placeholder menggantikan layout engine runtime; span, row, dan alignment hidup di spec template. |
 | 4. Render PPTX | Teks, bullet, metric, tabel native, chart native, gambar, diagram PNG, OMML, alt, notes, dan verifier output. |
@@ -110,9 +115,10 @@ kontrak template, copy checker, transkrip, serta keberadaan gambar dan `.puml`;
 - Rencana awal menyebut `ph_legend` untuk semua kind. Di schema final, legend
   adalah field opsional pada block chart, bukan slot YAML. Binder mengisi
   shape `ph_legend` bila layout chart menyediakannya.
-- Rencana awal menyebut overflow teks sebagai warning. Implementasi final
-  hanya mengukur tinggi tabel dan memberi warning bila melebihi rect. Tidak ada
-  deteksi overflow teks, autofit, shrink, atau ellipsis.
+- Rencana awal menyebut overflow teks sebagai warning. Implementasi grid areas
+  memeriksa kapasitas tabel, code, dan quote terhadap tinggi area dan gagal
+  dengan **DECK-FIT**; teks umum tidak diukur. Tidak ada autofit, shrink, atau
+  ellipsis.
 - Rencana awal menyebut `check` memeriksa aset. Semantik final juga memeriksa
   keberadaan dan bentuk path aset saat check; render tetap hanya saat build.
 - `--dry-run` dan `--keep` didukung untuk deck. Mode sync pull/diff/apply tidak
@@ -135,8 +141,9 @@ kontrak template, copy checker, transkrip, serta keberadaan gambar dan `.puml`;
   ukuran diverifikasi secara struktural, bukan secara visual.
 - **Warna chart.** Binder tidak menetapkan warna per seri; color scheme theme
   berasal dari token, tetapi pemetaan warna final belum diverifikasi visual.
-- **Overflow teks.** Tidak ada pengukuran teks pada shape umum; hanya tabel
-  yang diukur terhadap rect.
+- **Overflow teks.** Tidak ada pengukuran teks pada shape umum; tabel, code,
+  dan quote diukur terhadap tinggi area dan gagal dengan **DECK-FIT** bila
+  melebihi.
 - **Font di lingkungan tanpa Arial.** Template memakai Arial tanpa embedding;
   substitusi font di aplikasi lain tidak diuji visual.
 - **Path absolut di paket.** `verify_output` tidak memeriksa path absolut di
@@ -151,8 +158,10 @@ kontrak template, copy checker, transkrip, serta keberadaan gambar dan `.puml`;
 ## Non-goals
 
 - Tidak ada PDF, HTML, atau DOCX dari `deck.yaml`.
-- Tidak ada layout `custom`, `rows` author, koordinat, atau styling inline.
-- Tidak ada block `code`, `quote`, `divider`, `spacer`, atau `callout`.
+- Tidak ada layout `custom`, `rows`/`areas` author, koordinat, atau styling
+  inline. `rows` dan `areas` adalah data spec template.
+- Tidak ada block `divider`, `spacer`, atau `callout`. `code` dan `quote`
+  didukung sebagai block author.
 - Tidak ada key teks, `KeyManifest`, pull, diff, apply, atau sinkronisasi dua
   arah.
 - Tidak ada animasi, transisi, SmartArt, video, atau audio.

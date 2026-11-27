@@ -1,16 +1,17 @@
 # Kontrak Spesifikasi Block
 
-Kontrak ini membekukan konten yang boleh muncul pada slot `deck.yaml` schema
-v2. Ada tujuh tipe block author: `text`, `bullets`, `table`, `chart`,
-`diagram`, `metric`, dan `image`. Slot `point`, `step`, dan kuadran `matrix`
-adalah payload khusus yang dipetakan ke block teks, bukan tipe block tambahan.
-Block tidak memiliki geometri, style inline, atau teks yang diciptakan
-renderer.
+Kontrak ini membekukan konten yang boleh muncul pada area `deck.yaml` schema
+v2. Ada sembilan tipe block author: `text`, `bullets`, `table`, `chart`,
+`diagram`, `metric`, `image`, `code`, dan `quote`. Slot `point`, `step`, dan
+kuadran `matrix` adalah payload khusus yang dipetakan ke block teks, bukan tipe
+block tambahan. Block tidak memiliki geometri, style inline, atau teks yang
+diciptakan renderer.
 
 Status: aktif, schema `autooffice.deck/v2`.
 Sumber: `BLOCK_KINDS`, `LAYOUT_RULES`, dan validator payload di
 [`src/autooffice/deck/config/schema.py`](../../src/autooffice/deck/config/schema.py);
-renderer di `src/autooffice/deck/render/binder.py`.
+renderer di `src/autooffice/deck/render/binder.py`. Lihat juga
+[ADR 0025](../decisions/0025-deck-grid-areas.md).
 
 ## Bentuk data
 
@@ -27,25 +28,30 @@ class BlockIR:
     chart: ChartIR | None = None
 ```
 
-`BlockIR.slot` adalah nama slot layout, bukan ID block author. `kind` adalah
+`BlockIR.slot` adalah nama area layout, bukan ID block author. `kind` adalah
 tipe renderer. Payload dibekukan menjadi mapping immutable. `chart` hanya diisi
 untuk block chart.
 
 ## Tipe block author
 
-- `text`: field `text` wajib. Dipakai slot teks seperti `title`, `lead`,
+- `text`: field `text` wajib. Dipakai area teks seperti `title`, `lead`,
   `subtitle`, `body`, `note`, `credit`, dan `contact`.
 - `bullets`: field `items` wajib, berisi minimal satu string. Tidak ada field
   `ordered`.
-- `table`: `columns` dan `rows` wajib; `emphasis_column` opsional.
+- `table`: `columns` dan `rows` wajib; `size` opsional dengan nilai `s`, `m`,
+  atau `l` dan default `m`; `emphasis_column` opsional.
 - `chart`: `kind`, `title`, `alt`, `categories`, dan `series` wajib;
   `orientation`, `unit`, dan `legend` opsional.
 - `diagram`: `source` dan `alt` wajib.
 - `metric`: `value` dan `label` wajib; `status` hanya diterima pada slot KPI.
 - `image`: `source` dan `alt` wajib.
+- `code`: `text` wajib; `language` opsional.
+- `quote`: `text` wajib; `source` opsional.
 
-Tidak ada block `code`, `quote`, `divider`, `spacer`, atau `callout`. Field
-`caption`, `path`, `fit`, `role`, dan `id` block juga tidak ada.
+Tidak ada block `divider`, `spacer`, atau `callout`. Field `caption`, `path`,
+`fit`, `role`, dan `id` block juga tidak ada. `code` dan `quote` bukan payload
+slot khusus; keduanya tipe block yang diterima pada area yang dideklarasikan
+spec.
 
 ## Payload slot khusus
 
@@ -67,7 +73,8 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 - `table`: jumlah sel setiap baris sama dengan jumlah kolom; minimal satu
   kolom dan satu baris data; maksimum 12 kolom dan 30 baris data. Header adalah
   `columns`, bukan baris pertama `rows`. Tanpa merged cell, nested table,
-  rowspan, atau colspan.
+  rowspan, atau colspan. `size` memilih tinggi baris dan ukuran teks tabel dari
+  token; default `m`.
 - `chart`: `bar`, `line`, atau `donut`; batas seri dan kategori ada di
   [chart-contract.md](chart-contract.md). Chart native di PPTX dan linked
   chart di Slides, bukan gambar.
@@ -78,6 +85,23 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
   pembeda; label tetap wajib.
 - `image`: path relatif `.png`, `.jpg`, `.jpeg`, atau `.webp`; `alt` wajib
   non-kosong. Gambar selalu contain tanpa crop dan tanpa regangan.
+- `code`: `text` adalah isi kode dan wajib tidak kosong. `language` opsional
+  berupa label bahasa; tidak ada field `filename`, `line_numbers`, atau
+  geometry.
+- `quote`: `text` wajib tidak kosong. `source` opsional adalah atribusi teks,
+  bukan path aset atau catatan sumber slide.
+
+## Kapasitas
+
+- Tabel: jumlah baris data × tinggi baris varian + tinggi header harus kurang
+  dari atau sama dengan tinggi area.
+- Code dan quote: jumlah baris × line height efektif (ukuran teks × faktor
+  line height) harus kurang dari atau sama dengan tinggi area. Baris `source`
+  quote ikut dihitung.
+- Bila melebihi, build gagal dengan **DECK-FIT**. Bukan autofit, bukan shrink,
+  dan bukan warning diam.
+- Tinggi baris tabel per varian dan line height code/quote berasal dari token
+  dan theme, bukan dari YAML author.
 
 ## Statistik dan isi turunan
 
@@ -93,18 +117,19 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 
 ## Invariant
 
-- Tepat tujuh tipe block author.
+- Tepat sembilan tipe block author.
 - Slot hanya boleh memakai tipe yang ditetapkan layout.
 - Block tidak memiliki `x`, `y`, `left`, `top`, `width`, `height`, `z`,
   `position`, `span`, `role`, atau style inline.
 - Field wajib tidak boleh kosong atau hanya spasi.
 - `image.alt` dan `diagram.alt` wajib non-kosong; `chart.alt` wajib non-kosong.
+- `table.size` hanya `s`, `m`, atau `l`.
 - Tabel wajib native di PPTX dan Google Slides, bukan gambar atau kumpulan
   shape.
 - Chart wajib native di PPTX dan linked Sheets chart di Google Slides.
 - Renderer tidak menciptakan teks, label, angka, atau caption untuk block.
-- `notes` adalah field slide, bukan block. `source` adalah path media, bukan
-  catatan sumber.
+- `notes` adalah field slide, bukan block. `source` pada image/diagram adalah
+  path media; `source` pada quote adalah atribusi teks.
 
 ## Acceptance
 
@@ -114,6 +139,8 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 | Field wajib hilang atau kosong ditolak per tipe. | `tests/deck/test_schema.py` |
 | Field geometri, style, `role`, dan `caption` ditolak. | `tests/deck/test_schema.py` |
 | `image.alt` kosong dan format SVG ditolak. | `tests/deck/test_schema.py` |
-| Tabel tidak persegi dan melewati batas ditolak. | `tests/deck/test_schema.py` |
+| Tabel tidak persegi, melewati batas, atau `size` tidak sah ditolak. | `tests/deck/test_schema.py` |
 | Chart dengan nilai tidak sama panjang ditolak. | `tests/deck/test_schema.py` |
+| Code dan quote memvalidasi field wajib serta field asing. | `tests/deck/test_schema.py` |
+| Kapasitas tabel, code, dan quote menghasilkan DECK-FIT. | `tests/deck/test_build.py` |
 | Tabel native dan chart native terdeteksi pada output. | `tests/deck/test_build.py`, `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |

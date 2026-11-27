@@ -3,20 +3,34 @@
 Halaman ini merangkum prinsip visual dan authoring deck v2. Ini bukan kontrak
 normatif. Kontrak ada di [indeks kontrak](../contracts/README.md), panduan
 menulis ada di [deck-authoring.md](../user/deck-authoring.md), dan daftar
-layout/slot yang mengikat ada di
-[`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml).
+layout/area yang mengikat ada di spec v2 (`template/spec.py`, dengan data
+[`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml)).
 
 Status: acuan desain aktif untuk schema `autooffice.deck/v2`.
+
+## Daftar Isi
+
+- [Ruang lingkup](#ruang-lingkup)
+- [Kanvas dan grid](#kanvas-dan-grid)
+- [Tipografi](#tipografi)
+- [Layout](#layout)
+- [Chart](#chart)
+- [Math](#math)
+- [Tabel dan media](#tabel-dan-media)
+- [Code dan quote](#code-dan-quote)
+- [Overflow dan aksesibilitas](#overflow-dan-aksesibilitas)
+- [Copy, transkrip, dan tema](#copy-transkrip-dan-tema)
+- [Batas verifikasi](#batas-verifikasi)
 
 ## Ruang lingkup
 
 - Satu deck adalah satu `deck.yaml` schema v2. Tidak ada include, partial,
-  `rows` author, layout `custom`, atau koordinat.
-- Tujuh block author: `text`, `bullets`, `table`, `chart`, `diagram`,
-  `metric`, dan `image`.
+  `rows` author, `areas` author, layout `custom`, atau koordinat.
+- Sembilan block author: `text`, `bullets`, `table`, `chart`, `diagram`,
+  `metric`, `image`, `code`, dan `quote`.
 - Target: PPTX native dan Google Slides push satu arah. Tidak ada PDF, HTML,
   DOCX dari YAML, pull, diff, apply, atau key teks.
-- Author memilih layout dan mengisi slot. Nilai visual berasal dari template,
+- Author memilih layout dan mengisi area. Nilai visual berasal dari template,
   token, dan theme.
 
 ## Kanvas dan grid
@@ -26,10 +40,17 @@ lebar slide, dan tinggi row berasal dari
 [`tokens.yaml`](../../src/autooffice/design/data/tokens.yaml). Author tidak
 menulis angka geometri.
 
-Generator template menghitung posisi shape dari urutan row, bobot relatif, dan
-span slot. Binder mempertahankan rect shape tersebut; ia tidak menghitung ulang
-posisi. Jangan menambah field `x`, `y`, `width`, `height`, `span`, atau
-`position` di YAML.
+Spec v2 mendefinisikan row berbobot dan **area** bernama. Setiap area punya
+`row`, `column`, `column_span`, dan `row_span` opsional; area boleh menempati
+beberapa baris atau kolom, tidak boleh bertumpuk, dan harus berada di dalam
+grid. Nama area sama dengan nama slot author (`title`, `lead`, `points`,
+`note`, dan seterusnya).
+
+Generator template menghitung posisi shape dari row, area, bobot relatif, dan
+token. Binder mempertahankan rect shape tersebut; ia tidak menghitung ulang
+posisi dan tidak membuat shape area baru. Jangan menambah field `x`, `y`,
+`width`, `height`, `row`, `column`, `span`, `areas`, atau `position` di YAML
+author.
 
 ## Tipografi
 
@@ -49,22 +70,23 @@ Schema v2 mengenal 16 layout: `cover`, `toc`, `content`, `background`, `flow`,
 `kpi`, `table`, `chart`, `diagram`, `closing`, `prose`, `image-full`,
 `image-split`, `chart-split`, `comparison`, dan `matrix`.
 
-Setiap layout punya slot wajib dan opsional. Nama slot adalah field YAML. Slot
+Setiap layout punya area wajib dan opsional. Nama area adalah field YAML. Area
 menentukan tipe isi dan format; author tidak menulis `role` atau `type`. Daftar
-lengkap slot, row, span, dan sample ada di `template-spec.yaml`. Jangan
-menduplikasi tabel itu di panduan manual.
+lengkap area, row, span, dan sample ada di spec v2. Jangan menduplikasi tabel
+itu di panduan manual.
 
 Prinsip pemilihan:
 
 - Gunakan `content` untuk satu pesan dengan daftar pendek.
-- Gunakan `prose` untuk satu paragraf, bukan daftar.
+- Gunakan `prose` untuk satu paragraf, code, atau quote, bukan daftar.
 - Gunakan `background`, `flow`, `comparison`, atau `matrix` untuk struktur.
 - Gunakan `chart`, `table`, `chart-split`, `image-full`, atau `image-split`
   untuk data dan media.
 - Gunakan `toc` untuk peta bagian dan `closing` untuk penutup.
 
-Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, `code`,
-`quote`, atau `custom` di v2.
+Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, atau
+`custom` di v2. `code` dan `quote` bukan nama layout; keduanya block yang
+ditempatkan pada area yang mendukung kind tersebut.
 
 ## Chart
 
@@ -97,17 +119,35 @@ Math adalah isi teks, bukan block:
 
 - Tabel native, header dari `columns`, tanpa merged cell.
 - Maksimum 12 kolom dan 30 baris data.
+- `size` opsional `s`, `m`, atau `l`; default `m`. Varian memilih tinggi baris
+  dan ukuran teks dari token.
 - `emphasis_column` opsional dan menyorot satu kolom.
-- Tabel yang melebihi tinggi placeholder menghasilkan warning, bukan
-  pemotongan otomatis.
+- Kapasitas tabel adalah jumlah baris data × tinggi baris varian + tinggi
+  header, dan tidak boleh melebihi tinggi area. Bila melebihi, build gagal
+  dengan **DECK-FIT**; tidak ada autofit atau warning diam.
 - Gambar `.png`, `.jpg`, `.jpeg`, atau `.webp`; `alt` wajib.
 - Diagram `.puml` relatif dan dirender PlantUML menjadi PNG; `alt` wajib.
 - Gambar dan diagram memakai contain tanpa crop dan tanpa regangan.
 
+## Code dan quote
+
+- `code` memakai `{text, language?}`. `text` wajib; `language` opsional
+  menjadi label bahasa.
+- `quote` memakai `{text, source?}`. `text` wajib; `source` opsional adalah
+  atribusi teks, bukan path aset.
+- Code dan quote dirender pada shape area yang sudah ada di template. Binder
+  tidak membuat card atau shape dekoratif baru.
+- Kapasitas code dan quote adalah jumlah baris × line height efektif, dan tidak
+  boleh melebihi tinggi area. Baris `source` quote ikut dihitung. Bila
+  melebihi, build gagal dengan **DECK-FIT**.
+- Ukuran dan line-height berasal dari token/theme; author tidak menulis angka.
+
 ## Overflow dan aksesibilitas
 
 - Tidak ada autofit, shrink, ellipsis, atau pemotongan teks otomatis.
-- Hanya tinggi tabel yang diukur; teks panjang dapat meluber.
+- Tabel, code, dan quote diperiksa kapasitasnya dan gagal dengan **DECK-FIT**
+  bila melebihi area.
+- Teks umum di luar ketiga block itu belum diukur; teks panjang dapat meluber.
 - `alt` chart, image, dan diagram wajib.
 - Status metric selalu punya label, tidak hanya warna.
 - Kontras teks dan chart mengikuti token dan test kontras.
