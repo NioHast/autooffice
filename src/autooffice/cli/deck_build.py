@@ -1,6 +1,5 @@
 """Jembatan CLI ke engine deck v2 untuk build, dry-run, dan check YAML."""
 
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -10,8 +9,8 @@ from autooffice.deck.errors import DeckError
 from autooffice.deck.model.ir import DeckIR
 from autooffice.deck.validation import ValidationIssue, validate_deck_inputs
 
-from . import CliError
 from .outputs import validate_deck_input, validate_deck_outputs
+from .report import BuildReport, CheckReport, CliIssue, issue_from_exception
 
 __all__ = [
     "DeckValidation",
@@ -38,6 +37,15 @@ class DeckValidation:
     def has_errors(self) -> bool:
         """True bila engine menemukan minimal satu issue error."""
         return any(issue.severity == "error" for issue in self.issues)
+
+
+@dataclass(frozen=True, slots=True)
+class DeckCounts:
+    """Jumlah aset visual yang ditampilkan pada ringkasan build."""
+
+    charts: int
+    tables: int
+    images: int
 
 
 def validate_deck(input: Path, theme: str | None) -> DeckValidation:
@@ -67,26 +75,32 @@ def build_deck_command(
     out: Path | None,
     theme: str | None,
     keep: bool,
-) -> int:
-    """Bangun PPTX dengan engine deck v2 dan kembalikan kode keluar CLI."""
+) -> BuildReport:
+    """Bangun PPTX dengan engine deck v2 dan kembalikan hasil terstruktur."""
     from autooffice.deck import build_deck
 
     try:
         outputs = validate_deck_outputs(input, out)
+        validation = validate_deck(input, theme)
+        if validation.has_errors:
+            return _validation_failure(validation, input, targets=("pptx",))
         result = build_deck(input, outputs.pptx, theme=theme, keep=keep)
     except DeckError as exc:
-        _print_deck_error(exc)
-        return 1
-    for warning in result.warnings:
-        print(f"[PERINGATAN] {warning}", file=sys.stderr)
-    print(f"[OK] Keluaran: {result.output}")
-    print(f"[INFO] manifest: {result.manifest}")
-    print(f"[INFO] slide: {result.slide_count}")
-    if result.transcript_path is not None:
-        print(f"[INFO] transkrip: {result.transcript_path}")
-    if result.work_dir is not None:
-        print(f"[INFO] intermediate dipertahankan: {result.work_dir}")
-    return 0
+        return _deck_failure(exc, input, targets=("pptx",))
+    counts = deck_counts(validation.deck)
+    return BuildReport(
+        kind="deck",
+        source=str(input),
+        output=str(result.output),
+        manifest=str(result.manifest),
+        slides=result.slide_count,
+        warnings=result.warnings,
+        targets=("pptx",),
+        notes=_deck_notes(result),
+        charts=counts.charts,
+        tables=counts.tables,
+        images=counts.images,
+    )
 
 
 def build_slides_command(
@@ -96,7 +110,7 @@ def build_slides_command(
     keep: bool,
     *,
     clients: object | None = None,
-) -> int:
+) -> BuildReport:
     """Bangun variant Slides dan publish ke Google; tanpa traceback ke pengguna."""
     from autooffice.deck.slides.build_slides import (
         SlidesClients,
@@ -112,8 +126,7 @@ def build_slides_command(
         outputs = validate_deck_outputs(input, out, require_writable_state=True)
         validation = validate_deck(input, theme)
         if validation.has_errors:
-            _print_issues(validation.issues, input)
-            return 1
+            return _validation_failure(validation, input, targets=("slides",))
         selected = _google_clients() if clients is None else clients
         result = build_slides(
             input,
@@ -122,46 +135,77 @@ def build_slides_command(
                 theme=theme,
                 keep=keep,
                 state_path=outputs.state,
-                clients=cast(SlidesClients, selected),
+                clients=cast("SlidesClients", selected),
             ),
         )
     except DeckError as exc:
-        _print_deck_error(exc)
-        return 1
+        return _deck_failure(exc, input, targets=("slides",))
     except GoogleError as exc:
-        print(f"[ERROR] kredensial atau akses Google gagal: {exc}", file=sys.stderr)
-        return 1
-    except CliError as exc:
-        print(f"[ERROR] {exc}", file=sys.stderr)
-        return exc.exit_code
+        issue = CliIssue(
+            code="CLI-GOOGLE",
+            path=str(input),
+            severity="error",
+            message=f"kredensial atau akses Google gagal: {exc}",
+        )
+        return BuildReport(
+            kind="deck",
+            source=str(input),
+            issues=(issue,),
+            exit_code=1,
+            targets=("slides",),
+        )
     except OSError as exc:
-        print(f"[ERROR] {exc}", file=sys.stderr)
-        return 1
-    for warning in result.warnings:
-        print(f"[PERINGATAN] {warning}", file=sys.stderr)
-    print(f"[OK] Presentasi: {result.presentation_url}")
-    print(f"[INFO] state: {result.state_path}")
+        issue = issue_from_exception(exc, default_code="CLI-IO", path=str(input))
+        return BuildReport(
+            kind="deck",
+            source=str(input),
+            issues=(issue,),
+            exit_code=1,
+            targets=("slides",),
+        )
+    counts = deck_counts(validation.deck)
+    notes = [f"state: {result.state_path}"]
     if result.work_dir is not None:
-        print(f"[INFO] intermediate dipertahankan: {result.work_dir}")
-    return 0
+        notes.append(f"intermediate dipertahankan: {result.work_dir}")
+    return BuildReport(
+        kind="deck",
+        source=str(input),
+        output=result.presentation_url,
+        slides=len(validation.deck.slides),
+        warnings=result.warnings,
+        targets=("slides",),
+        notes=tuple(notes),
+        charts=counts.charts,
+        tables=counts.tables,
+        images=counts.images,
+    )
 
 
-def check_deck_command(input: Path, theme: str | None) -> int:
+def check_deck_command(input: Path, theme: str | None) -> CheckReport:
     """Validasi deck v2, template, copy, transkrip, dan aset tanpa menulis output."""
     validate_deck_input(input)
     try:
         validation = validate_deck(input, theme)
     except DeckError as exc:
-        _print_deck_error(exc)
-        return 1
-    _print_issues(validation.issues, input)
-    _print_warnings(validation.warnings)
-    if validation.has_errors:
-        return 1
-    if validation.transcript_file is not None:
-        print(f"[INFO] transkrip: {validation.transcript_file}")
-    print(f"[OK] check {input}: bersih")
-    return 0
+        return CheckReport(
+            kind="deck",
+            source=str(input),
+            issues=(issue_from_exception(exc),),
+            exit_code=1,
+        )
+    notes = (
+        (f"transkrip: {validation.transcript_file}",)
+        if validation.transcript_file is not None
+        else ()
+    )
+    return CheckReport(
+        kind="deck",
+        source=str(input),
+        issues=_validation_issues(validation, input),
+        warnings=validation.warnings,
+        exit_code=1 if validation.has_errors else 0,
+        notes=notes,
+    )
 
 
 def dry_run_deck_command(
@@ -169,53 +213,109 @@ def dry_run_deck_command(
     out: Path | None,
     theme: str | None,
     targets: tuple[str, ...],
-) -> int:
-    """Validasi penuh deck tanpa menulis output atau memanggil Google.
-
-    Validasi output dan state memakai fungsi yang sama dengan build, sehingga
-    stem, direktori output, dan identitas ``.autooffice`` diperiksa identik
-    tanpa membuat direktori. Warning copy dan jumlah slide dilaporkan ke
-    stdout agar pengguna melihat rencana tanpa efek samping.
-    """
+) -> BuildReport:
+    """Validasi penuh deck tanpa menulis output atau memanggil Google."""
     try:
-        validate_deck_outputs(
+        outputs = validate_deck_outputs(
             input,
             out,
             require_writable_state="slides" in targets,
         )
         validation = validate_deck(input, theme)
     except DeckError as exc:
-        _print_deck_error(exc)
-        return 1
-    _print_issues(validation.issues, input)
+        return _deck_failure(exc, input, targets=targets)
     if validation.has_errors:
-        return 1
-    _print_warnings(validation.warnings, to_stdout=True)
-    if validation.transcript_file is not None:
-        print(f"[INFO] transkrip: {validation.transcript_file}")
-    print(f"[OK] dry-run {input}: valid")
-    print(f"[INFO] slide: {len(validation.deck.slides)}")
-    print(f"[INFO] target: {', '.join(targets)}")
-    return 0
+        return _validation_failure(validation, input, targets=targets, dry_run=True)
+    counts = deck_counts(validation.deck)
+    output = str(outputs.pptx) if "pptx" in targets else None
+    notes = (
+        (f"transkrip: {validation.transcript_file}",)
+        if validation.transcript_file is not None
+        else ()
+    )
+    return BuildReport(
+        kind="deck",
+        source=str(input),
+        output=output,
+        slides=len(validation.deck.slides),
+        warnings=validation.warnings,
+        targets=targets,
+        notes=notes,
+        dry_run=True,
+        charts=counts.charts,
+        tables=counts.tables,
+        images=counts.images,
+    )
 
 
-def _print_deck_error(error: DeckError) -> None:
-    """Cetak error domain deck dengan format ``[ERROR] KODE: path: pesan``."""
-    print(f"[ERROR] {error.code}: {error.path}: {error.message}", file=sys.stderr)
+def deck_counts(deck: DeckIR) -> DeckCounts:
+    """Hitung chart, tabel, dan gambar dari IR untuk ringkasan manusia."""
+    blocks = [block for slide in deck.slides for block in slide.blocks]
+    return DeckCounts(
+        charts=sum(1 for block in blocks if block.kind == "chart"),
+        tables=sum(1 for block in blocks if block.kind == "table"),
+        images=sum(1 for block in blocks if block.kind in {"image", "diagram"}),
+    )
 
 
-def _print_issues(issues: tuple[ValidationIssue, ...], source: Path) -> None:
-    """Cetak setiap issue engine dengan format error CLI yang sama."""
-    for issue in issues:
-        path = issue.path if issue.path is not None else str(source)
-        print(f"[ERROR] {issue.code}: {path}: {issue.message}", file=sys.stderr)
+def _deck_notes(result: object) -> tuple[str, ...]:
+    """Catatan manusia yang tidak tercakup output dan manifest."""
+    notes: list[str] = []
+    transcript = getattr(result, "transcript_path", None)
+    if transcript is not None:
+        notes.append(f"transkrip: {transcript}")
+    work_dir = getattr(result, "work_dir", None)
+    if work_dir is not None:
+        notes.append(f"intermediate dipertahankan: {work_dir}")
+    return tuple(notes)
 
 
-def _print_warnings(warnings: tuple[str, ...], *, to_stdout: bool = False) -> None:
-    """Cetak warning engine dengan label yang sama di check dan dry-run."""
-    stream = sys.stdout if to_stdout else sys.stderr
-    for warning in warnings:
-        print(f"[PERINGATAN] {warning}", file=stream)
+def _deck_failure(
+    error: DeckError,
+    source: Path,
+    *,
+    targets: tuple[str, ...],
+) -> BuildReport:
+    return BuildReport(
+        kind="deck",
+        source=str(source),
+        issues=(issue_from_exception(error),),
+        exit_code=1,
+        targets=targets,
+    )
+
+
+def _validation_failure(
+    validation: DeckValidation,
+    source: Path,
+    *,
+    targets: tuple[str, ...],
+    dry_run: bool = False,
+) -> BuildReport:
+    return BuildReport(
+        kind="deck",
+        source=str(source),
+        issues=_validation_issues(validation, source),
+        warnings=validation.warnings,
+        exit_code=1,
+        targets=targets,
+        dry_run=dry_run,
+    )
+
+
+def _validation_issues(
+    validation: DeckValidation,
+    source: Path,
+) -> tuple[CliIssue, ...]:
+    return tuple(
+        CliIssue(
+            code=issue.code,
+            path=issue.path or str(source),
+            severity="error" if issue.severity == "error" else "warning",
+            message=issue.message,
+        )
+        for issue in validation.issues
+    )
 
 
 def _google_clients() -> object:

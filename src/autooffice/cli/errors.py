@@ -6,11 +6,15 @@ __all__ = ["ERROR_CODES", "iter_error_codes"]
 
 
 ERROR_CODES: dict[str, str] = {
+    "CLI-ARGS": "Argumen CLI tidak valid.",
     "CLI-COMMAND": "Perintah CLI tidak dikenal.",
     "CLI-DOCX": "Build DOCX melalui CLI gagal.",
+    "CLI-ERROR": "Kegagalan CLI yang tidak memiliki kode domain khusus.",
+    "CLI-GOOGLE": "Kredensial atau akses Google melalui CLI gagal.",
     "CLI-INPUT-MISSING": "Berkas input CLI tidak ditemukan.",
     "CLI-INPUT-NAME": "Nama berkas input tidak aman atau tidak valid.",
     "CLI-INPUT-TYPE": "Jenis input tidak dapat ditentukan atau tidak didukung.",
+    "CLI-IO": "Operasi berkas atau IO melalui CLI gagal.",
     "CLI-OUT-CREATE": "Direktori output gagal dibuat.",
     "CLI-OUT-NOT-DIR": "Path output ada tetapi bukan direktori.",
     "CLI-OUTPUT": "Penulisan output melalui CLI gagal.",

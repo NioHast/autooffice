@@ -15,6 +15,14 @@ from .build import BuildOutcome, build_markdown
 from .check import CheckResult, check_markdown
 from .doctor import doctor_report, render_doctor
 from .outputs import resolve_output_directory, validate_deck_outputs
+from .report import (
+    BuildReport,
+    CheckReport,
+    CliIssue,
+    build_summary,
+    emit_json,
+    issue_from_exception,
+)
 from .targets import (
     InputKind,
     default_check_targets,
@@ -27,6 +35,8 @@ DESCRIPTION = "Pipeline dokumen dan deck AutoOffice dari Markdown atau YAML."
 
 _THEMES = ("indigo", "hitam")
 _SYNC_MODES = ("push", "pull", "diff", "apply")
+_JSON_COMMANDS = frozenset({"build", "check"})
+_SUFFIX_KIND = {".md": "docx", ".yaml": "deck"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -67,6 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--sync",
         help="Mode sinkronisasi lama; tidak didukung deck v2 dan selalu ditolak.",
     )
+    _add_json_flag(build_parser_)
 
     check_parser = subparsers.add_parser(
         "check",
@@ -81,10 +92,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--theme",
         help="Theme deck: indigo atau hitam (hanya .yaml).",
     )
+    _add_json_flag(check_parser)
 
     doctor_parser = subparsers.add_parser(
         "doctor",
-        help="Periksa Python, Pandoc, PlantUML, dan font tanpa jaringan.",
+        help="Periksa Python, Pandoc, font, Google, dan workspace tanpa jaringan.",
     )
     doctor_parser.add_argument(
         "--target",
@@ -99,10 +111,29 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _add_json_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="json_output",
+        help="Cetak hasil sebagai JSON deterministik; log manusia ditekan.",
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Jalankan CLI dan kembalikan kode keluar kontrak (0/1/2)."""
     parser = build_parser()
-    args = parser.parse_args(argv)
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    try:
+        args = parser.parse_args(arguments)
+    except SystemExit as exc:
+        if _wants_json(arguments) and exc.code not in (0, None):
+            command = _command_name(arguments)
+            if command in _JSON_COMMANDS:
+                report = _argument_report(command, _input_argument(arguments), int(exc.code))
+                emit_json(report)
+                return int(exc.code)
+        raise
     if args.command is None:
         parser.print_help()
         return 0
@@ -119,23 +150,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             exit_code=2,
         )
     except CliError as exc:
-        print(f"[ERROR] {exc}", file=sys.stderr)
-        return exc.exit_code
+        return _handle_error(args, exc, exc.exit_code)
     except DocxNextError as exc:
-        print(f"[ERROR] {exc}", file=sys.stderr)
-        return 1
+        return _handle_error(args, exc, 1)
     except AutoOfficeError as exc:
-        print(f"[ERROR] {exc}", file=sys.stderr)
-        return 1
+        return _handle_error(args, exc, 1)
     except OSError as exc:
-        print(f"[ERROR] {exc}", file=sys.stderr)
-        return 1
+        return _handle_error(args, exc, 1)
     except KeyboardInterrupt:
         print("[ERROR] Dibatalkan oleh pengguna.", file=sys.stderr)
         return 130
 
 
 def _run_build(args: argparse.Namespace) -> int:
+    json_output = _json_output(args)
     source = _require_input(cast("Path", args.input))
     kind = detect_input_kind(source)
     theme = cast("str | None", args.theme)
@@ -153,6 +181,7 @@ def _run_build(args: argparse.Namespace) -> int:
             raw_target=cast("str | None", args.target),
             dry_run=dry_run,
             sync=sync,
+            json_output=json_output,
         )
 
     _validate_theme(theme, kind)
@@ -174,11 +203,16 @@ def _run_build(args: argparse.Namespace) -> int:
         keep=keep,
         dry_run=dry_run,
     )
+    report = _docx_report(outcome)
+    if json_output:
+        emit_json(report)
+        return 0 if report.ok else 1
     _print_outcome(outcome)
     return 0
 
 
 def _run_check(args: argparse.Namespace) -> int:
+    json_output = _json_output(args)
     source = _require_input(cast("Path", args.input))
     kind = detect_input_kind(source)
     theme = cast("str | None", args.theme)
@@ -189,13 +223,22 @@ def _run_check(args: argparse.Namespace) -> int:
             parse_targets(raw_target, kind, required=False)
         from .deck_build import check_deck_command
 
-        return check_deck_command(source, theme)
+        report = check_deck_command(source, theme)
+        if json_output:
+            emit_json(report)
+        else:
+            _print_deck_check(report)
+        return _report_exit_code(report)
     targets = (
         default_check_targets(kind)
         if raw_target is None
         else parse_targets(raw_target, kind, required=False)
     )
     result = check_markdown(source, targets)
+    if json_output:
+        report = _check_report(result)
+        emit_json(report)
+        return _report_exit_code(report)
     return _print_check(result)
 
 
@@ -214,6 +257,7 @@ def _run_build_deck(
     raw_target: str | None,
     dry_run: bool,
     sync: str | None,
+    json_output: bool,
 ) -> int:
     """Validasi flag build lalu jalankan engine deck untuk target yang didukung."""
     _validate_theme(theme, InputKind.DECK)
@@ -222,7 +266,8 @@ def _run_build_deck(
     from .deck_build import build_deck_command, build_slides_command, dry_run_deck_command
 
     if dry_run:
-        return dry_run_deck_command(source, out, theme, targets)
+        report = dry_run_deck_command(source, out, theme, targets)
+        return _finish_deck(report, json_output)
     # Preflight semua target sebelum menulis apa pun agar --target pptx,slides
     # tidak menulis PPTX lalu gagal pada state Slides.
     validate_deck_outputs(
@@ -230,13 +275,52 @@ def _run_build_deck(
         out,
         require_writable_state="slides" in targets,
     )
+    reports: list[BuildReport] = []
     if "pptx" in targets:
-        code = build_deck_command(source, out, theme, keep)
-        if code != 0:
-            return code
+        reports.append(build_deck_command(source, out, theme, keep))
+        if not reports[-1].ok:
+            return _finish_deck(reports[-1], json_output)
     if "slides" in targets:
-        return build_slides_command(source, out, theme, keep)
-    return 0
+        reports.append(build_slides_command(source, out, theme, keep))
+    return _finish_deck(_merge_build_reports(reports), json_output)
+
+
+def _finish_deck(report: BuildReport, json_output: bool) -> int:
+    if json_output:
+        emit_json(report)
+    else:
+        _print_deck_build(report)
+    return _report_exit_code(report)
+
+
+def _merge_build_reports(reports: list[BuildReport]) -> BuildReport:
+    """Gabungkan hasil beberapa target deck tanpa menggandakan warning/issue."""
+    if not reports:
+        return BuildReport(kind="deck")
+    last = reports[-1]
+    return BuildReport(
+        kind=last.kind,
+        output=last.output,
+        manifest=next((report.manifest for report in reports if report.manifest), None),
+        slides=next(
+            (report.slides for report in reversed(reports) if report.slides is not None),
+            None,
+        ),
+        pages=next(
+            (report.pages for report in reversed(reports) if report.pages is not None),
+            None,
+        ),
+        warnings=tuple(dict.fromkeys(warning for report in reports for warning in report.warnings)),
+        issues=tuple(issue for report in reports for issue in report.issues),
+        exit_code=max((report.exit_code for report in reports), default=0),
+        source=last.source,
+        targets=tuple(dict.fromkeys(target for report in reports for target in report.targets)),
+        notes=tuple(dict.fromkeys(note for report in reports for note in report.notes)),
+        dry_run=last.dry_run,
+        charts=next((report.charts for report in reports if report.charts is not None), None),
+        tables=next((report.tables for report in reports if report.tables is not None), None),
+        images=next((report.images for report in reports if report.images is not None), None),
+    )
 
 
 def _print_outcome(outcome: BuildOutcome) -> None:
@@ -250,10 +334,57 @@ def _print_outcome(outcome: BuildOutcome) -> None:
         for note in outcome.notes:
             print(f"[RENCANA] {note}")
         return
+    for line in build_summary(_docx_report(outcome)):
+        print(line)
     for path in outcome.files:
         print(f"[OK] Keluaran: {path}")
     for note in outcome.notes:
         print(f"[INFO] {note}")
+
+
+def _print_deck_build(report: BuildReport) -> None:
+    if not report.ok:
+        _print_report_issues(report)
+        return
+    stream = sys.stdout if report.dry_run else sys.stderr
+    for warning in report.warnings:
+        print(f"[PERINGATAN] {warning}", file=stream)
+    if report.dry_run:
+        for note in report.notes:
+            print(f"[INFO] {note}")
+        print(f"[OK] dry-run {report.source}: valid")
+        if report.slides is not None:
+            print(f"[INFO] slide: {report.slides}")
+        print(f"[INFO] target: {', '.join(report.targets)}")
+        return
+    for line in build_summary(report):
+        print(line)
+    marker = "Presentasi" if report.targets == ("slides",) else "Keluaran"
+    if report.output is not None:
+        print(f"[OK] {marker}: {report.output}")
+    if report.manifest is not None:
+        print(f"[INFO] manifest: {report.manifest}")
+    for note in report.notes:
+        print(f"[INFO] {note}")
+
+
+def _print_deck_check(report: CheckReport) -> None:
+    _print_report_issues(report)
+    for warning in report.warnings:
+        print(f"[PERINGATAN] {warning}", file=sys.stderr)
+    if report.ok:
+        for note in report.notes:
+            print(f"[INFO] {note}")
+        print(f"[OK] check {report.source}: bersih")
+
+
+def _print_report_issues(report: CheckReport | BuildReport) -> None:
+    fallback = report.source or "<input>"
+    for issue in report.issues:
+        print(
+            f"[ERROR] {issue.code}: {issue.path or fallback}: {issue.message}",
+            file=sys.stderr,
+        )
 
 
 def _print_check(result: CheckResult) -> int:
@@ -270,6 +401,135 @@ def _print_check(result: CheckResult) -> int:
         file=sys.stderr,
     )
     return 1
+
+
+def _docx_report(outcome: BuildOutcome) -> BuildReport:
+    output = str(outcome.files[0]) if outcome.files else None
+    manifest = str(outcome.files[1]) if len(outcome.files) > 1 else None
+    return BuildReport(
+        kind="docx",
+        source=str(outcome.source),
+        output=output,
+        manifest=manifest,
+        warnings=outcome.warnings,
+        targets=outcome.targets,
+        notes=outcome.notes,
+        dry_run=outcome.dry_run,
+    )
+
+
+def _check_report(result: CheckResult) -> CheckReport:
+    issues = []
+    for finding in result.findings:
+        location = finding.file or str(result.source)
+        if finding.line is not None:
+            location = f"{location}:{finding.line}"
+        issues.append(
+            CliIssue(
+                code=finding.rule,
+                path=location,
+                severity=finding.severity,
+                message=finding.message,
+            )
+        )
+    return CheckReport(
+        kind="docx",
+        source=str(result.source),
+        issues=tuple(issues),
+        warnings=result.notes,
+    )
+
+
+def _report_exit_code(report: CheckReport | BuildReport) -> int:
+    if report.exit_code:
+        return report.exit_code
+    return 0 if report.ok else 1
+
+
+def _handle_error(args: argparse.Namespace, error: BaseException, exit_code: int) -> int:
+    if _json_output(args) and args.command in _JSON_COMMANDS:
+        kind = _kind_from_input(cast("Path | None", getattr(args, "input", None)))
+        issue = issue_from_exception(
+            error,
+            default_code="CLI-IO" if isinstance(error, OSError) else "CLI-ERROR",
+        )
+        if issue.path is None and getattr(args, "input", None) is not None:
+            issue = CliIssue(
+                code=issue.code,
+                path=str(args.input),
+                severity=issue.severity,
+                message=issue.message,
+            )
+        if args.command == "build":
+            report: CheckReport | BuildReport = BuildReport(
+                kind=kind,
+                issues=(issue,),
+                exit_code=exit_code,
+            )
+        else:
+            report = CheckReport(kind=kind, issues=(issue,), exit_code=exit_code)
+        emit_json(report)
+        return exit_code
+    print(f"[ERROR] {error}", file=sys.stderr)
+    return exit_code
+
+
+def _argument_report(
+    command: str,
+    input_path: str | None,
+    exit_code: int,
+) -> CheckReport | BuildReport:
+    issue = CliIssue(
+        code="CLI-ARGS",
+        path=input_path,
+        severity="error",
+        message="argumen CLI tidak valid",
+    )
+    kind = _kind_from_input(Path(input_path) if input_path else None)
+    if command == "build":
+        return BuildReport(kind=kind, issues=(issue,), exit_code=exit_code)
+    return CheckReport(kind=kind, issues=(issue,), exit_code=exit_code)
+
+
+def _kind_from_input(path: Path | None) -> str | None:
+    if path is None:
+        return None
+    return _SUFFIX_KIND.get(path.suffix.lower())
+
+
+def _json_output(args: argparse.Namespace) -> bool:
+    return bool(getattr(args, "json_output", False))
+
+
+def _wants_json(arguments: Sequence[str]) -> bool:
+    return "--json" in arguments
+
+
+def _command_name(arguments: Sequence[str]) -> str | None:
+    for token in arguments:
+        if token in _JSON_COMMANDS or token == "doctor":
+            return token
+    return None
+
+
+def _input_argument(arguments: Sequence[str]) -> str | None:
+    command_index = next(
+        (index for index, token in enumerate(arguments) if token in {"build", "check", "doctor"}),
+        None,
+    )
+    if command_index is None:
+        return None
+    skip_value = False
+    for token in arguments[command_index + 1 :]:
+        if skip_value:
+            skip_value = False
+            continue
+        if token in {"--target", "--out", "--theme", "--sync"}:
+            skip_value = True
+            continue
+        if not token.startswith("-"):
+            return token
+    return None
 
 
 def _require_input(path: Path) -> Path:
