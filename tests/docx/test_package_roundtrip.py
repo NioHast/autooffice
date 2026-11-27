@@ -180,8 +180,8 @@ def test_deterministic_zip_has_fixed_timestamp_and_order(tmp_path: Path) -> None
     package = _load_reference()
     first = tmp_path / "first.docx"
     second = tmp_path / "second.docx"
-    package.save(first, verify=False)
-    package.save(second, verify=False)
+    package.save(first, caption_labels={}, verify=False)
+    package.save(second, caption_labels={}, verify=False)
 
     assert first.read_bytes() == second.read_bytes()
     with zipfile.ZipFile(first) as archive:
@@ -197,7 +197,7 @@ def test_atomic_save_preserves_original_when_replace_fails(
 ) -> None:
     package = _load_reference()
     target = tmp_path / "output.docx"
-    package.save(target, verify=False)
+    package.save(target, caption_labels={}, verify=False)
     before = target.read_bytes()
 
     def _fail(source: object, destination: object) -> None:
@@ -205,7 +205,7 @@ def test_atomic_save_preserves_original_when_replace_fails(
 
     monkeypatch.setattr(os, "replace", _fail)
     with pytest.raises(PackageSaveError, match="PACKAGE-SAVE"):
-        package.save(target, verify=False)
+        package.save(target, caption_labels={}, verify=False)
 
     assert target.read_bytes() == before
     assert not tuple(tmp_path.glob("*.tmp"))
@@ -259,7 +259,7 @@ def test_save_requires_content_type_for_new_part(tmp_path: Path) -> None:
     package = _clean_package()
     package.set_xml("word/orphan.bin", etree.Element(W + "orphan"))
     with pytest.raises(PackageSaveError, match="content type"):
-        package.save(tmp_path / "orphan.docx", verify=False)
+        package.save(tmp_path / "orphan.docx", caption_labels={}, verify=False)
 
 
 def test_save_verifies_by_default(tmp_path: Path) -> None:
@@ -269,7 +269,7 @@ def test_save_verifies_by_default(tmp_path: Path) -> None:
     package.touch(DOCUMENT_PART)
 
     with pytest.raises(PackageVerifyError, match="PACKAGE-VERIFY"):
-        package.save(tmp_path / "reference.docx")
+        package.save(tmp_path / "reference.docx", caption_labels={})
 
 
 def test_verify_clean_document_has_no_violations() -> None:
@@ -494,7 +494,7 @@ def test_add_footnote_reference_rejects_unknown_id() -> None:
 def test_save_with_verification_writes_package(tmp_path: Path) -> None:
     package = _clean_package()
     target = tmp_path / "clean.docx"
-    package.save(target, verify=True)
+    package.save(target, caption_labels={}, verify=True)
 
     reloaded = DocumentPackage.load(target)
 

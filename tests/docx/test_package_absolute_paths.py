@@ -152,7 +152,7 @@ def test_save_preserves_relative_custom_part_byte_identically(tmp_path: Path) ->
     _insert_paragraph(package)
     destination = tmp_path / "Tugas.docx"
 
-    package.save(destination)
+    package.save(destination, caption_labels={})
 
     saved = DocumentPackage.load(destination)
     assert saved.part_bytes(CUSTOM_PROPERTIES_PART) == payload
@@ -165,7 +165,7 @@ def test_save_with_absolute_custom_path_fails_verification(tmp_path: Path) -> No
     destination = tmp_path / "Tugas.docx"
 
     with pytest.raises(PackageVerifyError) as error:
-        package.save(destination)
+        package.save(destination, caption_labels={})
 
     assert error.value.code == ABSOLUTE_PATH_CODE
     assert not destination.exists()

@@ -153,7 +153,9 @@ Tindakan:
 3. Jalankan `doctor` lagi.
 
 Pipeline mencari `pandoc` di `PATH`. Tidak ada variabel lingkungan pengganti
-untuk executable Pandoc.
+untuk executable Pandoc. Saat menjalankan suite test,
+`AUTOOFFICE_REQUIRE_PANDOC=1` membuat test bermarker `requires_pandoc` gagal
+alih-alih di-skip; ringkasan skip Pandoc tetap dicetak ke stderr setelah sesi.
 
 ## Python terlalu lama
 

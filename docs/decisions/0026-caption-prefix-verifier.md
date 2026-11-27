@@ -61,6 +61,9 @@ dinormalisasi diam-diam.
   Inggris `Table`/`Figure` untuk kompatibilitas.
 - Parser dan verifier tidak menghidupkan kembali penomoran literal atau
   penulisan ulang caption. Mekanisme nomor tetap field `SEQ` native.
+- Verifier melewati caption dan persamaan di dalam sel tabel (`w:tbl`) karena
+  filter tidak menomori blok tersebut; test
+  `test_numbered_caption_inside_table_cell_is_ignored` mengunci perilaku ini.
 
 ## Alternatif yang ditolak
 

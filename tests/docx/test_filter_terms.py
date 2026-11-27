@@ -425,7 +425,12 @@ class _FakePackage:
     def verify(self, *, caption_labels: dict[str, str] | None = None) -> None:
         """Abaikan verifikasi."""
 
-    def save(self, path: str | Path) -> None:
+    def save(
+        self,
+        path: str | Path,
+        *,
+        caption_labels: dict[str, str] | None = None,
+    ) -> None:
         """Tulis output sintetis agar manifest dapat dibuat."""
         destination = Path(path)
         destination.parent.mkdir(parents=True, exist_ok=True)

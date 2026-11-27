@@ -91,7 +91,12 @@ class _FakePackage:
         """Catat verifikasi package."""
         self.events.append("verify")
 
-    def save(self, path: str | Path) -> None:
+    def save(
+        self,
+        path: str | Path,
+        *,
+        caption_labels: dict[str, str] | None = None,
+    ) -> None:
         """Catat penyimpanan lalu tulis byte DOCX sintetis."""
         self.events.append("save")
         self.saved = Path(path)

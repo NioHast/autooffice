@@ -39,7 +39,6 @@ class _PackageAdapter:
 
     def __init__(self) -> None:
         self._package: DocumentPackage | None = None
-        self._caption_labels: Mapping[str, str] | None = None
 
     def open(self, path: str | Path) -> None:
         """Buka DOCX mentah hasil Pandoc."""
@@ -61,14 +60,13 @@ class _PackageAdapter:
         """Verifikasi package sebelum disimpan."""
         if self._package is None:
             raise RuntimeError("package belum dibuka")
-        self._caption_labels = caption_labels
         verify_or_raise(self._package, caption_labels=caption_labels)
 
-    def save(self, path: str | Path) -> None:
-        """Simpan package final."""
+    def save(self, path: str | Path, *, caption_labels: Mapping[str, str]) -> None:
+        """Simpan package final dengan label dari pipeline."""
         if self._package is None:
             raise RuntimeError("package belum dibuka")
-        self._package.save(path, caption_labels=self._caption_labels)
+        self._package.save(path, caption_labels=caption_labels)
 
 
 def _prepare_source(root: Path) -> Path:
@@ -259,6 +257,7 @@ def test_resolve_citation_assets_keeps_urls(tmp_path: Path) -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_build_is_identical_from_two_different_roots(tmp_path: Path) -> None:
     first_root = tmp_path / "root-pertama"
@@ -326,6 +325,7 @@ def _prepare_citeproc_source(root: Path, assets_dir: Path) -> Path:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_staged_csl_drives_citeproc(tmp_path: Path) -> None:
     assets_dir = tmp_path.parent / f"{tmp_path.name}-aset-luar"
@@ -390,6 +390,7 @@ def _prepare_format_only_bibliography(root: Path) -> tuple[Path, Path]:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_format_only_bibliography_renders_citations(tmp_path: Path) -> None:
     source, reference = _prepare_format_only_bibliography(tmp_path)
@@ -437,6 +438,7 @@ def _prepare_sibling_bibliography(root: Path) -> Path:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_sibling_bibliography_renders_citations_without_front_matter_key(
     tmp_path: Path,
@@ -458,6 +460,7 @@ def test_sibling_bibliography_renders_citations_without_front_matter_key(
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_staging_uses_referenced_csl_not_name_decoy(tmp_path: Path) -> None:
     assets_dir = tmp_path.parent / f"{tmp_path.name}-aset-luar"
@@ -522,6 +525,7 @@ def _prepare_collision_source(root: Path) -> Path:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_bibliography_uses_staged_asset_not_decoy(tmp_path: Path) -> None:
     root = tmp_path / "collision"
@@ -575,6 +579,7 @@ def _prepare_image_source(root: Path) -> tuple[Path, Path, Path]:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_citation_assets_do_not_shadow_document_images(tmp_path: Path) -> None:
     root = tmp_path / "shadow"
@@ -589,6 +594,7 @@ def test_citation_assets_do_not_shadow_document_images(tmp_path: Path) -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(
     PANDOC is None or FILTER is None,
     reason="Pandoc/filter tidak terpasang",
@@ -632,6 +638,7 @@ def _math_source(tmp_path: Path, body: str) -> Path:
     return source
 
 
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_inline_math_does_not_require_equation_label(tmp_path: Path) -> None:
     source = _math_source(tmp_path, "Nilai $x$ di prosa.")
@@ -641,6 +648,7 @@ def test_inline_math_does_not_require_equation_label(tmp_path: Path) -> None:
     assert result.output.is_file()
 
 
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_display_math_without_equation_label_is_rejected(tmp_path: Path) -> None:
     source = _math_source(tmp_path, "$$x^2$$")
@@ -649,6 +657,7 @@ def test_display_math_without_equation_label_is_rejected(tmp_path: Path) -> None
         _build(source, tmp_path / "out" / "Tugas.docx")
 
 
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 @pytest.mark.parametrize(
     "body",
@@ -665,6 +674,7 @@ def test_display_math_outside_top_level_is_not_numbered(
     assert "SEQ Persamaan" not in _field_instructions(result.output)
 
 
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 @pytest.mark.parametrize("caption", [": Tabel 1.1 Manual", ": Gambar:2.1 Data"])
 def test_disabled_captions_reject_manual_prefix(
@@ -694,6 +704,7 @@ def test_disabled_captions_reject_manual_prefix(
         _build(source, tmp_path / "out" / "Tugas.docx")
 
 
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(PANDOC is None or FILTER is None, reason="Pandoc/filter tidak terpasang")
 def test_disabled_captions_allow_ordinary_numbered_title(tmp_path: Path) -> None:
     source = tmp_path / "document.md"
@@ -728,6 +739,7 @@ BASE_EXAMPLE_HASHES = {
 
 
 @pytest.mark.integration
+@pytest.mark.requires_pandoc
 @pytest.mark.skipif(
     PANDOC is None or FILTER is None,
     reason="Pandoc/filter tidak terpasang",

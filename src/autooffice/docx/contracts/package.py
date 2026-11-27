@@ -70,12 +70,12 @@ def _atomic_write() -> bool:
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         original = root / "original.docx"
-        _reference().save(original, verify=False)
+        _reference().save(original, caption_labels={}, verify=False)
         before = original.read_bytes()
         blocked = root / "blocked.docx"
         blocked.mkdir()
         try:
-            _reference().save(blocked, verify=False)
+            _reference().save(blocked, caption_labels={}, verify=False)
         except PackageSaveError:
             pass
         else:

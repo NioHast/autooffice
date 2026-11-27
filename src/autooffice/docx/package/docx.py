@@ -376,16 +376,18 @@ class DocumentPackage:
         self,
         path: str | Path,
         *,
+        caption_labels: Mapping[str, str],
         verify: bool = True,
-        caption_labels: Mapping[str, str] | None = None,
     ) -> None:
         """Simpan paket secara atomik ke ``path``.
 
-        Bila ``verify`` benar, ``verify.verify_package`` dijalankan sebelum
-        berkas sementara dibuat. ``caption_labels`` diteruskan ke verifier agar
-        prefix caption manual memakai label aktif. Kegagalan verifikasi,
-        penulisan, atau ``os.replace`` tidak mengubah berkas tujuan yang sudah
-        ada dan tidak meninggalkan berkas sementara.
+        ``caption_labels`` wajib dan diteruskan ke verifier agar prefix caption
+        manual memakai label aktif. Label tidak disimpan sebagai state implisit:
+        pemanggil yang lupa mengoper label gagal sebelum berkas ditulis. Bila
+        ``verify`` benar, ``verify.verify_package`` dijalankan sebelum berkas
+        sementara dibuat. Kegagalan verifikasi, penulisan, atau ``os.replace``
+        tidak mengubah berkas tujuan yang sudah ada dan tidak meninggalkan
+        berkas sementara.
         """
 
         if verify:
