@@ -776,6 +776,69 @@ def _pandoc_command(
     )
 
 
+def _prepare_pandoc_run(
+    inputs: _CommandInputs,
+    settings: PipelineOptions,
+) -> tuple[tuple[str, ...], tuple[str, ...], int]:
+    """Susun peran dan argv Pandoc, lalu jalankan proses untuk satu build."""
+    roles = _section_roles(
+        inputs.document,
+        inputs.config,
+        settings,
+        inputs.citation.requested,
+    )
+    command = _pandoc_command(inputs, settings, roles)
+    started = time.perf_counter()
+    _run_pandoc(command, settings)
+    return roles, command, _elapsed_ms(started)
+
+
+def _prepare_package(
+    package: PackagePort,
+    intermediate: Path,
+    config: DocumentConfig,
+    roles: Sequence[str],
+) -> dict[str, str]:
+    """Buka package, pasang numbering/peran, lalu verifikasi sebelum commit."""
+    _open_package(package, intermediate)
+    _apply_heading_numbering(package, heading_num_id(config.heading_numbering))
+    _apply_roles(package, roles)
+    caption_labels = _caption_labels(config)
+    _verify_package(package, caption_labels)
+    return caption_labels
+
+
+def _record_pandoc_version(
+    settings: PipelineOptions,
+    warnings: list[str],
+) -> str:
+    """Tentukan versi Pandoc dan tambahkan warning identitas ke daftar build."""
+    version, version_warnings = _pandoc_identity(settings)
+    warnings.extend(version_warnings)
+    return version
+
+
+def _manifest_factory(
+    source_path: Path,
+    destination: Path,
+    pandoc_ms: int,
+    version: str,
+    warnings: Sequence[str],
+) -> Callable[[Path, int], BuildManifest]:
+    """Buat callback manifest yang mengisi path final dan durasi satu build."""
+
+    def manifest_for(docx_temp: Path, package_ms: int) -> BuildManifest:
+        """Bangun manifest dari DOCX sementara dengan path final."""
+        return build_manifest_for(
+            ManifestPaths(source_path, destination, docx_temp),
+            pandoc_version=version,
+            duration_ms={"pandoc": pandoc_ms, "package": package_ms},
+            warnings=warnings,
+        )
+
+    return manifest_for
+
+
 def build_document(
     source: str | Path,
     output: str | Path,
@@ -816,32 +879,20 @@ def build_document(
                 metadata,
                 resolve_citation_assets(document.front_matter, source_path, reference),
             )
-            roles = _section_roles(document, config, settings, inputs.citation.requested)
-            command = _pandoc_command(inputs, settings, roles)
             warnings = list(settings.warnings)
-            pandoc_started = time.perf_counter()
-            _run_pandoc(command, settings)
-            pandoc_ms = _elapsed_ms(pandoc_started)
+            roles, command, pandoc_ms = _prepare_pandoc_run(inputs, settings)
         finally:
             discard_metadata_file(metadata)
         package_started = time.perf_counter()
-        _open_package(package, intermediate)
-        _apply_heading_numbering(package, heading_num_id(config.heading_numbering))
-        _apply_roles(package, roles)
-        caption_labels = _caption_labels(config)
-        _verify_package(package, caption_labels)
-        version, version_warnings = _pandoc_identity(settings)
-        warnings.extend(version_warnings)
-
-        def manifest_for(docx_temp: Path, package_ms: int) -> BuildManifest:
-            """Bangun manifest dari DOCX sementara dengan path final."""
-            return build_manifest_for(
-                ManifestPaths(source_path, destination, docx_temp),
-                pandoc_version=version,
-                duration_ms={"pandoc": pandoc_ms, "package": package_ms},
-                warnings=warnings,
-            )
-
+        caption_labels = _prepare_package(package, intermediate, config, roles)
+        version = _record_pandoc_version(settings, warnings)
+        manifest_for = _manifest_factory(
+            source_path,
+            destination,
+            pandoc_ms,
+            version,
+            warnings,
+        )
         manifest_path = _commit_outputs(
             package,
             destination,
