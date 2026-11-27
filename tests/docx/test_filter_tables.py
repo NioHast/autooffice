@@ -149,6 +149,9 @@ def test_body_style_follows_column_alignment() -> None:
     # tengah memakai TableCell.
     assert body == ["TableCell", "TableCellRight", "TableCell"]
 
+    twice = tables.apply(result, {})
+    assert _block_styles(twice) == (header, body)
+
 
 def test_cell_alignment_is_reset_to_default() -> None:
     document = _document(

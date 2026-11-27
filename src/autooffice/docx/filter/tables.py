@@ -59,7 +59,7 @@ def _style_table(table: dict[str, Any]) -> dict[str, Any]:
     content = table.get("c")
     if not isinstance(content, list) or len(content) < 6:
         return table
-    column_styles = _column_styles(content[2])
+    column_styles = _column_styles(content[2], content[4], content[5])
     _reset_column_alignment(content[2])
     _style_rows(_container_rows(content[3]), TABLE_HEADER_STYLE)
     bodies = content[4]
@@ -70,8 +70,13 @@ def _style_table(table: dict[str, Any]) -> dict[str, Any]:
     return table
 
 
-def _column_styles(specs: object) -> list[str]:
-    """Kembalikan style body per kolom dari ``ColSpec`` Pandoc."""
+def _column_styles(specs: object, bodies: object, foot: object) -> list[str]:
+    """Kembalikan style body per kolom dari ``ColSpec`` dan style yang sudah ada.
+
+    Style yang sudah tertulis dipakai sebagai penanda agar filter idempoten:
+    perataan ``ColSpec`` sudah dinormalkan pada pemanggilan pertama, tetapi
+    kolom yang sebelumnya memakai ``TableCellRight`` tetap kanan.
+    """
     if not isinstance(specs, list):
         return []
     styles: list[str] = []
@@ -81,7 +86,60 @@ def _column_styles(specs: object) -> list[str]:
         styles.append(
             TABLE_CELL_RIGHT_STYLE if alignment_type == "AlignRight" else TABLE_CELL_STYLE
         )
+    if isinstance(bodies, list):
+        for body in bodies:
+            if isinstance(body, list) and len(body) >= 4:
+                _preserve_right_style(body[2], styles)
+                _preserve_right_style(body[3], styles)
+    _preserve_right_style(_container_rows(foot), styles)
     return styles
+
+
+def _preserve_right_style(rows: object, styles: list[str]) -> None:
+    """Tandai kolom yang sel body-nya sudah memakai ``TableCellRight``."""
+    if not isinstance(rows, list):
+        return
+    for row in rows:
+        if not isinstance(row, list) or len(row) < 2 or not isinstance(row[1], list):
+            continue
+        column = 0
+        for cell in row[1]:
+            span = _cell_span(cell)
+            if _cell_custom_style(cell) == TABLE_CELL_RIGHT_STYLE:
+                for index in range(column, min(column + span, len(styles))):
+                    styles[index] = TABLE_CELL_RIGHT_STYLE
+            column += span
+
+
+def _cell_custom_style(cell: object) -> str | None:
+    """Baca ``custom-style`` dari blok pertama yang membawa style di sel."""
+    if not isinstance(cell, list) or len(cell) < 5 or not isinstance(cell[4], list):
+        return None
+    for block in cell[4]:
+        style = _block_custom_style(block)
+        if style is not None:
+            return style
+    return None
+
+
+def _block_custom_style(block: object) -> str | None:
+    """Baca atribut ``custom-style`` dari satu blok ``Div``."""
+    if not isinstance(block, dict) or block.get("t") != "Div":
+        return None
+    content = block.get("c")
+    attributes = content[0] if isinstance(content, list) and content else None
+    if not isinstance(attributes, list) or len(attributes) < 3:
+        return None
+    pairs = attributes[2]
+    if not isinstance(pairs, list):
+        return None
+    match = next((pair for pair in pairs if _is_custom_style_pair(pair)), None)
+    return None if match is None else str(match[1])
+
+
+def _is_custom_style_pair(pair: object) -> bool:
+    """True bila pasangan atribut Pandoc adalah ``custom-style``."""
+    return isinstance(pair, list) and len(pair) == 2 and pair[0] == "custom-style"
 
 
 def _reset_column_alignment(specs: object) -> None:
