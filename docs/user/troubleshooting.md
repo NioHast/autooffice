@@ -7,17 +7,18 @@ masalah naskah:
 uv run --project <repo> autooffice doctor
 ```
 
-Perintah itu memeriksa Python, Pandoc, PlantUML, integritas aset font pengukuran
+Perintah itu memeriksa Python, Pandoc, integritas aset font pengukuran
 Liberation Sans, extra Google, kredensial OAuth, dan izin tulis workspace.
 Exit code 1 berarti dependensi wajib belum lengkap. AutoOffice tidak memeriksa
-Word, PowerPoint, COM, atau `pywin32`.
+Word, PowerPoint, COM, atau `pywin32`. Java dan PlantUML hanya dipakai saat
+authoring figures, bukan saat build; lihat [figures.md](figures.md).
 
 ## Daftar isi
 
 - [Caption tabel atau gambar](#caption-tabel-atau-gambar)
 - [Front matter dan kunci konfigurasi](#front-matter-dan-kunci-konfigurasi)
 - [Daftar isi dan daftar turunan](#daftar-isi-dan-daftar-turunan)
-- [PlantUML tidak ditemukan atau gagal render](#plantuml-tidak-ditemukan-atau-gagal-render)
+- [Gambar, figures, dan PNG tanpa source](#gambar-figures-dan-png-tanpa-source)
 - [Pandoc tidak dapat dijalankan](#pandoc-tidak-dapat-dijalankan)
 - [Python terlalu lama](#python-terlalu-lama)
 - [`ruamel.yaml` atau YAML tidak valid](#ruamelyaml-atau-yaml-tidak-valid)
@@ -100,33 +101,35 @@ Tindakan:
 `check` tidak memeriksa keberadaan marker daftar. Marker baru diproses saat
 build.
 
-## PlantUML tidak ditemukan atau gagal render
+## Gambar, figures, dan PNG tanpa source
 
 Gejala:
 
-```text
-[DECK-TOOL] AUTOOFFICE_PLANTUML: PlantUML membutuhkan environment ...
-[PLANTUML-EXEC] PlantUML tidak ditemukan ...
-[PLANTUML-JAVA] Java tidak ditemukan untuk menjalankan plantuml.jar ...
-```
+- build gagal dengan `DECK-INPUT` karena gambar yang dirujuk tidak ada;
+- `figures-check` gagal karena PNG tidak punya source atau output basi;
+- PNG tidak berubah setelah source diubah;
+- DOCX/PPTX menampilkan gambar lama.
 
 Tindakan:
 
-1. Pasang Java 21 dan pastikan `java -version` berhasil dari shell yang sama.
-2. Unduh `plantuml.jar` atau pasang executable `plantuml`.
-3. Deck: set `AUTOOFFICE_PLANTUML` ke `plantuml.jar` dan `AUTOOFFICE_JAVA` ke
-   executable Java. Tidak ada fallback `PATH` untuk deck.
-4. DOCX: set `AUTOOFFICE_PLANTUML` ke jar/executable; Java dapat memakai
-   `AUTOOFFICE_JAVA`, `JAVA_HOME`, atau `PATH`.
-5. Jalankan `uv run autooffice doctor` dan periksa baris `plantuml`.
-6. Build ulang.
+1. Pastikan source diagram ada di `figures/src/`.
+2. Render ulang: `uv run python tools/figures/build.py --render`.
+3. Periksa konsistensi: `uv run python tools/figures/build.py --check --strict`.
+4. Rujuk PNG hasil render di `figures/out/` dari `document.md` atau
+   `deck.yaml`.
+5. Jangan mengedit PNG atau menyalin berkas output. Perbaiki source lalu
+   render ulang.
+6. Bila PNG tidak punya source, buat source yang menghasilkannya atau hapus
+   PNG itu. Jangan menambah pengecualian manual.
 
-AutoOffice tidak membutuhkan Node.js, `npm`, Chromium, atau Graphviz. Jangan
-memasang salah satu dari itu untuk memperbaiki render. Bila error
-berkode `PLANTUML-SYNTAX`, perbaiki sintaks `.puml`; PlantUML tidak menulis
-gambar error. Bila error berkode `PLANTUML-INPUT`, periksa `caption` dan fence
-DOCX. Bila error menyebut `!include`, salin isi yang dibutuhkan ke dalam
-diagram karena `-secure` menolak akses berkas.
+Fence `{.plantuml ...}` dan block `diagram` adalah perilaku lama yang dicabut
+[ADR 0027](../decisions/0027-images-only.md). Setelah lane kode images-only
+merge, keduanya ditolak. Pindahkan diagram ke `figures/src/`, render, lalu
+rujuk PNG. Java dan PlantUML hanya dipakai saat authoring; lihat
+[plantuml.md](plantuml.md) dan [figures.md](figures.md).
+
+Build DOCX/PPTX tidak membutuhkan Node.js, `npm`, Chromium, atau Graphviz.
+Jangan memasang salah satu dari itu untuk memperbaiki gambar.
 
 ## Pandoc tidak dapat dijalankan
 
@@ -238,11 +241,11 @@ Build tidak membutuhkan Office desktop dan tidak memiliki jalur PDF tersembunyi.
   kosong.
 - Path aset gambar pada `document.md` tidak divalidasi oleh engine. Penulis
   bertanggung jawab memakai path relatif yang benar dan memastikan berkasnya
-  ada, biasanya di `gambar/`.
-- Sumber diagram deck harus berupa `.puml` relatif yang berada di dalam
-  direktori `deck.yaml`.
-- `check` deck memeriksa keberadaan gambar dan `.puml` yang dirujuk, tanpa
-  merender. `build` kemudian membaca dan merender aset tersebut.
+  ada, biasanya foto di `gambar/` dan hasil figures di `figures/out/`.
+- PNG wajib punya source di `figures/src/`; format gambar yang diterima hanya
+  PNG dan JPEG.
+- `check` deck memeriksa keberadaan gambar yang dirujuk, tanpa merender.
+  `build` kemudian membaca aset tersebut.
 - Bibliografi mengikuti path di front matter; nilai relatif dicari di direktori
   dokumen lalu direktori format, sedangkan nilai absolut dipakai langsung.
 - Bungkus path berspasi dengan tanda kutip di shell.
@@ -252,8 +255,8 @@ Build tidak membutuhkan Office desktop dan tidak memiliki jalur PDF tersembunyi.
 Untuk DOCX, pipeline tidak memeriksa path gambar. Bila berkas tidak ditemukan,
 Pandoc menulis peringatan `Could not fetch resource ...` dan mengganti gambar
 dengan alt text; build tetap berjalan. Untuk deck, schema menolak path absolut,
-URL, dan `..`. `check`, `build`, dan `--dry-run` menolak gambar atau diagram
-yang keluar dari direktori deck dan berkas yang tidak ditemukan dengan
+URL, dan `..`. `check`, `build`, dan `--dry-run` menolak gambar yang keluar
+dari direktori deck dan berkas yang tidak ditemukan dengan
 `[ERROR] DECK-INPUT`; pesan menyebut slide, slot, path relatif, serta lokasi
 hasil resolusi.
 

@@ -6,7 +6,7 @@ ada di [skema deck](../contracts/deck-schema.md),
 [spesifikasi block](../contracts/block-spec.md),
 [spesifikasi layout](../contracts/layout-spec.md),
 [kontrak chart](../contracts/chart-contract.md),
-[kontrak PlantUML](../contracts/plantuml.md),
+[panduan figures](figures.md),
 [kontrak copy](../contracts/copy.md), dan
 [kontrak transcript](../contracts/transcript.md).
 
@@ -29,7 +29,7 @@ menyalin seluruh tabelnya agar tidak basi.
 - [Tabel](#tabel)
 - [Code dan quote](#code-dan-quote)
 - [Kapasitas dan DECK-FIT](#kapasitas-dan-deck-fit)
-- [Gambar dan diagram](#gambar-dan-diagram)
+- [Gambar](#gambar)
 - [notes](#notes)
 - [Aset](#aset)
 - [Transkrip pembicara](#transkrip-pembicara)
@@ -47,8 +47,9 @@ contoh-deck/
 |-- deck.yaml          # wajib
 |-- copy.yaml          # opsional
 |-- transcripts.md     # opsional
-|-- assets/            # gambar
-`-- diagrams/          # berkas .puml
+|-- assets/            # foto
+|-- figures/src/       # source gambar dan diagram
+`-- figures/out/       # PNG/JPEG hasil render
 ```
 
 Bentuk minimal:
@@ -390,7 +391,7 @@ dengan salah satu cara berikut:
 - pilih `size` tabel yang lebih kecil (`l` ke `m`, atau `m` ke `s`). Tabel
   tanpa `size` memakai default `m` 15 pt dan tetap diperiksa.
 
-## Gambar dan diagram
+## Gambar
 
 ```yaml
 image1:
@@ -399,25 +400,25 @@ image1:
 ```
 
 `image` wajib punya `source` dan `alt`; tidak ada field `path`, `fit`, atau
-`caption`. Format yang diterima hanya `.png`, `.jpg`, `.jpeg`, dan `.webp`. WebP
-dikonversi ke PNG saat dipasang. Gambar selalu memakai contain tanpa crop dan
-tanpa regangan.
+`caption`. Format yang diterima hanya `.png`, `.jpg`, dan `.jpeg`. Gambar selalu
+memakai contain tanpa crop dan tanpa regangan.
+
+Foto boleh diletakkan di `assets/` dan berformat JPEG. PNG wajib punya source di
+`figures/src/` dan dirender oleh alat figures ke `figures/out/`; lihat
+[figures.md](figures.md).
 
 ```yaml
-diagram1:
-  source: "diagrams/01-flowchart.puml"
-  alt: "Diagram alur pengajuan cuti"
+image1:
+  source: "figures/out/alur-pengajuan.png"
+  alt: "Diagram alur pengajuan cuti dari formulir sampai keputusan"
 ```
 
-`diagram` wajib punya `source` dan `alt`, dan `source` harus satu berkas
-`.puml`. Diagram dirender PlantUML menjadi PNG; tidak ada node atau edge native
-di PPTX maupun Google Slides. `check` dan `--dry-run` memvalidasi bentuk path,
-ekstensi, `alt`, serta keberadaan berkas; aset yang hilang menghasilkan
-`[ERROR] DECK-INPUT`. Render tetap baru terjadi saat `build`.
-
-PlantUML memerlukan `AUTOOFFICE_PLANTUML` yang menunjuk `plantuml.jar` dan
-`AUTOOFFICE_JAVA` yang menunjuk executable Java. Keduanya wajib dan tidak
-memakai fallback `PATH`. Lihat juga [Panduan PlantUML](plantuml.md).
+Block `diagram` dan source `.puml` adalah perilaku lama yang dicabut
+[ADR 0027](../decisions/0027-images-only.md). Setelah lane kode images-only
+merge, diagram deck memakai block `image` dengan PNG hasil figures; detail
+schema dan kode error final menyusul. Jangan menulis block `diagram` baru.
+Engine tidak merender PlantUML; `check` dan `--dry-run` hanya memvalidasi
+keberadaan gambar dan `alt`. Aset yang hilang menghasilkan `[ERROR] DECK-INPUT`.
 
 ## notes
 
@@ -441,9 +442,10 @@ ditulis ke notes slide dan diverifikasi terhadap IR.
   dinormalisasi ke `/`. Untuk path ber-backslash di YAML, gunakan single quote
   seperti `'assets\foto.png'` agar `\f` tidak dibaca sebagai escape YAML.
 - Path absolut, UNC, drive letter, `..`, dan URL remote ditolak oleh schema.
-- `check` memastikan gambar dan `.puml` yang dirujuk ada dan berada di dalam
-  direktori deck. `build` meresolusi serta membacanya saat render.
-- Gambar dan diagram wajib punya `alt` non-kosong.
+- `check` memastikan gambar yang dirujuk ada dan berada di dalam direktori
+  deck. `build` meresolusi serta membacanya saat render.
+- Gambar wajib punya `alt` non-kosong. Diagram yang sudah dirender tetap gambar
+  biasa dan wajib punya source di `figures/src/`.
 - Berkas yang tidak dipakai bukan error; tidak ada pemeriksaan aset yatim.
 - Font tidak diambil dari path pengguna. Template memakai Arial dan tidak
   menanam font; Liberation Sans hanya dipakai untuk pengukuran tabel, bukan
@@ -536,10 +538,10 @@ uv run autooffice build examples/demo-deck/deck.yaml --target slides
 uv run autooffice build examples/demo-deck/deck.yaml --target pptx --theme hitam
 ```
 
-- `check` memvalidasi schema, kontrak template, copy checker, transkrip, serta
-  keberadaan gambar dan `.puml` yang dirujuk. Aset yang hilang dilaporkan
-  sebagai `[ERROR] DECK-INPUT` dengan slide, area, dan path. `check` tidak
-  merender diagram atau math, dan tidak menghitung kapasitas tabel/code/quote.
+- Mencari gambar yang dirujuk, termasuk output `figures/out/`. Aset yang hilang
+  dilaporkan sebagai `[ERROR] DECK-INPUT` dengan slide, area, dan path. `check`
+  tidak merender gambar atau math, dan tidak menghitung kapasitas
+  tabel/code/quote.
 - `build` dan `--dry-run` memakai validasi aset yang sama; error `DECK-INPUT`
   muncul sebelum render atau sebelum dry-run dinyatakan valid. Dry-run juga
   tidak menghitung kapasitas; **DECK-FIT** baru muncul saat `build` benar-benar
@@ -566,7 +568,8 @@ uv run autooffice build examples/demo-deck/deck.yaml --target pptx --theme hitam
   membentuk variant Slides, lalu publish satu arah. Hasil yang selalu ditulis
   adalah state di `.autooffice/state/` di samping YAML. Tanpa `--keep`, PPTX
   sementara dihapus.
-- Cache PlantUML dan OMML mengikuti [kontrak CLI](../contracts/cli.md).
+- Cache OMML mengikuti [kontrak CLI](../contracts/cli.md). Tidak ada cache
+  PlantUML karena engine tidak merender diagram.
 - PDF tidak dibangun. Setelah review, ekspor PDF manual dari PowerPoint; lihat
   [pdf-export.md](pdf-export.md).
 
@@ -583,12 +586,13 @@ Rincian target, flag, dan kode keluar ada di [CLI AutoOffice](cli.md).
 | Baris tabel ditolak | Jumlah sel tidak sama dengan kolom | Samakan panjang setiap baris; maksimal 12 kolom dan 30 baris data. |
 | Build gagal DECK-FIT | Tabel tidak muat (termasuk default `m`), baris code terlalu panjang, atau quote meluap setelah wrap | Kurangi baris/teks, pecah baris code, pecah slide, atau pilih `size` tabel lebih kecil. |
 | Code atau quote ditolak | Field asing, tab pada code, `language`, atau payload bukan mapping yang benar | Pakai `{kind: code, text}` untuk code dan `{kind: quote, text, source?}` untuk quote; hapus `language` (`DECK-UNKNOWN-KEY` di `slides[0].body.language`) dan ganti tab dengan spasi. |
-| Gambar atau diagram gagal saat build | Berkas hilang, path keluar folder, atau format salah | Pakai path relatif dengan `/`; gambar `.png/.jpg/.jpeg/.webp`, diagram `.puml`. |
+| Gambar gagal saat build | Berkas hilang, path keluar folder, atau format salah | Pakai path relatif dengan `/`; format `.png`, `.jpg`, atau `.jpeg`. Render dulu source figures bila gambar berasal dari `figures/src/`. |
 | Math gagal di PPTX | Pandoc tidak tersedia atau LaTeX tidak didukung | Pasang Pandoc; sederhanakan ekspresi. |
-| PlantUML gagal | Environment atau render error | Set `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA`; lihat [troubleshooting](troubleshooting.md). |
 | Transkrip gagal | Slide hilang, duplikat, atau asing | Tulis tepat satu bagian per slide dengan ID yang cocok. |
 | Copy checker error | Rule error atau frasa terlarang | Perbaiki naskah atau tambahkan `allow` dengan alasan. |
 
 Bila `check` dan `build` berbeda hasilnya, ingat bahwa `check` memvalidasi aset
-tetapi tidak merender PlantUML atau math. Perbaiki input, jangan mengakali gate
-dengan menghapus `alt`, memakai gambar chart, atau menambah field visual.
+tetapi tidak merender math. Perbaiki input, jangan mengakali gate dengan
+menghapus `alt`, memakai gambar chart, atau menambah field visual. Bila gambar
+berasal dari figures, perbaiki source di `figures/src/` lalu render ulang;
+jangan mengedit PNG di `figures/out/`.

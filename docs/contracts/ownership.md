@@ -22,7 +22,7 @@ Sumber: `src/autooffice/`, `tests/`, `docs/`, `tools/`, dan `AGENTS.md`.
 | Design | `src/autooffice/design/**`, `tools/deck_template/**`, `tests/design/**` | Token, theme, kontras, generator template, dan data visual. |
 | Template deck | `src/autooffice/deck/data/template-spec.yaml`, `src/autooffice/deck/data/templates/**`, `src/autooffice/deck/template/**` | Spec layout, dua template, hash, dan pemeriksaan placeholder. |
 | Schema dan IR | `src/autooffice/deck/config/**`, `src/autooffice/deck/model/**`, `src/autooffice/deck/contracts/**` | Loader, validator, `DeckIR`, dan kontrak executable. |
-| Render PPTX | `src/autooffice/deck/render/**`, `src/autooffice/deck/verify/**`, `src/autooffice/deck/math/**`, `src/autooffice/deck/media/**` | Binder Aspose, PlantUML, OMML, normalisasi paket, dan verifier. |
+| Render PPTX | `src/autooffice/deck/render/**`, `src/autooffice/deck/verify/**`, `src/autooffice/deck/math/**`, `src/autooffice/deck/media/**` | Binder Aspose, gambar PNG/JPEG, OMML, normalisasi paket, dan verifier. |
 | Slides | `src/autooffice/deck/slides/**`, `src/autooffice/google/**`, `tests/deck/slides/**`, `tests/google/**` | Variant, Sheets, linked chart, publish, state, Drive, dan OAuth. |
 | Copy dan transkrip | `src/autooffice/deck/copy/**`, `src/autooffice/deck/transcript/**`, `tests/deck/test_copy_*`, `tests/deck/test_transcript_*` | Rule copy, config, parser, dan writer transkrip. |
 | DOCX | `src/autooffice/docx/**`, `tests/docx/**` | Pipeline DOCX, filter, package, reference, dan manifest. |

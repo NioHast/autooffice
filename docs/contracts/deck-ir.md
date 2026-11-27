@@ -5,7 +5,8 @@ memvalidasi YAML lalu mengembalikan `DeckIR`; binder, copy checker, transkrip,
 dan verifier menerima objek ini. Tidak ada `KeyManifest`, `LayoutPlan`, atau
 binding teks.
 
-Status: aktif, schema `autooffice.deck/v2`.
+Status: aktif, schema `autooffice.deck/v2`. Kind `diagram` dicabut oleh
+[ADR 0027](../decisions/0027-images-only.md); diagram menjadi `image`.
 Sumber: [`src/autooffice/deck/model/ir.py`](../../src/autooffice/deck/model/ir.py),
 `config/schema.py`, dan `config/loader.py`.
 
@@ -72,10 +73,11 @@ yang dipakai binder; ukuran tampil disimpan sebagai `size` (`s`, `m`, `l`;
 default `m`).
 
 `SlideIR` tidak memiliki field `source`. `source` hanya ada di dalam
-`BlockIR.payload` dan maknanya bergantung pada kind: `source` pada `image` dan
-`diagram` adalah path media relatif; `source` pada `quote` adalah atribusi teks
-yang ikut dirender sebagai baris caption. `code`, `text`, `bullets`, `metric`,
-`table`, dan `chart` tidak memakai `source`.
+`BlockIR.payload` dan maknanya bergantung pada kind: `source` pada `image`
+adalah path media relatif; `source` pada `quote` adalah atribusi teks yang ikut
+dirender sebagai baris caption. `source` pada `diagram` dicabut ADR 0027.
+`code`, `text`, `bullets`, `metric`, `table`, dan `chart` tidak memakai
+`source`.
 
 ## Invariant
 
@@ -85,10 +87,10 @@ yang ikut dirender sebagai baris caption. `code`, `text`, `bullets`, `metric`,
 - `slide_id` unik dan `layout` sudah divalidasi terhadap katalog layout.
 - `BlockIR.slot` adalah nama area layout, bukan ID block author.
 - `BlockIR.kind` hanya tipe renderer yang dikenal: text, bullets, metric,
-  table, chart, diagram, image, code, quote.
+  table, chart, image, code, quote. Kind `diagram` dicabut ADR 0027.
 - Tidak ada `source` pada level `SlideIR` atau `DeckIR`; `source` payload
-  image/diagram adalah path media, sedangkan `source` payload quote adalah
-  atribusi teks.
+  image adalah path media, sedangkan `source` payload quote adalah atribusi
+  teks.
 - `TableIR.size` hanya `s`, `m`, atau `l`; default `m`.
 - `ChartIR` menyimpan data chart tanpa warna, font, atau posisi.
 - `DeckIR` tidak memuat path output, ID Google, state build, atau template
@@ -124,7 +126,7 @@ deck.yaml
 | Aturan | Bukti |
 | --- | --- |
 | IR immutable dan mapping beku. | `tests/deck/test_schema.py`, `src/autooffice/deck/contracts/schema.py` |
-| Field lama `keys`, `rows`, dan `span` tidak ada; `source` slide-level juga tidak ada, sedangkan `source` payload hanya untuk image/diagram/quote. | `src/autooffice/deck/contracts/schema.py`, `tests/deck/test_schema.py` |
+| Field lama `keys`, `rows`, dan `span` tidak ada; `source` slide-level juga tidak ada, sedangkan `source` payload hanya untuk image/quote. | `src/autooffice/deck/contracts/schema.py`, `tests/deck/test_schema.py` |
 | Loader deterministik untuk YAML yang sama. | `tests/deck/test_schema.py` |
 | Chart IR memuat data tanpa warna. | `tests/deck/test_schema.py`, `tests/deck/test_chart.py` |
 | Verifier membandingkan output dengan IR. | `tests/deck/test_verify_output_edges.py`, `tests/deck/test_build.py` |

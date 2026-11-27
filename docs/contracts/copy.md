@@ -39,8 +39,8 @@ opsional, dan pesan. Checker tidak mengubah IR dan tidak menulis berkas.
 
 Teks yang diperiksa pada slide: field teks, heading/text `point`/`step`,
 `items` bullet, `value`/`label` metric, sel tabel, serta `title`, `unit`,
-`categories`, dan `legend` chart. `alt` gambar dan diagram tidak diperiksa oleh
-copy checker.
+`categories`, dan `legend` chart. `alt` gambar tidak diperiksa oleh copy
+checker.
 
 ## Rule aktif
 

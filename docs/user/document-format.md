@@ -16,7 +16,7 @@ ada di [kontrak DOCX](../contracts/docx.md); detail engine di
 - [Caption dan judul daftar](#caption-dan-judul-daftar)
 - [Daftar isi dokumen](#daftar-isi-dokumen)
 - [Tabel](#tabel)
-- [Gambar dan PlantUML](#gambar-dan-plantuml)
+- [Gambar](#gambar)
 - [Istilah](#istilah)
 - [Sitasi dan daftar pustaka](#sitasi-dan-daftar-pustaka)
 - [Blok kode, daftar, dan persamaan](#blok-kode-daftar-dan-persamaan)
@@ -283,24 +283,31 @@ lampiran memakai field Word native: beri marker posisi dan heading
 `# Lampiran N ...`; pipeline menambahkan `TC` tersembunyi pada setiap heading
 lampiran dan field `TOC \f "Appendix"` untuk daftar.
 
-## Gambar dan PlantUML
+## Gambar
 
-Alt text gambar menjadi caption. Alt text wajib non-kosong dan caption
-ditempatkan di bawah gambar.
+DOCX hanya menerima gambar PNG atau JPEG. Alt text gambar menjadi caption dan
+wajib non-kosong; caption ditempatkan di bawah gambar.
 
-- Path gambar tidak divalidasi engine; penulis bertanggung jawab memakai path
-  relatif dan nama berkas stabil, serta memastikan berkasnya ada, biasanya di
-  `gambar/` (lihat [troubleshooting.md](troubleshooting.md#path-dan-aset)).
-- Gunakan pemisah `/` agar path portabel. Tidak ada validator yang menolak path
-  absolut, `..`, URL, atau data URI; Pandoc menyelesaikan path relatif lewat
-  `--resource-path` dan menangani nilai lain sendiri.
+- Path gambar relatif terhadap `document.md`, memakai pemisah `/`. Jangan
+  menulis path absolut, URL, atau `..`. Pandoc menyelesaikan path lewat
+  `--resource-path`.
+- Foto disimpan di `gambar/` atau direktori aset lain dan sebaiknya berformat
+  JPEG. PNG wajib punya source di `figures/src/` dan dihasilkan alat figures;
+  lihat [figures.md](figures.md).
+- Untuk diagram, tulis source di `figures/src/`, render, lalu rujuk PNG hasil
+  render di `figures/out/` dengan gambar Markdown biasa:
+
+  ```markdown
+  ![Alur pengajuan cuti](figures/out/alur-pengajuan.png)
+  ```
+
 - Atur lebar dengan `{width=12cm}` bila perlu. Label dan nomor pada alt text
   ditolak `CAPTION-TEXT-PREFIX` saat build.
 
-PlantUML ditulis sebagai code fence dengan `caption` wajib; caption kosong/tidak
-ada ditolak `PLANTUML-INPUT`. Pipeline merendernya menjadi PNG di
-`gambar/plantuml-<hash>.png` (workspace `<nama>.build/`); rincian di
-[plantuml.md](plantuml.md).
+Fence `{.plantuml ...}` adalah perilaku lama yang dicabut
+[ADR 0027](../decisions/0027-images-only.md). Setelah lane kode images-only
+merge, fence itu ditolak; jangan menulis diagram inline di `document.md`.
+Detail kontrak gambar dan kind deck menyusul setelah lane kode merge.
 
 ## Istilah
 

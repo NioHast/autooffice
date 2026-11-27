@@ -57,7 +57,7 @@ autooffice-pandoc-filter
 
 - `slides` memerlukan extra `google` dan kredensial OAuth.
 - `pptx` adalah jalur offline untuk deck.
-- `check`, `build`, dan `--dry-run` deck memvalidasi aset `image`/`diagram` dari
+- `check`, `build`, dan `--dry-run` deck memvalidasi aset `image` dari
   `block.payload["source"]`. Aset yang hilang atau keluar dari direktori deck
   ditolak dengan `[ERROR] DECK-INPUT` yang menyebut slide, slot, path relatif,
   dan path hasil resolve.
@@ -114,7 +114,9 @@ Input `.yaml`:
   `.<stem>-slides-*`. Untuk `deck.yaml`, contohnya `.deck-*` dan
   `.deck-slides-*`. `--keep` mempertahankannya dan mencetak
   `[INFO] intermediate dipertahankan: <path>`.
-- Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
+- Cache OMML berada di `.autooffice/cache/`. Cache PlantUML dicabut
+  [ADR 0027](../decisions/0027-images-only.md) karena engine tidak merender
+  diagram.
 - `--out DIR` mengubah direktori artefak final. State dan cache tetap berada
   di samping YAML.
 
@@ -126,7 +128,8 @@ Tidak ada `.autooffice-build/` atau `.autooffice/review/` pada alur deck v2.
 `document.md`, memvalidasi skema front matter, lalu memeriksa `report_name`;
 caption, heading body, dan aset tidak divalidasi pada tahap ini. Untuk
 `.yaml`, dry-run memvalidasi schema v2, kontrak template, copy, transkrip, dan
-keberadaan aset, tetapi tidak merender PlantUML/math.
+keberadaan aset, tetapi tidak merender gambar atau math. Render PlantUML
+dicabut oleh [ADR 0027](../decisions/0027-images-only.md).
 
 Dry-run tidak menulis output, state, atau workspace dan tidak memanggil
 Google. Untuk deck, keluaran sukses memuat `[OK] dry-run <input>: valid`,

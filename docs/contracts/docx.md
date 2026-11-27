@@ -77,7 +77,7 @@ Urutan tetap:
 read_document
 -> validate_front_matter
 -> validate_markdown
--> render PlantUML + strip front matter + materialize section-break
+-> render PlantUML (dicabut ADR 0027) + strip front matter + materialize section-break
 -> tulis Markdown materialized sekali
 -> tulis metadata Pandoc terkurasi
 -> pandoc + autooffice-pandoc-filter
@@ -98,6 +98,11 @@ output, yaitu `report_name` untuk build CLI. Materialized Markdown hanya ditulis
 setelah seluruh transformasi berhasil, sehingga kegagalan tidak meninggalkan
 berkas setengah jadi, termasuk saat `--keep` aktif.
 Kegagalan jumlah section peran dilempar sebagai `PIPELINE-ROLES`.
+
+Langkah render PlantUML dicabut oleh [ADR 0027](../decisions/0027-images-only.md).
+DOCX images-only hanya menerima PNG/JPEG yang sudah dirender; setelah lane kode
+merge, pipeline tidak lagi menjalankan Java/PlantUML dan fence `{.plantuml ...}`
+ditolak. Detail kontrak gambar menyusul setelah lane kode merge.
 
 ## API publik
 

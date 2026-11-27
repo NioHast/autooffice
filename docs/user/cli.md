@@ -84,7 +84,8 @@ autooffice --help
   `.<stem>-slides-*` untuk target `slides`. Contoh untuk `deck.yaml`:
   `.deck-*` dan `.deck-slides-*`. `--keep` mempertahankannya dan
   mencetak `[INFO] intermediate dipertahankan: <path>`.
-- Cache PlantUML dan OMML berada di `.autooffice/cache/` di samping YAML.
+- Cache OMML berada di `.autooffice/cache/` di samping YAML. Cache PlantUML
+  tidak ada karena engine tidak merender diagram.
 - `--out DIR` hanya memindahkan artefak final dan workspace sementara. State
   dan cache tetap di samping YAML.
 - Tidak ada `.autooffice-build/` atau `.autooffice/review/` pada alur deck v2.
@@ -123,7 +124,7 @@ target yang dijalankan serta file yang akan ditulis, tetapi tidak menulis file
 atau state.
 
 Untuk `.yaml`, dry-run memvalidasi schema v2, kontrak template, copy,
-transkrip, serta keberadaan aset tanpa merender PlantUML/math dan tanpa
+transkrip, serta keberadaan aset tanpa merender gambar/math dan tanpa
 menulis output. Keluaran sukses memuat:
 
 ```text
@@ -141,9 +142,9 @@ Dry-run tidak membuat direktori output, state, atau workspace.
 - `.md`: skema front matter, caption tabel dan alt text gambar, serta urutan
   heading body. `check` tidak memeriksa keberadaan gambar atau bibliografi.
 - `.yaml`: schema v2, kontrak template, copy checker, transkrip, serta
-  keberadaan gambar dan `.puml`. Aset yang hilang atau keluar dari direktori
-  deck dilaporkan sebagai `DECK-INPUT` dengan slide, slot, path relatif, dan
-  path hasil resolve. `check` tidak merender PlantUML atau math.
+  keberadaan gambar. Aset yang hilang atau keluar dari direktori deck
+  dilaporkan sebagai `DECK-INPUT` dengan slide, slot, path relatif, dan path
+  hasil resolve. `check` tidak merender gambar atau math.
 
 `build` dan `--dry-run` menjalankan validasi aset yang sama; aset yang hilang
 dilaporkan sebagai `[ERROR] DECK-INPUT` sebelum render atau sebelum dry-run
@@ -154,19 +155,17 @@ dinyatakan valid.
 `CLI-INPUT-NAME`. Issue validasi deck dicetak dengan format
 `[ERROR] <KODE>: <path>: <pesan>`.
 
-`autooffice doctor` memeriksa Python, Pandoc, PlantUML, integritas aset font
-pengukuran Liberation Sans, extra Google, kredensial OAuth lokal, dan izin
-tulis workspace tanpa jaringan. Tambahkan `--json` untuk keluaran mesin yang
-deterministik. `doctor` tetap berjalan tanpa extra `google`; pemeriksaan
-Google dilaporkan belum terpasang dan pemeriksaan lain tetap dijalankan.
-Target `slides` mewajibkan token Google. Tidak ada pemeriksaan Word,
-PowerPoint, COM, atau `pywin32`.
+`autooffice doctor` memeriksa Python, Pandoc, integritas aset font pengukuran
+Liberation Sans, extra Google, kredensial OAuth lokal, dan izin tulis
+workspace tanpa jaringan. Pemeriksaan PlantUML dicabut oleh
+[ADR 0027](../decisions/0027-images-only.md). Tambahkan `--json` untuk keluaran
+mesin yang deterministik. `doctor` tetap berjalan tanpa extra `google`;
+pemeriksaan Google dilaporkan belum terpasang dan pemeriksaan lain tetap
+dijalankan. Target `slides` mewajibkan token Google. Tidak ada pemeriksaan
+Word, PowerPoint, COM, atau `pywin32`.
 
-Pemeriksaan `plantuml` melaporkan path jar dan Java dari environment, tanpa
-memanggil engine atau memeriksa versi. Diagram memerlukan Java 21 dan
-PlantUML; versi acuan tercatat di [kontrak PlantUML](../contracts/plantuml.md).
-Deck memakai `AUTOOFFICE_PLANTUML` dan
-`AUTOOFFICE_JAVA`. Rinciannya ada di [plantuml.md](plantuml.md).
+Java dan PlantUML hanya dibutuhkan saat authoring figures, bukan saat build.
+Rinciannya ada di [figures.md](figures.md).
 
 ## Glosarium
 

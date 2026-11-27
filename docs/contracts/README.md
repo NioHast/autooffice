@@ -6,7 +6,9 @@ menambah ADR di `docs/decisions/`. Kontrak mengatur bentuk data dan invariant;
 detail implementasi tetap milik kode.
 
 Status: aktif. Kontrak deck mengikuti schema `autooffice.deck/v2`; kontrak
-DOCX mengikuti engine DOCX saat ini.
+DOCX mengikuti engine DOCX saat ini. Pipeline images-only dicatat di
+[ADR 0027](../decisions/0027-images-only.md); kontrak final kind `image`
+menyusul lane kode.
 
 ## Daftar kontrak
 
@@ -15,10 +17,10 @@ DOCX mengikuti engine DOCX saat ini.
 | [deck-schema.md](deck-schema.md) | Bentuk `deck.yaml` v2, meta, theme, slide, slot, math, path. |
 | [deck-ir.md](deck-ir.md) | `DeckIR`, `SlideIR`, `BlockIR`, `ChartIR`, immutability. |
 | [layout-spec.md](layout-spec.md) | Spec v2 grid areas, katalog layout, placeholder, geometri, kapasitas, DECK-FIT. |
-| [block-spec.md](block-spec.md) | Sembilan block author, payload slot khusus, tabel `size`, code, quote, media. |
+| [block-spec.md](block-spec.md) | Delapan block author (diagram dicabut ADR 0027), payload slot khusus, tabel `size`, code, quote, media. |
 | [pptx-renderer.md](pptx-renderer.md) | Aspose binder, verifier `python-pptx`, math, alt, determinisme, DECK-FIT. |
 | [chart-contract.md](chart-contract.md) | Chart native PPTX dan linked chart Slides. |
-| [plantuml.md](plantuml.md) | Render PlantUML ke PNG, cache, path, dan integrasi DOCX/PPTX. |
+| [plantuml.md](plantuml.md) | Kontrak lama render PlantUML; dicabut ADR 0027 dan diganti figures. |
 | [copy.md](copy.md) | Copy checker, tiga rule aktif, severity, allowlist. |
 | [transcript.md](transcript.md) | Transcript parser, output, dan validasi. |
 | [google-state.md](google-state.md) | State remote Slides, workbook, linked chart, kegagalan. |

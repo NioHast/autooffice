@@ -1,11 +1,16 @@
 # Kontrak PlantUML
 
+> **Status: dicabut oleh [ADR 0027](../decisions/0027-images-only.md).**
+> Pipeline images-only tidak merender PlantUML di engine. Isi halaman ini
+> dipertahankan sebagai catatan kontrak lama sampai lane kode images-only
+> menghapus implementasi. Jangan menulis fence `{.plantuml ...}` atau block
+> `diagram` baru; gunakan [panduan figures](../user/figures.md).
+
 Kontrak ini membekukan render PlantUML untuk fence DOCX dan block `diagram`
 deck. AutoOffice tidak mengimplementasikan PlantUML di Python; ia membangun
 argumen, menjalankan engine eksternal, memvalidasi PNG, dan menyimpan hasilnya.
 
-Status: aktif. Implementasi deck dan DOCX memakai modul serta environment yang
-berbeda; jangan mencampur aturannya.
+Status: dicabut oleh ADR 0027; perilaku lama masih ada sampai lane kode merge.
 Sumber: `src/autooffice/deck/media/plantuml.py`,
 `src/autooffice/docx/plantuml/`, dan
 `tests/deck/test_plantuml.py`.

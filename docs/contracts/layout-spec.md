@@ -6,7 +6,8 @@ binder meng-clone slide layout dari template dan mengisi shape yang sudah ada.
 Tidak ada `LayoutPlan`, `rows` author, `span` author, atau perhitungan posisi
 saat build.
 
-Status: aktif, schema `autooffice.deck/v2`.
+Status: aktif, schema `autooffice.deck/v2`. Block `diagram` dicabut oleh
+[ADR 0027](../decisions/0027-images-only.md); diagram menjadi `image`.
 Sumber: `template/spec.py` sebagai satu sumber spec v2,
 [`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml)
 sebagai data spec, `src/autooffice/deck/template/contract.py`,
@@ -34,7 +35,7 @@ Lihat juga [ADR 0025](../decisions/0025-deck-grid-areas.md).
 - Binder menerima `DeckIR`, template theme, dan `Theme`; ia tidak menerima
   `LayoutPlan`.
 - Posisi shape berasal dari slide template. Binder hanya mempertahankan rect
-  area saat mengganti tabel, chart, gambar, diagram, code, atau quote.
+  area saat mengganti tabel, chart, gambar, code, atau quote.
 
 ## Bentuk spec
 
@@ -84,7 +85,7 @@ memastikan spec, template, dan schema saling cocok.
 
 ## Placeholder
 
-- Setiap area teks, bullet, tabel, chart, diagram, gambar, code, atau quote
+- Setiap area teks, bullet, tabel, chart, gambar, code, atau quote
   menjadi satu shape `ph_<area>`.
 - Slot metric menjadi dua shape: `ph_<slot>_value` dan `ph_<slot>_label`.
 - Nama placeholder harus unik per slide dan sama persis dengan kontrak spec.
@@ -159,7 +160,7 @@ saat build.
   diam, atau output final yang tetap ditulis.
 - Tabel di atas 12 kolom atau 30 baris data tetap error schema, bukan
   **DECK-FIT**.
-- Gambar dan diagram memakai contain; tidak ada crop atau regangan.
+- Gambar memakai contain; tidak ada crop atau regangan.
 
 ## Invariant
 

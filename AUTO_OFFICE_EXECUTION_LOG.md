@@ -1344,3 +1344,63 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - Test filter, package, pipeline, conformance, dan dokumentasi caption.
   - `docs/decisions/0026-caption-prefix-verifier.md`,
     `docs/decisions/README.md`, dan amandemen ADR 0024.
+
+## 2026-11-28 - Keputusan images-only
+
+- Fase/lane: Docs images-only, branch `docs/images-only`; basis `main`
+  `4ac13c0`.
+- Masalah:
+  - Engine masih merender PlantUML saat build DOCX dan deck. Build bergantung
+    pada Java, versi PlantUML, layout Smetana, dan dua jalur environment yang
+    berbeda; cache render menjadi bagian perilaku engine.
+  - Dokumentasi user dan kontrak masih mengajarkan fence `{.plantuml ...}`,
+    block `diagram`, source `.puml`, serta environment
+    `AUTOOFFICE_PLANTUML`/`AUTOOFFICE_JAVA`.
+  - Aturan `AGENTS.md` masih mewajibkan PlantUML dan mengizinkan block
+    `diagram`, sehingga bertentangan dengan keputusan images-only.
+- Resolusi:
+  - ADR 0027 menetapkan engine hanya menerima PNG/JPEG; PlantUML dan
+    matplotlib menjadi alat authoring di luar engine. Kind `diagram` diganti
+    `image`, dan detail schema `image` menunggu lane kode.
+  - Figures memakai source `figures/src/`, output `figures/out/`, dan manifest
+    `figures/figures.json`. Alat figures mendukung `--render`, `--check`, dan
+    `--strict`; gate menjalankan `figures-check`.
+  - `docs/user/figures.md` menambahkan alur agent, larangan PNG tanpa source,
+    larangan edit output, dan rujukan PNG di `document.md`/`deck.yaml`.
+  - `docs/user/workflows.md` menambahkan tabel tugas ke perintah: figures-check,
+    `check --json`, `build --json`, serta batas update field/PDF oleh pengguna.
+  - `AGENTS.md` memuat invariant baru: setiap diagram punya source, PNG hanya
+    dari alat figures, dilarang PNG tanpa source, dilarang Word COM/update
+    field/ekspor PDF, dilarang edit DOCX/PPTX hasil build, dan dilarang
+    sinkronisasi aset manual. Aturan PlantUML lama dihapus.
+  - `document-format.md`, `deck-authoring.md`, `quickstart.md`, `cli.md`, dan
+    `troubleshooting.md` diarahkan ke figures. Kontrak PlantUML, block, deck,
+    DOCX, layout, renderer, CLI, ownership, dan copy ditandai dicabut atau
+    disesuaikan tanpa menulis kontrak final kind `image`.
+- Efek samping:
+  - Tidak ada perubahan kode, schema, template, atau dependency. Engine lama
+    masih merender PlantUML sampai lane kode images-only merge; dokumen
+    menyatakan status transisi secara eksplisit.
+  - Halaman figures dan workflows adalah alur target; perintah figures dan
+    flag `--json` baru berlaku setelah lane kode terkait merge.
+- Catatan gate:
+  - `uv run python tools/quality/gen_docs.py --check`: exit 0, 3 blok sinkron.
+  - `uv run python tools/quality/check_doc_refs.py`: exit 0, 89 dokumen,
+    0 referensi mati.
+  - `uv run python tools/quality/check_docs.py`: exit 0, 90 dokumen, 569
+    tautan, 37 TOC, 55 entri registry, 0 broken.
+  - `git diff --check`: clean.
+- File yang berubah:
+  - `AGENTS.md`, `AUTO_OFFICE_EXECUTION_LOG.md`,
+    `docs/README.md`, `docs/contracts/README.md`,
+    `docs/contracts/block-spec.md`, `docs/contracts/cli.md`,
+    `docs/contracts/copy.md`, `docs/contracts/deck-ir.md`,
+    `docs/contracts/deck-schema.md`, `docs/contracts/docx.md`,
+    `docs/contracts/layout-spec.md`, `docs/contracts/ownership.md`,
+    `docs/contracts/plantuml.md`, `docs/contracts/pptx-renderer.md`,
+    `docs/decisions/0014-plantuml.md`, `docs/decisions/0027-images-only.md`,
+    `docs/decisions/README.md`, `docs/user/README.md`, `docs/user/cli.md`,
+    `docs/user/deck-authoring.md`, `docs/user/document-format.md`,
+    `docs/user/figures.md`, `docs/user/plantuml.md`,
+    `docs/user/quickstart.md`, `docs/user/troubleshooting.md`,
+    `docs/user/workflows.md`.
