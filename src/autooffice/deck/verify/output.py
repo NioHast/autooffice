@@ -3,7 +3,6 @@
 import zipfile
 from collections.abc import Mapping
 from functools import lru_cache
-from importlib import resources
 from pathlib import Path
 from typing import Any, Never
 
@@ -12,16 +11,12 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.exc import PackageNotFoundError
 from pptx.oxml.ns import qn
-from ruamel.yaml import YAML
-from ruamel.yaml.error import YAMLError
 
 from ...design.theme import Theme, resolve_theme
 from ..errors import DECK_OUTPUT, DeckError
 from ..math.verify import verify_math
 from ..model.ir import DeckIR, SlideIR
-
-DATA_PACKAGE = "autooffice.deck"
-SPEC_RESOURCE = "data/template-spec.yaml"
+from ..template.spec import SlotSpec, default_spec
 
 
 def _fail(message: str, path: str) -> Never:
@@ -34,57 +29,6 @@ def _mapping(value: object, path: str) -> Mapping[str, object]:
     if not isinstance(value, Mapping):
         _fail(f"{path} wajib berupa mapping", "output")
     return value
-
-
-def _spec() -> Mapping[str, object]:
-    """Baca spec template dari package data."""
-    resource = resources.files(DATA_PACKAGE).joinpath(SPEC_RESOURCE)
-    try:
-        text = resource.read_text(encoding="utf-8-sig")
-    except OSError as error:
-        _fail(f"spec template tidak dapat dibaca: {error}", "output")
-    loader = YAML(typ="safe", pure=True)
-    loader.allow_duplicate_keys = False
-    try:
-        value = loader.load(text)
-    except YAMLError as error:
-        _fail(f"spec template bukan YAML valid: {error}", "output")
-    return _mapping(value, "spec")
-
-
-@lru_cache(maxsize=1)
-def _layout_slots() -> dict[str, tuple[str, ...]]:
-    """Petakan layout ke urutan id slot dari spec."""
-    layouts = _mapping(_spec().get("layouts"), "layouts")
-    result: dict[str, tuple[str, ...]] = {}
-    for layout, raw_layout in layouts.items():
-        rows = _mapping(raw_layout, f"layouts.{layout}").get("rows")
-        if not isinstance(rows, (list, tuple)):
-            _fail(f"layouts.{layout}.rows wajib array", "output")
-        slots: list[str] = []
-        for raw_row in rows:
-            row_slots = _mapping(raw_row, f"layouts.{layout}.rows").get("slots")
-            if not isinstance(row_slots, (list, tuple)):
-                _fail(f"layouts.{layout}.rows.slots wajib array", "output")
-            slots.extend(str(slot) for slot in row_slots)
-        result[layout] = tuple(slots)
-    return result
-
-
-@lru_cache(maxsize=1)
-def _slot_samples() -> dict[str, tuple[str, ...]]:
-    """Petakan id slot ke seluruh teks contoh dari spec."""
-    slots = _mapping(_spec().get("slots"), "slots")
-    result: dict[str, tuple[str, ...]] = {}
-    for slot, raw_slot in slots.items():
-        mapping = _mapping(raw_slot, f"slots.{slot}")
-        samples: list[str] = []
-        for key in ("sample", "sample_label"):
-            value = mapping.get(key)
-            if isinstance(value, str) and value:
-                samples.append(value)
-        result[slot] = tuple(samples)
-    return result
 
 
 def _slide_texts(slide: Any) -> set[str]:
@@ -104,18 +48,29 @@ def _sample_parts(samples: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(parts)
 
 
+def _slot_sample_texts(slot: SlotSpec) -> tuple[str, ...]:
+    """Teks contoh satu slot sesuai kind-nya di loader spec."""
+    texts = [slot.sample]
+    if slot.kind == "metric" and slot.sample_label is not None:
+        texts.append(slot.sample_label)
+    if slot.kind == "matrix" and slot.sample_text is not None:
+        texts.append(slot.sample_text)
+    return tuple(texts)
+
+
 @lru_cache(maxsize=1)
 def _layout_sample_parts() -> dict[str, tuple[str, ...]]:
-    """Petakan layout ke seluruh teks contoh slot miliknya."""
-    samples_by_slot = _slot_samples()
+    """Petakan layout ke seluruh teks contoh area dari spec loader."""
+    spec = default_spec()
     result: dict[str, tuple[str, ...]] = {}
-    for layout, slots in _layout_slots().items():
+    for layout in spec.layouts:
         parts: list[str] = []
-        for slot in slots:
-            for part in _sample_parts(samples_by_slot.get(slot, ())):
+        for area in layout.areas:
+            slot = spec.slots[area.name]
+            for part in _sample_parts(_slot_sample_texts(slot)):
                 if part not in parts:
                     parts.append(part)
-        result[layout] = tuple(parts)
+        result[layout.layout_id] = tuple(parts)
     return result
 
 
