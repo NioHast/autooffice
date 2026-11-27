@@ -41,8 +41,9 @@ sebelum menulis; pelanggaran menggagalkan build, bukan memperbaiki nilai.
 Status di `main`: sudah diperbaiki. `test_save_preserves_relative_custom_part_byte_identically`
 (unit) membuktikan part custom relatif dipertahankan byte-identik;
 `test_verify_rejects_absolute_custom_property` menolak path absolut.
-`test_build_is_identical_from_two_different_roots` (integration, bisa skip)
-menguji hash dan `custom.xml` dari dua root checkout.
+`test_build_is_identical_from_two_different_roots` (integration; Pandoc
+prasyarat sesi, tanpa jalur skip) menguji hash dan `custom.xml` dari dua root
+checkout.
 
 ### Istilah yang menandai terlalu banyak tempat
 

@@ -45,8 +45,8 @@ authoring figures menghasilkan berkas gambar, dan engine hanya menerima gambar.
    menghasilkan PNG atau JPEG di `figures/out/` dan manifest
    `figures/figures.json`. Alatnya adalah skrip build figures di `tools/`.
 5. **Manifest adalah graf source ke output.** `figures/figures.json` mencatat
-   pasangan source, output, format, dan hash. Manifest dihasilkan alat figures;
-   penulis tidak menyuntingnya manual.
+   pasangan source, `output`, `source_sha256`, dan `output_sha256`. Manifest
+   dihasilkan alat figures; penulis tidak menyuntingnya manual.
 6. **Gate menjalankan figures-check.** Langkah `figures-check` memeriksa bahwa
    setiap diagram punya source, setiap PNG punya source, output sesuai
    manifest, dan tidak ada output basi. Mode `--check` tidak menulis berkas;

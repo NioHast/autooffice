@@ -508,21 +508,21 @@ def _next_table_is_layout(paragraph: etree._Element) -> bool:
 def _caption_violations(
     package: DocumentPackage,
     *,
-    caption_labels: Mapping[str, str] | None,
+    caption_labels: Mapping[str, str],
 ) -> list[Violation]:
     """Caption dan persamaan wajib memakai field ``SEQ`` native.
 
     Nomor bab boleh literal Arab karena tidak ada switch ``STYLEREF`` yang
     memaksa angka Arab saat heading memakai Romawi. Field ``SEQ`` wajib punya
     cache numerik agar daftar dan viewer non-Word tidak menerima angka kosong.
-    Caption tabel layout tanpa ``SEQ`` dilewati.
+    Caption tabel layout tanpa ``SEQ`` dilewati. ``caption_labels`` wajib agar
+    prefix caption manual selalu diperiksa terhadap label aktif; pemanggil tanpa
+    caption mengoper mapping kosong secara eksplisit.
     """
     body = package.xml(DOCUMENT_PART).find(W + "body")
     if body is None:
         return []
-    expectation = _CaptionExpectation(
-        labels={} if caption_labels is None else caption_labels,
-    )
+    expectation = _CaptionExpectation(labels=caption_labels)
     violations: list[Violation] = []
     for position, paragraph in enumerate(body.iter(W + "p"), start=1):
         if _inside_table(paragraph):
@@ -690,9 +690,13 @@ def verify_reference_styles(package: DocumentPackage) -> None:
 def verify_package(
     package: DocumentPackage,
     *,
-    caption_labels: Mapping[str, str] | None = None,
+    caption_labels: Mapping[str, str],
 ) -> tuple[Violation, ...]:
-    """Jalankan seluruh pemeriksaan read-only dan kembalikan pelanggaran."""
+    """Jalankan seluruh pemeriksaan read-only dan kembalikan pelanggaran.
+
+    ``caption_labels`` wajib; pemanggil tanpa caption mengoper ``{}`` secara
+    eksplisit agar verifikasi tidak diam-diam melewati pemeriksaan prefix.
+    """
 
     try:
         violations: list[Violation] = []
@@ -712,7 +716,7 @@ def verify_package(
 def verify_or_raise(
     package: DocumentPackage,
     *,
-    caption_labels: Mapping[str, str] | None = None,
+    caption_labels: Mapping[str, str],
 ) -> None:
     """Lempar :class:`PackageVerifyError` bila verifikasi menemukan pelanggaran."""
 

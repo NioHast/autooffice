@@ -430,7 +430,7 @@ def test_package_adapter_delegates_to_document_package(
     def fake_verify(
         package: object,
         *,
-        caption_labels: dict[str, str] | None = None,
+        caption_labels: dict[str, str],
     ) -> None:
         events.append(("verify", (package, caption_labels)))
 
@@ -458,4 +458,4 @@ def test_package_adapter_requires_open() -> None:
     adapter = DocumentPackageAdapter()
 
     with pytest.raises(CliError, match="belum dibuka"):
-        adapter.verify()
+        adapter.verify(caption_labels={})
