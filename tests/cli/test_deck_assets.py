@@ -13,6 +13,8 @@ from autooffice.deck.assets import (
 )
 from autooffice.deck.model.ir import BlockIR, DeckIR, SlideIR
 
+PNG_1X1 = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00"
+
 IMAGE_DECK = """\
 schema: autooffice.deck/v2
 meta:
@@ -27,22 +29,6 @@ slides:
     image1:
       source: assets/foto.png
       alt: Foto kegiatan tim
-"""
-
-DIAGRAM_DECK = """\
-schema: autooffice.deck/v2
-meta:
-  title: Deck Diagram
-  author: Tim AutoOffice
-theme:
-  name: indigo
-slides:
-  - id: s01
-    layout: diagram
-    title: Alur Kerja
-    diagram1:
-      source: diagrams/alur.puml
-      alt: Diagram alur kerja
 """
 
 
@@ -68,10 +54,9 @@ def _write_deck(root: Path, text: str, name: str = "deck.yaml") -> Path:
     return source
 
 
-def test_deck_asset_references_reads_image_and_diagram_sources() -> None:
+def test_deck_asset_references_reads_image_sources() -> None:
     deck = _deck(
         BlockIR(slot="image1", kind="image", payload={"source": "assets/hero.png"}),
-        BlockIR(slot="diagram1", kind="diagram", payload={"source": "diagrams/alur.puml"}),
         BlockIR(slot="chart1", kind="chart", payload={"source": "assets/abaikan.png"}),
         BlockIR(slot="title", kind="text", payload={"text": "Judul"}),
     )
@@ -82,12 +67,6 @@ def test_deck_asset_references_reads_image_and_diagram_sources() -> None:
             slide_id="s04",
             slot="image1",
             kind="image",
-        ),
-        AssetReference(
-            relative_path="diagrams/alur.puml",
-            slide_id="s04",
-            slot="diagram1",
-            kind="diagram",
         ),
     )
 
@@ -147,13 +126,13 @@ def test_missing_deck_assets_reports_unresolvable_path(
 def test_format_missing_assets_joins_findings(tmp_path: Path) -> None:
     deck = _deck(
         BlockIR(slot="image1", kind="image", payload={"source": "assets/a.png"}),
-        BlockIR(slot="diagram1", kind="diagram", payload={"source": "diagrams/b.puml"}),
+        BlockIR(slot="image2", kind="image", payload={"source": "assets/b.png"}),
     )
 
     message = format_missing_assets(missing_deck_assets(deck, tmp_path))
 
     assert "assets/a.png" in message
-    assert "diagrams/b.puml" in message
+    assert "assets/b.png" in message
     assert message.count(";") == 1
 
 
@@ -173,33 +152,15 @@ def test_check_reports_missing_image_asset(
     assert str((tmp_path / "assets" / "foto.png").resolve()) in error
 
 
-def test_check_reports_missing_diagram_asset(
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    source = _write_deck(tmp_path, DIAGRAM_DECK)
-
-    assert main(["check", str(source)]) == 1
-
-    error = capsys.readouterr().err
-    assert error.startswith("[ERROR] DECK-INPUT: ")
-    assert "diagram1" in error
-    assert "diagrams/alur.puml" in error
-
-
-def test_check_accepts_present_image_and_diagram_assets(
+def test_check_accepts_present_image_asset(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     (tmp_path / "assets").mkdir()
-    (tmp_path / "assets" / "foto.png").write_bytes(b"png")
-    (tmp_path / "diagrams").mkdir()
-    (tmp_path / "diagrams" / "alur.puml").write_text("@startuml\n@enduml\n", encoding="utf-8")
-    image = _write_deck(tmp_path, IMAGE_DECK, "image.yaml")
-    diagram = _write_deck(tmp_path, DIAGRAM_DECK, "diagram.yaml")
+    (tmp_path / "assets" / "foto.png").write_bytes(PNG_1X1)
+    source = _write_deck(tmp_path, IMAGE_DECK)
 
-    assert main(["check", str(image)]) == 0
-    assert main(["check", str(diagram)]) == 0
+    assert main(["check", str(source)]) == 0
     assert "[OK]" in capsys.readouterr().out
 
 

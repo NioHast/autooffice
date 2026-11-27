@@ -170,7 +170,7 @@ def test_check_matches_build_for_state_root_file(
     assert not out.exists()
 
 
-@pytest.mark.parametrize("name", ["plantuml", "omml"])
+@pytest.mark.parametrize("name", ["omml"])
 def test_dry_run_matches_build_for_cache_path_file(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

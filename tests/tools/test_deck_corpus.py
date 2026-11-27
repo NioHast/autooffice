@@ -235,9 +235,9 @@ def test_builds_use_separate_temp_copies_and_leave_repo_cache_absent(
 
     def build(source: Path, output: Path) -> _FakeBuild:
         sources.append(source)
-        cache = source.parent / ".autooffice" / "cache" / "plantuml"
+        cache = source.parent / ".autooffice" / "cache" / "omml"
         cache.mkdir(parents=True)
-        (cache / "diagram.yaml").write_text("cache", encoding="utf-8")
+        (cache / "entry.yaml").write_text("cache", encoding="utf-8")
         caches.append(cache)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_bytes(payload)
@@ -263,7 +263,7 @@ def test_second_build_uses_separate_cache_directory(tmp_path: Path) -> None:
     caches: list[Path] = []
 
     def build(source: Path, output: Path) -> _FakeBuild:
-        cache = source.parent / ".autooffice" / "cache" / "plantuml"
+        cache = source.parent / ".autooffice" / "cache" / "omml"
         cache.mkdir(parents=True)
         caches.append(cache)
         output.parent.mkdir(parents=True, exist_ok=True)

@@ -48,7 +48,6 @@ ADAPTER_PATTERNS: tuple[str, ...] = (
     "autooffice.cli.*",
     "autooffice.docx.*",
     "autooffice.deck.math.*",
-    "autooffice.deck.media.*",
     "autooffice.deck.render.*",
     "autooffice.deck.slides.*",
     "autooffice.deck.template.*",
