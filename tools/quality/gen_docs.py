@@ -350,10 +350,20 @@ def _deck_baseline_entries() -> dict[str, Mapping[str, object]]:
         raise BlockError(f"tidak dapat membaca docs/dev/deck-baseline.json: {error}") from error
     except json.JSONDecodeError as error:
         raise BlockError(f"docs/dev/deck-baseline.json bukan JSON valid: {error}") from error
-    if not isinstance(payload, Mapping) or not payload:
-        raise BlockError("docs/dev/deck-baseline.json wajib memuat minimal satu entri")
+    if not isinstance(payload, Mapping):
+        raise BlockError("docs/dev/deck-baseline.json wajib berupa mapping")
+    if "artifacts" not in payload:
+        if "demo" in payload:
+            raise BlockError(
+                'docs/dev/deck-baseline.json memakai bentuk lama dengan kunci "demo"; '
+                'migrasikan ke {"artifacts": {"demo": {...}}}'
+            )
+        raise BlockError("docs/dev/deck-baseline.json.artifacts wajib berupa mapping")
+    artifacts = payload["artifacts"]
+    if not isinstance(artifacts, Mapping) or not artifacts:
+        raise BlockError("docs/dev/deck-baseline.json.artifacts wajib memuat minimal satu entri")
     entries: dict[str, Mapping[str, object]] = {}
-    for name, entry in payload.items():
+    for name, entry in artifacts.items():
         if not isinstance(name, str) or not name:
             raise BlockError("docs/dev/deck-baseline.json memuat nama entri tidak valid")
         if not isinstance(entry, Mapping):
