@@ -1,0 +1,320 @@
+"""Tes alat render dan pemeriksa manifest gambar."""
+
+import base64
+import hashlib
+import json
+import subprocess
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+from tools.figures import build
+
+PNG_RED = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFUlEQVR4nGP8z8Dwn4GBgYEJRIAwAB8XAgICR7MUAAAAAElFTkSuQmCC"
+)
+PNG_BLUE = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFUlEQVR4nGNkYPj/n4GBgYEJRIAwAB0ZAgKxZ5H2AAAAAElFTkSuQmCC"
+)
+PLANTUML_ENVIRONMENT = {
+    "AUTOOFFICE_JAVA": "java",
+    "AUTOOFFICE_PLANTUML": "plantuml.jar",
+}
+
+
+@pytest.fixture(autouse=True)
+def media_validator(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pasang validator media tiruan selama modul media belum tersedia."""
+    try:
+        import autooffice.media.validate  # noqa: F401
+    except ModuleNotFoundError:
+        package = types.ModuleType("autooffice.media")
+        package.__path__ = []
+        module = types.ModuleType("autooffice.media.validate")
+
+        def require_image(path: Path, root: Path) -> None:
+            path.resolve().relative_to(root.resolve())
+            if not path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError("bukan PNG")
+
+        module.require_image = require_image
+        monkeypatch.setitem(sys.modules, "autooffice.media", package)
+        monkeypatch.setitem(sys.modules, "autooffice.media.validate", module)
+
+
+class FakeRunner:
+    """Runner PlantUML palsu dan delegasi nyata untuk skrip Python."""
+
+    def __init__(self, *, png: bytes = PNG_RED, fail_stems: set[str] | None = None) -> None:
+        self.png = png
+        self.fail_stems = fail_stems or set()
+        self.commands: list[tuple[tuple[str, ...], Path]] = []
+
+    def __call__(
+        self,
+        command: tuple[str, ...],
+        cwd: Path,
+    ) -> subprocess.CompletedProcess[bytes]:
+        self.commands.append((tuple(command), cwd))
+        if "-jar" not in command:
+            return subprocess.run(command, cwd=cwd, capture_output=True, check=False)
+        source = Path(command[-1])
+        if source.stem in self.fail_stems:
+            return subprocess.CompletedProcess(command, 1, b"", b"render gagal")
+        output_directory = Path(command[command.index("-o") + 1])
+        (output_directory / f"{source.stem}.png").write_bytes(self.png)
+        return subprocess.CompletedProcess(command, 0, b"", b"")
+
+
+def _write(root: Path, relative: str, text: str) -> Path:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _write_manifest(root: Path, payload: object) -> Path:
+    return _write(
+        root,
+        build.MANIFEST_RELATIVE,
+        json.dumps(payload, indent=2),
+    )
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _entry(source: Path, output: str, *, output_data: bytes = PNG_RED) -> dict[str, str]:
+    return {
+        "output": output,
+        "source_sha256": _sha256(source.read_bytes()),
+        "output_sha256": _sha256(output_data),
+    }
+
+
+def _manifest(root: Path) -> dict[str, dict[str, str]]:
+    return json.loads((root / build.MANIFEST_RELATIVE).read_text(encoding="utf-8"))
+
+
+def _render_puml(root: Path, runner: FakeRunner | None = None) -> tuple[str, ...]:
+    source = _write(root, "figures/src/alur.puml", "@startuml\nA -> B\n@enduml\n")
+    assert source.is_file()
+    return build.render_figures(
+        root,
+        runner=runner or FakeRunner(),
+        environment=PLANTUML_ENVIRONMENT,
+    )
+
+
+def test_render_plantuml_writes_png_and_manifest(tmp_path: Path) -> None:
+    runner = FakeRunner()
+
+    problems = _render_puml(tmp_path, runner)
+
+    manifest = _manifest(tmp_path)
+    entry = manifest["figures/src/alur.puml"]
+    assert problems == ()
+    assert entry["output"] == "figures/out/alur.png"
+    assert entry["source_sha256"] == _sha256((tmp_path / "figures/src/alur.puml").read_bytes())
+    assert entry["output_sha256"] == _sha256(PNG_RED)
+    assert (tmp_path / "figures/out/alur.png").read_bytes() == PNG_RED
+    command, cwd = runner.commands[0]
+    assert command[0] == "java"
+    assert command[1:3] == ("-jar", "plantuml.jar")
+    assert "-tpng" in command
+    assert cwd == tmp_path
+
+
+def test_render_python_runs_script_and_writes_png(tmp_path: Path) -> None:
+    script = _write(
+        tmp_path,
+        "figures/src/grafik.py",
+        "from pathlib import Path\n"
+        "import sys\n"
+        f"Path(sys.argv[1]).write_bytes(bytes.fromhex('{PNG_RED.hex()}'))\n",
+    )
+    runner = FakeRunner()
+
+    problems = build.render_figures(tmp_path, runner=runner, environment={})
+
+    entry = _manifest(tmp_path)["figures/src/grafik.py"]
+    command, cwd = runner.commands[0]
+    assert problems == ()
+    assert entry["output"] == "figures/out/grafik.png"
+    assert (tmp_path / "figures/out/grafik.png").read_bytes() == PNG_RED
+    assert command[:2] == (sys.executable, str(script))
+    assert command[2].endswith(".png")
+    assert cwd == tmp_path
+
+
+def test_render_requires_java_and_plantuml_environment(tmp_path: Path) -> None:
+    _write(tmp_path, "figures/src/alur.puml", "@startuml\n@enduml\n")
+
+    problems = build.render_figures(tmp_path, runner=FakeRunner(), environment={})
+
+    assert any("AUTOOFFICE_JAVA" in problem for problem in problems)
+    assert not (tmp_path / build.MANIFEST_RELATIVE).exists()
+
+
+def test_render_rejects_invalid_png_and_keeps_manifest_absent(tmp_path: Path) -> None:
+    _write(tmp_path, "figures/src/alur.puml", "@startuml\n@enduml\n")
+
+    problems = build.render_figures(
+        tmp_path,
+        runner=FakeRunner(png=b"bukan png"),
+        environment=PLANTUML_ENVIRONMENT,
+    )
+
+    assert any("validasi PNG" in problem for problem in problems)
+    assert not (tmp_path / build.MANIFEST_RELATIVE).exists()
+
+
+def test_render_failure_keeps_existing_manifest(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    manifest_before = (tmp_path / build.MANIFEST_RELATIVE).read_bytes()
+    _write(tmp_path, "figures/src/gagal.puml", "@startuml\n@enduml\n")
+
+    problems = build.render_figures(
+        tmp_path,
+        runner=FakeRunner(fail_stems={"gagal"}),
+        environment=PLANTUML_ENVIRONMENT,
+    )
+
+    assert problems
+    assert (tmp_path / build.MANIFEST_RELATIVE).read_bytes() == manifest_before
+    assert not (tmp_path / "figures/out/gagal.png").exists()
+
+
+def test_check_passes_after_render(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+
+    assert build.check_figures(tmp_path) == ()
+
+
+def test_check_detects_changed_source(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    _write(tmp_path, "figures/src/alur.puml", "@startuml\nA -> C\n@enduml\n")
+
+    problems = build.check_figures(tmp_path)
+
+    assert any("hash source berubah" in problem for problem in problems)
+
+
+def test_check_detects_changed_png(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    (tmp_path / "figures/out/alur.png").write_bytes(PNG_BLUE)
+
+    problems = build.check_figures(tmp_path)
+
+    assert any("hash output berubah" in problem for problem in problems)
+
+
+def test_check_detects_missing_png(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    (tmp_path / "figures/out/alur.png").unlink()
+
+    problems = build.check_figures(tmp_path)
+
+    assert any("output tidak ditemukan" in problem for problem in problems)
+
+
+def test_check_detects_missing_manifest(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    (tmp_path / build.MANIFEST_RELATIVE).unlink()
+
+    problems = build.check_figures(tmp_path)
+
+    assert any("manifest tidak ditemukan" in problem for problem in problems)
+
+
+def test_check_detects_source_without_entry(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    _write(tmp_path, "figures/src/baru.puml", "@startuml\n@enduml\n")
+
+    problems = build.check_figures(tmp_path)
+
+    assert any("source tanpa entri manifest" in problem for problem in problems)
+
+
+def test_check_detects_entry_without_source(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    (tmp_path / "figures/src/alur.puml").unlink()
+
+    problems = build.check_figures(tmp_path)
+
+    assert any("entri manifest tanpa source" in problem for problem in problems)
+
+
+@pytest.mark.parametrize(
+    ("source", "output"),
+    [
+        ("figures/src/../alur.puml", "figures/out/alur.png"),
+        ("figures/src/alur.puml", "figures/out/../../alur.png"),
+        ("C:/alur.puml", "figures/out/alur.png"),
+        ("figures/src/alur.puml", "/tmp/alur.png"),
+    ],
+)
+def test_check_rejects_unsafe_paths(tmp_path: Path, source: str, output: str) -> None:
+    _write(tmp_path, "figures/src/alur.puml", "@startuml\n@enduml\n")
+    _write_manifest(
+        tmp_path,
+        {source: _entry(tmp_path / "figures/src/alur.puml", output)},
+    )
+
+    problems = build.check_figures(tmp_path)
+
+    assert any(
+        ".." in problem or "POSIX" in problem or "wajib berada" in problem for problem in problems
+    )
+
+
+def test_check_never_calls_renderer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _render_puml(tmp_path)
+
+    def fail(*args: object, **kwargs: object) -> bytes:
+        raise AssertionError("check tidak boleh merender")
+
+    monkeypatch.setattr(build, "_render_source", fail)
+
+    assert build.check_figures(tmp_path) == ()
+
+
+def test_strict_passes_after_render(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+
+    assert (
+        build.strict_figures(
+            tmp_path,
+            runner=FakeRunner(),
+            environment=PLANTUML_ENVIRONMENT,
+        )
+        == ()
+    )
+
+
+def test_strict_detects_different_bytes(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    output = tmp_path / "figures/out/alur.png"
+    output.write_bytes(PNG_BLUE)
+    manifest = _manifest(tmp_path)
+    manifest["figures/src/alur.puml"]["output_sha256"] = _sha256(PNG_BLUE)
+    _write_manifest(tmp_path, manifest)
+    assert build.check_figures(tmp_path) == ()
+
+    problems = build.strict_figures(
+        tmp_path,
+        runner=FakeRunner(),
+        environment=PLANTUML_ENVIRONMENT,
+    )
+
+    assert any("byte berbeda dari hasil render" in problem for problem in problems)
+
+
+def test_cli_rejects_missing_mode(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit) as error:
+        build.main(["--root", str(tmp_path)])
+
+    assert error.value.code == 2
