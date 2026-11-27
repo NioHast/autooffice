@@ -1,5 +1,6 @@
 """Tes CLI engine deck v2 target Slides dengan fake Google."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -156,6 +157,44 @@ def test_cli_build_slides_prints_presentation_url(
     assert "https://docs.google.com/presentation/d/presentation-1/edit" in captured.out
     assert _state_file(deck_path).is_file()
     assert load_state(_state_file(deck_path)).presentation_id == "presentation-1"
+
+
+def test_cli_build_slides_json_separates_url_from_output(
+    deck_path: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    clients = SlidesClients(
+        drive=FakeDrive(),
+        slides=FakeSlides(),
+        sheets=FakeSheets(),
+    )
+    monkeypatch.setattr(
+        "autooffice.cli.deck_build._google_clients",
+        lambda: clients,
+    )
+
+    code = main(
+        [
+            "build",
+            str(deck_path),
+            "--target",
+            "slides",
+            "--out",
+            str(tmp_path / "out"),
+            "--json",
+        ]
+    )
+
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert payload["ok"] is True
+    assert payload["output"] is None
+    assert payload["manifest"] is None
+    assert payload["presentation_url"] == (
+        "https://docs.google.com/presentation/d/presentation-1/edit"
+    )
 
 
 def test_cli_build_slides_without_credentials_exits_cleanly(

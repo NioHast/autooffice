@@ -1,10 +1,17 @@
 """Perintah ``check``: validasi Markdown/DOCX tanpa menulis output."""
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
 from .targets import InputKind
+
+_CAPTION_LINE = re.compile(r"^\s*:\s+(?P<text>\S.*)$")
+_PLANTUML_MESSAGE = (
+    "fence plantuml tidak didukung; render diagram ke PNG lalu rujuk "
+    "sebagai gambar, mis. ![Diagram](gambar/diagram.png)."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,12 +76,14 @@ def check_markdown(
     source: Path,
     targets: tuple[str, ...],
 ) -> CheckResult:
-    """Validasi front matter, caption, alt text, dan urutan heading body."""
+    """Validasi front matter, caption, alt text, heading, dan fence diagram."""
+    from autooffice.docx.config.schema import validate_front_matter
     from autooffice.docx.errors import DocxNextError
     from autooffice.docx.validate import validate_markdown
 
     try:
         document = load_markdown_document(source)
+        config = validate_front_matter(document.front_matter)
     except DocxNextError as exc:
         return CheckResult(
             source=source,
@@ -102,11 +111,111 @@ def check_markdown(
         )
         for issue in issues
     ]
+    findings.extend(
+        _caption_prefix_findings(
+            document.body,
+            _caption_labels(
+                config.captions.table_label,
+                config.captions.figure_label,
+                config.captions.equation_label,
+            ),
+            config.captions.enabled,
+            source,
+            line_offset,
+        )
+    )
+    findings.extend(_plantuml_findings(document.body, source, line_offset))
     return CheckResult(
         source=source,
         kind=InputKind.MARKDOWN,
         targets=targets,
         findings=tuple(findings),
+    )
+
+
+def _caption_prefix_findings(
+    body: str,
+    labels: tuple[str, ...],
+    captions_enabled: bool,
+    source: Path,
+    line_offset: int,
+) -> tuple[Finding, ...]:
+    """Tolak prefix label dan nomor yang ditulis manual pada caption sumber."""
+    from autooffice.docx.caption_prefix import ENGLISH_LABELS, find_prefix
+    from autooffice.docx.validate.captions import IMAGE_START_RE, _looks_like_image
+    from autooffice.docx.validate.fences import MASKED_LINE, masked_lines
+
+    recognized = (*labels, *ENGLISH_LABELS)
+    code = "CAPTION-TEXT-PREFIX" if captions_enabled else "PACKAGE-VERIFY"
+    masked = masked_lines(body)
+    findings: list[Finding] = []
+    for index, line in enumerate(body.splitlines()):
+        if masked[index] == MASKED_LINE:
+            continue
+        caption = _CAPTION_LINE.match(line)
+        if caption is not None:
+            text = caption.group("text").strip()
+            prefix = find_prefix(text, recognized)
+            if prefix is not None:
+                findings.append(
+                    _prefix_finding("tabel", text, prefix, code, source, index, line_offset)
+                )
+        for match in IMAGE_START_RE.finditer(line):
+            if masked[index][match.start()] != "!" or not _looks_like_image(line, match):
+                continue
+            alt = match.group("alt").strip()
+            prefix = find_prefix(alt, recognized)
+            if prefix is not None:
+                findings.append(
+                    _prefix_finding("gambar", alt, prefix, code, source, index, line_offset)
+                )
+    return tuple(findings)
+
+
+def _caption_labels(
+    table_label: str | None,
+    figure_label: str | None,
+    equation_label: str | None,
+) -> tuple[str, ...]:
+    """Label caption aktif dari front matter tanpa label kosong."""
+    return tuple(label for label in (table_label, figure_label, equation_label) if label)
+
+
+def _prefix_finding(
+    kind: str,
+    text: str,
+    prefix: str,
+    code: str,
+    source: Path,
+    index: int,
+    line_offset: int,
+) -> Finding:
+    """Bangun temuan prefix caption dengan kode yang sama seperti build."""
+    return Finding(
+        severity="error",
+        message=(
+            f"caption {kind} '{text}' memuat prefix '{prefix}'; "
+            "tulis judul saja tanpa label dan nomor"
+        ),
+        rule=code,
+        file=str(source),
+        line=index + 1 + line_offset,
+    )
+
+
+def _plantuml_findings(body: str, source: Path, line_offset: int) -> tuple[Finding, ...]:
+    """Tolak fence PlantUML statis memakai deteksi yang sama dengan build."""
+    from autooffice.docx.validate.assets import ASSET_CODE, _plantuml_fence_lines
+
+    return tuple(
+        Finding(
+            severity="error",
+            message=_PLANTUML_MESSAGE,
+            rule=ASSET_CODE,
+            file=str(source),
+            line=line + line_offset,
+        )
+        for line in _plantuml_fence_lines(body)
     )
 
 

@@ -130,7 +130,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         if _wants_json(arguments) and exc.code not in (0, None):
             command = _command_name(arguments)
             if command in _JSON_COMMANDS:
-                report = _argument_report(command, _input_argument(arguments), int(exc.code))
+                report = _argument_report(
+                    command,
+                    _input_argument(arguments),
+                    int(exc.code),
+                    dry_run="--dry-run" in arguments,
+                )
                 emit_json(report)
                 return int(exc.code)
         raise
@@ -300,7 +305,11 @@ def _merge_build_reports(reports: list[BuildReport]) -> BuildReport:
     last = reports[-1]
     return BuildReport(
         kind=last.kind,
-        output=last.output,
+        output=next((report.output for report in reports if report.output), None),
+        presentation_url=next(
+            (report.presentation_url for report in reports if report.presentation_url),
+            None,
+        ),
         manifest=next((report.manifest for report in reports if report.manifest), None),
         slides=next(
             (report.slides for report in reversed(reports) if report.slides is not None),
@@ -343,13 +352,9 @@ def _print_outcome(outcome: BuildOutcome) -> None:
 
 
 def _print_deck_build(report: BuildReport) -> None:
-    if not report.ok:
-        _print_report_issues(report)
-        return
-    stream = sys.stdout if report.dry_run else sys.stderr
-    for warning in report.warnings:
-        print(f"[PERINGATAN] {warning}", file=stream)
-    if report.dry_run:
+    if report.dry_run and report.ok:
+        for warning in report.warnings:
+            print(f"[PERINGATAN] {warning}", file=sys.stdout)
         for note in report.notes:
             print(f"[INFO] {note}")
         print(f"[OK] dry-run {report.source}: valid")
@@ -357,15 +362,26 @@ def _print_deck_build(report: BuildReport) -> None:
             print(f"[INFO] slide: {report.slides}")
         print(f"[INFO] target: {', '.join(report.targets)}")
         return
-    for line in build_summary(report):
-        print(line)
-    marker = "Presentasi" if report.targets == ("slides",) else "Keluaran"
-    if report.output is not None:
-        print(f"[OK] {marker}: {report.output}")
-    if report.manifest is not None:
-        print(f"[INFO] manifest: {report.manifest}")
+    for warning in report.warnings:
+        print(f"[PERINGATAN] {warning}", file=sys.stderr)
+    if report.ok:
+        for line in build_summary(report):
+            print(line)
+    else:
+        _print_report_issues(report)
+    _print_deck_artifacts(report)
     for note in report.notes:
         print(f"[INFO] {note}")
+
+
+def _print_deck_artifacts(report: BuildReport) -> None:
+    """Cetak artefak yang sudah selesai, termasuk pada build parsial."""
+    if report.output is not None:
+        print(f"[OK] Keluaran: {report.output}")
+    if report.presentation_url is not None:
+        print(f"[OK] Presentasi: {report.presentation_url}")
+    if report.manifest is not None:
+        print(f"[INFO] manifest: {report.manifest}")
 
 
 def _print_deck_check(report: CheckReport) -> None:
@@ -404,8 +420,10 @@ def _print_check(result: CheckResult) -> int:
 
 
 def _docx_report(outcome: BuildOutcome) -> BuildReport:
-    output = str(outcome.files[0]) if outcome.files else None
-    manifest = str(outcome.files[1]) if len(outcome.files) > 1 else None
+    output = None if outcome.dry_run else (str(outcome.files[0]) if outcome.files else None)
+    manifest = (
+        None if outcome.dry_run else (str(outcome.files[1]) if len(outcome.files) > 1 else None)
+    )
     return BuildReport(
         kind="docx",
         source=str(outcome.source),
@@ -465,6 +483,7 @@ def _handle_error(args: argparse.Namespace, error: BaseException, exit_code: int
                 kind=kind,
                 issues=(issue,),
                 exit_code=exit_code,
+                dry_run=bool(getattr(args, "dry_run", False)),
             )
         else:
             report = CheckReport(kind=kind, issues=(issue,), exit_code=exit_code)
@@ -478,6 +497,8 @@ def _argument_report(
     command: str,
     input_path: str | None,
     exit_code: int,
+    *,
+    dry_run: bool = False,
 ) -> CheckReport | BuildReport:
     issue = CliIssue(
         code="CLI-ARGS",
@@ -487,7 +508,7 @@ def _argument_report(
     )
     kind = _kind_from_input(Path(input_path) if input_path else None)
     if command == "build":
-        return BuildReport(kind=kind, issues=(issue,), exit_code=exit_code)
+        return BuildReport(kind=kind, issues=(issue,), exit_code=exit_code, dry_run=dry_run)
     return CheckReport(kind=kind, issues=(issue,), exit_code=exit_code)
 
 
