@@ -228,7 +228,7 @@ slides:
     title: "Alur Pengajuan Cuti"
     subtitle: "Alur cuti dari formulir sampai keputusan atasan."
     diagram1:
-      source: "diagrams/01-flowchart.puml"
+      source: "figures/out/01-flowchart.png"
       alt: "Diagram alur pengajuan cuti dari mulai sampai selesai"
 
   - id: s14
