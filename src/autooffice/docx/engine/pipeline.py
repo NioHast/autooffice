@@ -68,7 +68,7 @@ from ..plantuml import (
 from ..plantuml.cache import default_cache_dir
 from ..ports import PackagePort
 from ..validate import ValidationError, validate_markdown
-from ..validate.fences import masked_lines
+from ..validate.fences import masked_lines, syntax_lines
 from .assets import (
     CitationAssets,
     format_asset_dir,
@@ -300,7 +300,7 @@ def roles_from_markdown(markdown: str, *, generated_sections: int = 0) -> tuple[
     roles: list[str] = []
     current = DEFAULT_ROLES[0]
     marked = False
-    for line in masked_lines(markdown):
+    for line in syntax_lines(markdown):
         content = line.strip()
         marker = _ROLE_MARKER.fullmatch(content)
         if marker is not None:

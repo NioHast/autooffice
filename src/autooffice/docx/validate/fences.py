@@ -31,8 +31,10 @@ __all__ = [
     "MASKED_LINE",
     "find_marker_spans",
     "inline_code_text",
+    "line_is_code",
     "mask_inline_code",
     "masked_lines",
+    "syntax_lines",
 ]
 
 
@@ -254,6 +256,27 @@ def _apply_code_line_sentinels(
         if index in code_lines or (line.strip() and not result[index].strip()):
             result[index] = MASKED_LINE
     return result
+
+
+def line_is_code(masked: Sequence[str], index: int) -> bool:
+    """True bila baris pada ``index`` adalah baris kode tersamar."""
+    return 0 <= index < len(masked) and masked[index] == MASKED_LINE
+
+
+def syntax_lines(text: str) -> list[str]:
+    """Kembalikan baris asli untuk baris non-kode dan sentinel untuk baris kode.
+
+    Pengenalan sintaks (marker, caption, heading, alt) wajib memakai baris
+    asli: masking hanya dipakai untuk menentukan bahwa satu baris adalah kode.
+    Baris kode tetap berupa sentinel non-kosong agar pemeriksa adjacency tidak
+    melewatinya seperti baris kosong.
+    """
+    original = text.splitlines()
+    masked = masked_lines(text)
+    return [
+        MASKED_LINE if line_is_code(masked, index) else original[index]
+        for index in range(len(original))
+    ]
 
 
 def masked_lines(

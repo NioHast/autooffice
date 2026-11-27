@@ -246,6 +246,48 @@ def test_other_or_old_marker_does_not_excuse_missing_caption(marker: str) -> Non
     assert [issue.kind for issue in issues] == ["tabel"]
 
 
+def test_marker_with_inline_code_on_same_line_is_not_marker() -> None:
+    text = "# BAB I\n\n`layout` <!-- tabel-transparan -->\n\n| A | B |\n| --- | --- |\n"
+
+    issues = check_text(text)
+
+    assert [issue.kind for issue in issues] == ["tabel"]
+
+
+def test_caption_with_inline_code_is_accepted() -> None:
+    text = "# BAB I\n\n: `Data`\n\n| A | B |\n| --- | --- |\n"
+
+    assert check_text(text) == []
+
+
+def test_caption_prefixed_inline_code_is_not_caption() -> None:
+    text = "# BAB I\n\n`File`: Data\n\n| A | B |\n| --- | --- |\n"
+
+    issues = check_text(text)
+
+    assert [issue.kind for issue in issues] == ["tabel"]
+
+
+def test_image_alt_with_inline_code_is_filled() -> None:
+    assert check_text("# BAB I\n\n![`alt`](x.png)\n") == []
+
+
+def test_heading_with_inline_code_is_recognized() -> None:
+    assert body_start_line("# `Judul`\n\nTeks.\n") == 0
+    assert check_body_order("# `Judul`\n\n## Sub\n") == []
+
+
+def test_inline_code_before_heading_is_not_heading() -> None:
+    text = "`x` # Judul\n\n# Nyata\n\n## Sub\n"
+
+    assert body_start_line(text) == 2
+    assert check_body_order(text) == []
+
+
+def test_code_only_body_has_no_body_order_issue() -> None:
+    assert check_body_order("```\n# Bukan heading\n```\n") == []
+
+
 def test_marker_inside_code_fence_does_not_excuse_missing_caption() -> None:
     text = "```markdown\n<!-- tabel-transparan -->\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
 
