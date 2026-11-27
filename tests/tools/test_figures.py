@@ -106,6 +106,8 @@ def test_render_plantuml_writes_png_and_manifest(tmp_path: Path) -> None:
     command, cwd = runner.commands[0]
     assert command[0] == "java"
     assert command[1:3] == ("-jar", "plantuml.jar")
+    assert "-secure" in command
+    assert "-nometadata" in command
     assert "-tpng" in command
     assert cwd == tmp_path
 
@@ -324,6 +326,122 @@ def test_render_failure_keeps_existing_manifest(tmp_path: Path) -> None:
     assert not (tmp_path / "figures/out/gagal.png").exists()
 
 
+def test_render_removes_output_absent_from_new_manifest(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _write(tmp_path, "figures/src/lama.puml", "@startuml\nA -> B\n@enduml\n")
+    _write(tmp_path, "figures/src/alur.puml", "@startuml\nA -> B\n@enduml\n")
+    assert (
+        build.render_figures(
+            tmp_path,
+            runner=FakeRunner(),
+            environment=PLANTUML_ENVIRONMENT,
+        )
+        == ()
+    )
+    (tmp_path / "figures/src/lama.puml").unlink()
+
+    problems = build.render_figures(
+        tmp_path,
+        runner=FakeRunner(),
+        environment=PLANTUML_ENVIRONMENT,
+    )
+
+    output = capsys.readouterr().out
+    assert problems == ()
+    assert not (tmp_path / "figures/out/lama.png").exists()
+    assert "figures/src/lama.puml" not in _manifest(tmp_path)
+    assert (tmp_path / "figures/out/alur.png").is_file()
+    assert "figures/out/lama.png" in output
+
+
+def test_render_without_sources_fails_and_keeps_manifest(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    manifest_before = (tmp_path / build.MANIFEST_RELATIVE).read_bytes()
+    (tmp_path / "figures/src/alur.puml").unlink()
+
+    problems = build.render_figures(
+        tmp_path,
+        runner=FakeRunner(),
+        environment=PLANTUML_ENVIRONMENT,
+    )
+
+    assert any("tidak ada source" in problem for problem in problems)
+    assert (tmp_path / build.MANIFEST_RELATIVE).read_bytes() == manifest_before
+    assert (tmp_path / "figures/out/alur.png").is_file()
+    assert build.main(["--root", str(tmp_path), "--render"]) == 1
+
+
+def test_check_detects_output_without_manifest_entry(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    (tmp_path / "figures/out/yatim.png").write_bytes(PNG_BLUE)
+    (tmp_path / "figures/out/foto.jpg").write_bytes(PNG_BLUE)
+
+    problems = build.check_figures(tmp_path)
+
+    assert "figures/out/yatim.png: output tanpa entri manifest" in problems
+    assert "figures/out/foto.jpg: output tanpa entri manifest" in problems
+    assert build.main(["--root", str(tmp_path), "--check"]) == 1
+
+
+def test_check_detects_png_left_after_source_removed(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    manifest = _manifest(tmp_path)
+    del manifest["figures/src/alur.puml"]
+    _write_manifest(tmp_path, manifest)
+    (tmp_path / "figures/src/alur.puml").unlink()
+
+    problems = build.check_figures(tmp_path)
+
+    assert "figures/out/alur.png: output tanpa entri manifest" in problems
+
+
+def test_check_reports_non_utf8_manifest(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    (tmp_path / build.MANIFEST_RELATIVE).write_bytes(b"\xff\xfe{}")
+
+    problems = build.check_figures(tmp_path)
+
+    assert any("manifest tidak dapat dibaca" in problem for problem in problems)
+    assert build.main(["--root", str(tmp_path), "--check"]) == 1
+
+
+def test_check_reports_symlink_loop_manifest(tmp_path: Path) -> None:
+    _render_puml(tmp_path)
+    manifest = tmp_path / build.MANIFEST_RELATIVE
+    manifest.unlink()
+    try:
+        manifest.symlink_to(manifest)
+    except OSError as error:
+        pytest.skip(f"symlink tidak tersedia: {error}")
+
+    problems = build.check_figures(tmp_path)
+
+    assert any("manifest tidak dapat dibaca" in problem for problem in problems)
+
+
+def test_render_rejects_output_directory_outside_root(tmp_path: Path) -> None:
+    project = tmp_path / "proyek"
+    _write(project, "figures/src/alur.puml", "@startuml\nA -> B\n@enduml\n")
+    outside = tmp_path / "luar"
+    outside.mkdir()
+    try:
+        (project / "figures/out").symlink_to(outside, target_is_directory=True)
+    except OSError as error:
+        pytest.skip(f"symlink tidak tersedia: {error}")
+
+    problems = build.render_figures(
+        project,
+        runner=FakeRunner(),
+        environment=PLANTUML_ENVIRONMENT,
+    )
+
+    assert any("keluar dari root" in problem for problem in problems)
+    assert list(outside.iterdir()) == []
+    assert not (project / build.MANIFEST_RELATIVE).exists()
+
+
 def test_check_passes_after_render(tmp_path: Path) -> None:
     _render_puml(tmp_path)
 
@@ -452,5 +570,22 @@ def test_strict_detects_different_bytes(tmp_path: Path) -> None:
 def test_cli_rejects_missing_mode(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as error:
         build.main(["--root", str(tmp_path)])
+
+    assert error.value.code == 2
+
+
+def test_cli_rejects_missing_root(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit) as error:
+        build.main(["--root", str(tmp_path / "tidak-ada"), "--check"])
+
+    assert error.value.code == 2
+
+
+def test_cli_rejects_file_root(tmp_path: Path) -> None:
+    path = tmp_path / "berkas"
+    path.write_text("bukan direktori", encoding="utf-8")
+
+    with pytest.raises(SystemExit) as error:
+        build.main(["--root", str(path), "--check"])
 
     assert error.value.code == 2

@@ -105,6 +105,73 @@ def test_source_without_manifest_fails_under_strict_policy(
     assert "figures/src/alur.puml: source tanpa entri manifest" in output
 
 
+def test_output_only_directory_fails(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Direktori figures yang hanya berisi out/ bukan proyek yang dilewati."""
+    _write(tmp_path / "proyek/figures/out/asing.png", PNG_DATA)
+
+    code = _run(tmp_path)
+
+    output = capsys.readouterr().out
+    assert code == 1
+    assert "GAGAL proyek (0 figur)" in output
+    assert "proyek/figures/out/asing.png: output tanpa entri manifest" in output
+    assert "manifest tidak ditemukan: figures/figures.json" in output
+
+
+def test_orphan_png_after_manifest_entry_removed_fails(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = _make_project(tmp_path)
+    _write(project / "figures/figures.json", "{}\n")
+
+    code = _run(tmp_path)
+
+    output = capsys.readouterr().out
+    assert code == 1
+    assert "proyek/figures/out/alur.png: output tanpa entri manifest" in output
+
+
+def test_non_utf8_manifest_fails_without_traceback(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = _make_project(tmp_path)
+    (project / "figures/figures.json").write_bytes(b"\xff\xfe{}")
+
+    code = _run(tmp_path)
+
+    output = capsys.readouterr().out
+    assert code == 1
+    assert "GAGAL proyek (0 figur)" in output
+    assert "manifest tidak dapat dibaca" in output
+
+
+def test_missing_root_exits_two(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code = check_figures.main(["--root", str(tmp_path / "tidak-ada")])
+
+    assert code == 2
+    assert "akar repo tidak ditemukan" in capsys.readouterr().err
+
+
+def test_file_root_exits_two(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = _write(tmp_path / "berkas", "bukan direktori")
+
+    code = check_figures.main(["--root", str(path)])
+
+    assert code == 2
+    assert "akar repo bukan direktori" in capsys.readouterr().err
+
+
 def test_multiple_projects_one_failure(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
