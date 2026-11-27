@@ -5,14 +5,15 @@ Gate menjalankan langkah secara berurutan dan berhenti pada kegagalan pertama
 yang memblokir. Semua perintah bersifat lokal: Ruff, mypy, pytest dengan
 coverage, coverage policy berbasis risiko, import contracts, lock check, docs
 checker, test-quality checker, pemeriksa path/package, pemeriksa referensi
-dokumentasi, pemeriksa fitur PDF/COM yang dihapus, checker style Python,
-checker identifier, checker komentar,
-checker sinkronisasi tabel dokumentasi (`gen-docs`), checker kontrak kode
-(`contracts`), checker simetri schema (`schema-symmetry`), checker literal
+dokumentasi, pemeriksa fitur PDF/COM yang dihapus, checker konsistensi manifest
+figures (`figures-check`), checker style Python, checker identifier, checker
+komentar, checker sinkronisasi tabel dokumentasi (`gen-docs`), checker kontrak
+kode (`contracts`), checker simetri schema (`schema-symmetry`), checker literal
 tampilan (`display-literals`), checker kompleksitas (`complexity`), checker
 kontrak filter (`filter-contract`), dan checker kontrak kerja
-(`lane-contracts`). Langkah `deck-template` memeriksa spec dan kedua template
-PPTX deck v2, lalu `deck-corpus` membangun setiap artefak dua kali dan
+(`lane-contracts`). Langkah `figures-check` memeriksa hash sumber dan output
+figures tanpa render atau Java; `deck-template` memeriksa spec dan kedua
+template PPTX deck v2, lalu `deck-corpus` membangun setiap artefak dua kali dan
 membandingkan hash dengan baseline sebelum pytest. Tidak ada langkah yang
 memanggil Google API atau layanan eksternal.
 
@@ -74,6 +75,12 @@ def build_steps() -> tuple[Step, ...]:
             "removed-features",
             "Pemeriksa import, path, istilah dokumen, dan konfigurasi fitur yang dihapus",
             ("uv", "run", "python", "tools/quality/check_removed_features.py"),
+            blocking=True,
+        ),
+        Step(
+            "figures-check",
+            "Pemeriksa hash source/output figures tanpa render",
+            ("uv", "run", "python", "tools/quality/check_figures.py"),
             blocking=True,
         ),
         Step(
