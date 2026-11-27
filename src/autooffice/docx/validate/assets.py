@@ -1,26 +1,32 @@
 """Validasi aset gambar dan fence diagram pada Markdown DOCX.
 
 Pipeline DOCX hanya menerima PNG dan JPEG yang sudah dirender. Modul ini
-mengumpulkan referensi gambar inline ``![alt](path)`` di luar code fence, code
-block, dan inline code, melewati URL, lalu memvalidasi setiap path lokal
-terhadap folder ``document.md`` dengan :func:`autooffice.media.validate.require_image`.
-Fence PlantUML ditolak karena pipeline tidak merender diagram saat build;
-sumber diagram harus dirender ke PNG lebih dulu lalu dirujuk sebagai gambar.
+mengumpulkan gambar inline ``![alt](path)`` di luar code fence, code block,
+inline code, HTML comment, dan blok ``<pre>``, menolak gambar reference-style
+serta URL/``data:``, lalu memvalidasi setiap path lokal terhadap daftar
+direktori ``--resource-path`` Pandoc dengan
+:func:`autooffice.media.validate.require_image`. Fence PlantUML ditolak karena
+pipeline tidak merender diagram saat build; sumber diagram harus dirender ke
+PNG lebih dulu lalu dirujuk sebagai gambar.
 """
 
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from urllib.parse import unquote
 
 from ...media.validate import ImageAssetError, require_image
 from ..errors import DocxNextError
-from .fences import MARKDOWN, MASKED_LINE, masked_lines
+from .fences import INLINE_CODE_RE, MARKDOWN
 
 ASSET_CODE = "DOCX-ASSET"
 
+_REFERENCE_IMAGE_MESSAGE = "gambar referensi tidak didukung; gunakan ![alt](path) inline"
+_REMOTE_IMAGE_MESSAGE = "gambar dari URL tidak didukung; unduh ke folder dokumen sebagai PNG/JPEG"
 _REMOTE_PREFIXES = ("http://", "https://", "data:")
-_IMAGE_START = re.compile(r"(?<!\\)!\[")
+_PRE_OPEN = re.compile(r"<pre(?:\s[^>]*)?>", re.IGNORECASE)
+_PRE_CLOSE = re.compile(r"</pre\s*>", re.IGNORECASE)
 _PLANTUML_CLASS = re.compile(r"(?<![\w.-])\.plantuml(?![\w-])", re.IGNORECASE)
 _ESCAPE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!<>|])")
 
@@ -44,10 +50,15 @@ class AssetError(DocxNextError):
 
 @dataclass(frozen=True, slots=True)
 class ImageReference:
-    """Satu referensi gambar inline beserta nomor baris sumbernya."""
+    """Satu referensi gambar beserta nomor baris sumbernya.
+
+    ``reference`` menandai sintaks reference-style (``![alt][label]``,
+    ``![alt][]``, atau ``![alt]``) yang tidak didukung pipeline DOCX.
+    """
 
     line: int
     target: str
+    reference: bool = False
 
 
 def _skip_spaces(line: str, index: int) -> int:
@@ -171,8 +182,8 @@ def _after_destination(line: str, index: int) -> int | None:
     return None
 
 
-def _image_target(line: str, start: int) -> str | None:
-    """Ambil tujuan gambar inline yang dimulai pada ``start``; ``None`` bila bukan."""
+def _inline_image(line: str, start: int) -> tuple[str, int] | None:
+    """Baca gambar inline pada ``start``; kembalikan tujuan dan posisi akhir."""
     closing = _closing_bracket(line, start + 2)
     if closing is None:
         return None
@@ -187,34 +198,157 @@ def _image_target(line: str, start: int) -> str | None:
     if parsed is None:
         return None
     target, index = parsed
-    if _after_destination(line, index) is None:
+    end = _after_destination(line, index)
+    if end is None:
         return None
-    return target
+    return target, end
+
+
+def _unescaped(text: str, index: int) -> bool:
+    """True bila karakter pada ``index`` tidak didahului backslash ganjil."""
+    count = 0
+    position = index - 1
+    while position >= 0 and text[position] == "\\":
+        count += 1
+        position -= 1
+    return count % 2 == 0
+
+
+def _same_destination(left: str, right: str) -> bool:
+    """Bandingkan tujuan setelah normalisasi percent-encoding markdown-it."""
+    return left == right or unquote(left) == unquote(right)
+
+
+def _mask_html_comments(text: str) -> str:
+    """Samarkan isi komentar HTML tanpa mengubah panjang atau nomor baris."""
+    masked = list(text)
+    index = 0
+    while index < len(text):
+        start = text.find("<!--", index)
+        if start == -1:
+            break
+        closing = text.find("-->", start + len("<!--"))
+        end = len(text) if closing == -1 else closing + len("-->")
+        for position in range(start, end):
+            if masked[position] not in "\r\n":
+                masked[position] = " "
+        index = end
+    return "".join(masked)
+
+
+def _mask_backtick_code(text: str) -> str:
+    """Samarkan code span backtick per baris tanpa mengubah panjang teks."""
+    lines: list[str] = []
+    for line in text.split("\n"):
+        masked = list(line)
+        for match in INLINE_CODE_RE.finditer(line):
+            for position in range(match.start(), match.end()):
+                masked[position] = " "
+        lines.append("".join(masked))
+    return "\n".join(lines)
+
+
+def _pre_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Rentang inline ``<pre>`` yang oleh Pandoc diperlakukan sebagai raw HTML."""
+    masked = _mask_html_comments(_mask_backtick_code(text))
+    spans: list[tuple[int, int]] = []
+    for opening in _PRE_OPEN.finditer(masked):
+        closing = _PRE_CLOSE.search(masked, opening.end())
+        end = closing.end() if closing is not None else len(text)
+        spans.append((opening.start(), end))
+    return tuple(spans)
+
+
+def _locate_inline_image(
+    text: str,
+    expected: str,
+    start: int,
+) -> tuple[int, int, str] | None:
+    """Cari gambar inline yang cocok dengan ``expected`` dan kembalikan posisinya."""
+    position = text.find("![", start)
+    while position != -1:
+        if _unescaped(text, position):
+            parsed = _inline_image(text, position)
+            if parsed is not None and _same_destination(parsed[0], expected):
+                return position, parsed[1], parsed[0]
+        position = text.find("![", position + 2)
+    return None
+
+
+def _locate_reference_image(text: str, start: int) -> tuple[int, int] | None:
+    """Cari awal gambar reference-style dan kembalikan posisi awal serta akhir alt."""
+    position = text.find("![", start)
+    while position != -1:
+        if _unescaped(text, position):
+            closing = _closing_bracket(text, position + 2)
+            if closing is not None:
+                after = _skip_spaces(text, closing + 1)
+                if after >= len(text) or text[after] != "(":
+                    return position, closing + 1
+        position = text.find("![", position + 2)
+    return None
+
+
+def _locate_image(
+    text: str,
+    expected: str,
+    reference: bool,
+    start: int,
+) -> tuple[int, int, str]:
+    """Cari posisi gambar pada konten inline dan kembalikan awal, akhir, tujuan."""
+    position = start
+    end = start
+    target = expected
+    if reference:
+        located = _locate_reference_image(text, start)
+        if located is not None:
+            position, end = located
+    else:
+        located_inline = _locate_inline_image(text, expected, start)
+        if located_inline is not None:
+            position, end, target = located_inline
+    return position, end, target
 
 
 def image_references(markdown: str) -> tuple[ImageReference, ...]:
-    """Kumpulkan referensi gambar inline di luar baris kode.
+    """Kumpulkan referensi gambar di luar code, HTML comment, dan blok ``<pre>``.
 
-    Referensi gambar di dalam code fence, code block, inline code, atau HTML
-    ``<pre>``/``<code>`` diabaikan karena isinya bukan gambar dokumen. Nomor
-    baris yang dikembalikan mengikuti nomor baris Markdown sumber.
+    Token ``image`` dari parser Markdown menjadi sumber kebenaran: gambar di
+    dalam code fence, indented code, code span, dan HTML comment tidak menjadi
+    token, sedangkan inline ``<pre>`` dilewati karena Pandoc memperlakukannya
+    sebagai raw HTML. Reference-style tetap dikembalikan dengan
+    ``reference=True`` agar validator dapat menolaknya, bukan mengabaikannya.
+    Nomor baris mengikuti posisi ``![`` pada sumber Markdown.
     """
-    masked = masked_lines(markdown)
-    lines = markdown.splitlines()
     references: list[ImageReference] = []
-    for index, masked_line in enumerate(masked):
-        if masked_line == MASKED_LINE:
+    for token in MARKDOWN.parse(markdown):
+        if token.type != "inline" or token.map is None or not token.children:
             continue
-        for match in _IMAGE_START.finditer(masked_line):
-            target = _image_target(lines[index], match.start())
-            if target is not None:
-                references.append(ImageReference(index + 1, target))
+        content = token.content
+        pre_spans = _pre_spans(content)
+        cursor = 0
+        for child in token.children:
+            if child.type != "image":
+                continue
+            resolved = child.attrs.get("src")
+            if not isinstance(resolved, str):
+                continue
+            reference = "label" in child.meta
+            position, end, target = _locate_image(content, resolved, reference, cursor)
+            cursor = max(cursor, end)
+            if any(start <= position < span_end for start, span_end in pre_spans):
+                continue
+            line = token.map[0] + 1 + content.count("\n", 0, position)
+            references.append(ImageReference(line, target, reference))
     return tuple(references)
 
 
 def _is_remote(target: str) -> bool:
-    """True bila tujuan gambar berupa URL yang tidak perlu divalidasi lokal."""
-    return target.strip().casefold().startswith(_REMOTE_PREFIXES)
+    """True bila tujuan gambar berupa URL atau data URI yang harus ditolak."""
+    decoded = unquote(target).strip().casefold()
+    return target.strip().casefold().startswith(_REMOTE_PREFIXES) or decoded.startswith(
+        _REMOTE_PREFIXES
+    )
 
 
 def _is_plantuml_info(info: str) -> bool:
@@ -239,48 +373,57 @@ def _plantuml_fence_lines(markdown: str) -> tuple[int, ...]:
     return tuple(lines)
 
 
+def _has_parent_segment(target: str) -> bool:
+    """True bila tujuan memuat segmen ``..`` pada path POSIX atau Windows."""
+    return ".." in PurePosixPath(target).parts or ".." in PureWindowsPath(target).parts
+
+
 def _is_absolute_target(target: str) -> bool:
-    """True bila tujuan gambar berupa path absolut POSIX atau Windows."""
+    """True bila tujuan berupa path absolut atau drive-relative Windows."""
     return (
         target.startswith(("/", "\\"))
         or PurePosixPath(target).is_absolute()
         or PureWindowsPath(target).is_absolute()
+        or bool(PureWindowsPath(target).drive)
     )
 
 
 def _resolve_image(target: str, roots: Sequence[Path]) -> tuple[Path, Path]:
     """Pilih path gambar pertama sesuai urutan resource Pandoc.
 
+    Setiap root diperiksa berurutan. Kandidat yang resolve-nya keluar dari root
+    tempat ia ditemukan langsung ditolak, walaupun root berikutnya punya berkas
+    valid, karena Pandoc memakai kandidat pertama yang ada. Symlink yang tetap
+    berada di dalam root yang sama diperbolehkan.
+
     Raises:
-        ImageAssetError: Path absolut, di luar semua root, atau tidak ditemukan.
+        ImageAssetError: Path absolut, mengandung ``..``, keluar root, atau
+            tidak ditemukan.
 
     """
     if _is_absolute_target(target):
         raise ImageAssetError("path absolut tidak didukung")
+    decoded_target = unquote(target)
+    if decoded_target != target and _is_absolute_target(decoded_target):
+        raise ImageAssetError("path absolut tidak didukung")
+    if _has_parent_segment(decoded_target):
+        raise ImageAssetError("path berada di luar root")
     if not roots:
         raise ImageAssetError("resource directory tidak tersedia")
     try:
         resolved_roots = tuple(root.resolve() for root in roots)
     except (OSError, RuntimeError, ValueError) as error:
         raise ImageAssetError(f"path tidak dapat di-resolve: {error}") from error
-    inside_any = False
-    for root in roots:
+    for root, resolved_root in zip(roots, resolved_roots, strict=True):
         try:
-            candidate = root / target
+            candidate = root / decoded_target
             resolved = candidate.resolve()
         except (OSError, RuntimeError, ValueError) as error:
             raise ImageAssetError(f"path tidak dapat di-resolve: {error}") from error
-        containing = next(
-            (base for base in resolved_roots if resolved.is_relative_to(base)),
-            None,
-        )
-        if containing is None:
-            continue
-        inside_any = True
+        if not resolved.is_relative_to(resolved_root):
+            raise ImageAssetError("path berada di luar root")
         if candidate.exists():
-            return candidate, containing
-    if not inside_any:
-        raise ImageAssetError("path berada di luar root")
+            return candidate, resolved_root
     raise ImageAssetError("file tidak ditemukan")
 
 
@@ -292,14 +435,16 @@ def validate_image_assets(
 ) -> None:
     """Validasi setiap gambar lokal dan tolak fence PlantUML.
 
-    ``resource_dirs`` adalah direktori pencarian gambar dengan prioritas yang
-    sama dengan ``--resource-path`` Pandoc: direktori pertama menang. Pipeline
-    mengirim folder ``document.md`` lalu direktori aset format. Path absolut
-    dan path yang keluar dari semua direktori resource ditolak.
+    ``resource_dirs`` harus sama persis dengan ``--resource-path`` Pandoc,
+    termasuk urutannya: direktori pertama menang. Pipeline mengirim workspace
+    materialized, folder ``document.md``, lalu direktori aset format. Path
+    absolut, path dengan segmen ``..``, reference-style, serta URL/``data:``
+    ditolak. Setiap kandidat yang resolve-nya keluar dari root tempat ia
+    ditemukan langsung gagal, bukan jatuh ke root berikutnya.
 
     Raises:
-        AssetError: Fence PlantUML ditemukan, atau gambar tidak ada, berada di
-            luar semua direktori resource, atau bukan PNG/JPEG valid.
+        AssetError: Fence PlantUML ditemukan, atau gambar reference-style,
+            remote, tidak ada, berada di luar root, atau bukan PNG/JPEG valid.
 
     """
     path = Path(source)
@@ -312,8 +457,10 @@ def validate_image_assets(
         )
     roots = tuple(Path(directory) for directory in resource_dirs)
     for reference in image_references(markdown):
+        if reference.reference:
+            raise AssetError(path, reference.line, _REFERENCE_IMAGE_MESSAGE)
         if _is_remote(reference.target):
-            continue
+            raise AssetError(path, reference.line, _REMOTE_IMAGE_MESSAGE)
         try:
             image, root = _resolve_image(reference.target, roots)
             require_image(image, root)

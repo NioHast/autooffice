@@ -101,9 +101,13 @@ berkas setengah jadi, termasuk saat `--keep` aktif.
 Kegagalan jumlah section peran dilempar sebagai `PIPELINE-ROLES`.
 
 `validate_image_assets` berjalan sebelum Pandoc dan memeriksa setiap referensi
-gambar lokal: path harus di dalam direktori `document.md`, berkas harus PNG
-atau JPEG yang valid, dan fence `{.plantuml ...}` ditolak. Kegagalan memakai
-kode `DOCX-ASSET`; build tidak merender diagram dan tidak membutuhkan Java,
+gambar lokal: path harus di dalam salah satu direktori resource dengan urutan
+yang sama persis seperti `--resource-path` Pandoc (workspace materialized,
+folder `document.md`, lalu direktori aset format), berkas harus PNG atau JPEG
+yang valid, dan fence `{.plantuml ...}` ditolak. Path absolut, path dengan
+segmen `..`, symlink yang keluar dari root tempat ia ditemukan, gambar
+reference-style, URL, dan `data:` ditolak `DOCX-ASSET`. Kegagalan memakai kode
+`DOCX-ASSET`; build tidak merender diagram dan tidak membutuhkan Java,
 PlantUML, atau Graphviz.
 
 ## API publik
