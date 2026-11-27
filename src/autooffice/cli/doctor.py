@@ -68,7 +68,6 @@ def doctor_report(targets: tuple[str, ...] | None) -> DoctorReport:
     )
     pandoc = _find_tool("pandoc")
     pandoc_ok, pandoc_detail = _pandoc_status(pandoc)
-    plantuml_ok, plantuml_detail = _plantuml_status()
     font_assets_ok, font_assets_detail = _font_assets_status()
     google_ok, google_detail = _google_status()
     workspace_ok = os.access(Path.cwd(), os.W_OK)
@@ -86,12 +85,6 @@ def doctor_report(targets: tuple[str, ...] | None) -> DoctorReport:
             ok=pandoc_ok,
             required="pandoc" in required,
             detail=pandoc_detail,
-        ),
-        DoctorCheck(
-            name="plantuml",
-            ok=plantuml_ok,
-            required=False,
-            detail=plantuml_detail,
         ),
         DoctorCheck(
             name="font-assets",
@@ -150,28 +143,6 @@ def _required_names(targets: tuple[str, ...] | None) -> set[str]:
     if "slides" in target_set:
         required.add("google")
     return required
-
-
-def _plantuml_status() -> tuple[bool, str]:
-    """Status PlantUML dari environment renderer deck tanpa memuat Java."""
-    from autooffice.deck.media.plantuml import JAVA_ENV_VAR, PLANTUML_ENV_VAR
-
-    jar = _environment_file(PLANTUML_ENV_VAR)
-    java = _environment_file(JAVA_ENV_VAR)
-    if jar is None:
-        return False, f"tidak ditemukan; set {PLANTUML_ENV_VAR} untuk diagram PlantUML"
-    if java is None:
-        return False, f"{jar} (java belum diset: {JAVA_ENV_VAR})"
-    return True, f"{jar} - {java}"
-
-
-def _environment_file(name: str) -> Path | None:
-    """Baca path berkas dari environment dan kembalikan None bila tidak ada."""
-    raw = os.environ.get(name, "").strip()
-    if not raw:
-        return None
-    path = Path(raw).expanduser()
-    return path if path.is_file() else None
 
 
 def _pandoc_status(command: str | None) -> tuple[bool, str]:

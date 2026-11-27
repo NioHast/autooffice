@@ -129,6 +129,7 @@ def build_document(
             if discarded is not None:
                 warnings.append(discarded)
 
+    warnings.extend(result.warnings)
     if not result.output.is_file():
         raise CliError(
             f"engine DOCX tidak menghasilkan DOCX: {result.output}",
@@ -182,8 +183,20 @@ def _require_pipeline(pipeline: object) -> None:
 
 
 def _docx_failure(source: Path, error: Exception) -> CliError:
-    """Bungkus pesan engine beserta catatan rollback menjadi error CLI."""
-    message = str(error)
+    """Bungkus pesan engine beserta catatan rollback menjadi error CLI.
+
+    Kode domain asli dipertahankan agar keluaran JSON memakai kode yang sama
+    dengan engine, bukan kode pembungkus generik.
+    """
+    message = getattr(error, "message", None)
+    if not isinstance(message, str):
+        message = str(error)
     for note in getattr(error, "__notes__", ()):
         message = f"{message}\ncatatan: {note}"
-    return CliError(message, code=DOCX_ERROR, exit_code=1, path=str(source))
+    code = getattr(error, "code", None)
+    return CliError(
+        message,
+        code=code if isinstance(code, str) and code else DOCX_ERROR,
+        exit_code=1,
+        path=str(source),
+    )

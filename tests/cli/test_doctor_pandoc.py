@@ -10,7 +10,6 @@ from autooffice.cli import doctor
 def _patch_doctor(monkeypatch: pytest.MonkeyPatch, version_output: str) -> None:
     """Isolasi doctor dari tool nyata dan kembalikan versi Pandoc sintetis."""
     monkeypatch.setattr(doctor, "_find_tool", lambda name: "pandoc" if name == "pandoc" else None)
-    monkeypatch.setattr(doctor, "_plantuml_status", lambda: (False, "tidak ditemukan"))
     monkeypatch.setattr(doctor, "_font_assets_status", lambda: (True, "aset font siap"))
     monkeypatch.setattr(doctor, "_google_status", lambda: (True, "google siap"))
     monkeypatch.setattr(doctor.os, "access", lambda *_args: True)
@@ -77,7 +76,6 @@ def test_pandoc_unreadable_version_fails(monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_pandoc_missing_reports_minimum(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(doctor, "_find_tool", lambda _name: None)
-    monkeypatch.setattr(doctor, "_plantuml_status", lambda: (False, "tidak ditemukan"))
     monkeypatch.setattr(doctor, "_font_assets_status", lambda: (True, "aset font siap"))
     monkeypatch.setattr(doctor, "_google_status", lambda: (True, "google siap"))
     monkeypatch.setattr(doctor.os, "access", lambda *_args: True)

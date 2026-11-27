@@ -14,9 +14,8 @@ def _patch_report(
     tools: dict[str, str] | None = None,
     font_assets_status: tuple[bool, str] = (True, "aset font siap"),
 ) -> None:
-    """Isolasi laporan doctor dari Pandoc dan PlantUML yang terpasang."""
+    """Isolasi laporan doctor dari Pandoc yang terpasang."""
     available = tools or {}
-    plantuml = Path(available["plantuml"]) if "plantuml" in available else None
 
     monkeypatch.setattr(doctor, "_find_tool", lambda name: available.get(name))
     monkeypatch.setattr(
@@ -24,12 +23,6 @@ def _patch_report(
         "_tool_version",
         lambda command: f"{command} 3.13.2" if command else None,
     )
-    status = (
-        (True, f"1.2026.10 - {plantuml}")
-        if plantuml is not None
-        else (False, "tidak ditemukan; set AUTOOFFICE_PLANTUML untuk diagram PlantUML")
-    )
-    monkeypatch.setattr(doctor, "_plantuml_status", lambda: status)
     monkeypatch.setattr(doctor, "_font_assets_status", lambda: font_assets_status)
     monkeypatch.setattr(doctor, "_google_status", lambda: (True, "google siap"))
     monkeypatch.setattr(doctor.os, "access", lambda *_args: True)
@@ -57,7 +50,6 @@ def test_doctor_does_not_require_installed_fonts(
     assert {check.name: check.ok for check in report.checks} == {
         "python": True,
         "pandoc": True,
-        "plantuml": False,
         "font-assets": True,
         "google": True,
         "workspace": True,

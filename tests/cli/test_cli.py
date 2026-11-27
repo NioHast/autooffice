@@ -359,7 +359,8 @@ def test_doctor_json(capsys: pytest.CaptureFixture[str]) -> None:
     exit_code = main(["doctor", "--json"])
     data = json.loads(capsys.readouterr().out)
     names = {check["name"] for check in data["checks"]}
-    assert {"python", "pandoc", "plantuml", "font-assets"} <= names
+    assert {"python", "pandoc", "font-assets"} <= names
+    assert "plantuml" not in names
     assert "fonts" not in names
     assert {"word", "powerpoint", "pywin32"} & names == set()
     assert data["ok"] is (exit_code == 0)
