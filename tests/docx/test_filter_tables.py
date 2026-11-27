@@ -1,7 +1,8 @@
 """Tes style paragraf per peran sel tabel.
 
-Tes unit memeriksa AST filter: sel header memakai ``TableHeader`` dan sel body
-memakai ``TableCell``. Tes integrasi memakai Pandoc untuk membuktikan filter
+Tes unit memeriksa AST filter: sel header memakai ``TableHeader``, sel body
+memakai ``TableCell``, dan kolom rata kanan memakai ``TableCellRight``. Tes
+integrasi memakai Pandoc untuk membuktikan filter
 menghasilkan ``w:pStyle`` yang diminta, bukan format langsung, dan menjaga
 style daftar tetap di luar tabel. Tes negatif memastikan reference tanpa style
 peran sel gagal sebagai ``PACKAGE-VERIFY`` sebelum render.
@@ -27,6 +28,9 @@ PANDOC = shutil.which("pandoc")
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 ALIGN_DEFAULT = {"t": "AlignDefault"}
+ALIGN_LEFT = {"t": "AlignLeft"}
+ALIGN_RIGHT = {"t": "AlignRight"}
+ALIGN_CENTER = {"t": "AlignCenter"}
 
 
 def _tag(local_name: str) -> str:
@@ -55,24 +59,31 @@ def _cell(text: str, alignment: dict[str, Any] | None = None) -> list[Any]:
     ]
 
 
-def _row(*texts: str) -> list[Any]:
+def _row(*texts: str, alignments: list[dict[str, Any]] | None = None) -> list[Any]:
     """Bangun satu baris tabel dari teks sel."""
-    return [["", [], []], [_cell(text) for text in texts]]
+    cells = [
+        _cell(text, None if alignments is None else alignments[index])
+        for index, text in enumerate(texts)
+    ]
+    return [["", [], []], cells]
 
 
-def _table(*rows: list[Any]) -> dict[str, Any]:
+def _table(
+    *rows: list[Any],
+    alignments: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Bangun node ``Table`` minimal dengan satu baris header."""
+    columns = len(rows[0][1])
+    specs = [
+        [alignment, {"t": "ColWidthDefault"}]
+        for alignment in (alignments or [ALIGN_DEFAULT] * columns)
+    ]
     return {
         "t": "Table",
         "c": [
             ["", [], []],
             [None, []],
-            [
-                (
-                    [ALIGN_DEFAULT, {"t": "ColWidthDefault"}],
-                    [ALIGN_DEFAULT, {"t": "ColWidthDefault"}],
-                )
-            ],
+            specs,
             [["", [], []], [rows[0]]],
             [[["", [], []], 0, [], list(rows[1:])]],
             [["", [], []], []],
@@ -120,24 +131,38 @@ def test_header_and_body_cells_get_role_styles() -> None:
     assert styled["c"][1][0]["t"] == "Para"
 
 
+def test_body_style_follows_column_alignment() -> None:
+    alignments = [ALIGN_LEFT, ALIGN_RIGHT, ALIGN_CENTER]
+    document = _document(
+        _table(
+            _row("Kiri", "Angka", "Tengah", alignments=alignments),
+            _row("satu", "12", "tiga", alignments=alignments),
+            alignments=alignments,
+        )
+    )
+
+    result = tables.apply(document, {})
+
+    header, body = _block_styles(result)
+    assert header == ["TableHeader", "TableHeader", "TableHeader"]
+    # Tidak ada TableCellCenter: kontrak body tabel rata kiri, jadi kolom
+    # tengah memakai TableCell.
+    assert body == ["TableCell", "TableCellRight", "TableCell"]
+
+
 def test_cell_alignment_is_reset_to_default() -> None:
     document = _document(
-        {
-            "t": "Table",
-            "c": [
-                ["", [], []],
-                [None, []],
-                [([ALIGN_DEFAULT, {"t": "ColWidthDefault"}],)],
-                [["", [], []], [[["", [], []], [_cell("Kolom A", {"t": "AlignLeft"})]]]],
-                [[["", [], []], 0, [], [[["", [], []], [_cell("satu", {"t": "AlignRight"})]]]]],
-                [["", [], []], []],
-            ],
-        }
+        _table(
+            _row("Kolom A", alignments=[ALIGN_RIGHT]),
+            _row("satu", alignments=[ALIGN_RIGHT]),
+            alignments=[ALIGN_RIGHT],
+        )
     )
 
     result = tables.apply(document, {})
 
     table = result["blocks"][0]["c"]
+    assert table[2][0][0] == ALIGN_DEFAULT
     header_cell = table[3][1][0][1][0]
     body_cell = table[4][0][3][0][1][0]
     assert header_cell[1] == ALIGN_DEFAULT
@@ -234,16 +259,18 @@ def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
     table = next(document.iter(_tag("tbl")))
     rows = table.findall(_tag("tr"))
     assert rows
+    expected_body = ["TableCell", "TableCellRight"]
     for index, row in enumerate(rows):
-        expected = "TableHeader" if index == 0 else "TableCell"
-        for paragraph in row.iter(_tag("p")):
-            style = paragraph.find(f"{_tag('pPr')}/{_tag('pStyle')}")
-            assert style is not None
-            assert style.get(_tag("val")) == expected
-            assert paragraph.find(f"{_tag('pPr')}/{_tag('jc')}") is None
+        for column, cell in enumerate(row.findall(_tag("tc"))):
+            expected = "TableHeader" if index == 0 else expected_body[column]
+            for paragraph in cell.iter(_tag("p")):
+                style = paragraph.find(f"{_tag('pPr')}/{_tag('pStyle')}")
+                assert style is not None
+                assert style.get(_tag("val")) == expected
+                assert paragraph.find(f"{_tag('pPr')}/{_tag('jc')}") is None
 
     style_ids = {style.get(_tag("styleId")) for style in styles.findall(_tag("style"))}
-    assert {"TableHeader", "TableCell"} <= style_ids
+    assert {"TableHeader", "TableCell", "TableCellRight"} <= style_ids
 
 
 @pytest.mark.integration
@@ -283,7 +310,7 @@ def _reference_without_table_styles(source: Path, target: Path) -> None:
         }
     styles = etree.fromstring(parts["word/styles.xml"])
     for style in list(styles.findall(_tag("style"))):
-        if style.get(_tag("styleId")) in {"TableHeader", "TableCell"}:
+        if style.get(_tag("styleId")) in tables.TABLE_ROLE_STYLE_IDS:
             styles.remove(style)
     parts["word/styles.xml"] = etree.tostring(
         styles,
@@ -341,5 +368,5 @@ def test_reference_without_table_role_styles_fails_package_verify(tmp_path: Path
         )
 
     assert error.value.code == "PACKAGE-VERIFY"
-    assert "TableHeader" in error.value.message
-    assert "TableCell" in error.value.message
+    for style_id in tables.TABLE_ROLE_STYLE_IDS:
+        assert style_id in error.value.message

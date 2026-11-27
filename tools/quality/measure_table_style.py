@@ -69,6 +69,19 @@ def _table_roles(document: Any) -> tuple[dict[str, Any] | None, dict[str, Any] |
     return header, body
 
 
+def _body_columns(document: Any) -> list[dict[str, Any]]:
+    """Ukur paragraf pertama setiap sel body pada baris kedua tabel pertama."""
+    if document.Tables.Count == 0:
+        return []
+    table = document.Tables(1)
+    if table.Rows.Count < 2:
+        return []
+    return [
+        _paragraph(table.Cell(2, index).Range.Paragraphs(1))
+        for index in range(1, table.Columns.Count + 1)
+    ]
+
+
 def _borders(table: Any) -> dict[str, dict[str, int]]:
     """Ukur border efektif tabel pertama dari Word."""
     result: dict[str, dict[str, int]] = {}
@@ -120,6 +133,7 @@ def measure(path: Path, *, include_pages: bool = False) -> dict[str, Any]:
             "path": str(path),
             "header": header,
             "body": body,
+            "body_columns": _body_columns(document),
             "borders": _borders(document.Tables(1)) if document.Tables.Count else {},
             "lists": _lists(document),
         }
@@ -150,6 +164,15 @@ def _check(result: dict[str, Any]) -> list[str]:
         failures.append("baris body tabel tidak ditemukan")
     elif body["alignment"] != BODY_ALIGNMENT:
         failures.append(f"body align {body['alignment']}, diharapkan {BODY_ALIGNMENT}")
+    for index, column in enumerate(result.get("body_columns") or [], start=1):
+        style = column["style"]
+        if style == "TableCellRight" and column["alignment"] != 2:
+            failures.append(f"body kolom {index} align {column['alignment']}, diharapkan 2 (right)")
+        if style == "TableCell" and column["alignment"] != BODY_ALIGNMENT:
+            failures.append(
+                f"body kolom {index} align {column['alignment']}, "
+                f"diharapkan {BODY_ALIGNMENT} (left)"
+            )
     borders = result.get("borders") or {}
     if not borders:
         failures.append("border tabel tidak ditemukan")
@@ -197,6 +220,11 @@ def main(argv: list[str] | None = None) -> int:
                     f"{role}: style={value['style']} align={value['alignment']} "
                     f"({value['alignment_name']}) bold={value['bold']}"
                 )
+        for index, column in enumerate(result["body_columns"], start=1):
+            print(
+                f"body column {index}: style={column['style']} "
+                f"align={column['alignment']} ({column['alignment_name']})"
+            )
         for name, value in result["borders"].items():
             print(
                 f"border {name}: style={value['line_style']} width={value['width']} "

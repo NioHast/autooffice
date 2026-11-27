@@ -52,6 +52,7 @@ REQUIRED_STYLE_IDS = (
     "Table",
     "TableHeader",
     "TableCell",
+    "TableCellRight",
     "FigureTable",
     "Figure",
     "ListParagraph",
