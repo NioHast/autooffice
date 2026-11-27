@@ -9,12 +9,13 @@ cara kerja deck v2, bukan data bisnis.
 
 Sumber diagram berada di `figures/src/` dan PNG hasil render berada di
 `figures/out/`; manifest `figures/figures.json` mencatat hash keduanya. Render
-gambar sebelum build, dari akar repo, dengan `--root` absolut:
+gambar sebelum build dari akar repo:
 
 ```bash
 export AUTOOFFICE_PLANTUML=C:/Users/nioha/AppData/Local/Programs/autooffice-plantuml/plantuml.jar
 export AUTOOFFICE_JAVA=C:/Users/nioha/AppData/Local/Programs/autooffice-plantuml/jre/bin/java.exe
-uv run python tools/figures/build.py --root "$(pwd)/examples/showcase-deck" --render
+uv run python tools/figures/build.py --root examples/showcase-deck --render
+uv run python tools/figures/build.py --root examples/showcase-deck --check
 ```
 
 Perintah `--check` memeriksa manifest dan hash tanpa merender; `--strict` juga

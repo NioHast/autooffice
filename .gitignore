@@ -22,7 +22,7 @@ build/
 .autooffice/
 .autooffice-build/
 .pytest_cache/
-out/
+/out/
 .laporan/
 NUL
 .ruff_cache/
@@ -35,5 +35,5 @@ htmlcov/
 .vscode/
 Thumbs.db
 .DS_Store
-examples/**/out/
+examples/*/out/
 examples/**/gambar/mermaid-*.png
