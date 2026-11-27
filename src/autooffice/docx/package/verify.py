@@ -65,6 +65,13 @@ RUN_FORMATTING_TAGS = ("rFonts", "sz")
 STYLE_REFERENCE_TAGS = ("pStyle", "rStyle", "tblStyle")
 EXEMPT_STYLE_TOKENS = ("caption", "table", "code", "verbatim", "source")
 BIBLIOGRAPHY_STYLE_TOKEN = "bibliography"
+CAPTION_STYLES = frozenset({"TableCaption", "ImageCaption"})
+EQUATION_STYLE = "Equation"
+LIST_STYLE = "TableofFigures"
+SEQ_PATTERN = re.compile(r"^SEQ\s+(?P<identifier>\S+)(?:\s|$)")
+LITERAL_CAPTION_PATTERN = re.compile(r"^\s*\S+\s+\d+\.\d+\b")
+LITERAL_EQUATION_PATTERN = re.compile(r"^\s*\(\d+\.\d+\)")
+APPENDIX_TOC_SWITCH = '\\f "Appendix"'
 
 
 @dataclass(frozen=True)
@@ -350,6 +357,147 @@ def _field_violations(package: DocumentPackage) -> list[Violation]:
     return violations
 
 
+def _text_outside_fields(paragraph: etree._Element) -> str:
+    """Teks ``w:t`` di luar hasil field kompleks."""
+    parts: list[str] = []
+    depth = 0
+    for element in paragraph.iter():
+        if element.tag == W + "fldChar":
+            kind = element.get(W + "fldCharType")
+            if kind == "begin":
+                depth += 1
+            elif kind == "end" and depth:
+                depth -= 1
+            continue
+        if element.tag == W + "t" and depth == 0:
+            parts.append(element.text or "")
+    return "".join(parts)
+
+
+def _field_violation(message: str) -> Violation:
+    """Bangun pelanggaran field pada ``word/document.xml``."""
+    return Violation(FIELD_CODE, DOCUMENT_PART, message)
+
+
+def _literal_pattern(style: str) -> re.Pattern[str]:
+    """Pola nomor literal untuk style caption atau persamaan."""
+    if style == EQUATION_STYLE:
+        return LITERAL_EQUATION_PATTERN
+    return LITERAL_CAPTION_PATTERN
+
+
+def _without_seq_violations(
+    label: str,
+    literal: str,
+    instructions: list[str],
+    pattern: re.Pattern[str],
+) -> list[Violation]:
+    """Pelanggaran caption/persamaan tanpa field ``SEQ``."""
+    violations: list[Violation] = []
+    if pattern.match(literal) is not None:
+        violations.append(
+            _field_violation(f"{label} memuat nomor literal tanpa field SEQ: {literal.strip()!r}")
+        )
+    if any(instruction.startswith("TC ") for instruction in instructions):
+        violations.append(
+            _field_violation(f"{label} memuat field TC; daftar caption memakai TOC \\c")
+        )
+    return violations
+
+
+def _seq_violations(
+    label: str,
+    style: str,
+    literal: str,
+    instructions: list[str],
+    seq: list[str],
+) -> list[Violation]:
+    """Pelanggaran isi field ``SEQ`` pada caption/persamaan."""
+    if len(seq) != 1:
+        return [_field_violation(f"{label} memuat {len(seq)} field SEQ; wajib tepat satu")]
+    violations: list[Violation] = []
+    match = SEQ_PATTERN.match(seq[0])
+    identifier = match.group("identifier") if match is not None else ""
+    if "\\s 1" not in seq[0]:
+        violations.append(_field_violation(f"{label} field SEQ tanpa reset '\\\\s 1': {seq[0]!r}"))
+    first = literal.strip().split(maxsplit=1)[0] if literal.strip() else ""
+    if style in CAPTION_STYLES and first != identifier:
+        violations.append(
+            _field_violation(
+                f"{label} label {first!r} tidak sama dengan identifier SEQ {identifier!r}"
+            )
+        )
+    if any(instruction.startswith("TC ") for instruction in instructions):
+        violations.append(
+            _field_violation(f"{label} masih memuat field TC; daftar caption memakai TOC \\c")
+        )
+    if _literal_pattern(style).match(literal) is not None:
+        violations.append(
+            _field_violation(f"{label} memuat nomor literal di luar field: {literal.strip()!r}")
+        )
+    return violations
+
+
+def _caption_violations(package: DocumentPackage) -> list[Violation]:
+    """Caption dan persamaan wajib memakai field ``SEQ`` native.
+
+    Nomor bab boleh literal Arab karena tidak ada switch ``STYLEREF`` yang
+    memaksa angka Arab saat heading memakai Romawi. Yang dilarang adalah nomor
+    urut literal seperti ``Tabel 2.1`` atau ``(2.1)`` di luar field.
+    """
+    body = package.xml(DOCUMENT_PART).find(W + "body")
+    if body is None:
+        return []
+    violations: list[Violation] = []
+    for position, paragraph in enumerate(body.iter(W + "p"), start=1):
+        style = _paragraph_style(paragraph)
+        if style not in CAPTION_STYLES and style != EQUATION_STYLE:
+            continue
+        instructions = [field.instruction for field in fields.read_fields(paragraph)]
+        seq = [instruction for instruction in instructions if SEQ_PATTERN.match(instruction)]
+        literal = _text_outside_fields(paragraph)
+        label = f"caption {position} ({style})"
+        if not seq:
+            violations.extend(
+                _without_seq_violations(label, literal, instructions, _literal_pattern(style))
+            )
+            continue
+        violations.extend(_seq_violations(label, style, literal, instructions, seq))
+    return violations
+
+
+def _list_field_violations(package: DocumentPackage) -> list[Violation]:
+    r"""Daftar caption memakai ``TOC \c``; hanya lampiran boleh ``TOC \f``."""
+    body = package.xml(DOCUMENT_PART).find(W + "body")
+    if body is None:
+        return []
+    violations: list[Violation] = []
+    for position, paragraph in enumerate(body.iter(W + "p"), start=1):
+        style = _paragraph_style(paragraph)
+        for field in fields.read_fields(paragraph):
+            instruction = field.instruction
+            if not instruction.startswith("TOC"):
+                continue
+            if "\\f" in instruction and APPENDIX_TOC_SWITCH not in instruction:
+                violations.append(
+                    Violation(
+                        FIELD_CODE,
+                        DOCUMENT_PART,
+                        f"field TOC daftar paragraf {position} memakai \\f yang bukan "
+                        f"lampiran: {instruction!r}",
+                    )
+                )
+            elif style == LIST_STYLE and "\\c" not in instruction and "\\f" not in instruction:
+                violations.append(
+                    Violation(
+                        FIELD_CODE,
+                        DOCUMENT_PART,
+                        f"field TOC daftar paragraf {position} tanpa switch \\c atau \\f",
+                    )
+                )
+    return violations
+
+
 def _footnote_violations(package: DocumentPackage) -> list[Violation]:
     """Referensi footnote menggantung dan part footnote tanpa relationship."""
 
@@ -433,6 +581,8 @@ def verify_package(package: DocumentPackage) -> tuple[Violation, ...]:
         violations.extend(_style_violations(package))
         violations.extend(_section_violations(package))
         violations.extend(_field_violations(package))
+        violations.extend(_caption_violations(package))
+        violations.extend(_list_field_violations(package))
         violations.extend(_footnote_violations(package))
     except PackageError as error:
         return (Violation(error.code, "", str(error)),)

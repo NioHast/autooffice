@@ -19,6 +19,7 @@ from autooffice.docx.package import (
     DocumentPackage,
     apply_heading_numbering,
     apply_sections,
+    apply_update_fields,
     verify_or_raise,
 )
 
@@ -119,6 +120,10 @@ class PackageAdapter:
     def apply_heading_numbering(self, num_id: int) -> None:
         """Pasang numbering heading pilihan pada style Heading1-3."""
         apply_heading_numbering(self._require(), num_id)
+
+    def apply_update_fields(self) -> None:
+        """Pasang update field pada paket."""
+        apply_update_fields(self._require())
 
     def verify(self) -> None:
         """Verifikasi paket sebelum disimpan."""

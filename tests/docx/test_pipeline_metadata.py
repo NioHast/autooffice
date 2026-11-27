@@ -65,6 +65,9 @@ class _FakePackage:
     def apply_heading_numbering(self, num_id: int) -> None:
         """Abaikan numbering heading."""
 
+    def apply_update_fields(self) -> None:
+        """Abaikan update field."""
+
     def verify(self) -> None:
         """Abaikan verifikasi package."""
 
@@ -114,6 +117,7 @@ def _front_matter_source(tmp_path: Path) -> Path:
         "  enabled: true\n"
         '  table: {label: "Tabel"}\n'
         '  figure: {label: "Gambar"}\n'
+        '  equation: {label: "Persamaan"}\n'
         '  separator: " "\n'
         "titles:\n"
         '  toc: "DAFTAR ISI"\n'
@@ -174,6 +178,7 @@ def test_metadata_file_contains_only_forwarded_keys(tmp_path: Path) -> None:
         "separator": " ",
         "table": {"label": "Tabel"},
         "figure": {"label": "Gambar"},
+        "equation": {"label": "Persamaan"},
     }
     assert runner.payload["titles"] == {
         "toc": "DAFTAR ISI",

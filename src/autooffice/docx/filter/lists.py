@@ -1,16 +1,14 @@
 r"""Transformasi daftar tabel, gambar, persamaan, dan lampiran.
 
-Filter mengganti marker daftar dengan judul dan field ``TOC \f``, lalu menulis
-field ``TC`` tersembunyi pada caption tabel/gambar, paragraf persamaan, dan
-heading lampiran. Judul daftar wajib berasal dari ``titles`` di ``document.md``;
-tidak ada judul cadangan di kode. Nomor caption ditulis literal oleh filter
-caption, bukan field ``SEQ``, sehingga daftar memakai ``TC`` dan ``TOC \f``;
-``TOC \c`` tidak dapat menemukan caption tanpa field ``SEQ``.
+Filter mengganti marker daftar dengan judul dan field ``TOC \c`` untuk tabel,
+gambar, serta persamaan. Identifier ``\c`` berasal dari label caption di
+``document.md``, sama dengan identifier field ``SEQ`` yang ditulis filter
+caption dan persamaan. Daftar lampiran tetap memakai field ``TC`` tersembunyi
+pada heading lampiran dan ``TOC \f`` karena heading bukan caption.
 
-Satu caption atau persamaan menghasilkan tepat satu field ``TC``. Paragraf
-persamaan ditelusuri sampai ke dalam ``Div`` dan wadah blok lain. Node yang
-sudah memuat field ``TC`` tidak menerima field kedua, sehingga filter aman
-dijalankan ulang.
+Judul daftar wajib berasal dari ``titles`` di ``document.md``; tidak ada judul
+cadangan di kode. Heading lampiran yang sudah memuat field ``TC`` tidak
+menerima field kedua, sehingga filter aman dijalankan ulang.
 """
 
 import re
@@ -20,8 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from autooffice.docx.errors import FilterError
-from autooffice.docx.filter import meta
-from autooffice.docx.filter.equations import EQUATION_STYLE
+from autooffice.docx.filter import captions, meta, word_fields
 
 __all__ = ["CATEGORIES", "ListSpec", "apply", "category_spec"]
 
@@ -29,41 +26,29 @@ _MARKER_PATTERN = re.compile(r"<!--\s*(?P<name>[A-Za-z0-9_-]+)\s*-->")
 _APPENDIX_PATTERN = re.compile(r"^Lampiran\s+\d+\b", re.IGNORECASE)
 _STYLE = "TableofFigures"
 _TITLES_KEY = "titles"
-_TEXT_BLOCKS = frozenset({"Plain", "Para"})
-_INLINE_WRAPPERS = frozenset(
-    {
-        "Emph",
-        "SmallCaps",
-        "Strikeout",
-        "Strong",
-        "Subscript",
-        "Superscript",
-        "Underline",
-    }
-)
-_INLINE_SECOND = frozenset({"Cite", "Image", "Link", "Quoted", "Span"})
 
 
 @dataclass(frozen=True)
 class ListSpec:
-    r"""Satu kategori daftar dengan marker dan identifier TC.
+    r"""Satu kategori daftar dengan marker dan switch TOC.
 
-    ``identifier`` adalah nama kategori internal field ``TC``/``TOC \f``.
-    Nilainya sengaja bahasa Inggris karena tidak pernah tampil di dokumen dan
-    bukan teks tampilan yang boleh di-hardcode.
+    ``caption_kind`` menghubungkan daftar dengan label caption yang menjadi
+    identifier ``SEQ``/``TOC \c``. ``identifier`` hanya dipakai kategori bukan
+    caption, yaitu lampiran, dan tidak pernah tampil di dokumen.
     """
 
     key: str
     marker: str
-    identifier: str
-    block_tags: tuple[str, ...]
+    caption_kind: str | None
+    identifier: str | None
+    toc_switch: str
 
 
 CATEGORIES: tuple[ListSpec, ...] = (
-    ListSpec("tables", "daftar-tabel", "Table", ("Table",)),
-    ListSpec("figures", "daftar-gambar", "Figure", ("Figure",)),
-    ListSpec("equations", "daftar-persamaan", "Equation", ("Para", "Plain")),
-    ListSpec("appendices", "daftar-lampiran", "Appendix", ("Header",)),
+    ListSpec("tables", "daftar-tabel", "table", None, "c"),
+    ListSpec("figures", "daftar-gambar", "figure", None, "c"),
+    ListSpec("equations", "daftar-persamaan", "equation", None, "c"),
+    ListSpec("appendices", "daftar-lampiran", None, "Appendix", "f"),
 )
 
 _SPEC_BY_MARKER = {spec.marker: spec for spec in CATEGORIES}
@@ -79,7 +64,7 @@ def category_spec(name: str) -> ListSpec:
 
 
 def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, Any]:
-    """Tambahkan daftar dan field ``TC`` hanya untuk marker yang hadir."""
+    """Tambahkan daftar dan field hanya untuk marker yang hadir."""
     blocks = document.get("blocks")
     if not isinstance(blocks, list) or not blocks:
         return document
@@ -88,15 +73,42 @@ def apply(document: dict[str, Any], context: Mapping[str, object]) -> dict[str, 
         return document
     requested = tuple(spec for spec in CATEGORIES if spec.key in markers)
     titles = _read_titles(context, requested)
+    identifiers = _read_identifiers(document, context, requested)
     result: dict[str, Any] = deepcopy(document)
     working = result.get("blocks")
     if not isinstance(working, list):
         return document
     for spec in requested:
         _add_category_fields(working, spec)
-    rendered = _render_lists(working, markers, requested, titles)
+    rendered = _render_lists(working, markers, requested, titles, identifiers)
     result["blocks"] = rendered
     return result
+
+
+def _read_identifiers(
+    document: Mapping[str, Any],
+    context: Mapping[str, object],
+    requested: tuple[ListSpec, ...],
+) -> Mapping[str, str]:
+    """Baca identifier ``TOC`` dari label caption atau identifier lampiran."""
+    labels: Mapping[str, str] | None = None
+    identifiers: dict[str, str] = {}
+    for spec in requested:
+        if spec.caption_kind is None:
+            if spec.identifier is None:
+                raise FilterError("LIST-CATEGORY", f"identifier daftar '{spec.key}' kosong")
+            identifiers[spec.key] = spec.identifier
+            continue
+        if labels is None:
+            labels = captions.caption_labels(document, context)
+        identifier = labels.get(spec.caption_kind)
+        if identifier is None:
+            raise FilterError(
+                "CAPTION-CONFIG",
+                f"label caption '{spec.caption_kind}' wajib diisi untuk daftar '{spec.key}'",
+            )
+        identifiers[spec.key] = identifier
+    return identifiers
 
 
 def _read_titles(
@@ -146,159 +158,15 @@ def _marker_spec(block: object) -> ListSpec | None:
 
 
 def _add_category_fields(blocks: list[Any], spec: ListSpec) -> None:
-    """Tambahkan field ``TC`` untuk satu kategori daftar."""
-    if spec.key in {"tables", "figures"}:
-        _add_caption_fields(blocks, spec)
-    elif spec.key == "equations":
-        _add_equation_fields(blocks, spec)
-    else:
+    """Tambahkan field ``TC`` hanya untuk kategori lampiran."""
+    if spec.key == "appendices":
         _add_appendix_fields(blocks, spec)
-
-
-def _add_caption_fields(blocks: list[Any], spec: ListSpec) -> None:
-    """Tambahkan field ``TC`` pada caption tabel atau gambar."""
-    for block in blocks:
-        if _tag(block) not in spec.block_tags:
-            continue
-        caption = _caption_blocks(block)
-        if caption is None:
-            continue
-        text = _blocks_text(caption)
-        if text:
-            _append_tc(caption, text, spec)
-
-
-def _caption_blocks(block: object) -> list[Any] | None:
-    """Kembalikan daftar blok caption dari node Table atau Figure."""
-    content = _content(block)
-    if not isinstance(content, list) or len(content) < 2:
-        return None
-    caption = content[1]
-    if not isinstance(caption, list) or len(caption) < 2:
-        return None
-    caption_blocks = caption[1]
-    return caption_blocks if isinstance(caption_blocks, list) else None
-
-
-def _append_tc(blocks: list[Any], text: str, spec: ListSpec) -> bool:
-    """Tambahkan satu field ``TC`` ke paragraf caption terakhir."""
-    if _contains_tc(blocks):
-        return False
-    inlines = _last_inlines(blocks)
-    if inlines is None:
-        return False
-    inlines.append(_tc_inline(text, spec))
-    return True
-
-
-def _last_inlines(blocks: list[Any]) -> list[Any] | None:
-    """Kembalikan daftar inline pada blok teks terakhir."""
-    for block in reversed(blocks):
-        if _tag(block) in _TEXT_BLOCKS:
-            content = _content(block)
-            if isinstance(content, list):
-                return content
-    return None
-
-
-def _add_equation_fields(blocks: list[Any], spec: ListSpec) -> None:
-    """Tambahkan satu field ``TC`` pada setiap paragraf persamaan display."""
-    _visit_equation_blocks(blocks, spec, in_equation_div=False)
-
-
-def _visit_equation_blocks(value: object, spec: ListSpec, *, in_equation_div: bool) -> None:
-    """Telusuri wadah blok dan beri ``TC`` pada setiap paragraf persamaan."""
-    if isinstance(value, list):
-        for item in value:
-            _visit_equation_blocks(item, spec, in_equation_div=in_equation_div)
-        return
-    if not isinstance(value, dict):
-        return
-    tag = _tag(value)
-    if tag in _TEXT_BLOCKS:
-        _add_equation_tc(value, spec, in_equation_div=in_equation_div)
-        return
-    if tag not in {"BlockQuote", "Div"}:
-        return
-    content = _content(value)
-    children = _div_children(content) if tag == "Div" else content
-    nested = tag == "Div" and _is_equation_div(content)
-    _visit_equation_blocks(children, spec, in_equation_div=nested)
-
-
-def _add_equation_tc(block: object, spec: ListSpec, *, in_equation_div: bool) -> None:
-    """Tambahkan ``TC`` bila paragraf memuat persamaan display atau persamaan bernomor."""
-    inlines = _content(block)
-    if not isinstance(inlines, list):
-        return
-    if not _has_display_math(inlines) and not (in_equation_div and _has_inline_math(inlines)):
-        return
-    if _contains_tc(block):
-        return
-    number = _normalize(_inlines_text(inlines))
-    inlines.append(_tc_inline(number, spec))
-
-
-def _div_children(content: object) -> object:
-    """Ambil daftar blok anak ``Div``, atau isi apa adanya bila bentuknya asing."""
-    if isinstance(content, list) and len(content) == 2:
-        return content[1]
-    return content
-
-
-def _is_equation_div(content: object) -> bool:
-    """True bila atribut ``Div`` memakai ``custom-style`` ``Equation``."""
-    if not isinstance(content, list) or len(content) != 2:
-        return False
-    return _style_name(content[0]) == EQUATION_STYLE
-
-
-def _style_name(attributes: object) -> str | None:
-    """Cari nilai ``custom-style`` pada atribut node Pandoc."""
-    if not isinstance(attributes, list) or len(attributes) != 3:
-        return None
-    pairs = attributes[2]
-    if not isinstance(pairs, list):
-        return None
-    for pair in pairs:
-        if (
-            isinstance(pair, list)
-            and len(pair) == 2
-            and pair[0] == "custom-style"
-            and isinstance(pair[1], str)
-        ):
-            return pair[1]
-    return None
-
-
-def _has_display_math(inlines: list[Any]) -> bool:
-    """True bila paragraf memuat matematika display."""
-    return _has_math(inlines, "DisplayMath")
-
-
-def _has_inline_math(inlines: list[Any]) -> bool:
-    """True bila paragraf memuat matematika inline."""
-    return _has_math(inlines, "InlineMath")
-
-
-def _has_math(inlines: list[Any], math_type: str) -> bool:
-    """True bila salah satu inline ``Math`` memakai tipe yang dicari."""
-    for node in inlines:
-        if _tag(node) != "Math":
-            continue
-        content = _content(node)
-        if not isinstance(content, list) or not content:
-            continue
-        kind = content[0]
-        if _tag(kind) == math_type:
-            return True
-    return False
 
 
 def _add_appendix_fields(blocks: list[Any], spec: ListSpec) -> None:
     """Tambahkan field ``TC`` pada heading lampiran bernomor."""
     for block in blocks:
-        if _tag(block) not in spec.block_tags:
+        if _tag(block) != "Header":
             continue
         inlines = _header_inlines(block)
         if inlines is None:
@@ -325,12 +193,15 @@ def _render_lists(
     markers: Mapping[str, list[int]],
     requested: tuple[ListSpec, ...],
     titles: Mapping[str, str],
+    identifiers: Mapping[str, str],
 ) -> list[Any]:
     """Ganti marker dengan daftar pada anchor yang menjaga urutan kanonik."""
     anchors = _canonical_anchors(markers, requested)
     groups: dict[int, list[Any]] = {}
     for spec in requested:
-        groups.setdefault(anchors[spec.key], []).append(_list_block(spec, titles[spec.key]))
+        groups.setdefault(anchors[spec.key], []).append(
+            _list_block(spec, titles[spec.key], identifiers[spec.key])
+        )
     marker_indexes = {index for positions in markers.values() for index in positions}
     rendered: list[Any] = []
     for index, block in enumerate(blocks):
@@ -354,38 +225,24 @@ def _canonical_anchors(
     return anchors
 
 
-def _list_block(spec: ListSpec, title: str) -> dict[str, Any]:
-    r"""Bangun blok OOXML berisi judul daftar dan field ``TOC \f``."""
+def _list_block(spec: ListSpec, title: str, identifier: str) -> dict[str, Any]:
+    r"""Bangun blok OOXML berisi judul daftar dan field ``TOC``."""
     escaped_title = _xml_text(title)
-    instruction = _xml_text(f'TOC \\f "{spec.identifier}" \\h')
+    instruction = f'TOC \\{spec.toc_switch} "{word_fields.field_quote(identifier)}" \\h'
     xml = (
         f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/><w:pageBreakBefore/></w:pPr>'
         f"<w:r><w:t>{escaped_title}</w:t></w:r></w:p>"
         f'<w:p><w:pPr><w:pStyle w:val="{_STYLE}"/></w:pPr>'
-        f"{_field_xml(instruction, hidden=False)}</w:p>"
+        f"{word_fields.field_runs(instruction)}</w:p>"
     )
     return {"t": "RawBlock", "c": ["openxml", xml]}
 
 
-def _field_xml(instruction: str, *, hidden: bool) -> str:
-    """Bangun rangkaian run field kompleks beserta hasil cache kosong."""
-    result_run = "<w:rPr><w:vanish/></w:rPr>" if hidden else ""
-    return (
-        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
-        f'<w:r><w:instrText xml:space="preserve"> {instruction} </w:instrText></w:r>'
-        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-        f"<w:r>{result_run}<w:t/></w:r>"
-        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
-    )
-
-
 def _tc_inline(text: str, spec: ListSpec) -> dict[str, Any]:
     """Bangun inline OOXML field ``TC`` tersembunyi untuk satu entri daftar."""
-    instruction = f'TC "{_field_quote(text)}" \\f "{spec.identifier}" \\l 1'
-    return {
-        "t": "RawInline",
-        "c": ["openxml", _field_xml(_xml_text(instruction), hidden=True)],
-    }
+    identifier = spec.identifier or ""
+    instruction = f'TC "{word_fields.field_quote(text)}" \\f "{identifier}" \\l 1'
+    return word_fields.raw_inline(word_fields.field_runs(instruction, hidden=True))
 
 
 def _xml_text(value: str) -> str:
@@ -393,25 +250,8 @@ def _xml_text(value: str) -> str:
     return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def _field_quote(value: str) -> str:
-    """Escape isi argumen field Word dengan kutip ganda."""
-    return value.replace("\\", "\\\\").replace('"', '\\"')
-
-
-def _blocks_text(blocks: list[Any]) -> str:
-    """Gabungkan teks blok caption menjadi satu baris ternormalisasi."""
-    parts: list[str] = []
-    for block in blocks:
-        if _tag(block) not in _TEXT_BLOCKS:
-            continue
-        part = _inlines_text(_content(block))
-        if part:
-            parts.append(part)
-    return _normalize(" ".join(parts))
-
-
 def _inlines_text(value: object) -> str:
-    """Gabungkan teks inline tanpa XML mentah dan tanpa sumber matematika."""
+    """Gabungkan teks inline tanpa sumber matematika."""
     if isinstance(value, str):
         return value
     if isinstance(value, list):
@@ -426,26 +266,17 @@ def _inlines_text(value: object) -> str:
         return " "
     if tag == "Code":
         return _second_text(content)
-    if tag in _INLINE_WRAPPERS:
-        return _inlines_text(content)
-    if tag in _INLINE_SECOND:
-        return _second_inlines(content)
-    if tag == "Note":
-        return _blocks_text(content) if isinstance(content, list) else ""
-    return ""
+    if tag in {"Cite", "Image", "Link", "Quoted", "Span"}:
+        if isinstance(content, list) and len(content) > 1:
+            return _inlines_text(content[1])
+        return ""
+    return _inlines_text(content)
 
 
 def _second_text(content: object) -> str:
     """Ambil elemen teks kedua dari isi node berpasangan."""
     if isinstance(content, list) and len(content) > 1 and isinstance(content[1], str):
         return content[1]
-    return ""
-
-
-def _second_inlines(content: object) -> str:
-    """Ambil daftar inline kedua dari isi node seperti ``Link``."""
-    if isinstance(content, list) and len(content) > 1:
-        return _inlines_text(content[1])
     return ""
 
 

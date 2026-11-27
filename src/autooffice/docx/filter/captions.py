@@ -1,16 +1,20 @@
-"""Transformasi caption tabel dan gambar.
+r"""Transformasi caption tabel dan gambar menjadi field Word native.
 
-Filter menelusuri AST secara topdown, menghitung bab dari ``Header`` level 1
-berperan ``body`` pada metadata ``autooffice-roles``, lalu menulis prefix
-``label separator bab.urut`` pada caption ``Table`` dan ``Figure``. Front
-matter dan back matter tidak menaikkan nomor bab. Counter setiap jenis direset
-pada bab baru. Caption di dalam sel tabel dilewati agar logo atau tanda tangan
-tidak menerima nomor, dan isi ``Code``, ``CodeBlock``, serta ``Math`` tidak
-pernah diubah.
+Filter menelusuri AST secara topdown, memastikan caption berada di bawah
+``Header`` level 1 berperan ``body``, lalu menulis prefix
+``label <bab Arab literal>. SEQ <identifier> \\s 1 separator`` pada caption
+``Table`` dan ``Figure``. Nomor bab ditulis Arab dari urutan Heading 1 saat
+build karena ``STYLEREF 1 \\s`` mengikuti format heading dan berubah menjadi
+Romawi pada mode ``bab_roman``. Nomor urut tetap field ``SEQ`` yang direset
+Word pada setiap Heading 1. Front matter dan back matter tidak menaikkan nomor
+bab. Caption di dalam sel tabel dilewati agar logo atau tanda tangan tidak
+menerima nomor, dan isi ``Code``, ``CodeBlock``, serta ``Math`` tidak pernah
+diubah.
 
 Label caption wajib berasal dari metadata ``captions`` di ``document.md``:
 ``captions.table.label`` dan ``captions.figure.label`` tidak memiliki nilai
-cadangan di kode. ``captions.enabled: false`` atau ``captions: false``
+cadangan di kode. Label juga menjadi identifier ``SEQ`` dan ``TOC \\c``,
+sehingga wajib satu token. ``captions.enabled: false`` atau ``captions: false``
 mematikan caption otomatis. ``separator`` opsional dan default satu spasi.
 Caption sumber wajib judul saja: label dan nomor yang sudah tertulis di
 ``document.md`` ditolak dengan ``CAPTION-TEXT-PREFIX``.
@@ -23,14 +27,19 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..errors import FilterError
-from . import meta, roles
+from . import meta, roles, word_fields
 
-__all__ = ["apply"]
+__all__ = ["apply", "caption_labels"]
 
 _ENGLISH_LABELS: tuple[str, ...] = ("Table", "Figure")
-_CONFIG_KEYS = frozenset({"enabled", "table", "figure", "separator"})
+_CONFIG_KEYS = frozenset({"enabled", "table", "figure", "equation", "separator"})
 _LABEL_KEYS = frozenset({"label"})
-_KINDS: tuple[str, ...] = ("table", "figure")
+_REQUIRED_KINDS: tuple[str, ...] = ("table", "figure")
+_CONFIG_KINDS: tuple[str, ...] = ("table", "figure", "equation")
+_LABEL_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+_LABEL_RULE = (
+    "label caption harus satu token: diawali huruf, lalu hanya huruf, angka, atau underscore"
+)
 _PLAIN_BLOCKS = frozenset({"Para", "Plain"})
 _LITERAL_NODES = frozenset({"Code", "CodeBlock", "Math", "RawBlock", "RawInline"})
 _SEPARATOR = " "
@@ -82,6 +91,11 @@ def _label_config(value: object, kind: str) -> str | None:
         label = value.strip()
     else:
         raise FilterError("CONFIG-TYPE", f"'captions.{kind}.label' harus teks")
+    if label and _LABEL_PATTERN.fullmatch(label) is None:
+        raise FilterError(
+            "CONFIG-TYPE",
+            f"'captions.{kind}.label' bernilai {label!r}: {_LABEL_RULE}",
+        )
     return label or None
 
 
@@ -113,15 +127,15 @@ def _caption_config(
     labels: Mapping[str, str | None],
     separator: str,
 ) -> _CaptionConfig:
-    """Bangun konfigurasi caption; label wajib saat caption aktif."""
-    missing = [f"{kind}.label" for kind in _KINDS if labels.get(kind) is None]
+    """Bangun konfigurasi caption; label tabel/gambar wajib saat aktif."""
+    missing = [f"{kind}.label" for kind in _REQUIRED_KINDS if labels.get(kind) is None]
     if enabled and missing:
         raise FilterError(
             "CAPTION-CONFIG",
             f"label caption wajib diisi: {', '.join(missing)}",
         )
     resolved: dict[str, str] = {}
-    for kind in _KINDS:
+    for kind in _CONFIG_KINDS:
         label = labels.get(kind)
         if label is not None:
             resolved[kind] = label
@@ -135,7 +149,7 @@ def _config_from_map(values: Mapping[str, object]) -> _CaptionConfig:
         raise FilterError("CONFIG-UNKNOWN-KEY", f"kunci caption tidak dikenal: {unknown[0]}")
     enabled = _enabled_config(values.get("enabled", True))
     separator = _separator_config(values)
-    labels = {kind: _label_config(values.get(kind), kind) for kind in _KINDS}
+    labels = {kind: _label_config(values.get(kind), kind) for kind in _CONFIG_KINDS}
     return _caption_config(enabled, labels, separator)
 
 
@@ -175,10 +189,17 @@ def _caption_config_from_metadata(
     return _config_from_map(meta.as_map(raw))
 
 
-def _next_number(state: _State, kind: str) -> int:
-    """Naikkan counter satu jenis caption dan kembalikan nomor barunya."""
-    state.counts[kind] = state.counts.get(kind, 0) + 1
-    return state.counts[kind]
+def caption_labels(
+    document: Mapping[str, Any],
+    context: Mapping[str, object],
+) -> Mapping[str, str]:
+    """Kembalikan label caption tervalidasi untuk filter lain.
+
+    Label tabel dan gambar wajib ada saat caption aktif. Label persamaan
+    opsional di schema dan baru diwajibkan oleh filter yang memproses
+    persamaan, sehingga dokumen tanpa persamaan tidak perlu mengisinya.
+    """
+    return _caption_config_from_metadata(document, context).labels
 
 
 def _source_prefix_pattern(config: _CaptionConfig) -> re.Pattern[str]:
@@ -210,7 +231,7 @@ def _first_text_block(blocks: list[Any]) -> dict[str, Any] | None:
     return None
 
 
-def _prepend_prefix(blocks: list[Any], prefix: str, kind: str) -> None:
+def _prepend_prefix(blocks: list[Any], prefix: dict[str, Any], kind: str) -> None:
     """Sisipkan prefix sebagai inline pertama tanpa menyentuh teks lain."""
     target = _first_text_block(blocks)
     if target is None:
@@ -218,7 +239,56 @@ def _prepend_prefix(blocks: list[Any], prefix: str, kind: str) -> None:
     inlines = target.get("c")
     if not isinstance(inlines, list):
         raise FilterError("CAPTION-NODE", f"caption {kind} memiliki inline tidak valid")
-    target["c"] = [{"t": "Str", "c": prefix}, {"t": "Space", "c": []}, *inlines]
+    target["c"] = [prefix, *inlines]
+
+
+def _has_number_field(value: object) -> bool:
+    """True bila AST sudah memuat field ``STYLEREF``/``SEQ`` caption."""
+    if isinstance(value, dict):
+        content = value.get("c")
+        if (
+            value.get("t") == "RawInline"
+            and isinstance(content, list)
+            and len(content) > 1
+            and isinstance(content[1], str)
+            and ("STYLEREF" in content[1] or "SEQ " in content[1])
+        ):
+            return True
+        return any(_has_number_field(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_has_number_field(item) for item in value)
+    return False
+
+
+def _next_number(state: _State, kind: str) -> int:
+    """Naikkan counter satu jenis caption dan kembalikan nomor barunya."""
+    state.counts[kind] = state.counts.get(kind, 0) + 1
+    return state.counts[kind]
+
+
+def _caption_prefix_xml(
+    label: str,
+    chapter: int,
+    identifier: str,
+    ordinal: int,
+    separator: str,
+) -> str:
+    r"""Bangun prefix label, nomor bab Arab literal, dan field nomor urut.
+
+    Nomor bab ditulis Arab dari urutan Heading 1 saat build karena tidak ada
+    switch ``STYLEREF`` yang memaksa angka Arab saat heading memakai Romawi.
+    Nomor urut tetap field ``SEQ`` yang direset Word pada setiap Heading 1.
+    Hasil cache ``ordinal`` membuat daftar ``TOC \\c`` yang berada sebelum
+    caption tetap memperoleh angka pada update pertama; Word menimpanya dengan
+    nilai field yang sama.
+    """
+    return "".join(
+        (
+            word_fields.text_run(f"{label} {chapter}."),
+            word_fields.field_runs(f"SEQ {identifier} \\s 1", cached=str(ordinal)),
+            word_fields.text_run(separator),
+        )
+    )
 
 
 def _caption_blocks(caption: object, kind: str) -> list[Any]:
@@ -254,6 +324,12 @@ def _process_caption(
     text = meta.as_text({"t": "MetaBlocks", "c": blocks})
     if not text.strip():
         return
+    if _has_number_field(blocks):
+        raise FilterError(
+            "CAPTION-TEXT-PREFIX",
+            f"caption {kind} '{text}' sudah memuat field nomor; "
+            "tulis judul saja tanpa label dan nomor",
+        )
     source_prefix = _source_prefix(text, config)
     if source_prefix is not None:
         raise FilterError(
@@ -263,8 +339,11 @@ def _process_caption(
         )
     if state.chapter is None:
         raise FilterError("CAPTION-NUMBER", f"caption {kind} muncul sebelum Header level 1")
-    number = _next_number(state, kind)
-    prefix = f"{config.labels[kind]}{config.separator}{state.chapter}.{number}"
+    label = config.labels[kind]
+    ordinal = _next_number(state, kind)
+    prefix = word_fields.raw_inline(
+        _caption_prefix_xml(label, state.chapter, label, ordinal, config.separator)
+    )
     _prepend_prefix(blocks, prefix, kind)
 
 

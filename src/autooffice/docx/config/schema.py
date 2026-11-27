@@ -12,6 +12,7 @@ Fungsi mengembalikan :class:`DocumentConfig` yang sudah dinormalisasi dan tidak
 memutasi input.
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -75,9 +76,13 @@ ALLOWED_FRONT_MATTER_KEYS = CONFIG_KEYS | METADATA_KEYS
 # Kunci front matter yang meminta citeproc dan judul daftar pustaka.
 CITATION_KEYS = frozenset({"bibliography", "csl"})
 
-CAPTION_KEYS = frozenset({"enabled", "table", "figure", "separator"})
+CAPTION_KEYS = frozenset({"enabled", "table", "figure", "equation", "separator"})
 CAPTION_KIND_KEYS = frozenset({"label"})
 TITLE_KEYS = frozenset({"toc", "tables", "figures", "equations", "appendices", "bibliography"})
+CAPTION_LABEL_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+CAPTION_LABEL_RULE = (
+    "label caption harus satu token: diawali huruf, lalu hanya huruf, angka, atau underscore"
+)
 
 
 @dataclass(frozen=True)
@@ -87,6 +92,7 @@ class CaptionConfig:
     enabled: bool = True
     table_label: str | None = None
     figure_label: str | None = None
+    equation_label: str | None = None
     separator: str = " "
 
 
@@ -142,9 +148,9 @@ def _boolean(value: object, key: str) -> bool:
 def _captions(value: object) -> CaptionConfig:
     """Validasi blok caption dan kembalikan label yang siap dipakai."""
     if value is None:
-        return _caption_config(True, None, None, " ")
+        return _caption_config(True, None, None, None, " ")
     if isinstance(value, bool):
-        return _caption_config(value, None, None, " ")
+        return _caption_config(value, None, None, None, " ")
     if not isinstance(value, Mapping):
         raise _type_error("captions", "boolean atau mapping")
     unknown = sorted(str(key) for key in value if str(key) not in CAPTION_KEYS)
@@ -160,6 +166,7 @@ def _captions(value: object) -> CaptionConfig:
         enabled,
         _caption_label(value.get("table"), "captions.table"),
         _caption_label(value.get("figure"), "captions.figure"),
+        _caption_label(value.get("equation"), "captions.equation"),
         separator,
     )
 
@@ -180,21 +187,34 @@ def _caption_label(value: object, key: str) -> str | None:
     if raw_label is None:
         return None
     label = _text(raw_label, f"{key}.label")
-    return label or None
+    if not label:
+        return None
+    if CAPTION_LABEL_PATTERN.fullmatch(label) is None:
+        raise ConfigError(
+            "CONFIG-TYPE",
+            f"'{key}.label' bernilai {label!r}: {CAPTION_LABEL_RULE}",
+        )
+    return label
 
 
 def _caption_config(
     enabled: bool,
     table_label: str | None,
     figure_label: str | None,
+    equation_label: str | None,
     separator: str,
 ) -> CaptionConfig:
     """Bangun konfigurasi caption tanpa menilai kelengkapan label."""
-    return CaptionConfig(enabled, table_label, figure_label, separator)
+    return CaptionConfig(enabled, table_label, figure_label, equation_label, separator)
 
 
 def _require_caption_labels(config: CaptionConfig) -> None:
-    """Tolak caption aktif yang belum memiliki label tabel atau gambar."""
+    """Tolak caption aktif yang belum memiliki label tabel atau gambar.
+
+    Label persamaan opsional di schema karena hanya dibutuhkan saat dokumen
+    memuat persamaan tampilan; filter persamaan menolak build bila label itu
+    hilang.
+    """
     missing = [
         name
         for name, value in (

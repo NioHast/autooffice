@@ -53,6 +53,12 @@ class DocumentPackageAdapter:
 
         apply_heading_numbering(self._require(), num_id)
 
+    def apply_update_fields(self) -> None:
+        """Minta Word memperbarui field saat dokumen dibuka."""
+        from autooffice.docx.package import apply_update_fields
+
+        apply_update_fields(self._require())
+
     def verify(self) -> None:
         """Verifikasi section, footer, field, dan footnote sebelum simpan."""
         from autooffice.docx.package import verify_or_raise

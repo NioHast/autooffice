@@ -13,6 +13,8 @@ captions:
     label: "Tabel"
   figure:
     label: "Gambar"
+  equation:
+    label: "Persamaan"
   separator: " "
 titles:
   toc: "DAFTAR ISI"

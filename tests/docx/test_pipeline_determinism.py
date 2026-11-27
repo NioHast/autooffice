@@ -24,6 +24,7 @@ from autooffice.docx.package import (
     DocumentPackage,
     apply_heading_numbering,
     apply_sections,
+    apply_update_fields,
     verify_or_raise,
 )
 from autooffice.docx.plantuml.tools import find_java, find_plantuml
@@ -60,6 +61,12 @@ class _PackageAdapter:
         if self._package is None:
             raise RuntimeError("package belum dibuka")
         apply_heading_numbering(self._package, num_id)
+
+    def apply_update_fields(self) -> None:
+        """Pasang update field pada package."""
+        if self._package is None:
+            raise RuntimeError("package belum dibuka")
+        apply_update_fields(self._package)
 
     def apply_sections(self, roles: Sequence[str]) -> None:
         """Terapkan peran section pada package."""

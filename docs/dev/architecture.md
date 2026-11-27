@@ -51,9 +51,13 @@ document.md
   +-- build.json
 ```
 
-Tidak ada Word, COM, atau aplikasi Office pada build. Field `TOC`, `TC`, dan
-`PAGE` ditulis sebagai field native beserta instruksinya, tetapi hasilnya diisi
-Word saat pengguna menekan Ctrl+A lalu F9. PDF diekspor manual.
+Tidak ada Word, COM, atau aplikasi Office pada build. Field `TOC`, `SEQ`,
+`TC`, dan `PAGE` ditulis sebagai field native beserta instruksinya, tetapi
+hasilnya diisi Word saat update. Settings meminta update saat membuka, tetapi
+pada Word 16 field tidak dihitung ulang saat membuka; nilai yang tampil adalah
+cache build. Daftar `TOC \c` perlu `TableOfFigures.Update` (klik kanan lalu
+Update Field) setelah field caption berubah. Angka bab caption ditulis Arab
+saat build, bukan field. PDF diekspor manual.
 
 ## Alur deck
 
@@ -177,7 +181,8 @@ dan seri chart minimal 3:1. Detail token, known gap, dan bukti test ada di
 
 - `docx.py`: model `DocumentPackage`, load, part, relationship, simpan atomik.
 - `sections.py`: peran section, `w:sectPr`, footer, nomor halaman.
-- `fields.py`: penulis dan pembaca field `TOC`, `TC`, `PAGE`.
+- `fields.py`: penulis dan pembaca field `TOC`, `SEQ`, `TC`, `PAGE`.
+- `settings.py`: package pass `w:updateFields`.
 - `numbering.py`: pemilihan `numId` heading dari reference.
 - `footnotes.py`: part footnote dan referensinya.
 - `verify.py`: verifikasi part, style, footer, field, dan footnote.

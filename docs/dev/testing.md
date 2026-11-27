@@ -141,14 +141,14 @@ menguji kegagalan urutan heading body dan tidak menghasilkan DOCX.
 
 | Berkas | Aturan | Hasil snapshot |
 | --- | --- | --- |
-| `01-tabel-header-only.md` | Tabel dengan baris header saja dan caption bawah. | Satu tabel, caption `Tabel 1.1 Data header-only`. |
-| `02-caption-prefix.md` | Caption ditulis sebagai judul saja tanpa label dan nomor. | Caption `Tabel 1.1 Data responden` dan `Gambar 1.1 Kotak`; prefix ditulis filter. |
-| `03-dua-tabel-caption-atas.md` | Dua tabel berurutan dengan caption atas. | Dua tabel, caption `Tabel 2.1 Data pertama` dan `Tabel 2.2 Data kedua`. |
+| `01-tabel-header-only.md` | Tabel dengan baris header saja dan caption bawah. | Satu tabel, caption `Tabel 1.1 Data header-only`; angka urut berasal dari field `SEQ` dengan cache. |
+| `02-caption-prefix.md` | Caption ditulis sebagai judul saja tanpa label dan nomor. | Caption `Tabel 1.1 Data responden` dan `Gambar 1.1 Kotak`; prefix dan field `SEQ` ditulis filter. |
+| `03-dua-tabel-caption-atas.md` | Dua tabel berurutan dengan caption atas. | Dua tabel, caption `Tabel 2.1 Data pertama` dan `Tabel 2.2 Data kedua`; urutan berasal dari field `SEQ`. |
 | `04-tanpa-heading-1.md` | Dokumen tanpa Heading 1. | Build berhenti dengan `CFG-BODY-ORDER`; tidak ada DOCX dan hash DOCX bernilai `null`. |
 | `05-footnote-istilah-asing.md` | Footnote berisi istilah asing. | Dua footnote gaya `FootnoteText`; istilah asing `machine learning` dan `transfer learning` tetap utuh. |
-| `06-persamaan-nomor-bab.md` | Persamaan tampil dan nomor per bab. | Dua persamaan tampil dengan nomor `(1.1)` dan `(2.1)`. |
-| `07-lampiran.md` | Lampiran pada struktur tesis. | Tujuh section; heading `Lampiran 1 Data Dictionary` dan `Lampiran 2 Kuesioner`; caption `Tabel 5.1 Kamus data lampiran`. |
-| `08-campuran.md` | Tabel, gambar, dan blok kode dalam satu dokumen. | Satu tabel data, satu gambar, dan satu blok kode paragraf `SourceCode` (`in_table: false`); caption `Tabel 2.1 Hasil pengujian` dan `Gambar 2.1 Diagram kotak`. |
+| `06-persamaan-nomor-bab.md` | Persamaan tampil dan nomor per bab. | Dua persamaan tampil dengan nomor `(1.1)` dan `(2.1)` dari prefix bab dan field `SEQ Persamaan`. |
+| `07-lampiran.md` | Lampiran pada struktur tesis. | Tujuh section; heading `Lampiran 1 Data Dictionary` dan `Lampiran 2 Kuesioner`; caption `Tabel 5.1 Kamus data lampiran` dengan field `SEQ Tabel`. |
+| `08-campuran.md` | Tabel, gambar, dan blok kode dalam satu dokumen. | Satu tabel data, satu gambar, dan satu blok kode paragraf `SourceCode` (`in_table: false`); caption `Tabel 2.1 Hasil pengujian` dan `Gambar 2.1 Diagram kotak` dengan field `SEQ`. |
 
 Dokumen `02-caption-prefix.md` memakai caption judul-saja. Prefix label dan
 nomor di caption sumber ditolak dengan `CAPTION-TEXT-PREFIX` dan diuji terpisah

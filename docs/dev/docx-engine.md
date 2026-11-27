@@ -95,11 +95,20 @@ Entry point `autooffice-pandoc-filter` membaca satu dokumen JSON Pandoc dari
 stdin dan menulis satu dokumen JSON ke stdout tanpa menyentuh filesystem.
 Registry menjalankan transformasi dengan urutan tetap:
 
-1. `captions` menulis label dan nomor `bab.urut` pada caption tabel/gambar.
+1. `captions` menulis label, angka bab Arab literal, dan field `SEQ` pada
+   caption tabel/gambar.
 2. `toc` mengganti marker `<!-- daftar-isi -->` dengan judul `TOCHeading` dan
    satu field `TOC`.
-3. `equations` memberi nomor `(bab.n)` pada persamaan display.
-4. `lists` mengganti marker daftar dan menulis field `TC` serta `TOC \f`.
+3. `equations` menulis angka bab Arab literal dan field `SEQ` pada persamaan
+   display.
+4. `lists` mengganti marker daftar dengan `TOC \c` untuk tabel/gambar/
+   persamaan, serta `TC` dan `TOC \f` untuk lampiran.
+
+Pengujian Word 16 pada bab kedua mode `bab_roman` (`BAB II`): `STYLEREF 1 \s`
+menghasilkan `II`, `\n`, `\r`, dan `\w` menghasilkan `BAB II`, sedangkan
+`\s \* Arabic`, `\s \* ARABIC`, dan `\s \* MERGEFORMAT` tetap `II`. Tidak ada
+switch yang menghasilkan `2`, sehingga angka bab caption ditulis literal Arab
+oleh engine dan hanya nomor urutnya yang menjadi field `SEQ`.
 5. `terms` membungkus istilah glosarium dengan style `ForeignTerm` hanya pada
    section berperan `body` dan `back`; di dalamnya, prosa dan footnote
    diproses, sedangkan sel tabel dilewati. Div daftar pustaka citeproc
@@ -185,16 +194,19 @@ di-parse untuk part yang dimutasi, dan relationship per part. Operasi publiknya
 
 Pipeline memanggil `load` sekali setelah Pandoc dan `save` sekali ke berkas
 sementara di direktori output. Semua mutasi section, footer, field, footnote,
-dan numbering terjadi di memori sebelum save. `verify_package` memeriksa
+dan numbering terjadi di memori sebelum save. `apply_update_fields` menulis
+`w:updateFields` pada `word/settings.xml`. `verify_package` memeriksa
 `docProps/custom.xml` dan `docProps/core.xml`, style dan section yang dirujuk,
-keseimbangan field, serta konsistensi footnote. Verifikasi ini read-only;
-pelanggaran menggagalkan build dan tidak memperbaiki nilai.
+keseimbangan field, field `SEQ` caption/persamaan, switch `TOC`, serta
+konsistensi footnote. Verifikasi ini read-only; pelanggaran menggagalkan build
+dan tidak memperbaiki nilai.
 
 ### Part yang lazim berubah
 
 | Part | Yang mengubah |
 | --- | --- |
-| `word/document.xml` | Pandoc dan filter (isi, caption, TOC, field `TC`), lalu `apply_sections` untuk `w:sectPr` dan referensi footer. |
+| `word/document.xml` | Pandoc dan filter (isi, caption, TOC, field `SEQ`/`TC`), lalu `apply_sections` untuk `w:sectPr` dan referensi footer. |
+| `word/settings.xml` | `apply_update_fields` menulis `w:updateFields`. |
 | `word/styles.xml` | `apply_heading_numbering` menulis `w:numPr` pada `Heading1`-`Heading3`. |
 | `word/numbering.xml` | Dibaca dari `reference.docx`; definisi numbering tidak ditulis ulang. |
 | `word/footnotes.xml` | Pandoc dan filter `terms`; package memverifikasi referensi footnote. |

@@ -33,7 +33,7 @@ Front matter dibaca bila `---` di baris pertama; blok tak ditutup
 ---
 report_name: "Tugas"
 heading_numbering: bab_roman
-captions: {table: {label: "Tabel"}, figure: {label: "Gambar"}}
+captions: {table: {label: "Tabel"}, figure: {label: "Gambar"}, equation: {label: "Persamaan"}}
 titles: {toc: "DAFTAR ISI", bibliography: "DAFTAR PUSTAKA"}
 bibliography: references.bib
 ---
@@ -42,7 +42,7 @@ bibliography: references.bib
 <!-- generated: config-keys -->
 | Kunci | Subkunci atau nilai | Default |
 | --- | --- | --- |
-| `captions` | `enabled`, `figure.label`, `separator`, `table.label` | `enabled: true`, `separator: " "` |
+| `captions` | `enabled`, `equation.label`, `figure.label`, `separator`, `table.label` | `enabled: true`, `separator: " "` |
 | `glossary` | teks | `terms.txt` |
 | `heading_numbering` | `bab_roman`, `arabic_dotted` | `bab_roman` |
 | `titles` | `appendices`, `bibliography`, `equations`, `figures`, `tables`, `toc` | - |
@@ -180,7 +180,14 @@ memakai label bawaan, label dari `reference.docx`, atau label dari format.
 - `captions.enabled: false`/`captions: false` mematikan caption; label tidak
   wajib. `captions: true` dikenali tetapi selalu gagal `CAPTION-CONFIG` karena
   tidak ada label; gunakan map `captions` dengan `table.label`/`figure.label`.
-  Caption aktif (bawaan) juga mewajibkan label; `separator` default spasi.
+  Caption aktif (bawaan) juga mewajibkan label; `separator` default spasi dan
+  dipakai antara nomor dan judul.
+- `captions.equation.label` wajib bila dokumen memuat persamaan tampilan atau
+  marker `<!-- daftar-persamaan -->`; label ini menjadi identifier `SEQ` dan
+  `TOC \c` dan tidak tampil sebagai teks.
+- Label caption wajib satu token: diawali huruf, lalu hanya huruf, angka, atau
+  underscore. Label menjadi identifier field `SEQ`/`TOC \c`, sehingga spasi
+  atau tanda baca ditolak `CONFIG-TYPE`.
 - Kunci asing ditolak `CONFIG-UNKNOWN-KEY`; nilai `titles.*` kosong atau bukan
   teks ditolak `CONFIG-TYPE`.
 - `titles.toc` wajib saat daftar isi aktif (`TOC-TITLE`); `titles.tables`,
@@ -188,6 +195,27 @@ memakai label bawaan, label dari `reference.docx`, atau label dari format.
   (`LIST-TITLE`).
 - `titles.bibliography` wajib bila `bibliography` atau `csl` diisi
   (`BIBLIOGRAPHY-TITLE`); nilainya menjadi `reference-section-title` citeproc.
+
+Caption tabel dan gambar memakai bentuk `Tabel 2.1 Judul`; persamaan memakai
+`(2.1)`. Angka bab ditulis Arab saat build dari urutan Heading 1, sedangkan
+angka urut adalah field `SEQ <label> \s 1` yang direset Word pada setiap
+Heading 1. Konsekuensinya:
+
+- Heading Romawi tetap menampilkan `BAB II`, tetapi caption memakai `2`, bukan
+  `II`. `STYLEREF` tidak dipakai karena selalu mengikuti format numbering
+  heading; tidak ada switch bawaan yang memaksa angka Arab.
+- Memindah atau menyisipkan bab di Word tidak mengubah angka bab pada caption
+  sampai dokumen dibangun ulang. Nomor urut caption tetap diperbarui Word.
+- Daftar tabel, gambar, dan persamaan memakai `TOC \c"<label>"`. Daftar
+  lampiran tetap memakai field `TC` dan `TOC \f "Appendix"` karena heading
+  lampiran bukan caption.
+- Field diisi Word saat update. Settings meminta Word memperbarui field saat
+  membuka, tetapi pada pengujian Word 16 field tidak dihitung ulang saat
+  dibuka; teks yang terlihat sebelum update adalah hasil cache build. Tekan
+  Ctrl+A lalu F9 agar Word menghitung ulang. Setelah caption berubah, perbarui
+  juga daftar lewat klik kanan daftar lalu Update Field; `Fields.Update` saja
+  dapat menyisakan angka urut lama pada entri daftar. Jangan menyalin angka
+  field sebagai teks biasa.
 
 ## Daftar isi dokumen
 
@@ -211,9 +239,9 @@ manual; daftar isi dan daftar dibuat pipeline.
 Setiap tabel data wajib caption `: Judul tabel` sebelum/sesudah tabel; pipeline
 memindahkan caption ke atas. Caption boleh `|`: baris `: x | 1` yang menempel
 langsung pada tabel dianggap data, jadi caption bawah ber-`|` harus dipisahkan
-baris kosong. Nomor `Tabel bab.n` dibuat dari H1 dan urutan; caption hanya judul,
-label/nomor yang sudah tertulis ditolak `CAPTION-TEXT-PREFIX` saat build. Border
-mengikuti style `reference.docx`.
+baris kosong. Caption hanya judul; label dan nomor yang sudah tertulis ditolak
+`CAPTION-TEXT-PREFIX` saat build. Pipeline menulis label, angka bab Arab, dan
+field `SEQ`; border mengikuti style `reference.docx`.
 
 Tabel transparan (tata letak) dan tabel tanpa caption (daftar singkatan) tidak
 perlu caption/nomor, tetapi hanya dikecualikan dari validasi caption. Tulis
@@ -292,7 +320,8 @@ di-stage ke workspace sebagai `citation.csl` dan `references.bib`; URL
 - Daftar berurut dan tidak berurut memakai sintaks Markdown biasa; Pandoc
   menentukan format angka. Jangan menulis nomor daftar manual.
 - Persamaan display ditulis dengan LaTeX; Pandoc mengubahnya menjadi OMML, lalu
-  filter `equations` memberi nomor `(bab.n)`.
+  filter `equations` menulis `(<bab Arab>.<field SEQ>)` setelah tab kanan.
+  Nomor urut berasal dari field yang direset pada setiap Heading 1.
 
 ## Lampiran
 

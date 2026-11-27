@@ -76,6 +76,8 @@ captions:
     label: "Tabel"
   figure:
     label: "Gambar"
+  equation:
+    label: "Persamaan"
 bibliography: references.bib
 titles:
   bibliography: "DAFTAR PUSTAKA"

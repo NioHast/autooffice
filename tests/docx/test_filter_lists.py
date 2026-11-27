@@ -58,40 +58,6 @@ def _header(level: int, text: str) -> dict[str, Any]:
     return {"t": "Header", "c": [level, ["", [], []], _inlines(text)]}
 
 
-def _equation(source: str, number: str = "") -> dict[str, Any]:
-    """Bangun paragraf persamaan display dengan nomor literal opsional."""
-    inlines: list[dict[str, Any]] = [
-        {"t": "Math", "c": [{"t": "DisplayMath"}, source]},
-    ]
-    if number:
-        inlines.extend([{"t": "Space"}, _str(number)])
-    return {"t": "Para", "c": inlines}
-
-
-def _equation_div(source: str, number: str = "", *, inline: bool = False) -> dict[str, Any]:
-    """Bangun ``Div`` bergaya ``Equation`` dengan satu paragraf persamaan."""
-    math_type = "InlineMath" if inline else "DisplayMath"
-    inlines: list[dict[str, Any]] = [{"t": "Math", "c": [{"t": math_type}, source]}]
-    if inline:
-        inlines.append({"t": "RawInline", "c": ["openxml", "<w:r><w:tab/></w:r>"]})
-    elif number:
-        inlines.append(_space())
-    if number:
-        inlines.append(_str(number))
-    return {
-        "t": "Div",
-        "c": [
-            ["", [], [["custom-style", "Equation"]]],
-            [{"t": "Para", "c": inlines}],
-        ],
-    }
-
-
-def _inline_math(source: str = "x") -> dict[str, Any]:
-    """Bangun inline matematika tanpa tipe display."""
-    return {"t": "Math", "c": [{"t": "InlineMath"}, source]}
-
-
 def _marker(name: str) -> dict[str, Any]:
     """Bangun blok marker daftar sebagai komentar HTML."""
     return {"t": "RawBlock", "c": ["html", f"<!-- {name} -->"]}
@@ -106,21 +72,26 @@ def _document(*blocks: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _title_metadata() -> dict[str, Any]:
-    """Bangun metadata judul daftar yang wajib ada saat marker aktif."""
+def _context(captions: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Bangun konteks filter dengan judul daftar dan label caption."""
+    caption_labels = {
+        "table": {"label": "Tabel"},
+        "figure": {"label": "Gambar"},
+        "equation": {"label": "Persamaan"},
+    }
+    if captions is not None:
+        caption_labels.update(captions)
     return {
-        "titles": {
-            "tables": "DAFTAR TABEL",
-            "figures": "DAFTAR GAMBAR",
-            "equations": "DAFTAR PERSAMAAN",
-            "appendices": "DAFTAR LAMPIRAN",
+        "metadata": {
+            "titles": {
+                "tables": "DAFTAR TABEL",
+                "figures": "DAFTAR GAMBAR",
+                "equations": "DAFTAR PERSAMAAN",
+                "appendices": "DAFTAR LAMPIRAN",
+            },
+            "captions": caption_labels,
         }
     }
-
-
-def _context() -> dict[str, Any]:
-    """Bangun konteks filter dengan metadata judul."""
-    return {"metadata": _title_metadata()}
 
 
 def _raw_texts(value: object) -> list[str]:
@@ -166,27 +137,44 @@ def _count(document: dict[str, Any], needle: str) -> int:
     return sum(text.count(needle) for text in _raw_texts(document))
 
 
-def test_two_tables_and_two_figures_get_one_tc_each() -> None:
+def test_caption_lists_use_toc_c_with_label_identifier() -> None:
     document = _document(
         _marker("daftar-tabel"),
         _marker("daftar-gambar"),
+        _marker("daftar-persamaan"),
         _table("Tabel 2.1 Data"),
-        _table("Tabel 2.2 Hasil"),
         _figure("Gambar 2.1 Diagram"),
-        _figure("Gambar 2.2 Alur"),
+        {"t": "Para", "c": [{"t": "Math", "c": [{"t": "DisplayMath"}, "x = y"]}]},
     )
 
     result = lists.apply(document, _context())
 
-    assert _count(result, 'TC "Tabel 2.1 Data"') == 1
-    assert _count(result, 'TC "Tabel 2.2 Hasil"') == 1
-    assert _count(result, 'TC "Gambar 2.1 Diagram"') == 1
-    assert _count(result, 'TC "Gambar 2.2 Alur"') == 1
-    assert _count(result, '\\f "Table" \\l 1') == 2
-    assert _count(result, '\\f "Figure" \\l 1') == 2
-    assert _count(result, "TC ") == 4
-    assert _count(result, "<w:vanish/>") == 4
-    assert _count(result, 'w:val="TableofFigures"') == 4
+    assert _count(result, 'TOC \\c "Tabel" \\h') == 1
+    assert _count(result, 'TOC \\c "Gambar" \\h') == 1
+    assert _count(result, 'TOC \\c "Persamaan" \\h') == 1
+    assert _count(result, "TOC \\f") == 0
+    assert _count(result, 'TC "') == 0
+
+
+def test_custom_labels_become_toc_identifiers() -> None:
+    document = _document(
+        _marker("daftar-tabel"),
+        _marker("daftar-gambar"),
+        _marker("daftar-persamaan"),
+    )
+    context = _context(
+        {
+            "table": {"label": "Grafik"},
+            "figure": {"label": "Diagram"},
+            "equation": {"label": "Rumus"},
+        }
+    )
+
+    result = lists.apply(document, context)
+
+    assert _count(result, 'TOC \\c "Grafik" \\h') == 1
+    assert _count(result, 'TOC \\c "Diagram" \\h') == 1
+    assert _count(result, 'TOC \\c "Rumus" \\h') == 1
 
 
 def test_canonical_order_ignores_marker_order() -> None:
@@ -197,7 +185,6 @@ def test_canonical_order_ignores_marker_order() -> None:
         _marker("daftar-tabel"),
         _table("Tabel 3.1 Data"),
         _figure("Gambar 3.1 Diagram"),
-        _equation("x = y", "(3.1)"),
         _header(1, "Lampiran 1 Data"),
     )
 
@@ -220,7 +207,6 @@ def test_every_list_title_starts_on_new_page() -> None:
         _marker("daftar-lampiran"),
         _table("Tabel 1.1 Data"),
         _figure("Gambar 1.1 Diagram"),
-        _equation("x = y", "(1.1)"),
         _header(1, "Lampiran 1 Data"),
     )
 
@@ -258,7 +244,6 @@ def test_missing_marker_inserts_nothing() -> None:
     document = _document(
         _table("Tabel 1.1 Data"),
         _figure("Gambar 1.1 Diagram"),
-        _equation("x = y", "(1.1)"),
         _header(1, "Lampiran 1 Data"),
     )
 
@@ -280,6 +265,24 @@ def test_missing_title_is_rejected_when_marker_is_present() -> None:
     assert "titles.tables" in error.value.message
 
 
+def test_missing_equation_label_is_rejected_for_equation_list() -> None:
+    document = _document(_marker("daftar-persamaan"))
+    context = {
+        "metadata": {
+            "titles": {"equations": "DAFTAR PERSAMAAN"},
+            "captions": {
+                "table": {"label": "Tabel"},
+                "figure": {"label": "Gambar"},
+            },
+        }
+    }
+
+    with pytest.raises(FilterError, match="CAPTION-CONFIG") as error:
+        lists.apply(document, context)
+
+    assert "equation" in error.value.message
+
+
 def test_second_apply_is_idempotent() -> None:
     document = _document(
         _marker("daftar-tabel"),
@@ -297,130 +300,6 @@ def test_second_apply_is_idempotent() -> None:
     assert _count(second, "<w:pageBreakBefore/>") == 3
 
 
-def test_tc_is_written_once_per_caption_on_repeat() -> None:
-    document = _document(
-        _marker("daftar-tabel"),
-        _table("Tabel 1.1 Data"),
-    )
-
-    first = lists.apply(document, _context())
-    second = lists.apply(first, {})
-
-    assert _count(second, 'TC "Tabel 1.1 Data"') == 1
-    assert _count(second, "TC ") == 1
-    assert _titles(second) == ["DAFTAR TABEL"]
-
-
-def test_caption_with_existing_tc_is_not_duplicated() -> None:
-    table = _table("Tabel 1.1 Data")
-    caption_blocks = table["c"][1][1]
-    caption_blocks[0]["c"].append(
-        {
-            "t": "RawInline",
-            "c": [
-                "openxml",
-                '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
-                '<w:r><w:instrText xml:space="preserve"> TC "Lama" \\f "Tabel" \\l 1 '
-                "</w:instrText></w:r>"
-                '<w:r><w:fldChar w:fldCharType="end"/></w:r>',
-            ],
-        }
-    )
-    document = _document(_marker("daftar-tabel"), table)
-
-    result = lists.apply(document, _context())
-
-    assert _count(result, "TC ") == 1
-    assert _count(result, 'TC "Lama"') == 1
-    assert _count(result, 'TC "Tabel 1.1 Data"') == 0
-
-
-def test_equation_uses_literal_number_for_tc() -> None:
-    document = _document(
-        _marker("daftar-persamaan"),
-        _equation("x = y", "(2.1)"),
-    )
-
-    result = lists.apply(document, _context())
-
-    assert _count(result, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
-    assert _titles(result) == ["DAFTAR PERSAMAAN"]
-
-
-def test_equation_inside_div_gets_one_tc() -> None:
-    document = _document(
-        _marker("daftar-persamaan"),
-        _equation_div("x = y", "(2.1)"),
-    )
-
-    result = lists.apply(document, _context())
-
-    assert _count(result, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
-    assert _count(result, "TC ") == 1
-
-
-def test_numbered_equation_div_with_inline_math_gets_one_tc() -> None:
-    document = _document(
-        _marker("daftar-persamaan"),
-        _equation_div("x = y", "(2.1)", inline=True),
-    )
-
-    result = lists.apply(document, _context())
-
-    assert _count(result, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
-    assert _count(result, "TC ") == 1
-
-
-def test_two_equations_inside_divs_get_two_tc() -> None:
-    document = _document(
-        _marker("daftar-persamaan"),
-        _equation_div("x = y", "(2.1)"),
-        _equation_div("a = b", "(2.2)"),
-    )
-
-    result = lists.apply(document, _context())
-
-    assert _count(result, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
-    assert _count(result, 'TC "(2.2)" \\f "Equation" \\l 1') == 1
-    assert _count(result, "TC ") == 2
-
-
-def test_equation_div_tc_is_not_duplicated_on_repeat() -> None:
-    document = _document(
-        _marker("daftar-persamaan"),
-        _equation_div("x = y", "(2.1)"),
-        _equation_div("a = b", "(2.2)"),
-    )
-
-    first = lists.apply(document, _context())
-    repeated = lists.apply(
-        {**first, "blocks": [*first["blocks"], _marker("daftar-persamaan")]},
-        _context(),
-    )
-
-    assert _count(repeated, 'TC "(2.1)" \\f "Equation" \\l 1') == 1
-    assert _count(repeated, 'TC "(2.2)" \\f "Equation" \\l 1') == 1
-    assert _count(repeated, "TC ") == 2
-
-
-def test_inline_math_is_not_counted_as_equation() -> None:
-    document = _document(
-        _marker("daftar-persamaan"),
-        {"t": "Para", "c": [_str("Nilai"), _space(), _inline_math()]},
-        {
-            "t": "Div",
-            "c": [
-                ["", [], [["custom-style", "BodyText"]]],
-                [{"t": "Para", "c": [_inline_math()]}],
-            ],
-        },
-    )
-
-    result = lists.apply(document, _context())
-
-    assert _count(result, "TC ") == 0
-
-
 def test_appendix_heading_gets_tc_and_list() -> None:
     document = _document(
         _marker("daftar-lampiran"),
@@ -434,21 +313,40 @@ def test_appendix_heading_gets_tc_and_list() -> None:
     assert _count(result, 'TOC \\f "Appendix" \\h') == 1
 
 
-def test_toc_fields_use_f_switch_not_c_switch() -> None:
+def test_appendix_tc_is_not_duplicated_on_repeat() -> None:
+    document = _document(
+        _marker("daftar-lampiran"),
+        _header(1, "Lampiran 1 Data"),
+    )
+
+    first = lists.apply(document, _context())
+    repeated = lists.apply(
+        {**first, "blocks": [*first["blocks"], _marker("daftar-lampiran")]},
+        _context(),
+    )
+
+    assert _count(repeated, 'TC "Lampiran 1 Data"') == 1
+    assert _count(repeated, "TC ") == 1
+
+
+def test_toc_fields_use_c_for_captions_and_f_for_appendix() -> None:
     document = _document(
         _marker("daftar-tabel"),
         _marker("daftar-gambar"),
         _marker("daftar-persamaan"),
         _marker("daftar-lampiran"),
+        _header(1, "Lampiran 1 Data"),
     )
 
     result = lists.apply(document, _context())
 
     toc_fields = _instructions(result, "TOC ")
     assert len(toc_fields) == 4
-    for text in toc_fields:
-        assert 'TOC \\f "' in text
-        assert "\\c " not in text
+    caption_fields = [text for text in toc_fields if '\\c "' in text]
+    appendix_fields = [text for text in toc_fields if '\\f "Appendix"' in text]
+    assert len(caption_fields) == 3
+    assert len(appendix_fields) == 1
+    assert all("\\f" not in text for text in caption_fields)
 
 
 def test_marker_is_case_insensitive_and_trimmed() -> None:
@@ -472,3 +370,4 @@ def test_unknown_marker_is_ignored() -> None:
 
     assert result == document
     assert _count(result, "TC ") == 0
+    assert _count(result, "TOC ") == 0

@@ -14,6 +14,7 @@ from .docx import (
     FOOTNOTES_CONTENT_TYPE,
     FOOTNOTES_PART,
     FOOTNOTES_RELATIONSHIP,
+    SETTINGS_PART,
     STYLES_CONTENT_TYPE,
     STYLES_PART,
     DocumentPackage,
@@ -31,6 +32,7 @@ from .errors import (
     PackageSaveError,
     PackageVerifyError,
     SectionError,
+    SettingsError,
 )
 from .fields import (
     Field,
@@ -67,6 +69,7 @@ from .sections import (
     footer_part,
     iter_sections,
 )
+from .settings import apply_update_fields, update_fields_enabled
 from .verify import Violation, verify_or_raise, verify_package
 
 __all__ = [
@@ -79,6 +82,7 @@ __all__ = [
     "FOOTNOTES_RELATIONSHIP",
     "NUMBERING_PART",
     "ROLE_RULES",
+    "SETTINGS_PART",
     "STYLES_CONTENT_TYPE",
     "STYLES_PART",
     "DocumentPackage",
@@ -98,12 +102,14 @@ __all__ = [
     "SectionRule",
     "SectionState",
     "SectionsResult",
+    "SettingsError",
     "Violation",
     "add_footnote",
     "add_footnote_reference",
     "add_footnote_with_reference",
     "apply_heading_numbering",
     "apply_sections",
+    "apply_update_fields",
     "field_balance_problems",
     "footer_part",
     "footnote_ids",
@@ -115,6 +121,7 @@ __all__ = [
     "referenced_footnote_ids",
     "serialize_xml",
     "style_heading_num_ids",
+    "update_fields_enabled",
     "verify_heading_numbering",
     "verify_or_raise",
     "verify_package",

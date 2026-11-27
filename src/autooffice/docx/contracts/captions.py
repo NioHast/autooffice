@@ -1,17 +1,22 @@
-"""Kontrak filter caption: label config, nomor bab, dan tulis sekali.
+"""Kontrak filter caption: label config, bab Arab, dan field SEQ.
 
 Kasus di modul ini menjalankan implementasi nyata: label wajib dibaca dari
-metadata ``captions``, nomor memakai bentuk ``bab.urut`` yang direset per bab,
-dan caption sumber yang sudah memuat label dan nomor ditolak dengan
-``CAPTION-TEXT-PREFIX``. Invarian menjaga satu prefix per caption, keunikan
-nomor, serta isi ``Code`` dan ``CodeBlock`` yang tidak boleh berubah.
+metadata ``captions``, nomor bab ditulis Arab dari ordinal Heading 1, dan
+nomor urut menjadi field ``SEQ`` native yang direset Word pada setiap Heading 1.
+Caption sumber yang sudah memuat label dan nomor ditolak dengan
+``CAPTION-TEXT-PREFIX``. Invarian menjaga satu field per caption serta isi
+``Code`` dan ``CodeBlock`` yang tidak boleh berubah.
 """
 
 from typing import Any
+from xml.etree import ElementTree
 
 from autooffice.docx.contracts import Case, ConfigKey, Contract, Invariant
 from autooffice.docx.errors import FilterError
 from autooffice.docx.filter import captions, meta
+
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+_W = f"{{{W_NS}}}"
 
 _ATTR: list[Any] = ["", [], []]
 
@@ -94,14 +99,64 @@ def _caption_nodes(value: object) -> list[object]:
     return found
 
 
-def _caption_texts(document: dict[str, Any]) -> list[str]:
-    """Ambil teks seluruh caption sesuai urutan traversal."""
-    texts: list[str] = []
+def _outside_text(xml: str) -> str:
+    """Teks ``w:t`` di luar hasil field pada fragmen prefix."""
+    root = ElementTree.fromstring(f'<root xmlns:w="{W_NS}">{xml}</root>')
+    parts: list[str] = []
+    depth = 0
+    for element in root.iter():
+        if element.tag == _W + "fldChar":
+            kind = element.get(_W + "fldCharType")
+            if kind == "begin":
+                depth += 1
+            elif kind == "end" and depth:
+                depth -= 1
+            continue
+        if element.tag == _W + "t" and depth == 0:
+            parts.append(element.text or "")
+    return "".join(parts)
+
+
+def _instructions(xml: str) -> list[str]:
+    """Instruksi field pada fragmen prefix."""
+    root = ElementTree.fromstring(f'<root xmlns:w="{W_NS}">{xml}</root>')
+    return ["".join(element.itertext()).strip() for element in root.iter(_W + "instrText")]
+
+
+def _caption_fields(document: dict[str, Any]) -> list[tuple[str, str, list[str]]]:
+    """Ambil prefix, judul, dan instruksi field setiap caption."""
+    found: list[tuple[str, str, list[str]]] = []
     for caption in _caption_nodes(document.get("blocks")):
         content = caption.get("c") if isinstance(caption, dict) else caption
         blocks = content[1] if isinstance(content, list) and len(content) > 1 else []
-        texts.append(meta.as_text({"t": "MetaBlocks", "c": blocks}))
-    return texts
+        target = next(
+            (
+                block
+                for block in blocks
+                if isinstance(block, dict) and block.get("t") in {"Para", "Plain"}
+            ),
+            None,
+        )
+        if target is None:
+            found.append(("", "", []))
+            continue
+        inlines = target.get("c")
+        if not isinstance(inlines, list) or not inlines:
+            found.append(("", "", []))
+            continue
+        first = inlines[0]
+        raw = first.get("c") if isinstance(first, dict) else None
+        if not isinstance(raw, list) or raw[0] != "openxml" or not isinstance(raw[1], str):
+            found.append(("", meta.as_text({"t": "MetaBlocks", "c": blocks}), []))
+            continue
+        title = meta.as_text({"t": "MetaBlocks", "c": [{"t": "Plain", "c": inlines[1:]}]})
+        found.append((_outside_text(raw[1]), title, _instructions(raw[1])))
+    return found
+
+
+def _caption_texts(document: dict[str, Any]) -> list[str]:
+    """Gabungkan prefix dan judul menjadi teks tampilan tanpa hasil field."""
+    return [prefix + title for prefix, title, _ in _caption_fields(document)]
 
 
 def _config_map() -> dict[str, Any]:
@@ -136,8 +191,8 @@ def _label_from_config() -> bool:
         _config_map(),
     )
     return _caption_texts(captions.apply(document, {})) == [
-        "Tab: 1.1 Data",
-        "Gbr: 1.1 Diagram",
+        "Tab 1.: Data",
+        "Gbr 1.: Diagram",
     ]
 
 
@@ -152,7 +207,7 @@ def _chapter_ordinal() -> bool:
         ],
         _default_config_map(),
     )
-    return _caption_texts(captions.apply(document, {})) == ["Tabel 1.1 Pertama", "Tabel 2.1 Kedua"]
+    return _caption_texts(captions.apply(document, {})) == ["Tabel 1. Pertama", "Tabel 2. Kedua"]
 
 
 def _gets_single_prefix() -> bool:
@@ -161,8 +216,13 @@ def _gets_single_prefix() -> bool:
         [_header(1, "Bab"), _table(_caption("Data"))],
         _default_config_map(),
     )
-    text = _caption_texts(captions.apply(document, {}))[0]
-    return text == "Tabel 1.1 Data" and text.count("Tabel") == 1 and text.count("1.1") == 1
+    prefix, title, instructions = _caption_fields(captions.apply(document, {}))[0]
+    return (
+        prefix + title == "Tabel 1. Data"
+        and prefix.count("Tabel") == 1
+        and title == "Data"
+        and instructions == [r"SEQ Tabel \s 1"]
+    )
 
 
 def _unique_per_kind() -> bool:
@@ -176,10 +236,15 @@ def _unique_per_kind() -> bool:
         ],
         _default_config_map(),
     )
-    return _caption_texts(captions.apply(document, {})) == [
-        "Tabel 1.1 Pertama",
-        "Tabel 1.2 Kedua",
-        "Gambar 1.1 Diagram",
+    fields = _caption_fields(captions.apply(document, {}))
+    return [prefix + title for prefix, title, _ in fields] == [
+        "Tabel 1. Pertama",
+        "Tabel 1. Kedua",
+        "Gambar 1. Diagram",
+    ] and [instructions for _, _, instructions in fields] == [
+        [r"SEQ Tabel \s 1"],
+        [r"SEQ Tabel \s 1"],
+        [r"SEQ Gambar \s 1"],
     ]
 
 
@@ -196,7 +261,7 @@ def _code_untouched() -> bool:
     return (
         result["blocks"][1] == code_block
         and result["blocks"][2] == paragraph
-        and _caption_texts(result) == ["Tabel 1.1 Data"]
+        and _caption_texts(result) == ["Tabel 1. Data"]
     )
 
 
@@ -262,12 +327,16 @@ def _single_prefix() -> bool:
         [_header(1, "Bab"), _table(_caption("Data"))],
         _default_config_map(),
     )
-    text = _caption_texts(captions.apply(document, {}))[0]
-    return text.count("Tabel") == 1 and text.count("1.1") == 1
+    prefix, title, instructions = _caption_fields(captions.apply(document, {}))[0]
+    return (
+        prefix + title == "Tabel 1. Data"
+        and prefix.count("Tabel") == 1
+        and instructions == [r"SEQ Tabel \s 1"]
+    )
 
 
-def _unique_number() -> bool:
-    """Nomor caption tabel dalam satu bab tidak boleh berulang."""
+def _native_seq_field() -> bool:
+    """Setiap caption memuat tepat satu field SEQ dengan reset Heading 1."""
     document = _document(
         [
             _header(1, "Bab"),
@@ -276,9 +345,8 @@ def _unique_number() -> bool:
         ],
         _default_config_map(),
     )
-    texts = _caption_texts(captions.apply(document, {}))
-    numbers = [text.split(" ", 2)[1] for text in texts]
-    return len(numbers) == len(set(numbers))
+    fields = _caption_fields(captions.apply(document, {}))
+    return all(instructions == [r"SEQ Tabel \s 1"] for _, _, instructions in fields)
 
 
 def _no_code_touch() -> bool:
@@ -300,7 +368,7 @@ def _captions_default_to_enabled() -> bool:
         [_header(1, "Bab"), _table(_caption("Data"))],
         _default_config_map(),
     )
-    return _caption_texts(captions.apply(document, {})) == ["Tabel 1.1 Data"]
+    return _caption_texts(captions.apply(document, {})) == ["Tabel 1. Data"]
 
 
 def _missing_separator_uses_space() -> bool:
@@ -309,7 +377,7 @@ def _missing_separator_uses_space() -> bool:
         [_header(1, "Bab"), _table(_caption("Data"))],
         _default_config_map(),
     )
-    return _caption_texts(captions.apply(document, {})) == ["Tabel 1.1 Data"]
+    return _caption_texts(captions.apply(document, {})) == ["Tabel 1. Data"]
 
 
 CONTRACT = Contract(
@@ -321,7 +389,7 @@ CONTRACT = Contract(
     implemented=True,
     invariants=(
         Invariant("single_prefix", _single_prefix),
-        Invariant("unique_number", _unique_number),
+        Invariant("native_seq_field", _native_seq_field),
         Invariant("no_code_touch", _no_code_touch),
     ),
     error_codes=(

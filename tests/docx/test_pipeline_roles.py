@@ -41,6 +41,10 @@ class _FakePackage:
         """Catat ``numId`` numbering heading yang diminta."""
         self.heading_num_id = num_id
 
+    def apply_update_fields(self) -> None:
+        """Catat permintaan update field."""
+        self.update_fields = True
+
     def verify(self) -> None:
         """Abaikan verifikasi package pada test alur."""
 

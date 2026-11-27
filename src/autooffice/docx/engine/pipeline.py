@@ -680,6 +680,14 @@ def _apply_heading_numbering(package: PackagePort, num_id: int) -> None:
         raise _pipeline_error(error) from error
 
 
+def _apply_update_fields(package: PackagePort) -> None:
+    """Pasang ``w:updateFields`` dengan error package yang sudah dibungkus."""
+    try:
+        package.apply_update_fields()
+    except PackageError as error:
+        raise _pipeline_error(error) from error
+
+
 def _pipeline_error(error: PackageError) -> PipelineError:
     """Ubah error package menjadi ``PipelineError`` dengan kode yang sama."""
     message = str(error)
@@ -804,6 +812,7 @@ def build_document(
         package_started = time.perf_counter()
         _open_package(package, intermediate)
         _apply_heading_numbering(package, heading_num_id(config.heading_numbering))
+        _apply_update_fields(package)
         _apply_roles(package, roles)
         _verify_package(package)
         version, version_warnings = _pandoc_identity(settings)
