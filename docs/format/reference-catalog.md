@@ -9,9 +9,9 @@ Katalog memuat seluruh isi reference, termasuk style bawaan
 | Ringkasan | Nilai |
 | --- | --- |
 | Sumber | `src/autooffice/docx/data/formats/undip-msi/reference.docx` |
-| SHA-256 | `d0316d1479bbe15fcd457c228ad1938b16c4cb1d844491517d9a14e824e70915` |
-| Ukuran | 13296 byte (19 part) |
-| Style | 74 |
+| SHA-256 | `92e738b998fff35b1c86837cf2b3ec40936f824eeef132f0b606da1bfceb9fb8` |
+| Ukuran | 13311 byte (19 part) |
+| Style | 75 |
 | Numbering | 3 abstractNum, 3 num, 15 level |
 | Footer | 3 |
 | Tema | major `Aptos Display`, minor `Aptos` |
@@ -134,6 +134,7 @@ setengah poin apa adanya (`w:sz`).
 | Table | Table | table | TableNormal | — | — | — | — | — |
 | TableCaption | Table Caption | paragraph | Normal | Times New Roman | 24 | — | — | — |
 | TableCell | TableCell | paragraph | Normal | — | — | — | — | — |
+| TableCellCenter | TableCellCenter | paragraph | Normal | — | — | — | — | — |
 | TableCellRight | TableCellRight | paragraph | Normal | — | — | — | — | — |
 | TableHeader | TableHeader | paragraph | Normal | — | — | ya | — | — |
 | TableofFigures | table of figures | paragraph | Normal | Times New Roman | 24 | — | — | 000000 |
@@ -213,6 +214,7 @@ setengah poin apa adanya (`w:sz`).
 | Table | — | — | — | — | — | — | — | — |
 | TableCaption | before=0 after=0 line=240 lineRule=auto | left=0 right=0 firstLine=0 | left | ya | — | — | — | — |
 | TableCell | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | left | — | — | — | — | — |
+| TableCellCenter | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | center | — | — | — | — | — |
 | TableCellRight | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | right | — | — | — | — | — |
 | TableHeader | before=36 after=36 line=360 lineRule=auto | left=0 right=0 firstLine=0 | center | — | — | — | — | — |
 | TableofFigures | before=0 after=0 line=360 lineRule=auto | left=0 right=0 firstLine=0 | left | — | — | — | — | right@7937 leader=dot |

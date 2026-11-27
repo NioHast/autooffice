@@ -432,6 +432,7 @@ REQUIRED_STYLE_IDS = (
     "TableHeader",
     "TableCell",
     "TableCellRight",
+    "TableCellCenter",
     "FigureTable",
     "Figure",
     "ListParagraph",
@@ -1261,6 +1262,12 @@ def _style_table_cell_right(spec: ReferenceSpec) -> etree._Element:
     return _style_table_cell_role(spec, "TableCellRight", alignment="right", bold=False)
 
 
+def _style_table_cell_center(spec: ReferenceSpec) -> etree._Element:
+    """Buat style ``TableCellCenter``: isi tabel rata tengah tanpa indentasi."""
+
+    return _style_table_cell_role(spec, "TableCellCenter", alignment="center", bold=False)
+
+
 def _style_figure() -> etree._Element:
     """Buat style paragraf gambar yang mewarisi ``Normal``."""
 
@@ -1509,6 +1516,7 @@ def _style_replacements(spec: ReferenceSpec) -> dict[str, etree._Element]:
         "TableHeader": _style_table_header(spec),
         "TableCell": _style_table_cell(spec),
         "TableCellRight": _style_table_cell_right(spec),
+        "TableCellCenter": _style_table_cell_center(spec),
         "FigureTable": _style_figure_table(spec),
         "Figure": _style_figure(),
         "ListParagraph": _style_list_paragraph(spec),

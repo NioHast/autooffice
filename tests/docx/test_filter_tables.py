@@ -145,12 +145,39 @@ def test_body_style_follows_column_alignment() -> None:
 
     header, body = _block_styles(result)
     assert header == ["TableHeader", "TableHeader", "TableHeader"]
-    # Tidak ada TableCellCenter: kontrak body tabel rata kiri, jadi kolom
-    # tengah memakai TableCell.
-    assert body == ["TableCell", "TableCellRight", "TableCell"]
+    assert body == ["TableCell", "TableCellRight", "TableCellCenter"]
 
     twice = tables.apply(result, {})
     assert _block_styles(twice) == (header, body)
+
+
+def test_empty_cell_gets_role_style() -> None:
+    alignments = [ALIGN_LEFT, ALIGN_RIGHT, ALIGN_CENTER]
+    document = _document(
+        _table(
+            _row("Kiri", "Angka", "Tengah", alignments=alignments),
+            _row("satu", "", "", alignments=alignments),
+            _row("dua", "", "", alignments=alignments),
+            alignments=alignments,
+        )
+    )
+
+    result = tables.apply(document, {})
+
+    header, body = _block_styles(result)
+    assert header == ["TableHeader", "TableHeader", "TableHeader"]
+    assert body == [
+        "TableCell",
+        "TableCellRight",
+        "TableCellCenter",
+        "TableCell",
+        "TableCellRight",
+        "TableCellCenter",
+    ]
+    empty_right = result["blocks"][0]["c"][4][0][3][0][1][1][4][0]
+    assert empty_right["t"] == "Div"
+    assert empty_right["c"][1][0]["t"] == "Para"
+    assert empty_right["c"][1][0]["c"][0]["t"] == "Span"
 
 
 def test_cell_alignment_is_reset_to_default() -> None:
@@ -248,7 +275,8 @@ def _paragraph_styles(path: Path) -> list[tuple[str, str | None]]:
 def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
     markdown = tmp_path / "tabel.md"
     markdown.write_text(
-        "# Bab\n\n| Kolom A | Kolom B |\n| :--- | ---: |\n| satu | dua |\n",
+        "# Bab\n\n| Kiri | Angka | Tengah |\n| :--- | ---: | :---: |\n"
+        "| satu | 12 | tiga |\n| empat |  | enam |\n| lima | 7 |  |\n",
         encoding="utf-8",
     )
     filtered = tables.apply(_pandoc_json(markdown), {})
@@ -262,10 +290,14 @@ def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
     table = next(document.iter(_tag("tbl")))
     rows = table.findall(_tag("tr"))
     assert rows
-    expected_body = ["TableCell", "TableCellRight"]
+    expected_body = [
+        ["TableCell", "TableCellRight", "TableCellCenter"],
+        ["TableCell", "TableCellRight", "TableCellCenter"],
+        ["TableCell", "TableCellRight", "TableCellCenter"],
+    ]
     for index, row in enumerate(rows):
         for column, cell in enumerate(row.findall(_tag("tc"))):
-            expected = "TableHeader" if index == 0 else expected_body[column]
+            expected = "TableHeader" if index == 0 else expected_body[index - 1][column]
             for paragraph in cell.iter(_tag("p")):
                 style = paragraph.find(f"{_tag('pPr')}/{_tag('pStyle')}")
                 assert style is not None
@@ -273,7 +305,7 @@ def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
                 assert paragraph.find(f"{_tag('pPr')}/{_tag('jc')}") is None
 
     style_ids = {style.get(_tag("styleId")) for style in styles.findall(_tag("style"))}
-    assert {"TableHeader", "TableCell", "TableCellRight"} <= style_ids
+    assert {"TableHeader", "TableCell", "TableCellRight", "TableCellCenter"} <= style_ids
 
 
 @pytest.mark.integration

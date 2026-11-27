@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "path": "src/autooffice/docx/data/formats/undip-msi/reference.docx",
-    "sha256": "d0316d1479bbe15fcd457c228ad1938b16c4cb1d844491517d9a14e824e70915",
-    "bytes": 13296,
+    "sha256": "92e738b998fff35b1c86837cf2b3ec40936f824eeef132f0b606da1bfceb9fb8",
+    "bytes": 13311,
     "partCount": 19
   },
   "theme": {
@@ -2572,6 +2572,43 @@
       },
       "tabs": [],
       "jc": "left",
+      "keepNext": null,
+      "keepLines": null,
+      "outlineLvl": null,
+      "numPr": null
+    },
+    {
+      "styleId": "TableCellCenter",
+      "name": "TableCellCenter",
+      "type": "paragraph",
+      "basedOn": "Normal",
+      "font": {
+        "ascii": null,
+        "hAnsi": null,
+        "cs": null,
+        "eastAsia": null,
+        "asciiTheme": null,
+        "hAnsiTheme": null,
+        "cstheme": null,
+        "eastAsiaTheme": null
+      },
+      "size": null,
+      "bold": null,
+      "italic": null,
+      "color": null,
+      "spacing": {
+        "after": 36,
+        "before": 36,
+        "line": 360,
+        "lineRule": "auto"
+      },
+      "ind": {
+        "firstLine": 0,
+        "left": 0,
+        "right": 0
+      },
+      "tabs": [],
+      "jc": "center",
       "keepNext": null,
       "keepLines": null,
       "outlineLvl": null,

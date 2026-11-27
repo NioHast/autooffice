@@ -43,6 +43,7 @@ REQUIRED_STYLE_IDS = frozenset(
         "TableHeader",
         "TableCell",
         "TableCellRight",
+        "TableCellCenter",
         "Figure",
         "ListParagraph",
         "Hyperlink",
@@ -276,6 +277,7 @@ def test_reference_has_table_role_styles(tmp_path: Path) -> None:
         "TableHeader": ("center", True),
         "TableCell": ("left", False),
         "TableCellRight": ("right", False),
+        "TableCellCenter": ("center", False),
     }
     for style_id, (alignment, bold) in expected.items():
         style = styles[style_id]

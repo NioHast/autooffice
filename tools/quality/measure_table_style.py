@@ -168,6 +168,10 @@ def _check(result: dict[str, Any]) -> list[str]:
         style = column["style"]
         if style == "TableCellRight" and column["alignment"] != 2:
             failures.append(f"body kolom {index} align {column['alignment']}, diharapkan 2 (right)")
+        if style == "TableCellCenter" and column["alignment"] != 1:
+            failures.append(
+                f"body kolom {index} align {column['alignment']}, diharapkan 1 (center)"
+            )
         if style == "TableCell" and column["alignment"] != BODY_ALIGNMENT:
             failures.append(
                 f"body kolom {index} align {column['alignment']}, "

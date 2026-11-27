@@ -3,8 +3,8 @@
 Pandoc memakai satu style paragraf yang sama untuk seluruh sel tabel, sehingga
 header tidak dapat dibedakan dari body. Filter ini membungkus paragraf sel
 header dengan ``Div`` ``custom-style`` :data:`TABLE_HEADER_STYLE`; paragraf sel
-body memakai :data:`TABLE_CELL_STYLE` atau :data:`TABLE_CELL_RIGHT_STYLE`
-mengikuti perataan kolom Markdown.
+body memakai :data:`TABLE_CELL_STYLE`, :data:`TABLE_CELL_RIGHT_STYLE`, atau
+:data:`TABLE_CELL_CENTER_STYLE` mengikuti perataan kolom Markdown.
 
 Pandoc hanya memetakan ``custom-style`` menjadi ``w:pStyle`` bila ``Div``
 membungkus ``Para``. Sel tabel Markdown umumnya berisi ``Plain``, jadi blok itu
@@ -17,6 +17,7 @@ from copy import deepcopy
 from typing import Any
 
 from ..reference_styles import (
+    TABLE_CELL_CENTER_STYLE,
     TABLE_CELL_RIGHT_STYLE,
     TABLE_CELL_STYLE,
     TABLE_HEADER_STYLE,
@@ -24,6 +25,7 @@ from ..reference_styles import (
 )
 
 __all__ = [
+    "TABLE_CELL_CENTER_STYLE",
     "TABLE_CELL_RIGHT_STYLE",
     "TABLE_CELL_STYLE",
     "TABLE_HEADER_STYLE",
@@ -75,7 +77,7 @@ def _column_styles(specs: object, bodies: object, foot: object) -> list[str]:
 
     Style yang sudah tertulis dipakai sebagai penanda agar filter idempoten:
     perataan ``ColSpec`` sudah dinormalkan pada pemanggilan pertama, tetapi
-    kolom yang sebelumnya memakai ``TableCellRight`` tetap kanan.
+    kolom yang sebelumnya memakai style kanan atau tengah tetap sama.
     """
     if not isinstance(specs, list):
         return []
@@ -83,31 +85,40 @@ def _column_styles(specs: object, bodies: object, foot: object) -> list[str]:
     for spec in specs:
         alignment = spec[0] if isinstance(spec, list) and len(spec) >= 2 else None
         alignment_type = alignment.get("t") if isinstance(alignment, dict) else None
-        styles.append(
-            TABLE_CELL_RIGHT_STYLE if alignment_type == "AlignRight" else TABLE_CELL_STYLE
-        )
+        styles.append(_style_for_alignment(alignment_type))
     if isinstance(bodies, list):
         for body in bodies:
             if isinstance(body, list) and len(body) >= 4:
-                _preserve_right_style(body[2], styles)
-                _preserve_right_style(body[3], styles)
-    _preserve_right_style(_container_rows(foot), styles)
+                _preserve_column_style(body[2], styles)
+                _preserve_column_style(body[3], styles)
+    _preserve_column_style(_container_rows(foot), styles)
     return styles
 
 
-def _preserve_right_style(rows: object, styles: list[str]) -> None:
-    """Tandai kolom yang sel body-nya sudah memakai ``TableCellRight``."""
+def _style_for_alignment(alignment_type: object) -> str:
+    """Petakan perataan kolom Pandoc ke style paragraf body."""
+    if alignment_type == "AlignRight":
+        return TABLE_CELL_RIGHT_STYLE
+    if alignment_type == "AlignCenter":
+        return TABLE_CELL_CENTER_STYLE
+    return TABLE_CELL_STYLE
+
+
+def _preserve_column_style(rows: object, styles: list[str]) -> None:
+    """Tandai kolom yang sel body-nya sudah memakai style kanan atau tengah."""
     if not isinstance(rows, list):
         return
+    preserved = {TABLE_CELL_RIGHT_STYLE, TABLE_CELL_CENTER_STYLE}
     for row in rows:
         if not isinstance(row, list) or len(row) < 2 or not isinstance(row[1], list):
             continue
         column = 0
         for cell in row[1]:
             span = _cell_span(cell)
-            if _cell_custom_style(cell) == TABLE_CELL_RIGHT_STYLE:
+            style = _cell_custom_style(cell)
+            if style in preserved:
                 for index in range(column, min(column + span, len(styles))):
-                    styles[index] = TABLE_CELL_RIGHT_STYLE
+                    styles[index] = style
             column += span
 
 
@@ -170,8 +181,8 @@ def _style_rows(rows: object, style: str | list[str]) -> None:
     """Terapkan style pada seluruh sel di daftar baris.
 
     ``style`` berupa satu nama untuk header atau daftar nama per kolom untuk
-    body. Sel yang membentang beberapa kolom memakai style kanan hanya bila
-    seluruh kolom yang dibentang rata kanan.
+    body. Sel yang membentang beberapa kolom memakai style kolom hanya bila
+    seluruh kolom yang dibentang memakai style yang sama.
     """
     if not isinstance(rows, list):
         return
@@ -198,8 +209,8 @@ def _style_for_column(style: str | list[str], column: int, span: int) -> str:
         return style
     covered = style[column : column + span]
     if span > 1:
-        if covered and all(item == TABLE_CELL_RIGHT_STYLE for item in covered):
-            return TABLE_CELL_RIGHT_STYLE
+        if covered and len(set(covered)) == 1:
+            return covered[0]
         return TABLE_CELL_STYLE
     return covered[0] if covered else TABLE_CELL_STYLE
 
@@ -209,13 +220,27 @@ def _style_cell(cell: object, style: str) -> None:
 
     Perataan sel dari Markdown dinormalkan ke ``AlignDefault`` agar Pandoc tidak
     menulis ``w:jc`` langsung yang mengalahkan perataan style peran. Header
-    selalu memakai ``TableHeader`` (center); body memakai ``TableCell`` (left)
-    atau ``TableCellRight`` (right) sesuai perataan kolom.
+    selalu memakai ``TableHeader`` (center); body memakai ``TableCell`` (left),
+    ``TableCellRight`` (right), atau ``TableCellCenter`` (center) sesuai
+    perataan kolom. Sel tanpa blok diberi paragraf kosong ber-``Span`` kosong:
+    Pandoc membuang ``Para`` kosong, tetapi mempertahankan style bila ada
+    inline kosong.
     """
     if not isinstance(cell, list) or len(cell) < 5 or not isinstance(cell[4], list):
         return
     cell[1] = {"t": "AlignDefault"}
-    cell[4] = [_style_cell_block(block, style) for block in cell[4]]
+    blocks = cell[4] or [_empty_paragraph()]
+    cell[4] = [_style_cell_block(block, style) for block in blocks]
+
+
+def _empty_inline() -> dict[str, Any]:
+    """Inline kosong agar Pandoc mempertahankan paragraf dan ``pStyle``."""
+    return {"t": "Span", "c": [["", [], []], []]}
+
+
+def _empty_paragraph() -> dict[str, Any]:
+    """Paragraf kosong dengan ``Span`` kosong agar style tidak dibuang Pandoc."""
+    return {"t": "Para", "c": [_empty_inline()]}
 
 
 def _style_cell_block(block: object, style: str) -> Any:
@@ -223,11 +248,12 @@ def _style_cell_block(block: object, style: str) -> Any:
     if not isinstance(block, dict):
         return block
     tag = block.get("t")
-    if tag == "Para":
-        return _styled_div(block, style)
-    if tag == "Plain":
-        return _styled_div({"t": "Para", "c": block.get("c", [])}, style)
-    return _style_blocks(block)
+    if tag not in {"Para", "Plain"}:
+        return _style_blocks(block)
+    inlines = block.get("c")
+    if not isinstance(inlines, list) or not inlines:
+        inlines = [_empty_inline()]
+    return _styled_div({"t": "Para", "c": inlines}, style)
 
 
 def _styled_div(block: dict[str, Any], style: str) -> dict[str, Any]:
