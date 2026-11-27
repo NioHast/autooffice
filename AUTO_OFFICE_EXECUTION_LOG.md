@@ -1199,3 +1199,44 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - Comparator: `tools/parity/compare_docx.py`, `tests/tools/test_compare_docx.py`, `docs/dev/prevention.md`.
   - Tulis-sekali: `src/autooffice/docx/engine/pipeline.py`, `src/autooffice/docx/engine/metadata.py`, `src/autooffice/docx/engine/section_break.py`, `src/autooffice/docx/plantuml/materialize.py`, `src/autooffice/docx/plantuml/__init__.py`, `src/autooffice/docx/plantuml/options.py`, `docs/contracts/docx.md`, `docs/contracts/plantuml.md`, `docs/dev/docx-engine.md`, `docs/dev/prevention.md`, `tests/docx/test_pipeline_single_write.py`, `tests/docx/test_pipeline_determinism.py`, `tests/docx/test_plantuml_stage.py`.
   - Helper intermediate: `src/autooffice/docx/paths.py`, `src/autooffice/cli/docx_build.py`, `src/autooffice/docx/engine/pipeline.py`, `docs/dev/docx-engine.md`, `docs/dev/prevention.md`, `docs/dev/repo-map.md`, `tests/docx/test_intermediate_path.py`, `tests/cli/test_build_docx.py`.
+
+## 2026-11-27 - Aturan final grid areas
+
+- Fase/lane: DECK grid areas docs, branch `docs/deck-grid-2`; basis
+  `feat/deck-grid-int` `2727234`.
+- Masalah:
+  - Dokumen kontrak masih menyebut `MIN_ONE_OF`/`min_one_of`, padahal schema
+    menurunkan grup min-one langsung dari spec.
+  - Aturan payload kind deterministik, quote tanpa math, kapasitas code/quote
+    setelah wrap, dan cakupan semua overflow tabel belum tertulis.
+  - `grid.columns` = token theme (12) dan `weight` finite belum tercatat di
+    kontrak.
+  - ADR 0016 masih menyebut code card sebagai perilaku normatif, dan ADR 0025
+    masih menyatakan setiap perubahan aturan DECK-FIT memerlukan ADR baru.
+- Resolusi:
+  - Kontrak skema, block, layout, dan renderer memuat urutan pemilihan kind,
+    quote literal, varian tabel 13/15/17 pt (default 15), serta semua overflow
+    tabel/code/quote gagal DECK-FIT tanpa warning.
+  - Panduan format, authoring, dan learn memakai istilah aturan min-one turunan
+    spec; contoh code/quote memakai `kind` eksplisit dan menunjukkan `Harga $5`
+    literal.
+  - ADR 0025 mencatat rincian kapasitas tidak memerlukan ADR baru; ADR 0016
+    ditandai superseded sebagian untuk code card.
+- Efek samping:
+  - Tidak ada perubahan kode, schema, template, atau baseline; lane baseline
+    tetap terpisah.
+- Catatan gate:
+  - `uv run python tools/quality/gen_docs.py --check`: exit 0, 3 blok sinkron.
+  - `uv run python tools/quality/check_doc_refs.py`: exit 0, 92 dokumen,
+    0 referensi mati.
+  - `uv run python tools/quality/check_docs.py`: exit 0, 93 dokumen, 496
+    tautan, 39 TOC, 55 entri registry, 0 broken.
+  - `git diff --check`: clean.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/contracts/deck-schema.md`,
+    `docs/contracts/block-spec.md`, `docs/contracts/layout-spec.md`,
+    `docs/contracts/pptx-renderer.md`, `docs/format/panduan-deck.md`,
+    `docs/user/deck-authoring.md`, `docs/learn/layout-system.md`,
+    `docs/decisions/0025-deck-grid-areas.md`,
+    `docs/decisions/0016-visual-system-alignment.md`,
+    `docs/decisions/README.md`.

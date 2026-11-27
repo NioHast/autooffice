@@ -143,6 +143,9 @@ layouts:
 
 - `row` dan `column` adalah indeks grid 0-based; `column_span` wajib,
   `row_span` opsional. Area boleh menempati beberapa baris atau kolom.
+- `weight` row wajib angka positif finite; `.nan`, `.inf`, dan `-.inf` ditolak.
+- `grid.columns` wajib sama dengan token grid theme, yaitu 12. Spec dengan
+  jumlah lain ditolak `DECK-TEMPLATE`.
 - Area tidak boleh bertumpuk dan seluruh area harus berada di dalam grid.
 - Nama area sama dengan nama slot author, sehingga YAML slide tidak berubah
   saat spec diubah.
@@ -210,7 +213,9 @@ Math adalah isi teks, bukan block:
 
 - `$...$` untuk inline dan `$$...$$` untuk display.
 - Sintaks hanya diproses pada teks, bullet, metric, dan `point`/`step`, bukan
-  pada sel tabel, judul chart, kategori, atau legend.
+  pada sel tabel, judul chart, kategori, legend, code, atau quote.
+- Code dan quote literal: `$...$` tidak diproses dan `Harga $5` tetap
+  `Harga $5`. Jangan menulis `\$` di quote karena backslash akan tersimpan.
 - PPTX mengonversi LaTeX ke OMML lewat Pandoc. Pandoc harus tersedia saat
   build dan hanya dipanggil bila ada math.
 - Slides merender math menjadi PNG lewat matplotlib. Bila render gagal, build
@@ -282,21 +287,23 @@ data; tabel di atas batas ditolak. Baris pertama `columns` selalu menjadi header
 native dan `first_row` pada tabel PPTX.
 
 `size` opsional dengan nilai `s`, `m`, atau `l`; default `m`. Varian memilih
-tinggi baris dan ukuran teks tabel dari token, bukan angka di YAML.
-`emphasis_column` opsional, berupa indeks 1-based, dan menyorot satu kolom.
-Field ini diterima di layout tabel mana pun, bukan hanya `comparison`. Tabel
-wajib menjadi table native yang editable, bukan gambar.
+ukuran teks sel dan tinggi baris tabel dari token: `s` 13 pt, `m` 15 pt, dan
+`l` 17 pt. `emphasis_column` opsional, berupa indeks 1-based, dan menyorot satu
+kolom. Field ini diterima di layout tabel mana pun, bukan hanya `comparison`.
+Tabel wajib menjadi table native yang editable, bukan gambar.
 
-Kapasitas tabel adalah jumlah baris data × tinggi baris varian + tinggi header,
-dan tidak boleh melebihi tinggi area. Bila melebihi, build gagal dengan
-**DECK-FIT**; isi tidak diperkecil atau dipotong otomatis.
+Kapasitas tabel mengukur teks sel dengan wrap, padding, dan line height; tinggi
+baris varian menjadi tinggi minimum. Semua baris, termasuk header, harus muat
+di tinggi area. Semua overflow tabel, termasuk tabel tanpa `size` yang memakai
+default `m`, membuat build gagal dengan **DECK-FIT**; isi tidak diperkecil atau
+dipotong otomatis.
 
 ## Code dan quote
 
 `code` dan `quote` adalah block, bukan layout. Keduanya ditempatkan pada area
-yang dideklarasikan menerima kind tersebut di spec. Contoh berikut memakai area
-`body` pada layout `prose`; bila layout Anda tidak menyediakan area itu untuk
-kind tersebut, gunakan area yang tercantum di spec.
+yang dideklarasikan menerima kind tersebut di spec. Pada layout `prose`, area
+`body` menerima `text`, `code`, dan `quote`. Contoh berikut memakai `kind`
+eksplisit agar jenis payload tidak bergantung pada tebakan:
 
 ```yaml
 - id: s20
@@ -304,6 +311,7 @@ kind tersebut, gunakan area yang tercantum di spec.
   title: "Query Proyek Aktif"
   lead: "Query yang dipakai tim operasi."
   body:
+    kind: code
     text: |
       SELECT nama, status, tanggal
       FROM proyek
@@ -314,18 +322,38 @@ kind tersebut, gunakan area yang tercantum di spec.
 
 - `code` wajib punya `text`; `language` opsional dan hanya label bahasa.
 - Tidak ada field `filename`, `line_numbers`, `caption`, atau `fit`.
+- Code memakai wrap mati. Batas karakter per baris dihitung dari lebar area dan
+  metrik monospace 0,6 em. Baris yang terlalu panjang atau total tinggi yang
+  melebihi area membuat build gagal dengan **DECK-FIT**.
 
 ```yaml
 - id: s21
   layout: prose
   title: "Kutipan"
   body:
-    text: "Rapat yang baik berakhir dengan keputusan."
+    kind: quote
+    text: "Rapat yang baik berakhir dengan keputusan. Harga $5 bukan math."
     source: "Catatan tim AutoOffice"
 ```
 
 - `quote` wajib punya `text`; `source` opsional adalah atribusi teks.
 - `source` pada quote bukan path aset dan bukan catatan sumber slide.
+- Quote memakai wrap aktif. Jumlah baris visual diestimasi dari lebar area dan
+  metrik 0,5 em; baris `source` ikut dihitung. Bila melebihi tinggi area, build
+  gagal dengan **DECK-FIT**.
+- Quote literal: `$...$` tidak diproses, jadi `Harga $5` tetap `Harga $5`.
+  Jangan menulis `\$` di quote karena backslash ikut tersimpan.
+
+Aturan pemilihan kind untuk area multi-kind:
+
+1. `kind` eksplisit selalu menang.
+2. Tanpa `kind`, `language` memilih `code`, lalu `source` memilih `quote`,
+   bila area menerima kind pasangannya. Bila tidak, payload ditolak
+   `DECK-SCHEMA`.
+3. Bila tidak ada diskriminator dan area menerima `text`, payload menjadi
+   `text`.
+4. Area multi-kind yang tidak menerima `text` wajib memakai `kind`; tanpa itu
+   payload ditolak `DECK-SCHEMA`.
 
 Code dan quote dirender pada shape area yang sudah ada di template; binder
 tidak membuat card atau shape dekoratif baru.
@@ -334,19 +362,23 @@ tidak membuat card atau shape dekoratif baru.
 
 Tiga block punya pemeriksaan kapasitas terhadap tinggi area:
 
-| Block | Rumus kapasitas |
+| Block | Pemeriksaan kapasitas |
 | --- | --- |
-| Tabel | jumlah baris data × tinggi baris varian + tinggi header ≤ tinggi area |
-| Code | jumlah baris × line height efektif ≤ tinggi area |
-| Quote | jumlah baris teks dan `source` × line height efektif ≤ tinggi area |
+| Tabel | Tinggi minimum tiap baris dari teks sel, wrap, padding, dan line height; tinggi baris varian menjadi batas bawah. Semua baris termasuk header ≤ tinggi area. |
+| Code | Wrap mati; setiap baris ≤ batas karakter dari lebar shape dan metrik monospace 0,6 em, dan total tinggi baris ≤ tinggi area. |
+| Quote | Wrap aktif; estimasi baris visual dari lebar shape dan metrik 0,5 em, ditambah baris `source`, ≤ tinggi area. |
 
 Bila kapasitas terlampaui, build gagal dengan **DECK-FIT**. Ini bukan autofit,
 bukan shrink font, dan bukan warning yang tetap menghasilkan output. Perbaiki
 dengan salah satu cara berikut:
 
-- perkecil isi: kurangi baris tabel, baris kode, atau panjang kutipan;
+- perkecil isi: kurangi baris tabel, baris kode, panjang baris kode, atau
+  panjang kutipan;
+- pecah baris kode secara manual bila sintaks mengizinkan, atau pindahkan
+  komentar panjang ke luar blok code;
 - pecah slide menjadi dua atau lebih;
-- pilih `size` tabel yang lebih kecil (`l` ke `m`, atau `m` ke `s`).
+- pilih `size` tabel yang lebih kecil (`l` ke `m`, atau `m` ke `s`). Tabel
+  tanpa `size` memakai default `m` 15 pt dan tetap diperiksa.
 
 ## Gambar dan diagram
 
@@ -537,8 +569,8 @@ Rincian target, flag, dan kode keluar ada di [CLI AutoOffice](cli.md).
 | Slot wajib hilang | Layout mewajibkan area yang belum diisi | Isi area wajib; cek pesan path field. |
 | Chart ditolak | Seri atau kategori melewati batas | `bar`/`line` maksimal 4 seri; `donut` 1 seri dan 2 sampai 4 kategori. |
 | Baris tabel ditolak | Jumlah sel tidak sama dengan kolom | Samakan panjang setiap baris; maksimal 12 kolom dan 30 baris data. |
-| Build gagal DECK-FIT | Isi tabel, code, atau quote melebihi tinggi area | Kurangi baris/teks, pecah slide, atau pilih `size` tabel lebih kecil. |
-| Code atau quote ditolak | Field asing atau payload bukan mapping yang benar | Pakai `{text, language?}` untuk code dan `{text, source?}` untuk quote. |
+| Build gagal DECK-FIT | Tabel tidak muat (termasuk default `m`), baris code terlalu panjang, atau quote meluap setelah wrap | Kurangi baris/teks, pecah baris code, pecah slide, atau pilih `size` tabel lebih kecil. |
+| Code atau quote ditolak | Field asing atau payload bukan mapping yang benar | Pakai `{kind: code, text, language?}` untuk code dan `{kind: quote, text, source?}` untuk quote. |
 | Gambar atau diagram gagal saat build | Berkas hilang, path keluar folder, atau format salah | Pakai path relatif dengan `/`; gambar `.png/.jpg/.jpeg/.webp`, diagram `.puml`. |
 | Math gagal di PPTX | Pandoc tidak tersedia atau LaTeX tidak didukung | Pasang Pandoc; sederhanakan ekspresi. |
 | PlantUML gagal | Environment atau render error | Set `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA`; lihat [troubleshooting](troubleshooting.md). |

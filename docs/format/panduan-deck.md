@@ -58,8 +58,9 @@ author.
 - Ukuran, bobot, tracking, dan line-height berasal dari token dan template.
 - `cover` memakai ukuran judul cover; layout lain memakai ukuran judul biasa.
 - Author tidak menulis ukuran font, warna, atau bobot.
-- Template tidak menanam font. Liberation Sans hanya dipakai untuk mengukur
-  tabel.
+- Template tidak menanam font. Liberation Sans dipakai untuk mengukur tabel;
+  code memakai estimasi monospace 0,6 em dan quote memakai estimasi 0,5 em,
+  bukan pengukuran font runtime.
 
 Nilai aktual ada di `tokens.yaml`; jangan menyalin daftar ukuran ke dokumen
 karena akan basi.
@@ -109,8 +110,10 @@ color scheme theme; binder tidak menetapkan warna per seri.
 Math adalah isi teks, bukan block:
 
 - `$...$` inline dan `$$...$$` display.
-- Dolar literal ditulis `\$`.
-- Math diproses pada teks, bullet, metric, dan `point`/`step`.
+- Dolar literal ditulis `\$` pada field yang memproses math.
+- Math diproses pada teks, bullet, metric, dan `point`/`step`. Math tidak
+  diproses pada `code` dan `quote`: keduanya literal, sehingga `Harga $5`
+  tetap `Harga $5`.
 - PPTX memakai Pandoc untuk OMML; Slides memakai matplotlib untuk PNG.
 - Slides memberi warning dan fallback teks polos bila render math gagal.
 - Tidak ada jaminan seluruh LaTeX didukung.
@@ -119,12 +122,14 @@ Math adalah isi teks, bukan block:
 
 - Tabel native, header dari `columns`, tanpa merged cell.
 - Maksimum 12 kolom dan 30 baris data.
-- `size` opsional `s`, `m`, atau `l`; default `m`. Varian memilih tinggi baris
-  dan ukuran teks dari token.
+- `size` opsional `s`, `m`, atau `l`; default `m`. Varian memilih ukuran teks
+  sel dan tinggi baris dari token: `s` 13 pt, `m` 15 pt, `l` 17 pt.
 - `emphasis_column` opsional dan menyorot satu kolom.
-- Kapasitas tabel adalah jumlah baris data × tinggi baris varian + tinggi
-  header, dan tidak boleh melebihi tinggi area. Bila melebihi, build gagal
-  dengan **DECK-FIT**; tidak ada autofit atau warning diam.
+- Kapasitas tabel mengukur teks sel, padding, wrap, dan line height; tinggi
+  baris varian menjadi tinggi minimum. Semua baris, termasuk header, harus
+  muat di tinggi area.
+- Semua overflow tabel, termasuk tabel tanpa `size` yang memakai default `m`,
+  membuat build gagal dengan **DECK-FIT**; tidak ada autofit atau warning diam.
 - Gambar `.png`, `.jpg`, `.jpeg`, atau `.webp`; `alt` wajib.
 - Diagram `.puml` relatif dan dirender PlantUML menjadi PNG; `alt` wajib.
 - Gambar dan diagram memakai contain tanpa crop dan tanpa regangan.
@@ -137,16 +142,23 @@ Math adalah isi teks, bukan block:
   atribusi teks, bukan path aset.
 - Code dan quote dirender pada shape area yang sudah ada di template. Binder
   tidak membuat card atau shape dekoratif baru.
-- Kapasitas code dan quote adalah jumlah baris × line height efektif, dan tidak
-  boleh melebihi tinggi area. Baris `source` quote ikut dihitung. Bila
-  melebihi, build gagal dengan **DECK-FIT**.
+- Code memakai wrap mati. Batas karakter per baris berasal dari lebar shape dan
+  metrik monospace 0,6 em; baris yang terlalu panjang atau total tinggi yang
+  melebihi area membuat build gagal dengan **DECK-FIT**.
+- Quote memakai wrap aktif. Jumlah baris visual diestimasi dari lebar shape dan
+  metrik 0,5 em; baris `source` ikut dihitung. Bila melebihi tinggi area, build
+  gagal dengan **DECK-FIT**.
+- Estimasi code dan quote konservatif, bukan pengukuran font runtime.
+- Teks code dan quote literal: `$...$` tidak diproses, jadi `Harga $5` tetap
+  `Harga $5`.
 - Ukuran dan line-height berasal dari token/theme; author tidak menulis angka.
 
 ## Overflow dan aksesibilitas
 
 - Tidak ada autofit, shrink, ellipsis, atau pemotongan teks otomatis.
-- Tabel, code, dan quote diperiksa kapasitasnya dan gagal dengan **DECK-FIT**
-  bila melebihi area.
+- Semua tabel (semua varian), code, dan quote diperiksa kapasitasnya dan gagal
+  dengan **DECK-FIT** bila melebihi area. Untuk code, batas lebar per baris
+  juga diperiksa.
 - Teks umum di luar ketiga block itu belum diukur; teks panjang dapat meluber.
 - `alt` chart, image, dan diagram wajib.
 - Status metric selalu punya label, tidak hanya warna.
@@ -166,6 +178,7 @@ Math adalah isi teks, bukan block:
 
 - Google Slides live belum diverifikasi di gate repo; test memakai fake client.
 - Buka PowerPoint manual dan pixel diff bukan gate otomatis.
-- Warna chart dan overflow teks belum diverifikasi visual.
+- Warna chart dan overflow teks umum di luar tabel/code/quote belum
+  diverifikasi visual.
 - Panduan ini tidak boleh dipakai untuk mengklaim fitur yang tidak ada di
   kode atau kontrak.

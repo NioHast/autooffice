@@ -40,6 +40,10 @@ dan diperiksa, bukan sekadar slot teks dalam satu row.
      areas:  [{name, row, column, column_span, row_span?}]
    ```
 
+   `grid.columns` wajib sama dengan token grid theme, yaitu 12. Spec dengan
+   jumlah kolom lain ditolak `DECK-TEMPLATE`. Setiap `weight` wajib angka
+   positif finite; `.nan` dan `.inf` ditolak saat spec dibaca.
+
 2. Katalog tetap 16 layout dengan nama yang sama. Nama area memakai nama slot
    lama (`title`, `lead`, `points`, `note`, dan seterusnya), sehingga field
    YAML author tidak berubah. Area boleh menempati beberapa baris dan kolom;
@@ -49,16 +53,24 @@ dan diperiksa, bukan sekadar slot teks dalam satu row.
    sudah ada di template dan binder hanya mengisi shape tersebut.
 4. Tipe block author menjadi sembilan: `text`, `bullets`, `metric`, `table`,
    `chart`, `image`, `diagram`, `code`, dan `quote`. `table` menerima
-   `size: s | m | l` dengan default `m`; `code` memakai `{text, language?}`;
-   `quote` memakai `{text, source?}`.
+   `size: s | m | l` dengan ukuran teks sel 13/15/17 pt dan default `m`
+   (15 pt); `code` memakai `{text, language?}`; `quote` memakai
+   `{text, source?}`.
 5. Kapasitas area diperiksa sebelum output final:
-   - tabel: jumlah baris data × tinggi baris varian + header ≤ tinggi area;
-   - code dan quote: jumlah baris × line height ≤ tinggi area;
-   - bila melebihi, build gagal dengan **DECK-FIT**, bukan autofit dan bukan
-     warning diam.
+   - tabel: tinggi minimum tiap baris diukur dari teks sel, padding, wrap, dan
+     line height, dengan tinggi baris varian sebagai batas bawah; semua baris
+     termasuk header ≤ tinggi area;
+   - code: wrap mati; batas karakter per baris dari lebar shape dan metrik
+     monospace 0,6 em; baris terlalu panjang atau total tinggi > area;
+   - quote: wrap aktif; estimasi baris visual 0,5 em ditambah baris `source`;
+     total tinggi > area;
+   - **semua** overflow tabel, termasuk tabel tanpa `size` yang memakai default
+     `m`, serta overflow code dan quote, gagal dengan **DECK-FIT**, bukan
+     warning yang tetap menulis output.
 6. Ukuran font, tinggi baris tabel per varian, dan line height code/quote
    berasal dari `tokens.yaml` serta `themes.yaml`. Author tidak menulis angka
-   tersebut.
+   tersebut. Estimasi kapasitas code dan quote konservatif, bukan pengukuran
+   font runtime.
 
 ## Konsekuensi
 
@@ -74,6 +86,10 @@ dan diperiksa, bukan sekadar slot teks dalam satu row.
 - **DECK-FIT** menjadi kegagalan build yang nyata. Author harus memperkecil isi,
   memecah slide, atau memilih varian tabel yang lebih kecil; build tidak akan
   mengecilkan font atau memotong isi secara diam-diam.
+- Rincian aturan kapasitas (varian tabel 13/15/17 pt, batas karakter code,
+  estimasi wrap quote) adalah turunan kontrak layout/block dan token. Perubahan
+  nilai rinci tersebut tidak memerlukan ADR baru selama prinsip "semua overflow
+  gagal dengan DECK-FIT" tetap.
 - Tidak ada layout engine runtime baru. Generator tetap menghitung geometri
   sekali; build tidak menghitung ulang posisi.
 
@@ -115,7 +131,10 @@ komposisi 16 layout tetap dapat dinyatakan.
 
 ## Status
 
-Diterima. Perubahan bentuk spec grid areas, daftar 16 layout, himpunan tipe
-block, atau aturan **DECK-FIT** memerlukan ADR baru.
+Diterima. Perubahan bentuk spec grid areas, daftar 16 layout, atau himpunan tipe
+block memerlukan ADR baru. Perubahan rincian aturan **DECK-FIT** — varian tabel
+13/15/17 pt, default `m` 15 pt, kapasitas code/quote, dan cakupan semua tabel —
+tidak memerlukan ADR baru karena aturan itu mengikuti kontrak layout/block dan
+token.
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

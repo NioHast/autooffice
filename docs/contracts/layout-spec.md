@@ -48,7 +48,10 @@ layouts.<nama>:
 ```
 
 - `rows` adalah daftar row berurutan; `weight` menentukan tinggi relatif
-  terhadap sisa area konten setelah row gap. Tidak ada tinggi absolut.
+  terhadap sisa area konten setelah row gap. Tidak ada tinggi absolut. Setiap
+  `weight` wajib angka positif finite; `.nan`, `.inf`, dan `-.inf` ditolak.
+- `grid.columns` wajib sama dengan token grid theme, yaitu 12. Spec dengan
+  jumlah kolom lain ditolak `DECK-TEMPLATE` sebelum template dibuka.
 - `areas` menempatkan nama area pada grid. `column_span` wajib; `row_span`
   opsional dan default satu baris. Indeks baris dan kolom mengikuti spec.
 - Nama area sama dengan nama slot author. Nama area tidak boleh duplikat.
@@ -106,6 +109,12 @@ memastikan spec, template, dan schema saling cocok.
   tabel dari token (header, zebra, emphasis, border, padding, ukuran).
 - Binder tidak membuat shape baru untuk area. Semua area sudah ada di
   template.
+- Code memakai family monospace, ukuran, dan line height token. Wrap
+  dimatikan agar indentasi dan kolom kode tidak berubah.
+- Quote memakai family body, italic, dan line height token; `source` memakai
+  ukuran caption. Wrap diaktifkan.
+- Code dan quote adalah teks pada shape area yang sudah ada. Binder tidak
+  membuat card, shape latar, atau shape dekoratif baru.
 
 ## Komposisi vertikal dan alignment
 
@@ -120,14 +129,21 @@ memiliki pemeriksaan kapasitas tersendiri.
 
 ## Kapasitas dan DECK-FIT
 
-- Tabel: jumlah baris data × tinggi baris varian + tinggi header harus kurang
-  dari atau sama dengan tinggi area. Varian `size` adalah `s`, `m`, atau `l`;
-  default `m`.
-- Code dan quote: jumlah baris × line height efektif (ukuran teks × faktor
-  line height) harus kurang dari atau sama dengan tinggi area. Baris `source`
-  quote ikut dihitung.
-- Bila kapasitas terlampaui, build gagal dengan **DECK-FIT**. Tidak ada
-  autofit, shrink font, ellipsis, atau pemotongan otomatis.
+- Tabel: setiap baris diukur dari teks sel, padding, wrap, dan line height
+  token; tinggi baris varian menjadi tinggi minimum. Jumlah seluruh baris,
+  termasuk header, harus kurang dari atau sama dengan tinggi area. Varian
+  `size` adalah `s` 13 pt, `m` 15 pt (default), atau `l` 17 pt.
+- Code: wrap dimatikan. Batas karakter satu baris dihitung dari lebar rect area
+  dan metrik monospace 0,6 em. Baris yang terlalu panjang atau total tinggi
+  baris yang melebihi rect menghasilkan **DECK-FIT**.
+- Quote: wrap diaktifkan. Jumlah baris visual diestimasi dari lebar rect area
+  dan metrik 0,5 em; baris `source` ikut dihitung. Total tinggi yang melebihi
+  rect menghasilkan **DECK-FIT**.
+- Estimasi code dan quote konservatif dan deterministik, bukan pengukuran font
+  runtime.
+- Semua overflow tabel, termasuk tabel tanpa `size` yang memakai default `m`,
+  menghasilkan **DECK-FIT**. Tidak ada autofit, shrink font, ellipsis, warning
+  diam, atau output final yang tetap ditulis.
 - Tabel di atas 12 kolom atau 30 baris data tetap error schema, bukan
   **DECK-FIT**.
 - Gambar dan diagram memakai contain; tidak ada crop atau regangan.
@@ -135,7 +151,9 @@ memiliki pemeriksaan kapasitas tersendiri.
 ## Invariant
 
 - Tepat 16 layout sesuai urutan kontrak.
-- Grid memakai 12 kolom; setiap area berada di dalam grid.
+- Grid wajib sama dengan token theme, yaitu 12 kolom; setiap area berada di
+  dalam grid.
+- Setiap `weight` row adalah angka positif finite.
 - Area tidak bertumpuk dan nama area unik.
 - Setiap layout punya satu slide di setiap template theme.
 - Slot dan tipe di spec cocok dengan `LAYOUT_RULES` di schema.
@@ -157,5 +175,6 @@ memiliki pemeriksaan kapasitas tersendiri.
 | Hash template cocok dengan manifest. | `check_deck_template.py` |
 | Judul memakai warna aksen theme. | `check_deck_template.py` |
 | Rect area dipertahankan saat objek diganti. | `tests/deck/test_build.py`, `tests/deck/test_binder_edges.py` |
-| Kapasitas tabel, code, dan quote menghasilkan DECK-FIT. | `tests/deck/test_build.py` |
+| Code memakai wrap mati dan batas karakter monospace; quote memakai wrap dan estimasi baris. | `tests/deck/test_components.py` |
+| Semua varian tabel dan semua overflow menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
 | Tidak ada sisa placeholder atau teks contoh. | `src/autooffice/deck/verify/output.py`, `tests/deck/test_verify_output_edges.py` |
