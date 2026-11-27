@@ -131,7 +131,9 @@ def _table_ir(block: BlockIR) -> TableIR:
         _as_text_tuple(row, f"{block.slot}.rows[{index}]") for index, row in enumerate(rows_value)
     )
     emphasis = block.payload.get("emphasis_column")
-    size = _as_text(block.payload["size"], f"{block.slot}.size") if "size" in block.payload else "m"
+    size = (
+        _as_text(block.payload["size"], f"{block.slot}.size") if "size" in block.payload else None
+    )
     return TableIR(
         columns=columns,
         rows=rows,

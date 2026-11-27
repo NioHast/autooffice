@@ -17,7 +17,7 @@ from pptx.oxml.ns import qn
 
 import autooffice.deck.render.build as build_module
 from autooffice.deck.config.loader import load_deck
-from autooffice.deck.errors import DECK_OUTPUT, DECK_TOOL, DeckError
+from autooffice.deck.errors import DECK_FIT, DECK_OUTPUT, DECK_TOOL, DeckError
 from autooffice.deck.render.binder import _contain_rect, _Rect
 from autooffice.deck.render.build import build_deck
 from autooffice.deck.template.contract import check_template
@@ -168,11 +168,14 @@ def _table_deck(
     rows: list[list[str]],
     *,
     emphasis_column: int | None = None,
+    size: str | None = None,
 ) -> str:
     """Susun deck YAML satu slide tabel dari daftar kolom dan baris."""
     table: dict[str, object] = {"columns": columns, "rows": rows}
     if emphasis_column is not None:
         table["emphasis_column"] = emphasis_column
+    if size is not None:
+        table["size"] = size
     return (
         "schema: autooffice.deck/v2\n"
         "meta:\n"
@@ -613,6 +616,31 @@ def test_table_overflow_adds_warning_without_failing(tmp_path: Path) -> None:
     assert any("tabel 'table1' meluap" in warning for warning in result.warnings)
     manifest = _manifest(result.manifest)
     assert manifest["warnings"] == list(result.warnings)
+
+
+def test_table_explicit_size_overflow_raises_deck_fit(tmp_path: Path) -> None:
+    columns = [f"Kolom {index}" for index in range(1, 13)]
+    rows = [
+        [
+            f"Baris {row} kolom {column} memuat teks panjang yang wajib dibungkus"
+            for column in range(1, 13)
+        ]
+        for row in range(1, 31)
+    ]
+    source = tmp_path / "table.yaml"
+    source.write_text(_table_deck(columns, rows, size="m"), encoding="utf-8")
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
+
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert error.path == "slides[0].table1"
+    assert "tabel 'table1' meluap" in error.message
+    assert "butuh 3983.0 pt" in error.message
+    assert "tersedia 259.3 pt" in error.message
+    assert not output.exists()
 
 
 def test_normal_table_has_no_overflow_warning(tmp_path: Path) -> None:

@@ -1414,7 +1414,7 @@ def test_quote_payload_rejects_unknown_field() -> None:
     assert caught.value.path == "slides[0].body.author"
 
 
-def test_table_size_defaults_to_medium(tmp_path: Path) -> None:
+def test_table_size_absent_stays_out_of_payload(tmp_path: Path) -> None:
     deck = _load(
         tmp_path,
         _valid(
@@ -1430,7 +1430,7 @@ def test_table_size_defaults_to_medium(tmp_path: Path) -> None:
     )
     block = next(item for item in deck.slides[0].blocks if item.slot == "table1")
 
-    assert block.payload["size"] == "m"
+    assert "size" not in block.payload
 
 
 def test_table_size_accepts_small_and_large(tmp_path: Path) -> None:

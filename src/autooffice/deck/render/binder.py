@@ -505,14 +505,15 @@ def _text_width_pt(text: str, size_pt: float, *, bold: bool) -> float:
     return _measure_font(bold).getlength(text) * size_pt / FONT_MEASURE_SIZE
 
 
-def _table_style(theme: Theme, size: str, path: str) -> _TableStyle:
+def _table_style(theme: Theme, size: str | None, path: str) -> _TableStyle:
     """Resolusi gaya tabel dari token theme dan varian ukuran."""
-    variant = theme.table.variants.get(size)
+    resolved = "m" if size is None else size
+    variant = theme.table.variants.get(resolved)
     if variant is None:
         choices = ", ".join(theme.table.variants)
         raise DeckError(
             DECK_UNSUPPORTED,
-            f"ukuran tabel {size!r} tidak dikenal; pilihan: {choices}",
+            f"ukuran tabel {resolved!r} tidak dikenal; pilihan: {choices}",
             path=f"{path}.size",
         )
     return _TableStyle(
@@ -862,6 +863,14 @@ class AsposeBinder:
         column_widths = _column_widths(table, rect.width, style)
         required_heights = _row_required_heights(table, column_widths, style)
         required_height = sum(required_heights)
+        if table.size is not None and required_height > rect.height:
+            raise _fit_error(
+                shape_name,
+                self._slide_index,
+                required_height,
+                rect.height,
+                f"tabel {shape_name.removeprefix('ph_')!r} meluap ({len(table.rows) + 1} baris)",
+            )
         row_heights = _allocated_row_heights(required_heights, rect.height)
         shapes = self._require_current().shapes
         native = shapes.add_table(

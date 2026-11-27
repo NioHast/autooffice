@@ -321,7 +321,7 @@ def _table_payload(value: object, path: str) -> dict[str, object]:
         frozenset({"columns", "rows", "emphasis_column", "size"}),
         path,
     )
-    size = "m"
+    size: str | None = None
     if "size" in mapping:
         size = _text(mapping["size"], _field(path, "size"))
         if size not in TABLE_SIZES:
@@ -356,7 +356,9 @@ def _table_payload(value: object, path: str) -> dict[str, object]:
         rows.append(
             tuple(_text(cell, _item(row_path, cell_index)) for cell_index, cell in enumerate(cells))
         )
-    result: dict[str, object] = {"columns": columns, "rows": tuple(rows), "size": size}
+    result: dict[str, object] = {"columns": columns, "rows": tuple(rows)}
+    if size is not None:
+        result["size"] = size
     if "emphasis_column" in mapping:
         emphasis = _integer(
             mapping["emphasis_column"],
