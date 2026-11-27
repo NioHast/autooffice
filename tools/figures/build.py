@@ -12,10 +12,13 @@ Pemakaian:
     python tools/figures/build.py --root <proyek> --strict
 
 --render merender semua sumber, memvalidasi PNG, lalu menulis manifest secara
-atomik. --check tidak merender: ia membandingkan hash sumber dan PNG dengan
-manifest, keberadaan berkas, serta keamanan path. --strict menjalankan --check
-lalu merender setiap sumber ke direktori sementara dan membandingkan byte
-hasilnya dengan PNG yang ada tanpa menulis berkas proyek.
+atomik. Setelah itu ia menghapus gambar di figures/out yang tidak ada di
+manifest baru dan melaporkan setiap berkas yang dihapus. --check tidak
+merender: ia membandingkan hash sumber dan PNG dengan manifest, keberadaan
+berkas, keamanan path, serta menolak gambar di figures/out yang tidak terdaftar
+sebagai output. --strict menjalankan --check lalu merender setiap sumber ke
+direktori sementara dan membandingkan byte hasilnya dengan PNG yang ada tanpa
+menulis berkas proyek.
 
 Kode keluar: 0 bila bersih, 1 bila ada masalah render atau manifest, dan 2
 untuk kesalahan pemakaian.
@@ -34,11 +37,14 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 FIGURE_ROOT = "figures"
+SOURCE_DIRECTORY = "src"
+OUTPUT_DIRECTORY = "out"
 SOURCE_PREFIX = "figures/src/"
 OUTPUT_PREFIX = "figures/out/"
 MANIFEST_RELATIVE = "figures/figures.json"
 SOURCE_SUFFIXES = frozenset({".puml", ".py"})
 OUTPUT_SUFFIX = ".png"
+OUTPUT_SUFFIXES = frozenset({".png", ".jpg", ".jpeg"})
 JAVA_ENV = "AUTOOFFICE_JAVA"
 PLANTUML_ENV = "AUTOOFFICE_PLANTUML"
 RENDER_TIMEOUT_SECONDS = 180.0
@@ -81,7 +87,21 @@ def _is_within_root(root: Path, path: Path) -> bool:
         path.resolve().relative_to(root.resolve())
     except ValueError:
         return False
+    except OSError, RuntimeError:
+        return False
     return True
+
+
+def _output_directory_problem(root: Path) -> str | None:
+    """Laporkan figures/out yang tidak dapat dipastikan berada di dalam root."""
+    out = root / FIGURE_ROOT / OUTPUT_DIRECTORY
+    try:
+        out.resolve().relative_to(root.resolve())
+    except ValueError:
+        return f"{FIGURE_ROOT}/{OUTPUT_DIRECTORY} keluar dari root"
+    except (OSError, RuntimeError) as error:
+        return f"{FIGURE_ROOT}/{OUTPUT_DIRECTORY} tidak dapat diperiksa: {error}"
+    return None
 
 
 def _parse_relative_path(
@@ -140,11 +160,11 @@ def _read_manifest(root: Path) -> tuple[dict[str, ManifestEntry], tuple[str, ...
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return {}, (f"manifest tidak ditemukan: {MANIFEST_RELATIVE}",)
-    except OSError as error:
+    except (OSError, RuntimeError, UnicodeDecodeError) as error:
         return {}, (f"manifest tidak dapat dibaca: {error}",)
     try:
         payload = json.loads(text, object_pairs_hook=_reject_duplicate_keys)
-    except (json.JSONDecodeError, FigureError, UnicodeDecodeError) as error:
+    except (json.JSONDecodeError, FigureError, UnicodeDecodeError, RuntimeError) as error:
         return {}, (f"manifest tidak valid: {error}",)
     if not isinstance(payload, dict):
         return {}, ("manifest wajib berupa object JSON",)
@@ -191,16 +211,39 @@ def _read_manifest(root: Path) -> tuple[dict[str, ManifestEntry], tuple[str, ...
     return entries, tuple(problems)
 
 
+def _walk_files(base: Path, *, field: str) -> tuple[tuple[Path, ...], tuple[str, ...]]:
+    """Kumpulkan berkas di bawah base; kegagalan filesystem jadi masalah."""
+    try:
+        if not base.resolve().is_dir():
+            return (), ()
+        paths = sorted(base.rglob("*"), key=lambda item: item.as_posix())
+    except (OSError, RuntimeError) as error:
+        return (), (f"{field} tidak dapat dibaca: {error}",)
+    return tuple(paths), ()
+
+
+def _is_image_file(path: Path) -> bool:
+    """True bila path adalah berkas gambar yang dikelola alat figures."""
+    if path.suffix.lower() not in OUTPUT_SUFFIXES:
+        return False
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
 def _discover_sources(root: Path) -> tuple[dict[str, Path], tuple[str, ...]]:
     """Kumpulkan sumber di figures/src secara deterministik."""
-    base = root / FIGURE_ROOT / "src"
-    if not base.is_dir():
-        return {}, ()
+    base = root / FIGURE_ROOT / SOURCE_DIRECTORY
+    paths, problems = _walk_files(base, field=f"{FIGURE_ROOT}/{SOURCE_DIRECTORY}")
     sources: dict[str, Path] = {}
-    problems: list[str] = []
     outputs: dict[str, str] = {}
-    for path in sorted(base.rglob("*"), key=lambda item: item.as_posix()):
-        if not path.is_file() or path.suffix.lower() not in SOURCE_SUFFIXES:
+    for path in paths:
+        try:
+            is_source = path.is_file() and path.suffix.lower() in SOURCE_SUFFIXES
+        except OSError:
+            continue
+        if not is_source:
             continue
         relative = path.relative_to(root).as_posix()
         try:
@@ -220,7 +263,19 @@ def _discover_sources(root: Path) -> tuple[dict[str, Path], tuple[str, ...]]:
             continue
         sources[source] = path
         outputs[output] = source
-    return sources, tuple(problems)
+    return sources, problems
+
+
+def _discover_outputs(root: Path) -> tuple[dict[str, Path], tuple[str, ...]]:
+    """Kumpulkan gambar di figures/out secara deterministik."""
+    base = root / FIGURE_ROOT / OUTPUT_DIRECTORY
+    paths, problems = _walk_files(base, field=f"{FIGURE_ROOT}/{OUTPUT_DIRECTORY}")
+    outputs: dict[str, Path] = {}
+    for path in paths:
+        if not _is_image_file(path):
+            continue
+        outputs[path.relative_to(root).as_posix()] = path
+    return outputs, problems
 
 
 def _sha256(data: bytes) -> str:
@@ -279,6 +334,8 @@ def _plantuml_command(
         environment[JAVA_ENV],
         "-jar",
         environment[PLANTUML_ENV],
+        "-secure",
+        "-nometadata",
         "-tpng",
         "-o",
         str(destination.parent),
@@ -362,6 +419,52 @@ def _manifest_bytes(figures: Sequence[RenderedFigure]) -> bytes:
     return (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
+def _output_path_problem(project: Path, output: str) -> str | None:
+    """Pastikan satu output yang sudah ada tidak mengarah ke luar root."""
+    target = project / output
+    try:
+        target.resolve().relative_to(project.resolve())
+    except ValueError:
+        return f"{output}: output keluar dari root"
+    except (OSError, RuntimeError) as error:
+        return f"{output}: output tidak dapat diperiksa: {error}"
+    return None
+
+
+def _write_rendered(project: Path, rendered: Sequence[RenderedFigure]) -> tuple[str, ...]:
+    """Tulis PNG hasil render lalu manifest secara atomik."""
+    try:
+        for figure in rendered:
+            _write_atomic(project / figure.output, figure.data)
+        _write_atomic(project / MANIFEST_RELATIVE, _manifest_bytes(rendered))
+    except OSError as error:
+        return (f"output tidak dapat ditulis: {error}",)
+    return ()
+
+
+def _remove_stale_outputs(
+    project: Path,
+    rendered: Sequence[RenderedFigure],
+) -> tuple[str, ...]:
+    """Hapus gambar di figures/out yang tidak ada di manifest baru."""
+    outputs, problems = _discover_outputs(project)
+    result = list(problems)
+    keep = {figure.output for figure in rendered}
+    removed: list[str] = []
+    for output in sorted(outputs):
+        if output in keep:
+            continue
+        try:
+            outputs[output].unlink()
+        except OSError as error:
+            result.append(f"{output}: output tanpa manifest tidak dapat dihapus: {error}")
+            continue
+        removed.append(output)
+    for output in removed:
+        print(f"figures: hapus output tanpa manifest: {output}")
+    return tuple(result)
+
+
 def render_figures(
     root: str | Path,
     *,
@@ -370,10 +473,18 @@ def render_figures(
     validator: ImageValidator | None = None,
 ) -> tuple[str, ...]:
     """Render semua sumber lalu tulis manifest secara atomik."""
-    project = Path(root).resolve()
+    try:
+        project = Path(root).resolve()
+    except (OSError, RuntimeError) as error:
+        return (f"root tidak dapat dibaca: {error}",)
     sources, problems = _discover_sources(project)
     if problems:
         return problems
+    if not sources:
+        return ("tidak ada source figures di figures/src",)
+    output_problem = _output_directory_problem(project)
+    if output_problem:
+        return (output_problem,)
     active_runner = runner or _run_command
     active_validator = validator or _validate_png
     active_environment = os.environ if environment is None else environment
@@ -408,22 +519,33 @@ def render_figures(
                     data=data,
                 )
             )
-    try:
-        for figure in rendered:
-            _write_atomic(project / figure.output, figure.data)
-        _write_atomic(project / MANIFEST_RELATIVE, _manifest_bytes(rendered))
-    except OSError as error:
-        return (f"output tidak dapat ditulis: {error}",)
-    return ()
+    for figure in rendered:
+        problem = _output_path_problem(project, figure.output)
+        if problem:
+            return (problem,)
+    write_problems = _write_rendered(project, rendered)
+    if write_problems:
+        return write_problems
+    return _remove_stale_outputs(project, rendered)
 
 
 def check_figures(root: str | Path) -> tuple[str, ...]:
     """Periksa manifest, hash sumber, hash output, dan keberadaan berkas."""
-    project = Path(root).resolve()
+    try:
+        project = Path(root).resolve()
+    except (OSError, RuntimeError) as error:
+        return (f"root tidak dapat dibaca: {error}",)
     entries, problems = _read_manifest(project)
     sources, discovery = _discover_sources(project)
     result = list(problems)
     result.extend(discovery)
+    output_problem = _output_directory_problem(project)
+    outputs: dict[str, Path] = {}
+    if output_problem:
+        result.append(output_problem)
+    else:
+        outputs, output_problems = _discover_outputs(project)
+        result.extend(output_problems)
     for source in sorted(sources):
         if source not in entries:
             result.append(f"{source}: source tanpa entri manifest")
@@ -449,6 +571,10 @@ def check_figures(root: str | Path) -> tuple[str, ...]:
             continue
         if _sha256(output_data) != entry.output_sha256:
             result.append(f"{entry.output}: hash output berubah")
+    known_outputs = {entry.output for entry in entries.values()}
+    for output in sorted(outputs):
+        if output not in known_outputs:
+            result.append(f"{output}: output tanpa entri manifest")
     return tuple(result)
 
 
@@ -460,7 +586,10 @@ def strict_figures(
     validator: ImageValidator | None = None,
 ) -> tuple[str, ...]:
     """Periksa manifest lalu bandingkan hasil render byte dengan PNG yang ada."""
-    project = Path(root).resolve()
+    try:
+        project = Path(root).resolve()
+    except (OSError, RuntimeError) as error:
+        return (f"root tidak dapat dibaca: {error}",)
     problems = check_figures(project)
     if problems:
         return problems
@@ -519,8 +648,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     root = args.root
-    if not root.is_dir():
-        parser.error(f"root bukan direktori: {root}")
+    try:
+        if not root.exists():
+            parser.error(f"root tidak ditemukan: {root}")
+        if not root.is_dir():
+            parser.error(f"root bukan direktori: {root}")
+    except (OSError, RuntimeError) as error:
+        parser.error(f"root tidak dapat dibaca: {error}")
     if args.render:
         problems = render_figures(root)
     elif args.check:

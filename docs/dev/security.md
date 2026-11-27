@@ -58,7 +58,9 @@ dibutuhkan, itu perubahan kode dan kontrak tersendiri.
 
 - Gambar hanya `.png`, `.jpg`, atau `.jpeg`; WebP, SVG, dan GIF ditolak.
 - `autooffice.media.validate` memeriksa path di dalam root, berkas regular,
-  signature PNG/JPEG, ukuran maksimum 32 MiB, dan dimensi 1..20000 piksel.
+  struktur chunk PNG (CRC setiap chunk, minimal satu IDAT, dan IEND panjang 0
+  tanpa data setelahnya) atau marker JPEG sampai EOI, ukuran maksimum 32 MiB,
+  dan dimensi 1..20000 piksel.
 - DOCX memanggil validator sebelum Pandoc; kegagalan menjadi `DOCX-ASSET`.
   Referensi gambar harus inline `![alt](path)`; reference-style
   `![alt][ref]`/`![alt][]`/`![alt]`, URL, dan `data:` ditolak.

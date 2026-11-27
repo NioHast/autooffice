@@ -61,6 +61,7 @@ class BuildReport:
 
     kind: str | None
     output: str | None = None
+    presentation_url: str | None = None
     manifest: str | None = None
     slides: int | None = None
     pages: int | None = None
@@ -86,11 +87,13 @@ class BuildReport:
             "ok": self.ok,
             "kind": self.kind,
             "output": self.output,
+            "presentation_url": self.presentation_url,
             "slides": self.slides,
             "pages": self.pages,
             "warnings": list(self.warnings),
             "issues": [issue.to_dict() for issue in self.issues],
             "manifest": self.manifest,
+            "dry_run": self.dry_run,
         }
 
 

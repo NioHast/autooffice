@@ -14,10 +14,12 @@ jumlah figur, diikuti rincian masalah dengan path relatif.
 Kebijakan manifest:
 
 - proyek dengan ``figures/figures.json`` diperiksa hash sumber, hash output,
-  keberadaan berkas, dan keamanan path;
+  keberadaan berkas, keamanan path, dan gambar asing di ``figures/out/``;
 - direktori ``figures/src`` tanpa ``figures.json`` dianggap gagal karena sumber
   gambar tidak dapat diverifikasi dan tidak boleh lolos diam-diam;
-- direktori ``figures`` tanpa manifest dan tanpa ``src`` bukan proyek;
+- direktori ``figures/out`` tanpa ``figures.json`` juga dianggap gagal karena
+  output tidak dapat diverifikasi;
+- direktori ``figures`` tanpa manifest, ``src``, maupun ``out`` bukan proyek;
 - repo tanpa direktori ``figures`` sama sekali bukan kegagalan.
 
 Pemakaian:
@@ -25,8 +27,10 @@ Pemakaian:
     python tools/quality/check_figures.py --root PATH
 
 Kode keluar: 0 bila semua proyek lulus atau tidak ada proyek figures, 1 bila
-ada masalah manifest atau hash, dan 2 bila hanya ada direktori figures tanpa
-manifest maupun ``figures/src`` sehingga tidak ada manifest untuk diperiksa.
+ada masalah manifest, hash, atau output yatim, dan 2 untuk akar yang tidak ada
+atau bukan direktori, atau bila hanya ada direktori figures tanpa manifest,
+``figures/src``, maupun ``figures/out`` sehingga tidak ada manifest untuk
+diperiksa.
 """
 
 import argparse
@@ -44,6 +48,7 @@ BUILD_PATH = REPO_ROOT / "tools" / "figures" / "build.py"
 FIGURE_DIRECTORY = "figures"
 MANIFEST_NAME = "figures.json"
 SOURCE_DIRECTORY = "src"
+OUTPUT_DIRECTORY = "out"
 IGNORED_DIRECTORIES = frozenset(
     {
         ".git",
@@ -64,6 +69,10 @@ IGNORED_DIRECTORIES = frozenset(
 
 class FigureCheckError(Exception):
     """Kegagalan checker yang dapat dilaporkan tanpa traceback."""
+
+
+class FigureUsageError(FigureCheckError):
+    """Akar pemindaian tidak ada atau bukan direktori."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,7 +128,7 @@ def _figure_count(project: Path) -> int:
     path = project / FIGURE_DIRECTORY / MANIFEST_NAME
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except OSError, UnicodeDecodeError, json.JSONDecodeError:
+    except OSError, RuntimeError, UnicodeDecodeError, json.JSONDecodeError:
         return 0
     return len(payload) if isinstance(payload, dict) else 0
 
@@ -141,9 +150,34 @@ def _load_build_module() -> ModuleType:
     return module
 
 
+def _resolve_scan_root(root: str | Path) -> Path:
+    """Validasi akar pemindaian sebelum os.walk dijalankan."""
+    path = Path(root)
+    try:
+        if not path.exists():
+            raise FigureUsageError(f"akar repo tidak ditemukan: {path}")
+        if not path.is_dir():
+            raise FigureUsageError(f"akar repo bukan direktori: {path}")
+        return path.resolve()
+    except (OSError, RuntimeError) as error:
+        raise FigureUsageError(f"akar repo tidak dapat dibaca: {error}") from error
+
+
+def _is_project(figure_dir: Path) -> bool:
+    """True bila direktori figures punya manifest, sumber, atau output."""
+    return (
+        (figure_dir / MANIFEST_NAME).is_file()
+        or (figure_dir / SOURCE_DIRECTORY).is_dir()
+        or (figure_dir / OUTPUT_DIRECTORY).is_dir()
+    )
+
+
 def _project_result(project: Path, root: Path, build_module: ModuleType) -> ProjectResult:
     """Jalankan check_figures milik modul figures untuk satu proyek."""
-    problems = tuple(str(problem) for problem in build_module.check_figures(project))
+    try:
+        problems = tuple(str(problem) for problem in build_module.check_figures(project))
+    except (OSError, RuntimeError, UnicodeDecodeError) as error:
+        problems = (f"pemeriksaan figures gagal: {error}",)
     return ProjectResult(
         label=_relative_label(root, project),
         figures=_figure_count(project),
@@ -153,7 +187,7 @@ def _project_result(project: Path, root: Path, build_module: ModuleType) -> Proj
 
 def check_repository(root: str | Path = REPO_ROOT) -> Report:
     """Periksa semua proyek figures di bawah akar yang diberikan."""
-    scan_root = Path(root).resolve()
+    scan_root = _resolve_scan_root(root)
     candidates = sorted(
         _iter_figure_directories(scan_root),
         key=lambda path: path.as_posix(),
@@ -164,11 +198,7 @@ def check_repository(root: str | Path = REPO_ROOT) -> Report:
             message="belum ada proyek figures: tidak ditemukan figures/figures.json",
         )
     projects = sorted(
-        (
-            figure_dir.parent
-            for figure_dir in candidates
-            if (figure_dir / MANIFEST_NAME).is_file() or (figure_dir / SOURCE_DIRECTORY).is_dir()
-        ),
+        (figure_dir.parent for figure_dir in candidates if _is_project(figure_dir)),
         key=lambda path: _relative_label(scan_root, path),
     )
     if not projects:
@@ -224,6 +254,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         report = check_repository(args.root)
+    except FigureUsageError as error:
+        print(f"[ERROR] {error}", file=sys.stderr)
+        return 2
     except FigureCheckError as error:
         print(f"[ERROR] {error}", file=sys.stderr)
         return 1

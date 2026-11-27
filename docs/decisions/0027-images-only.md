@@ -100,9 +100,10 @@ Netral:
   PlantUML dan matplotlib.
 - **JPEG untuk foto.** JPEG lebih kecil untuk gambar fotografi dan tidak
   membutuhkan kanal alpha. Kualitasnya cukup untuk aset foto naskah atau deck.
-- **Validasi sederhana.** Keduanya punya signature dan header yang mudah
-  diperiksa, sehingga engine dapat menolak berkas rusak atau format lain tanpa
-  membaca seluruh isi.
+- **Validasi struktur.** Keduanya punya signature dan struktur yang dapat
+  diperiksa tanpa dependency: chunk PNG dengan CRC, IDAT, dan IEND; marker
+  JPEG sampai EOI. Engine menolak berkas rusak, terpotong, atau format lain
+  sebelum build.
 - **Alternatif format ditolak.** SVG membawa referensi eksternal, font, dan
   perilaku rendering yang berbeda antar aplikasi. WebP tidak didukung native
   oleh Word dan PowerPoint. GIF mengizinkan animasi yang tidak dipakai. PDF
