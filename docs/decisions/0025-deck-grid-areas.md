@@ -40,6 +40,10 @@ dan diperiksa, bukan sekadar slot teks dalam satu row.
      areas:  [{name, row, column, column_span, row_span?}]
    ```
 
+   `grid.columns` wajib sama dengan token grid theme, yaitu 12. Spec dengan
+   jumlah kolom lain ditolak `DECK-TEMPLATE`. Setiap `weight` wajib angka
+   positif finite; `.nan` dan `.inf` ditolak saat spec dibaca.
+
 2. Katalog tetap 16 layout dengan nama yang sama. Nama area memakai nama slot
    lama (`title`, `lead`, `points`, `note`, dan seterusnya), sehingga field
    YAML author tidak berubah. Area boleh menempati beberapa baris dan kolom;
@@ -49,16 +53,34 @@ dan diperiksa, bukan sekadar slot teks dalam satu row.
    sudah ada di template dan binder hanya mengisi shape tersebut.
 4. Tipe block author menjadi sembilan: `text`, `bullets`, `metric`, `table`,
    `chart`, `image`, `diagram`, `code`, dan `quote`. `table` menerima
-   `size: s | m | l` dengan default `m`; `code` memakai `{text, language?}`;
-   `quote` memakai `{text, source?}`.
-5. Kapasitas area diperiksa sebelum output final:
-   - tabel: jumlah baris data × tinggi baris varian + header ≤ tinggi area;
-   - code dan quote: jumlah baris × line height ≤ tinggi area;
-   - bila melebihi, build gagal dengan **DECK-FIT**, bukan autofit dan bukan
-     warning diam.
+   `size: s | m | l` dengan ukuran teks sel 13/15/17 pt dan default `m`
+   (15 pt); `code` memakai `{text}`; `quote` memakai `{text, source?}`.
+   `language` bukan field payload code dan tidak dirender.
+5. Kapasitas area dihitung binder saat build:
+   - tabel: `tinggi minimum = Σ baris × tinggi varian + header`; tinggi aktual
+     = `max(minimum, hasil ukur wrap)` dengan tiap baris `max(tinggi varian,
+     hasil ukur wrap sel)`. Ukur memakai metrik Liberation Sans, padding, line
+     height token, dan header; token panjang tanpa spasi dihitung
+     `ceil(lebar_token / lebar_kolom)`. Semua baris termasuk header ≤ tinggi
+     area.
+   - code: wrap mati. Kapasitas karakter per baris =
+     `floor(lebar_area / (0,6 em × size))`; setiap baris harus ≤ kapasitas,
+     karakter lebar (CJK) dihitung 2, dan tab ditolak dengan `DECK-SCHEMA`
+     (indentasi memakai spasi). Total tinggi baris harus ≤ tinggi area.
+   - quote: wrap aktif. Kapasitas per baris =
+     `floor(lebar_area / (0,5 em × size))`; jumlah baris visual per paragraf =
+     `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
+     `source` ikut dihitung. Total tinggi harus ≤ tinggi area.
+   - **semua** overflow tabel, termasuk tabel tanpa `size` yang memakai default
+     `m`, serta overflow code dan quote, gagal dengan **DECK-FIT** saat build,
+     bukan warning yang tetap menulis output.
+   - `check` dan `--dry-run` tidak menghitung kapasitas; keduanya hanya
+     memvalidasi input (schema, template, copy, transkrip, aset). **DECK-FIT**
+     baru muncul saat build.
 6. Ukuran font, tinggi baris tabel per varian, dan line height code/quote
    berasal dari `tokens.yaml` serta `themes.yaml`. Author tidak menulis angka
-   tersebut.
+   tersebut. Estimasi kapasitas code dan quote konservatif dan deterministik,
+   bukan pengukuran font runtime; font tidak di-embed.
 
 ## Konsekuensi
 
@@ -74,6 +96,10 @@ dan diperiksa, bukan sekadar slot teks dalam satu row.
 - **DECK-FIT** menjadi kegagalan build yang nyata. Author harus memperkecil isi,
   memecah slide, atau memilih varian tabel yang lebih kecil; build tidak akan
   mengecilkan font atau memotong isi secara diam-diam.
+- Rincian aturan kapasitas (varian tabel 13/15/17 pt, batas karakter code,
+  estimasi wrap quote) adalah turunan kontrak layout/block dan token. Perubahan
+  nilai rinci tersebut tidak memerlukan ADR baru selama prinsip "semua overflow
+  gagal dengan DECK-FIT" tetap.
 - Tidak ada layout engine runtime baru. Generator tetap menghitung geometri
   sekali; build tidak menghitung ulang posisi.
 
@@ -115,7 +141,10 @@ komposisi 16 layout tetap dapat dinyatakan.
 
 ## Status
 
-Diterima. Perubahan bentuk spec grid areas, daftar 16 layout, himpunan tipe
-block, atau aturan **DECK-FIT** memerlukan ADR baru.
+Diterima. Perubahan bentuk spec grid areas, daftar 16 layout, atau himpunan tipe
+block memerlukan ADR baru. Perubahan rincian aturan **DECK-FIT** — varian tabel
+13/15/17 pt, default `m` 15 pt, kapasitas code/quote, dan cakupan semua tabel —
+tidak memerlukan ADR baru karena aturan itu mengikuti kontrak layout/block dan
+token.
 
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)

@@ -52,15 +52,22 @@ hanya menulis nama area; author tidak menulis `rows`, `areas`, `span`, `type`,
 `role`, atau koordinat. Area opsional yang tidak hadir tidak menggeser area
 lain karena posisi sudah tetap di template.
 
-## min_one_of
+- `weight` row wajib angka positif finite; `.nan` dan `.inf` ditolak.
+- `grid.columns` wajib sama dengan token grid theme, yaitu 12; spec lain
+  ditolak `DECK-TEMPLATE`.
 
-Sebagian layout membutuhkan minimal satu slot dari grup:
+## Aturan min-one dari spec
+
+Sebagian layout membutuhkan minimal satu area dari grup:
 
 - `toc`: `group1`, `group2`, atau `group3`;
 - `kpi`: `kpi1`, `kpi2`, `kpi3`, atau `kpi4`.
 
-Slot lain ditandai wajib atau opsional di `LAYOUT_RULES`. Schema menolak
-slide yang kehilangan slot wajib atau grup minimal satu.
+Grup itu dibentuk dari penanda `min_one` pada spec slot dan diekspos schema
+sebagai `MIN_ONE_GROUPS`, hasil `min_one_groups(spec)`. Tidak ada field
+`min_one_of` terpisah; grup selalu diturunkan dari spec. Slot lain ditandai
+wajib atau opsional di `LAYOUT_RULES`. Schema menolak slide yang kehilangan
+slot wajib atau seluruh anggota grup min-one.
 
 ## Alignment dan komposisi
 
@@ -73,12 +80,30 @@ menggeser area, memperkecil font, atau memotong teks.
 
 ## Kapasitas dan DECK-FIT
 
-- Tabel: jumlah baris data × tinggi baris varian + header harus kurang dari
-  atau sama dengan tinggi area. `size` adalah `s`, `m`, atau `l`; default `m`.
-- Code dan quote: jumlah baris × line height harus kurang dari atau sama
-  dengan tinggi area.
-- Bila melebihi, build gagal dengan **DECK-FIT**. Tidak ada autofit, shrink,
-  ellipsis, atau crop teks otomatis.
+Kapasitas dihitung binder saat build. `check` dan `--dry-run` tidak
+menghitungnya; keduanya berhenti pada validasi input (schema, template, copy,
+transkrip, aset), sehingga **DECK-FIT** baru muncul saat build.
+
+- Tabel: `tinggi minimum = Σ baris × tinggi varian + header`. Tinggi aktual
+  per baris = `max(tinggi varian, hasil ukur wrap sel)`, sehingga total aktual
+  = `max(minimum, hasil ukur wrap)`. Token panjang tanpa spasi dihitung
+  `ceil(lebar_token / lebar_kolom)`. Semua baris termasuk header harus kurang
+  dari atau sama dengan tinggi area. `size` adalah `s` 13 pt, `m` 15 pt
+  (default), atau `l` 17 pt.
+- Code: wrap dimatikan. Kapasitas karakter per baris =
+  `floor(lebar_shape / (0,6 em × size))`; karakter lebar (CJK) dihitung 2 dan
+  tab ditolak `DECK-SCHEMA`. Baris terlalu panjang atau total tinggi melebihi
+  area menjadi **DECK-FIT**.
+- Quote: wrap aktif. Kapasitas per baris =
+  `floor(lebar_shape / (0,5 em × size))`; jumlah baris visual =
+  `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
+  `source` ikut dihitung. Bila melebihi tinggi area, build gagal dengan
+  **DECK-FIT**.
+- Tabel memakai metrik Liberation Sans deterministik; estimasi code dan quote
+  konservatif, bukan pengukuran font runtime. Font tidak di-embed.
+- Semua overflow tabel, code, dan quote gagal dengan **DECK-FIT** saat build.
+  Tidak ada autofit, shrink, ellipsis, warning diam, atau output final yang
+  tetap ditulis.
 - Tabel di atas 12 kolom atau 30 baris data adalah error schema.
 - Gambar dan diagram memakai contain; tidak ada regangan.
 
@@ -95,7 +120,8 @@ boleh menulis koordinat ke PPTX karena ia memakai rect template.
 - Satu template per theme; 16 layout per template.
 - Geometri hanya berasal dari spec/token/template.
 - Area berada di dalam grid dan tidak bertumpuk.
-- Slot wajib dan `min_one_of` ditegakkan schema.
+- `grid.columns` sama dengan token theme (12); setiap `weight` finite.
+- Slot wajib dan grup min-one turunan spec ditegakkan schema.
 - Placeholder unik dan cocok dengan spec.
 - Dua theme hanya berbeda warna.
 - Tidak ada `rows`/`areas` author atau layout custom.

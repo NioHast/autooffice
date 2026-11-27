@@ -5,8 +5,9 @@ serta baseline byte PPTX untuk dua deck v2. Baseline dipakai sebagai pembanding
 saat mengubah engine, filter, `reference.docx`, template deck, atau isi contoh;
 angka di sini bukan jaminan kualitas visual.
 
-Baseline deck v2 terakhir diukur pada commit `2727234` setelah migrasi grid
-areas dan penyesuaian varian tabel; baseline DOCX tidak berubah.
+Baseline deck v2 terakhir diukur dari kode pada commit `2727234` setelah
+migrasi grid areas dan penyesuaian varian tabel; hasilnya dicatat sebagai
+rebaseline pada commit `e8c2bc6`. Baseline DOCX tidak berubah.
 
 ## Daftar Isi
 
@@ -149,10 +150,13 @@ diukur sekali di `bc14f4e`); hasilnya sama dan template tidak berubah.
 
 ### Re-baseline grid areas dan varian tabel
 
-Re-baseline pada `2727234` mengukur ulang kedua deck setelah migrasi spec v2 ke
-grid areas dan penyesuaian varian tabel `s`/`m`/`l`. Jumlah slide tidak
-berubah: demo 26 slide, metpen 15 slide; warning kedua deck tetap kosong.
-Template tidak berubah sejak `5f60606`, jadi kedua hash template tetap sama.
+Pengukuran dijalankan pada kode `2727234` setelah migrasi spec v2 ke grid
+areas dan penyesuaian varian tabel `s`/`m`/`l`. Commit `e8c2bc6` adalah commit
+rebaseline yang mencatat hash hasil pengukuran itu ke `docs/dev/baseline.md`,
+`docs/dev/deck-baseline.json`, dan test corpus; commit tersebut tidak mengubah
+engine atau output deck. Jumlah slide tidak berubah: demo 26 slide, metpen 15
+slide; warning kedua deck tetap kosong. Template tidak berubah sejak `5f60606`,
+jadi kedua hash template tetap sama.
 
 | Artefak | Hash baru |
 | --- | --- |
@@ -183,9 +187,9 @@ tabel, picture, dan notes tidak berubah jumlahnya: demo 4 chart, 2 tabel,
 
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-27 untuk re-baseline grid areas dan varian tabel pada
-  `2727234`; pengukuran sebelumnya `5f60606`, `bc14f4e`, dan verifikasi
-  `8cae8d8` tetap tercatat di atas.
+- Tanggal 2026-11-27 untuk pengukuran grid areas dan varian tabel pada kode
+  `2727234`, dicatat sebagai rebaseline pada `e8c2bc6`; pengukuran sebelumnya
+  `5f60606`, `bc14f4e`, dan verifikasi `8cae8d8` tetap tercatat di atas.
 - AutoOffice 4.0.0, PlantUML 1.2026.10 (jar lokal), Java 21.0.13 Temurin.
 - `AUTOOFFICE_PLANTUML` dan `AUTOOFFICE_JAVA` menunjuk instalasi lokal.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.

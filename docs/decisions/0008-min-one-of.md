@@ -67,4 +67,9 @@ menyembunyikan kontrak di kode dan menduplikasi aturan validasi.
 
 Diterima. Perubahan bentuk atau semantik `min_one_of` memerlukan ADR baru.
 
+Catatan implementasi deck v2: field `min_one_of` di atas adalah keputusan F2
+yang historis. Schema v2 menurunkan grup dari penanda `min_one` pada spec slot
+dan mengeksposnya sebagai `MIN_ONE_GROUPS`; semantik "minimal satu anggota
+grup" tidak berubah.
+
 [Rencana AutoOffice](../../AUTO_OFFICE_PLAN.md)
