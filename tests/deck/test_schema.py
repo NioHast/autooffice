@@ -1365,20 +1365,19 @@ def _spec_with_body_kind(kind: str) -> Spec:
     return _spec_with_body_kinds((kind,))
 
 
-def test_code_payload_keeps_indentation_and_language() -> None:
+def test_code_payload_keeps_indentation_and_only_text() -> None:
     deck = validate_deck(
         _payload(
             "prose",
             title="Kode",
-            body={"text": "if x:\n    pass", "language": "python"},
+            body={"kind": "code", "text": "if x:\n    pass"},
         ),
         spec=_spec_with_body_kind("code"),
     )
     block = next(item for item in deck.slides[0].blocks if item.slot == "body")
 
     assert block.kind == "code"
-    assert block.payload["text"] == "if x:\n    pass"
-    assert block.payload["language"] == "python"
+    assert block.payload == {"text": "if x:\n    pass"}
 
 
 def test_quote_payload_accepts_optional_source() -> None:
@@ -1423,7 +1422,7 @@ def test_quote_payload_rejects_unknown_field() -> None:
     assert caught.value.path == "slides[0].body.author"
 
 
-def test_code_payload_without_language_omits_key() -> None:
+def test_code_payload_contains_only_text() -> None:
     deck = validate_deck(
         _payload("prose", title="Kode", body={"kind": "code", "text": "print('halo')"}),
         spec=_spec_with_body_kind("code"),
@@ -1431,7 +1430,24 @@ def test_code_payload_without_language_omits_key() -> None:
     block = next(item for item in deck.slides[0].blocks if item.slot == "body")
 
     assert block.kind == "code"
-    assert "language" not in block.payload
+    assert block.payload == {"text": "print('halo')"}
+
+
+def test_code_payload_rejects_tab_character() -> None:
+    with pytest.raises(DeckError) as caught:
+        validate_deck(
+            _payload(
+                "prose",
+                title="Kode",
+                body={"kind": "code", "text": "if x:\n\tpass"},
+            ),
+            spec=_spec_with_body_kind("code"),
+        )
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].body.text"
+    assert "karakter tab" in caught.value.message
+    assert "spasi" in caught.value.message
 
 
 def test_code_payload_rejects_non_text() -> None:
@@ -1547,18 +1563,18 @@ def test_table_size_accepts_small_and_large(tmp_path: Path) -> None:
         assert block.payload["size"] == size
 
 
-def test_body_accepts_code_with_language() -> None:
+def test_body_accepts_explicit_code() -> None:
     deck = validate_deck(
         _payload(
             "prose",
             title="Kode",
-            body={"text": "print('halo')", "language": "python"},
+            body={"kind": "code", "text": "print('halo')"},
         )
     )
     block = next(item for item in deck.slides[0].blocks if item.slot == "body")
 
     assert block.kind == "code"
-    assert block.payload["language"] == "python"
+    assert block.payload == {"text": "print('halo')"}
 
 
 def test_body_accepts_quote_with_source() -> None:
@@ -1595,11 +1611,6 @@ def test_body_accepts_explicit_kind_without_optional_field() -> None:
         ({"text": "Paragraf biasa"}, "text", {"text": "Paragraf biasa"}),
         ({"kind": "text", "text": "Paragraf eksplisit"}, "text", {"text": "Paragraf eksplisit"}),
         (
-            {"text": "print('halo')", "language": "python"},
-            "code",
-            {"text": "print('halo')", "language": "python"},
-        ),
-        (
             {"text": "Kutipan uji", "source": "Wawancara"},
             "quote",
             {"text": "Kutipan uji", "source": "Wawancara"},
@@ -1611,7 +1622,7 @@ def test_body_accepts_explicit_kind_without_optional_field() -> None:
             {"text": "Kutipan tanpa sumber"},
         ),
     ],
-    ids=("text", "kind-text", "language-code", "source-quote", "kind-code", "kind-quote"),
+    ids=("text", "kind-text", "source-quote", "kind-code", "kind-quote"),
 )
 def test_body_payload_kind_is_deterministic(
     body: dict[str, object],
@@ -1623,6 +1634,22 @@ def test_body_payload_kind_is_deterministic(
 
     assert block.kind == expected_kind
     assert block.payload == expected_payload
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"text": "print('halo')", "language": "python"},
+        {"kind": "code", "text": "print('halo')", "language": "python"},
+    ],
+    ids=("tanpa-kind", "dengan-kind"),
+)
+def test_body_rejects_language_field_as_unknown(body: dict[str, object]) -> None:
+    with pytest.raises(DeckError) as caught:
+        validate_deck(_payload("prose", title="Kode", body=body))
+
+    assert caught.value.code == DECK_UNKNOWN_KEY
+    assert caught.value.path == "slides[0].body.language"
 
 
 def test_body_requires_kind_when_text_not_accepted() -> None:

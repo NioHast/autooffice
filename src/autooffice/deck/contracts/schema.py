@@ -323,7 +323,7 @@ CONTRACT = Contract(
         Case(
             "DECK-SCHEMA-21: blok code diterima area body",
             lambda: _valid(
-                lambda: validate_deck(_prose_body({"text": "print('halo')", "language": "python"}))
+                lambda: validate_deck(_prose_body({"kind": "code", "text": "print('halo')"}))
             ),
             True,
         ),

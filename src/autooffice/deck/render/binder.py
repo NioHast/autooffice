@@ -6,6 +6,7 @@ import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
+from math import ceil
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -56,11 +57,6 @@ class TableFit:
 
     required_height_pt: float
     available_height_pt: float
-
-    @property
-    def overflows(self) -> bool:
-        """True bila tinggi isi melebihi rect placeholder."""
-        return self.required_height_pt > self.available_height_pt
 
 
 @dataclass(frozen=True, slots=True)
@@ -600,7 +596,12 @@ def _allocated_row_heights(
 
 
 def _wrapped_line_count(text: str, width_pt: float, size_pt: float, *, bold: bool) -> int:
-    """Hitung jumlah baris hasil wrap teks pada lebar sel."""
+    """Hitung jumlah baris hasil wrap teks pada lebar sel.
+
+    Kata yang lebih lebar dari kolom dipecah menjadi beberapa baris visual
+    sebanyak ``ceil(lebar kata / lebar kolom)``. Tanpa itu URL panjang tanpa
+    spasi dihitung satu baris dan lolos dari pemeriksaan kapasitas tabel.
+    """
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     line_count = 0
     for raw_line in normalized.split("\n"):
@@ -616,7 +617,12 @@ def _wrapped_line_count(text: str, width_pt: float, size_pt: float, *, bold: boo
                 continue
             if current:
                 wrapped += 1
-            current = word
+            word_width = _text_width_pt(word, size_pt, bold=bold)
+            if word_width > width_pt:
+                wrapped += max(1, ceil(word_width / width_pt)) - 1
+                current = ""
+            else:
+                current = word
         line_count += wrapped
     return max(1, line_count)
 
@@ -799,15 +805,15 @@ class AsposeBinder:
         code = self._theme.code
         overlong = capacity.code_overlong_lines(lines, rect.width, code.size_pt)
         if overlong:
-            index, length = overlong[0]
+            index, width = overlong[0]
             limit = capacity.code_columns(rect.width, code.size_pt)
             raise _fit_error(
                 shape_name,
                 self._slide_index,
-                capacity.code_line_width_pt(length, code.size_pt),
+                capacity.code_line_width_pt(width, code.size_pt),
                 rect.width,
                 f"kode {shape_name.removeprefix('ph_')!r} baris {index + 1} memuat "
-                f"{length} karakter, maksimum {limit} karakter",
+                f"{width} unit lebar, maksimum {limit} unit",
             )
         required = len(lines) * code.size_pt * code.line_height
         if required > rect.height:

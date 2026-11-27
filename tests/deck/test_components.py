@@ -31,6 +31,27 @@ def _template_copy(tmp_path: Path) -> Path:
     return target
 
 
+def _resize_shape(
+    template: Path,
+    slide_index: int,
+    name: str,
+    *,
+    new_name: str | None = None,
+    height_pt: float,
+    width_pt: float | None = None,
+) -> None:
+    """Ganti nama opsional dan patok ukuran satu shape untuk uji kapasitas."""
+    presentation = Presentation(str(template))
+    slide = presentation.slides[slide_index]
+    shape = next(item for item in slide.shapes if item.name == name)
+    if new_name is not None:
+        shape.name = new_name
+    shape.height = Pt(height_pt)
+    if width_pt is not None:
+        shape.width = Pt(width_pt)
+    presentation.save(str(template))
+
+
 def _rename_content_shape(
     template: Path,
     name: str,
@@ -39,14 +60,14 @@ def _rename_content_shape(
     width_pt: float | None = None,
 ) -> None:
     """Ganti nama shape isi content dan patok ukuran area untuk kapasitas."""
-    presentation = Presentation(str(template))
-    slide = presentation.slides[2]
-    shape = next(item for item in slide.shapes if item.name == "ph_points")
-    shape.name = name
-    shape.height = Pt(height_pt)
-    if width_pt is not None:
-        shape.width = Pt(width_pt)
-    presentation.save(str(template))
+    _resize_shape(
+        template,
+        2,
+        "ph_points",
+        new_name=name,
+        height_pt=height_pt,
+        width_pt=width_pt,
+    )
 
 
 def _clone_with_slot(template: Path, layout: str, slot: str) -> AsposeBinder:
@@ -162,10 +183,46 @@ def test_fill_code_rejects_line_longer_than_monospace_capacity(tmp_path: Path) -
     error = caught.value
     assert error.code == DECK_FIT
     assert "slides[0].code" in error.path
-    assert "200 karakter" in error.message
-    assert "maksimum 113 karakter" in error.message
+    assert "200 unit lebar" in error.message
+    assert "maksimum 113 unit" in error.message
     assert "butuh 1440.0 pt" in error.message
     assert "tersedia 816.0 pt" in error.message
+
+
+def test_fill_code_counts_cjk_characters_as_two_units(tmp_path: Path) -> None:
+    template = _template_copy(tmp_path)
+    _rename_content_shape(template, "ph_code", height_pt=300)
+    binder = _clone_with_slot(template, "content", "ph_code")
+
+    try:
+        with pytest.raises(DeckError) as caught:
+            binder.fill_code("ph_code", "漢" * 57)
+    finally:
+        binder.close()
+
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert "slides[0].code" in error.path
+    assert "114 unit lebar" in error.message
+    assert "maksimum 113 unit" in error.message
+
+
+def test_fill_quote_counts_cjk_characters_as_two_units(tmp_path: Path) -> None:
+    template = _template_copy(tmp_path)
+    _rename_content_shape(template, "ph_quote", height_pt=30, width_pt=400)
+    binder = _clone_with_slot(template, "content", "ph_quote")
+
+    try:
+        with pytest.raises(DeckError) as caught:
+            binder.fill_quote("ph_quote", "漢" * 30)
+    finally:
+        binder.close()
+
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert "slides[0].quote" in error.path
+    assert "butuh 48.0 pt" in error.message
+    assert "tersedia 30.0 pt" in error.message
 
 
 def test_fill_quote_uses_italic_and_smaller_source_paragraph(tmp_path: Path) -> None:
@@ -264,6 +321,26 @@ def test_fill_quote_rejects_one_long_paragraph_that_only_overflows_after_wrap(
     assert "slides[0].quote" in error.path
     assert "butuh 72.0 pt" in error.message
     assert "tersedia 60.0 pt" in error.message
+
+
+def test_replace_table_counts_long_url_without_spaces_as_wrapped_lines(
+    tmp_path: Path,
+) -> None:
+    template = _template_copy(tmp_path)
+    _resize_shape(template, 6, "ph_table1", height_pt=60)
+    binder = _clone_with_slot(template, "table", "ph_table1")
+    url = "https://example.com/" + "a" * 300
+
+    try:
+        with pytest.raises(DeckError) as caught:
+            binder.replace_table("ph_table1", TableIR(columns=("URL",), rows=((url,),)))
+    finally:
+        binder.close()
+
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert "slides[0].table1" in error.path
+    assert "tabel 'table1' meluap" in error.message
 
 
 @pytest.mark.parametrize("size", ["s", "m", "l"])

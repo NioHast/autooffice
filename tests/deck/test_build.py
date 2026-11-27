@@ -191,6 +191,23 @@ def _table_deck(
     )
 
 
+def _prose_deck(body: dict[str, object]) -> str:
+    """Susun deck YAML satu slide prose dengan payload body yang diberikan."""
+    return (
+        "schema: autooffice.deck/v2\n"
+        "meta:\n"
+        "  title: Prosa Uji\n"
+        "  author: Penulis\n"
+        "theme:\n"
+        "  name: indigo\n"
+        "slides:\n"
+        "  - id: s01\n"
+        "    layout: prose\n"
+        "    title: Prosa Uji\n"
+        "    body: " + json.dumps(body, ensure_ascii=False) + "\n"
+    )
+
+
 def _png_bytes(width: int, height: int) -> bytes:
     """Buat PNG berukuran tetap untuk menguji geometri contain."""
     stream = io.BytesIO()
@@ -597,6 +614,71 @@ def test_build_renders_notes_exactly(tmp_path: Path) -> None:
     assert presentation.slides[1].has_notes_slide is False
 
 
+def test_build_prose_code_body_passes_verifier(tmp_path: Path) -> None:
+    source = tmp_path / "code.yaml"
+    source.write_text(
+        _prose_deck({"kind": "code", "text": "print('halo')\nbaris kedua"}),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    result = build_deck(source, output)
+
+    assert result.warnings == ()
+    verify_output(output, load_deck(source))
+    presentation = Presentation(str(output))
+    shape = _shape(presentation.slides[0], "body")
+    assert [paragraph.text for paragraph in shape.text_frame.paragraphs] == [
+        "print('halo')",
+        "baris kedua",
+    ]
+
+
+def test_build_prose_quote_body_with_source_passes_verifier(tmp_path: Path) -> None:
+    source = tmp_path / "quote.yaml"
+    source.write_text(
+        _prose_deck(
+            {
+                "kind": "quote",
+                "text": "Kutipan uji",
+                "source": "Wawancara",
+            }
+        ),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    result = build_deck(source, output)
+
+    assert result.warnings == ()
+    verify_output(output, load_deck(source))
+    presentation = Presentation(str(output))
+    shape = _shape(presentation.slides[0], "body")
+    assert [paragraph.text for paragraph in shape.text_frame.paragraphs] == [
+        "Kutipan uji",
+        "Wawancara",
+    ]
+
+
+def test_build_prose_code_overflow_raises_deck_fit_without_output(tmp_path: Path) -> None:
+    source = tmp_path / "code.yaml"
+    source.write_text(
+        _prose_deck({"kind": "code", "text": "\n".join(["baris"] * 17)}),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
+
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert error.path == "slides[0].body"
+    assert "butuh 275.4 pt" in error.message
+    assert "tersedia 263.4 pt" in error.message
+    assert not output.exists()
+
+
 def test_table_overflow_raises_deck_fit_without_warning_or_output(tmp_path: Path) -> None:
     columns = [f"Kolom {index}" for index in range(1, 13)]
     rows = [
@@ -617,7 +699,7 @@ def test_table_overflow_raises_deck_fit_without_warning_or_output(tmp_path: Path
     assert error.code == DECK_FIT
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
-    assert "butuh 4579.2 pt" in error.message
+    assert "butuh 5119.2 pt" in error.message
     assert "tersedia 259.3 pt" in error.message
     assert not output.exists()
 
@@ -642,7 +724,7 @@ def test_table_explicit_size_overflow_raises_deck_fit(tmp_path: Path) -> None:
     assert error.code == DECK_FIT
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
-    assert "butuh 4579.2 pt" in error.message
+    assert "butuh 5119.2 pt" in error.message
     assert "tersedia 259.3 pt" in error.message
     assert not output.exists()
 

@@ -589,19 +589,28 @@ def _chart_payload(value: object, path: str) -> tuple[dict[str, object], ChartIR
 
 
 def _code_payload(value: object, path: str) -> dict[str, object]:
-    """Validasi blok kode literal; indentasi dan baris dipertahankan."""
+    """Validasi blok kode literal; hanya ``text`` yang masuk payload.
+
+    Indentasi dan baris dipertahankan. Karakter tab ditolak karena kapasitas
+    code dihitung per kolom monospace dan indentasi wajib memakai spasi.
+    ``language`` bukan field payload: payload ``{text, language}`` pada area
+    yang menerima text diproses sebagai text lalu ditolak sebagai field asing.
+    """
     mapping = _mapping(value, path)
-    _reject_unknown(mapping, frozenset({"text", "language"}), path)
+    _reject_unknown(mapping, frozenset({"text"}), path)
     text_path = _field(path, "text")
     raw_text = _require(mapping, "text", path)
     if not isinstance(raw_text, str):
         _fail(DECK_SCHEMA, text_path, "wajib berupa teks")
     if not raw_text.strip():
         _fail(DECK_SCHEMA, text_path, "wajib berisi teks tidak kosong")
-    payload: dict[str, object] = {"text": raw_text}
-    if "language" in mapping:
-        payload["language"] = _text(mapping["language"], _field(path, "language"))
-    return payload
+    if "\t" in raw_text:
+        _fail(
+            DECK_SCHEMA,
+            text_path,
+            "kode tidak boleh memuat karakter tab; gunakan spasi untuk indentasi",
+        )
+    return {"text": raw_text}
 
 
 def _quote_payload(value: object, path: str) -> dict[str, object]:
@@ -662,22 +671,22 @@ def _discriminator_kind(
     kinds: tuple[str, ...],
     path: str,
 ) -> str | None:
-    """Pilih kind dari diskriminator opsional ``language`` atau ``source``."""
-    for key, kind in (("language", "code"), ("source", "quote")):
-        if key not in mapping:
-            continue
-        if kind not in kinds:
-            _fail(DECK_SCHEMA, path, _kind_required(kinds))
-        return kind
-    return None
+    """Pilih kind dari diskriminator opsional ``source``."""
+    if "source" not in mapping:
+        return None
+    if "quote" not in kinds:
+        _fail(DECK_SCHEMA, path, _kind_required(kinds))
+    return "quote"
 
 
 def _area_payload(rule: AreaRule, value: object, path: str) -> tuple[str, object]:
     """Pilih kind author yang diterima area secara deterministik.
 
-    Aturan: ``kind`` eksplisit selalu menang; tanpa ``kind``, ``language``
-    memilih code dan ``source`` memilih quote; bila tidak ada diskriminator dan
-    area menerima text, payload menjadi text; selain itu ``kind`` wajib diisi.
+    Aturan: ``kind`` eksplisit selalu menang; tanpa ``kind``, ``source``
+    memilih quote; bila tidak ada diskriminator dan area menerima text, payload
+    menjadi text; selain itu ``kind`` wajib diisi. ``language`` bukan
+    diskriminator, sehingga payload ``{text, language}`` diproses sebagai text
+    dan field asing itu ditolak oleh validator text.
     Area dengan satu kind non-teks langsung memakai kind tersebut.
     """
     kinds = rule.accepted_kinds
