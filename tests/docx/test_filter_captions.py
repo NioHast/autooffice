@@ -354,6 +354,26 @@ def test_code_and_math_are_untouched() -> None:
     assert _top_level_texts(result["blocks"]) == ["Tabel 1.1 Data"]
 
 
+@pytest.mark.parametrize(
+    "marker",
+    ["<!-- tabel-transparan -->", "<!-- TABEL-TRANSPARAN -->"],
+)
+def test_layout_table_caption_is_not_numbered(marker: str) -> None:
+    document = _document(
+        [
+            _header(1, "Bab"),
+            {"t": "RawBlock", "c": ["html", marker]},
+            _table(_caption("Tata letak")),
+            _table(_caption("Data")),
+        ],
+        _labels(),
+    )
+
+    result = captions.apply(document, {})
+
+    assert _top_level_texts(result["blocks"]) == ["Tata letak", "Tabel 1.1 Data"]
+
+
 def test_disabled_captions_leave_document_unchanged() -> None:
     document = _document(
         [_header(1, "Bab"), _table(_caption("Data"))],

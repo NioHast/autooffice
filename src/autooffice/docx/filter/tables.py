@@ -31,7 +31,7 @@ from ..reference_styles import (
     TABLE_LAYOUT_STYLE,
     TABLE_ROLE_STYLE_IDS,
 )
-from ..validate.markers import TABLE_TRANSPARENT_MARKER_NAMES, marker_name
+from .markers import is_layout_marker
 
 __all__ = [
     "TABLE_CELL_CENTER_STYLE",
@@ -63,7 +63,7 @@ def _style_blocks(value: object) -> Any:
             if isinstance(item, dict) and item.get("t") == "Table":
                 previous = value[index - 1] if index else None
                 result.append(
-                    _style_layout_table(item) if _is_layout_marker(previous) else _style_table(item)
+                    _style_layout_table(item) if is_layout_marker(previous) else _style_table(item)
                 )
             else:
                 result.append(_style_blocks(item))
@@ -73,19 +73,6 @@ def _style_blocks(value: object) -> Any:
     if value.get("t") == "Table":
         return _style_table(value)
     return {key: _style_blocks(item) for key, item in value.items()}
-
-
-def _is_layout_marker(block: object) -> bool:
-    """True bila blok adalah ``RawBlock`` html marker ``tabel-transparan``."""
-    if not isinstance(block, dict) or block.get("t") != "RawBlock":
-        return False
-    content = block.get("c")
-    if not isinstance(content, list) or len(content) < 2 or content[0] != "html":
-        return False
-    text = content[1]
-    if not isinstance(text, str):
-        return False
-    return marker_name(text) in TABLE_TRANSPARENT_MARKER_NAMES
 
 
 def _style_layout_table(table: dict[str, Any]) -> dict[str, Any]:

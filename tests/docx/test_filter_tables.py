@@ -259,6 +259,24 @@ def test_paragraph_between_marker_and_table_breaks_marker() -> None:
     assert body == ["TableCell", "TableCell"]
 
 
+def test_code_block_between_marker_and_table_breaks_marker() -> None:
+    marker = {"t": "RawBlock", "c": ["html", "<!-- tabel-transparan -->"]}
+    code = {"t": "CodeBlock", "c": [["", [], []], "kode"]}
+    document = _document(
+        marker,
+        code,
+        _table(_row("Kiri", "Kanan"), _row("satu", "dua")),
+    )
+
+    result = tables.apply(document, {})
+
+    table = result["blocks"][2]
+    assert not any(pair[0] == "custom-style" for pair in table["c"][0][2])
+    header, body = _block_styles(result)
+    assert header == ["TableHeader", "TableHeader"]
+    assert body == ["TableCell", "TableCell"]
+
+
 def test_table_without_caption_marker_keeps_content_style() -> None:
     marker = {"t": "RawBlock", "c": ["html", "<!-- tabel-tanpa-caption -->"]}
     document = _document(marker, _table(_row("Kiri", "Kanan"), _row("satu", "dua")))
@@ -405,6 +423,9 @@ def test_pandoc_writes_role_pstyle_for_each_cell(tmp_path: Path) -> None:
         styles = etree.fromstring(archive.read("word/styles.xml"))
 
     table = next(document.iter(_tag("tbl")))
+    table_style = table.find(f"{_tag('tblPr')}/{_tag('tblStyle')}")
+    assert table_style is not None
+    assert table_style.get(_tag("val")) == "Table"
     rows = table.findall(_tag("tr"))
     assert len(rows) == 4
     assert sum(len(row.findall(_tag("tc"))) for row in rows) == 12

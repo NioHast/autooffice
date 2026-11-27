@@ -10,9 +10,10 @@ Skrip ini opt-in dan tidak dipanggil gate. Pemakaian:
 
 ``--check`` mengiterasi semua tabel tingkat dokumen. Tabel isi harus memakai
 header center+bold, body sesuai style peran, dan border 1 pt hitam. Tabel
-layout (``TableLayout``/``FigureTable``) harus tanpa border. Daftar rapat dan
-longgar hanya dilaporkan agar perubahan perataan dapat dibandingkan dengan
-hasil sebelumnya.
+header-only valid: semua sel header diperiksa dan ketiadaan body tidak
+menggagalkan. Tabel layout (``TableLayout``/``FigureTable``) harus tanpa
+border. Daftar rapat dan longgar hanya dilaporkan agar perubahan perataan
+dapat dibandingkan dengan hasil sebelumnya.
 
 Batasan: tabel bersarang dan sel gabungan tidak diukur per kolom karena
 ``Table.Cell(row, column)`` tidak lagi menunjuk satu kolom logis. ``--pages``
@@ -80,14 +81,19 @@ def _table_roles(table: Any) -> tuple[dict[str, Any] | None, dict[str, Any] | No
     return header, body
 
 
-def _body_columns(table: Any) -> list[dict[str, Any]]:
-    """Ukur paragraf pertama setiap sel body pada baris kedua satu tabel."""
-    if table.Rows.Count < 2:
+def _row_columns(table: Any, row: int) -> list[dict[str, Any]]:
+    """Ukur paragraf pertama setiap sel pada satu baris tabel."""
+    if table.Rows.Count < row:
         return []
     return [
-        _paragraph(table.Cell(2, index).Range.Paragraphs(1))
+        _paragraph(table.Cell(row, index).Range.Paragraphs(1))
         for index in range(1, table.Columns.Count + 1)
     ]
+
+
+def _body_columns(table: Any) -> list[dict[str, Any]]:
+    """Ukur paragraf pertama setiap sel body pada baris kedua satu tabel."""
+    return _row_columns(table, 2)
 
 
 def _border(border: Any) -> dict[str, int]:
@@ -127,7 +133,9 @@ def _table(table: Any, index: int) -> dict[str, Any]:
         "index": index,
         "style": style,
         "is_layout": style in TABLE_LAYOUT_STYLES,
+        "rows": table.Rows.Count,
         "header": header,
+        "header_columns": _row_columns(table, 1),
         "body": body,
         "body_columns": _body_columns(table),
         "borders": _borders(table),
@@ -197,22 +205,31 @@ def _check_content_table(table: dict[str, Any]) -> list[str]:
     prefix = f"tabel {table['index']}"
     failures: list[str] = []
     header = table.get("header")
-    body = table.get("body")
-    if header is None:
+    headers = table.get("header_columns") or ([] if header is None else [header])
+    if not headers:
         failures.append(f"{prefix}: header tidak ditemukan")
-    else:
-        if header["alignment"] != HEADER_ALIGNMENT:
+    for index, cell in enumerate(headers, start=1):
+        if cell["style"] != "TableHeader":
             failures.append(
-                f"{prefix}: header align {header['alignment']}, diharapkan {HEADER_ALIGNMENT}"
+                f"{prefix}: header kolom {index} style {cell['style']}, diharapkan TableHeader"
             )
-        if header["bold"] != BOLD:
-            failures.append(f"{prefix}: header bold {header['bold']}, diharapkan {BOLD}")
-    if body is None:
-        failures.append(f"{prefix}: baris body tidak ditemukan")
-    else:
-        failures.extend(_body_alignment_failure(prefix, "body", body))
-    for index, column in enumerate(table.get("body_columns") or [], start=1):
-        failures.extend(_body_alignment_failure(prefix, f"body kolom {index}", column))
+        if cell["alignment"] != HEADER_ALIGNMENT:
+            failures.append(
+                f"{prefix}: header kolom {index} align {cell['alignment']}, "
+                f"diharapkan {HEADER_ALIGNMENT}"
+            )
+        if cell["bold"] != BOLD:
+            failures.append(
+                f"{prefix}: header kolom {index} bold {cell['bold']}, diharapkan {BOLD}"
+            )
+    body = table.get("body")
+    if table.get("rows", 2) >= 2:
+        if body is None:
+            failures.append(f"{prefix}: baris body tidak ditemukan")
+        else:
+            failures.extend(_body_alignment_failure(prefix, "body", body))
+            for index, column in enumerate(table.get("body_columns") or [], start=1):
+                failures.extend(_body_alignment_failure(prefix, f"body kolom {index}", column))
     borders = table.get("borders") or {}
     if not borders:
         failures.append(f"{prefix}: border tidak ditemukan")

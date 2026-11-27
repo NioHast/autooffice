@@ -17,6 +17,9 @@ MARKDOWN = MarkdownIt("commonmark").enable("table")
 
 INLINE_CODE_RE = re.compile(r"(`+)(.*?)\1")
 _CODE_TOKEN_TYPES = frozenset({"fence", "code_block"})
+# Baris kode disamarkan dengan sentinel non-kosong agar pemeriksa adjacency
+# tidak melewatinya seperti baris kosong.
+MASKED_LINE = "\x00"
 _HTML_CODE_OPEN_RE = re.compile(r"<(pre|code)(?:\s[^>]*)?>", re.IGNORECASE)
 _HTML_CODE_CLOSE_RE = {
     "pre": re.compile(r"</pre\s*>", re.IGNORECASE),
@@ -25,6 +28,7 @@ _HTML_CODE_CLOSE_RE = {
 
 __all__ = [
     "INLINE_CODE_RE",
+    "MASKED_LINE",
     "find_marker_spans",
     "inline_code_text",
     "mask_inline_code",
@@ -247,10 +251,13 @@ def masked_lines(
     """Samarkan baris kode, code span, dan HTML ``<pre>``/``<code>``.
 
     Baris kode berasal dari ``token.map`` token ``fence`` dan ``code_block``.
-    Posisi baris tetap; isi kode diganti spasi. Code span backtick yang
-    melewati baris dalam blok inline yang sama dan ``<code>``/``<pre>`` ikut
-    disamarkan; code span tidak melewati baris kosong atau batas blok inline,
-    dan ``<pre>`` tanpa penutup berlaku sampai akhir dokumen. Inline code di
+    Posisi baris tetap; isi kode diganti spasi. Baris kode utuh diganti
+    ``MASKED_LINE`` yang bukan baris kosong, sehingga marker/caption di atas
+    blok kode tidak dianggap beradjacency dengan tabel di bawahnya. Code span
+    backtick yang melewati baris dalam blok inline yang sama dan
+    ``<code>``/``<pre>`` ikut disamarkan; code span tidak melewati baris kosong
+    atau batas blok inline, dan ``<pre>`` tanpa penutup berlaku sampai akhir
+    dokumen. Inline code di
     dalam marker hanya dipertahankan bila ``preserve_marker_code=True``.
     """
 
@@ -293,5 +300,5 @@ def masked_lines(
 
     result = "".join(masked).split("\n")
     for index in code_lines:
-        result[index] = ""
+        result[index] = MASKED_LINE
     return result

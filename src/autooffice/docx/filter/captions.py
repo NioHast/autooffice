@@ -24,6 +24,7 @@ from typing import Any
 
 from ..errors import FilterError
 from . import meta, roles
+from .markers import is_layout_marker
 
 __all__ = ["apply"]
 
@@ -273,14 +274,20 @@ def _process_table(
     state: _State,
     config: _CaptionConfig,
     in_table: bool,
+    *,
+    layout: bool = False,
 ) -> None:
-    """Tangani caption tabel lalu telusuri isi sel dengan penanda tabel."""
+    """Tangani caption tabel lalu telusuri isi sel dengan penanda tabel.
+
+    Tabel layout tidak diberi prefix nomor; caption sumbernya, bila ada,
+    dibiarkan tanpa nomor karena marker menandainya sebagai tata letak.
+    """
     content = table.get("c")
     if not isinstance(content, list):
         if in_table:
             return
         raise FilterError("CAPTION-NODE", "node Table tidak memiliki isi")
-    if not in_table:
+    if not in_table and not layout:
         if len(content) < 2:
             raise FilterError("CAPTION-NODE", "node Table tidak memiliki caption")
         _process_caption(content[1], state, "table", config, False)
@@ -326,8 +333,18 @@ def _process_header(header: Mapping[str, Any], state: _State, in_table: bool) ->
 def _visit(value: object, state: _State, config: _CaptionConfig, in_table: bool) -> None:
     """Telusuri node blok secara topdown dan proses tabel, gambar, serta header."""
     if isinstance(value, list):
-        for item in value:
-            _visit(item, state, config, in_table)
+        for index, item in enumerate(value):
+            if isinstance(item, Mapping) and item.get("t") == "Table":
+                previous = value[index - 1] if index else None
+                _process_table(
+                    item,
+                    state,
+                    config,
+                    in_table,
+                    layout=is_layout_marker(previous),
+                )
+            else:
+                _visit(item, state, config, in_table)
         return
     if not isinstance(value, Mapping):
         return

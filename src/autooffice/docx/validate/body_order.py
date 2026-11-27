@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from .errors import BODY_ORDER_CODE
-from .fences import masked_lines
+from .fences import MASKED_LINE, masked_lines
 
 __all__ = ["BodyOrderIssue", "check_body_order"]
 
@@ -115,7 +115,7 @@ def check_body_order(
         return []
     masked = masked_lines(text)
     front_matter_end = _front_matter_end(masked)
-    if not any(line.strip() for line in masked[front_matter_end:]):
+    if not any(line.strip() and line != MASKED_LINE for line in masked[front_matter_end:]):
         return []
     start = _body_order_start(masked, front_matter_end)
     first_heading_one = _first_heading(masked, start, 1)
