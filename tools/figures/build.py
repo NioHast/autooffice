@@ -295,6 +295,9 @@ def _render_source(
     runner: CommandRunner,
 ) -> bytes:
     """Render satu sumber ke destination dan kembalikan byte PNG-nya."""
+    root = root.resolve()
+    source = source.resolve()
+    destination = destination.resolve()
     relative = source.relative_to(root).as_posix()
     if source.suffix.lower() == ".puml":
         command = _plantuml_command(source, destination, environment)
@@ -367,7 +370,7 @@ def render_figures(
     validator: ImageValidator | None = None,
 ) -> tuple[str, ...]:
     """Render semua sumber lalu tulis manifest secara atomik."""
-    project = Path(root)
+    project = Path(root).resolve()
     sources, problems = _discover_sources(project)
     if problems:
         return problems
@@ -416,7 +419,7 @@ def render_figures(
 
 def check_figures(root: str | Path) -> tuple[str, ...]:
     """Periksa manifest, hash sumber, hash output, dan keberadaan berkas."""
-    project = Path(root)
+    project = Path(root).resolve()
     entries, problems = _read_manifest(project)
     sources, discovery = _discover_sources(project)
     result = list(problems)
@@ -457,7 +460,7 @@ def strict_figures(
     validator: ImageValidator | None = None,
 ) -> tuple[str, ...]:
     """Periksa manifest lalu bandingkan hasil render byte dengan PNG yang ada."""
-    project = Path(root)
+    project = Path(root).resolve()
     problems = check_figures(project)
     if problems:
         return problems
