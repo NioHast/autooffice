@@ -18,14 +18,10 @@ slides:
     notes: |
       Buka dengan alasan konsolidasi. Satu model isi dipakai untuk semua target.
       Deck ini menjadi bukti penerimaan AutoOffice.
-    kicker: "DEMO AUTOOFFICE 2026"
     title: "Komponen Presentasi AutoOffice"
     subtitle: "Dari angka sampai diagram, semua layout tampil dalam satu deck."
     author: "Tim AutoOffice"
     role: "Disusun sebagai bukti penerimaan"
-    summary:
-      value: "16"
-      label: "Layout"
 
   - id: s02
     layout: cover

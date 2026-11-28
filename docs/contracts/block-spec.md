@@ -53,7 +53,8 @@ untuk block chart.
 - `bullets`: field `items` wajib, berisi minimal satu string. Tidak ada field
   `ordered`.
 - `table`: `columns` dan `rows` wajib; `size` opsional dengan nilai `s`, `m`,
-  atau `l` dan default `m`; `emphasis_column` opsional.
+  atau `l` dan default `m`; `emphasis_column` opsional. Kolom pertama body
+  selalu bold dari token; header memakai teks accent bold dan border bawah.
 - `chart`: `kind`, `title`, `alt`, `categories`, dan `series` wajib;
   `orientation`, `unit`, dan `legend` opsional.
 - `metric`: `value` dan `label` wajib; `status` hanya diterima pada slot KPI.
@@ -106,8 +107,10 @@ Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 - `table`: jumlah sel setiap baris sama dengan jumlah kolom; minimal satu
   kolom dan satu baris data; maksimum 12 kolom dan 30 baris data. Header adalah
   `columns`, bukan baris pertama `rows`. Tanpa merged cell, nested table,
-  rowspan, atau colspan. `size` memilih tinggi baris dan ukuran teks tabel dari
-  token; `s` 13 pt, `m` 15 pt (default), dan `l` 17 pt. Semua varian memakai
+  rowspan, atau colspan. Header memakai 14 pt bold accent dengan border bawah
+  accent; kolom pertama body selalu bold. `size` memilih ukuran teks body dari
+  token; `s` 11 pt, `m` 13 pt (default), dan `l` 15 pt. Tinggi baris header dan
+  body berasal dari token yang sama untuk semua varian. Semua varian memakai
   pemeriksaan kapasitas yang sama.
 - `chart`: `bar`, `line`, atau `donut`; batas seri dan kategori ada di
   [chart-contract.md](chart-contract.md). Chart native di PPTX dan linked
@@ -141,7 +144,7 @@ mengulang rumus itu. Yang menjadi aturan block:
 - Quote memakai wrap aktif dan menghitung baris `source`.
 - Kapasitas yang terlampaui menghasilkan **DECK-FIT**, bukan autofit, shrink,
   atau warning yang tetap menulis output.
-- Tinggi baris tabel per varian serta ukuran dan line height code/quote berasal
+- Tinggi baris tabel, padding, border header, serta ukuran dan line height code/quote berasal
   dari token dan theme, bukan YAML author.
 
 ## Statistik dan isi turunan
@@ -172,7 +175,7 @@ mengulang rumus itu. Yang menjadi aturan block:
   `position`, `span`, `role`, atau style inline.
 - Field wajib tidak boleh kosong atau hanya spasi.
 - `image.alt` wajib non-kosong; `chart.alt` wajib non-kosong.
-- `table.size` hanya `s`, `m`, atau `l`; default `m` dengan teks 15 pt.
+- `table.size` hanya `s`, `m`, atau `l`; default `m` dengan teks 13 pt.
 - Tabel wajib native di PPTX dan Google Slides, bukan gambar atau kumpulan
   shape.
 - Chart wajib native di PPTX dan linked Sheets chart di Google Slides.
@@ -190,7 +193,7 @@ mengulang rumus itu. Yang menjadi aturan block:
 | Pemilihan kind payload deterministik dan area tanpa `text` mewajibkan `kind`. | `tests/deck/test_schema.py` |
 | `image.alt` kosong dan format SVG ditolak. | `tests/deck/test_schema.py` |
 | Tabel tidak persegi, melewati batas, atau `size` tidak sah ditolak. | `tests/deck/test_schema.py` |
-| Varian tabel memilih ukuran teks 13/15/17 pt dan tinggi minimum token. | `tests/deck/test_components.py` |
+| Varian tabel memilih ukuran teks 11/13/15 pt dan tinggi baris token. | `tests/deck/test_components.py` |
 | Chart dengan nilai tidak sama panjang ditolak. | `tests/deck/test_schema.py` |
 | Code dan quote memvalidasi field wajib serta field asing; `language` dan tab hanya ditolak pada code. | `tests/deck/test_schema.py` |
 | Code menolak baris melebihi kapasitas monospace, termasuk karakter lebar; quote menolak wrap yang melebihi area. | `tests/deck/test_components.py` |

@@ -40,11 +40,12 @@ lebar slide, dan tinggi row berasal dari
 [`tokens.yaml`](../../src/autooffice/design/data/tokens.yaml). Author tidak
 menulis angka geometri.
 
-Spec v2 mendefinisikan row berbobot dan **area** bernama. Setiap area punya
-`row`, `column`, `column_span`, dan `row_span` opsional; area boleh menempati
-beberapa baris atau kolom, tidak boleh bertumpuk, dan harus berada di dalam
-grid. Nama area sama dengan nama slot author (`title`, `lead`, `points`,
-`note`, dan seterusnya).
+Spec v2 mendefinisikan row berbobot dan **area** bernama untuk layout grid.
+Cover, content, table, dan closing memakai `frame: true` dengan rect absolut
+dalam inci. Area grid punya `row`, `column`, `column_span`, dan `row_span`
+opsional; area frame punya `x`, `y`, `width`, dan `height`. Area tidak boleh
+bertumpuk dan harus berada di dalam kanvas. Nama area sama dengan nama slot
+author (`title`, `lead`, `points`, `note`, dan seterusnya).
 
 Generator template menghitung posisi shape dari row, area, bobot relatif, dan
 token. Binder mempertahankan rect shape tersebut; ia tidak menghitung ulang
@@ -56,7 +57,8 @@ author.
 
 - Family tampilan: Arial.
 - Ukuran, bobot, tracking, dan line-height berasal dari token dan template.
-- `cover` memakai ukuran judul cover; layout lain memakai ukuran judul biasa.
+- `cover` dan `closing` memakai ukuran judul cover; layout lain memakai ukuran
+  judul biasa.
 - Author tidak menulis ukuran font, warna, atau bobot.
 - Template tidak menanam font. Liberation Sans dipakai untuk mengukur tabel;
   estimasi code dan quote mengikuti
@@ -81,7 +83,11 @@ Prinsip pemilihan:
 - Gunakan `background`, `flow`, `comparison`, atau `matrix` untuk struktur.
 - Gunakan `chart`, `table`, `chart-split`, `image-full`, atau `image-split`
   untuk data dan media.
-- Gunakan `toc` untuk peta bagian dan `closing` untuk penutup.
+- Gunakan `toc` untuk peta bagian dan `closing` untuk penutup. Cover dan
+  closing berlatar putih dengan bar accent kiri; semua layout lain berlatar
+  `background`.
+- Nomor slide muncul di semua layout kecuali cover dan tidak menggeser area
+  konten.
 
 Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, atau
 `custom` di v2. `code` dan `quote` bukan nama layout; keduanya block yang
@@ -121,10 +127,12 @@ Math adalah isi teks, bukan block:
 
 ## Tabel dan media
 
-- Tabel native, header dari `columns`, tanpa merged cell.
+- Tabel native, header dari `columns`, tanpa merged cell. Header memakai
+  teks accent bold 14 pt dengan border bawah accent; kolom pertama body selalu
+  bold. Tabel duduk langsung di background tanpa kartu.
 - Maksimum 12 kolom dan 30 baris data.
 - `size` opsional `s`, `m`, atau `l`; default `m`. Varian memilih ukuran teks
-  sel dan tinggi baris dari token: `s` 13 pt, `m` 15 pt, `l` 17 pt.
+  sel dan tinggi baris dari token: `s` 11 pt, `m` 13 pt, `l` 15 pt.
 - `emphasis_column` opsional dan menyorot satu kolom pada block tabel. Layout
   `comparison` tidak menyediakan area tabel; field ini tidak berlaku di sana.
 - Kapasitas tabel mengikuti

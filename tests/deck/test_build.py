@@ -351,15 +351,33 @@ def test_table_header_and_zebra_styles_come_from_theme(tmp_path: Path) -> None:
     assert str(header_run.font.color.rgb) == theme.table.header_color.lstrip("#").upper()
     assert str(table.cell(1, 0).fill.fore_color.rgb) == theme.table.body_fill.lstrip("#").upper()
     assert (
-        str(table.cell(2, 0).fill.fore_color.rgb)
-        == theme.table.body_alt_fill.lstrip("#").upper()
+        str(table.cell(2, 0).fill.fore_color.rgb) == theme.table.body_alt_fill.lstrip("#").upper()
     )
     assert (
-        str(table.cell(1, 1).fill.fore_color.rgb)
-        == theme.table.emphasis_fill.lstrip("#").upper()
+        str(table.cell(1, 1).fill.fore_color.rgb) == theme.table.emphasis_fill.lstrip("#").upper()
     )
     assert emphasized_run.font.bold is True
     assert str(emphasized_run.font.color.rgb) == theme.table.emphasis_color.lstrip("#").upper()
+
+
+def test_table_first_column_body_is_bold(tmp_path: Path) -> None:
+    source = tmp_path / "table.yaml"
+    source.write_text(
+        _table_deck(["Nama", "Nilai"], [["A", "1"], ["B", "2"]]),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+
+    presentation = Presentation(str(output))
+    table_shape = next(shape for shape in presentation.slides[0].shapes if shape.has_table)
+    table = table_shape.table
+    first = table.cell(1, 0).text_frame.paragraphs[0].runs[0]
+    second = table.cell(1, 1).text_frame.paragraphs[0].runs[0]
+    assert first.font.bold is True
+    assert second.font.bold is False
+    assert table.cell(0, 0).text_frame.paragraphs[0].runs[0].font.bold is True
 
 
 def test_table_borders_follow_header_bottom_rule(tmp_path: Path) -> None:

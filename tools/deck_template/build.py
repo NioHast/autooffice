@@ -121,28 +121,27 @@ def _role_style(theme: Theme, role: str, layout_id: str) -> TextStyle:
             typography.tracking_em,
         )
     elif role == "title":
-        if layout_id == "cover":
+        if layout_id in {"cover", "closing"}:
             size = typography.cover_title_pt
             line_height = typography.cover_title_line_height
         else:
             size = typography.title_pt
             line_height = typography.title_line_height
         weight, color, tracking = weights[2], colors.ink, typography.tracking_em
-    elif role == "subtitle":
-        size, weight, color, tracking = (
-            typography.lead_pt,
-            weights[2],
-            colors.accent_deep,
-            typography.tracking_em,
-        )
-        line_height = typography.lead_line_height
     elif role == "lead":
-        size, weight, color, tracking = (
-            typography.lead_pt,
-            weights[1],
-            colors.ink_secondary,
-            typography.tracking_em,
-        )
+        if layout_id == "cover":
+            size, weight, color = (
+                typography.lead_pt,
+                weights[2],
+                colors.accent_deep,
+            )
+        else:
+            size, weight, color = (
+                typography.lead_pt,
+                weights[0],
+                colors.muted,
+            )
+        tracking = typography.tracking_em
         line_height = typography.lead_line_height
     elif role == "body":
         size, weight, color, tracking = (
@@ -383,7 +382,10 @@ def _add_cover_decor(
     bar.fill.solid()
     bar.fill.fore_color.rgb = _rgb(theme.colors.accent)
     bar.line.fill.background()
-    subtitle = next((area for area in layout.areas if area.name == "subtitle"), None)
+    subtitle = next(
+        (area for area in layout.areas if area.name in {"subtitle", "lead"}),
+        None,
+    )
     if subtitle is None:
         return
     _, top, _, height = area_rect(subtitle, heights, grid)
@@ -563,9 +565,7 @@ def _render_layout(
     theme: Theme,
 ) -> None:
     heights = (
-        ()
-        if layout.frame
-        else row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+        () if layout.frame else row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
     )
     alignment = _paragraph_alignment(layout.align)
     for area in layout.areas:
@@ -646,7 +646,7 @@ def _apply_background(slide: Slide, theme: Theme, layout_id: str) -> None:
     fill = slide.background.fill
     fill.solid()
     fill.fore_color.rgb = _rgb(
-        theme.colors.surface if layout_id == "cover" else theme.colors.background
+        theme.colors.surface if layout_id in {"cover", "closing"} else theme.colors.background
     )
 
 
@@ -802,7 +802,7 @@ def build_deck(spec: Spec, theme: Theme) -> bytes:
     for layout_spec in spec.layouts:
         slide = presentation.slides.add_slide(layout)
         _apply_background(slide, theme, layout_spec.layout_id)
-        if layout_spec.layout_id == "cover":
+        if layout_spec.layout_id in {"cover", "closing"}:
             heights = (
                 ()
                 if layout_spec.frame

@@ -261,7 +261,10 @@ def _deck_spec() -> Spec:
 
 
 def _area_cell(area: Area) -> str:
-    """Render satu area sebagai nama dan koordinat grid."""
+    """Render satu area sebagai nama dan koordinat grid atau frame."""
+    if area.rect is not None:
+        values = ", ".join(f"{value / 914400:.2f}" for value in area.rect)
+        return f"`{area.name}` ({values})"
     return f"`{area.name}` ({area.row}, {area.column}, {area.column_span}, {area.row_span})"
 
 
@@ -271,7 +274,7 @@ def deck_catalog_table(spec: Spec | None = None) -> str:
     layout_rows = [
         (
             f"`{layout.layout_id}`",
-            str(len(layout.rows)),
+            "frame" if layout.frame else str(len(layout.rows)),
             "; ".join(_area_cell(area) for area in layout.areas),
         )
         for layout in current.layouts
@@ -293,7 +296,7 @@ def deck_catalog_table(spec: Spec | None = None) -> str:
             summary,
             "**Layout**",
             _table(
-                ("Layout", "Row", "Area (nama, row, column, column_span, row_span)"),
+                ("Layout", "Row / frame", "Area (nama, koordinat)"),
                 layout_rows,
             ),
             "**Slot**",

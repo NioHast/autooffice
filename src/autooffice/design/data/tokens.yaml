@@ -57,6 +57,7 @@ typography:
 # muat (ukuran font x line height + padding).
 table:
   header_bold: true
+  first_column_bold: true
   header_fill: "#FFFFFF"
   header_color: "#4F46E5"
   body_fill: "#FFFFFF"

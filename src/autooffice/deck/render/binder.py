@@ -75,6 +75,7 @@ class _CellRole:
     header: bool = False
     emphasis: bool = False
     striped: bool = False
+    first_column: bool = False
 
 
 @runtime_checkable
@@ -147,6 +148,7 @@ class _TableStyle:
     body_pt: float
     header_bold: bool
     body_bold: bool
+    first_column_bold: bool
     header_fill: str
     header_color: str
     body_fill: str
@@ -472,6 +474,7 @@ def _table_style(theme: Theme, size: str | None, path: str) -> _TableStyle:
         body_pt=variant.size_pt,
         header_bold=theme.table.header_bold,
         body_bold=theme.typography.weights[0] >= 600,
+        first_column_bold=theme.table.first_column_bold,
         header_fill=theme.table.header_fill,
         header_color=theme.table.header_color,
         body_fill=theme.table.body_fill,
@@ -507,7 +510,11 @@ def _column_widths(
         widths = [_text_width_pt(table.columns[index], style.header_pt, bold=style.header_bold)]
         for row in table.rows:
             if index < len(row):
-                bold = style.body_bold or table.emphasis_column == index + 1
+                bold = (
+                    style.body_bold
+                    or (style.first_column_bold and index == 0)
+                    or table.emphasis_column == index + 1
+                )
                 widths.append(_text_width_pt(row[index], style.body_pt, bold=bold))
         padding = style.padding_left_pt + style.padding_right_pt
         natural.append(max(1, round((max(widths, default=0.0) + padding) * 100)))
@@ -528,15 +535,7 @@ def _row_required_heights(
     style: _TableStyle,
 ) -> tuple[float, ...]:
     """Hitung tinggi minimum setiap baris dari token dan wrap sel."""
-    heights = [
-        _row_required_height_pt(
-            table.columns,
-            column_widths_pt,
-            style,
-            header=True,
-            row_height_pt=style.header_row_height_pt,
-        )
-    ]
+    heights = [_row_required_height_pt(table.columns, column_widths_pt, style, header=True)]
     for row in table.rows:
         heights.append(
             _row_required_height_pt(
@@ -544,7 +543,6 @@ def _row_required_heights(
                 column_widths_pt,
                 style,
                 header=False,
-                row_height_pt=style.body_row_height_pt,
                 emphasis_column=table.emphasis_column,
             )
         )
@@ -589,18 +587,21 @@ def _row_required_height_pt(
     style: _TableStyle,
     *,
     header: bool,
-    row_height_pt: float,
     emphasis_column: int | None = None,
 ) -> float:
     """Ukur tinggi satu baris; tinggi token menjadi batas bawah."""
     size_pt = style.header_pt if header else style.body_pt
     padding = style.padding_top_pt + style.padding_bottom_pt
-    row_height = row_height_pt
+    row_height = style.header_row_height_pt if header else style.body_row_height_pt
     for column_index, value in enumerate(values):
         if column_index >= len(column_widths_pt):
             continue
         emphasis = not header and emphasis_column == column_index + 1
-        bold = style.header_bold if header else style.body_bold or emphasis
+        bold = (
+            style.header_bold
+            if header
+            else style.body_bold or (style.first_column_bold and column_index == 0) or emphasis
+        )
         available = max(
             1.0,
             column_widths_pt[column_index] - style.padding_left_pt - style.padding_right_pt,
@@ -648,7 +649,11 @@ def _fill_cell(
         else style.body_color
     )
     size_pt = style.header_pt if role.header else style.body_pt
-    bold = style.header_bold if role.header else style.body_bold or role.emphasis
+    bold = (
+        style.header_bold
+        if role.header
+        else style.body_bold or (style.first_column_bold and role.first_column) or role.emphasis
+    )
     border_color = _color(style.border_color)
 
     cell.cell_format.fill_format.fill_type = FillType.SOLID
@@ -790,17 +795,17 @@ class AsposeBinder:
             body.append(_new_paragraph(prototype))
         typography = self._theme.typography
         color = _color(self._theme.colors.ink)
-        for index, (paragraph, line) in enumerate(
-            zip(text_frame.paragraphs, lines, strict=True)
-        ):
+        for index, (paragraph, line) in enumerate(zip(text_frame.paragraphs, lines, strict=True)):
             paragraph.portions[0].text = line
             properties = paragraph.portions[0].portion_format
             properties.font_height = (
                 typography.author_pt if index == 0 else typography.affiliation_pt
             )
-            properties.font_bold = NullableBool.TRUE if (
-                index == 0 or index == 1 or index == len(lines) - 1
-            ) else NullableBool.FALSE
+            properties.font_bold = (
+                NullableBool.TRUE
+                if (index == 0 or index == 1 or index == len(lines) - 1)
+                else NullableBool.FALSE
+            )
             properties.latin_font = FontData(typography.family)
             properties.font_italic = NullableBool.FALSE
             properties.fill_format.fill_type = FillType.SOLID
@@ -947,6 +952,7 @@ class AsposeBinder:
                     _CellRole(
                         emphasis=table.emphasis_column == column_index + 1,
                         striped=row_index % 2 == 0,
+                        first_column=column_index == 0,
                     ),
                 )
         shapes.remove(placeholder)

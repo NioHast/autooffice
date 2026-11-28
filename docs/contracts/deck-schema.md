@@ -155,7 +155,7 @@ code.
   [kontrak chart](chart-contract.md).
 - Tabel maksimum 12 kolom dan 30 baris data; setiap baris harus selebar
   `columns`; `size` hanya `s`, `m`, atau `l`. Varian teks tabel adalah `s`
-  13 pt, `m` 15 pt (default), dan `l` 17 pt.
+  11 pt, `m` 13 pt (default), dan `l` 15 pt.
 - Semua angka chart finite; panjang `values` sama dengan `categories`.
 - Semua overflow tabel, code, dan quote menghasilkan `DECK-FIT`, bukan
   warning yang tetap menulis output.

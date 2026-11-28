@@ -20,7 +20,7 @@ from autooffice.deck.template.contract import (
 from autooffice.deck.template.spec import SpecError, parse_spec
 from autooffice.design.theme import resolve_theme
 
-EXPECTED_COUNTS = (8, 6, 8, 10, 11, 17, 7, 7, 4, 5, 7, 5, 5, 7, 11, 17)
+EXPECTED_COUNTS = (8, 9, 8, 10, 11, 17, 7, 7, 4, 7, 7, 5, 5, 7, 11, 17)
 
 
 def _template_path(theme: str) -> Traversable:

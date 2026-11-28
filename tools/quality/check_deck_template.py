@@ -180,8 +180,7 @@ def _title_color_problems(presentation: PresentationType, theme: str) -> list[st
         actual = str(runs[0].font.color.rgb)
         if actual != ink:
             problems.append(
-                f"template-{theme}.pptx slide {index} judul berwarna {actual}, "
-                f"diharapkan ink {ink}"
+                f"template-{theme}.pptx slide {index} judul berwarna {actual}, diharapkan ink {ink}"
             )
     return problems
 

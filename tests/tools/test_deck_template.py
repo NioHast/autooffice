@@ -245,7 +245,7 @@ def test_template_samples_match_spec(theme: str) -> None:
 
 
 @pytest.mark.parametrize("theme", THEME_NAMES)
-def test_cover_text_is_left_and_closing_text_is_centered(theme: str) -> None:
+def test_cover_and_closing_text_is_left(theme: str) -> None:
     presentation = Presentation(TEMPLATE_DIR / f"template-{theme}.pptx")
     slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
     cover = _shapes_by_name(slides["cover"])
@@ -254,10 +254,10 @@ def test_cover_text_is_left_and_closing_text_is_centered(theme: str) -> None:
 
     assert _alignments(cover["ph_title"]) == (PP_ALIGN.LEFT,)
     assert _alignments(cover["ph_author"]) == (PP_ALIGN.LEFT,)
-    assert _alignments(closing["ph_title"]) == (PP_ALIGN.CENTER,)
+    assert _alignments(closing["ph_title"]) == (PP_ALIGN.LEFT,)
     assert _alignments(cover["ph_summary_value"]) == (PP_ALIGN.LEFT,)
     assert _alignments(cover["ph_summary_label"]) == (PP_ALIGN.LEFT,)
-    assert _alignments(closing["ph_note"]) == (PP_ALIGN.CENTER,)
+    assert _alignments(closing["ph_note"]) == (PP_ALIGN.LEFT,)
 
     points = _alignments(content["ph_points"])
     assert points

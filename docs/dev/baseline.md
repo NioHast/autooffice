@@ -5,8 +5,9 @@ serta baseline byte PPTX untuk dua deck v2. Baseline dipakai sebagai pembanding
 saat mengubah engine, filter, `reference.docx`, template deck, atau isi contoh;
 angka di sini bukan jaminan kualitas visual.
 
-Baseline deck v2 dan DOCX terakhir diukur pada rebaseline 28 November 2026
-setelah figures dirender ulang dengan `-secure -nometadata`. Sebelumnya,
+Baseline deck v2 terakhir diukur pada rebaseline desain deck v2 di branch
+`feat/design-probe`. Baseline DOCX terakhir diukur pada rebaseline 28 November
+2026 setelah figures dirender ulang dengan `-secure -nometadata`. Sebelumnya,
 rebaseline di branch `chore/rebaseline` mengukur deck setelah contoh memakai
 gambar statis dan subtitle showcase `s17` berubah, serta DOCX setelah caption
 native, gambar contoh menjadi PNG statis, dan pipeline PlantUML DOCX dihapus.
@@ -266,11 +267,29 @@ dan template tidak berubah. Demo, showcase tema indigo, dan showcase tema
 byte-identik. Hash baru dicatat di [`deck-baseline.json`](deck-baseline.json)
 dan `examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
 
+### Re-baseline desain deck v2
+
+Desain deck v2 diterapkan ke seluruh 16 layout: judul `ink`, lead muted,
+kartu putih pada layout yang memakai surface, bar catatan, nomor slide di semua
+layout kecuali cover, closing putih mengikuti cover, serta tabel dengan header
+accent dan kolom pertama body bold. Template kedua theme diregenerasi dari
+token/spec yang sama, sehingga hash template dan artefak deck berubah.
+
+Cover demo dan showcase tidak lagi memakai `summary` metrik atau kicker; role
+penulis tetap didukung sebagai field cover. Isi slide lain, jumlah slide,
+jumlah chart/tabel/picture/notes, dan warning tidak berubah: demo 26 slide dan
+showcase 29 slide; warning keduanya kosong. Demo dan showcase tema indigo serta
+showcase tema `hitam` masing-masing dibangun dua kali ke direktori berbeda dan
+`cmp` byte-identik. Hash baru dicatat di
+[`deck-baseline.json`](deck-baseline.json) dan
+`examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
+
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-28 untuk rebaseline figures terakhir di branch
-  `chore/figures-refresh` (`0f9cdc8`, di-merge di `b7f3e0d`); pengukuran grid
-  areas `2727234`/`e8c2bc6` dan sebelumnya tetap tercatat di atas.
+- Tanggal 2026-11-28 untuk rebaseline desain deck v2 di branch
+  `feat/design-probe`; rebaseline figures terakhir di branch
+  `chore/figures-refresh` (`0f9cdc8`, di-merge di `b7f3e0d`), dan pengukuran
+  grid areas `2727234`/`e8c2bc6` tetap tercatat di atas.
 - AutoOffice 4.0.0; gambar PNG/JPEG sudah dirender di `figures/out/`.
 - Tidak ada environment PlantUML/Java yang diperlukan build.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.

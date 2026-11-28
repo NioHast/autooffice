@@ -42,9 +42,9 @@ layouts:
     areas:
       - {name: title, row: 0, column: 0, column_span: 12}
       - {name: lead, row: 1, column: 0, column_span: 12}
-      - {name: group1, row: 2, column: 0, column_span: 4}
-      - {name: group2, row: 2, column: 4, column_span: 4}
-      - {name: group3, row: 2, column: 8, column_span: 4}
+      - {name: group1, row: 2, column: 0, column_span: 4, surface: card}
+      - {name: group2, row: 2, column: 4, column_span: 4, surface: card}
+      - {name: group3, row: 2, column: 8, column_span: 4, surface: card}
   content:
     frame: true
     areas:
@@ -122,17 +122,13 @@ layouts:
       - {name: subtitle, row: 1, column: 0, column_span: 12}
       - {name: diagram1, row: 2, column: 0, column_span: 12}
   closing:
-    align: center
-    rows:
-      - weight: 1.3
-      - weight: 1.0
-      - weight: 0.9
-      - weight: 0.6
+    frame: true
+    align: left
     areas:
-      - {name: title, row: 0, column: 0, column_span: 12}
-      - {name: lead, row: 1, column: 0, column_span: 12}
-      - {name: contact, row: 2, column: 0, column_span: 12}
-      - {name: note, row: 3, column: 0, column_span: 12}
+      - {name: title, x: 0.9, y: 1.28, width: 10.9, height: 2.2}
+      - {name: lead, x: 0.9, y: 3.72, width: 10.9, height: 0.42}
+      - {name: contact, x: 0.9, y: 4.72, width: 8.0, height: 1.95}
+      - {name: note, x: 0.9, y: 6.67, width: 10.9, height: 0.69}
   prose:
     rows:
       - weight: 1.0
@@ -214,7 +210,7 @@ slots:
   # Teks judul dan pendukung.
   kicker: {type: text, role: kicker, sample: "LAPORAN KINERJA 2026"}
   title: {type: text, role: title, sample: "Judul Slide", required: true}
-  subtitle: {type: text, role: subtitle, sample: "Subjudul yang menjelaskan isi deck"}
+  subtitle: {type: text, role: lead, sample: "Subjudul yang menjelaskan isi deck"}
   author: {type: text, role: author, sample: "Nama Penyusun", required: true}
   lead: {type: text, role: lead, sample: "Satu kalimat yang merangkum pesan utama slide ini"}
   body: {type: text, role: body, sample: "Paragraf isi yang menjelaskan pesan utama slide ini", accepts: [text, code, quote], required: true}

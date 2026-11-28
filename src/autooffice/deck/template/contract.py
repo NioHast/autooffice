@@ -79,6 +79,15 @@ class _ExpectedShape:
     exact: bool = True
 
 
+@dataclass(frozen=True, slots=True)
+class _CheckContext:
+    """Slot, grid, dan theme yang dipakai pemeriksaan satu template."""
+
+    slots: Mapping[str, SlotSpec]
+    grid: Grid
+    theme: Theme
+
+
 def _fail(path: str, message: str) -> Never:
     """Lempar error kontrak template."""
     raise DeckError(DECK_TEMPLATE, message, path=path)
@@ -216,11 +225,10 @@ def _geometry_violations(
     index: int,
     contract: _LayoutContract,
     slide: Slide,
-    slots: Mapping[str, SlotSpec],
-    grid: Grid,
-    theme: Theme,
+    context: _CheckContext,
 ) -> tuple[str, ...]:
     """Bandingkan rect shape dengan rect area yang dihitung dari spec."""
+    grid = context.grid
     heights = (
         ()
         if contract.layout.frame
@@ -231,7 +239,7 @@ def _geometry_violations(
     }
     prefix = f"slides[{index}] layout {contract.layout.layout_id!r}"
     violations: list[str] = []
-    for expected in _expected_shapes(contract, slots, heights, grid, theme):
+    for expected in _expected_shapes(contract, context.slots, heights, grid, context.theme):
         shape = shapes.get(expected.name)
         if shape is None:
             continue
@@ -326,6 +334,7 @@ def check_template(
         violations.append(
             f"jumlah slide {len(slides)} tidak sama dengan jumlah layout {len(contracts)}"
         )
+    context = _CheckContext(spec.slots, grid, resolved_theme)
     for index, slide in enumerate(slides):
         if index >= len(contracts):
             violations.append(f"slides[{index}] kelebihan slide tanpa layout")
@@ -333,9 +342,7 @@ def check_template(
             continue
         contract = contracts[index]
         violations.extend(_slide_violations(index, contract, slide))
-        violations.extend(_geometry_violations(
-            index, contract, slide, spec.slots, grid, resolved_theme
-        ))
+        violations.extend(_geometry_violations(index, contract, slide, context))
         violations.extend(_surface_violations(index, contract, slide, grid, resolved_theme))
         shape_counts.append(len(slide.shapes))
     for index in range(len(slides), len(contracts)):

@@ -119,34 +119,45 @@ spec v2 dan divalidasi oleh `LAYOUT_RULES` di
 
 ## Area dan grid
 
-Spec v2 mengganti rows-of-slots dengan **grid areas**. Setiap layout punya row
-berbobot dan area bernama:
+Spec v2 memakai **grid areas** untuk sebagian layout dan **frame absolut**
+untuk cover, content, table, dan closing. Layout grid memakai row berbobot;
+layout frame memakai koordinat inci agar posisi mengikuti referensi:
 
 ```yaml
 # Ini data template, bukan deck.yaml author.
 version: 2
 grid: {columns: 12}
 layouts:
-  content:
+  prose:
     rows:
       - {weight: 1.0}
       - {weight: 0.8}
       - {weight: 4.6}
       - {weight: 0.6}
     areas:
-      - {name: title,  row: 0, column: 0, column_span: 12}
-      - {name: lead,   row: 1, column: 0, column_span: 12}
-      - {name: points, row: 2, column: 0, column_span: 12}
-      - {name: note,   row: 3, column: 0, column_span: 12}
+      - {name: title, row: 0, column: 0, column_span: 12}
+      - {name: lead,  row: 1, column: 0, column_span: 12}
+      - {name: body,  row: 2, column: 0, column_span: 12, surface: card}
+      - {name: note,  row: 3, column: 0, column_span: 12, surface: note}
+  content:
+    frame: true
+    areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
+      - {name: title,  x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}
+      - {name: note,   x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
 ```
 
-- `row` dan `column` adalah indeks grid 0-based; `column_span` wajib,
-  `row_span` opsional. Area boleh menempati beberapa baris atau kolom.
-- `weight` row wajib angka positif finite; `.nan`, `.inf`, dan `-.inf` ditolak.
+- Layout grid memakai `row`/`column` 0-based; `column_span` wajib dan
+  `row_span` opsional. `weight` row wajib angka positif finite.
+- Layout `frame: true` memakai `x`, `y`, `width`, dan `height` dalam inci.
+  `rows` tidak boleh ada pada layout frame.
+- `surface: card` menaruh kartu putih; `surface: note` menaruh bar catatan.
+  Text box diinset dari surface oleh token.
 - Jumlah kolom grid mengikuti token theme; spec dengan nilai lain ditolak
   `DECK-TEMPLATE`. Aturan lengkap ada di
   [kontrak layout](../contracts/layout-spec.md).
-- Area tidak boleh bertumpuk dan seluruh area harus berada di dalam grid.
+- Area tidak boleh bertumpuk dan seluruh area harus berada di dalam kanvas.
 - Nama area sama dengan nama slot author, sehingga YAML slide tidak berubah
   saat spec diubah.
 - Katalog layout tetap dengan nama yang sama. Tidak ada layout `custom`.
@@ -159,7 +170,11 @@ Schema v2 memakai katalog layout yang sama dengan spec template. Daftar nama
 layout dan area ada di [spesifikasi layout](../contracts/layout-spec.md) dan
 spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
 
-- `cover` membuka deck; `title` dan `author` wajib.
+- `cover` membuka deck; `title` dan `author` wajib. `subtitle` dan `role`
+  opsional; `kicker`/`summary` tetap diterima tetapi tidak dipakai pada model
+  cover baru. Tidak ada metrik wajib di cover.
+- `closing` memakai latar putih, bar accent kiri, judul 38 pt, lead, kontak,
+  dan nomor slide.
 - Layout isi, penutup, dan media mengikuti area yang dideklarasikan spec.
 - `background` memakai tiga objek `point`; `flow` memakai empat objek `step`;
   `matrix` memakai empat objek kuadran.
@@ -293,8 +308,10 @@ nested table, rowspan, atau colspan. Batas jumlah kolom dan baris, serta arti
 batas ditolak. `columns` selalu menjadi header native dan `first_row` pada tabel
 PPTX.
 
-`size` opsional dengan nilai `s`, `m`, atau `l`; default `m`, dengan ukuran teks
-sel dan tinggi baris dari token. `emphasis_column` opsional, berupa indeks
+`size` opsional dengan nilai `s`, `m`, atau `l`; default `m`. Ukuran teks body
+mengikuti varian (11/13/15 pt); header selalu 14 pt bold accent dengan border
+bawah accent. Kolom pertama body selalu bold. Tinggi baris header/body berasal
+dari token dan sama untuk semua varian. `emphasis_column` opsional, berupa indeks
 1-based, dan menyorot satu kolom pada block tabel. Layout `comparison` tidak
 menyediakan area tabel; field ini tidak berlaku di sana. Tabel wajib menjadi
 table native yang editable, bukan gambar.
@@ -389,7 +406,7 @@ dengan salah satu cara berikut:
   komentar panjang ke luar blok code;
 - pecah slide menjadi dua atau lebih;
 - pilih `size` tabel yang lebih kecil (`l` ke `m`, atau `m` ke `s`). Tabel
-  tanpa `size` memakai default `m` 15 pt dan tetap diperiksa.
+  tanpa `size` memakai default `m` 13 pt dan tetap diperiksa.
 
 ## Gambar
 

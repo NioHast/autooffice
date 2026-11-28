@@ -129,6 +129,7 @@ class TableData(TypedDict):
     """Warna, padding, dan varian ukuran tabel."""
 
     header_bold: bool
+    first_column_bold: bool
     header_fill: str
     header_color: str
     body_fill: str
@@ -497,9 +498,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         affiliation_pt=_positive_number(mapping, "affiliation_pt", where),
         minimum_pt=_positive_number(mapping, "minimum_pt", where),
         line_height=_positive_number(mapping, "line_height", where),
-        cover_title_line_height=_positive_number(
-            mapping, "cover_title_line_height", where
-        ),
+        cover_title_line_height=_positive_number(mapping, "cover_title_line_height", where),
         title_line_height=_positive_number(mapping, "title_line_height", where),
         lead_line_height=_positive_number(mapping, "lead_line_height", where),
         author_line_height=_positive_number(mapping, "author_line_height", where),
@@ -518,6 +517,7 @@ def _validate_table(mapping: Mapping[str, object], where: str) -> TableData:
         mapping,
         (
             "header_bold",
+            "first_column_bold",
             "header_fill",
             "header_color",
             "body_fill",
@@ -551,6 +551,7 @@ def _validate_table(mapping: Mapping[str, object], where: str) -> TableData:
         )
     return TableData(
         header_bold=_boolean(mapping, "header_bold", where),
+        first_column_bold=_boolean(mapping, "first_column_bold", where),
         header_fill=_hex(mapping, "header_fill", where),
         header_color=_hex(mapping, "header_color", where),
         body_fill=_hex(mapping, "body_fill", where),
@@ -739,9 +740,7 @@ def load_tokens() -> TokensData:
         radius=_validate_radius(_mapping(data["radius"], "tokens.radius"), "tokens.radius"),
         card=_validate_card(_mapping(data["card"], "tokens.card"), "tokens.card"),
         note=_validate_note(_mapping(data["note"], "tokens.note"), "tokens.note"),
-        cover=_validate_cover_geometry(
-            _mapping(data["cover"], "tokens.cover"), "tokens.cover"
-        ),
+        cover=_validate_cover_geometry(_mapping(data["cover"], "tokens.cover"), "tokens.cover"),
         slide_number=_validate_slide_number(
             _mapping(data["slide_number"], "tokens.slide_number"),
             "tokens.slide_number",

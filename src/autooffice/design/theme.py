@@ -87,6 +87,7 @@ class TableTokens:
     """Warna, padding, header tebal, dan varian ukuran tabel."""
 
     header_bold: bool
+    first_column_bold: bool
     header_fill: str
     header_color: str
     body_fill: str
@@ -299,6 +300,7 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
         ),
         table=TableTokens(
             header_bold=tokens["table"]["header_bold"],
+            first_column_bold=tokens["table"]["first_column_bold"],
             header_fill=tokens["table"]["header_fill"],
             header_color=tokens["table"]["header_color"],
             body_fill=tokens["table"]["body_fill"],

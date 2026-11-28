@@ -77,7 +77,6 @@ ROLE_NAMES: frozenset[str] = frozenset(
         "metric",
         "author",
         "affiliation",
-        "subtitle",
         "note",
     }
 )
@@ -518,12 +517,8 @@ def _parse_area(index: int, value: object, path: str, *, frame: bool) -> Area:
     if frame:
         x = _inches(_require(mapping, "x", where), _field(where, "x"), positive=False)
         y = _inches(_require(mapping, "y", where), _field(where, "y"), positive=False)
-        width = _inches(
-            _require(mapping, "width", where), _field(where, "width"), positive=True
-        )
-        height = _inches(
-            _require(mapping, "height", where), _field(where, "height"), positive=True
-        )
+        width = _inches(_require(mapping, "width", where), _field(where, "width"), positive=True)
+        height = _inches(_require(mapping, "height", where), _field(where, "height"), positive=True)
         if x + width > SLIDE_WIDTH_EMU or y + height > SLIDE_HEIGHT_EMU:
             _fail(_field(where, "width"), f"area {name!r} melewati kanvas slide")
         return Area(
@@ -645,16 +640,14 @@ def _parse_layout_areas(
     columns: int,
     rows: Sequence[Fraction],
     slots: Mapping[str, SlotSpec],
-    *,
-    frame: bool,
 ) -> tuple[Area, ...]:
     """Validasi area satu layout beserta keunikan dan tumpang tindihnya."""
     raw_areas = _items(_require(mapping, "areas", path), _field(path, "areas"))
     if not raw_areas:
         _fail(_field(path, "areas"), "wajib berisi minimal satu area")
+    frame = not rows
     areas = tuple(
-        _parse_area(index, raw_area, path, frame=frame)
-        for index, raw_area in enumerate(raw_areas)
+        _parse_area(index, raw_area, path, frame=frame) for index, raw_area in enumerate(raw_areas)
     )
     names: set[str] = set()
     occupied: dict[tuple[int, int], str] = {}
@@ -699,7 +692,7 @@ def _parse_layout(
         rows: list[Fraction] = []
     else:
         rows = _parse_layout_rows(path, mapping)
-    areas = _parse_layout_areas(path, mapping, columns, rows, slots, frame=frame)
+    areas = _parse_layout_areas(path, mapping, columns, rows, slots)
     align = "left"
     if "align" in mapping:
         align = _text(mapping["align"], _field(path, "align"))
