@@ -220,7 +220,6 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         grid="#E5E7EB",
         axis="#6B7280",
         legend="#374151",
-        title="#111827",
     )
 
 

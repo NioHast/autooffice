@@ -167,7 +167,8 @@ spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
 
 - `cover` membuka deck; `title` dan `author` wajib. `subtitle` dan `role`
   opsional; `kicker`/`summary` tetap diterima tetapi tidak dipakai pada model
-  cover baru. Tidak ada metrik wajib di cover.
+  cover baru. Tidak ada metrik wajib di cover. Area `subtitle` hanya ada di
+  cover; `diagram` dan `image-full` memakai `alt` gambar dan `credit`.
 - `closing` memakai latar putih, bar accent kiri, judul 38 pt, kontak, note,
   dan nomor slide.
 - Judul layout `content` dan `table` wajib muat satu baris; build gagal

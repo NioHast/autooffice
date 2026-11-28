@@ -3,25 +3,20 @@
 
 Checker membaca ``docs/dev/deck-baseline.json``, menyalin direktori setiap
 artefak ke dua direktori sementara terpisah, membangun masing-masing salinan,
-lalu membandingkan hash, jumlah slide, tema, dan warning dengan baseline. Cache
-PlantUML, output, dan transkrip selalu berada di salinan temp sehingga repo
-tidak pernah ditulis dan kedua build tidak berbagi cache.
+lalu membandingkan hash, jumlah slide, tema, dan warning dengan baseline. Cache,
+output, dan transkrip selalu berada di salinan temp sehingga repo tidak pernah
+ditulis dan kedua build tidak berbagi cache.
 
-Jika ``AUTOOFFICE_PLANTUML`` atau ``AUTOOFFICE_JAVA`` belum diset atau berkas
-tool tidak ditemukan, checker mencetak satu baris ``[LEWATI]`` yang menyebut
-jumlah artefak yang dilewati dan keluar 0. Pemeriksaan baseline dan source
-tetap dilakukan sebelum pelewatan. Mode ketat opt-in aktif bila
-``AUTOOFFICE_REQUIRE_CORPUS`` bernilai ``1``, ``true``, atau ``yes``
-(case-insensitive); nilai lain diperlakukan sebagai tidak diset. Dalam mode
-ketat, tool yang tidak tersedia menjadi kegagalan.
+Corpus deck tidak memakai PlantUML atau Java. Checker selalu membangun seluruh
+artefak; kegagalan build, sumber yang hilang, atau hash yang berbeda adalah
+kegagalan, bukan pelewatan.
 
-Kode keluar 0 bila lulus atau dilewati, 1 bila baseline tidak valid atau build
-tidak sesuai. Skrip tidak mengakses jaringan selain tool PlantUML lokal.
+Kode keluar 0 bila lulus, 1 bila baseline tidak valid atau build tidak sesuai.
+Skrip tidak mengakses jaringan.
 """
 
 import hashlib
 import json
-import os
 import re
 import shutil
 import sys
@@ -36,13 +31,9 @@ from autooffice.deck.render.build import BuildResult, build_deck
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = REPO_ROOT / "docs" / "dev" / "deck-baseline.json"
-PLANTUML_ENV_VAR = "AUTOOFFICE_PLANTUML"
-JAVA_ENV_VAR = "AUTOOFFICE_JAVA"
-REQUIRE_CORPUS_ENV_VAR = "AUTOOFFICE_REQUIRE_CORPUS"
-REQUIRE_CORPUS_VALUES: frozenset[str] = frozenset({"1", "true", "yes"})
 SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 
-BuildCallable = Callable[[Path, Path], BuildResult]
+BuildCallable = Callable[..., BuildResult]
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +53,6 @@ class Result:
 
     exit_code: int = 0
     messages: tuple[str, ...] = ()
-    skipped: bool = False
 
 
 def _artifact_error(name: str, message: str) -> str:
@@ -118,27 +108,6 @@ def _read_baseline(path: Path) -> dict[str, Baseline] | str:
     return artifacts
 
 
-def _require_corpus(environ: Mapping[str, str]) -> bool:
-    """True bila mode ketat diaktifkan dengan nilai yang diakui."""
-    value = environ.get(REQUIRE_CORPUS_ENV_VAR, "").strip().casefold()
-    return value in REQUIRE_CORPUS_VALUES
-
-
-def _missing_tool(environ: Mapping[str, str]) -> str | None:
-    """Kembalikan catatan jika env atau berkas tool belum siap."""
-    plantuml = environ.get(PLANTUML_ENV_VAR)
-    if not plantuml:
-        return f"{PLANTUML_ENV_VAR} belum diset"
-    if not Path(plantuml).is_file():
-        return f"{PLANTUML_ENV_VAR} tidak ditemukan: {plantuml}"
-    java = environ.get(JAVA_ENV_VAR)
-    if not java:
-        return f"{JAVA_ENV_VAR} belum diset"
-    if not Path(java).is_file():
-        return f"{JAVA_ENV_VAR} tidak ditemukan: {java}"
-    return None
-
-
 def _sha256(path: Path) -> str:
     """Hash SHA-256 isi berkas hasil build."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -170,8 +139,16 @@ def _check_artifact(
     try:
         first_source = _copy_source(baseline.source, workspace / "first" / "source")
         second_source = _copy_source(baseline.source, workspace / "second" / "source")
-        first = builder(first_source, workspace / "first" / "out" / "deck.pptx")
-        second = builder(second_source, workspace / "second" / "out" / "deck.pptx")
+        first = builder(
+            first_source,
+            workspace / "first" / "out" / "deck.pptx",
+            theme=baseline.theme,
+        )
+        second = builder(
+            second_source,
+            workspace / "second" / "out" / "deck.pptx",
+            theme=baseline.theme,
+        )
         first_hash = _sha256(first.output)
         second_hash = _sha256(second.output)
     except DeckError as error:
@@ -213,7 +190,12 @@ def check(
     build: BuildCallable | None = None,
     environ: Mapping[str, str] | None = None,
 ) -> Result:
-    """Bangun setiap artefak dua kali dan bandingkan hasilnya dengan baseline."""
+    """Bangun setiap artefak dua kali dan bandingkan hasilnya dengan baseline.
+
+    ``environ`` diterima untuk kompatibilitas pemanggil lama; corpus deck tidak
+    memakai tool eksternal sehingga isinya tidak memengaruhi hasil.
+    """
+    del environ
     baseline_file = BASELINE_PATH if baseline_path is None else Path(baseline_path)
     artifacts = _read_baseline(baseline_file)
     if isinstance(artifacts, str):
@@ -231,24 +213,6 @@ def check(
                 ),
             )
         resolved.append(replace(artifact, source=source))
-    environment = os.environ if environ is None else environ
-    missing = _missing_tool(environment)
-    if missing is not None:
-        if _require_corpus(environment):
-            return Result(
-                exit_code=1,
-                messages=(
-                    f"[GAGAL] deck-corpus: {len(resolved)} artefak tidak dapat diperiksa "
-                    f"karena {PLANTUML_ENV_VAR}/{JAVA_ENV_VAR} tidak tersedia tetapi "
-                    f"{REQUIRE_CORPUS_ENV_VAR}=1; pasang PlantUML/Java atau hapus variabel "
-                    f"tersebut (penyebab: {missing})",
-                ),
-            )
-        return Result(
-            exit_code=0,
-            messages=(f"[LEWATI] deck-corpus: {len(resolved)} artefak dilewati: {missing}",),
-            skipped=True,
-        )
     builder = build if build is not None else build_deck
     workspace = Path(tempfile.mkdtemp(prefix="autooffice-deck-corpus-"))
     messages: list[str] = []

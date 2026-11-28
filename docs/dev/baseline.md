@@ -1,9 +1,10 @@
 # Baseline keluaran contoh
 
 Halaman ini mencatat baseline byte dan jumlah halaman DOCX untuk tiga contoh,
-serta baseline byte PPTX untuk dua deck v2. Baseline dipakai sebagai pembanding
-saat mengubah engine, filter, `reference.docx`, template deck, atau isi contoh;
-angka di sini bukan jaminan kualitas visual.
+serta baseline byte PPTX untuk dua deck v2 (tiga artefak termasuk showcase tema
+hitam). Baseline dipakai sebagai pembanding saat mengubah engine, filter,
+`reference.docx`, template deck, atau isi contoh; angka di sini bukan jaminan
+kualitas visual.
 
 Baseline deck v2 terakhir diukur pada rebaseline desain deck v2 di branch
 `feat/design-probe`. Baseline DOCX terakhir diukur pada rebaseline 28 November
@@ -294,15 +295,16 @@ non-cover/non-closing memakai header frame yang sama: judul `y=0,78`, tinggi
 `y=6,86`; layout dengan note berhenti di `y=6,18`. Chart memakai area `unit`
 terpisah di bawah plot, dan judul/legend/axis title native dimatikan.
 
-Jumlah slide tidak berubah: demo 26 slide dan showcase 29 slide; warning kedua
-deck tetap kosong. Template kedua theme diregenerasi sehingga hash template dan
-artefak deck berubah.
+Subtitle media pada `diagram` dan `image-full` juga dihapus; cover tetap
+memakai subtitle. Legend native Slides dimatikan dan corpus tidak lagi
+memerlukan PlantUML/Java. Jumlah slide tidak berubah: demo 26 slide dan
+showcase 29 slide; warning kedua deck tetap kosong. Template kedua theme
+diregenerasi sehingga hash template dan artefak deck berubah.
 
-Hash baru: demo `8046aa02c8f262972e272b442a71fca6c931af251cfbaef500a64cefd87faab2`,
-showcase indigo `e582dbe3ad95cd1c4c2aae33df9022f7051891760ed5aa250916c42e7519c22e`,
-dan showcase hitam `5e6f72f3f214abe13ddc37db5641644206409f0214d1354ae9aa731cc41338ab`.
-Demo dan showcase indigo dibangun dua kali ke direktori berbeda dan `cmp`
-byte-identik; build hitam memakai template dan pipeline yang sama.
+Hash baru: demo `656c3a2c2a96abe0dd33be76781065a2bfbdf38231f38c0d022ac30107b386f6`,
+showcase indigo `82ca4d586b1e31ef7527d74f483fd4d44f6b63762d644346a2ecbd449eadaaec`,
+dan showcase hitam `6835d069872bb8b83bd178647b0d839b7163bc74224192c1e875e54fc1bd5801`.
+Ketiganya dibangun dua kali ke direktori berbeda dan `cmp` byte-identik.
 
 ### Kondisi pengukuran
 

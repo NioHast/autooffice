@@ -48,8 +48,8 @@ untuk block chart.
 
 ## Tipe block author
 
-- `text`: field `text` wajib. Dipakai area teks seperti `title`,
-  `subtitle`, `body`, `note`, `credit`, dan `contact`.
+- `text`: field `text` wajib. Dipakai area teks seperti `title`, `subtitle`
+  (khusus cover), `body`, `note`, `credit`, dan `contact`.
 - `bullets`: field `items` wajib, berisi minimal satu string. Tidak ada field
   `ordered`.
 - `table`: `columns` dan `rows` wajib; `size` opsional dengan nilai `s`, `m`,

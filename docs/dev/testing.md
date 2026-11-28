@@ -44,8 +44,8 @@ filter Lua: filter berada di repo dan ketersediaannya tidak diperiksa terpisah.
 Langkah `deck-corpus` membangun setiap artefak dari dua salinan temp terpisah,
 membandingkan hash, jumlah slide, dan tema dengan baseline, serta mewajibkan
 kedua build tidak menghasilkan warning. Gambar yang dipakai sudah berupa
-PNG/JPEG di `figures/out/`, sehingga corpus tidak merender diagram. Mode ketat
-untuk verifikasi rilis dijelaskan di
+PNG/JPEG di `figures/out/`, sehingga corpus tidak merender diagram dan tidak
+memerlukan Java/PlantUML. Detail langkah ada di
 [quality-gates](quality-gates.md#langkah-gate).
 
 ## Peta suite

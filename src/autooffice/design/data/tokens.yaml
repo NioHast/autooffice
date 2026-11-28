@@ -147,7 +147,6 @@ chart:
   grid: "#E5E7EB"
   axis: "#6B7280"
   legend: "#374151"
-  title: "#111827"
 
 code:
   family: "Consolas"

@@ -208,7 +208,6 @@ slides:
       Flowchart memakai notasi standar.
       Hanya ada satu jalur mundur ke formulir.
     title: "Alur Pengajuan Cuti"
-    subtitle: "Alur cuti dari formulir sampai keputusan atasan."
     diagram1:
       source: "figures/out/01-flowchart.png"
       alt: "Diagram alur pengajuan cuti dari mulai sampai selesai"
@@ -229,7 +228,6 @@ slides:
       Satu kalimat menjadi inti halaman ini.
       Gambar memenuhi sisa area konten.
     title: "Satu Pesan Besar"
-    subtitle: "Gambar memenuhi area konten dan menyisakan ruang untuk satu kalimat."
     image1:
       source: "assets/nature.jpg"
       alt: "Danau dan hutan hijau di bawah langit cerah"
@@ -330,9 +328,8 @@ slides:
     layout: image-full
     notes: |
       Varian ini tidak memakai credit.
-      Subtitle tetap menjelaskan konteks gambar.
+      Alt gambar menjelaskan konteks visual.
     title: "Arsitektur yang Terbaca"
-    subtitle: "Satu gambar dapat menggantikan paragraf panjang."
     image1:
       source: "assets/architecture.jpg"
       alt: "Istana di atas lembah hutan"

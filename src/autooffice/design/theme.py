@@ -38,7 +38,6 @@ class ChartPalette:
     grid: str
     axis: str
     legend: str
-    title: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -262,7 +261,6 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             grid=data["chart"]["grid"],
             axis=data["chart"]["axis"],
             legend=data["chart"]["legend"],
-            title=data["chart"]["title"],
         ),
         typography=Typography(
             family=tokens["typography"]["family"],

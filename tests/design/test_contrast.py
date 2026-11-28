@@ -99,7 +99,7 @@ def test_accent_ink_meets_wcag_aa_on_accent(name: str) -> None:
 def test_chart_text_meets_wcag_aa(name: str) -> None:
     theme = resolve_theme(name)
 
-    for label in ("axis", "legend", "title"):
+    for label in ("axis", "legend"):
         color = getattr(theme.chart, label)
         ratio = contrast_ratio(color, theme.colors.surface)
         assert ratio >= TEXT_MINIMUM, f"{name}:{label} = {ratio:.3f}"

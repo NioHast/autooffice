@@ -37,14 +37,14 @@ visual berasal dari token dan template.
 | s12 | `chart` | Donut, 1 seri, 4 kategori, `legend` 4 item |
 | s13 | `diagram` | Gambar `figures/out/01-flowchart.png` |
 | s14 | `prose` | Prose dan note |
-| s15 | `image-full` | Subtitle dan credit |
+| s15 | `image-full` | Gambar dan credit |
 | s16 | `image-split` | Body dan gambar |
 | s17 | `comparison` | Dua panel dan note |
 | s18 | `matrix` | Empat kuadran |
 | s19 | `content` | Tanpa note |
 | s20 | `table` | Enam kolom dan `emphasis_column` |
 | s21 | `kpi` | Satu metrik `status: success` |
-| s22 | `image-full` | Subtitle tanpa credit |
+| s22 | `image-full` | Gambar tanpa credit |
 | s23 | `comparison` | Dua panel tanpa note |
 | s24 | `prose` | Satu paragraf |
 | s25 | `toc` | Satu grup |

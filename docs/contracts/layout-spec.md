@@ -66,8 +66,10 @@ layouts.<nama>:
   `rows` tidak boleh ada pada layout frame. Parser tetap menerima layout grid
   untuk data template lain.
 - Nama area sama dengan nama slot author. Nama area tidak boleh duplikat.
-- Setiap area harus berada di dalam `grid.columns` dan di dalam jumlah row yang
-  dideklarasikan. Area tidak boleh bertumpuk.
+- Setiap area grid harus berada di dalam `grid.columns` dan di dalam jumlah row
+  yang dideklarasikan. Area tidak boleh bertumpuk.
+- Area `matrix` dapat memakai frame; heading dan teks dibagi dari line-height
+  label, bukan dari `row_span`. Pada grid, `row_span` minimal dua tetap wajib.
 - `slots` tetap mendefinisikan tipe, role, dan sample per nama area. Tipe area
   menentukan payload YAML yang diterima; author tidak menulis tipe.
 - Semua layout memakai `align: left`; cover dan closing memakai blok teks kiri

@@ -269,6 +269,33 @@ def test_sheets_chart_spec_rejects_small_ranges(rows: int, columns: int) -> None
         sheets_chart_spec(_chart(), sheet_id=7, rows=rows, columns=columns)
 
 
+@pytest.mark.parametrize(
+    "chart",
+    [
+        _chart(
+            kind="bar",
+            series=[
+                {"name": "A", "values": [1, 2]},
+                {"name": "B", "values": [2, 1]},
+            ],
+        ),
+        _chart(
+            kind="line",
+            series=[
+                {"name": "A", "values": [1, 2]},
+                {"name": "B", "values": [2, 1]},
+            ],
+        ),
+        _chart(kind="donut", categories=["A", "B"]),
+    ],
+)
+def test_sheets_chart_spec_disables_native_legend(chart: dict[str, object]) -> None:
+    spec = sheets_chart_spec(chart, sheet_id=7, rows=3, columns=2)
+    native = spec.get("pieChart", spec.get("basicChart"))
+    assert isinstance(native, dict)
+    assert native["legendPosition"] == "NO_LEGEND"
+
+
 def test_sheets_chart_spec_horizontal_bar_has_no_axis_title() -> None:
     spec = sheets_chart_spec(
         _chart(orientation="horizontal", unit="kg"),

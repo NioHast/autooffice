@@ -234,7 +234,6 @@ VALID_CASES = [
             "diagram",
             """
             title: Diagram
-            subtitle: Alur proses
             diagram1: {source: assets/flow.png, alt: Diagram alur proses}
             """,
         ),
@@ -317,7 +316,6 @@ VALID_CASES = [
             """
             title: Gambar Penuh
             image1: {source: assets/foto.png, alt: Foto suasana kegiatan}
-            subtitle: Subjudul gambar
             credit: "Foto: dokumentasi tim"
             """,
         ),
@@ -437,6 +435,21 @@ def test_chart_title_field_is_unknown(tmp_path: Path) -> None:
     )
 
     _expect_error(tmp_path, text, DECK_UNKNOWN_KEY, "slides[0].chart1.title")
+
+
+@pytest.mark.parametrize("layout", ["diagram", "image-full"])
+def test_media_subtitle_field_is_unknown(tmp_path: Path, layout: str) -> None:
+    text = _deck(
+        _slide(
+            layout,
+            """
+            title: Media
+            subtitle: Subjudul media tidak lagi didukung
+            """,
+        )
+    )
+
+    _expect_error(tmp_path, text, DECK_UNKNOWN_KEY, "slides[0].subtitle")
 
 
 @pytest.mark.parametrize("field", ["x", "width"])
@@ -1085,7 +1098,7 @@ INVALID_CASES = [
         id="prose-body-not-text",
     ),
     pytest.param(
-        _deck(_slide("image-full", "title: Gambar\nsubtitle: Subjudul")),
+        _deck(_slide("image-full", "title: Gambar")),
         DECK_SCHEMA,
         "slides[0].image1",
         id="image-full-without-image",

@@ -416,7 +416,7 @@ def sheets_chart_spec(
     base: dict[str, object] = {}
     if data.kind == "donut":
         base["pieChart"] = {
-            "legendPosition": "RIGHT_LEGEND",
+            "legendPosition": "NO_LEGEND",
             "domain": {"sourceRange": {"sources": [domain_range]}},
             "series": {
                 "sourceRange": {
@@ -453,7 +453,7 @@ def sheets_chart_spec(
         )
     basic_chart: dict[str, object] = {
         "chartType": chart_type,
-        "legendPosition": "BOTTOM_LEGEND" if len(series) > 1 else "NO_LEGEND",
+        "legendPosition": "NO_LEGEND",
         "headerCount": 1,
         "domains": [{"domain": {"sourceRange": {"sources": [domain_range]}}}],
         "series": series,

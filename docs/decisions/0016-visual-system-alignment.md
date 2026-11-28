@@ -24,6 +24,11 @@
 > [kontrak block](../contracts/block-spec.md), dan
 > [kontrak renderer PPTX](../contracts/pptx-renderer.md).
 
+> **Role `lead` superseded (2026-11-28).** Role teks `lead` dan token
+> `typography.lead_pt` sudah dihapus. Deck v2 hanya memakai `subtitle` pada
+> cover dengan token `typography.cover_subtitle_pt`; layout lain tidak punya
+> area `lead` atau `subtitle`. Rujukan role `lead` di bawah adalah riwayat v1.
+
 ## Daftar Isi
 
 - [Konteks](#konteks)

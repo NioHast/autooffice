@@ -49,7 +49,7 @@ diulang di sini:
 - `cover`: lebar bar tepi dan geometri garis aksen cover.
 - `slide_number`: rect dan ukuran teks nomor slide.
 - `shadow`: card, overlay, dan none.
-- `chart`: empat slot warna seri, grid, axis, legend, dan title.
+- `chart`: empat slot warna seri, grid, axis, dan legend.
 - `table`: varian `s`/`m`/`l`, fill header/body/zebra netral, padding per sisi,
   border, ukuran header, tinggi baris header/body, `first_column_bold`, dan
   `border_emu`. Warna header, border, dan emphasis diambil dari accent theme,

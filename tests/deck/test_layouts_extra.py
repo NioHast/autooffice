@@ -24,7 +24,6 @@ NEW_LAYOUT_BODIES = {
     "image-full": """\
     title: Gambar Penuh
     image1: {source: assets/foto.png, alt: Foto suasana kegiatan}
-    subtitle: Subjudul gambar
     credit: "Foto: dokumentasi tim"
     """,
     "image-split": """\
@@ -70,7 +69,6 @@ EXPECTED_TEXTS = {
     },
     "image-full": {
         "title": "Gambar Penuh",
-        "subtitle": "Subjudul gambar",
         "credit": "Foto: dokumentasi tim",
     },
     "image-split": {

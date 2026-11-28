@@ -315,6 +315,24 @@ def test_content_areas_do_not_overlap_note() -> None:
             assert round((rect[1] + rect[3]) / 914400, 2) <= limit, (layout.layout_id, area.name)
 
 
+def test_media_layouts_have_no_subtitle_area() -> None:
+    spec = default_spec()
+    grid = Grid.from_theme(resolve_theme("indigo"))
+
+    for layout_id in ("diagram", "image-full"):
+        layout = spec.layout(layout_id)
+        assert all(area.name != "subtitle" for area in layout.areas), layout_id
+    image_layout = spec.layout("image-full")
+    image = next(area for area in image_layout.areas if area.name == "image1")
+    credit = next(area for area in image_layout.areas if area.name == "credit")
+    image_rect = area_rect(image, (), grid)
+    credit_rect = area_rect(credit, (), grid)
+    assert round(image_rect[1] / 914400, 2) == 1.95
+    assert round(image_rect[3] / 914400, 2) == 4.33
+    assert round(credit_rect[1] / 914400, 2) == 6.38
+    assert round((credit_rect[1] + credit_rect[3]) / 914400, 2) == 6.86
+
+
 def test_lead_area_is_removed_from_every_layout() -> None:
     spec = default_spec()
 

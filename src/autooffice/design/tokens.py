@@ -236,7 +236,6 @@ class ChartDefaultsData(TypedDict):
     grid: str
     axis: str
     legend: str
-    title: str
 
 
 class CodeData(TypedDict):
@@ -289,7 +288,6 @@ class ThemeChartData(TypedDict):
     grid: str
     axis: str
     legend: str
-    title: str
 
 
 class ThemeData(TypedDict):
@@ -686,14 +684,13 @@ def _validate_shadow(mapping: Mapping[str, object], where: str) -> ShadowData:
 
 
 def _validate_chart_defaults(mapping: Mapping[str, object], where: str) -> ChartDefaultsData:
-    _require_exact(mapping, ("series", "grid", "axis", "legend", "title"), where)
+    _require_exact(mapping, ("series", "grid", "axis", "legend"), where)
     series = _hex_sequence(mapping, "series", where, 4)
     return ChartDefaultsData(
         series=(series[0], series[1], series[2], series[3]),
         grid=_hex(mapping, "grid", where),
         axis=_hex(mapping, "axis", where),
         legend=_hex(mapping, "legend", where),
-        title=_hex(mapping, "title", where),
     )
 
 
@@ -754,7 +751,7 @@ def _validate_theme(entry: Mapping[str, object], name: str) -> ThemeData:
         "to": _hex(cover, "to", f"{where}.cover"),
     }
     chart = _mapping(entry["chart"], f"{where}.chart")
-    _require_exact(chart, ("series", "grid", "axis", "legend", "title"), f"{where}.chart")
+    _require_exact(chart, ("series", "grid", "axis", "legend"), f"{where}.chart")
     series = _hex_sequence(chart, "series", f"{where}.chart", 4)
     return ThemeData(
         label=_text(entry, "label", where),
@@ -772,7 +769,6 @@ def _validate_theme(entry: Mapping[str, object], name: str) -> ThemeData:
             grid=_hex(chart, "grid", f"{where}.chart"),
             axis=_hex(chart, "axis", f"{where}.chart"),
             legend=_hex(chart, "legend", f"{where}.chart"),
-            title=_hex(chart, "title", f"{where}.chart"),
         ),
     )
 

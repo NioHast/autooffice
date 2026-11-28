@@ -123,6 +123,11 @@ berisi seri. Untuk donut, kolom A berisi label dan kolom B berisi nilai.
 Tidak ada formula atau data dua arah. Chart object diletakkan di bawah tabel
 data agar tidak menutupi data.
 
+Spec chart Sheets memakai `legendPosition: NO_LEGEND` untuk seluruh kind. Teks
+legend tetap berasal dari shape `ph_legend` pada PPTX; chart-split tidak punya
+shape itu sehingga tidak menampilkan legend. `unit` juga tidak menjadi judul
+sumbu di Sheets karena sudah dirender sebagai teks `ph_unit` pada slide.
+
 Tidak ada pull, diff, atau apply untuk chart atau teks.
 
 ## State dan identitas

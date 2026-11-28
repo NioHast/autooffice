@@ -130,10 +130,10 @@ This prose slide carries one quote and one note. The quote says a good meeting e
 **Perkiraan durasi:** 25 detik
 
 ### Indonesia
-Satu kalimat menjadi inti halaman ini. Gambar danau dan hutan hijau memenuhi area konten. Subtitle menjelaskan bahwa gambar menyisakan ruang untuk satu kalimat. Tidak ada grafik atau angka di sini. Kredit foto menyebut Unsplash melalui Lorem Picsum.
+Satu kalimat menjadi inti halaman ini. Gambar danau dan hutan hijau memenuhi area konten. Tidak ada grafik atau angka di sini. Kredit foto menyebut Unsplash melalui Lorem Picsum.
 
 ### English
-One sentence carries this page. A photo of a lake and green forest fills the content area. The subtitle explains that the image leaves room for one sentence. There is no chart and no number here. The photo credit names Unsplash via Lorem Picsum.
+One sentence carries this page. A photo of a lake and green forest fills the content area. There is no chart and no number here. The photo credit names Unsplash via Lorem Picsum.
 
 ## s16. Ruang Kerja yang Tenang
 **Perkiraan durasi:** 30 detik
@@ -193,10 +193,10 @@ One metric is enough to state the final result. Completion sits at 87 percent. A
 **Perkiraan durasi:** 25 detik
 
 ### Indonesia
-Gambar arsitektur dipakai sebagai jeda visual. Judulnya Arsitektur yang Terbaca. Subtitle menegaskan bahwa satu gambar dapat menggantikan paragraf panjang. Foto menunjukkan istana di atas lembah hutan. Varian ini tidak memakai kredit.
+Gambar arsitektur dipakai sebagai jeda visual. Judulnya Arsitektur yang Terbaca. Gambar ini dapat menggantikan paragraf panjang. Foto menunjukkan istana di atas lembah hutan. Varian ini tidak memakai kredit.
 
 ### English
-An architecture photo works as a visual pause. The title is Arsitektur yang Terbaca. The subtitle states that one image can replace a long paragraph. The photo shows a palace above a forest valley. This variant has no credit line.
+An architecture photo works as a visual pause. The title is Arsitektur yang Terbaca. One image can replace a long paragraph. The photo shows a palace above a forest valley. This variant has no credit line.
 
 ## s23. Rilis Sekarang atau Bertahap
 **Perkiraan durasi:** 30 detik

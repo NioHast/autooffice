@@ -218,7 +218,6 @@ slides:
   - id: s17
     layout: diagram
     title: "Diagram: Alur Authoring"
-    subtitle: "Gambar PNG dari sumber PlantUML di figures/src."
     diagram1:
       source: "figures/out/01-authoring-flow.png"
       alt: "Diagram alur authoring deck dari tulis YAML, check, build, sampai verifikasi output"
@@ -266,7 +265,6 @@ slides:
   - id: s22
     layout: image-full
     title: "Image-Full: Dengan Credit"
-    subtitle: "Gambar mengisi area konten dan credit berada di bawah."
     image1:
       source: "assets/nature.jpg"
       alt: "Danau dan hutan hijau di bawah langit cerah"
@@ -275,7 +273,6 @@ slides:
   - id: s23
     layout: image-full
     title: "Image-Full: Tanpa Credit"
-    subtitle: "Varian ini hanya memuat gambar dan subtitle."
     image1:
       source: "assets/architecture.jpg"
       alt: "Istana di atas lembah hutan dengan langit biru"

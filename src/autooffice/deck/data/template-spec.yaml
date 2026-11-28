@@ -95,8 +95,7 @@ layouts:
     frame: true
     areas:
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
-      - {name: subtitle, x: 0.9, y: 1.95, width: 11.53, height: 0.3}
-      - {name: diagram1, x: 0.9, y: 2.35, width: 11.53, height: 4.51}
+      - {name: diagram1, x: 0.9, y: 1.95, width: 11.53, height: 4.91}
   closing:
     frame: true
     align: left
@@ -114,8 +113,7 @@ layouts:
     frame: true
     areas:
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
-      - {name: image1, x: 0.9, y: 1.95, width: 11.53, height: 3.85}
-      - {name: subtitle, x: 0.9, y: 5.9, width: 11.53, height: 0.42}
+      - {name: image1, x: 0.9, y: 1.95, width: 11.53, height: 4.33}
       - {name: credit, x: 0.9, y: 6.38, width: 11.53, height: 0.48}
   image-split:
     frame: true

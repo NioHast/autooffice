@@ -11,6 +11,7 @@ from lxml import etree
 from pptx import Presentation
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_SHAPE_TYPE
+from pptx.util import Pt
 
 import autooffice.deck.render.build as build_module
 from autooffice.deck.config.loader import load_deck
@@ -267,6 +268,32 @@ def test_chart_shapes_do_not_overlap_unit_legend_or_note(
     assert chart.top + chart.height <= unit.top
     assert legend.top + legend.height <= note.top
     assert unit.top + unit.height <= note.top
+
+
+@pytest.mark.parametrize("mutation", ["font", "position"])
+def test_verify_rejects_unit_style_or_position(
+    chart_source: Path,
+    tmp_path: Path,
+    mutation: str,
+) -> None:
+    output = tmp_path / "out" / "deck.pptx"
+    build_deck(chart_source, output)
+    deck = load_deck(chart_source)
+    presentation = Presentation(str(output))
+    slide = presentation.slides[0]
+    unit = next(shape for shape in slide.shapes if shape.name == "unit")
+    chart = next(shape for shape in slide.shapes if shape.has_chart)
+    if mutation == "font":
+        unit.text_frame.paragraphs[0].runs[0].font.size = Pt(12)
+    else:
+        unit.top = chart.top
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "unit" in caught.value.message
 
 
 def test_chart_split_has_unit_without_legend(tmp_path: Path) -> None:

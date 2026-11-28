@@ -686,6 +686,8 @@ def test_cover_author_merges_role_and_slide_number_is_filled(tmp_path: Path) -> 
     assert "decor_slide_number" not in cover
     assert "kicker" not in cover
     assert not any(name.startswith("summary") for name in cover)
+    assert cover["subtitle"].text_frame.text == "Subjudul"
+    assert "decor_cover_rule" in cover
     author = cover["author"]
     paragraphs = author.text_frame.paragraphs
     assert [paragraph.runs[0].font.size.pt for paragraph in paragraphs] == [20.0, 14.0, 14.0, 14.0]

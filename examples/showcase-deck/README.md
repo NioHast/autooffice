@@ -61,8 +61,8 @@ atas memakai direktori output terpisah agar output indigo tetap utuh.
 | s19 | `prose` | Satu paragraf | text |
 | s20 | `prose` | Blok `{kind: code}` | code, text |
 | s21 | `prose` | Blok `{kind: quote}` dengan `source` | quote, text |
-| s22 | `image-full` | Subtitle dan credit | image, text |
-| s23 | `image-full` | Subtitle tanpa credit | image, text |
+| s22 | `image-full` | Gambar dan credit | image, text |
+| s23 | `image-full` | Gambar tanpa credit | image, text |
 | s24 | `image-split` | Gambar di kanan, body di kiri | image, text |
 | s25 | `comparison` | Dua panel dan note | text, bullets |
 | s26 | `comparison` | Dua panel tanpa note | text, bullets |
@@ -125,7 +125,7 @@ berada di `figures/src/` dan dirender menjadi PNG di `figures/out/` oleh
 Build indigo dijalankan dua kali dengan hasil hash yang sama:
 
 ```text
-output_sha256: e582dbe3ad95cd1c4c2aae33df9022f7051891760ed5aa250916c42e7519c22e
+output_sha256: 82ca4d586b1e31ef7527d74f483fd4d44f6b63762d644346a2ecbd449eadaaec
 warnings: []
 slide: 29
 ```
@@ -134,7 +134,7 @@ Build tema kedua juga berhasil:
 
 ```text
 theme: hitam
-output_sha256: 5e6f72f3f214abe13ddc37db5641644206409f0214d1354ae9aa731cc41338ab
+output_sha256: 6835d069872bb8b83bd178647b0d839b7163bc74224192c1e875e54fc1bd5801
 warnings: []
 slide: 29
 ```
