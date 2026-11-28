@@ -383,8 +383,11 @@ def test_note_bar_ends_before_slide_number(theme_name: str) -> None:
         number = _shape_rect(shapes["decor_slide_number"])
         assert bar[1] + bar[3] <= number[1], layout_id
         assert bar[3] == theme.note.height_emu
+        run = shapes["decor_slide_number"].text_frame.paragraphs[0].runs[0]
+        number_color = str(run.font.color.rgb)
+        assert number_color == theme.colors.muted.lstrip("#").upper()
         background = theme.colors.surface if layout_id == "closing" else theme.colors.background
-        assert contrast_ratio(theme.colors.muted, background) >= 4.5, layout_id
+        assert contrast_ratio(f"#{number_color}", background) >= 4.5, layout_id
 
 
 @pytest.mark.parametrize("theme_name", THEME_NAMES)

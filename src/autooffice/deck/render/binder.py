@@ -757,6 +757,26 @@ class AsposeBinder:
         text_frame = _text_frame(shape, shape_name)
         self._replace_paragraphs(text_frame, _lines(text), shape_name)
 
+    def assert_single_line_title(self, shape_name: str, text: str, layout: str) -> None:
+        """Pastikan judul muat satu baris memakai metrik dan font shape."""
+        shape = self._shape(shape_name)
+        rect = _geometry(shape)
+        paragraph = shape.text_frame.paragraphs[0]
+        portion = paragraph.portions[0] if paragraph.portions else None
+        size_pt = self._theme.typography.title_pt
+        bold = True
+        if portion is not None:
+            size_pt = portion.portion_format.font_height or size_pt
+            bold = portion.portion_format.font_bold == NullableBool.TRUE
+        lines = _wrapped_line_count(text, rect.width, size_pt, bold=bold)
+        if lines > 1:
+            raise DeckError(
+                DECK_FIT,
+                f"judul layout {layout} maksimal satu baris; "
+                "persingkat judul atau gunakan layout lain",
+                path=f"slides[{self._slide_index}].title",
+            )
+
     def fill_bullets(self, shape_name: str, items: Sequence[str]) -> None:
         """Isi bullets memakai deepcopy paragraf pertama sebagai prototipe."""
         shape = self._shape(shape_name)

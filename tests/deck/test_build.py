@@ -454,6 +454,65 @@ slides:
     assert "lead" not in names
 
 
+def _single_title_deck(layout: str, title: str) -> str:
+    if layout == "content":
+        body = """    points: [Satu]
+"""
+    else:
+        body = """    table1:
+      columns: [A]
+      rows: [["1"]]
+"""
+    return (
+        f"""schema: autooffice.deck/v2
+meta:
+  title: Judul
+  author: Tim
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: {layout}
+    title: {json.dumps(title, ensure_ascii=False)}
+"""
+        + body
+    )
+
+
+@pytest.mark.parametrize("layout", ["content", "table"])
+def test_single_line_title_rejects_wrapped_title(tmp_path: Path, layout: str) -> None:
+    title = (
+        "Judul sangat panjang yang membungkus ke baris kedua pada layout ini "
+        "dan harus ditolak sebelum render"
+    )
+    source = tmp_path / "deck.yaml"
+    source.write_text(_single_title_deck(layout, title), encoding="utf-8")
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
+
+    error = caught.value
+    assert error.code == DECK_FIT
+    assert error.path == "slides[0].title"
+    assert (
+        f"judul layout {layout} maksimal satu baris; persingkat judul atau gunakan layout lain"
+    ) in error.message
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("layout", ["content", "table"])
+def test_single_line_title_accepts_normal_title(tmp_path: Path, layout: str) -> None:
+    source = tmp_path / "deck.yaml"
+    source.write_text(_single_title_deck(layout, "Judul Pendek"), encoding="utf-8")
+    output = tmp_path / "out" / "deck.pptx"
+
+    result = build_deck(source, output)
+
+    assert result.output.exists()
+    assert result.warnings == ()
+
+
 def test_table_first_column_body_is_bold(tmp_path: Path) -> None:
     source = tmp_path / "table.yaml"
     source.write_text(

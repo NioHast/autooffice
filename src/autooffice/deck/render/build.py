@@ -32,6 +32,7 @@ from .binder import AsposeBinder, TableIR
 
 BUILD_SCHEMA = "autooffice.deck-build/v1"
 MANIFEST_NAME = "build.json"
+SINGLE_LINE_TITLE_LAYOUTS = frozenset({"content", "table"})
 FIXED_ZIP_TIME = (2000, 1, 1, 0, 0, 0)
 FIXED_CORE_TIME = "2000-01-01T00:00:00Z"
 ZIP_COMPRESSION_LEVEL = 9
@@ -295,6 +296,10 @@ def _fill_deck(
                 block,
                 source_dir,
             )
+        if slide.layout in SINGLE_LINE_TITLE_LAYOUTS:
+            title = next((block for block in slide.blocks if block.slot == "title"), None)
+            if title is not None:
+                binder.assert_single_line_title("ph_title", _block_text(title), slide.layout)
         _rename_filled(binder, used)
         if slide.notes is not None:
             binder.add_notes(slide.notes)

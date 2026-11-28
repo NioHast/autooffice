@@ -143,7 +143,8 @@ layouts:
     frame: true
     areas:
       - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
-      - {name: title,  x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: title,  x: 0.9, y: 0.78, width: 11.53, height: 0.87}
+      - {name: lead,   x: 0.9, y: 1.65, width: 11.53, height: 0.30, anchor: bottom}
       - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}
       - {name: note,   x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
 ```
@@ -175,6 +176,8 @@ spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
   cover baru. Tidak ada metrik wajib di cover.
 - `closing` memakai latar putih, bar accent kiri, judul 38 pt, lead, kontak,
   dan nomor slide.
+- Judul layout `content` dan `table` wajib muat satu baris; build gagal
+  **DECK-FIT** bila judul membungkus, tanpa memotong atau mengecilkan font.
 - Layout isi, penutup, dan media mengikuti area yang dideklarasikan spec.
 - `background` memakai tiga objek `point`; `flow` memakai empat objek `step`;
   `matrix` memakai empat objek kuadran.

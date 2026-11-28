@@ -892,6 +892,11 @@ def surface_rect(
     bar_height = theme.note.height_emu
     if bar_height <= 0:
         _fail("note.height_emu", "tinggi bar catatan wajib lebih besar dari nol")
+    if bar_height > height:
+        _fail(
+            "layouts",
+            f"tinggi bar catatan {bar_height} melebihi area {area.name!r} {height}",
+        )
     return (left, top + height - bar_height, width, bar_height)
 
 

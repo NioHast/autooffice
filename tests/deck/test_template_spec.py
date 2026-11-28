@@ -1,4 +1,4 @@
-"""Tes loader spec grid area dan matematika rect area."""
+"""Tes loader spec grid/frame area dan matematika rect area."""
 
 from importlib import resources
 from pathlib import Path
@@ -8,6 +8,7 @@ from ruamel.yaml import YAML
 
 from autooffice.deck.template.spec import (
     SLOT_KINDS,
+    Area,
     Grid,
     SpecError,
     area_rect,
@@ -129,9 +130,12 @@ def test_lead_area_height_is_readable(layout_id: str) -> None:
     spec = default_spec()
     layout = spec.layout(layout_id)
     lead = next(area for area in layout.areas if area.name == "lead")
+    title = next(area for area in layout.areas if area.name == "title")
 
     assert lead.rect is not None
+    assert title.rect is not None
     assert lead.rect[3] / 914400 >= 0.28
+    assert lead.rect[1] >= title.rect[1] + title.rect[3]
 
 
 def test_all_grid_lead_areas_are_readable() -> None:
@@ -146,8 +150,22 @@ def test_all_grid_lead_areas_are_readable() -> None:
             else row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
         )
         lead = next(area for area in layout.areas if area.name == "lead")
+        title = next(area for area in layout.areas if area.name == "title")
         rect = area_rect(lead, heights, grid)
+        title_rect = area_rect(title, heights, grid)
         assert rect[3] / 914400 >= 0.28, layout.layout_id
+        assert rect[1] >= title_rect[1] + title_rect[3], layout.layout_id
+
+
+def test_note_bar_must_fit_inside_area() -> None:
+    theme = resolve_theme("indigo")
+    grid = Grid.from_theme(theme)
+    area = Area(name="note", rect=(0, 0, 914400, 457200), surface="note")
+
+    with pytest.raises(SpecError) as caught:
+        surface_rect(area, (), grid, theme)
+
+    assert "melebihi area" in caught.value.message
 
 
 def test_content_card_and_note_inset_text_boxes() -> None:

@@ -143,8 +143,10 @@ code.
 ## Invariant
 
 - Satu berkas YAML per deck; tidak ada sumber kedua.
-- YAML tidak mendefinisikan warna, font, ukuran, margin, padding, koordinat,
-  atau layout custom. `rows`/`areas` milik spec template, bukan YAML.
+- YAML author tidak mendefinisikan warna, font, ukuran, margin, padding,
+  koordinat, atau layout custom. Larangan koordinat berlaku pada `deck.yaml`,
+  bukan template-spec: spec template boleh memakai `rows`/`areas` grid atau
+  `frame: true` dengan `x`/`y`/`width`/`height`.
 - Semua ID slide unik dan urutannya deterministik.
 - Field asing ditolak; tidak ada `extra` atau `metadata` bebas.
 - Slot wajib dan grup min-one yang diturunkan dari spec divalidasi sebelum
