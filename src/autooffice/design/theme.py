@@ -76,10 +76,9 @@ class Typography:
 
 @dataclass(frozen=True, slots=True)
 class TableVariant:
-    """Ukuran teks dan tinggi baris acuan satu varian tabel."""
+    """Ukuran teks satu varian tabel."""
 
     size_pt: float
-    row_height_pt: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,13 +88,9 @@ class TableTokens:
     header_bold: bool
     first_column_bold: bool
     header_fill: str
-    header_color: str
     body_fill: str
     body_alt_fill: str
     body_color: str
-    emphasis_fill: str
-    emphasis_color: str
-    border_color: str
     border_emu: int
     padding_left_emu: int
     padding_right_emu: int
@@ -302,13 +297,9 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             header_bold=tokens["table"]["header_bold"],
             first_column_bold=tokens["table"]["first_column_bold"],
             header_fill=tokens["table"]["header_fill"],
-            header_color=tokens["table"]["header_color"],
             body_fill=tokens["table"]["body_fill"],
             body_alt_fill=tokens["table"]["body_alt_fill"],
             body_color=tokens["table"]["body_color"],
-            emphasis_fill=tokens["table"]["emphasis_fill"],
-            emphasis_color=tokens["table"]["emphasis_color"],
-            border_color=tokens["table"]["border_color"],
             border_emu=tokens["table"]["border_emu"],
             padding_left_emu=tokens["table"]["padding_left_emu"],
             padding_right_emu=tokens["table"]["padding_right_emu"],
@@ -318,10 +309,7 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             header_row_height_pt=tokens["table"]["header_row_height_pt"],
             body_row_height_pt=tokens["table"]["body_row_height_pt"],
             variants={
-                name: TableVariant(
-                    size_pt=variant["size_pt"],
-                    row_height_pt=variant["row_height_pt"],
-                )
+                name: TableVariant(size_pt=variant["size_pt"])
                 for name, variant in tokens["table"]["variants"].items()
             },
         ),

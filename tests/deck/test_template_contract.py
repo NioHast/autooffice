@@ -20,7 +20,7 @@ from autooffice.deck.template.contract import (
 from autooffice.deck.template.spec import SpecError, parse_spec
 from autooffice.design.theme import resolve_theme
 
-EXPECTED_COUNTS = (8, 9, 8, 10, 11, 17, 7, 7, 4, 7, 7, 5, 5, 7, 11, 17)
+EXPECTED_COUNTS = (8, 9, 8, 10, 11, 17, 7, 7, 4, 8, 7, 5, 5, 7, 11, 17)
 
 
 def _template_path(theme: str) -> Traversable:
@@ -89,6 +89,19 @@ def test_foreign_placeholder_is_detected(tmp_path: Path) -> None:
 
     assert any("kehilangan placeholder 'ph_step4'" in item for item in report.violations)
     assert any("placeholder asing 'ph_tambahan'" in item for item in report.violations)
+
+
+def test_foreign_surface_is_detected(tmp_path: Path) -> None:
+    path = _copy_template(tmp_path, "indigo")
+    presentation = _presentation(path)
+    shape = _shape_named(presentation.slides[2], "decor_slide_number")
+    shape.name = "surface_asing"
+    presentation.save(str(path))
+
+    report = check_template("indigo", path=path)
+
+    assert not report.ok
+    assert any("surface asing 'surface_asing'" in item for item in report.violations)
 
 
 def test_duplicate_placeholder_is_detected(tmp_path: Path) -> None:
@@ -238,7 +251,7 @@ def test_spec_layout_rows_not_array_is_rejected(tmp_path: Path) -> None:
             "      - weight: 1.0\n"
             "      - weight: 0.8\n"
             "      - weight: 4.6\n"
-            "      - weight: 0.6\n",
+            "      - weight: 0.9\n",
             "  prose:\n    rows: 12\n",
         ),
         encoding="utf-8",

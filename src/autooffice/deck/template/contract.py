@@ -34,6 +34,7 @@ from .spec import (
     row_heights,
     surface_rect,
     text_rect,
+    validate_frame_bounds,
 )
 
 DATA_PACKAGE = "autooffice.deck"
@@ -272,18 +273,21 @@ def _surface_violations(
         else row_heights(contract.layout.rows, grid.content_height_emu, grid.row_gap_emu)
     )
     shapes = {shape.name: shape for shape in slide.shapes if shape.name.startswith("surface_")}
+    expected = _expected_surfaces(contract, heights, grid, theme)
     prefix = f"slides[{index}] layout {contract.layout.layout_id!r}"
     violations: list[str] = []
-    for expected in _expected_surfaces(contract, heights, grid, theme):
-        shape = shapes.get(expected.name)
+    expected_names = {item.name for item in expected}
+    for name in sorted(set(shapes) - expected_names):
+        violations.append(f"{prefix} memuat surface asing {name!r}")
+    for item in expected:
+        shape = shapes.get(item.name)
         if shape is None:
-            violations.append(f"{prefix} kehilangan surface {expected.name!r}")
+            violations.append(f"{prefix} kehilangan surface {item.name!r}")
             continue
         actual = (shape.left, shape.top, shape.width, shape.height)
-        if actual != expected.rect:
+        if actual != item.rect:
             violations.append(
-                f"{prefix} surface {expected.name!r} memakai rect {actual}, "
-                f"diharapkan {expected.rect}"
+                f"{prefix} surface {item.name!r} memakai rect {actual}, diharapkan {item.rect}"
             )
     return tuple(violations)
 
@@ -325,6 +329,10 @@ def check_template(
     resolved_theme = resolve_theme(theme)
     grid = Grid.from_theme(resolved_theme)
     _validate_grid_columns(spec, grid)
+    try:
+        validate_frame_bounds(spec, grid.slide_width_emu, grid.slide_height_emu)
+    except SpecError as error:
+        _fail(error.path or "layouts", error.message)
     contracts = _layout_contracts(spec)
     presentation = _open_presentation(theme, path)
     slides = tuple(presentation.slides)

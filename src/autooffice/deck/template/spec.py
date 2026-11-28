@@ -1,15 +1,16 @@
-"""Loader tunggal spec template deck v2 berbasis grid area.
+"""Loader tunggal spec template deck v2 berbasis grid area dan frame absolut.
 
 Spec menyimpan dua hal terpisah:
 
 - ``grid``: jumlah kolom kanvas.
-- ``layouts``: bobot row dan area bernama yang menempati sel grid.
+- ``layouts``: bobot row dan area bernama yang menempati sel grid, atau
+  rect absolut pada layout ``frame``.
 - ``slots``: metadata tiap nama area, yaitu kind, role, teks contoh, dan
   kewajiban pengisiannya.
 
-Tidak ada koordinat EMU di YAML. Rect area dihitung dari bobot row, kolom,
-gutter, dan margin theme oleh :func:`area_rect` sehingga generator template dan
-kontrak memakai geometri yang sama.
+Tidak ada koordinat EMU di YAML. Rect area grid dihitung dari bobot row, kolom,
+gutter, dan margin theme; rect frame dibaca dari x/y/width/height inci dan
+dibatasi kanvas theme oleh :func:`validate_frame_bounds`.
 """
 
 import math
@@ -104,8 +105,6 @@ AREA_KEYS = frozenset(
 )
 FRAME_AREA_KEYS = frozenset({"name", "x", "y", "width", "height", "surface", "anchor"})
 EMU_PER_INCH = 914400
-SLIDE_WIDTH_EMU = 12192000
-SLIDE_HEIGHT_EMU = 6858000
 OVERLAP_TOLERANCE_EMU = 9144
 SLOT_KEYS = frozenset(
     {
@@ -519,8 +518,6 @@ def _parse_area(index: int, value: object, path: str, *, frame: bool) -> Area:
         y = _inches(_require(mapping, "y", where), _field(where, "y"), positive=False)
         width = _inches(_require(mapping, "width", where), _field(where, "width"), positive=True)
         height = _inches(_require(mapping, "height", where), _field(where, "height"), positive=True)
-        if x + width > SLIDE_WIDTH_EMU or y + height > SLIDE_HEIGHT_EMU:
-            _fail(_field(where, "width"), f"area {name!r} melewati kanvas slide")
         return Area(
             name=name,
             surface=surface,
@@ -634,20 +631,28 @@ def _occupy_area(
             occupied[(row_index, column_index)] = area.name
 
 
+@dataclass(frozen=True, slots=True)
+class _LayoutGeometry:
+    """Parameter geometri satu layout saat area diparse."""
+
+    columns: int
+    rows: tuple[Fraction, ...]
+    slots: Mapping[str, SlotSpec]
+    frame: bool
+
+
 def _parse_layout_areas(
     path: str,
     mapping: Mapping[str, object],
-    columns: int,
-    rows: Sequence[Fraction],
-    slots: Mapping[str, SlotSpec],
+    geometry: _LayoutGeometry,
 ) -> tuple[Area, ...]:
     """Validasi area satu layout beserta keunikan dan tumpang tindihnya."""
     raw_areas = _items(_require(mapping, "areas", path), _field(path, "areas"))
     if not raw_areas:
         _fail(_field(path, "areas"), "wajib berisi minimal satu area")
-    frame = not rows
     areas = tuple(
-        _parse_area(index, raw_area, path, frame=frame) for index, raw_area in enumerate(raw_areas)
+        _parse_area(index, raw_area, path, frame=geometry.frame)
+        for index, raw_area in enumerate(raw_areas)
     )
     names: set[str] = set()
     occupied: dict[tuple[int, int], str] = {}
@@ -657,7 +662,13 @@ def _parse_layout_areas(
         if area.name in names:
             _fail(_field(area_path, "name"), f"area {area.name!r} duplikat")
         names.add(area.name)
-        _validate_area_placement(area, area_path, columns, len(rows), slots)
+        _validate_area_placement(
+            area,
+            area_path,
+            geometry.columns,
+            len(geometry.rows),
+            geometry.slots,
+        )
         if area.rect is None:
             _occupy_area(area, area_path, occupied)
         else:
@@ -692,7 +703,13 @@ def _parse_layout(
         rows: list[Fraction] = []
     else:
         rows = _parse_layout_rows(path, mapping)
-    areas = _parse_layout_areas(path, mapping, columns, rows, slots)
+    geometry = _LayoutGeometry(
+        columns=columns,
+        rows=tuple(rows),
+        slots=slots,
+        frame=frame,
+    )
+    areas = _parse_layout_areas(path, mapping, geometry)
     align = "left"
     if "align" in mapping:
         align = _text(mapping["align"], _field(path, "align"))
@@ -777,6 +794,25 @@ def load_spec(path: Path | None = None) -> Spec:
     except OSError as error:
         _fail("spec", f"spec template tidak dapat dibaca: {path}: {error}")
     return _load_text(text)
+
+
+def validate_frame_bounds(
+    spec: Spec,
+    slide_width_emu: int,
+    slide_height_emu: int,
+) -> None:
+    """Pastikan rect frame berada di dalam kanvas theme."""
+    for layout in spec.layouts:
+        for index, area in enumerate(layout.areas):
+            if area.rect is None:
+                continue
+            x, y, width, height = area.rect
+            if x + width <= slide_width_emu and y + height <= slide_height_emu:
+                continue
+            _fail(
+                f"layouts.{layout.layout_id}.areas[{index}].width",
+                f"area {area.name!r} melewati kanvas {slide_width_emu}x{slide_height_emu}",
+            )
 
 
 def row_heights(
@@ -935,4 +971,5 @@ __all__ = [
     "row_rect",
     "surface_rect",
     "text_rect",
+    "validate_frame_bounds",
 ]

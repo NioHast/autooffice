@@ -164,7 +164,6 @@ class _TableStyle:
     padding_bottom_pt: float
     header_row_height_pt: float
     body_row_height_pt: float
-    row_height_pt: float
     line_height: float
 
 
@@ -476,13 +475,13 @@ def _table_style(theme: Theme, size: str | None, path: str) -> _TableStyle:
         body_bold=theme.typography.weights[0] >= 600,
         first_column_bold=theme.table.first_column_bold,
         header_fill=theme.table.header_fill,
-        header_color=theme.table.header_color,
+        header_color=theme.colors.accent,
         body_fill=theme.table.body_fill,
         body_alt_fill=theme.table.body_alt_fill,
         body_color=theme.table.body_color,
-        emphasis_fill=theme.table.emphasis_fill,
-        emphasis_color=theme.table.emphasis_color,
-        border_color=theme.table.border_color,
+        emphasis_fill=theme.colors.accent_soft,
+        emphasis_color=theme.colors.ink,
+        border_color=theme.colors.accent,
         border_emu=theme.table.border_emu,
         padding_left_pt=theme.table.padding_left_emu / EMU_PER_POINT,
         padding_right_pt=theme.table.padding_right_emu / EMU_PER_POINT,
@@ -490,7 +489,6 @@ def _table_style(theme: Theme, size: str | None, path: str) -> _TableStyle:
         padding_bottom_pt=theme.table.padding_bottom_emu / EMU_PER_POINT,
         header_row_height_pt=theme.table.header_row_height_pt,
         body_row_height_pt=theme.table.body_row_height_pt,
-        row_height_pt=variant.row_height_pt,
         line_height=theme.typography.line_height,
     )
 
@@ -1043,7 +1041,7 @@ class AsposeBinder:
             if base.endswith(suffix):
                 base = base[: -len(suffix)]
         self._remove_shape_if_present(f"surface_{base}")
-        if shape_name == "ph_subtitle":
+        if shape_name in {"ph_subtitle", "ph_lead"}:
             self._remove_shape_if_present("decor_cover_rule")
 
     def _remove_shape_if_present(self, shape_name: str) -> None:

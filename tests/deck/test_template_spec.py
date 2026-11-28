@@ -19,6 +19,7 @@ from autooffice.deck.template.spec import (
     row_rect,
     surface_rect,
     text_rect,
+    validate_frame_bounds,
 )
 from autooffice.design.theme import resolve_theme
 
@@ -109,6 +110,44 @@ def test_frame_areas_use_absolute_inches() -> None:
         11.53,
         4.02,
     )
+
+
+def test_frame_bounds_use_canvas_dimensions() -> None:
+    mapping = _spec_mapping()
+    _area(mapping, "cover", "title")["x"] = 12.0
+    spec = parse_spec(mapping)
+
+    with pytest.raises(SpecError) as caught:
+        validate_frame_bounds(spec, 12192000, 6858000)
+
+    assert caught.value.path == "layouts.cover.areas[1].width"
+    assert "kanvas" in caught.value.message
+
+
+@pytest.mark.parametrize("layout_id", ["content", "table"])
+def test_lead_area_height_is_readable(layout_id: str) -> None:
+    spec = default_spec()
+    layout = spec.layout(layout_id)
+    lead = next(area for area in layout.areas if area.name == "lead")
+
+    assert lead.rect is not None
+    assert lead.rect[3] / 914400 >= 0.28
+
+
+def test_all_grid_lead_areas_are_readable() -> None:
+    spec = default_spec()
+    grid = Grid.from_theme(resolve_theme("indigo"))
+    for layout in spec.layouts:
+        if not any(area.name == "lead" for area in layout.areas):
+            continue
+        heights = (
+            ()
+            if layout.frame
+            else row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+        )
+        lead = next(area for area in layout.areas if area.name == "lead")
+        rect = area_rect(lead, heights, grid)
+        assert rect[3] / 914400 >= 0.28, layout.layout_id
 
 
 def test_content_card_and_note_inset_text_boxes() -> None:
@@ -311,7 +350,7 @@ def test_non_finite_row_weight_is_rejected(tmp_path: Path, token: str) -> None:
         "      - weight: 1.0\n"
         "      - weight: 0.8\n"
         "      - weight: 4.6\n"
-        "      - weight: 0.6\n"
+        "      - weight: 0.9\n"
     )
     text = _spec_text().replace(old, old.replace("weight: 1.0", f"weight: {token}", 1), 1)
     path = tmp_path / "spec.yaml"

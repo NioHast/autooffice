@@ -46,6 +46,7 @@ from autooffice.deck.template.spec import (
     row_heights,
     surface_rect,
     text_rect,
+    validate_frame_bounds,
 )
 from autooffice.design.theme import Theme, resolve_theme
 from autooffice.design.tokens import THEME_NAMES
@@ -798,6 +799,7 @@ def build_deck(spec: Spec, theme: Theme) -> bytes:
         raise TemplateError(
             f"spec.grid.columns {spec.columns} tidak sama dengan grid theme {grid.columns}"
         )
+    validate_frame_bounds(spec, grid.slide_width_emu, grid.slide_height_emu)
     layout = _blank_layout(presentation)
     for layout_spec in spec.layouts:
         slide = presentation.slides.add_slide(layout)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pemeriksa spec dan kedua template PPTX deck v2 tanpa pytest.
 
-Checker memverifikasi bahwa spec memuat 16 layout grid area, manifest hash
+Checker memverifikasi bahwa spec memuat 16 layout grid/frame area, manifest hash
 cocok dengan byte template, kedua template memenuhi kontrak placeholder dan
 rect area, serta setiap judul memakai warna ink temanya. Dua berkas template
 dan manifest diperiksa langsung dari package data.

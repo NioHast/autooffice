@@ -40,7 +40,7 @@ atas memakai direktori output terpisah agar output indigo tetap utuh.
 
 | Slide | Layout | Varian | Komponen |
 |---|---|---|---|
-| s01 | `cover` | Lengkap: kicker, subtitle, author, role, summary | text, metric |
+| s01 | `cover` | Lengkap: subtitle, author, role | text |
 | s02 | `cover` | Minimal: title dan author | text |
 | s03 | `toc` | Tiga grup dan lead | text, bullets |
 | s04 | `content` | Lead dan note | text, bullets |
@@ -90,9 +90,9 @@ Komponen author yang dipakai:
 
 | Komponen | Jumlah | Slide |
 |---|---:|---|
-| text | 96 field | Semua slide |
+| text | 95 field | Semua slide |
 | bullets | 10 blok | s03, s04, s05, s25, s26, s28 |
-| metric | 6 | s01, s08, s09 |
+| metric | 5 | s08, s09 |
 | table | 3 | s10, s11, s12 |
 | chart | 4 | s13, s14, s15, s16 |
 | image | 4 | s17, s22, s23, s24 |
@@ -125,7 +125,7 @@ berada di `figures/src/` dan dirender menjadi PNG di `figures/out/` oleh
 Build indigo dijalankan dua kali dengan hasil hash yang sama:
 
 ```text
-output_sha256: 164b731ca12bfee28132730aa036fc8e17581c1bda7aa2aed51e787fd2f9bdb5
+output_sha256: a9a5d3a9b59b3528bce757af9e246e351ab2ecb6becc4793d7fdccd2ecd3fb57
 warnings: []
 slide: 29
 ```
@@ -134,7 +134,7 @@ Build tema kedua juga berhasil:
 
 ```text
 theme: hitam
-output_sha256: 3da6e52608a448e92ad56a5f8e133169e4e9122cb92c502557f08426c299e3c1
+output_sha256: 80fe094c26f156364fa0d01760d7adbf9580775d911d9d4870ad0ffd3634b2f7
 warnings: []
 slide: 29
 ```

@@ -4,10 +4,10 @@
 **Perkiraan durasi:** 40 detik
 
 ### Indonesia
-Cover ini membuka deck dengan judul Komponen Presentasi AutoOffice. Subjudulnya menjelaskan cakupan, dari angka sampai diagram. Deck demo berisi 26 slide dan 16 layout. Kartu kecil di bawah menegaskan jumlah layout. Penulisnya Tim AutoOffice. Deck ini menjadi bukti penerimaan pipeline AutoOffice.
+Cover ini membuka deck dengan judul Komponen Presentasi AutoOffice. Subjudulnya menjelaskan cakupan, dari angka sampai diagram. Deck demo berisi 26 slide dan 16 layout. Blok penulis memuat nama dan peran Tim AutoOffice. Deck ini menjadi bukti penerimaan pipeline AutoOffice.
 
 ### English
-This cover opens the deck with the title Komponen Presentasi AutoOffice. The subtitle explains the scope, from numbers to diagrams. The demo deck has 26 slides and 16 layouts. A small card confirms the layout count. Tim AutoOffice is the author. This deck is the acceptance evidence for the AutoOffice pipeline.
+This cover opens the deck with the title Komponen Presentasi AutoOffice. The subtitle explains the scope, from numbers to diagrams. The demo deck has 26 slides and 16 layouts. The author block shows the team name and role. This deck is the acceptance evidence for the AutoOffice pipeline.
 
 ## s02. Demo Deck v2
 **Perkiraan durasi:** 20 detik

@@ -119,10 +119,9 @@ class TypographyData(TypedDict):
 
 
 class TableVariantData(TypedDict):
-    """Ukuran teks dan tinggi baris acuan satu varian tabel."""
+    """Ukuran teks satu varian tabel."""
 
     size_pt: float
-    row_height_pt: float
 
 
 class TableData(TypedDict):
@@ -131,13 +130,9 @@ class TableData(TypedDict):
     header_bold: bool
     first_column_bold: bool
     header_fill: str
-    header_color: str
     body_fill: str
     body_alt_fill: str
     body_color: str
-    emphasis_fill: str
-    emphasis_color: str
-    border_color: str
     border_emu: int
     padding_left_emu: int
     padding_right_emu: int
@@ -519,13 +514,9 @@ def _validate_table(mapping: Mapping[str, object], where: str) -> TableData:
             "header_bold",
             "first_column_bold",
             "header_fill",
-            "header_color",
             "body_fill",
             "body_alt_fill",
             "body_color",
-            "emphasis_fill",
-            "emphasis_color",
-            "border_color",
             "border_emu",
             "padding_left_emu",
             "padding_right_emu",
@@ -544,22 +535,17 @@ def _validate_table(mapping: Mapping[str, object], where: str) -> TableData:
     for name in _TABLE_VARIANTS:
         variant_where = f"{where}.variants.{name}"
         variant = _mapping(raw_variants[name], variant_where)
-        _require_exact(variant, ("size_pt", "row_height_pt"), variant_where)
+        _require_exact(variant, ("size_pt",), variant_where)
         variants[name] = TableVariantData(
             size_pt=_positive_number(variant, "size_pt", variant_where),
-            row_height_pt=_positive_number(variant, "row_height_pt", variant_where),
         )
     return TableData(
         header_bold=_boolean(mapping, "header_bold", where),
         first_column_bold=_boolean(mapping, "first_column_bold", where),
         header_fill=_hex(mapping, "header_fill", where),
-        header_color=_hex(mapping, "header_color", where),
         body_fill=_hex(mapping, "body_fill", where),
         body_alt_fill=_hex(mapping, "body_alt_fill", where),
         body_color=_hex(mapping, "body_color", where),
-        emphasis_fill=_hex(mapping, "emphasis_fill", where),
-        emphasis_color=_hex(mapping, "emphasis_color", where),
-        border_color=_hex(mapping, "border_color", where),
         border_emu=_integer(mapping, "border_emu", where),
         padding_left_emu=_integer(mapping, "padding_left_emu", where),
         padding_right_emu=_integer(mapping, "padding_right_emu", where),

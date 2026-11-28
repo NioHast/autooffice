@@ -13,6 +13,7 @@ from pptx.enum.text import PP_ALIGN
 from ruamel.yaml import YAML
 
 from autooffice.deck.template.spec import Grid, area_rect, default_spec
+from autooffice.design.contrast import contrast_ratio
 from autooffice.design.theme import resolve_theme
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -351,6 +352,81 @@ def test_surface_and_cover_decor_shapes_match_tokens() -> None:
     )
     assert str(bar.fill.fore_color.rgb) == theme.colors.accent.lstrip("#")
     assert str(rule.fill.fore_color.rgb) == theme.colors.accent.lstrip("#")
+
+
+NOTE_LAYOUTS = (
+    "content",
+    "kpi",
+    "table",
+    "chart",
+    "chart-split",
+    "prose",
+    "comparison",
+    "matrix",
+    "closing",
+)
+
+
+def _shape_rect(shape: object) -> tuple[int, int, int, int]:
+    return (shape.left, shape.top, shape.width, shape.height)  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("theme_name", THEME_NAMES)
+def test_note_bar_ends_before_slide_number(theme_name: str) -> None:
+    theme = resolve_theme(theme_name)
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme_name}.pptx")
+    slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
+
+    for layout_id in NOTE_LAYOUTS:
+        shapes = _shapes_by_name(slides[layout_id])
+        bar = _shape_rect(shapes["surface_note"])
+        number = _shape_rect(shapes["decor_slide_number"])
+        assert bar[1] + bar[3] <= number[1], layout_id
+        assert bar[3] == theme.note.height_emu
+        background = theme.colors.surface if layout_id == "closing" else theme.colors.background
+        assert contrast_ratio(theme.colors.muted, background) >= 4.5, layout_id
+
+
+@pytest.mark.parametrize("theme_name", THEME_NAMES)
+def test_slide_number_is_present_on_all_layouts_except_cover(theme_name: str) -> None:
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme_name}.pptx")
+    slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
+
+    for layout_id in LAYOUT_ORDER:
+        names = _shapes_by_name(slides[layout_id])
+        assert ("decor_slide_number" in names) is (layout_id != "cover"), layout_id
+
+
+@pytest.mark.parametrize("theme_name", THEME_NAMES)
+def test_surface_shapes_are_drawn_before_their_text(theme_name: str) -> None:
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme_name}.pptx")
+    slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
+
+    for layout_id in LAYOUT_ORDER:
+        names = [shape.name for shape in slides[layout_id].shapes]
+        for index, name in enumerate(names):
+            if not name.startswith("surface_"):
+                continue
+            area = name.removeprefix("surface_")
+            placeholders = [
+                position
+                for position, candidate in enumerate(names)
+                if candidate == f"ph_{area}" or candidate.startswith(f"ph_{area}_")
+            ]
+            assert placeholders, (layout_id, name)
+            assert index < min(placeholders), (layout_id, name)
+
+
+@pytest.mark.parametrize("theme_name", THEME_NAMES)
+def test_matrix_note_does_not_overlap_quadrant_cards(theme_name: str) -> None:
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme_name}.pptx")
+    slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
+    shapes = _shapes_by_name(slides["matrix"])
+    bar_top = shapes["surface_note"].top
+
+    for name in ("surface_q1", "surface_q2", "surface_q3", "surface_q4"):
+        rect = _shape_rect(shapes[name])
+        assert rect[1] + rect[3] <= bar_top, name
 
 
 def test_check_accepts_repository_templates() -> None:

@@ -53,19 +53,15 @@ typography:
   kicker_tracking_em: 0.08
 
 # Varian tabel. size_pt adalah ukuran teks isi; header memakai
-# header_size_pt. row_height_pt adalah tinggi baris acuan saat menghitung
-# muat (ukuran font x line height + padding).
+# header_size_pt. Warna header, border, dan emphasis berasal dari accent theme;
+# token ini hanya menyimpan warna netral dan geometri sel.
 table:
   header_bold: true
   first_column_bold: true
   header_fill: "#FFFFFF"
-  header_color: "#4F46E5"
   body_fill: "#FFFFFF"
   body_alt_fill: "#FAFAFB"
   body_color: "#111827"
-  emphasis_fill: "#EEF2FF"
-  emphasis_color: "#111827"
-  border_color: "#4F46E5"
   border_emu: 15875
   padding_left_emu: 73152
   padding_right_emu: 54864
@@ -77,13 +73,10 @@ table:
   variants:
     s:
       size_pt: 11.0
-      row_height_pt: 22.0
     m:
       size_pt: 13.0
-      row_height_pt: 25.0
     l:
       size_pt: 15.0
-      row_height_pt: 28.0
 
 # Kanvas 16:9 1280 x 720 px; 1 px = 9525 EMU. Margin 0,9 in menghasilkan
 # lebar konten 11,53 in pada kanvas 13,33 in.
@@ -93,7 +86,7 @@ grid:
   margin_left_emu: 822960
   margin_right_emu: 822960
   margin_top_emu: 502920
-  margin_bottom_emu: 128016
+  margin_bottom_emu: 585216
   row_gap_emu: 182880
   slide_width_emu: 12192000
   slide_height_emu: 6858000

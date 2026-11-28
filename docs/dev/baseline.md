@@ -276,9 +276,11 @@ accent dan kolom pertama body bold. Template kedua theme diregenerasi dari
 token/spec yang sama, sehingga hash template dan artefak deck berubah.
 
 Cover demo dan showcase tidak lagi memakai `summary` metrik atau kicker; role
-penulis tetap didukung sebagai field cover. Isi slide lain, jumlah slide,
-jumlah chart/tabel/picture/notes, dan warning tidak berubah: demo 26 slide dan
-showcase 29 slide; warning keduanya kosong. Demo dan showcase tema indigo serta
+penulis tetap didukung sebagai field cover. Revisi review berikutnya
+menurunkan bar note ke 6,18–6,86 dan memindahkan nomor slide keluar dari bar,
+serta membuat warna header/border/emphasis tabel mengikuti accent theme. Isi
+slide lain, jumlah slide, jumlah chart/tabel/picture/notes, dan warning tidak
+berubah: demo 26 slide dan showcase 29 slide; warning keduanya kosong. Demo dan showcase tema indigo serta
 showcase tema `hitam` masing-masing dibangun dua kali ke direktori berbeda dan
 `cmp` byte-identik. Hash baru dicatat di
 [`deck-baseline.json`](deck-baseline.json) dan

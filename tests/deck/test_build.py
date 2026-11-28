@@ -348,16 +348,110 @@ def test_table_header_and_zebra_styles_come_from_theme(tmp_path: Path) -> None:
     emphasized_run = table.cell(1, 1).text_frame.paragraphs[0].runs[0]
     assert str(table.cell(0, 1).fill.fore_color.rgb) == theme.table.header_fill.lstrip("#").upper()
     assert header_run.font.bold is True
-    assert str(header_run.font.color.rgb) == theme.table.header_color.lstrip("#").upper()
+    assert str(header_run.font.color.rgb) == theme.colors.accent.lstrip("#").upper()
     assert str(table.cell(1, 0).fill.fore_color.rgb) == theme.table.body_fill.lstrip("#").upper()
     assert (
         str(table.cell(2, 0).fill.fore_color.rgb) == theme.table.body_alt_fill.lstrip("#").upper()
     )
-    assert (
-        str(table.cell(1, 1).fill.fore_color.rgb) == theme.table.emphasis_fill.lstrip("#").upper()
-    )
+    assert str(table.cell(1, 1).fill.fore_color.rgb) == theme.colors.accent_soft.lstrip("#").upper()
     assert emphasized_run.font.bold is True
-    assert str(emphasized_run.font.color.rgb) == theme.table.emphasis_color.lstrip("#").upper()
+    assert str(emphasized_run.font.color.rgb) == theme.colors.ink.lstrip("#").upper()
+
+
+@pytest.mark.parametrize("theme_name", ["indigo", "hitam"])
+def test_table_colors_follow_theme(tmp_path: Path, theme_name: str) -> None:
+    source = tmp_path / "table.yaml"
+    source.write_text(
+        _table_deck(["Nama", "Nilai"], [["A", "1"], ["B", "2"]], emphasis_column=2),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+    theme = resolve_theme(theme_name)
+
+    build_deck(source, output, theme=theme_name)
+
+    presentation = Presentation(str(output))
+    table_shape = next(shape for shape in presentation.slides[0].shapes if shape.has_table)
+    table = table_shape.table
+    assert str(table.cell(0, 0).fill.fore_color.rgb) == theme.table.header_fill.lstrip("#").upper()
+    assert (
+        str(table.cell(0, 0).text_frame.paragraphs[0].runs[0].font.color.rgb)
+        == theme.colors.accent.lstrip("#").upper()
+    )
+    assert str(table.cell(1, 1).fill.fore_color.rgb) == theme.colors.accent_soft.lstrip("#").upper()
+    header_properties = table.cell(0, 0)._tc.find(qn("a:tcPr"))
+    assert header_properties is not None
+    bottom = header_properties.find(qn("a:lnB"))
+    assert bottom is not None
+    fill = bottom.find(qn("a:solidFill"))
+    assert fill is not None
+    color = fill.find(qn("a:srgbClr"))
+    assert color is not None
+    assert color.get("val") == theme.colors.accent.lstrip("#").upper()
+
+
+def test_optional_slot_removes_surface(tmp_path: Path) -> None:
+    source = tmp_path / "deck.yaml"
+    source.write_text(
+        """schema: autooffice.deck/v2
+meta:
+  title: Surface
+  author: Tim
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: content
+    title: Tanpa Note
+    points: [Satu]
+  - id: s02
+    layout: toc
+    title: Peta
+    group1: [Satu]
+""",
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+
+    presentation = Presentation(str(output))
+    content = {shape.name for shape in presentation.slides[0].shapes}
+    toc = {shape.name for shape in presentation.slides[1].shapes}
+    assert "surface_note" not in content
+    assert "note" not in content
+    assert "surface_group2" not in toc
+    assert "surface_group3" not in toc
+    assert "group2" not in toc
+    assert "group3" not in toc
+
+
+def test_closing_without_lead_removes_rule(tmp_path: Path) -> None:
+    source = tmp_path / "deck.yaml"
+    source.write_text(
+        """schema: autooffice.deck/v2
+meta:
+  title: Closing
+  author: Tim
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: closing
+    title: Selesai
+    contact: Tim AutoOffice
+""",
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+
+    presentation = Presentation(str(output))
+    names = {shape.name for shape in presentation.slides[0].shapes}
+    assert "decor_cover_bar" in names
+    assert "decor_cover_rule" not in names
+    assert "lead" not in names
 
 
 def test_table_first_column_body_is_bold(tmp_path: Path) -> None:
@@ -399,7 +493,7 @@ def test_table_borders_follow_header_bottom_rule(tmp_path: Path) -> None:
     style_id = table_properties.find(qn("a:tableStyleId"))
     assert style_id is not None
     assert style_id.text == "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"
-    border_color = theme.table.border_color.lstrip("#").upper()
+    border_color = theme.colors.accent.lstrip("#").upper()
     for column_index in range(len(table.columns)):
         cell_properties = table.cell(0, column_index)._tc.find(qn("a:tcPr"))
         assert cell_properties is not None
@@ -726,7 +820,7 @@ def test_build_prose_code_overflow_raises_deck_fit_without_output(tmp_path: Path
     assert error.code == DECK_FIT
     assert error.path == "slides[0].body"
     assert "butuh 275.4 pt" in error.message
-    assert "tersedia 257.8 pt" in error.message
+    assert "tersedia 223.1 pt" in error.message
     assert not output.exists()
 
 

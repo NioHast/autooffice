@@ -50,9 +50,10 @@ diulang di sini:
 - `slide_number`: rect dan ukuran teks nomor slide.
 - `shadow`: card, overlay, dan none.
 - `chart`: empat slot warna seri, grid, axis, legend, dan title.
-- `table`: varian `s`/`m`/`l`, warna header/body/zebra/emphasis, border,
-  padding per sisi, ukuran header, tinggi baris header/body, dan
-  `first_column_bold`.
+- `table`: varian `s`/`m`/`l`, fill header/body/zebra netral, padding per sisi,
+  border, ukuran header, tinggi baris header/body, `first_column_bold`, dan
+  `border_emu`. Warna header, border, dan emphasis diambil dari accent theme,
+  bukan dari token global.
 - `code`: family mono, ukuran, filename, dan line-height.
 - `quote`: ukuran dan gaya italic kutipan.
 

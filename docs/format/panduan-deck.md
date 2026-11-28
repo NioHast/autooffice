@@ -87,7 +87,10 @@ Prinsip pemilihan:
   closing berlatar putih dengan bar accent kiri; semua layout lain berlatar
   `background`.
 - Nomor slide muncul di semua layout kecuali cover dan tidak menggeser area
-  konten.
+  konten. Bar catatan berakhir di y 6,86 in; nomor slide berada di 7,14–7,36,
+  di luar bar.
+- Header dan border tabel memakai accent theme; kolom pertama body bold.
+  Emphasis memakai `accent_soft` theme.
 
 Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, atau
 `custom` di v2. `code` dan `quote` bukan nama layout; keduanya block yang
