@@ -24,7 +24,6 @@ def _deck() -> DeckIR:
 def _chart() -> ChartIR:
     return ChartIR(
         kind="bar",
-        title="Chart",
         alt="Alt",
         categories=("A",),
         series=(SeriesIR(name="S", values=(1.0,)),),
@@ -121,11 +120,12 @@ def test_fill_block_rejects_chart_without_data_and_unknown_kind(tmp_path: Path) 
         build._fill_block(binder, BlockIR(slot="x", kind="unknown", payload={}), tmp_path)  # type: ignore[arg-type]
 
 
-def test_fill_block_chart_with_legend_uses_binder(tmp_path: Path) -> None:
+def test_fill_chart_text_fills_generated_legend_and_unit(tmp_path: Path) -> None:
     calls: list[tuple[str, object]] = []
     binder = SimpleNamespace(
+        placeholder_names=lambda: ("ph_chart1", "ph_legend", "ph_unit"),
         fill_legend=lambda name, legend: calls.append((name, legend)),
-        replace_chart=lambda name, chart: calls.append((name, chart)),
+        fill_text=lambda name, text: calls.append((name, text)),
     )
     block = BlockIR(
         slot="chart1",
@@ -133,18 +133,36 @@ def test_fill_block_chart_with_legend_uses_binder(tmp_path: Path) -> None:
         payload={},
         chart=ChartIR(
             kind="bar",
-            title="C",
             alt="A",
             categories=("A",),
             series=(SeriesIR(name="S", values=(1.0,)),),
-            legend=("L",),
+            unit="kg",
+        ),
+    )
+
+    build._fill_chart_text(binder, block)  # type: ignore[arg-type]
+
+    assert calls == [("ph_legend", ("S",)), ("ph_unit", "kg")]
+
+
+def test_fill_block_chart_replaces_placeholder(tmp_path: Path) -> None:
+    calls: list[tuple[str, object]] = []
+    binder = SimpleNamespace(replace_chart=lambda name, chart: calls.append((name, chart)))
+    block = BlockIR(
+        slot="chart1",
+        kind="chart",
+        payload={},
+        chart=ChartIR(
+            kind="bar",
+            alt="A",
+            categories=("A",),
+            series=(SeriesIR(name="S", values=(1.0,)),),
         ),
     )
 
     build._fill_block(binder, block, tmp_path)  # type: ignore[arg-type]
 
-    assert calls[0] == ("ph_legend", ("L",))
-    assert calls[1][0] == "ph_chart1"
+    assert calls[0][0] == "ph_chart1"
 
 
 def test_read_package_rejects_bad_and_incomplete_zip() -> None:

@@ -129,21 +129,21 @@ def _role_style(theme: Theme, role: str, layout_id: str) -> TextStyle:
             size = typography.title_pt
             line_height = typography.title_line_height
         weight, color, tracking = weights[2], colors.ink, typography.tracking_em
-    elif role == "lead":
+    elif role == "subtitle":
         if layout_id == "cover":
             size, weight, color = (
-                typography.lead_pt,
+                typography.cover_subtitle_pt,
                 weights[2],
                 colors.accent_deep,
             )
         else:
             size, weight, color = (
-                typography.lead_pt,
+                typography.cover_subtitle_pt,
                 weights[0],
                 colors.muted,
             )
         tracking = typography.tracking_em
-        line_height = typography.lead_line_height
+        line_height = typography.cover_subtitle_line_height
     elif role == "body":
         size, weight, color, tracking = (
             typography.body_pt,
@@ -287,7 +287,7 @@ def _line_height_emu(style: TextStyle, theme: Theme) -> int:
 
 
 def _vertical_anchor(role: str) -> MSO_ANCHOR:
-    if role in {"title", "kicker", "lead", "body", "label", "author", "affiliation"}:
+    if role in {"title", "kicker", "subtitle", "body", "label", "author", "affiliation"}:
         return MSO_ANCHOR.TOP
     return MSO_ANCHOR.MIDDLE
 
@@ -384,7 +384,7 @@ def _add_cover_decor(
     bar.fill.fore_color.rgb = _rgb(theme.colors.accent)
     bar.line.fill.background()
     subtitle = next(
-        (area for area in layout.areas if area.name in {"subtitle", "lead"}),
+        (area for area in layout.areas if area.name == "subtitle"),
         None,
     )
     if subtitle is None:

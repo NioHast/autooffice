@@ -35,7 +35,6 @@ slides:
     title: Penjualan
     chart1:
       kind: bar
-      title: Penjualan per bulan
       alt: Grafik batang penjualan per bulan
       categories: [Jan, Feb, Mar, Apr]
       series:
@@ -46,7 +45,7 @@ slides:
   - id: s02
     layout: content
     title: Ringkasan
-    lead: 'Nilai $\unknowncommand{x}$'
+    note: 'Nilai $\unknowncommand{x}$'
     points: [Satu, Dua]
 """
 
@@ -224,7 +223,7 @@ def test_build_slides_publishes_and_saves_state_with_warnings(
     assert result.duration_ms >= 0
     assert result.duration == result.duration_ms
     assert any("unknowncommand" in warning for warning in result.warnings)
-    assert any("math slide 's02' shape 'lead'" in warning for warning in result.warnings)
+    assert any("math slide 's02' shape 'note'" in warning for warning in result.warnings)
     assert not [path for path in output_dir.glob(".*-slides-*") if path.is_dir()]
 
     saved = load_state(state_file)

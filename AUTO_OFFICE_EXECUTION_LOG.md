@@ -1549,3 +1549,73 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     dicatat di `docs/dev/baseline.md` dan `docs/dev/deck-baseline.json`.
 - File yang berubah:
   - `AUTO_OFFICE_EXECUTION_LOG.md`.
+
+## 2026-11-28 - Penutup temuan review cleanup deck
+
+- Fase/lane: deck-cleanup, branch `fix/deck-cleanup`, basis `main` `ece1593`.
+- Masalah:
+  - Legend native Slides masih ditulis `RIGHT_LEGEND`/`BOTTOM_LEGEND`,
+    sehingga legend tampil dua kali bersama legend teks.
+  - Verifier unit hanya membandingkan teks; ukuran, warna, dan rect unit tidak
+    diperiksa.
+  - Cover subtitle belum diuji positif bersama `decor_cover_rule`.
+  - Gate `deck-corpus` masih mewajibkan PlantUML/Java dan bisa `[LEWATI]`
+    tanpa memverifikasi hash.
+  - Subtitle media pada `diagram` dan `image-full` masih ada.
+  - Token `chart.title` mati, path media di kontrak ownership salah, ADR 0016
+    belum menandai role `lead` superseded.
+- Resolusi:
+  - Spec Sheets memakai `legendPosition: NO_LEGEND` untuk bar, line, dan donut;
+    chart-split tetap tanpa shape legend.
+  - Verifier unit memeriksa teks, 10 pt, warna muted, posisi di bawah plot, dan
+    batas note. Test memutasi font/posisi unit dan mengharapkan kegagalan.
+  - Test cover memeriksa teks subtitle dan `decor_cover_rule`; cover tanpa
+    subtitle menghapus keduanya.
+  - `check_deck_corpus.py` selalu membangun semua artefak dan gagal bila build
+    atau hash tidak cocok; syarat Java/PlantUML dan perilaku skip dihapus.
+  - Area subtitle dihapus dari layout `diagram` dan `image-full`; schema
+    menolak field itu, contoh/README/transkrip diperbarui, image-full memakai
+    gambar lebih tinggi dan credit tetap.
+  - Baseline deck mendapat artefak `showcase-hitam`; test corpus memeriksa tiga
+    artefak. Token `chart.title` dihapus dari token/theme/parser/docs. Path
+    `src/autooffice/media/**` dikoreksi di kontrak ownership. ADR 0016 diberi
+    catatan superseded role `lead`.
+- Catatan gate:
+  - `uv run python tools/deck_template/build.py`: exit 0.
+  - `uv run python tools/deck_template/build.py --check`: exit 0, 2 template
+    cocok.
+  - `uv run autooffice check examples/demo-deck/deck.yaml` dan
+    `examples/showcase-deck/deck.yaml`: bersih.
+  - Build demo, showcase indigo, dan showcase hitam: 0 warning; dua build per
+    artefak byte-identik.
+  - `uv run python tools/quality/check_deck_corpus.py`: exit 0, tiga artefak
+    diperiksa, tanpa `[LEWATI]`.
+  - `uv run pytest tests/deck tests/design tests/tools/test_deck_corpus.py
+    tests/tools/test_deck_template.py -q`: 888 passed.
+  - `uv run python tools/quality/gate.py`: exit 0.
+- Efek samping:
+  - Hash template dan deck berubah; baseline
+    `docs/dev/deck-baseline.json`, `docs/dev/baseline.md`,
+    `tests/tools/test_deck_corpus.py`, dan `examples/showcase-deck/README.md`
+    diperbarui.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/contracts/block-spec.md`,
+    `docs/contracts/chart-contract.md`, `docs/contracts/design-token.md`,
+    `docs/contracts/layout-spec.md`, `docs/contracts/ownership.md`,
+    `docs/decisions/0016-visual-system-alignment.md`,
+    `docs/dev/baseline.md`, `docs/dev/deck-baseline.json`,
+    `docs/dev/quality-gates.md`, `docs/dev/testing.md`,
+    `docs/format/panduan-deck.md`, `docs/user/deck-authoring.md`,
+    `examples/demo-deck/README.md`, `examples/demo-deck/deck.yaml`,
+    `examples/demo-deck/transcripts.md`, `examples/showcase-deck/README.md`,
+    `examples/showcase-deck/deck.yaml`,
+    `src/autooffice/deck/data/template-spec.yaml`,
+    `src/autooffice/deck/data/templates/**`,
+    `src/autooffice/deck/slides/charts.py`,
+    `src/autooffice/deck/verify/output.py`,
+    `src/autooffice/design/data/themes.yaml`,
+    `src/autooffice/design/data/tokens.yaml`,
+    `src/autooffice/design/theme.py`, `src/autooffice/design/tokens.py`,
+    `tests/deck/**`, `tests/design/**`,
+    `tests/tools/test_deck_corpus.py`,
+    `tools/quality/check_deck_corpus.py`.

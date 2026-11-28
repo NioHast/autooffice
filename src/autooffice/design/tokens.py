@@ -94,7 +94,7 @@ class TypographyData(TypedDict):
     display_pt: float
     cover_title_pt: float
     title_pt: float
-    lead_pt: float
+    cover_subtitle_pt: float
     body_pt: float
     metric_pt: float
     caption_pt: float
@@ -107,7 +107,7 @@ class TypographyData(TypedDict):
     line_height: float
     cover_title_line_height: float
     title_line_height: float
-    lead_line_height: float
+    cover_subtitle_line_height: float
     author_line_height: float
     kicker_line_height: float
     note_line_height: float
@@ -236,7 +236,6 @@ class ChartDefaultsData(TypedDict):
     grid: str
     axis: str
     legend: str
-    title: str
 
 
 class CodeData(TypedDict):
@@ -289,7 +288,6 @@ class ThemeChartData(TypedDict):
     grid: str
     axis: str
     legend: str
-    title: str
 
 
 class ThemeData(TypedDict):
@@ -443,7 +441,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
             "display_pt",
             "cover_title_pt",
             "title_pt",
-            "lead_pt",
+            "cover_subtitle_pt",
             "body_pt",
             "metric_pt",
             "caption_pt",
@@ -456,7 +454,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
             "line_height",
             "cover_title_line_height",
             "title_line_height",
-            "lead_line_height",
+            "cover_subtitle_line_height",
             "author_line_height",
             "kicker_line_height",
             "note_line_height",
@@ -482,7 +480,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         display_pt=_positive_number(mapping, "display_pt", where),
         cover_title_pt=_positive_number(mapping, "cover_title_pt", where),
         title_pt=_positive_number(mapping, "title_pt", where),
-        lead_pt=_positive_number(mapping, "lead_pt", where),
+        cover_subtitle_pt=_positive_number(mapping, "cover_subtitle_pt", where),
         body_pt=_positive_number(mapping, "body_pt", where),
         metric_pt=_positive_number(mapping, "metric_pt", where),
         caption_pt=_positive_number(mapping, "caption_pt", where),
@@ -495,7 +493,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         line_height=_positive_number(mapping, "line_height", where),
         cover_title_line_height=_positive_number(mapping, "cover_title_line_height", where),
         title_line_height=_positive_number(mapping, "title_line_height", where),
-        lead_line_height=_positive_number(mapping, "lead_line_height", where),
+        cover_subtitle_line_height=_positive_number(mapping, "cover_subtitle_line_height", where),
         author_line_height=_positive_number(mapping, "author_line_height", where),
         kicker_line_height=_positive_number(mapping, "kicker_line_height", where),
         note_line_height=_positive_number(mapping, "note_line_height", where),
@@ -686,14 +684,13 @@ def _validate_shadow(mapping: Mapping[str, object], where: str) -> ShadowData:
 
 
 def _validate_chart_defaults(mapping: Mapping[str, object], where: str) -> ChartDefaultsData:
-    _require_exact(mapping, ("series", "grid", "axis", "legend", "title"), where)
+    _require_exact(mapping, ("series", "grid", "axis", "legend"), where)
     series = _hex_sequence(mapping, "series", where, 4)
     return ChartDefaultsData(
         series=(series[0], series[1], series[2], series[3]),
         grid=_hex(mapping, "grid", where),
         axis=_hex(mapping, "axis", where),
         legend=_hex(mapping, "legend", where),
-        title=_hex(mapping, "title", where),
     )
 
 
@@ -754,7 +751,7 @@ def _validate_theme(entry: Mapping[str, object], name: str) -> ThemeData:
         "to": _hex(cover, "to", f"{where}.cover"),
     }
     chart = _mapping(entry["chart"], f"{where}.chart")
-    _require_exact(chart, ("series", "grid", "axis", "legend", "title"), f"{where}.chart")
+    _require_exact(chart, ("series", "grid", "axis", "legend"), f"{where}.chart")
     series = _hex_sequence(chart, "series", f"{where}.chart", 4)
     return ThemeData(
         label=_text(entry, "label", where),
@@ -772,7 +769,6 @@ def _validate_theme(entry: Mapping[str, object], name: str) -> ThemeData:
             grid=_hex(chart, "grid", f"{where}.chart"),
             axis=_hex(chart, "axis", f"{where}.chart"),
             legend=_hex(chart, "legend", f"{where}.chart"),
-            title=_hex(chart, "title", f"{where}.chart"),
         ),
     )
 

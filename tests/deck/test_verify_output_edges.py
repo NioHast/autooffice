@@ -7,11 +7,14 @@ from types import SimpleNamespace
 import pytest
 from lxml import etree
 from pptx import Presentation
+from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE_TYPE
+from pptx.util import Pt
 
 from autooffice.deck.errors import DeckError
 from autooffice.deck.model.ir import BlockIR, ChartIR, DeckIR, SeriesIR, SlideIR
 from autooffice.deck.verify import output
+from autooffice.design.theme import resolve_theme
 
 A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
@@ -24,7 +27,6 @@ def _q(ns: str, name: str) -> str:
 def _chart() -> ChartIR:
     return ChartIR(
         kind="bar",
-        title="Chart",
         alt="Alt chart",
         categories=("A", "B"),
         series=(SeriesIR(name="S", values=(1.0, 2.0)),),
@@ -32,12 +34,12 @@ def _chart() -> ChartIR:
     )
 
 
-def _deck(blocks: tuple[BlockIR, ...] = ()) -> DeckIR:
+def _deck(blocks: tuple[BlockIR, ...] = (), *, layout: str = "content") -> DeckIR:
     return DeckIR(
         schema="autooffice.deck/v2",
         meta={"title": "Deck", "author": "Tim"},
         theme_name="indigo",
-        slides=(SlideIR(slide_id="s01", layout="content", order=0, blocks=blocks),),
+        slides=(SlideIR(slide_id="s01", layout=layout, order=0, blocks=blocks),),
     )
 
 
@@ -172,39 +174,86 @@ def test_chart_plot_violations_compare_categories_series_and_values() -> None:
     assert any("nilai" in item for item in violations)
 
 
-def test_chart_content_violations_report_title_unit_and_missing_plot() -> None:
+def test_chart_content_violations_report_native_title_axis_and_missing_plot() -> None:
     block = _block("chart1", "chart", {})
     chart = SimpleNamespace(
         has_title=True,
+        has_legend=True,
         chart_title=SimpleNamespace(text_frame=SimpleNamespace(text="wrong")),
-        value_axis=SimpleNamespace(
-            has_title=True,
-            axis_title=SimpleNamespace(text_frame=SimpleNamespace(text="wrong")),
-        ),
+        value_axis=SimpleNamespace(has_title=True),
+        category_axis=SimpleNamespace(has_title=True),
         plots=(),
     )
 
+    violations = output._chart_content_violations(chart, block, _chart(), "p")
+
+    assert any("title native wajib mati" in item for item in violations)
+    assert any("legend native wajib mati" in item for item in violations)
+    assert any("axis title value wajib mati" in item for item in violations)
+    assert any("axis title category wajib mati" in item for item in violations)
+    assert any("tidak memiliki plot" in item for item in violations)
+
+
+def test_unit_violations_check_text_style_and_position() -> None:
+    theme = resolve_theme("indigo")
     chart_ir = ChartIR(
         kind="bar",
-        title="Chart",
         alt="Alt chart",
         categories=("A", "B"),
         series=(SeriesIR(name="S", values=(1.0, 2.0)),),
         unit="kg",
     )
-    violations = output._chart_content_violations(chart, block, chart_ir, "p")
+    block = BlockIR(slot="chart1", kind="chart", payload={}, chart=chart_ir)
+    run = SimpleNamespace(
+        font=SimpleNamespace(
+            size=Pt(theme.typography.caption_pt),
+            color=SimpleNamespace(rgb=RGBColor.from_string(theme.colors.muted.lstrip("#"))),
+        )
+    )
+    unit_shape = SimpleNamespace(
+        name="unit",
+        has_text_frame=True,
+        text_frame=SimpleNamespace(
+            text="kg",
+            paragraphs=(SimpleNamespace(runs=(run,)),),
+        ),
+        top=1000,
+        height=100,
+    )
+    note = SimpleNamespace(name="note", top=2000)
+    present = SimpleNamespace(shapes=(unit_shape, note))
+    missing = SimpleNamespace(shapes=())
+    chart_shape = SimpleNamespace(top=0, height=900)
 
-    assert any("title" in item for item in violations)
-    assert any("unit" in item for item in violations)
-    assert any("tidak memiliki plot" in item for item in violations)
+    assert output._unit_violations(present, chart_shape, block, theme, "p") == []
+    assert any(
+        "kehilangan teks unit" in item
+        for item in output._unit_violations(missing, chart_shape, block, theme, "p")
+    )
+    without_unit = BlockIR(
+        slot="chart1",
+        kind="chart",
+        payload={},
+        chart=ChartIR(
+            kind="bar",
+            alt="Alt chart",
+            categories=("A", "B"),
+            series=(SeriesIR(name="S", values=(1.0, 2.0)),),
+        ),
+    )
+    assert any(
+        "tidak memakai unit" in item
+        for item in output._unit_violations(present, chart_shape, without_unit, theme, "p")
+    )
 
 
 def test_chart_legend_violations() -> None:
     block = _block("chart1", "chart", {})
+    slide_ir = _deck((block,), layout="chart").slides[0]
     missing = SimpleNamespace(shapes=())
     assert any(
         "kehilangan legend" in item
-        for item in output._chart_legend_violations(missing, block, _chart(), "p")
+        for item in output._chart_legend_violations(missing, slide_ir, block, _chart(), "p")
     )
 
     wrong = SimpleNamespace(
@@ -216,30 +265,52 @@ def test_chart_legend_violations() -> None:
     )
     assert any(
         "tidak sama" in item
-        for item in output._chart_legend_violations(wrong, block, _chart(), "p")
+        for item in output._chart_legend_violations(wrong, slide_ir, block, _chart(), "p")
     )
 
     unexpected = SimpleNamespace(shapes=(SimpleNamespace(name="legend"),))
+    content_ir = _deck((block,)).slides[0]
     assert any(
-        "tidak memakai legend" in item
-        for item in output._chart_legend_violations(
-            unexpected, block, SimpleNamespace(legend=None), "p"
-        )
+        "layout tanpa area legend" in item
+        for item in output._chart_legend_violations(unexpected, content_ir, block, _chart(), "p")
     )
 
 
-def test_chart_shape_violations_report_broken_chart() -> None:
+def test_chart_legend_violations_accept_generated_series_names() -> None:
     block = _block("chart1", "chart", {})
+    slide_ir = _deck((block,), layout="chart").slides[0]
+    generated = SimpleNamespace(
+        shapes=(
+            SimpleNamespace(
+                name="legend", has_text_frame=True, text_frame=SimpleNamespace(text="S")
+            ),
+        )
+    )
+    chart_ir = ChartIR(
+        kind="bar",
+        alt="Alt chart",
+        categories=("A", "B"),
+        series=(SeriesIR(name="S", values=(1.0, 2.0)),),
+    )
+
+    assert output._chart_legend_violations(generated, slide_ir, block, chart_ir, "p") == []
+
+
+def test_chart_shape_violations_report_broken_chart() -> None:
+    block = BlockIR(slot="chart1", kind="chart", payload={}, chart=_chart())
     shape = SimpleNamespace(
         _element=SimpleNamespace(nvGraphicFramePr=SimpleNamespace(cNvPr=_Description("wrong"))),
         chart=SimpleNamespace(),
     )
+    slide = SimpleNamespace(shapes=())
+    slide_ir = _deck((block,)).slides[0]
+    context = output._ChartContext(slide_ir=slide_ir, theme=resolve_theme("indigo"))
 
     violations = output._chart_shape_violations(
-        SimpleNamespace(shapes=()),
+        slide,
+        context,
         shape,
         block,
-        _chart(),
         "p",
     )
 
@@ -251,11 +322,12 @@ def test_chart_violations_report_missing_ir_and_shape() -> None:
     slide = SimpleNamespace(shapes=())
     block = _block("chart1", "chart", {})
 
-    missing_ir = output._chart_violations(slide, _deck((block,)).slides[0], "p")
+    theme = resolve_theme("indigo")
+    missing_ir = output._chart_violations(slide, _deck((block,)).slides[0], theme, "p")
     assert any("tidak memiliki data IR" in item for item in missing_ir)
 
     with_ir = _deck((BlockIR(slot="chart1", kind="chart", payload={}, chart=_chart()),))
-    missing_shape = output._chart_violations(slide, with_ir.slides[0], "p")
+    missing_shape = output._chart_violations(slide, with_ir.slides[0], theme, "p")
     assert any("tidak ditemukan" in item for item in missing_shape)
 
 
@@ -312,7 +384,7 @@ def test_slide_violations_report_placeholder_and_sample_text(
     for name in ("_table_violations", "_picture_violations", "_chart_violations"):
         monkeypatch.setattr(output, name, lambda *_args, **_kwargs: [])
 
-    violations = output._slide_violations(slide, _deck().slides[0], 0)
+    violations = output._slide_violations(slide, _deck().slides[0], 0, resolve_theme("indigo"))
 
     assert any("menyisakan placeholder" in item for item in violations)
     assert any("teks contoh" in item for item in violations)

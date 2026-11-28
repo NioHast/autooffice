@@ -40,16 +40,18 @@ lebar slide, dan tinggi row berasal dari
 [`tokens.yaml`](../../src/autooffice/design/data/tokens.yaml). Author tidak
 menulis angka geometri.
 
-Spec v2 mendefinisikan row berbobot dan **area** bernama untuk layout grid.
-Cover, content, table, dan closing memakai `frame: true` dengan rect absolut
-dalam inci. Area grid punya `row`, `column`, `column_span`, dan `row_span`
-opsional; area frame punya `x`, `y`, `width`, dan `height`. Area tidak boleh
-bertumpuk dan harus berada di dalam kanvas. Nama area sama dengan nama slot
-author (`title`, `lead`, `points`, `note`, dan seterusnya).
+Spec v2 mendukung row berbobot dan **area** bernama untuk layout grid, tetapi
+katalog 16 layout memakai frame. Semua layout non-cover/non-closing memakai
+judul `y=0,78`, tinggi `1,02`, dan konten mulai `y=1,95`; cover memakai judul
+`1,28` dan closing tetap. Area grid punya `row`, `column`, `column_span`, dan
+`row_span` opsional; area frame punya `x`, `y`, `width`, dan `height`. Area
+tidak boleh bertumpuk dan harus berada di dalam kanvas. Nama area sama dengan
+nama slot author (`title`, `points`, `note`, dan seterusnya).
 
-Generator template menghitung posisi shape dari row, area, bobot relatif, dan
-token. Binder mempertahankan rect shape tersebut; ia tidak menghitung ulang
-posisi dan tidak membuat shape area baru. Jangan menambah field `x`, `y`,
+Generator template menghitung posisi shape dari area dan token. Kicker pada
+layout isi memakai `y=0,55` tinggi `0,24`; chart memakai area `unit` 10 pt muted
+di bawah plot. Binder mempertahankan rect shape tersebut; ia tidak menghitung
+ulang posisi dan tidak membuat shape area baru. Jangan menambah field `x`, `y`,
 `width`, `height`, `row`, `column`, `span`, `areas`, atau `position` di YAML
 author.
 
@@ -108,8 +110,8 @@ donut.
 - `donut`: batas seri dan kategori mengikuti
   [kontrak chart](../contracts/chart-contract.md).
 - `alt` wajib dan harus menjelaskan isi.
-- `legend` opsional berupa teks manual; tidak dihitung otomatis.
-- `unit` menjadi judul sumbu nilai untuk `bar`/`line`.
+- `legend` opsional; bila kosong, dihasilkan dari nama seri atau kategori.
+- `unit` tampil sebagai teks 10 pt muted di bawah plot, bukan judul sumbu.
 
 Chart PPTX native dan chart Slides linked Sheets, bukan gambar. Warna mengikuti
 color scheme theme; binder tidak menetapkan warna per seri.

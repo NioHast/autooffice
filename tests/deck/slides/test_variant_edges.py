@@ -14,7 +14,6 @@ from autooffice.deck.slides import variant
 def _chart_block(slot: str = "chart1", *, alt: str = "Alt") -> BlockIR:
     chart = ChartIR(
         kind="bar",
-        title="Chart",
         alt=alt,
         categories=("A",),
         series=(SeriesIR(name="S", values=(1.0,)),),

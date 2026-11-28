@@ -22,7 +22,6 @@ HASH = "a" * 64
 def _chart() -> ChartIR:
     return ChartIR(
         kind="bar",
-        title="Penjualan per bulan",
         alt="Grafik batang penjualan",
         categories=("Jan", "Feb", "Mar"),
         series=(SeriesIR("Penjualan", (10.0, 20.0, 30.0)),),
@@ -155,22 +154,13 @@ def test_ensure_chart_updates_spec_when_kind_changes() -> None:
     assert spec["basicChart"]["chartType"] == "LINE"
 
 
-def test_ensure_chart_updates_spec_when_title_changes() -> None:
-    sheets = FakeSheets()
-    existing = _existing(_chart())
-    changed = replace(_chart(), title="Judul Baru")
+def test_sheets_chart_spec_has_no_native_title_or_axis_title() -> None:
+    chart = _chart()
+    values = chart_values(chart)
+    spec = sheets_chart_spec(chart, sheet_id=7, rows=len(values), columns=len(values[0]))
 
-    chart_state = ensure_chart(
-        sheets,
-        "spreadsheet-1",
-        "s06.chart1",
-        changed,
-        {"s06.chart1": existing},
-    )
-
-    assert chart_state.chart_id == existing.chart_id
-    assert [call[0] for call in sheets.calls] == ["update_chart"]
-    assert sheets.calls[0][3]["title"] == "Judul Baru"
+    assert "title" not in spec
+    assert "axis" not in spec["basicChart"]
 
 
 def test_ensure_chart_rewrites_data_only_when_values_change() -> None:
@@ -208,7 +198,7 @@ def test_ensure_chart_creates_tab_and_chart_without_state() -> None:
     assert chart_state.chart_id == 42
     assert [call[0] for call in sheets.calls] == ["add_sheet", "update_values", "add_chart"]
     spec = sheets.calls[2][3]
-    assert spec["title"] == "Penjualan per bulan"
+    assert "title" not in spec
     assert spec["basicChart"]["chartType"] == "COLUMN"
 
 

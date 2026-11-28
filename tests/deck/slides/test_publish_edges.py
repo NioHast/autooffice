@@ -26,7 +26,6 @@ from autooffice.deck.slides.state import SlidesState
 def _chart() -> ChartIR:
     return ChartIR(
         kind="bar",
-        title="Chart",
         alt="Alt chart",
         categories=("A", "B"),
         series=(SeriesIR(name="S", values=(1.0, 2.0)),),

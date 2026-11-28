@@ -9,6 +9,7 @@ from autooffice.deck.model.ir import ChartIR, SeriesIR
 from autooffice.deck.slides.charts import (
     a1_range,
     chart_data,
+    chart_legend,
     chart_values,
     data_sha256,
     ensure_chart,
@@ -24,7 +25,6 @@ from autooffice.deck.slides.state import ChartState, SlidesState
 def _chart(**overrides: object) -> dict[str, object]:
     values: dict[str, object] = {
         "kind": "bar",
-        "title": "Chart",
         "categories": ["A", "B"],
         "series": [{"name": "S", "values": [1, 2]}],
     }
@@ -69,7 +69,6 @@ class FakeSheets:
     "overrides",
     [
         {"kind": "pie"},
-        {"title": ""},
         {"categories": "AB"},
         {"categories": []},
         {"series": "x"},
@@ -91,7 +90,6 @@ def test_chart_data_rejects_invalid_fields(overrides: dict[str, object]) -> None
 def test_chart_data_rejects_multi_series_donut_instead_of_truncating() -> None:
     chart = ChartIR(
         kind="donut",
-        title="Donut",
         alt="Alt",
         categories=("A", "B"),
         series=(
@@ -110,7 +108,6 @@ def test_chart_data_rejects_multi_series_donut_instead_of_truncating() -> None:
 def test_chart_data_accepts_single_series_donut_ir_object() -> None:
     chart = ChartIR(
         kind="donut",
-        title="Donut",
         alt="Alt",
         categories=("A", "B"),
         series=(SeriesIR(name="S1", values=(1.0, 2.0)),),
@@ -127,7 +124,7 @@ def test_chart_data_accepts_single_series_donut_ir_object() -> None:
 
 
 def test_chart_data_reads_object_with_attributes() -> None:
-    chart = SimpleNamespace(kind="bar", title="T", categories=("A",), series=())
+    chart = SimpleNamespace(kind="bar", categories=("A",), series=())
 
     with pytest.raises(DeckError, match="minimal satu series"):
         chart_data(chart)
@@ -137,7 +134,6 @@ def test_chart_values_for_donut_and_multi_series() -> None:
     donut = chart_values(
         {
             "kind": "donut",
-            "title": "D",
             "categories": ["A"],
             "series": [{"name": "S", "values": [1]}],
         }
@@ -145,7 +141,6 @@ def test_chart_values_for_donut_and_multi_series() -> None:
     bar = chart_values(
         {
             "kind": "bar",
-            "title": "B",
             "categories": ["A", "B"],
             "series": [
                 {"name": "S1", "values": [1, 2]},
@@ -165,7 +160,6 @@ def test_data_sha256_accepts_rows_and_chart() -> None:
     chart_hash = data_sha256(
         {
             "kind": "bar",
-            "title": "x",
             "categories": ["A", "B"],
             "series": [{"name": "S", "values": [1, 2]}],
         }
@@ -275,7 +269,34 @@ def test_sheets_chart_spec_rejects_small_ranges(rows: int, columns: int) -> None
         sheets_chart_spec(_chart(), sheet_id=7, rows=rows, columns=columns)
 
 
-def test_sheets_chart_spec_horizontal_bar_uses_bottom_axis() -> None:
+@pytest.mark.parametrize(
+    "chart",
+    [
+        _chart(
+            kind="bar",
+            series=[
+                {"name": "A", "values": [1, 2]},
+                {"name": "B", "values": [2, 1]},
+            ],
+        ),
+        _chart(
+            kind="line",
+            series=[
+                {"name": "A", "values": [1, 2]},
+                {"name": "B", "values": [2, 1]},
+            ],
+        ),
+        _chart(kind="donut", categories=["A", "B"]),
+    ],
+)
+def test_sheets_chart_spec_disables_native_legend(chart: dict[str, object]) -> None:
+    spec = sheets_chart_spec(chart, sheet_id=7, rows=3, columns=2)
+    native = spec.get("pieChart", spec.get("basicChart"))
+    assert isinstance(native, dict)
+    assert native["legendPosition"] == "NO_LEGEND"
+
+
+def test_sheets_chart_spec_horizontal_bar_has_no_axis_title() -> None:
     spec = sheets_chart_spec(
         _chart(orientation="horizontal", unit="kg"),
         sheet_id=7,
@@ -286,7 +307,19 @@ def test_sheets_chart_spec_horizontal_bar_uses_bottom_axis() -> None:
     basic = spec["basicChart"]
     assert isinstance(basic, dict)
     assert basic["chartType"] == "BAR"
-    assert basic["axis"] == [{"position": "BOTTOM_AXIS", "title": "kg"}]
+    assert "axis" not in basic
+    assert "title" not in spec
+
+
+def test_chart_legend_uses_explicit_series_or_category_names() -> None:
+    assert chart_legend(_chart()) == ("S",)
+    assert chart_legend(_chart(legend=["Label A", "Label B"])) == ("Label A", "Label B")
+    line = _chart(
+        kind="line",
+        series=[{"name": "A", "values": [1, 2]}, {"name": "B", "values": [2, 1]}],
+    )
+    assert chart_legend(line) == ("A", "B")
+    assert chart_legend(_chart(kind="donut", categories=["A", "B"])) == ("A", "B")
 
 
 def test_data_sha256_detects_different_rows() -> None:

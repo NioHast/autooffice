@@ -23,7 +23,6 @@ slides:
     title: Penjualan
     chart1:
       kind: bar
-      title: Penjualan per bulan
       alt: Grafik batang penjualan per bulan
       categories: [Jan, Feb]
       series:

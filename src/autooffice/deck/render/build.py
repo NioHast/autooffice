@@ -23,7 +23,7 @@ from ..errors import DECK_INPUT, DECK_OUTPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, D
 from ..math.omml import PandocOmml, omml_cache_dir
 from ..math.package import inject_math
 from ..math.plan import math_shapes
-from ..model.ir import BlockIR, DeckIR
+from ..model.ir import BlockIR, DeckIR, SlideIR
 from ..template.contract import DATA_PACKAGE, TEMPLATE_RESOURCE_DIR
 from ..transcript import write_transcript_copy
 from ..validation import require_valid_deck
@@ -226,8 +226,6 @@ def _fill_block(
                 "blok chart tidak memiliki data chart",
                 path=block.slot,
             )
-        if chart.legend:
-            binder.fill_legend("ph_legend", chart.legend)
         binder.replace_chart(shape_name, chart)
         return
     raise DeckError(
@@ -235,6 +233,22 @@ def _fill_block(
         f"tipe blok {block.kind!r} belum didukung",
         path=block.slot,
     )
+
+
+def _fill_chart_text(binder: AsposeBinder, block: BlockIR) -> None:
+    """Isi legend dan unit chart sebelum chart native dibuat."""
+    chart = block.chart
+    if chart is None:
+        raise DeckError(
+            DECK_UNSUPPORTED,
+            "blok chart tidak memiliki data chart",
+            path=block.slot,
+        )
+    placeholders = set(binder.placeholder_names())
+    if "ph_legend" in placeholders:
+        binder.fill_legend("ph_legend", chart.legend_items)
+    if "ph_unit" in placeholders:
+        binder.fill_text("ph_unit", _as_text(chart.unit, f"{block.slot}.unit"))
 
 
 def _slot_for_placeholder(name: str) -> str:
@@ -250,9 +264,11 @@ def _drop_unused(binder: AsposeBinder, used: set[str]) -> None:
             binder.remove_placeholder(name)
 
 
-def _rename_filled(binder: AsposeBinder, used: set[str]) -> None:
+def _rename_filled(binder: AsposeBinder, used: set[str], *, skip: set[str] | None = None) -> None:
     """Ganti nama placeholder yang benar-benar terisi, bukan sisa placeholder."""
     for name in binder.placeholder_names():
+        if skip is not None and name in skip:
+            continue
         if _slot_for_placeholder(name) not in used:
             raise DeckError(
                 DECK_TEMPLATE,
@@ -260,6 +276,70 @@ def _rename_filled(binder: AsposeBinder, used: set[str]) -> None:
                 path=name,
             )
         binder.rename_placeholder(name, name.removeprefix("ph_"))
+
+
+def _used_slots(binder: AsposeBinder, slide: SlideIR) -> set[str]:
+    """Slot yang wajib dipertahankan pada slide, termasuk legend dan unit chart."""
+    used = {block.slot for block in slide.blocks}
+    placeholders = set(binder.placeholder_names())
+    chart_blocks = [block for block in slide.blocks if block.kind == "chart"]
+    if chart_blocks and "ph_legend" in placeholders:
+        used.add("legend")
+    if any(block.payload.get("unit") is not None for block in chart_blocks) and (
+        "ph_unit" in placeholders
+    ):
+        used.add("unit")
+    return used
+
+
+def _prepare_blocks(binder: AsposeBinder, slide: SlideIR) -> list[BlockIR]:
+    """Isi blok cover khusus atau nomor slide, lalu kembalikan blok isi."""
+    blocks = list(slide.blocks)
+    if slide.layout != "cover":
+        binder.fill_slide_number(slide.order + 1)
+        return blocks
+    author = next((block for block in blocks if block.slot == "author"), None)
+    if author is None:
+        return blocks
+    role = next((block for block in blocks if block.slot == "role"), None)
+    binder.fill_cover_author(
+        "ph_author",
+        _block_text(author),
+        _block_text(role) if role is not None else None,
+    )
+    return [block for block in blocks if block.slot not in {"author", "role"}]
+
+
+def _assert_single_line_title(
+    binder: AsposeBinder,
+    slide: SlideIR,
+    blocks: list[BlockIR],
+) -> None:
+    """Tegakkan judul satu baris pada layout yang mensyaratkannya."""
+    if slide.layout not in SINGLE_LINE_TITLE_LAYOUTS:
+        return
+    title = next((block for block in blocks if block.slot == "title"), None)
+    if title is not None:
+        binder.assert_single_line_title("ph_title", _block_text(title), slide.layout)
+
+
+def _fill_slide(binder: AsposeBinder, slide: SlideIR, source_dir: Path) -> None:
+    """Isi satu slide: teks lebih dulu, lalu chart native di akhir."""
+    used = _used_slots(binder, slide)
+    _drop_unused(binder, used)
+    blocks = _prepare_blocks(binder, slide)
+    chart_blocks = [block for block in blocks if block.kind == "chart"]
+    for block in blocks:
+        if block.kind != "chart":
+            _fill_block(binder, block, source_dir)
+    for block in chart_blocks:
+        _fill_chart_text(binder, block)
+    _assert_single_line_title(binder, slide, blocks)
+    _rename_filled(binder, used, skip={f"ph_{block.slot}" for block in chart_blocks})
+    for block in chart_blocks:
+        _fill_block(binder, block, source_dir)
+    if slide.notes is not None:
+        binder.add_notes(slide.notes)
 
 
 def _fill_deck(
@@ -270,39 +350,7 @@ def _fill_deck(
     """Clone layout dan isi seluruh slot untuk setiap slide IR."""
     for slide in deck.slides:
         binder.clone_layout(slide.layout)
-        used = {block.slot for block in slide.blocks}
-        if any(
-            block.kind == "chart" and block.chart and block.chart.legend for block in slide.blocks
-        ):
-            used.add("legend")
-        _drop_unused(binder, used)
-        blocks = list(slide.blocks)
-        if slide.layout == "cover":
-            author = next((block for block in blocks if block.slot == "author"), None)
-            role = next((block for block in blocks if block.slot == "role"), None)
-            if author is not None:
-                binder.fill_cover_author(
-                    "ph_author",
-                    _block_text(author),
-                    _block_text(role) if role is not None else None,
-                )
-                blocks = [block for block in blocks if block.slot not in {"author", "role"}]
-        else:
-            binder.fill_slide_number(slide.order + 1)
-        # Chart ditulis terakhir agar shape teks lain tidak memicu penulisan ulang part chart.
-        for block in sorted(blocks, key=lambda item: item.kind == "chart"):
-            _fill_block(
-                binder,
-                block,
-                source_dir,
-            )
-        if slide.layout in SINGLE_LINE_TITLE_LAYOUTS:
-            title = next((block for block in slide.blocks if block.slot == "title"), None)
-            if title is not None:
-                binder.assert_single_line_title("ph_title", _block_text(title), slide.layout)
-        _rename_filled(binder, used)
-        if slide.notes is not None:
-            binder.add_notes(slide.notes)
+        _fill_slide(binder, slide, source_dir)
 
 
 def _read_package(data: bytes) -> dict[str, bytes]:

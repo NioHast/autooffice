@@ -415,21 +415,26 @@ def _baseline_description(name: str, entry: Mapping[str, object]) -> str:
 def baseline_hashes_table() -> str:
     """Bangun tabel artefak, hash, dan keterangan dari sumber hash nyata."""
     rows: list[tuple[str, str, str]] = []
-    seen: set[str] = set()
+    reserved: set[str] = set()
     for name, digest in _template_hashes().items():
-        if name in seen:
+        if name in reserved:
             raise BlockError(f"artefak hash duplikat: {name}")
-        seen.add(name)
+        reserved.add(name)
         rows.append((f"`{name}`", f"`{digest}`", _template_description(name)))
+    deck_keys: set[tuple[str, str]] = set()
     for name, entry in _deck_baseline_entries().items():
         artifact = str(entry["source"])
-        if artifact in seen:
+        if artifact in reserved:
             raise BlockError(f"artefak hash duplikat: {artifact}")
-        seen.add(artifact)
+        theme = str(entry.get("theme", ""))
+        key = (artifact, theme)
+        if key in deck_keys:
+            raise BlockError(f"artefak hash duplikat: {artifact} tema {theme}")
+        deck_keys.add(key)
         digest = _sha256(entry["sha256"], f"deck-baseline.json:{name}.sha256")
         rows.append((f"`{artifact}`", f"`{digest}`", _baseline_description(name, entry)))
     reference, reference_digest = _reference_pin()
-    if reference in seen:
+    if reference in reserved or any(reference == artifact for artifact, _theme in deck_keys):
         raise BlockError(f"artefak hash duplikat: {reference}")
     rows.append(
         (

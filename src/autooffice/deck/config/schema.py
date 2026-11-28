@@ -542,13 +542,10 @@ def _chart_payload(value: object, path: str) -> tuple[dict[str, object], ChartIR
     mapping = _mapping(value, path)
     _reject_unknown(
         mapping,
-        frozenset(
-            {"kind", "title", "alt", "categories", "series", "unit", "orientation", "legend"}
-        ),
+        frozenset({"kind", "alt", "categories", "series", "unit", "orientation", "legend"}),
         path,
     )
     kind = _chart_kind(mapping, path)
-    title = _text(_require(mapping, "title", path), _field(path, "title"))
     alt = _text(_require(mapping, "alt", path), _field(path, "alt"))
     categories = _chart_categories(mapping, path, kind)
     series = _chart_series_for_kind(mapping, path, categories, kind)
@@ -557,7 +554,6 @@ def _chart_payload(value: object, path: str) -> tuple[dict[str, object], ChartIR
     legend = _optional_legend(mapping, path)
     payload: dict[str, object] = {
         "kind": kind,
-        "title": title,
         "alt": alt,
         "categories": categories,
         "series": tuple({"name": item.name, "values": item.values} for item in series),
@@ -571,7 +567,6 @@ def _chart_payload(value: object, path: str) -> tuple[dict[str, object], ChartIR
             payload[key] = optional
     chart = ChartIR(
         kind=kind,
-        title=title,
         alt=alt,
         categories=categories,
         series=series,

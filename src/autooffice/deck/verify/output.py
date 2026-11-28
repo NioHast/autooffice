@@ -20,6 +20,14 @@ from ..model.ir import DeckIR, SlideIR
 from ..template.spec import SlotSpec, default_spec
 
 
+@dataclass(frozen=True, slots=True)
+class _ChartContext:
+    """Layout dan theme yang dipakai verifikasi satu chart."""
+
+    slide_ir: SlideIR
+    theme: Theme
+
+
 def _fail(message: str, path: str) -> Never:
     """Lempar error verifikasi output."""
     raise DeckError(DECK_OUTPUT, message, path=path)
@@ -551,21 +559,22 @@ def _chart_content_violations(
     chart_ir: Any,
     prefix: str,
 ) -> list[str]:
-    """Periksa title, unit, dan isi plot chart native."""
+    """Periksa title/axis native mati dan isi plot chart."""
     violations: list[str] = []
-    title = chart.chart_title.text_frame.text if chart.has_title else ""
-    if title != chart_ir.title:
+    if chart.has_title:
+        title = chart.chart_title.text_frame.text if chart.has_title else ""
         violations.append(
-            f"{prefix} chart {block.slot!r} title {title!r} tidak sama dengan IR {chart_ir.title!r}"
+            f"{prefix} chart {block.slot!r} title native wajib mati; ditemukan {title!r}"
         )
-    if chart_ir.unit is not None and chart_ir.kind != "donut":
-        value_axis = chart.value_axis
-        unit = value_axis.axis_title.text_frame.text if value_axis.has_title else ""
-        if unit != chart_ir.unit:
-            violations.append(
-                f"{prefix} chart {block.slot!r} unit {unit!r} "
-                f"tidak sama dengan IR {chart_ir.unit!r}"
-            )
+    if chart.has_legend:
+        violations.append(f"{prefix} chart {block.slot!r} legend native wajib mati")
+    if chart_ir.kind != "donut":
+        for label, axis in (
+            ("value", getattr(chart, "value_axis", None)),
+            ("category", getattr(chart, "category_axis", None)),
+        ):
+            if axis is not None and axis.has_title:
+                violations.append(f"{prefix} chart {block.slot!r} axis title {label} wajib mati")
     plots = chart.plots
     if not plots:
         violations.append(f"{prefix} chart {block.slot!r} tidak memiliki plot")
@@ -574,41 +583,137 @@ def _chart_content_violations(
     return violations
 
 
+def _unit_text_violations(shape: Any, block: Any, prefix: str) -> list[str]:
+    """Periksa teks unit sama dengan payload."""
+    chart_ir = block.chart
+    if not shape.has_text_frame or shape.text_frame.text != chart_ir.unit:
+        actual = shape.text_frame.text if shape.has_text_frame else ""
+        return [
+            f"{prefix} chart {block.slot!r} unit {actual!r} tidak sama dengan IR {chart_ir.unit!r}"
+        ]
+    return []
+
+
+def _unit_style_violations(shape: Any, block: Any, theme: Theme, prefix: str) -> list[str]:
+    """Periksa run unit memakai caption 10 pt dan warna muted."""
+    if not shape.has_text_frame:
+        return []
+    paragraphs = shape.text_frame.paragraphs
+    runs = paragraphs[0].runs if paragraphs else ()
+    run = runs[0] if runs else None
+    if run is None:
+        return [f"{prefix} chart {block.slot!r} unit tidak memiliki run teks"]
+    violations: list[str] = []
+    size = run.font.size
+    expected_pt = theme.typography.caption_pt
+    if size is None or abs(size.pt - expected_pt) > 0.01:
+        actual_pt = None if size is None else size.pt
+        violations.append(
+            f"{prefix} chart {block.slot!r} unit memakai {actual_pt} pt, wajib {expected_pt} pt"
+        )
+    try:
+        actual_color = str(run.font.color.rgb).upper()
+    except AttributeError, TypeError:
+        actual_color = ""
+    expected_color = theme.colors.muted.lstrip("#").upper()
+    if actual_color != expected_color:
+        violations.append(
+            f"{prefix} chart {block.slot!r} unit berwarna {actual_color}, "
+            f"wajib muted {expected_color}"
+        )
+    return violations
+
+
+def _unit_rect_violations(
+    slide: Any,
+    shape: Any,
+    chart_shape: Any,
+    block: Any,
+    prefix: str,
+) -> list[str]:
+    """Periksa unit berada di bawah plot dan tidak menimpa note."""
+    violations: list[str] = []
+    if shape.top < chart_shape.top + chart_shape.height:
+        violations.append(f"{prefix} chart {block.slot!r} unit menimpa plot")
+    note = next((item for item in slide.shapes if item.name in {"note", "ph_note"}), None)
+    if note is not None and shape.top + shape.height > note.top:
+        violations.append(f"{prefix} chart {block.slot!r} unit menimpa note")
+    return violations
+
+
+def _unit_violations(
+    slide: Any,
+    chart_shape: Any,
+    block: Any,
+    theme: Theme,
+    prefix: str,
+) -> list[str]:
+    """Periksa teks, gaya, dan posisi unit terpisah di bawah plot chart."""
+    chart_ir = block.chart
+    if chart_ir is None:
+        return [f"{prefix} chart {block.slot!r} tidak memiliki data IR"]
+    shape = next(
+        (item for item in slide.shapes if item.name in {"unit", "ph_unit"}),
+        None,
+    )
+    if chart_ir.unit is None:
+        if shape is not None:
+            return [f"{prefix} chart {block.slot!r} tidak memakai unit tetapi shape unit ada"]
+        return []
+    if shape is None:
+        return [f"{prefix} chart {block.slot!r} kehilangan teks unit"]
+    violations = _unit_text_violations(shape, block, prefix)
+    violations.extend(_unit_style_violations(shape, block, theme, prefix))
+    violations.extend(_unit_rect_violations(slide, shape, chart_shape, block, prefix))
+    return violations
+
+
 def _chart_legend_violations(
     slide: Any,
+    slide_ir: SlideIR,
     block: Any,
     chart_ir: Any,
     prefix: str,
 ) -> list[str]:
-    """Periksa keberadaan dan teks legend chart."""
+    """Periksa legend teks pada layout yang menyediakan area legend."""
+    violations: list[str] = []
     legend = next(
         (item for item in slide.shapes if item.name in {"legend", "ph_legend"}),
         None,
     )
-    if chart_ir.legend:
-        expected_text = "\n".join(chart_ir.legend)
-        if legend is None:
-            return [f"{prefix} chart {block.slot!r} kehilangan legend"]
-        if not legend.has_text_frame or legend.text_frame.text != expected_text:
-            actual_text = legend.text_frame.text if legend.has_text_frame else ""
-            return [
-                f"{prefix} chart {block.slot!r} legend {actual_text!r} "
-                f"tidak sama dengan IR {expected_text!r}"
-            ]
-        return []
-    if legend is not None:
-        return [f"{prefix} chart {block.slot!r} tidak memakai legend tetapi shape legend ada"]
-    return []
+    if slide_ir.layout != "chart":
+        if legend is not None:
+            violations.append(
+                f"{prefix} chart {block.slot!r} berada di layout tanpa area legend "
+                "tetapi shape legend ada"
+            )
+        return violations
+    expected_text = "\n".join(chart_ir.legend_items)
+    if legend is None:
+        return [
+            *violations,
+            f"{prefix} chart {block.slot!r} kehilangan legend",
+        ]
+    if not legend.has_text_frame or legend.text_frame.text != expected_text:
+        actual_text = legend.text_frame.text if legend.has_text_frame else ""
+        violations.append(
+            f"{prefix} chart {block.slot!r} legend {actual_text!r} "
+            f"tidak sama dengan IR {expected_text!r}"
+        )
+    return violations
 
 
 def _chart_shape_violations(
     slide: Any,
+    context: _ChartContext,
     shape: Any,
     block: Any,
-    chart_ir: Any,
     prefix: str,
 ) -> list[str]:
-    """Periksa satu chart native beserta legend pada slide."""
+    """Periksa satu chart native beserta unit dan legend pada slide."""
+    chart_ir = block.chart
+    if chart_ir is None:
+        return [f"{prefix} chart {block.slot!r} tidak memiliki data IR"]
     violations: list[str] = []
     description = shape._element.nvGraphicFramePr.cNvPr.get("descr", "")
     if description != chart_ir.alt:
@@ -621,17 +726,24 @@ def _chart_shape_violations(
     except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
         violations.append(f"{prefix} chart {block.slot!r} tidak dapat dibaca: {error}")
         return violations
-    violations.extend(_chart_legend_violations(slide, block, chart_ir, prefix))
+    violations.extend(_unit_violations(slide, shape, block, context.theme, prefix))
+    violations.extend(_chart_legend_violations(slide, context.slide_ir, block, chart_ir, prefix))
     return violations
 
 
-def _chart_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
-    """Periksa chart native, data, alt, dan legend terhadap IR."""
+def _chart_violations(
+    slide: Any,
+    slide_ir: SlideIR,
+    theme: Theme,
+    prefix: str,
+) -> list[str]:
+    """Periksa chart native, data, alt, unit, dan legend terhadap IR."""
     violations: list[str] = []
     blocks = [block for block in slide_ir.blocks if block.kind == "chart"]
     chart_shapes = [shape for shape in slide.shapes if shape.has_chart]
     if len(chart_shapes) != len(blocks):
         violations.append(f"{prefix} memuat {len(chart_shapes)} chart native, wajib {len(blocks)}")
+    context = _ChartContext(slide_ir=slide_ir, theme=theme)
     for block in blocks:
         chart_ir = block.chart
         if chart_ir is None:
@@ -641,7 +753,7 @@ def _chart_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
         if shape is None:
             violations.append(f"{prefix} chart {block.slot!r} tidak ditemukan sebagai chart native")
             continue
-        violations.extend(_chart_shape_violations(slide, shape, block, chart_ir, prefix))
+        violations.extend(_chart_shape_violations(slide, context, shape, block, prefix))
     return violations
 
 
@@ -682,7 +794,7 @@ def _slide_violations(
     slide: Any,
     slide_ir: SlideIR,
     index: int,
-    theme: Theme | None = None,
+    theme: Theme,
 ) -> list[str]:
     """Periksa satu slide terhadap IR dan kontrak output."""
     prefix = f"slides[{index}] {slide_ir.slide_id!r}"
@@ -697,9 +809,8 @@ def _slide_violations(
             violations.append(f"{prefix} memuat teks contoh {part!r}")
     violations.extend(_table_violations(slide, slide_ir, prefix, theme))
     violations.extend(_picture_violations(slide, slide_ir, prefix))
-    violations.extend(_chart_violations(slide, slide_ir, prefix))
-    if theme is not None:
-        violations.extend(_component_violations(slide, slide_ir, theme, prefix))
+    violations.extend(_chart_violations(slide, slide_ir, theme, prefix))
+    violations.extend(_component_violations(slide, slide_ir, theme, prefix))
     violations.extend(_notes_violations(slide, slide_ir, prefix))
     violations.extend(_xml_violations(slide, prefix))
     return violations

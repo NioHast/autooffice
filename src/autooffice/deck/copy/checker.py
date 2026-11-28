@@ -157,14 +157,6 @@ def _chart_entries(
     chart = block.chart
     if chart is None:
         return
-    if isinstance(chart.title, str) and chart.title.strip():
-        yield _TextEntry(
-            slide_id,
-            block.slot,
-            chart.title,
-            language,
-            allow_key=f"{slide_id}.{block.slot}.title",
-        )
     if isinstance(chart.unit, str) and chart.unit.strip():
         yield _TextEntry(
             slide_id,

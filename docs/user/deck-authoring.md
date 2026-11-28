@@ -119,9 +119,9 @@ spec v2 dan divalidasi oleh `LAYOUT_RULES` di
 
 ## Area dan grid
 
-Spec v2 memakai **grid areas** untuk sebagian layout dan **frame absolut**
-untuk cover, content, table, dan closing. Layout grid memakai row berbobot;
-layout frame memakai koordinat inci agar posisi mengikuti referensi:
+Spec v2 mendukung **grid areas** dan **frame absolut**. Katalog 16 layout
+memakai frame untuk header yang konsisten: judul `0,78–1,80 in` dan konten
+mulai `1,95 in`. Layout grid tetap tersedia untuk data template lain:
 
 ```yaml
 # Ini data template, bukan deck.yaml author.
@@ -129,23 +129,17 @@ version: 2
 grid: {columns: 12}
 layouts:
   prose:
-    rows:
-      - {weight: 1.0}
-      - {weight: 0.8}
-      - {weight: 4.6}
-      - {weight: 0.6}
+    frame: true
     areas:
-      - {name: title, row: 0, column: 0, column_span: 12}
-      - {name: lead,  row: 1, column: 0, column_span: 12}
-      - {name: body,  row: 2, column: 0, column_span: 12, surface: card}
-      - {name: note,  row: 3, column: 0, column_span: 12, surface: note}
+      - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: body,  x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}
+      - {name: note,  x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   content:
     frame: true
     areas:
       - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
-      - {name: title,  x: 0.9, y: 0.78, width: 11.53, height: 0.87}
-      - {name: lead,   x: 0.9, y: 1.65, width: 11.53, height: 0.30, anchor: bottom}
-      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}
+      - {name: title,  x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}
       - {name: note,   x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
 ```
 
@@ -173,8 +167,9 @@ spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
 
 - `cover` membuka deck; `title` dan `author` wajib. `subtitle` dan `role`
   opsional; `kicker`/`summary` tetap diterima tetapi tidak dipakai pada model
-  cover baru. Tidak ada metrik wajib di cover.
-- `closing` memakai latar putih, bar accent kiri, judul 38 pt, lead, kontak,
+  cover baru. Tidak ada metrik wajib di cover. Area `subtitle` hanya ada di
+  cover; `diagram` dan `image-full` memakai `alt` gambar dan `credit`.
+- `closing` memakai latar putih, bar accent kiri, judul 38 pt, kontak, note,
   dan nomor slide.
 - Judul layout `content` dan `table` wajib muat satu baris; build gagal
   **DECK-FIT** bila judul membungkus, tanpa memotong atau mengecilkan font.
@@ -212,7 +207,7 @@ boleh memakai math seperti field teks lain.
 
 ## Teks, bullet, dan math
 
-Field `title`, `lead`, `subtitle`, `note`, `credit`, `contact`, dan teks pada
+Field `title`, `subtitle`, `note`, `credit`, `contact`, dan teks pada
 `point`/`step` menerima satu string. Field `items` pada `bullets` menerima
 daftar string minimal satu item.
 
@@ -235,7 +230,7 @@ Math adalah isi teks, bukan block:
 - `$...$` untuk inline dan `$$...$$` untuk display.
 - Sintaks hanya diproses pada field teks yang diizinkan
   [skema deck](../contracts/deck-schema.md#teks-dan-math), bukan
-  pada sel tabel, judul chart, kategori, legend, code, atau quote.
+  pada sel tabel, kategori atau legend chart, code, atau quote.
 - Code dan quote literal: `$...$` tidak diproses dan `Harga $5` tetap
   `Harga $5`. Jangan menulis `\$` di code atau quote karena backslash akan
   tersimpan.
@@ -251,14 +246,14 @@ Math adalah isi teks, bukan block:
 
 Chart memakai area chart pada layout yang menyediakannya; daftar area ada di
 [kontrak chart](../contracts/chart-contract.md). Field wajib:
-`kind`, `title`, `alt`, `categories`, dan `series`. Field opsional:
-`orientation` dan `unit`, serta `legend` berupa daftar string.
+`kind`, `alt`, `categories`, dan `series`. Field opsional:
+`orientation` dan `unit`, serta `legend` berupa daftar string. Chart tidak
+punya field `title`; judul slide sudah representatif.
 
 ```yaml
 chart1:
   kind: bar
   orientation: horizontal
-  title: "Waktu proses per tahap"
   alt: "Diagram batang horizontal waktu proses: Formulir 12 jam, Verifikasi 18 jam, Tinjauan 24 jam, Keputusan 8 jam"
   categories: ["Formulir", "Verifikasi", "Tinjauan", "Keputusan"]
   series:
@@ -278,12 +273,14 @@ chart1:
 - Setiap seri harus punya jumlah `values` yang sama dengan `categories`; semua
   nilai harus angka finite.
 - `categories` minimal dua untuk semua kind.
-- `title`, `categories`, `series[].name`, `unit`, dan `legend` adalah plain
-  text. Markdown dan math tidak diproses di field chart.
-- `unit` pada `bar` dan `line` menjadi judul sumbu nilai; `donut` tidak memakai
-  axis.
-- `legend` mengisi placeholder legend bila layout chart menyediakannya. Isi
-  `legend` tidak dihitung otomatis dari seri atau kategori.
+- `categories`, `series[].name`, `unit`, dan `legend` adalah plain text.
+  Markdown dan math tidak diproses di field chart.
+- `unit` dirender sebagai teks 10 pt muted di area `unit` di bawah plot; tidak
+  ada judul sumbu native.
+- `legend` mengisi placeholder legend bila layout chart menyediakannya. Bila
+  kosong, legend dihasilkan dari nama seri untuk `bar`/`line` atau nama kategori
+  untuk `donut`. Layout `chart-split` tidak menampilkan legend.
+- Judul chart native dan legend native selalu dimatikan.
 - Chart wajib native di PPTX dan linked Sheets chart di Slides; chart tidak
   pernah menjadi gambar.
 - Chart PPTX memakai tipe native yang dipilih dari `kind` dan `orientation`.
@@ -335,7 +332,6 @@ memakai `kind` eksplisit agar jenis payload tidak bergantung pada tebakan:
 - id: s20
   layout: prose
   title: "Query Proyek Aktif"
-  lead: "Query yang dipakai tim operasi."
   body:
     kind: code
     text: |
@@ -535,9 +531,9 @@ rules:
         - "frasa yang dilarang"
 
 allow:
-  - key: "s06.chart1.title"
+  - key: "s06.chart1.unit"
     rules: [sentence_length]
-    reason: "Label chart pendek"
+    reason: "Satuan chart pendek"
 ```
 
 Rule yang didukung hanya `banned_phrases`, `dash`, dan `sentence_length`.
@@ -547,7 +543,7 @@ Nama rule di luar tiga rule itu ditolak saat load; daftar dan kode error ada di
 Merge dilakukan per rule. `enabled: false` atau `severity: off` mematikan
 rule. `allow` wajib punya `reason`; `rules` harus nama rule yang dikenal dan
 bila tidak diisi berlaku untuk semua rule aktif. `allow.key` adalah locator
-diagnostik, misalnya `s06.chart1.title`; nilainya tidak dicocokkan dengan daftar
+diagnostik, misalnya `s06.chart1.unit`; nilainya tidak dicocokkan dengan daftar
 key yang ada. `extra` berisi frasa literal per bahasa, bukan regex. Error
 menghentikan build sebelum render; warning dicetak dan build tetap jalan.
 Tidak ada flag untuk melewati checker. Latar belakang aturan ada di

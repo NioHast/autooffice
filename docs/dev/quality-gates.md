@@ -92,8 +92,7 @@ sehingga tidak ada cache bersama dan repo tidak berubah.
 Langkah `deck-corpus` membangun setiap artefak dari dua salinan temp terpisah.
 Gambar yang dirujuk sudah dirender ke `figures/out/`; corpus tidak menjalankan
 Java atau PlantUML. Bila baseline atau build tidak cocok, checker gagal dengan
-exit 1. Mode ketat `AUTOOFFICE_REQUIRE_CORPUS=1` membuat ketidaktersediaan
-artefak menjadi kegagalan, bukan lewati diam-diam.
+exit 1; corpus tidak pernah dilewati karena tool eksternal.
 
 Langkah `coverage-policy` membaca `.coverage` hasil langkah `tests` tanpa
 menjalankan ulang suite. Checker mencetak baris dan branch yang hilang untuk

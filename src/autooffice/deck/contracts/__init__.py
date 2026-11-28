@@ -60,7 +60,6 @@ def chart_payload(
     """Bangun payload chart native untuk kasus batas seri dan kategori."""
     payload: dict[str, object] = {
         "kind": kind,
-        "title": "Tren",
         "alt": "Grafik tren",
         "categories": list(categories),
         "series": [{"name": name, "values": list(values)} for name, values in series],

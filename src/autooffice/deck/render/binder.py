@@ -246,17 +246,6 @@ def _data_point_adder(series: Any, kind: str) -> Any:
     return series.data_points.add_data_point_for_bar_series
 
 
-def _set_value_axis_title(native: Any, chart: ChartIR) -> None:
-    """Pakai unit sebagai title sumbu nilai untuk bar dan line."""
-    if chart.unit is None or chart.kind == "donut":
-        return
-    axis = native.axes.vertical_axis
-    if axis is None:
-        return
-    axis.has_title = True
-    axis.title.add_text_frame_for_overriding(chart.unit)
-
-
 def _hide_chart_legends(path: Path, hidden: set[tuple[int, str]]) -> None:
     """Tegakkan legend chart yang disembunyikan setelah seluruh part ditulis."""
     presentation = Presentation(str(path))
@@ -995,8 +984,6 @@ class AsposeBinder:
             False,
         )
         native.name = shape_name.removeprefix("ph_")
-        if chart.legend:
-            self._hidden_legends.add((self._slide_index, native.name))
         data = native.chart_data
         workbook = data.chart_data_workbook
         for index, category in enumerate(chart.categories):
@@ -1012,11 +999,10 @@ class AsposeBinder:
             for value_index, value in enumerate(series.values):
                 workbook.get_cell(0, value_index + 1, series_index + 1, value)
                 add_point(value)
-        native.has_title = True
-        native.chart_title.add_text_frame_for_overriding(chart.title)
-        _set_value_axis_title(native, chart)
-        native.has_legend = not chart.legend
+        native.has_title = False
+        native.has_legend = False
         native.alternative_text = chart.alt
+        self._hidden_legends.add((self._slide_index, native.name))
         shapes.remove(placeholder)
 
     def fill_legend(self, shape_name: str, items: Sequence[str]) -> None:
@@ -1061,7 +1047,7 @@ class AsposeBinder:
             if base.endswith(suffix):
                 base = base[: -len(suffix)]
         self._remove_shape_if_present(f"surface_{base}")
-        if shape_name in {"ph_subtitle", "ph_lead"}:
+        if shape_name == "ph_subtitle":
             self._remove_shape_if_present("decor_cover_rule")
 
     def _remove_shape_if_present(self, shape_name: str) -> None:

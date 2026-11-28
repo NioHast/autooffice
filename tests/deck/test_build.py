@@ -41,7 +41,6 @@ slides:
   - id: s02
     layout: content
     title: Isi
-    lead: Ringkasan
     points:
       - Satu
       - Dua
@@ -123,7 +122,6 @@ slides:
     title: Penjualan
     chart1:
       kind: bar
-      title: Penjualan per bulan
       alt: Grafik batang penjualan
       categories: [Jan, Feb]
       series:
@@ -132,7 +130,7 @@ slides:
   - id: s02
     layout: content
     title: Rumus
-    lead: "Nilai $x+1$ benar"
+    note: "Nilai $x+1$ benar"
     points:
       - Satu
   - id: s03
@@ -426,7 +424,7 @@ slides:
     assert "group3" not in toc
 
 
-def test_closing_without_lead_removes_rule(tmp_path: Path) -> None:
+def test_closing_has_no_lead_and_no_cover_rule(tmp_path: Path) -> None:
     source = tmp_path / "deck.yaml"
     source.write_text(
         """schema: autooffice.deck/v2
@@ -688,6 +686,8 @@ def test_cover_author_merges_role_and_slide_number_is_filled(tmp_path: Path) -> 
     assert "decor_slide_number" not in cover
     assert "kicker" not in cover
     assert not any(name.startswith("summary") for name in cover)
+    assert cover["subtitle"].text_frame.text == "Subjudul"
+    assert "decor_cover_rule" in cover
     author = cover["author"]
     paragraphs = author.text_frame.paragraphs
     assert [paragraph.runs[0].font.size.pt for paragraph in paragraphs] == [20.0, 14.0, 14.0, 14.0]
@@ -879,7 +879,7 @@ def test_build_prose_code_overflow_raises_deck_fit_without_output(tmp_path: Path
     assert error.code == DECK_FIT
     assert error.path == "slides[0].body"
     assert "butuh 275.4 pt" in error.message
-    assert "tersedia 223.1 pt" in error.message
+    assert "tersedia 268.6 pt" in error.message
     assert not output.exists()
 
 
@@ -904,7 +904,7 @@ def test_table_overflow_raises_deck_fit_without_warning_or_output(tmp_path: Path
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
     assert "butuh 3977.3 pt" in error.message
-    assert "tersedia 289.4 pt" in error.message
+    assert "tersedia 304.6 pt" in error.message
     assert not output.exists()
 
 
@@ -929,7 +929,7 @@ def test_table_explicit_size_overflow_raises_deck_fit(tmp_path: Path) -> None:
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
     assert "butuh 3977.3 pt" in error.message
-    assert "tersedia 289.4 pt" in error.message
+    assert "tersedia 304.6 pt" in error.message
     assert not output.exists()
 
 
@@ -960,7 +960,7 @@ def test_metpen_table_6x10_overflows_with_target_row_heights(tmp_path: Path) -> 
     assert error.code == DECK_FIT
     assert error.path == "slides[0].table1"
     assert "butuh 380.2 pt" in error.message
-    assert "tersedia 289.4 pt" in error.message
+    assert "tersedia 304.6 pt" in error.message
     assert not output.exists()
 
 

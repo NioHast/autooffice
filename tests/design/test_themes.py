@@ -114,7 +114,7 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         display_pt=44.0,
         cover_title_pt=38.0,
         title_pt=34.0,
-        lead_pt=18.0,
+        cover_subtitle_pt=18.0,
         body_pt=14.0,
         metric_pt=28.0,
         caption_pt=10.0,
@@ -127,7 +127,7 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         line_height=1.08,
         cover_title_line_height=1.04,
         title_line_height=1.05,
-        lead_line_height=1.0,
+        cover_subtitle_line_height=1.0,
         author_line_height=1.12,
         kicker_line_height=1.0,
         note_line_height=1.0,
@@ -220,7 +220,6 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         grid="#E5E7EB",
         axis="#6B7280",
         legend="#374151",
-        title="#111827",
     )
 
 
@@ -249,7 +248,7 @@ def test_typography_and_code_tiers_resolve_from_tokens() -> None:
     assert theme.typography.display_pt == 44.0
     assert theme.typography.cover_title_pt == 38.0
     assert theme.typography.title_pt == 34.0
-    assert theme.typography.lead_pt == 18.0
+    assert theme.typography.cover_subtitle_pt == 18.0
     assert theme.typography.body_pt == 14.0
     assert theme.typography.metric_pt == 28.0
     assert theme.typography.caption_pt == 10.0

@@ -143,14 +143,14 @@ def _overlapping_area_is_rejected() -> None:
     """Spec dengan dua area bertumpuk ditolak kontrak."""
     with tempfile.TemporaryDirectory() as directory:
         text = _spec_text().replace(
-            "- {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}",
-            "- {name: points, x: 0.9, y: 0.78, width: 11.53, height: 4.02, surface: card}",
+            "- {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}",
+            "- {name: points, x: 0.9, y: 0.78, width: 11.53, height: 4.23, surface: card}",
         )
         spec_path = _write_spec(directory, text)
         expect_deck_error(
             lambda: check_template("indigo", spec_path=spec_path),
             DECK_TEMPLATE,
-            path="layouts.content.areas[3].name",
+            path="layouts.content.areas[2].name",
             message="bertumpuk",
         )
 

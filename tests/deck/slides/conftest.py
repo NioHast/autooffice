@@ -19,10 +19,8 @@ slides:
   - id: s01
     layout: chart
     title: Penjualan
-    lead: Tren penjualan
     chart1:
       kind: bar
-      title: Penjualan per bulan
       alt: Grafik batang penjualan per bulan
       categories: [Jan, Feb, Mar, Apr]
       series:
@@ -33,7 +31,6 @@ slides:
   - id: s02
     layout: content
     title: Ringkasan
-    lead: Teks lain
     points: [Satu, Dua]
 """
 

@@ -81,7 +81,6 @@ CONTENT_SLIDE = _slide(
     "content",
     """
     title: Isi
-    lead: Ringkasan
     points: [Satu, Dua, Tiga]
     note: "Sumber: data internal"
     """,
@@ -90,10 +89,8 @@ CHART_BAR = _slide(
     "chart",
     """
     title: Grafik
-    lead: Ringkasan
     chart1:
       kind: bar
-      title: Tren bulanan
       alt: Grafik tren bulanan
       categories: [Jan, Feb]
       series:
@@ -126,7 +123,6 @@ VALID_CASES = [
             "toc",
             """
             title: Daftar Isi
-            lead: Ringkasan
             group1: [Satu, Dua]
             group2: [Tiga]
             group3: [Empat, Lima]
@@ -142,7 +138,6 @@ VALID_CASES = [
             """
             title: Latar
             kicker: KONTEKS
-            lead: Ringkasan
             point1: {heading: Kondisi, text: Saat ini}
             point2: {text: Tantangan utama}
             point3: {heading: Peluang, text: Terbuka}
@@ -156,7 +151,6 @@ VALID_CASES = [
             "flow",
             """
             title: Alur
-            lead: Ringkasan
             step1: {heading: "01", text: Riset}
             step2: {heading: "02", text: Rancang}
             step3: {heading: "03", text: Bangun}
@@ -171,7 +165,6 @@ VALID_CASES = [
             "kpi",
             """
             title: KPI
-            lead: Ringkasan
             kpi1: {value: "92%", label: Kepuasan, status: success}
             kpi2: {value: "3,4x", label: Percepatan}
             kpi3: {value: "18%", label: Pertumbuhan, status: warning}
@@ -187,7 +180,6 @@ VALID_CASES = [
             "table",
             """
             title: Tabel
-            lead: Ringkasan
             table1:
               columns: [Nama, Nilai]
               rows:
@@ -208,7 +200,6 @@ VALID_CASES = [
             title: Grafik
             chart1:
               kind: line
-              title: Tren
               alt: Grafik tren
               categories: [Jan, Feb, Mar]
               series:
@@ -227,7 +218,6 @@ VALID_CASES = [
             title: Grafik
             chart1:
               kind: donut
-              title: Komposisi
               alt: Diagram donat komposisi
               categories: [A, B, C]
               series:
@@ -244,7 +234,6 @@ VALID_CASES = [
             "diagram",
             """
             title: Diagram
-            subtitle: Alur proses
             diagram1: {source: assets/flow.png, alt: Diagram alur proses}
             """,
         ),
@@ -256,7 +245,6 @@ VALID_CASES = [
             "closing",
             """
             title: Terima kasih
-            lead: Sampai jumpa
             contact: nama@kampus.ac.id
             note: "Sumber: data internal"
             """,
@@ -315,7 +303,6 @@ VALID_CASES = [
             "prose",
             """
             title: Prosa
-            lead: Ringkasan
             body: "Paragraf pertama.\\n\\nParagraf kedua."
             note: "Sumber: data internal"
             """,
@@ -329,7 +316,6 @@ VALID_CASES = [
             """
             title: Gambar Penuh
             image1: {source: assets/foto.png, alt: Foto suasana kegiatan}
-            subtitle: Subjudul gambar
             credit: "Foto: dokumentasi tim"
             """,
         ),
@@ -341,7 +327,6 @@ VALID_CASES = [
             "image-split",
             """
             title: Gambar Samping
-            lead: Ringkasan
             body: "Paragraf yang menjelaskan gambar di samping."
             image1: {source: assets/foto.png, alt: Foto suasana kegiatan}
             """,
@@ -354,10 +339,8 @@ VALID_CASES = [
             "chart-split",
             """
             title: Grafik dan Teks
-            lead: Ringkasan
             chart1:
               kind: bar
-              title: Tren
               alt: Grafik tren
               categories: [Jan, Feb]
               series:
@@ -375,7 +358,6 @@ VALID_CASES = [
             "comparison",
             """
             title: Perbandingan
-            lead: Ringkasan
             left_heading: Sebelum
             left_points: [Lambat, Mahal]
             right_heading: Sesudah
@@ -391,7 +373,6 @@ VALID_CASES = [
             "matrix",
             """
             title: Matriks
-            lead: Ringkasan
             q1: {heading: Kekuatan, text: Faktor internal yang menguatkan}
             q2: {heading: Peluang, text: Faktor eksternal yang mendukung}
             q3: {heading: Kelemahan, text: Faktor internal yang membatasi}
@@ -418,6 +399,57 @@ def test_valid_deck_by_layout(tmp_path: Path, text: str, layout: str) -> None:
     assert deck.slides[0].layout == layout
     assert deck.slides[0].order == 0
     assert any(block.slot == "title" for block in deck.slides[0].blocks)
+
+
+def test_lead_field_is_unknown(tmp_path: Path) -> None:
+    text = _deck(
+        _slide(
+            "content",
+            """
+            title: Isi
+            lead: Ringkasan yang tidak lagi didukung
+            points: [Satu]
+            """,
+        )
+    )
+
+    _expect_error(tmp_path, text, DECK_UNKNOWN_KEY, "slides[0].lead")
+
+
+def test_chart_title_field_is_unknown(tmp_path: Path) -> None:
+    text = _deck(
+        _slide(
+            "chart",
+            """
+            title: Grafik
+            chart1:
+              kind: bar
+              title: Judul chart lama
+              alt: Grafik tren
+              categories: [A, B]
+              series:
+                - name: A
+                  values: [1, 2]
+            """,
+        )
+    )
+
+    _expect_error(tmp_path, text, DECK_UNKNOWN_KEY, "slides[0].chart1.title")
+
+
+@pytest.mark.parametrize("layout", ["diagram", "image-full"])
+def test_media_subtitle_field_is_unknown(tmp_path: Path, layout: str) -> None:
+    text = _deck(
+        _slide(
+            layout,
+            """
+            title: Media
+            subtitle: Subjudul media tidak lagi didukung
+            """,
+        )
+    )
+
+    _expect_error(tmp_path, text, DECK_UNKNOWN_KEY, "slides[0].subtitle")
 
 
 @pytest.mark.parametrize("field", ["x", "width"])
@@ -863,7 +895,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "chart",
-                "title: Grafik\nchart1:\n  kind: bar\n  title: Tren\n"
+                "title: Grafik\nchart1:\n  kind: bar\n"
                 "  alt: Grafik tren\n  categories: [A, B]\n  series: []",
             )
         ),
@@ -875,7 +907,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "chart",
-                "title: Grafik\nchart1:\n  kind: bar\n  title: Tren\n"
+                "title: Grafik\nchart1:\n  kind: bar\n"
                 "  alt: Grafik tren\n  categories: [A, B]\n  series: [teks]",
             )
         ),
@@ -887,7 +919,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "chart",
-                "title: Grafik\nchart1:\n  kind: bar\n  title: Tren\n"
+                "title: Grafik\nchart1:\n  kind: bar\n"
                 "  alt: Grafik tren\n  categories: A\n  series: []",
             )
         ),
@@ -911,7 +943,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "chart",
-                "title: Grafik\nchart1:\n  kind: bar\n  title: Tren\n"
+                "title: Grafik\nchart1:\n  kind: bar\n"
                 "  alt: Grafik tren\n  categories: [A, B]\n  series:\n"
                 + "\n".join(f"    - name: S{i}\n      values: [1, 2]" for i in range(5)),
             )
@@ -924,7 +956,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "chart",
-                "title: Grafik\nchart1:\n  kind: donut\n  title: Komposisi\n"
+                "title: Grafik\nchart1:\n  kind: donut\n"
                 "  alt: Diagram donat\n  categories: [A, B]\n  series:\n"
                 "    - name: A\n      values: [1, 2]\n"
                 "    - name: B\n      values: [3, 4]",
@@ -938,7 +970,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "chart",
-                "title: Grafik\nchart1:\n  kind: donut\n  title: Komposisi\n"
+                "title: Grafik\nchart1:\n  kind: donut\n"
                 "  alt: Diagram donat\n  categories: [A, B, C, D, E]\n"
                 "  series:\n    - name: A\n      values: [1, 2, 3, 4, 5]",
             )
@@ -951,7 +983,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "chart",
-                "title: Grafik\nchart1:\n  kind: bar\n  title: Tren\n"
+                "title: Grafik\nchart1:\n  kind: bar\n"
                 "  alt: Grafik tren\n  categories: [A, B]\n  series:\n"
                 "    - name: A\n      values: [1]",
             )
@@ -964,7 +996,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "chart",
-                "title: Grafik\nchart1:\n  kind: bar\n  title: Tren\n"
+                "title: Grafik\nchart1:\n  kind: bar\n"
                 "  alt: Grafik tren\n  categories: [A, B]\n  series:\n"
                 "    - name: A\n      values: [satu, 2]",
             )
@@ -977,7 +1009,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "chart",
-                "title: Grafik\nchart1:\n  kind: bar\n  title: Tren\n"
+                "title: Grafik\nchart1:\n  kind: bar\n"
                 "  alt: Grafik tren\n  categories: [A, B]\n  series:\n"
                 "    - name: A\n      values: [.nan, 2]",
             )
@@ -1054,7 +1086,7 @@ INVALID_CASES = [
         id="title-not-text",
     ),
     pytest.param(
-        _deck(_slide("prose", "title: Prosa\nlead: Ringkasan")),
+        _deck(_slide("prose", "title: Prosa")),
         DECK_SCHEMA,
         "slides[0].body",
         id="prose-without-body",
@@ -1066,7 +1098,7 @@ INVALID_CASES = [
         id="prose-body-not-text",
     ),
     pytest.param(
-        _deck(_slide("image-full", "title: Gambar\nsubtitle: Subjudul")),
+        _deck(_slide("image-full", "title: Gambar")),
         DECK_SCHEMA,
         "slides[0].image1",
         id="image-full-without-image",
@@ -1141,7 +1173,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "image-split",
-                "title: Gambar\nlead: Ringkasan\nbody: Paragraf",
+                "title: Gambar\nbody: Paragraf",
             )
         ),
         DECK_SCHEMA,
@@ -1169,7 +1201,7 @@ INVALID_CASES = [
         _deck(
             _slide(
                 "chart-split",
-                "title: Grafik\nchart1:\n  kind: bar\n  title: Tren\n  alt: Grafik tren\n"
+                "title: Grafik\nchart1:\n  kind: bar\n  alt: Grafik tren\n"
                 "  categories: [A, B]\n  series:\n    - name: A\n      values: [1, 2]",
             )
         ),

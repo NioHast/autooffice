@@ -42,10 +42,10 @@ atas memakai direktori output terpisah agar output indigo tetap utuh.
 |---|---|---|---|
 | s01 | `cover` | Lengkap: subtitle, author, role | text |
 | s02 | `cover` | Minimal: title dan author | text |
-| s03 | `toc` | Tiga grup dan lead | text, bullets |
-| s04 | `content` | Lead dan note | text, bullets |
-| s05 | `content` | Tanpa lead dan tanpa note | text, bullets |
-| s06 | `background` | Kicker, lead, tiga point ber-heading | text |
+| s03 | `toc` | Tiga grup | text, bullets |
+| s04 | `content` | Butir dan note | text, bullets |
+| s05 | `content` | Tanpa note | text, bullets |
+| s06 | `background` | Kicker dan tiga point ber-heading | text |
 | s07 | `flow` | Empat step ber-heading | text |
 | s08 | `kpi` | Empat metrik, satu `status: success` | metric, text |
 | s09 | `kpi` | Satu metrik, `status: neutral` | metric, text |
@@ -57,18 +57,18 @@ atas memakai direktori output terpisah agar output indigo tetap utuh.
 | s15 | `chart` | Donut, satu seri, legend empat item | chart, text |
 | s16 | `chart-split` | Bar horizontal dan `text1` | chart, text |
 | s17 | `diagram` | Gambar PNG `figures/out/01-authoring-flow.png` dari sumber PlantUML | image, text |
-| s18 | `prose` | Lead dan math inline | text, math |
-| s19 | `prose` | Tanpa lead | text |
+| s18 | `prose` | Math inline | text, math |
+| s19 | `prose` | Satu paragraf | text |
 | s20 | `prose` | Blok `{kind: code}` | code, text |
 | s21 | `prose` | Blok `{kind: quote}` dengan `source` | quote, text |
-| s22 | `image-full` | Subtitle dan credit | image, text |
-| s23 | `image-full` | Subtitle tanpa credit | image, text |
+| s22 | `image-full` | Gambar dan credit | image, text |
+| s23 | `image-full` | Gambar tanpa credit | image, text |
 | s24 | `image-split` | Gambar di kanan, body di kiri | image, text |
 | s25 | `comparison` | Dua panel dan note | text, bullets |
 | s26 | `comparison` | Dua panel tanpa note | text, bullets |
 | s27 | `matrix` | Empat kuadran | text |
-| s28 | `toc` | Satu grup, tanpa lead | text, bullets |
-| s29 | `closing` | Lead, contact, dan note | text |
+| s28 | `toc` | Satu grup | text, bullets |
+| s29 | `closing` | Contact dan note | text |
 
 ## Cakupan
 
@@ -77,20 +77,20 @@ atas memakai direktori output terpisah agar output indigo tetap utuh.
   `chart-split`, `comparison`, dan `matrix`.
 - Cover lengkap dan minimal; toc tiga grup dan satu grup.
 - KPI empat metrik dan satu metrik.
-- Content dengan lead dan note, serta tanpa keduanya.
+- Content dengan note dan tanpa note.
 - Tabel dua kolom, enam kolom dengan `emphasis_column`, dan tiga kolom; ukuran
   `s`, `m`, dan `l` masing-masing muncul.
 - Chart bar vertikal, bar horizontal, line, dan donut.
 - Image-full dengan credit dan tanpa credit; image-split memakai gambar dan
   teks.
 - Comparison dengan note dan tanpa note.
-- Prose dengan lead dan tanpa lead; blok code dan quote memakai area `body`.
+- Prose satu paragraf; blok code dan quote memakai area `body`.
 
 Komponen author yang dipakai:
 
 | Komponen | Jumlah | Slide |
 |---|---:|---|
-| text | 95 field | Semua slide |
+| text | 79 field | Semua slide |
 | bullets | 10 blok | s03, s04, s05, s25, s26, s28 |
 | metric | 5 | s08, s09 |
 | table | 3 | s10, s11, s12 |
@@ -125,7 +125,7 @@ berada di `figures/src/` dan dirender menjadi PNG di `figures/out/` oleh
 Build indigo dijalankan dua kali dengan hasil hash yang sama:
 
 ```text
-output_sha256: a9a5d3a9b59b3528bce757af9e246e351ab2ecb6becc4793d7fdccd2ecd3fb57
+output_sha256: 82ca4d586b1e31ef7527d74f483fd4d44f6b63762d644346a2ecbd449eadaaec
 warnings: []
 slide: 29
 ```
@@ -134,7 +134,7 @@ Build tema kedua juga berhasil:
 
 ```text
 theme: hitam
-output_sha256: 80fe094c26f156364fa0d01760d7adbf9580775d911d9d4870ad0ffd3634b2f7
+output_sha256: 6835d069872bb8b83bd178647b0d839b7163bc74224192c1e875e54fc1bd5801
 warnings: []
 slide: 29
 ```

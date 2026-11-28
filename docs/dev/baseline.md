@@ -1,9 +1,10 @@
 # Baseline keluaran contoh
 
 Halaman ini mencatat baseline byte dan jumlah halaman DOCX untuk tiga contoh,
-serta baseline byte PPTX untuk dua deck v2. Baseline dipakai sebagai pembanding
-saat mengubah engine, filter, `reference.docx`, template deck, atau isi contoh;
-angka di sini bukan jaminan kualitas visual.
+serta baseline byte PPTX untuk dua deck v2 (tiga artefak termasuk showcase tema
+hitam). Baseline dipakai sebagai pembanding saat mengubah engine, filter,
+`reference.docx`, template deck, atau isi contoh; angka di sini bukan jaminan
+kualitas visual.
 
 Baseline deck v2 terakhir diukur pada rebaseline desain deck v2 di branch
 `feat/design-probe`. Baseline DOCX terakhir diukur pada rebaseline 28 November
@@ -269,7 +270,7 @@ dan `examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
 
 ### Re-baseline desain deck v2
 
-Desain deck v2 diterapkan ke seluruh 16 layout: judul `ink`, lead muted,
+Desain deck v2 diterapkan ke seluruh 16 layout: judul `ink`, subtitle cover muted,
 kartu putih pada layout yang memakai surface, bar catatan, nomor slide di semua
 layout kecuali cover, closing putih mengikuti cover, serta tabel dengan header
 accent dan kolom pertama body bold. Template kedua theme diregenerasi dari
@@ -285,6 +286,25 @@ showcase tema `hitam` masing-masing dibangun dua kali ke direktori berbeda dan
 `cmp` byte-identik. Hash baru dicatat di
 [`deck-baseline.json`](deck-baseline.json) dan
 `examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
+
+### Re-baseline deck cleanup dan header seragam
+
+Area `lead` dihapus dari seluruh layout kecuali subtitle cover. Seluruh layout
+non-cover/non-closing memakai header frame yang sama: judul `y=0,78`, tinggi
+`1,02`, dan konten mulai `y=1,95`. Layout tanpa note memakai konten sampai
+`y=6,86`; layout dengan note berhenti di `y=6,18`. Chart memakai area `unit`
+terpisah di bawah plot, dan judul/legend/axis title native dimatikan.
+
+Subtitle media pada `diagram` dan `image-full` juga dihapus; cover tetap
+memakai subtitle. Legend native Slides dimatikan dan corpus tidak lagi
+memerlukan PlantUML/Java. Jumlah slide tidak berubah: demo 26 slide dan
+showcase 29 slide; warning kedua deck tetap kosong. Template kedua theme
+diregenerasi sehingga hash template dan artefak deck berubah.
+
+Hash baru: demo `656c3a2c2a96abe0dd33be76781065a2bfbdf38231f38c0d022ac30107b386f6`,
+showcase indigo `82ca4d586b1e31ef7527d74f483fd4d44f6b63762d644346a2ecbd449eadaaec`,
+dan showcase hitam `6835d069872bb8b83bd178647b0d839b7163bc74224192c1e875e54fc1bd5801`.
+Ketiganya dibangun dua kali ke direktori berbeda dan `cmp` byte-identik.
 
 ### Kondisi pengukuran
 

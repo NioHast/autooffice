@@ -38,7 +38,6 @@ class ChartPalette:
     grid: str
     axis: str
     legend: str
-    title: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +49,7 @@ class Typography:
     display_pt: float
     cover_title_pt: float
     title_pt: float
-    lead_pt: float
+    cover_subtitle_pt: float
     body_pt: float
     metric_pt: float
     caption_pt: float
@@ -63,7 +62,7 @@ class Typography:
     line_height: float
     cover_title_line_height: float
     title_line_height: float
-    lead_line_height: float
+    cover_subtitle_line_height: float
     author_line_height: float
     kicker_line_height: float
     note_line_height: float
@@ -262,7 +261,6 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             grid=data["chart"]["grid"],
             axis=data["chart"]["axis"],
             legend=data["chart"]["legend"],
-            title=data["chart"]["title"],
         ),
         typography=Typography(
             family=tokens["typography"]["family"],
@@ -270,7 +268,7 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             display_pt=tokens["typography"]["display_pt"],
             cover_title_pt=tokens["typography"]["cover_title_pt"],
             title_pt=tokens["typography"]["title_pt"],
-            lead_pt=tokens["typography"]["lead_pt"],
+            cover_subtitle_pt=tokens["typography"]["cover_subtitle_pt"],
             body_pt=tokens["typography"]["body_pt"],
             metric_pt=tokens["typography"]["metric_pt"],
             caption_pt=tokens["typography"]["caption_pt"],
@@ -283,7 +281,7 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             line_height=tokens["typography"]["line_height"],
             cover_title_line_height=tokens["typography"]["cover_title_line_height"],
             title_line_height=tokens["typography"]["title_line_height"],
-            lead_line_height=tokens["typography"]["lead_line_height"],
+            cover_subtitle_line_height=tokens["typography"]["cover_subtitle_line_height"],
             author_line_height=tokens["typography"]["author_line_height"],
             kicker_line_height=tokens["typography"]["kicker_line_height"],
             note_line_height=tokens["typography"]["note_line_height"],

@@ -92,8 +92,9 @@ Sebagian slot menerima mapping, bukan string:
   `danger`.
 - `table1`: `columns` dan `rows` wajib; `size` opsional (`s`, `m`, `l`;
   default `m`); `emphasis_column` opsional.
-- `chart1`: `kind`, `title`, `alt`, `categories`, dan `series` wajib;
-  `orientation`, `unit`, dan `legend` opsional.
+- `chart1`: `kind`, `alt`, `categories`, dan `series` wajib;
+  `orientation`, `unit`, dan `legend` opsional. Field `title` chart tidak ada;
+  judul slide sudah representatif.
 - `image1`: `source` dan `alt` wajib. `source` menerima `.png`, `.jpg`, atau
   `.jpeg`.
 - `diagram1`: slot layout `diagram` menerima block `image` dengan `source` dan
