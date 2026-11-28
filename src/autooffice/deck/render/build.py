@@ -32,6 +32,7 @@ from .binder import AsposeBinder, TableIR
 
 BUILD_SCHEMA = "autooffice.deck-build/v1"
 MANIFEST_NAME = "build.json"
+SINGLE_LINE_TITLE_LAYOUTS = frozenset({"content", "table"})
 FIXED_ZIP_TIME = (2000, 1, 1, 0, 0, 0)
 FIXED_CORE_TIME = "2000-01-01T00:00:00Z"
 ZIP_COMPRESSION_LEVEL = 9
@@ -275,13 +276,30 @@ def _fill_deck(
         ):
             used.add("legend")
         _drop_unused(binder, used)
+        blocks = list(slide.blocks)
+        if slide.layout == "cover":
+            author = next((block for block in blocks if block.slot == "author"), None)
+            role = next((block for block in blocks if block.slot == "role"), None)
+            if author is not None:
+                binder.fill_cover_author(
+                    "ph_author",
+                    _block_text(author),
+                    _block_text(role) if role is not None else None,
+                )
+                blocks = [block for block in blocks if block.slot not in {"author", "role"}]
+        else:
+            binder.fill_slide_number(slide.order + 1)
         # Chart ditulis terakhir agar shape teks lain tidak memicu penulisan ulang part chart.
-        for block in sorted(slide.blocks, key=lambda item: item.kind == "chart"):
+        for block in sorted(blocks, key=lambda item: item.kind == "chart"):
             _fill_block(
                 binder,
                 block,
                 source_dir,
             )
+        if slide.layout in SINGLE_LINE_TITLE_LAYOUTS:
+            title = next((block for block in slide.blocks if block.slot == "title"), None)
+            if title is not None:
+                binder.assert_single_line_title("ph_title", _block_text(title), slide.layout)
         _rename_filled(binder, used)
         if slide.notes is not None:
             binder.add_notes(slide.notes)

@@ -42,8 +42,11 @@ from autooffice.deck.template.spec import (
     Spec,
     area_rect,
     load_spec,
+    matrix_text_rects,
     row_heights,
-    row_rect,
+    surface_rect,
+    text_rect,
+    validate_frame_bounds,
 )
 from autooffice.design.theme import Theme, resolve_theme
 from autooffice.design.tokens import THEME_NAMES
@@ -89,6 +92,8 @@ class TextStyle:
     weight: int
     color: str
     tracking_em: float
+    uppercase: bool = False
+    line_height: float = 1.0
 
 
 def _primary_typeface(family: str) -> str:
@@ -107,6 +112,8 @@ def _role_style(theme: Theme, role: str, layout_id: str) -> TextStyle:
     typography = theme.typography
     colors = theme.colors
     weights = typography.weights
+    uppercase = False
+    line_height = typography.line_height
     if role == "display":
         size, weight, color, tracking = (
             typography.display_pt,
@@ -115,15 +122,28 @@ def _role_style(theme: Theme, role: str, layout_id: str) -> TextStyle:
             typography.tracking_em,
         )
     elif role == "title":
-        size = typography.cover_title_pt if layout_id == "cover" else typography.title_pt
-        weight, color, tracking = weights[2], colors.accent, typography.tracking_em
+        if layout_id in {"cover", "closing"}:
+            size = typography.cover_title_pt
+            line_height = typography.cover_title_line_height
+        else:
+            size = typography.title_pt
+            line_height = typography.title_line_height
+        weight, color, tracking = weights[2], colors.ink, typography.tracking_em
     elif role == "lead":
-        size, weight, color, tracking = (
-            typography.lead_pt,
-            weights[1],
-            colors.ink_secondary,
-            typography.tracking_em,
-        )
+        if layout_id == "cover":
+            size, weight, color = (
+                typography.lead_pt,
+                weights[2],
+                colors.accent_deep,
+            )
+        else:
+            size, weight, color = (
+                typography.lead_pt,
+                weights[0],
+                colors.muted,
+            )
+        tracking = typography.tracking_em
+        line_height = typography.lead_line_height
     elif role == "body":
         size, weight, color, tracking = (
             typography.body_pt,
@@ -138,6 +158,7 @@ def _role_style(theme: Theme, role: str, layout_id: str) -> TextStyle:
             colors.muted,
             typography.tracking_em,
         )
+        line_height = typography.caption_line_height
     elif role == "label":
         size, weight, color, tracking = (
             typography.label_pt,
@@ -145,13 +166,16 @@ def _role_style(theme: Theme, role: str, layout_id: str) -> TextStyle:
             colors.ink_secondary,
             typography.tracking_em,
         )
+        line_height = typography.label_line_height
     elif role == "kicker":
         size, weight, color, tracking = (
-            typography.caption_pt,
+            typography.kicker_pt,
             weights[2],
             colors.accent,
             typography.kicker_tracking_em,
         )
+        uppercase = True
+        line_height = typography.kicker_line_height
     elif role == "metric":
         size, weight, color, tracking = (
             typography.metric_pt,
@@ -159,6 +183,30 @@ def _role_style(theme: Theme, role: str, layout_id: str) -> TextStyle:
             colors.ink,
             typography.tracking_em,
         )
+        line_height = typography.metric_line_height
+    elif role == "author":
+        size, weight, color, tracking = (
+            typography.author_pt,
+            weights[2],
+            colors.ink,
+            typography.tracking_em,
+        )
+        line_height = typography.author_line_height
+    elif role == "affiliation":
+        size, weight, color, tracking = (
+            typography.affiliation_pt,
+            weights[0],
+            colors.ink_secondary,
+            typography.tracking_em,
+        )
+    elif role == "note":
+        size, weight, color, tracking = (
+            typography.note_pt,
+            weights[0],
+            colors.ink,
+            typography.tracking_em,
+        )
+        line_height = typography.note_line_height
     else:
         raise TemplateError(f"role teks tidak dikenal: {role}")
     return TextStyle(
@@ -167,6 +215,8 @@ def _role_style(theme: Theme, role: str, layout_id: str) -> TextStyle:
         weight=weight,
         color=color,
         tracking_em=tracking,
+        uppercase=uppercase,
+        line_height=line_height,
     )
 
 
@@ -179,6 +229,8 @@ def _apply_run(run: object, style: TextStyle) -> None:
     font.color.rgb = _rgb(style.color)
     run_properties = font._element  # type: ignore[attr-defined]
     run_properties.set("spc", str(round(style.tracking_em * style.size_pt * 100)))
+    if style.uppercase:
+        run_properties.set("cap", "all")
 
 
 def _add_bullet(paragraph: object, theme: Theme) -> None:
@@ -223,7 +275,7 @@ def _set_text_frame(
         paragraph.alignment = alignment
         paragraph.space_before = Pt(0)
         paragraph.space_after = Pt(0)
-        paragraph.line_spacing = Pt(round(style.size_pt * theme.typography.line_height, 2))
+        paragraph.line_spacing = style.line_height
         if bullet:
             _add_bullet(paragraph, theme)
         for run in paragraph.runs:
@@ -231,15 +283,28 @@ def _set_text_frame(
 
 
 def _line_height_emu(style: TextStyle, theme: Theme) -> int:
-    return round(style.size_pt * theme.typography.line_height * 12700)
+    return round(style.size_pt * style.line_height * 12700)
 
 
 def _vertical_anchor(role: str) -> MSO_ANCHOR:
-    return MSO_ANCHOR.TOP if role == "body" else MSO_ANCHOR.MIDDLE
+    if role in {"title", "kicker", "lead", "body", "label", "author", "affiliation"}:
+        return MSO_ANCHOR.TOP
+    return MSO_ANCHOR.MIDDLE
 
 
 def _paragraph_alignment(align: str) -> PP_ALIGN:
     return PP_ALIGN.CENTER if align == "center" else PP_ALIGN.LEFT
+
+
+def _area_anchor(area_anchor: str | None, role: str) -> MSO_ANCHOR:
+    """Anchor teks dari override area atau default role."""
+    if area_anchor == "top":
+        return MSO_ANCHOR.TOP
+    if area_anchor == "middle":
+        return MSO_ANCHOR.MIDDLE
+    if area_anchor == "bottom":
+        return MSO_ANCHOR.BOTTOM
+    return _vertical_anchor(role)
 
 
 def _add_text_slot(
@@ -253,6 +318,7 @@ def _add_text_slot(
     width: int,
     height: int,
     alignment: PP_ALIGN,
+    anchor: str | None = None,
 ) -> None:
     shape = slide.shapes.add_textbox(Emu(left), Emu(top), Emu(width), Emu(height))
     shape.name = f"ph_{slot.name}"
@@ -263,8 +329,105 @@ def _add_text_slot(
         style,
         theme,
         alignment=alignment,
-        vertical=_vertical_anchor(slot.role),
+        vertical=_area_anchor(anchor, slot.role),
         bullet=slot.kind == "bullets",
+    )
+
+
+def _add_surface(
+    slide: Slide,
+    name: str,
+    surface: str,
+    theme: Theme,
+    *,
+    left: int,
+    top: int,
+    width: int,
+    height: int,
+) -> None:
+    shape = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, Emu(left), Emu(top), Emu(width), Emu(height)
+    )
+    shape.name = f"surface_{name}"
+    if surface == "note":
+        shape.adjustments[0] = theme.note.radius_ratio
+    else:
+        shape.adjustments[0] = theme.card.radius_ratio
+    shape.shadow.inherit = False
+    shape.fill.solid()
+    if surface == "note":
+        shape.fill.fore_color.rgb = _rgb(theme.colors.accent_soft)
+        shape.line.fill.background()
+    else:
+        shape.fill.fore_color.rgb = _rgb(theme.card.fill)
+        shape.line.color.rgb = _rgb(theme.colors.border)
+        shape.line.width = Emu(theme.card.border_emu)
+
+
+def _add_cover_decor(
+    slide: Slide,
+    layout: LayoutSpec,
+    heights: tuple[int, ...],
+    grid: Grid,
+    theme: Theme,
+) -> None:
+    bar = slide.shapes.add_shape(
+        MSO_SHAPE.RECTANGLE,
+        Emu(0),
+        Emu(0),
+        Emu(theme.cover.bar_width_emu),
+        Emu(grid.slide_height_emu),
+    )
+    bar.name = "decor_cover_bar"
+    bar.shadow.inherit = False
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = _rgb(theme.colors.accent)
+    bar.line.fill.background()
+    subtitle = next(
+        (area for area in layout.areas if area.name in {"subtitle", "lead"}),
+        None,
+    )
+    if subtitle is None:
+        return
+    _, top, _, height = area_rect(subtitle, heights, grid)
+    rule = slide.shapes.add_shape(
+        MSO_SHAPE.RECTANGLE,
+        Emu(grid.content_left_emu),
+        Emu(top + height + theme.cover.rule_gap_emu),
+        Emu(theme.cover.rule_width_emu),
+        Emu(theme.cover.rule_height_emu),
+    )
+    rule.name = "decor_cover_rule"
+    rule.shadow.inherit = False
+    rule.fill.solid()
+    rule.fill.fore_color.rgb = _rgb(theme.colors.accent)
+    rule.line.fill.background()
+
+
+def _add_slide_number(slide: Slide, theme: Theme) -> None:
+    number = theme.slide_number
+    shape = slide.shapes.add_textbox(
+        Emu(number.left_emu),
+        Emu(number.top_emu),
+        Emu(number.width_emu),
+        Emu(number.height_emu),
+    )
+    shape.name = "decor_slide_number"
+    style = TextStyle(
+        family=theme.typography.family,
+        size_pt=number.size_pt,
+        weight=theme.typography.weights[0],
+        color=theme.colors.muted,
+        tracking_em=theme.typography.tracking_em,
+        line_height=1.0,
+    )
+    _set_text_frame(
+        shape,
+        "00",
+        style,
+        theme,
+        alignment=PP_ALIGN.RIGHT,
+        vertical=MSO_ANCHOR.TOP,
     )
 
 
@@ -355,25 +518,17 @@ def _add_matrix_slot(
     theme: Theme,
     layout_id: str,
     *,
-    left: int,
-    top: int,
-    width: int,
-    height: int,
-    heading_height: int,
-    row_gap: int,
+    heading_rect: tuple[int, int, int, int],
+    text_rect: tuple[int, int, int, int],
     alignment: PP_ALIGN,
 ) -> None:
     if slot.sample_text is None:
         raise TemplateError(f"slot matrix '{slot.name}' tidak memiliki sample_text")
-    text_top = top + heading_height + row_gap
-    text_height = height - heading_height - row_gap
-    if text_height <= 0:
-        raise TemplateError(f"slot matrix '{slot.name}' tidak memiliki tinggi teks")
     heading_shape = slide.shapes.add_textbox(
-        Emu(left),
-        Emu(top),
-        Emu(width),
-        Emu(heading_height),
+        Emu(heading_rect[0]),
+        Emu(heading_rect[1]),
+        Emu(heading_rect[2]),
+        Emu(heading_rect[3]),
     )
     heading_shape.name = f"ph_{slot.name}_heading"
     heading_style = _role_style(theme, slot.role, layout_id)
@@ -386,10 +541,10 @@ def _add_matrix_slot(
         vertical=_vertical_anchor(slot.role),
     )
     text_shape = slide.shapes.add_textbox(
-        Emu(left),
-        Emu(text_top),
-        Emu(width),
-        Emu(text_height),
+        Emu(text_rect[0]),
+        Emu(text_rect[1]),
+        Emu(text_rect[2]),
+        Emu(text_rect[3]),
     )
     text_shape.name = f"ph_{slot.name}_text"
     text_style = _role_style(theme, slot.role_text, layout_id)
@@ -410,11 +565,25 @@ def _render_layout(
     grid: Grid,
     theme: Theme,
 ) -> None:
-    heights = row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    heights = (
+        () if layout.frame else row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
+    )
     alignment = _paragraph_alignment(layout.align)
     for area in layout.areas:
         slot = slots[area.name]
-        left, top, width, height = area_rect(area, heights, grid)
+        if area.surface is not None:
+            left, top, width, height = surface_rect(area, heights, grid, theme)
+            _add_surface(
+                slide,
+                area.name,
+                area.surface,
+                theme,
+                left=left,
+                top=top,
+                width=width,
+                height=height,
+            )
+        left, top, width, height = text_rect(area, heights, grid, theme)
         if slot.kind == "metric":
             _add_metric_slot(
                 slide,
@@ -427,30 +596,27 @@ def _render_layout(
                 alignment=alignment,
             )
         elif slot.kind == "matrix":
-            heading_height = row_rect(area, area.row, heights, grid)[3]
+            heading_rect, body_rect = matrix_text_rects(area, heights, grid, theme)
             _add_matrix_slot(
                 slide,
                 slot,
                 theme,
                 layout.layout_id,
-                left=left,
-                top=top,
-                width=width,
-                height=height,
-                heading_height=heading_height,
-                row_gap=grid.row_gap_emu,
+                heading_rect=heading_rect,
+                text_rect=body_rect,
                 alignment=alignment,
             )
         elif slot.kind in MEDIA_KINDS:
+            media_left, media_top, media_width, media_height = area_rect(area, heights, grid)
             _add_media_slot(
                 slide,
                 slot,
                 theme,
                 layout.layout_id,
-                left=left,
-                top=top,
-                width=width,
-                height=height,
+                left=media_left,
+                top=media_top,
+                width=media_width,
+                height=media_height,
             )
         else:
             _add_text_slot(
@@ -463,6 +629,7 @@ def _render_layout(
                 width=width,
                 height=height,
                 alignment=alignment,
+                anchor=area.anchor,
             )
 
 
@@ -476,10 +643,12 @@ def _blank_layout(presentation: PresentationType) -> SlideLayout:
     raise TemplateError("template library python-pptx tidak memiliki layout Blank")
 
 
-def _apply_background(slide: Slide, theme: Theme) -> None:
+def _apply_background(slide: Slide, theme: Theme, layout_id: str) -> None:
     fill = slide.background.fill
     fill.solid()
-    fill.fore_color.rgb = _rgb(theme.colors.background)
+    fill.fore_color.rgb = _rgb(
+        theme.colors.surface if layout_id in {"cover", "closing"} else theme.colors.background
+    )
 
 
 def _scheme_colors(theme: Theme) -> tuple[str, ...]:
@@ -630,11 +799,25 @@ def build_deck(spec: Spec, theme: Theme) -> bytes:
         raise TemplateError(
             f"spec.grid.columns {spec.columns} tidak sama dengan grid theme {grid.columns}"
         )
+    validate_frame_bounds(spec, grid.slide_width_emu, grid.slide_height_emu)
     layout = _blank_layout(presentation)
     for layout_spec in spec.layouts:
         slide = presentation.slides.add_slide(layout)
-        _apply_background(slide, theme)
+        _apply_background(slide, theme, layout_spec.layout_id)
+        if layout_spec.layout_id in {"cover", "closing"}:
+            heights = (
+                ()
+                if layout_spec.frame
+                else row_heights(
+                    layout_spec.rows,
+                    grid.content_height_emu,
+                    grid.row_gap_emu,
+                )
+            )
+            _add_cover_decor(slide, layout_spec, heights, grid, theme)
         _render_layout(slide, layout_spec, spec.slots, grid, theme)
+        if layout_spec.layout_id != "cover":
+            _add_slide_number(slide, theme)
     stream = io.BytesIO()
     presentation.save(stream)
     return _normalize_package(stream.getvalue())

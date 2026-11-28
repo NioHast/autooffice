@@ -216,8 +216,8 @@ def test_deck_catalog_lists_layouts_and_slots() -> None:
     table = gen_docs.deck_catalog_table()
 
     assert "Spec versi" in table
-    assert "| `cover` | 5 |" in table
-    assert "`title` (1, 0, 12, 1)" in table
+    assert "| `cover` | frame |" in table
+    assert "`title` (0.90, 1.28, 10.90, 2.20)" in table
     assert "| `body` | `text`, `code`, `quote` | ya | - |" in table
     assert "| `group1` | `bullets` | tidak | `toc` |" in table
 
@@ -228,7 +228,7 @@ def test_deck_catalog_changes_when_spec_changes(
     original = gen_docs.deck_catalog_table()
     spec = gen_docs._deck_spec()
     cover = spec.layout("cover")
-    changed_area = replace(cover.areas[0], column_span=1)
+    changed_area = replace(cover.areas[0], rect=(914400, 502920, 457200, 219456))
     changed_cover = replace(cover, areas=(changed_area, *cover.areas[1:]))
     changed_spec = replace(
         spec,

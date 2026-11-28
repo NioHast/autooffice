@@ -15,14 +15,10 @@ theme:
 slides:
   - id: s01
     layout: cover
-    kicker: "REFERENSI DECK V2"
     title: "Semua Layout dalam Satu Deck"
     subtitle: "Contoh referensi untuk 16 layout, varian, dan komponen visual."
     author: "Tim AutoOffice"
     role: "Bukan dokumen bisnis"
-    summary:
-      value: "16"
-      label: "Layout"
 
   - id: s02
     layout: cover

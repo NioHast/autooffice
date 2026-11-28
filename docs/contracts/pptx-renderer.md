@@ -89,8 +89,9 @@ Output:
   run dari template.
 - Metric: dua placeholder, nilai dan label.
 - Tabel: `add_table` Aspose pada rect area; header `columns`, `firstRow=True`,
-  zebra, border, padding, emphasis, dan ukuran/tinggi baris dari varian
-  `size` (`s`, `m`, `l`) serta token.
+  header accent bold dengan border bawah accent, kolom pertama body bold,
+  zebra, padding per sisi, emphasis, dan tinggi baris header/body dari token.
+  Varian `size` (`s`, `m`, `l`) memilih ukuran teks body.
 - Chart: chart native Aspose pada rect area. Tipe mengikuti `kind`/`orientation`;
   data ditulis ke workbook chart tertanam. Warna per seri tidak ditetapkan oleh
   binder FOSS.
@@ -131,11 +132,11 @@ Output:
 ## Font dan ukuran
 
 - Template memakai family Arial dan tidak menanam font.
-- Ukuran, bobot, tracking, line-height, dan tinggi baris tabel per varian
-  berasal dari template/token. Varian tabel `s`/`m`/`l` mengikuti
+- Ukuran, bobot, tracking, line-height, dan tinggi baris tabel berasal dari
+  template/token. Varian tabel `s`/`m`/`l` mengikuti
   [kontrak block](block-spec.md#aturan-per-tipe).
 - Binder mengukur kapasitas tabel dengan metrik Liberation Sans, lebar kolom
-  proporsional, padding token, wrap sel, dan tinggi baris varian. Detail
+  proporsional, padding token, wrap sel, dan tinggi baris header/body. Detail
   kapasitas dan **DECK-FIT** mengikuti
   [kontrak layout](layout-spec.md#kapasitas-dan-deck-fit); halaman ini tidak
   menyalin rumus.
@@ -174,7 +175,8 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 ## Invariant
 
 - Renderer tidak membaca YAML atau menghitung ulang geometri.
-- Renderer tidak menciptakan teks, label, angka, atau caption.
+- Renderer tidak menciptakan teks, label, angka, atau caption. Bar cover,
+  garis aksen, kartu, bar catatan, dan nomor slide berasal dari template.
 - Renderer tidak membuat shape area baru; area code, quote, tabel, chart, dan
   gambar sudah ada di template.
 - Semua layout berasal dari template; layout asing ditolak.
@@ -197,7 +199,7 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 | --- | --- |
 | Template layout dan placeholder. | `tests/deck/test_template_contract.py`, `tools/quality/check_deck_template.py` |
 | Teks, bullet, metric, dan notes. | `tests/deck/test_build.py`, `tests/deck/test_binder_text.py` |
-| Tabel native, header, zebra, emphasis, varian `size`, dan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
+| Tabel native, header accent, kolom pertama bold, zebra, emphasis, varian `size`, dan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
 | Code memakai wrap mati dan batas karakter; quote memakai wrap dan estimasi baris. | `tests/deck/test_components.py` |
 | Token panjang tabel, karakter lebar code/quote, dan tab pada code mengikuti aturan kapasitas. | `tests/deck/test_components.py`, `tests/deck/test_schema.py` |
 | Code dan quote diverifikasi lewat build dan verifier. | `tests/deck/test_build.py` |

@@ -36,4 +36,5 @@ htmlcov/
 Thumbs.db
 .DS_Store
 examples/*/out/
+examples/*/out-*/
 examples/**/gambar/mermaid-*.png

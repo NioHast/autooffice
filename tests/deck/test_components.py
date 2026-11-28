@@ -184,9 +184,9 @@ def test_fill_code_rejects_line_longer_than_monospace_capacity(tmp_path: Path) -
     assert error.code == DECK_FIT
     assert "slides[0].code" in error.path
     assert "200 unit lebar" in error.message
-    assert "maksimum 113 unit" in error.message
+    assert "maksimum 109 unit" in error.message
     assert "butuh 1440.0 pt" in error.message
-    assert "tersedia 816.0 pt" in error.message
+    assert "tersedia 787.0 pt" in error.message
 
 
 def test_fill_code_counts_cjk_characters_as_two_units(tmp_path: Path) -> None:
@@ -204,7 +204,7 @@ def test_fill_code_counts_cjk_characters_as_two_units(tmp_path: Path) -> None:
     assert error.code == DECK_FIT
     assert "slides[0].code" in error.path
     assert "114 unit lebar" in error.message
-    assert "maksimum 113 unit" in error.message
+    assert "maksimum 109 unit" in error.message
 
 
 def test_fill_quote_counts_cjk_characters_as_two_units(tmp_path: Path) -> None:
@@ -221,7 +221,7 @@ def test_fill_quote_counts_cjk_characters_as_two_units(tmp_path: Path) -> None:
     error = caught.value
     assert error.code == DECK_FIT
     assert "slides[0].quote" in error.path
-    assert "butuh 48.0 pt" in error.message
+    assert "butuh 43.2 pt" in error.message
     assert "tersedia 30.0 pt" in error.message
 
 
@@ -265,7 +265,7 @@ def test_fill_quote_rejects_overflow_with_slide_slot_and_numbers(tmp_path: Path)
     error = caught.value
     assert error.code == DECK_FIT
     assert "slides[0].quote" in error.path
-    assert "63.0 pt" in error.message
+    assert "54.0 pt" in error.message
     assert "40.0 pt" in error.message
 
 
@@ -284,7 +284,7 @@ def test_fill_quote_rejects_wrapped_text_over_capacity(tmp_path: Path) -> None:
     error = caught.value
     assert error.code == DECK_FIT
     assert "slides[0].quote" in error.path
-    assert "butuh 360.0 pt" in error.message
+    assert "butuh 324.0 pt" in error.message
     assert "tersedia 200.0 pt" in error.message
 
 
@@ -319,7 +319,7 @@ def test_fill_quote_rejects_one_long_paragraph_that_only_overflows_after_wrap(
     error = caught.value
     assert error.code == DECK_FIT
     assert "slides[0].quote" in error.path
-    assert "butuh 72.0 pt" in error.message
+    assert "butuh 64.8 pt" in error.message
     assert "tersedia 60.0 pt" in error.message
 
 
@@ -363,14 +363,16 @@ def test_table_size_variant_selects_token_font_and_minimum_height(
     finally:
         binder.close()
 
-    assert fit.required_height_pt >= 3 * variant.row_height_pt
-    assert fit.required_height_pt <= 3 * (variant.row_height_pt + 1)
+    assert fit.required_height_pt == pytest.approx(
+        theme.table.header_row_height_pt + 2 * theme.table.body_row_height_pt
+    )
     presentation = Presentation(str(output))
     shape = next(item for item in presentation.slides[0].shapes if item.has_table)
-    for row in shape.table.rows:
+    for row_index, row in enumerate(shape.table.rows):
+        expected = theme.table.header_size_pt if row_index == 0 else variant.size_pt
         for cell in row.cells:
             run = cell.text_frame.paragraphs[0].runs[0]
-            assert run.font.size == Pt(variant.size_pt)
+            assert run.font.size == Pt(expected)
 
 
 def test_verify_output_accepts_code_then_rejects_wrong_font(tmp_path: Path) -> None:
@@ -520,7 +522,7 @@ def test_verify_output_rejects_table_font_from_wrong_variant(tmp_path: Path) -> 
 
     assert caught.value.code == DECK_OUTPUT
     assert "ukuran font" in caught.value.message
-    assert "15.00 pt" in caught.value.message
+    assert "13.00 pt" in caught.value.message
 
 
 def test_code_quote_binder_output_is_byte_identical(tmp_path: Path) -> None:
@@ -531,6 +533,7 @@ def test_code_quote_binder_output_is_byte_identical(tmp_path: Path) -> None:
     code_shape.name = "ph_code"
     quote_shape = next(item for item in content.shapes if item.name == "ph_lead")
     quote_shape.name = "ph_quote"
+    quote_shape.height = Pt(100)
     presentation.save(str(template))
 
     def render(path: Path) -> bytes:

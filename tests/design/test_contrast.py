@@ -117,9 +117,10 @@ def test_chart_series_meets_wcag_non_text_contrast(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", ["indigo", "hitam"])
-def test_card_fill_is_visible_against_background(name: str) -> None:
+def test_card_border_is_visible_against_background(name: str) -> None:
     theme = resolve_theme(name)
 
-    ratio = contrast_ratio(theme.card.fill, theme.colors.background)
+    assert theme.card.fill == theme.colors.surface
+    ratio = contrast_ratio(theme.colors.border, theme.colors.background)
 
-    assert ratio >= CARD_FILL_MINIMUM, f"{name}:card.fill = {ratio:.4f}"
+    assert ratio >= CARD_FILL_MINIMUM, f"{name}:colors.border on background = {ratio:.4f}"

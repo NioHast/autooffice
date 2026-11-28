@@ -45,8 +45,12 @@ Spec v2 memuat `version`, `grid`, `layouts`, dan `slots`.
 version: 2
 grid: {columns: 12}
 layouts.<nama>:
-  rows:   [{weight: <float>}]
-  areas:  [{name, row, column, column_span, row_span?}]
+  rows:   [{weight: <float>}]          # layout grid
+  areas:  [{name, row, column, column_span, row_span?, surface?, anchor?}]
+
+layouts.<nama>:
+  frame: true                          # layout frame absolut
+  areas:  [{name, x, y, width, height, surface?, anchor?}]
 ```
 
 - `rows` adalah daftar row berurutan; `weight` menentukan tinggi relatif
@@ -56,13 +60,17 @@ layouts.<nama>:
   jumlah kolom lain ditolak `DECK-TEMPLATE` sebelum template dibuka.
 - `areas` menempatkan nama area pada grid. `column_span` wajib; `row_span`
   opsional dan default satu baris. Indeks baris dan kolom mengikuti spec.
+- Layout `frame: true` memakai koordinat absolut `x`, `y`, `width`, dan
+  `height` dalam inci. Frame dipakai cover, content, table, dan closing agar
+  geometri mengikuti pengukuran referensi tanpa bergantung pada pembulatan
+  bobot row. `rows` tidak boleh ada pada layout frame.
 - Nama area sama dengan nama slot author. Nama area tidak boleh duplikat.
 - Setiap area harus berada di dalam `grid.columns` dan di dalam jumlah row yang
   dideklarasikan. Area tidak boleh bertumpuk.
 - `slots` tetap mendefinisikan tipe, role, dan sample per nama area. Tipe area
   menentukan payload YAML yang diterima; author tidak menulis tipe.
-- Layout `cover` dan `closing` memakai `align: center`; layout lain default
-  `left`.
+- Semua layout memakai `align: left`; cover dan closing memakai blok teks kiri
+  dengan bar aksen tepi.
 
 Daftar 16 layout, row, area, dan slot tidak diulang di dokumen ini. Sumber
 kebenarannya adalah spec; checker `tools/quality/check_deck_template.py`
@@ -102,13 +110,15 @@ memastikan spec, template, dan schema saling cocok.
   tabel per varian, dan line height code/quote berasal dari
   `src/autooffice/design/data/tokens.yaml` serta `themes.yaml`.
 - Generator template menghitung koordinat dari `grid.columns`, `rows`, dan
-  `areas`. Build tidak menghitung ulang koordinat.
+  `areas`, atau memakai rect absolut pada layout `frame`. Build tidak
+  menghitung ulang koordinat.
 - Dua theme hanya mengganti warna; geometri dan tipografi tidak berubah.
 - Template di-commit bersama `templates.sha256`; perubahan desain dilakukan
   dengan mengubah spec/token lalu menjalankan generator, bukan mengedit PPTX
   manual.
 - Binder memakai format teks dari template. Binder hanya menetapkan format
-  tabel dari token (header, zebra, emphasis, border, padding, ukuran).
+  tabel dari token (header, kolom pertama bold, zebra, emphasis, border bawah
+  header, padding per sisi, ukuran, tinggi baris).
 - Binder tidak membuat shape baru untuk area. Semua area sudah ada di
   template.
 - Code memakai family monospace, ukuran, dan line height token. Wrap
@@ -121,9 +131,9 @@ memastikan spec, template, dan schema saling cocok.
 
 ## Komposisi vertikal dan alignment
 
-Alignment teks dan posisi area sudah ditetapkan saat template dibuat. `cover`
-dan `closing` memakai teks rata tengah; layout lain rata kiri. Tidak ada field
-YAML untuk alignment, `vertical_align`, atau offset.
+Alignment teks dan posisi area sudah ditetapkan saat template dibuat. Semua
+layout memakai teks rata kiri. Tidak ada field YAML untuk alignment,
+`vertical_align`, atau offset.
 
 Binder tidak menggeser area untuk menengahkan konten. Bila isi teks umum lebih
 panjang dari rect, PowerPoint dapat menampilkan teks yang meluber; engine tidak
@@ -136,9 +146,10 @@ Kapasitas tidak dihitung oleh `check` atau `--dry-run`; keduanya berhenti pada
 schema, kontrak template, copy, transkrip, dan aset. **DECK-FIT** baru muncul
 saat build.
 
-- Tabel: `tinggi minimum = Σ baris × tinggi varian + header`. Tinggi aktual
-  per baris = `max(tinggi varian, hasil ukur wrap sel)`, sehingga total aktual
-  = `max(minimum, hasil ukur wrap)`. Pengukuran memakai teks sel, padding, wrap,
+- Tabel: tinggi baris header dan body berasal dari token
+  (`header_row_height_pt`, `body_row_height_pt`). Tinggi aktual per baris =
+  `max(tinggi token, hasil ukur wrap sel)`; total aktual adalah jumlah seluruh
+  baris. Kolom pertama body memakai bold dan ikut diukur saat menghitung lebar. Pengukuran memakai teks sel, padding, wrap,
   line height token, dan header. Token panjang tanpa spasi dihitung
   `ceil(lebar_token / lebar_kolom)`. Jumlah seluruh baris, termasuk header,
   harus kurang dari atau sama dengan tinggi area. Varian `size` mengikuti
@@ -187,7 +198,7 @@ saat build.
 | Template kedua theme memenuhi placeholder. | `tests/deck/test_template_contract.py`, `check_deck_template.py` |
 | Placeholder asing atau duplikat ditolak. | `tests/deck/test_template_contract.py` |
 | Hash template cocok dengan manifest. | `check_deck_template.py` |
-| Judul memakai warna aksen theme. | `check_deck_template.py` |
+| Judul memakai warna `ink`. | `check_deck_template.py` |
 | Rect area dipertahankan saat objek diganti. | `tests/deck/test_build.py`, `tests/deck/test_binder_edges.py` |
 | Code memakai wrap mati dan batas karakter monospace; quote memakai wrap dan estimasi baris. | `tests/deck/test_components.py` |
 | Token panjang tabel dan karakter lebar code/quote ikut dihitung. | `tests/deck/test_components.py` |

@@ -420,6 +420,22 @@ def test_valid_deck_by_layout(tmp_path: Path, text: str, layout: str) -> None:
     assert any(block.slot == "title" for block in deck.slides[0].blocks)
 
 
+@pytest.mark.parametrize("field", ["x", "width"])
+def test_slide_rejects_author_coordinates(tmp_path: Path, field: str) -> None:
+    text = _deck(
+        _slide(
+            "content",
+            f"""
+            {field}: 1
+            title: Isi
+            points: [Satu]
+            """,
+        )
+    )
+
+    _expect_error(tmp_path, text, DECK_UNKNOWN_KEY, f"slides[0].{field}")
+
+
 def test_blocks_preserve_slot_kind_and_payload(tmp_path: Path) -> None:
     deck = _load(tmp_path, _deck(COVER_FULL))
     blocks = {block.slot: block for block in deck.slides[0].blocks}

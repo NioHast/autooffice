@@ -25,6 +25,7 @@ MAX_TABLE_COLUMNS = 12
 MAX_TABLE_ROWS = 30
 SLIDE_ID_PATTERN = re.compile(r"^s[0-9]{2,}$")
 SLIDE_FIELDS = frozenset({"id", "layout", "notes"})
+COVER_FIELDS = frozenset({"role"})
 META_FIELDS = frozenset(
     {
         "title",
@@ -730,6 +731,23 @@ def _block(rule: AreaRule, value: object, path: str) -> BlockIR:
     return BlockIR(slot=rule.name, kind=BLOCK_KINDS[kind], payload=payload, chart=chart)
 
 
+def _cover_fields(layout: str) -> frozenset[str]:
+    """Field tambahan yang hanya diterima cover."""
+    return COVER_FIELDS if layout == "cover" else frozenset()
+
+
+def _cover_role_blocks(
+    layout: str,
+    mapping: Mapping[str, object],
+    path: str,
+) -> tuple[BlockIR, ...]:
+    """Blok role cover yang tidak punya area sendiri."""
+    if layout != "cover" or "role" not in mapping:
+        return ()
+    payload = _text_payload(mapping["role"], _field(path, "role"))
+    return (BlockIR(slot="role", kind="text", payload=payload),)
+
+
 def _slide(
     value: object,
     index: int,
@@ -755,7 +773,7 @@ def _slide(
             f"layout {layout!r} tidak dikenal; pilihan: {', '.join(layout_names)}",
         )
     rules = rules_by_layout[layout]
-    allowed = SLIDE_FIELDS | {rule.name for rule in rules}
+    allowed = SLIDE_FIELDS | {rule.name for rule in rules} | _cover_fields(layout)
     _reject_unknown(mapping, frozenset(allowed), path)
     notes = None
     if "notes" in mapping:
@@ -785,6 +803,7 @@ def _slide(
             present.add(rule.name)
         elif rule.required:
             _fail(DECK_SCHEMA, _field(path, rule.name), "wajib diisi")
+    blocks.extend(_cover_role_blocks(layout, mapping, path))
     for required_group in groups_by_layout.get(layout, ()):
         if not present.intersection(required_group):
             _fail(

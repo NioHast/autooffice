@@ -1,0 +1,54 @@
+schema: autooffice.deck/v2
+
+meta:
+  title: "Audit Klaim Sebelum Pengajuan"
+  subtitle: "Probe desain deck v3"
+  author: "Tim Casemix"
+  organization: "AutoOffice"
+  date: "2026"
+  language: "id-ID"
+  description: "Probe tiga slide untuk menilai bahasa desain deck referensi."
+
+theme:
+  name: indigo
+
+slides:
+  - id: s01
+    layout: cover
+    notes: |
+      Buka dengan satu pesan: klaim diperiksa sebelum dikirim, bukan sesudah ditolak.
+    title: "Audit Klaim Sebelum Pengajuan"
+    subtitle: "Menyaring klaim pending dengan rule engine sebelum dikirim ke BPJS."
+    author: "Tim Casemix"
+    role: |
+      Ketua Tim Casemix
+      Instalasi Casemix
+      Program Manajemen Klaim
+      Rumah Sakit Umum Daerah
+      2026
+
+  - id: s02
+    layout: content
+    notes: |
+      Tiga penyebab utama ini yang paling sering menahan pembayaran.
+    kicker: "LATAR BELAKANG"
+    title: "Klaim Pending Menahan Arus Kas"
+    points:
+      - "Verifikasi manual menumpuk di tim casemix."
+      - "Koding yang tidak seragam memicu pengembalian."
+      - "Temuan baru muncul setelah klaim dikirim."
+    note: "Angka dan temuan pada slide ini adalah contoh untuk probe desain."
+
+  - id: s03
+    layout: table
+    notes: |
+      Tabel ini merangkum tiga titik lemah yang paling sering muncul.
+    kicker: "TITIK LEMAH"
+    title: "Tiga Titik Lemah"
+    table1:
+      columns: ["Titik lemah", "Dampak", "Bukti"]
+      rows:
+        - ["Koding manual", "Kode tidak tepat", "Review koder"]
+        - ["Dokumen tidak lengkap", "Klaim dikembalikan", "Berkas medis"]
+        - ["Verifikasi terbatas", "Sebagian klaim lolos", "Sampel audit"]
+    note: "Urutan berdasarkan frekuensi temuan pada data contoh."

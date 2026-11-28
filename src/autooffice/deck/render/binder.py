@@ -43,7 +43,6 @@ A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 XML_NS = "http://www.w3.org/XML/1998/namespace"
 EMU_PER_POINT = 12700
 FONT_MEASURE_SIZE = 128
-TABLE_BORDER_PT = 1.0
 
 
 def _a(tag: str) -> str:
@@ -76,6 +75,7 @@ class _CellRole:
     header: bool = False
     emphasis: bool = False
     striped: bool = False
+    first_column: bool = False
 
 
 @runtime_checkable
@@ -100,6 +100,14 @@ class TemplateBinder(Protocol):
 
     def fill_metric(self, shape_name: str, value: str, label: str) -> None:
         """Isi pasangan placeholder nilai dan label metric."""
+        ...
+
+    def fill_cover_author(self, shape_name: str, author: str, role: str | None) -> None:
+        """Isi blok penulis cover dengan nama dan peran multi-baris."""
+        ...
+
+    def fill_slide_number(self, number: int) -> None:
+        """Isi nomor slide pada shape dekorasi."""
         ...
 
     def fill_code(self, shape_name: str, text: str) -> None:
@@ -140,6 +148,7 @@ class _TableStyle:
     body_pt: float
     header_bold: bool
     body_bold: bool
+    first_column_bold: bool
     header_fill: str
     header_color: str
     body_fill: str
@@ -148,8 +157,13 @@ class _TableStyle:
     emphasis_fill: str
     emphasis_color: str
     border_color: str
-    padding_pt: float
-    row_height_pt: float
+    border_emu: int
+    padding_left_pt: float
+    padding_right_pt: float
+    padding_top_pt: float
+    padding_bottom_pt: float
+    header_row_height_pt: float
+    body_row_height_pt: float
     line_height: float
 
 
@@ -385,6 +399,23 @@ def _set_line_spacing(paragraph: Any, points: float) -> None:
     properties.insert(0, spacing)
 
 
+def _set_line_spacing_ratio(paragraph: Any, ratio: float) -> None:
+    """Patok jarak baris paragraf pada rasio persen dari token."""
+    element = getattr(paragraph, "_p_element", None)
+    if element is None:
+        return
+    properties = element.find(_a("pPr"))
+    if properties is None:
+        properties = etree.Element(_a("pPr"))
+        element.insert(0, properties)
+    for existing in properties.findall(_a("lnSpc")):
+        properties.remove(existing)
+    spacing = etree.Element(_a("lnSpc"))
+    percent = etree.SubElement(spacing, _a("spcPct"))
+    percent.set("val", str(round(ratio * 100000)))
+    properties.insert(0, spacing)
+
+
 def _format_paragraphs(
     paragraphs: Sequence[Any],
     *,
@@ -438,20 +469,26 @@ def _table_style(theme: Theme, size: str | None, path: str) -> _TableStyle:
         )
     return _TableStyle(
         family=theme.typography.family,
-        header_pt=variant.size_pt,
+        header_pt=theme.table.header_size_pt,
         body_pt=variant.size_pt,
         header_bold=theme.table.header_bold,
         body_bold=theme.typography.weights[0] >= 600,
-        header_fill=theme.colors.accent,
-        header_color=theme.colors.accent_ink,
-        body_fill=theme.colors.surface,
-        body_alt_fill=theme.colors.surface_alt,
-        body_color=theme.colors.ink,
+        first_column_bold=theme.table.first_column_bold,
+        header_fill=theme.table.header_fill,
+        header_color=theme.colors.accent,
+        body_fill=theme.table.body_fill,
+        body_alt_fill=theme.table.body_alt_fill,
+        body_color=theme.table.body_color,
         emphasis_fill=theme.colors.accent_soft,
-        emphasis_color=theme.colors.accent_deep,
-        border_color=theme.colors.border,
-        padding_pt=theme.spacing.sm_emu / EMU_PER_POINT,
-        row_height_pt=variant.row_height_pt,
+        emphasis_color=theme.colors.ink,
+        border_color=theme.colors.accent,
+        border_emu=theme.table.border_emu,
+        padding_left_pt=theme.table.padding_left_emu / EMU_PER_POINT,
+        padding_right_pt=theme.table.padding_right_emu / EMU_PER_POINT,
+        padding_top_pt=theme.table.padding_top_emu / EMU_PER_POINT,
+        padding_bottom_pt=theme.table.padding_bottom_emu / EMU_PER_POINT,
+        header_row_height_pt=theme.table.header_row_height_pt,
+        body_row_height_pt=theme.table.body_row_height_pt,
         line_height=theme.typography.line_height,
     )
 
@@ -471,9 +508,13 @@ def _column_widths(
         widths = [_text_width_pt(table.columns[index], style.header_pt, bold=style.header_bold)]
         for row in table.rows:
             if index < len(row):
-                bold = style.body_bold or table.emphasis_column == index + 1
+                bold = (
+                    style.body_bold
+                    or (style.first_column_bold and index == 0)
+                    or table.emphasis_column == index + 1
+                )
                 widths.append(_text_width_pt(row[index], style.body_pt, bold=bold))
-        padding = 2 * style.padding_pt
+        padding = style.padding_left_pt + style.padding_right_pt
         natural.append(max(1, round((max(widths, default=0.0) + padding) * 100)))
     weights = sum(natural)
     allocated = [max(1, total * weight // weights) for weight in natural]
@@ -491,7 +532,7 @@ def _row_required_heights(
     column_widths_pt: Sequence[float],
     style: _TableStyle,
 ) -> tuple[float, ...]:
-    """Hitung tinggi minimum setiap baris dari token varian dan wrap sel."""
+    """Hitung tinggi minimum setiap baris dari token dan wrap sel."""
     heights = [_row_required_height_pt(table.columns, column_widths_pt, style, header=True)]
     for row in table.rows:
         heights.append(
@@ -504,18 +545,6 @@ def _row_required_heights(
             )
         )
     return tuple(heights)
-
-
-def _allocated_row_heights(
-    required_heights: Sequence[float],
-    total_height_pt: float,
-) -> tuple[float, ...]:
-    """Bagi sisa tinggi shape rata, atau pakai tinggi minimum saat meluap."""
-    total_required = sum(required_heights)
-    if total_required >= total_height_pt:
-        return tuple(required_heights)
-    extra = (total_height_pt - total_required) / len(required_heights)
-    return tuple(height + extra for height in required_heights)
 
 
 def _wrapped_line_count(text: str, width_pt: float, size_pt: float, *, bold: bool) -> int:
@@ -558,28 +587,41 @@ def _row_required_height_pt(
     header: bool,
     emphasis_column: int | None = None,
 ) -> float:
-    """Ukur tinggi satu baris; tinggi varian menjadi batas bawah."""
+    """Ukur tinggi satu baris; tinggi token menjadi batas bawah."""
     size_pt = style.header_pt if header else style.body_pt
-    padding = 2 * style.padding_pt
-    row_height = style.row_height_pt
+    padding = style.padding_top_pt + style.padding_bottom_pt
+    row_height = style.header_row_height_pt if header else style.body_row_height_pt
     for column_index, value in enumerate(values):
         if column_index >= len(column_widths_pt):
             continue
         emphasis = not header and emphasis_column == column_index + 1
-        bold = style.header_bold if header else style.body_bold or emphasis
-        available = max(1.0, column_widths_pt[column_index] - 2 * style.padding_pt)
+        bold = (
+            style.header_bold
+            if header
+            else style.body_bold or (style.first_column_bold and column_index == 0) or emphasis
+        )
+        available = max(
+            1.0,
+            column_widths_pt[column_index] - style.padding_left_pt - style.padding_right_pt,
+        )
         lines = _wrapped_line_count(value, available, size_pt, bold=bold)
         measured = lines * size_pt * style.line_height + padding
         row_height = max(row_height, measured)
     return row_height
 
 
-def _style_border(border: Any, color: Color) -> None:
+def _style_border(border: Any, color: Color, width_pt: float) -> None:
     """Terapkan garis tipis solid pada satu sisi sel."""
     border.fill_format.fill_type = FillType.SOLID
     border.fill_format.solid_fill_color.color = color
     border.style = LineStyle.SINGLE
-    border.width = TABLE_BORDER_PT
+    border.width = width_pt
+
+
+def _clear_border(border: Any) -> None:
+    """Hapus garis satu sisi sel."""
+    border.fill_format.fill_type = FillType.NO_FILL
+    border.width = 0.0
 
 
 def _fill_cell(
@@ -605,22 +647,33 @@ def _fill_cell(
         else style.body_color
     )
     size_pt = style.header_pt if role.header else style.body_pt
-    bold = style.header_bold if role.header else style.body_bold or role.emphasis
+    bold = (
+        style.header_bold
+        if role.header
+        else style.body_bold or (style.first_column_bold and role.first_column) or role.emphasis
+    )
     border_color = _color(style.border_color)
 
     cell.cell_format.fill_format.fill_type = FillType.SOLID
     cell.cell_format.fill_format.solid_fill_color.color = _color(fill)
-    for border in (
-        cell.cell_format.border_left,
-        cell.cell_format.border_top,
-        cell.cell_format.border_right,
-        cell.cell_format.border_bottom,
-    ):
-        _style_border(border, border_color)
-    cell.margin_left = style.padding_pt
-    cell.margin_right = style.padding_pt
-    cell.margin_top = style.padding_pt
-    cell.margin_bottom = style.padding_pt
+    if role.header:
+        _clear_border(cell.cell_format.border_left)
+        _clear_border(cell.cell_format.border_top)
+        _clear_border(cell.cell_format.border_right)
+        _style_border(
+            cell.cell_format.border_bottom,
+            border_color,
+            style.border_emu / EMU_PER_POINT,
+        )
+    else:
+        _clear_border(cell.cell_format.border_left)
+        _clear_border(cell.cell_format.border_top)
+        _clear_border(cell.cell_format.border_right)
+        _clear_border(cell.cell_format.border_bottom)
+    cell.margin_left = style.padding_left_pt
+    cell.margin_right = style.padding_right_pt
+    cell.margin_top = style.padding_top_pt
+    cell.margin_bottom = style.padding_bottom_pt
     cell.text_anchor_type = TextAnchorType.CENTER
 
     paragraph = cell.text_frame.paragraphs[0]
@@ -704,6 +757,26 @@ class AsposeBinder:
         text_frame = _text_frame(shape, shape_name)
         self._replace_paragraphs(text_frame, _lines(text), shape_name)
 
+    def assert_single_line_title(self, shape_name: str, text: str, layout: str) -> None:
+        """Pastikan judul muat satu baris memakai metrik dan font shape."""
+        shape = self._shape(shape_name)
+        rect = _geometry(shape)
+        paragraph = shape.text_frame.paragraphs[0]
+        portion = paragraph.portions[0] if paragraph.portions else None
+        size_pt = self._theme.typography.title_pt
+        bold = True
+        if portion is not None:
+            size_pt = portion.portion_format.font_height or size_pt
+            bold = portion.portion_format.font_bold == NullableBool.TRUE
+        lines = _wrapped_line_count(text, rect.width, size_pt, bold=bold)
+        if lines > 1:
+            raise DeckError(
+                DECK_FIT,
+                f"judul layout {layout} maksimal satu baris; "
+                "persingkat judul atau gunakan layout lain",
+                path=f"slides[{self._slide_index}].title",
+            )
+
     def fill_bullets(self, shape_name: str, items: Sequence[str]) -> None:
         """Isi bullets memakai deepcopy paragraf pertama sebagai prototipe."""
         shape = self._shape(shape_name)
@@ -718,6 +791,59 @@ class AsposeBinder:
         base = shape_name.removesuffix("_value").removesuffix("_label")
         self.fill_text(f"{base}_value", value)
         self.fill_text(f"{base}_label", label)
+
+    def fill_cover_author(self, shape_name: str, author: str, role: str | None) -> None:
+        """Isi blok penulis cover: nama 20 pt dan peran multi-baris 14 pt."""
+        shape = self._shape(shape_name)
+        text_frame = _text_frame(shape, shape_name)
+        paragraphs = list(text_frame.paragraphs)
+        if not paragraphs:
+            raise DeckError(
+                DECK_TEMPLATE,
+                f"shape {shape_name!r} tidak memiliki paragraf prototipe",
+                path=shape_name,
+            )
+        prototype = copy.deepcopy(_paragraph_element(paragraphs[0], shape_name))
+        role_lines = _lines(role) if role is not None and role.strip() else ()
+        lines = (author, *role_lines)
+        body = _txbody(text_frame, shape_name)
+        for existing in body.findall(_a("p")):
+            body.remove(existing)
+        for _ in lines:
+            body.append(_new_paragraph(prototype))
+        typography = self._theme.typography
+        color = _color(self._theme.colors.ink)
+        for index, (paragraph, line) in enumerate(zip(text_frame.paragraphs, lines, strict=True)):
+            paragraph.portions[0].text = line
+            properties = paragraph.portions[0].portion_format
+            properties.font_height = (
+                typography.author_pt if index == 0 else typography.affiliation_pt
+            )
+            properties.font_bold = (
+                NullableBool.TRUE
+                if (index == 0 or index == 1 or index == len(lines) - 1)
+                else NullableBool.FALSE
+            )
+            properties.latin_font = FontData(typography.family)
+            properties.font_italic = NullableBool.FALSE
+            properties.fill_format.fill_type = FillType.SOLID
+            properties.fill_format.solid_fill_color.color = color
+            paragraph.paragraph_format.alignment = TextAlignment.LEFT
+            paragraph.paragraph_format.bullet.type = BulletType.NONE
+            paragraph.paragraph_format.margin_left = 0.0
+            paragraph.paragraph_format.margin_right = 0.0
+            paragraph.paragraph_format.indent = 0.0
+            paragraph.paragraph_format.space_before = 0.0
+            paragraph.paragraph_format.space_after = (
+                6.0 if index == 0 else 0.0 if index == len(lines) - 1 else 3.0
+            )
+            _set_line_spacing_ratio(paragraph, typography.author_line_height)
+
+    def fill_slide_number(self, number: int) -> None:
+        """Isi nomor slide pada shape dekorasi tanpa mengubah format."""
+        shape = self._shape("decor_slide_number")
+        text_frame = _text_frame(shape, "decor_slide_number")
+        self._replace_paragraphs(text_frame, (f"{number:02d}",), "decor_slide_number")
 
     def fill_code(self, shape_name: str, text: str) -> None:
         """Isi blok kode pada shape area yang sudah ada tanpa shape baru."""
@@ -814,7 +940,7 @@ class AsposeBinder:
                 rect.height,
                 f"tabel {shape_name.removeprefix('ph_')!r} meluap ({len(table.rows) + 1} baris)",
             )
-        row_heights = _allocated_row_heights(required_heights, rect.height)
+        row_heights = required_heights
         shapes = self._require_current().shapes
         native = shapes.add_table(
             rect.left,
@@ -844,6 +970,7 @@ class AsposeBinder:
                     _CellRole(
                         emphasis=table.emphasis_column == column_index + 1,
                         striped=row_index % 2 == 0,
+                        first_column=column_index == 0,
                     ),
                 )
         shapes.remove(placeholder)
@@ -925,9 +1052,24 @@ class AsposeBinder:
         return tuple(shape.name for shape in shapes if shape.name.startswith("ph_"))
 
     def remove_placeholder(self, shape_name: str) -> None:
-        """Hapus satu placeholder dari slide aktif."""
+        """Hapus satu placeholder dan surface pasangannya dari slide aktif."""
         placeholder = self._shape(shape_name)
-        self._require_current().shapes.remove(placeholder)
+        slide = self._require_current()
+        slide.shapes.remove(placeholder)
+        base = shape_name.removeprefix("ph_")
+        for suffix in ("_value", "_label", "_heading", "_text"):
+            if base.endswith(suffix):
+                base = base[: -len(suffix)]
+        self._remove_shape_if_present(f"surface_{base}")
+        if shape_name in {"ph_subtitle", "ph_lead"}:
+            self._remove_shape_if_present("decor_cover_rule")
+
+    def _remove_shape_if_present(self, shape_name: str) -> None:
+        """Hapus shape bernama tertentu bila ada pada slide aktif."""
+        slide = self._require_current()
+        for shape in list(slide.shapes):
+            if shape.name == shape_name:
+                slide.shapes.remove(shape)
 
     def rename_placeholder(self, shape_name: str, new_name: str) -> None:
         """Ganti nama placeholder yang sudah terisi agar tidak memakai prefix internal."""

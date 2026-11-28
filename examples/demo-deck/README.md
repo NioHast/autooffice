@@ -23,7 +23,7 @@ visual berasal dari token dan template.
 
 | Slide | Layout | Varian |
 |---|---|---|
-| s01 | `cover` | Lengkap: kicker, subtitle, role, summary |
+| s01 | `cover` | Lengkap: subtitle, role |
 | s02 | `cover` | Minimal: title dan author |
 | s03 | `toc` | Tiga grup dan lead |
 | s04 | `content` | Lead dan note |

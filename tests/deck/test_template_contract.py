@@ -20,7 +20,7 @@ from autooffice.deck.template.contract import (
 from autooffice.deck.template.spec import SpecError, parse_spec
 from autooffice.design.theme import resolve_theme
 
-EXPECTED_COUNTS = (7, 5, 4, 6, 6, 11, 4, 5, 3, 4, 4, 4, 4, 5, 7, 11)
+EXPECTED_COUNTS = (8, 9, 8, 10, 11, 17, 7, 7, 4, 8, 7, 5, 5, 7, 11, 17)
 
 
 def _template_path(theme: str) -> Traversable:
@@ -89,6 +89,19 @@ def test_foreign_placeholder_is_detected(tmp_path: Path) -> None:
 
     assert any("kehilangan placeholder 'ph_step4'" in item for item in report.violations)
     assert any("placeholder asing 'ph_tambahan'" in item for item in report.violations)
+
+
+def test_foreign_surface_is_detected(tmp_path: Path) -> None:
+    path = _copy_template(tmp_path, "indigo")
+    presentation = _presentation(path)
+    shape = _shape_named(presentation.slides[2], "decor_slide_number")
+    shape.name = "surface_asing"
+    presentation.save(str(path))
+
+    report = check_template("indigo", path=path)
+
+    assert not report.ok
+    assert any("surface asing 'surface_asing'" in item for item in report.violations)
 
 
 def test_duplicate_placeholder_is_detected(tmp_path: Path) -> None:
@@ -233,13 +246,13 @@ def test_spec_layout_rows_not_array_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
         _spec_with_replacement(
-            "  content:\n"
+            "  prose:\n"
             "    rows:\n"
             "      - weight: 1.0\n"
             "      - weight: 0.8\n"
             "      - weight: 4.6\n"
-            "      - weight: 0.6\n",
-            "  content:\n    rows: 12\n",
+            "      - weight: 0.9\n",
+            "  prose:\n    rows: 12\n",
         ),
         encoding="utf-8",
     )
@@ -247,7 +260,7 @@ def test_spec_layout_rows_not_array_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
     assert caught.value.code == DECK_TEMPLATE
-    assert caught.value.path == "layouts.content.rows"
+    assert caught.value.path == "layouts.prose.rows"
 
 
 def test_spec_slot_without_type_is_rejected(tmp_path: Path) -> None:
@@ -280,8 +293,8 @@ def test_spec_undefined_area_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
         _spec_with_replacement(
-            "- {name: points, row: 2, column: 0, column_span: 12}",
-            "- {name: tidak_ada, row: 2, column: 0, column_span: 12}",
+            "- {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}",
+            "- {name: tidak_ada, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}",
         ),
         encoding="utf-8",
     )
@@ -289,7 +302,7 @@ def test_spec_undefined_area_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
     assert caught.value.code == DECK_TEMPLATE
-    assert caught.value.path == "layouts.content.areas[2].name"
+    assert caught.value.path == "layouts.content.areas[3].name"
     assert "tidak ada di slots" in caught.value.message
 
 
@@ -332,15 +345,15 @@ def test_spec_overlapping_area_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     source = resources.files("autooffice.deck").joinpath("data", "template-spec.yaml")
     text = source.read_text(encoding="utf-8").replace(
-        "- {name: points, row: 2, column: 0, column_span: 12}",
-        "- {name: points, row: 0, column: 0, column_span: 12}",
+        "- {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}",
+        "- {name: points, x: 0.9, y: 0.78, width: 11.53, height: 4.02, surface: card}",
     )
     spec_path.write_text(text, encoding="utf-8")
 
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
     assert caught.value.code == DECK_TEMPLATE
-    assert caught.value.path == "layouts.content.areas[2].name"
+    assert caught.value.path == "layouts.content.areas[3].name"
     assert "bertumpuk" in caught.value.message
 
 
