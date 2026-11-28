@@ -61,9 +61,10 @@ layouts.<nama>:
 - `areas` menempatkan nama area pada grid. `column_span` wajib; `row_span`
   opsional dan default satu baris. Indeks baris dan kolom mengikuti spec.
 - Layout `frame: true` memakai koordinat absolut `x`, `y`, `width`, dan
-  `height` dalam inci. Frame dipakai cover, content, background, table, chart,
-  chart-split, dan closing agar geometri mengikuti pengukuran referensi tanpa
-  bergantung pada pembulatan bobot row. `rows` tidak boleh ada pada layout frame.
+  `height` dalam inci. Katalog 16 layout memakai frame agar header dan konten
+  mengikuti pengukuran referensi tanpa bergantung pada pembulatan bobot row.
+  `rows` tidak boleh ada pada layout frame. Parser tetap menerima layout grid
+  untuk data template lain.
 - Nama area sama dengan nama slot author. Nama area tidak boleh duplikat.
 - Setiap area harus berada di dalam `grid.columns` dan di dalam jumlah row yang
   dideklarasikan. Area tidak boleh bertumpuk.

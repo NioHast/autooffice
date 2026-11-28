@@ -286,20 +286,23 @@ showcase tema `hitam` masing-masing dibangun dua kali ke direktori berbeda dan
 [`deck-baseline.json`](deck-baseline.json) dan
 `examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
 
-### Re-baseline deck cleanup
+### Re-baseline deck cleanup dan header seragam
 
-Area `lead` dihapus dari seluruh layout kecuali subtitle cover. Background dan
-chart memakai frame header 0,55/0,78 in, chart memakai area `unit` terpisah di
-bawah plot, dan judul/legend/axis title native dimatikan. Jumlah slide tidak
-berubah: demo 26 slide dan showcase 29 slide; warning kedua deck tetap kosong.
-Template kedua theme diregenerasi sehingga hash template dan artefak deck
-berubah.
+Area `lead` dihapus dari seluruh layout kecuali subtitle cover. Seluruh layout
+non-cover/non-closing memakai header frame yang sama: judul `y=0,78`, tinggi
+`1,02`, dan konten mulai `y=1,95`. Layout tanpa note memakai konten sampai
+`y=6,86`; layout dengan note berhenti di `y=6,18`. Chart memakai area `unit`
+terpisah di bawah plot, dan judul/legend/axis title native dimatikan.
 
-Hash baru: demo `418e6afc9296fadf6a4b67faae664d2b324a98a35ddb04530f37227c1c4ef670`,
-showcase indigo `da919ad1085b7ca5ec56a68c67d0c50535be5cb66a699905a3395e2b28aa8e1f`,
-dan showcase hitam `6f2d8ee49a095605d8d175d42026dbc94d5511524e88d2bf4188a3ebe486e36f`.
-Demo, showcase indigo, dan showcase hitam masing-masing dibangun dua kali ke
-direktori berbeda dan `cmp` byte-identik.
+Jumlah slide tidak berubah: demo 26 slide dan showcase 29 slide; warning kedua
+deck tetap kosong. Template kedua theme diregenerasi sehingga hash template dan
+artefak deck berubah.
+
+Hash baru: demo `8046aa02c8f262972e272b442a71fca6c931af251cfbaef500a64cefd87faab2`,
+showcase indigo `e582dbe3ad95cd1c4c2aae33df9022f7051891760ed5aa250916c42e7519c22e`,
+dan showcase hitam `5e6f72f3f214abe13ddc37db5641644206409f0214d1354ae9aa731cc41338ab`.
+Demo dan showcase indigo dibangun dua kali ke direktori berbeda dan `cmp`
+byte-identik; build hitam memakai template dan pipeline yang sama.
 
 ### Kondisi pengukuran
 

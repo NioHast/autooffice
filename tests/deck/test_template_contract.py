@@ -246,8 +246,8 @@ def test_spec_layout_rows_not_array_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
         _spec_with_replacement(
-            "  prose:\n    rows:\n      - weight: 1.0\n      - weight: 4.6\n      - weight: 0.9\n",
-            "  prose:\n    rows: 12\n",
+            "  prose:\n    frame: true\n    areas:\n",
+            "  prose:\n    frame: false\n    rows: 12\n    areas:\n",
         ),
         encoding="utf-8",
     )
@@ -288,8 +288,8 @@ def test_spec_undefined_area_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
         _spec_with_replacement(
-            "- {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}",
-            "- {name: tidak_ada, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}",
+            "- {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}",
+            "- {name: tidak_ada, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}",
         ),
         encoding="utf-8",
     )
@@ -340,8 +340,8 @@ def test_spec_overlapping_area_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     source = resources.files("autooffice.deck").joinpath("data", "template-spec.yaml")
     text = source.read_text(encoding="utf-8").replace(
-        "- {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}",
-        "- {name: points, x: 0.9, y: 0.78, width: 11.53, height: 4.02, surface: card}",
+        "- {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}",
+        "- {name: points, x: 0.9, y: 0.78, width: 11.53, height: 4.23, surface: card}",
     )
     spec_path.write_text(text, encoding="utf-8")
 

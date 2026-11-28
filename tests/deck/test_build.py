@@ -877,7 +877,7 @@ def test_build_prose_code_overflow_raises_deck_fit_without_output(tmp_path: Path
     assert error.code == DECK_FIT
     assert error.path == "slides[0].body"
     assert "butuh 275.4 pt" in error.message
-    assert "tersedia 265.1 pt" in error.message
+    assert "tersedia 268.6 pt" in error.message
     assert not output.exists()
 
 
@@ -902,7 +902,7 @@ def test_table_overflow_raises_deck_fit_without_warning_or_output(tmp_path: Path
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
     assert "butuh 3977.3 pt" in error.message
-    assert "tersedia 289.4 pt" in error.message
+    assert "tersedia 304.6 pt" in error.message
     assert not output.exists()
 
 
@@ -927,7 +927,7 @@ def test_table_explicit_size_overflow_raises_deck_fit(tmp_path: Path) -> None:
     assert error.path == "slides[0].table1"
     assert "tabel 'table1' meluap" in error.message
     assert "butuh 3977.3 pt" in error.message
-    assert "tersedia 289.4 pt" in error.message
+    assert "tersedia 304.6 pt" in error.message
     assert not output.exists()
 
 
@@ -958,7 +958,7 @@ def test_metpen_table_6x10_overflows_with_target_row_heights(tmp_path: Path) -> 
     assert error.code == DECK_FIT
     assert error.path == "slides[0].table1"
     assert "butuh 380.2 pt" in error.message
-    assert "tersedia 289.4 pt" in error.message
+    assert "tersedia 304.6 pt" in error.message
     assert not output.exists()
 
 

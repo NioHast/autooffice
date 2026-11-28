@@ -580,12 +580,6 @@ def _validate_area_placement(
     if area.name not in slots:
         _fail(_field(area_path, "name"), f"area {area.name!r} tidak ada di slots")
     if area.rect is not None:
-        slot = slots[area.name]
-        if slot.kind == "matrix":
-            _fail(
-                _field(area_path, "x"),
-                f"area matrix {area.name!r} belum didukung pada frame absolut",
-            )
         return
     if area.row + area.row_span > row_count:
         _fail(
@@ -936,14 +930,20 @@ def matrix_text_rects(
 ) -> tuple[tuple[int, int, int, int], tuple[int, int, int, int]]:
     """Rect heading dan teks matrix setelah inset surface kartu."""
     left, top, width, height = surface_rect(area, heights, grid, theme)
-    heading_height = row_rect(area, area.row, heights, grid)[3]
+    if area.rect is not None:
+        heading_height = round(
+            theme.typography.label_pt * theme.typography.label_line_height * 12700
+        )
+    else:
+        heading_height = row_rect(area, area.row, heights, grid)[3]
     if area.surface == "card":
         pad_x = theme.card.padding_x_emu
         pad_y = theme.card.padding_y_emu
         left += pad_x
         width -= 2 * pad_x
         top += pad_y
-        heading_height -= pad_y
+        if area.rect is None:
+            heading_height -= pad_y
         height -= 2 * pad_y
     if heading_height <= 0 or height <= heading_height + grid.row_gap_emu:
         _fail("layouts", f"surface padding menghabiskan area matrix {area.name!r}")

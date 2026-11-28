@@ -119,10 +119,9 @@ spec v2 dan divalidasi oleh `LAYOUT_RULES` di
 
 ## Area dan grid
 
-Spec v2 memakai **grid areas** untuk sebagian layout dan **frame absolut**
-untuk cover, content, background, table, chart, chart-split, dan closing.
-Layout grid memakai row berbobot; layout frame memakai koordinat inci agar
-posisi mengikuti referensi:
+Spec v2 mendukung **grid areas** dan **frame absolut**. Katalog 16 layout
+memakai frame untuk header yang konsisten: judul `0,78–1,80 in` dan konten
+mulai `1,95 in`. Layout grid tetap tersedia untuk data template lain:
 
 ```yaml
 # Ini data template, bukan deck.yaml author.
@@ -130,20 +129,17 @@ version: 2
 grid: {columns: 12}
 layouts:
   prose:
-    rows:
-      - {weight: 1.0}
-      - {weight: 4.6}
-      - {weight: 0.9}
+    frame: true
     areas:
-      - {name: title, row: 0, column: 0, column_span: 12}
-      - {name: body,  row: 1, column: 0, column_span: 12, surface: card}
-      - {name: note,  row: 2, column: 0, column_span: 12, surface: note}
+      - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: body,  x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}
+      - {name: note,  x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   content:
     frame: true
     areas:
       - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
-      - {name: title,  x: 0.9, y: 0.78, width: 11.53, height: 0.87}
-      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.02, surface: card}
+      - {name: title,  x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}
       - {name: note,   x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
 ```
 
