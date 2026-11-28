@@ -25,9 +25,9 @@ visual berasal dari token dan template.
 |---|---|---|
 | s01 | `cover` | Lengkap: subtitle, role |
 | s02 | `cover` | Minimal: title dan author |
-| s03 | `toc` | Tiga grup dan lead |
-| s04 | `content` | Lead dan note |
-| s05 | `background` | Kicker, lead, tiga poin ber-heading |
+| s03 | `toc` | Tiga grup |
+| s04 | `content` | Butir dan note |
+| s05 | `background` | Kicker dan tiga poin ber-heading |
 | s06 | `flow` | Empat langkah ber-heading |
 | s07 | `kpi` | Empat metrik, satu `status: success` |
 | s08 | `table` | Dua kolom |
@@ -36,19 +36,19 @@ visual berasal dari token dan template.
 | s11 | `chart` | Line, 2 seri, 6 kategori, `unit` |
 | s12 | `chart` | Donut, 1 seri, 4 kategori, `legend` 4 item |
 | s13 | `diagram` | Gambar `figures/out/01-flowchart.png` |
-| s14 | `prose` | Lead dan note |
+| s14 | `prose` | Prose dan note |
 | s15 | `image-full` | Subtitle dan credit |
 | s16 | `image-split` | Body dan gambar |
 | s17 | `comparison` | Dua panel dan note |
 | s18 | `matrix` | Empat kuadran |
-| s19 | `content` | Tanpa lead dan tanpa note |
+| s19 | `content` | Tanpa note |
 | s20 | `table` | Enam kolom dan `emphasis_column` |
 | s21 | `kpi` | Satu metrik `status: success` |
 | s22 | `image-full` | Subtitle tanpa credit |
 | s23 | `comparison` | Dua panel tanpa note |
-| s24 | `prose` | Tanpa lead |
-| s25 | `toc` | Satu grup, tanpa lead |
-| s26 | `closing` | Lead, contact, dan note |
+| s24 | `prose` | Satu paragraf |
+| s25 | `toc` | Satu grup |
+| s26 | `closing` | Contact dan note |
 
 Seluruh layout muncul minimal satu kali: `cover`, `toc`, `content`,
 `background`, `flow`, `kpi`, `table`, `chart`, `diagram`, `closing`, `prose`,
@@ -62,7 +62,7 @@ bagian dengan ID yang sama.
 - Cover minimal dan cover lengkap.
 - Toc satu grup dan toc tiga grup.
 - KPI satu metrik dan KPI empat metrik; `status: success` muncul di dua slide.
-- Content dengan lead dan note, serta content tanpa keduanya.
+- Content dengan note dan content tanpa note.
 - Tabel dua kolom dan tabel enam kolom dengan `emphasis_column`.
 - Empat tampilan chart: bar vertikal, bar horizontal, line, dan donut. Bar
   horizontal memakai `chart-split` dengan teks pendamping; donut memakai
@@ -70,7 +70,7 @@ bagian dengan ID yang sama.
 - Image-full dengan credit dan tanpa credit, serta image-split.
 - Comparison dengan note dan tanpa note.
 - Matrix empat kuadran.
-- Prose dengan lead dan tanpa lead.
+- Prose satu paragraf.
 
 ## Aset
 

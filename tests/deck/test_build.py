@@ -41,7 +41,6 @@ slides:
   - id: s02
     layout: content
     title: Isi
-    lead: Ringkasan
     points:
       - Satu
       - Dua
@@ -123,7 +122,6 @@ slides:
     title: Penjualan
     chart1:
       kind: bar
-      title: Penjualan per bulan
       alt: Grafik batang penjualan
       categories: [Jan, Feb]
       series:
@@ -132,7 +130,7 @@ slides:
   - id: s02
     layout: content
     title: Rumus
-    lead: "Nilai $x+1$ benar"
+    note: "Nilai $x+1$ benar"
     points:
       - Satu
   - id: s03
@@ -426,7 +424,7 @@ slides:
     assert "group3" not in toc
 
 
-def test_closing_without_lead_removes_rule(tmp_path: Path) -> None:
+def test_closing_has_no_lead_and_no_cover_rule(tmp_path: Path) -> None:
     source = tmp_path / "deck.yaml"
     source.write_text(
         """schema: autooffice.deck/v2
@@ -879,7 +877,7 @@ def test_build_prose_code_overflow_raises_deck_fit_without_output(tmp_path: Path
     assert error.code == DECK_FIT
     assert error.path == "slides[0].body"
     assert "butuh 275.4 pt" in error.message
-    assert "tersedia 223.1 pt" in error.message
+    assert "tersedia 265.1 pt" in error.message
     assert not output.exists()
 
 

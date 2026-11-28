@@ -22,10 +22,10 @@ This slide is the minimal cover. It shows only the title and the author. There i
 **Perkiraan durasi:** 35 detik
 
 ### Indonesia
-Daftar isi ini berjudul Peta Tiga Bagian. Kelompok pertama memuat data dan angka: KPI, tabel, dan chart. Kelompok kedua memuat struktur dan perbandingan: comparison, matrix, dan flow. Kelompok ketiga memuat proses dan media: diagram, gambar, dan prose. Lead mengajak pembaca memilih kelompok sesuai kebutuhan.
+Daftar isi ini berjudul Peta Tiga Bagian. Kelompok pertama memuat data dan angka: KPI, tabel, dan chart. Kelompok kedua memuat struktur dan perbandingan: comparison, matrix, dan flow. Kelompok ketiga memuat proses dan media: diagram, gambar, dan prose. Judul slide mengajak pembaca memilih kelompok sesuai kebutuhan.
 
 ### English
-This contents page is called Peta Tiga Bagian. The first group covers data and numbers: KPI, tables, and charts. The second group covers structure and comparison: comparison, matrix, and flow. The third group covers process and media: diagrams, images, and prose. The lead invites readers to pick a group as needed.
+This contents page is called Peta Tiga Bagian. The first group covers data and numbers: KPI, tables, and charts. The second group covers structure and comparison: comparison, matrix, and flow. The third group covers process and media: diagrams, images, and prose. The slide title invites readers to pick a group as needed.
 
 ## s04. Satu Model Isi untuk Semua Target
 **Perkiraan durasi:** 40 detik
@@ -211,19 +211,19 @@ Two release paths are compared here. The Now path covers all core modules, high 
 **Perkiraan durasi:** 30 detik
 
 ### Indonesia
-Slide prosa ini menutup bagian isi. Deck demo tidak sekadar contoh tampilan. Setiap layout diuji dengan isi nyata, alt text, dan catatan pembicara. Jalur render yang sama dipakai untuk deck tugas akhir. Catatan bawah menegaskan prosa tanpa lead tetap terbaca sebagai satu pesan.
+Slide prosa ini menutup bagian isi. Deck demo tidak sekadar contoh tampilan. Setiap layout diuji dengan isi nyata, alt text, dan catatan pembicara. Jalur render yang sama dipakai untuk deck tugas akhir. Catatan bawah menegaskan prosa tanpa butir tetap terbaca sebagai satu pesan.
 
 ### English
-This prose slide closes the content section. The demo deck is more than a visual sample. Every layout is tested with real content, alt text, and speaker notes. The same render path is used for the final report deck. The note says prose without a lead still reads as one message.
+This prose slide closes the content section. The demo deck is more than a visual sample. Every layout is tested with real content, alt text, and speaker notes. The same render path is used for the final report deck. The note says prose without a lead-in still reads as one message.
 
 ## s25. Peta Ringkas
 **Perkiraan durasi:** 20 detik
 
 ### Indonesia
-Daftar isi ringkas ini mengulang tiga kelompok utama. Data dan angka, struktur dan perbandingan, lalu proses dan media. Tidak ada lead di halaman ini. Peta ini membantu penonton mengingat susunan deck sebelum penutup.
+Daftar isi ringkas ini mengulang tiga kelompok utama. Data dan angka, struktur dan perbandingan, lalu proses dan media. Tidak ada baris pembuka di halaman ini. Peta ini membantu penonton mengingat susunan deck sebelum penutup.
 
 ### English
-This compact contents page repeats the three main groups. Data and numbers, structure and comparison, then process and media. There is no lead on this page. The map helps the audience recall the deck structure before the closing.
+This compact contents page repeats the three main groups. Data and numbers, structure and comparison, then process and media. There is no lead-in on this page. The map helps the audience recall the deck structure before the closing.
 
 ## s26. Pakai Ulang Komponen yang Ada
 **Perkiraan durasi:** 30 detik

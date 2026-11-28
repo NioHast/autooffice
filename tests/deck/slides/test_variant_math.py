@@ -32,7 +32,6 @@ slides:
     title: "Penjualan $x^2$"
     chart1:
       kind: bar
-      title: Penjualan per bulan
       alt: Grafik batang penjualan per bulan
       categories: [Jan, Feb, Mar, Apr]
       series:
@@ -43,7 +42,7 @@ slides:
   - id: s02
     layout: content
     title: Ringkasan
-    lead: "Nilai $x^2 + y^2$ benar"
+    note: "Nilai $x^2 + y^2$ benar"
     points: [Satu, Dua]
 """
 
@@ -95,7 +94,7 @@ def test_variant_replaces_math_shape_with_picture_and_keeps_other_shapes(
     deck = load_deck(source)
     native_presentation = Presentation(str(native))
     native_title = _shape_by_name(native_presentation.slides[0], "title")
-    native_lead = _shape_by_name(native_presentation.slides[1], "lead")
+    native_note = _shape_by_name(native_presentation.slides[1], "note")
 
     result = build_slides_variant_result(native, tmp_path / "variant.pptx", deck)
 
@@ -106,10 +105,10 @@ def test_variant_replaces_math_shape_with_picture_and_keeps_other_shapes(
 
     presentation = Presentation(str(result.path))
     title = _shape_by_name(presentation.slides[0], "title")
-    lead = _shape_by_name(presentation.slides[1], "lead")
+    note = _shape_by_name(presentation.slides[1], "note")
     for picture, before, expected in (
         (title, native_title, "Penjualan x^2"),
-        (lead, native_lead, "Nilai x^2 + y^2 benar"),
+        (note, native_note, "Nilai x^2 + y^2 benar"),
     ):
         assert picture.shape_type == MSO_SHAPE_TYPE.PICTURE
         assert _descr(picture) == expected

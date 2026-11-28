@@ -94,7 +94,7 @@ class TypographyData(TypedDict):
     display_pt: float
     cover_title_pt: float
     title_pt: float
-    lead_pt: float
+    cover_subtitle_pt: float
     body_pt: float
     metric_pt: float
     caption_pt: float
@@ -107,7 +107,7 @@ class TypographyData(TypedDict):
     line_height: float
     cover_title_line_height: float
     title_line_height: float
-    lead_line_height: float
+    cover_subtitle_line_height: float
     author_line_height: float
     kicker_line_height: float
     note_line_height: float
@@ -443,7 +443,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
             "display_pt",
             "cover_title_pt",
             "title_pt",
-            "lead_pt",
+            "cover_subtitle_pt",
             "body_pt",
             "metric_pt",
             "caption_pt",
@@ -456,7 +456,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
             "line_height",
             "cover_title_line_height",
             "title_line_height",
-            "lead_line_height",
+            "cover_subtitle_line_height",
             "author_line_height",
             "kicker_line_height",
             "note_line_height",
@@ -482,7 +482,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         display_pt=_positive_number(mapping, "display_pt", where),
         cover_title_pt=_positive_number(mapping, "cover_title_pt", where),
         title_pt=_positive_number(mapping, "title_pt", where),
-        lead_pt=_positive_number(mapping, "lead_pt", where),
+        cover_subtitle_pt=_positive_number(mapping, "cover_subtitle_pt", where),
         body_pt=_positive_number(mapping, "body_pt", where),
         metric_pt=_positive_number(mapping, "metric_pt", where),
         caption_pt=_positive_number(mapping, "caption_pt", where),
@@ -495,7 +495,7 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         line_height=_positive_number(mapping, "line_height", where),
         cover_title_line_height=_positive_number(mapping, "cover_title_line_height", where),
         title_line_height=_positive_number(mapping, "title_line_height", where),
-        lead_line_height=_positive_number(mapping, "lead_line_height", where),
+        cover_subtitle_line_height=_positive_number(mapping, "cover_subtitle_line_height", where),
         author_line_height=_positive_number(mapping, "author_line_height", where),
         kicker_line_height=_positive_number(mapping, "kicker_line_height", where),
         note_line_height=_positive_number(mapping, "note_line_height", where),

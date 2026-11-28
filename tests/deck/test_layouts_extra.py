@@ -18,7 +18,6 @@ from autooffice.deck.verify.output import verify_output
 NEW_LAYOUT_BODIES = {
     "prose": """\
     title: Prosa Uji
-    lead: Ringkasan prosa
     body: "Paragraf pertama.\\n\\nParagraf kedua."
     note: Sumber prosa
     """,
@@ -30,16 +29,13 @@ NEW_LAYOUT_BODIES = {
     """,
     "image-split": """\
     title: Gambar Samping
-    lead: Ringkasan gambar
     body: Paragraf yang menjelaskan gambar di samping.
     image1: {source: assets/foto.png, alt: Foto suasana kegiatan}
     """,
     "chart-split": """\
     title: Grafik dan Teks
-    lead: Ringkasan grafik
     chart1:
       kind: bar
-      title: Tren uji
       alt: Grafik tren uji
       categories: [Jan, Feb]
       series:
@@ -50,7 +46,6 @@ NEW_LAYOUT_BODIES = {
     """,
     "comparison": """\
     title: Perbandingan
-    lead: Ringkasan perbandingan
     left_heading: Sebelum
     left_points: [Butir kiri satu, Butir kiri dua]
     right_heading: Sesudah
@@ -59,7 +54,6 @@ NEW_LAYOUT_BODIES = {
     """,
     "matrix": """\
     title: Matriks
-    lead: Ringkasan matriks
     q1: {heading: Kekuatan internal, text: Modal internal yang kuat}
     q2: {heading: Peluang pasar, text: Permintaan eksternal meningkat}
     q3: {heading: Kelemahan proses, text: Kapasitas internal terbatas}
@@ -71,7 +65,6 @@ NEW_LAYOUT_BODIES = {
 EXPECTED_TEXTS = {
     "prose": {
         "title": "Prosa Uji",
-        "lead": "Ringkasan prosa",
         "body": "Paragraf pertama.\n\nParagraf kedua.",
         "note": "Sumber prosa",
     },
@@ -82,18 +75,15 @@ EXPECTED_TEXTS = {
     },
     "image-split": {
         "title": "Gambar Samping",
-        "lead": "Ringkasan gambar",
         "body": "Paragraf yang menjelaskan gambar di samping.",
     },
     "chart-split": {
         "title": "Grafik dan Teks",
-        "lead": "Ringkasan grafik",
         "text1": "Teks pendamping grafik.",
         "note": "Sumber grafik",
     },
     "comparison": {
         "title": "Perbandingan",
-        "lead": "Ringkasan perbandingan",
         "left_heading": "Sebelum",
         "left_points": "Butir kiri satu\nButir kiri dua",
         "right_heading": "Sesudah",
@@ -102,7 +92,6 @@ EXPECTED_TEXTS = {
     },
     "matrix": {
         "title": "Matriks",
-        "lead": "Ringkasan matriks",
         "q1_heading": "Kekuatan internal",
         "q2_heading": "Peluang pasar",
         "q3_heading": "Kelemahan proses",

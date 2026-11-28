@@ -20,7 +20,7 @@ from autooffice.deck.template.contract import (
 from autooffice.deck.template.spec import SpecError, parse_spec
 from autooffice.design.theme import resolve_theme
 
-EXPECTED_COUNTS = (8, 9, 8, 10, 11, 17, 7, 7, 4, 8, 7, 5, 5, 7, 11, 17)
+EXPECTED_COUNTS = (8, 8, 7, 9, 10, 16, 6, 7, 4, 6, 6, 5, 4, 7, 10, 16)
 
 
 def _template_path(theme: str) -> Traversable:
@@ -107,7 +107,7 @@ def test_foreign_surface_is_detected(tmp_path: Path) -> None:
 def test_duplicate_placeholder_is_detected(tmp_path: Path) -> None:
     path = _copy_template(tmp_path, "indigo")
     presentation = _presentation(path)
-    _shape_named(presentation.slides[2], "ph_lead").name = "ph_title"
+    _shape_named(presentation.slides[2], "ph_note").name = "ph_title"
     presentation.save(str(path))
 
     report = check_template("indigo", path=path)
@@ -246,12 +246,7 @@ def test_spec_layout_rows_not_array_is_rejected(tmp_path: Path) -> None:
     spec_path = tmp_path / "spec.yaml"
     spec_path.write_text(
         _spec_with_replacement(
-            "  prose:\n"
-            "    rows:\n"
-            "      - weight: 1.0\n"
-            "      - weight: 0.8\n"
-            "      - weight: 4.6\n"
-            "      - weight: 0.9\n",
+            "  prose:\n    rows:\n      - weight: 1.0\n      - weight: 4.6\n      - weight: 0.9\n",
             "  prose:\n    rows: 12\n",
         ),
         encoding="utf-8",
@@ -302,7 +297,7 @@ def test_spec_undefined_area_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
     assert caught.value.code == DECK_TEMPLATE
-    assert caught.value.path == "layouts.content.areas[3].name"
+    assert caught.value.path == "layouts.content.areas[2].name"
     assert "tidak ada di slots" in caught.value.message
 
 
@@ -353,7 +348,7 @@ def test_spec_overlapping_area_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(DeckError) as caught:
         check_template("indigo", spec_path=spec_path)
     assert caught.value.code == DECK_TEMPLATE
-    assert caught.value.path == "layouts.content.areas[3].name"
+    assert caught.value.path == "layouts.content.areas[2].name"
     assert "bertumpuk" in caught.value.message
 
 

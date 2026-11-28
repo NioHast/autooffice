@@ -33,7 +33,6 @@ class SeriesIR:
 @dataclass(frozen=True, slots=True)
 class ChartIR:
     kind: str
-    title: str
     alt: str
     categories: tuple[str, ...]
     series: tuple[SeriesIR, ...]

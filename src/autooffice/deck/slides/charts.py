@@ -54,7 +54,6 @@ class ChartData:
     """Data chart yang sudah dinormalisasi dari ``ChartIR`` atau mapping."""
 
     kind: str
-    title: str
     categories: tuple[str, ...]
     series: tuple[tuple[str, tuple[float, ...]], ...]
     unit: str | None = None
@@ -76,17 +75,16 @@ def _number(value: object, *, path: str) -> float:
 
 def _chart_fields(
     chart: ChartIR | Mapping[str, object],
-) -> tuple[Mapping[str, object] | None, object, object, object, object]:
+) -> tuple[Mapping[str, object] | None, object, object, object]:
     """Ambil field chart dari mapping atau ``ChartIR`` tanpa normalisasi."""
     if isinstance(chart, Mapping):
         return (
             chart,
             chart.get("kind"),
-            chart.get("title"),
             chart.get("categories"),
             chart.get("series"),
         )
-    return (None, chart.kind, chart.title, chart.categories, chart.series)
+    return (None, chart.kind, chart.categories, chart.series)
 
 
 def _chart_kind(value: object) -> str:
@@ -200,9 +198,8 @@ def _optional_legend(
 
 def chart_data(chart: ChartIR | Mapping[str, object]) -> ChartData:
     """Normalisasi chart IR atau mapping menjadi data bertipe."""
-    raw, kind_value, title_value, categories_value, series_value = _chart_fields(chart)
+    raw, kind_value, categories_value, series_value = _chart_fields(chart)
     kind = _chart_kind(kind_value)
-    title = _text(title_value, path="chart.title")
     categories = _chart_categories(categories_value)
     series = _chart_series(series_value, categories)
     if kind == "donut" and len(series) > 1:
@@ -212,13 +209,24 @@ def chart_data(chart: ChartIR | Mapping[str, object]) -> ChartData:
         )
     return ChartData(
         kind=kind,
-        title=title,
         categories=categories,
         series=tuple(series),
         unit=_optional_chart_text(chart, raw, "unit"),
         orientation=_optional_chart_text(chart, raw, "orientation"),
         legend=_optional_legend(chart, raw),
     )
+
+
+def chart_legend(chart: ChartIR | Mapping[str, object]) -> tuple[str, ...]:
+    """Legend efektif: isi YAML bila ada, selain itu seri atau kategori chart."""
+    if isinstance(chart, ChartIR):
+        return chart.legend_items
+    data = chart_data(chart)
+    if data.legend is not None:
+        return data.legend
+    if data.kind == "donut":
+        return data.categories
+    return tuple(name for name, _ in data.series)
 
 
 def chart_values(chart: ChartIR | Mapping[str, object]) -> tuple[tuple[CellValue, ...], ...]:
@@ -255,7 +263,6 @@ def data_sha256(chart: ChartIR | Mapping[str, object] | Sequence[Sequence[CellVa
     return _sha256(
         {
             "kind": data.kind,
-            "title": data.title,
             "categories": list(data.categories),
             "series": [{"name": name, "values": list(values)} for name, values in data.series],
             "unit": data.unit,
@@ -406,7 +413,7 @@ def sheets_chart_spec(
     if rows <= 1 or columns < 2:
         raise SlidesError("Chart Sheets memerlukan minimal satu data row dan dua kolom.")
     domain_range = _source_range(sheet_id, rows=rows, start_column=0, end_column=1)
-    base: dict[str, object] = {"title": data.title}
+    base: dict[str, object] = {}
     if data.kind == "donut":
         base["pieChart"] = {
             "legendPosition": "RIGHT_LEGEND",
@@ -451,9 +458,6 @@ def sheets_chart_spec(
         "domains": [{"domain": {"sourceRange": {"sources": [domain_range]}}}],
         "series": series,
     }
-    if data.unit:
-        axis_position = "BOTTOM_AXIS" if chart_type == "BAR" else "LEFT_AXIS"
-        basic_chart["axis"] = [{"position": axis_position, "title": data.unit}]
     base["basicChart"] = basic_chart
     return base
 
@@ -514,6 +518,7 @@ __all__ = [
     "SheetsClient",
     "a1_range",
     "chart_data",
+    "chart_legend",
     "chart_values",
     "data_sha256",
     "ensure_chart",

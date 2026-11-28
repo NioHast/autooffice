@@ -38,7 +38,6 @@ class ChartIR:
     """
 
     kind: str
-    title: str
     alt: str
     categories: tuple[str, ...]
     series: tuple[SeriesIR, ...]
@@ -51,6 +50,15 @@ class ChartIR:
         object.__setattr__(self, "series", tuple(self.series))
         if self.legend is not None:
             object.__setattr__(self, "legend", tuple(self.legend))
+
+    @property
+    def legend_items(self) -> tuple[str, ...]:
+        """Legend efektif: isi eksplisit, nama seri, atau kategori donut."""
+        if self.legend is not None:
+            return self.legend
+        if self.kind == "donut":
+            return self.categories
+        return tuple(series.name for series in self.series)
 
 
 @dataclass(frozen=True, slots=True)

@@ -25,23 +25,25 @@ Sumber: `src/autooffice/deck/config/schema.py`,
 ## Bentuk data
 
 Chart hanya mengisi slot `chart1` pada layout `chart` atau `chart-split`.
-Field wajib: `kind`, `title`, `alt`, `categories`, dan `series`. Field
-opsional: `orientation`, `unit`, dan `legend`.
+Field wajib: `kind`, `alt`, `categories`, dan `series`. Field opsional:
+`orientation`, `unit`, dan `legend`.
 
 - `kind`: `bar`, `line`, atau `donut`.
 - `orientation`: `vertical` atau `horizontal`; hanya `bar` yang membedakan
   hasilnya.
-- `title` dan `alt`: teks tidak kosong. `alt` adalah deskripsi manusia, bukan
-  pengulangan judul atau nama placeholder.
+- `alt`: teks tidak kosong. `alt` adalah deskripsi manusia, bukan pengulangan
+  judul atau nama placeholder.
 - `categories`: minimal dua string.
 - `series`: minimal satu; setiap item punya `name` dan `values`.
 - `values`: angka finite; panjangnya sama dengan `categories`.
-- `unit`: teks opsional; menjadi judul sumbu nilai untuk `bar` dan `line`.
+- `unit`: teks opsional; dirender sebagai teks 10 pt muted di area `unit`
+  tepat di bawah plot, bukan sebagai judul sumbu.
 - `legend`: daftar string opsional; mengisi shape `ph_legend` bila layout
-  menyediakannya.
+  menyediakannya. Bila kosong, legend dihasilkan dari nama seri untuk `bar`
+  dan `line`, atau nama kategori untuk `donut`.
 
-Chart tidak memuat warna, ukuran font, posisi, atau caption. Field `caption`
-dan `source` tidak ada.
+Chart tidak memuat judul, warna, ukuran font, posisi, atau caption. Judul
+slide sudah representatif; field `title`, `caption`, dan `source` tidak ada.
 
 ## Empat tampilan chart
 
@@ -82,12 +84,13 @@ Binder memilih tipe native Aspose dari `kind` dan `orientation`:
 
 Data kategori, nama seri, dan nilai ditulis ke chart data workbook yang
 ditanam Aspose. Alt chart ditulis ke `descr` shape chart. Judul chart native
-memakai `title`. `unit` ditulis sebagai judul value axis untuk `bar` dan
-`line`.
+selalu dimatikan; judul slide menjadi satu-satunya judul. Judul sumbu juga
+dimatikan dan `unit` ditulis pada shape teks `ph_unit` di bawah plot.
 
-Bila `legend` diisi, binder mengisi shape teks `ph_legend` dan menyembunyikan
-legend native. Bila `legend` kosong, legend native dibiarkan tampil. Isi
-`legend` tidak dihitung dari seri.
+Legend native selalu dimatikan. Bila `legend` diisi, binder memakai daftar itu;
+bila kosong, binder menghasilkan legend dari nama seri (`bar`/`line`) atau nama
+kategori (`donut`). Layout `chart` mengisi shape teks `ph_legend`; layout
+`chart-split` tidak memiliki area legend sehingga tidak menampilkan legend.
 
 Binder tidak menetapkan warna per seri. Chart memakai color scheme theme
 bawaan PowerPoint/Aspose; generator template mem-patch scheme itu dari token,

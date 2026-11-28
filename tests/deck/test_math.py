@@ -35,7 +35,7 @@ M_OMATH_PARA = f"{{{M_NS}}}oMathPara"
 def _content_deck(
     *,
     title: str = "Judul",
-    lead: str | None = None,
+    note: str | None = None,
     points: Sequence[str] = ("Satu",),
 ) -> str:
     """Susun YAML satu slide content dengan nilai aman untuk YAML."""
@@ -51,8 +51,8 @@ def _content_deck(
         "    layout: content",
         f"    title: {json.dumps(title, ensure_ascii=False)}",
     ]
-    if lead is not None:
-        lines.append(f"    lead: {json.dumps(lead, ensure_ascii=False)}")
+    if note is not None:
+        lines.append(f"    note: {json.dumps(note, ensure_ascii=False)}")
     lines.append(f"    points: {json.dumps(list(points), ensure_ascii=False)}")
     return "\n".join(lines) + "\n"
 
@@ -130,10 +130,10 @@ def test_split_math_rejects_unpaired_dollar_with_path() -> None:
     assert caught.value.path == "slides[0].title"
 
     with pytest.raises(DeckError) as caught_display:
-        split_math("$$x$", path="slides[0].lead")
+        split_math("$$x$", path="slides[0].note")
 
     assert caught_display.value.code == DECK_SCHEMA
-    assert caught_display.value.path == "slides[0].lead"
+    assert caught_display.value.path == "slides[0].note"
 
 
 @pytest.mark.integration
@@ -161,10 +161,10 @@ def test_inline_math_builds_omml_without_delimiters(tmp_path: Path) -> None:
 def test_display_math_builds_omathpara(tmp_path: Path) -> None:
     output = _build(
         tmp_path,
-        _content_deck(lead="$$\\int_0^1 x^2 dx$$"),
+        _content_deck(note="$$\\int_0^1 x^2 dx$$"),
     )
 
-    shape = _shape(_slide_root(output), "lead")
+    shape = _shape(_slide_root(output), "note")
     elements = _math_elements(shape)
 
     assert len(elements) == 1
@@ -177,10 +177,10 @@ def test_display_math_builds_omathpara(tmp_path: Path) -> None:
 def test_two_inline_expressions_in_one_paragraph(tmp_path: Path) -> None:
     output = _build(
         tmp_path,
-        _content_deck(lead="Nilai $a+b$ dan $c-d$."),
+        _content_deck(note="Nilai $a+b$ dan $c-d$."),
     )
 
-    shape = _shape(_slide_root(output), "lead")
+    shape = _shape(_slide_root(output), "note")
 
     assert len(_math_elements(shape)) == 2
     assert _shape_text(shape) == "Nilai  dan ."
@@ -191,10 +191,10 @@ def test_two_inline_expressions_in_one_paragraph(tmp_path: Path) -> None:
 def test_escaped_dollar_stays_literal(tmp_path: Path) -> None:
     output = _build(
         tmp_path,
-        _content_deck(lead=r"Harga \$5"),
+        _content_deck(note=r"Harga \$5"),
     )
 
-    shape = _shape(_slide_root(output), "lead")
+    shape = _shape(_slide_root(output), "note")
 
     assert _math_elements(shape) == []
     assert _shape_text(shape) == "Harga $5"
@@ -286,10 +286,10 @@ def test_pandoc_failure_raises_render_error(tmp_path: Path) -> None:
     converter = PandocOmml(tmp_path / "cache", runner=_failing_runner)
 
     with pytest.raises(DeckError) as caught:
-        converter.convert("x", "inline", path="slides[0].lead")
+        converter.convert("x", "inline", path="slides[0].note")
 
     assert caught.value.code == DECK_RENDER
-    assert caught.value.path == "slides[0].lead"
+    assert caught.value.path == "slides[0].note"
 
 
 @pytest.mark.integration
@@ -299,7 +299,7 @@ def test_build_fails_hard_when_pandoc_fails(
 ) -> None:
     source = tmp_path / "deck" / "deck.yaml"
     source.parent.mkdir()
-    source.write_text(_content_deck(lead="$x$"), encoding="utf-8")
+    source.write_text(_content_deck(note="$x$"), encoding="utf-8")
     monkeypatch.setattr(
         build_module,
         "_create_math_converter",
@@ -336,7 +336,7 @@ def test_two_builds_are_byte_identical_and_reuse_pandoc_cache(
     monkeypatch.setattr(build_module, "_create_math_converter", factory)
     source = tmp_path / "deck" / "deck.yaml"
     source.parent.mkdir()
-    source.write_text(_content_deck(lead="$x+1$"), encoding="utf-8")
+    source.write_text(_content_deck(note="$x+1$"), encoding="utf-8")
 
     first = build_deck(source, tmp_path / "first" / "deck.pptx")
     second = build_deck(source, tmp_path / "second" / "deck.pptx")
@@ -390,12 +390,12 @@ def test_package_pass_leaves_other_shape_xml_unchanged(tmp_path: Path) -> None:
 
 @pytest.mark.integration
 def test_verify_output_rejects_missing_omml(tmp_path: Path) -> None:
-    output = _build(tmp_path, _content_deck(lead="$x$"))
+    output = _build(tmp_path, _content_deck(note="$x$"))
     with zipfile.ZipFile(output) as archive:
         parts = {name: archive.read(name) for name in archive.namelist()}
     slide_name = next(name for name in parts if name.startswith("ppt/slides/slide"))
     root = etree.fromstring(parts[slide_name])
-    shape = _shape(root, "lead")
+    shape = _shape(root, "note")
     for element in _math_elements(shape):
         element.getparent().remove(element)
     parts[slide_name] = etree.tostring(

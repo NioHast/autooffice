@@ -21,7 +21,8 @@ colors:
     danger: "#BE123C"
 
 # Ukuran tipografi mengikuti pengukuran deck referensi: cover 38, judul 34,
-# lead 18, body 14, metric 28, caption/label 10. Kicker 11 dan catatan 13.
+# subtitle cover 18, body 14, metric 28, caption/label 10. Kicker 11 dan
+# catatan 13.
 # Blok penulis memakai 20 untuk nama dan 14 untuk peran/afiliasi.
 typography:
   family: "Arial"
@@ -29,7 +30,7 @@ typography:
   display_pt: 44.0
   cover_title_pt: 38.0
   title_pt: 34.0
-  lead_pt: 18.0
+  cover_subtitle_pt: 18.0
   body_pt: 14.0
   metric_pt: 28.0
   caption_pt: 10.0
@@ -42,7 +43,7 @@ typography:
   line_height: 1.08
   cover_title_line_height: 1.04
   title_line_height: 1.05
-  lead_line_height: 1.0
+  cover_subtitle_line_height: 1.0
   author_line_height: 1.12
   kicker_line_height: 1.0
   note_line_height: 1.0

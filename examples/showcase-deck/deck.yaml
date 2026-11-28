@@ -28,7 +28,6 @@ slides:
   - id: s03
     layout: toc
     title: "Peta Tiga Bagian"
-    lead: "Tiga kelompok membantu membaca urutan slide."
     group1:
       - "Dasar tampilan: cover; toc; content; background."
       - "Struktur: flow; comparison; matrix; closing."
@@ -41,21 +40,20 @@ slides:
 
   - id: s04
     layout: content
-    title: "Content: Lead dan Note"
-    lead: "Layout ini menerima satu lead, daftar butir, dan satu note."
+    title: "Content: Butir dan Note"
     points:
-      - "Lead memberi konteks sebelum daftar butir dibaca."
+      - "Butir langsung menjadi isi utama setelah judul."
       - "Setiap butir menjadi satu paragraf pada area points."
       - "Note menutup slide dengan keterangan singkat."
       - "Area opsional boleh dihilangkan pada slide lain."
-    note: "Varian pertama memakai lead dan note."
+    note: "Varian pertama memakai note."
 
   - id: s05
     layout: content
-    title: "Content Tanpa Lead dan Note"
+    title: "Content Tanpa Note"
     points:
       - "Judul langsung diikuti daftar butir."
-      - "Lead dan note tidak wajib pada layout content."
+      - "Note tidak wajib pada layout content."
       - "Susunan area tetap sama karena posisi berasal dari template."
       - "Isi yang lebih pendek tidak menggeser area lain."
 
@@ -63,7 +61,6 @@ slides:
     layout: background
     kicker: "LATAR"
     title: "Background: Tiga Titik Fokus"
-    lead: "Tiga area point menjelaskan konteks dalam satu baris baca."
     point1:
       heading: "Fokus"
       text: "Satu slide membawa satu pesan utama."
@@ -77,7 +74,6 @@ slides:
   - id: s07
     layout: flow
     title: "Flow: Empat Langkah"
-    lead: "Empat area step disusun berurutan dari kiri ke kanan."
     step1:
       heading: "01"
       text: "Tulis isi pada area layout."
@@ -94,7 +90,6 @@ slides:
   - id: s08
     layout: kpi
     title: "KPI: Empat Metrik"
-    lead: "Empat area metric mengisi satu baris grid."
     kpi1:
       value: "16"
       label: "Layout"
@@ -122,13 +117,12 @@ slides:
   - id: s10
     layout: table
     title: "Table: Dua Kolom"
-    lead: "Tabel dua kolom dengan teks besar untuk bacaan singkat."
     table1:
       size: l
       columns: ["Komponen", "Fungsi"]
       rows:
         - ["Title", "Judul slide"]
-        - ["Lead", "Konteks singkat"]
+        - ["Kicker", "Label pembuka"]
         - ["Points", "Daftar butir"]
         - ["Note", "Keterangan penutup"]
     note: "Ukuran l memakai teks 17 pt."
@@ -136,7 +130,6 @@ slides:
   - id: s11
     layout: table
     title: "Table: Enam Kolom"
-    lead: "Enam kolom dengan teks pendek dan kolom status disorot."
     table1:
       size: s
       columns: ["No", "Layout", "Area", "Isi", "Status", "Catatan"]
@@ -152,7 +145,6 @@ slides:
   - id: s12
     layout: table
     title: "Table: Tiga Kolom"
-    lead: "Varian ukuran m dipakai untuk tabel dengan teks sedang."
     table1:
       size: m
       columns: ["Ukuran", "Tinggi teks", "Dipakai di"]
@@ -165,25 +157,21 @@ slides:
   - id: s13
     layout: chart
     title: "Chart: Bar Vertikal"
-    lead: "Bar vertikal dengan satu seri dan empat kategori."
     chart1:
       kind: bar
-      title: "Nilai contoh per kategori"
       alt: "Diagram batang vertikal dengan kategori A sampai D dan nilai 4, 3, 2, 1"
       categories: ["A", "B", "C", "D"]
       series:
         - name: "Nilai"
           values: [4, 3, 2, 1]
       unit: "poin"
-    note: "Sumbu nilai memakai satuan poin contoh."
+    note: "Satuan poin tampil sebagai teks di bawah plot."
 
   - id: s14
     layout: chart
     title: "Chart: Line"
-    lead: "Grafik garis dengan dua seri dan lima kategori."
     chart1:
       kind: line
-      title: "Dua seri contoh"
       alt: "Grafik garis dua seri contoh dari Januari sampai Mei"
       categories: ["Jan", "Feb", "Mar", "Apr", "Mei"]
       series:
@@ -197,10 +185,8 @@ slides:
   - id: s15
     layout: chart
     title: "Chart: Donut"
-    lead: "Donat dengan satu seri dan empat kategori."
     chart1:
       kind: donut
-      title: "Komposisi contoh"
       alt: "Diagram donat empat kategori dengan porsi 40, 30, 20, dan 10 persen"
       categories: ["Bagian A", "Bagian B", "Bagian C", "Bagian D"]
       series:
@@ -217,11 +203,9 @@ slides:
   - id: s16
     layout: chart-split
     title: "Chart-Split: Bar Horizontal"
-    lead: "Bar horizontal di kiri dan teks pendamping di kanan."
     chart1:
       kind: bar
       orientation: horizontal
-      title: "Empat tahap contoh"
       alt: "Diagram batang horizontal empat tahap dengan nilai 4, 3, 5, dan 2"
       categories: ["Riset", "Rancang", "Bangun", "Uji"]
       series:
@@ -242,22 +226,20 @@ slides:
   - id: s18
     layout: prose
     title: "Prose: Teks dan Math"
-    lead: "Area body menerima teks biasa dengan math inline."
     body: |
       Math inline ditulis di antara dolar, misalnya $a^2 + b^2 = c^2$, lalu dirender tanpa mengubah teks lain. Satu paragraf cukup untuk menunjukkan dukungan math pada teks.
     note: "Ekspresi sederhana dipilih agar hasil render stabil."
 
   - id: s19
     layout: prose
-    title: "Prose Tanpa Lead"
+    title: "Prose: Satu Paragraf"
     body: |
-      Prosa tanpa lead membuka langsung dengan paragraf isi. Layout ini tetap memakai area body yang sama, sehingga tipografi dan jarak baris tidak berubah.
-    note: "Lead adalah area opsional pada layout prose."
+      Prosa tanpa butir membuka langsung dengan paragraf isi. Layout ini tetap memakai area body yang sama, sehingga tipografi dan jarak baris tidak berubah.
+    note: "Paragraf isi menjadi fokus layout prose."
 
   - id: s20
     layout: prose
     title: "Prose: Blok Code"
-    lead: "Area body juga menerima blok code dengan kind eksplisit."
     body:
       kind: code
       text: |
@@ -275,7 +257,6 @@ slides:
   - id: s21
     layout: prose
     title: "Prose: Quote"
-    lead: "Quote memakai kind, teks kutipan, dan sumber opsional."
     body:
       kind: quote
       text: "Satu slide yang baik membawa satu pesan utama."
@@ -302,7 +283,6 @@ slides:
   - id: s24
     layout: image-split
     title: "Image-Split: Gambar dan Teks"
-    lead: "Gambar di kanan dan teks body di kiri."
     body: "Meja kerja rapi dengan cahaya alami. Gambar memberi jeda visual tanpa mengalihkan pesan."
     image1:
       source: "assets/workspace.jpg"
@@ -311,7 +291,6 @@ slides:
   - id: s25
     layout: comparison
     title: "Comparison: Dengan Note"
-    lead: "Dua panel membandingkan pilihan dengan daftar pendek."
     left_heading: "Panel Kiri"
     left_points:
       - "Daftar butir pertama"
@@ -327,7 +306,6 @@ slides:
   - id: s26
     layout: comparison
     title: "Comparison Tanpa Note"
-    lead: "Varian ini hanya memuat judul, lead, dan dua panel."
     left_heading: "Opsi A"
     left_points:
       - "Cakupan kecil"
@@ -340,7 +318,6 @@ slides:
   - id: s27
     layout: matrix
     title: "Matrix: Empat Kuadran"
-    lead: "Empat area kuadran memetakan dua sumbu keputusan."
     q1:
       heading: "Prioritas"
       text: "Dampak tinggi dan upaya rendah."
@@ -366,6 +343,5 @@ slides:
   - id: s29
     layout: closing
     title: "Closing: Penutup"
-    lead: "Semua layout dan komponen mengikuti kontrak yang sama."
     contact: "Tim AutoOffice 2026"
     note: "Deck referensi ini dapat dibuka ulang tanpa koneksi."

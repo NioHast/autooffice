@@ -269,7 +269,7 @@ dan `examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
 
 ### Re-baseline desain deck v2
 
-Desain deck v2 diterapkan ke seluruh 16 layout: judul `ink`, lead muted,
+Desain deck v2 diterapkan ke seluruh 16 layout: judul `ink`, subtitle cover muted,
 kartu putih pada layout yang memakai surface, bar catatan, nomor slide di semua
 layout kecuali cover, closing putih mengikuti cover, serta tabel dengan header
 accent dan kolom pertama body bold. Template kedua theme diregenerasi dari
@@ -285,6 +285,21 @@ showcase tema `hitam` masing-masing dibangun dua kali ke direktori berbeda dan
 `cmp` byte-identik. Hash baru dicatat di
 [`deck-baseline.json`](deck-baseline.json) dan
 `examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
+
+### Re-baseline deck cleanup
+
+Area `lead` dihapus dari seluruh layout kecuali subtitle cover. Background dan
+chart memakai frame header 0,55/0,78 in, chart memakai area `unit` terpisah di
+bawah plot, dan judul/legend/axis title native dimatikan. Jumlah slide tidak
+berubah: demo 26 slide dan showcase 29 slide; warning kedua deck tetap kosong.
+Template kedua theme diregenerasi sehingga hash template dan artefak deck
+berubah.
+
+Hash baru: demo `418e6afc9296fadf6a4b67faae664d2b324a98a35ddb04530f37227c1c4ef670`,
+showcase indigo `da919ad1085b7ca5ec56a68c67d0c50535be5cb66a699905a3395e2b28aa8e1f`,
+dan showcase hitam `6f2d8ee49a095605d8d175d42026dbc94d5511524e88d2bf4188a3ebe486e36f`.
+Demo, showcase indigo, dan showcase hitam masing-masing dibangun dua kali ke
+direktori berbeda dan `cmp` byte-identik.
 
 ### Kondisi pengukuran
 

@@ -48,15 +48,15 @@ untuk block chart.
 
 ## Tipe block author
 
-- `text`: field `text` wajib. Dipakai area teks seperti `title`, `lead`,
+- `text`: field `text` wajib. Dipakai area teks seperti `title`,
   `subtitle`, `body`, `note`, `credit`, dan `contact`.
 - `bullets`: field `items` wajib, berisi minimal satu string. Tidak ada field
   `ordered`.
 - `table`: `columns` dan `rows` wajib; `size` opsional dengan nilai `s`, `m`,
   atau `l` dan default `m`; `emphasis_column` opsional. Kolom pertama body
   selalu bold dari token; header memakai teks accent bold dan border bawah.
-- `chart`: `kind`, `title`, `alt`, `categories`, dan `series` wajib;
-  `orientation`, `unit`, dan `legend` opsional.
+- `chart`: `kind`, `alt`, `categories`, dan `series` wajib;
+  `orientation`, `unit`, dan `legend` opsional. Tidak ada `title` chart.
 - `metric`: `value` dan `label` wajib; `status` hanya diterima pada slot KPI.
 - `image`: `source` dan `alt` wajib. `source` menerima PNG atau JPEG. Diagram
   memakai `image` dengan berkas hasil `figures/out/`; `kind: diagram` ditolak
@@ -155,10 +155,10 @@ mengulang rumus itu. Yang menjadi aturan block:
   menerima tabel; layout `comparison` tidak menyediakan area tabel, sehingga
   field ini tidak berlaku di sana. Tabel pada layout `table` dan area tabel lain
   memakai aturan yang sama.
-- Chart `legend` adalah daftar teks manual. Bila ada, binder mengisi shape
-  `ph_legend` pada layout chart. Legend tidak dihitung otomatis.
-- `unit` menjadi judul sumbu nilai untuk `bar` dan `line`; `donut` tidak
-  memakai axis.
+- Chart `legend` adalah daftar teks opsional. Bila kosong, binder menghasilkan
+  legend dari nama seri (`bar`/`line`) atau nama kategori (`donut`).
+- `unit` dirender sebagai teks 10 pt muted di area `unit` di bawah plot; tidak
+  ada judul sumbu native.
 - `alt` chart dan image disimpan sebagai alt/deskripsi pada objek native dan
   diverifikasi terhadap IR.
 

@@ -70,7 +70,7 @@ ROLE_NAMES: frozenset[str] = frozenset(
     {
         "display",
         "title",
-        "lead",
+        "subtitle",
         "body",
         "caption",
         "label",

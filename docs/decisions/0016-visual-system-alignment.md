@@ -89,7 +89,7 @@ Nilai token tipografi yang berlaku:
 | `typography.display_pt` | 44 |
 | `typography.cover_title_pt` | 43.5 |
 | `typography.title_pt` | 30 |
-| `typography.lead_pt` | 18 |
+| `typography.cover_subtitle_pt` | 18 |
 | `typography.body_pt` | 16.5 |
 | `typography.metric_pt` | 42 |
 | `typography.caption_pt` | 12.5 |

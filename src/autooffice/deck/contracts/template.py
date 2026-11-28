@@ -150,7 +150,7 @@ def _overlapping_area_is_rejected() -> None:
         expect_deck_error(
             lambda: check_template("indigo", spec_path=spec_path),
             DECK_TEMPLATE,
-            path="layouts.content.areas[3].name",
+            path="layouts.content.areas[2].name",
             message="bertumpuk",
         )
 

@@ -61,9 +61,9 @@ layouts.<nama>:
 - `areas` menempatkan nama area pada grid. `column_span` wajib; `row_span`
   opsional dan default satu baris. Indeks baris dan kolom mengikuti spec.
 - Layout `frame: true` memakai koordinat absolut `x`, `y`, `width`, dan
-  `height` dalam inci. Frame dipakai cover, content, table, dan closing agar
-  geometri mengikuti pengukuran referensi tanpa bergantung pada pembulatan
-  bobot row. `rows` tidak boleh ada pada layout frame.
+  `height` dalam inci. Frame dipakai cover, content, background, table, chart,
+  chart-split, dan closing agar geometri mengikuti pengukuran referensi tanpa
+  bergantung pada pembulatan bobot row. `rows` tidak boleh ada pada layout frame.
 - Nama area sama dengan nama slot author. Nama area tidak boleh duplikat.
 - Setiap area harus berada di dalam `grid.columns` dan di dalam jumlah row yang
   dideklarasikan. Area tidak boleh bertumpuk.
@@ -99,8 +99,10 @@ memastikan spec, template, dan schema saling cocok.
 - Nama placeholder harus unik per slide dan sama persis dengan kontrak spec.
 - Setelah diisi, binder mengganti nama shape menjadi nama area tanpa prefix
   `ph_`; verifier menolak sisa shape `ph_*`.
-- Shape `ph_legend` disediakan layout `chart` dan diisi hanya bila block chart
-  punya `legend`; bila tidak, shape dihapus.
+- Shape `ph_legend` disediakan layout `chart` dan diisi dengan `legend` YAML
+  atau legend otomatis dari seri/kategori.
+- Shape `ph_unit` disediakan layout `chart` dan `chart-split`; shape dihapus
+  bila payload chart tidak punya `unit`.
 - Placeholder asing, placeholder duplikat, atau placeholder wajib yang hilang
   ditolak oleh `assert_template` dengan `DECK-TEMPLATE`.
 

@@ -69,7 +69,6 @@ def test_default_spec_is_version_two_grid_area() -> None:
     assert tuple(area.name for area in content.areas) == (
         "kicker",
         "title",
-        "lead",
         "points",
         "note",
     )
@@ -125,36 +124,86 @@ def test_frame_bounds_use_canvas_dimensions() -> None:
     assert "kanvas" in caught.value.message
 
 
-@pytest.mark.parametrize("layout_id", ["content", "table"])
-def test_lead_area_height_is_readable(layout_id: str) -> None:
+def test_background_uses_frame_header_at_reference_offsets() -> None:
     spec = default_spec()
-    layout = spec.layout(layout_id)
-    lead = next(area for area in layout.areas if area.name == "lead")
+    layout = spec.layout("background")
+    grid = Grid.from_theme(resolve_theme("indigo"))
+    kicker = next(area for area in layout.areas if area.name == "kicker")
     title = next(area for area in layout.areas if area.name == "title")
+    point = next(area for area in layout.areas if area.name == "point1")
 
-    assert lead.rect is not None
-    assert title.rect is not None
-    assert lead.rect[3] / 914400 >= 0.28
-    assert lead.rect[1] >= title.rect[1] + title.rect[3]
+    assert layout.frame is True
+    assert tuple(round(value / 914400, 2) for value in area_rect(kicker, (), grid)[:2]) == (
+        0.9,
+        0.55,
+    )
+    assert tuple(round(value / 914400, 2) for value in area_rect(title, (), grid)[:2]) == (
+        0.9,
+        0.78,
+    )
+    point_rect = area_rect(point, (), grid)
+    assert tuple(
+        round(value / 914400, 2) for value in (point_rect[0], point_rect[1], point_rect[3])
+    ) == (
+        0.9,
+        1.95,
+        4.02,
+    )
 
 
-def test_all_grid_lead_areas_are_readable() -> None:
+def test_layouts_with_kicker_start_title_at_reference_offset() -> None:
     spec = default_spec()
     grid = Grid.from_theme(resolve_theme("indigo"))
+
     for layout in spec.layouts:
-        if not any(area.name == "lead" for area in layout.areas):
+        if layout.layout_id == "cover":
             continue
+        if not any(area.name == "kicker" for area in layout.areas):
+            continue
+        title = next(area for area in layout.areas if area.name == "title")
         heights = (
             ()
             if layout.frame
             else row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
         )
-        lead = next(area for area in layout.areas if area.name == "lead")
-        title = next(area for area in layout.areas if area.name == "title")
-        rect = area_rect(lead, heights, grid)
-        title_rect = area_rect(title, heights, grid)
-        assert rect[3] / 914400 >= 0.28, layout.layout_id
-        assert rect[1] >= title_rect[1] + title_rect[3], layout.layout_id
+        top = area_rect(title, heights, grid)[1] / 914400
+        assert top == pytest.approx(0.78, abs=0.02), layout.layout_id
+
+
+def test_lead_area_is_removed_from_every_layout() -> None:
+    spec = default_spec()
+
+    assert "lead" not in spec.slots
+    assert all(area.name != "lead" for layout in spec.layouts for area in layout.areas)
+
+
+@pytest.mark.parametrize(
+    ("layout_id", "companion"),
+    [("chart", "legend"), ("chart-split", "text1")],
+)
+def test_chart_plot_unit_and_note_do_not_overlap(layout_id: str, companion: str) -> None:
+    spec = default_spec()
+    grid = Grid.from_theme(resolve_theme("indigo"))
+    layout = spec.layout(layout_id)
+    plot = next(area for area in layout.areas if area.name == "chart1")
+    side = next(area for area in layout.areas if area.name == companion)
+    unit = next(area for area in layout.areas if area.name == "unit")
+    note = next(area for area in layout.areas if area.name == "note")
+
+    plot_rect = area_rect(plot, (), grid)
+    side_rect = area_rect(side, (), grid)
+    unit_rect = area_rect(unit, (), grid)
+    note_rect = area_rect(note, (), grid)
+
+    assert plot_rect[1] + plot_rect[3] <= unit_rect[1]
+    assert unit_rect[1] + unit_rect[3] <= note_rect[1]
+    assert side_rect[1] == plot_rect[1]
+    assert side_rect[1] + side_rect[3] <= note_rect[1]
+    assert side_rect[0] >= plot_rect[0] + plot_rect[2]
+    assert round(plot_rect[1] / 914400, 2) == 1.95
+    assert round(plot_rect[3] / 914400, 2) == 3.90
+    assert round(unit_rect[1] / 914400, 2) == 5.90
+    assert round(note_rect[1] / 914400, 2) == 6.18
 
 
 def test_note_bar_must_fit_inside_area() -> None:
@@ -223,7 +272,7 @@ def test_unknown_surface_is_rejected() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.content.areas[3].surface"
+    assert caught.value.path == "layouts.content.areas[2].surface"
     assert "surface" in caught.value.message
 
 
@@ -270,7 +319,7 @@ def test_overlapping_area_is_rejected() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.prose.areas[2].name"
+    assert caught.value.path == "layouts.prose.areas[1].name"
     assert "bertumpuk" in caught.value.message
 
 
@@ -283,7 +332,7 @@ def test_area_outside_grid_is_rejected() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.prose.areas[2].column"
+    assert caught.value.path == "layouts.prose.areas[1].column"
 
 
 def test_area_outside_rows_is_rejected() -> None:
@@ -295,7 +344,7 @@ def test_area_outside_rows_is_rejected() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.prose.areas[2].row"
+    assert caught.value.path == "layouts.prose.areas[1].row"
 
 
 def test_column_span_must_be_positive() -> None:
@@ -305,7 +354,7 @@ def test_column_span_must_be_positive() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.prose.areas[2].column_span"
+    assert caught.value.path == "layouts.prose.areas[1].column_span"
 
 
 def test_row_span_must_be_positive() -> None:
@@ -315,7 +364,7 @@ def test_row_span_must_be_positive() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.matrix.areas[2].row_span"
+    assert caught.value.path == "layouts.matrix.areas[1].row_span"
 
 
 def test_matrix_area_requires_two_rows() -> None:
@@ -325,12 +374,12 @@ def test_matrix_area_requires_two_rows() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.matrix.areas[2].row_span"
+    assert caught.value.path == "layouts.matrix.areas[1].row_span"
 
 
 def test_duplicate_area_name_is_rejected() -> None:
     mapping = _spec_mapping()
-    _area(mapping, "prose", "lead")["name"] = "title"
+    _area(mapping, "prose", "body")["name"] = "title"
 
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
@@ -346,7 +395,7 @@ def test_unknown_area_name_is_rejected() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.prose.areas[2].name"
+    assert caught.value.path == "layouts.prose.areas[1].name"
     assert "tidak ada di slots" in caught.value.message
 
 
@@ -357,19 +406,12 @@ def test_missing_column_span_is_rejected() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.prose.areas[2].column_span"
+    assert caught.value.path == "layouts.prose.areas[1].column_span"
 
 
 @pytest.mark.parametrize("token", [".nan", ".inf", "-.inf"])
 def test_non_finite_row_weight_is_rejected(tmp_path: Path, token: str) -> None:
-    old = (
-        "  prose:\n"
-        "    rows:\n"
-        "      - weight: 1.0\n"
-        "      - weight: 0.8\n"
-        "      - weight: 4.6\n"
-        "      - weight: 0.9\n"
-    )
+    old = "  prose:\n    rows:\n      - weight: 1.0\n      - weight: 4.6\n      - weight: 0.9\n"
     text = _spec_text().replace(old, old.replace("weight: 1.0", f"weight: {token}", 1), 1)
     path = tmp_path / "spec.yaml"
     path.write_text(text, encoding="utf-8")

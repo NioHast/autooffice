@@ -124,7 +124,7 @@ rules:
         - "phrase to avoid"
 
 allow:
-  - key: "s03.chart1.title"
+  - key: "s03.chart1.alt"
     rules: [sentence_length]
     reason: "Label chart pendek"
 ```

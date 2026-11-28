@@ -18,6 +18,7 @@ from autooffice.deck.errors import DECK_OUTPUT, DeckError
 from autooffice.deck.model.ir import ChartIR, SeriesIR
 from autooffice.deck.render.build import FIXED_CORE_TIME, FIXED_ZIP_TIME, build_deck
 from autooffice.deck.verify.output import verify_output
+from autooffice.design.theme import resolve_theme
 
 DCTERMS_NS = "http://purl.org/dc/terms/"
 
@@ -32,10 +33,8 @@ slides:
   - id: s01
     layout: chart
     title: Penjualan
-    lead: Tren penjualan
     chart1:
       kind: bar
-      title: Penjualan per bulan
       alt: Grafik batang penjualan per bulan
       categories: [Jan, Feb, Mar, Apr]
       series:
@@ -50,7 +49,6 @@ slides:
     title: Adopsi
     chart1:
       kind: line
-      title: Adopsi per kuartal
       alt: Grafik garis adopsi 2025 dan 2026
       categories: [Q1, Q2, Q3, Q4, Q5, Q6, Q7, Q8]
       series:
@@ -64,7 +62,6 @@ slides:
     title: Komposisi
     chart1:
       kind: donut
-      title: Komposisi bagian
       alt: Diagram donat komposisi bagian
       categories: [A, B, C, D]
       series:
@@ -148,8 +145,8 @@ def test_build_bar_line_donut_is_native_and_verified(
     assert bar.name == "chart1"
     assert bar.chart.chart_type == XL_CHART_TYPE.COLUMN_CLUSTERED
     assert bar.chart.has_legend is False
-    assert bar.chart.chart_title.text_frame.text == "Penjualan per bulan"
-    assert bar.chart.value_axis.axis_title.text_frame.text == "kunjungan"
+    assert bar.chart.has_title is False
+    assert bar.chart.value_axis.has_title is False
     assert tuple(bar.chart.plots[0].categories) == ("Jan", "Feb", "Mar", "Apr")
     assert len(bar.chart.plots[0].series) == 1
     assert bar.chart.plots[0].series[0].name == "Penjualan"
@@ -157,11 +154,16 @@ def test_build_bar_line_donut_is_native_and_verified(
     assert bar._element.nvGraphicFramePr.cNvPr.get("descr") == ("Grafik batang penjualan per bulan")
     legend = next(shape for shape in presentation.slides[0].shapes if shape.name == "legend")
     assert legend.text_frame.text == "Penjualan"
+    unit = next(shape for shape in presentation.slides[0].shapes if shape.name == "unit")
+    assert unit.text_frame.text == "kunjungan"
 
     line = _chart_shape(presentation.slides[1])
     assert line.chart.chart_type == XL_CHART_TYPE.LINE_MARKERS
-    assert line.chart.has_legend is True
-    assert line.chart.value_axis.axis_title.text_frame.text == "persen"
+    assert line.chart.has_legend is False
+    assert line.chart.has_title is False
+    assert line.chart.value_axis.has_title is False
+    line_legend = next(shape for shape in presentation.slides[1].shapes if shape.name == "legend")
+    assert line_legend.text_frame.text == "2025\n2026"
     assert tuple(line.chart.plots[0].categories) == (
         "Q1",
         "Q2",
@@ -188,7 +190,10 @@ def test_build_bar_line_donut_is_native_and_verified(
 
     donut = _chart_shape(presentation.slides[2])
     assert donut.chart.chart_type == XL_CHART_TYPE.DOUGHNUT
-    assert donut.chart.has_legend is True
+    assert donut.chart.has_legend is False
+    assert donut.chart.has_title is False
+    donut_legend = next(shape for shape in presentation.slides[2].shapes if shape.name == "legend")
+    assert donut_legend.text_frame.text == "A\nB\nC\nD"
     assert tuple(donut.chart.plots[0].categories) == ("A", "B", "C", "D")
     assert len(donut.chart.plots[0].series) == 1
     assert tuple(donut.chart.plots[0].series[0].values) == (10.0, 20.0, 30.0, 40.0)
@@ -206,7 +211,100 @@ def test_horizontal_bar_uses_bar_clustered(tmp_path: Path) -> None:
 
     chart = _chart_shape(Presentation(str(output)).slides[0])
     assert chart.chart.chart_type == XL_CHART_TYPE.BAR_CLUSTERED
-    assert chart.chart.value_axis.axis_title.text_frame.text == "kunjungan"
+    assert chart.chart.has_title is False
+    assert chart.chart.has_legend is False
+    assert chart.chart.value_axis.has_title is False
+    unit = next(
+        shape for shape in Presentation(str(output)).slides[0].shapes if shape.name == "unit"
+    )
+    assert unit.text_frame.text == "kunjungan"
+
+
+def test_unit_text_is_optional_below_plot_at_caption_size(tmp_path: Path) -> None:
+    source = tmp_path / "unit.yaml"
+    source.write_text(CHART_DECK, encoding="utf-8")
+    output = tmp_path / "out" / "unit.pptx"
+
+    build_deck(source, output)
+
+    presentation = Presentation(str(output))
+    unit = next(shape for shape in presentation.slides[0].shapes if shape.name == "unit")
+    chart = _chart_shape(presentation.slides[0])
+    run = unit.text_frame.paragraphs[0].runs[0]
+    theme = resolve_theme("indigo")
+
+    assert run.font.size.pt == theme.typography.caption_pt
+    assert str(run.font.color.rgb) == theme.colors.muted.lstrip("#").upper()
+    assert unit.top >= chart.top + chart.height
+    note = next(shape for shape in presentation.slides[0].shapes if shape.name == "note")
+    assert unit.top + unit.height <= note.top
+
+    without_unit = tmp_path / "without-unit.yaml"
+    without_unit.write_text(
+        CHART_DECK.replace("      unit: kunjungan\n", "").replace("      unit: persen\n", ""),
+        encoding="utf-8",
+    )
+    without_output = tmp_path / "out" / "without-unit.pptx"
+    build_deck(without_unit, without_output)
+    no_unit = Presentation(str(without_output))
+    assert all(shape.name != "unit" for slide in no_unit.slides for shape in slide.shapes)
+
+
+def test_chart_shapes_do_not_overlap_unit_legend_or_note(
+    chart_source: Path,
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "out" / "deck.pptx"
+    build_deck(chart_source, output)
+
+    slide = Presentation(str(output)).slides[0]
+    chart = next(shape for shape in slide.shapes if shape.has_chart)
+    legend = next(shape for shape in slide.shapes if shape.name == "legend")
+    unit = next(shape for shape in slide.shapes if shape.name == "unit")
+    note = next(shape for shape in slide.shapes if shape.name == "note")
+
+    assert chart.left + chart.width <= legend.left
+    assert chart.top + chart.height <= unit.top
+    assert legend.top + legend.height <= note.top
+    assert unit.top + unit.height <= note.top
+
+
+def test_chart_split_has_unit_without_legend(tmp_path: Path) -> None:
+    source = tmp_path / "split.yaml"
+    source.write_text(
+        """schema: autooffice.deck/v2
+meta:
+  title: Split
+  author: Tim
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: chart-split
+    title: Split
+    chart1:
+      kind: bar
+      alt: Grafik split
+      categories: [A, B]
+      series:
+        - name: S
+          values: [1, 2]
+      unit: poin
+    text1: Teks pendamping.
+""",
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "split.pptx"
+
+    build_deck(source, output)
+
+    presentation = Presentation(str(output))
+    names = {shape.name for shape in presentation.slides[0].shapes}
+    assert "unit" in names
+    assert "legend" not in names
+    chart = _chart_shape(presentation.slides[0])
+    assert chart.chart.has_legend is False
+    assert chart.chart.has_title is False
 
 
 def test_embedded_workbook_contains_chart_data(
