@@ -47,3 +47,32 @@ memvalidasi schema, copy, transkrip, serta keberadaan gambar yang dirujuk.
 Build tidak merender diagram. Bila output figures basi atau tidak ada,
 `figures-check` gagal sebelum build; perbaiki source lalu render, jangan
 menyalin berkas lama.
+
+## Kapan agent berhenti
+
+Setelah `build --json` mengembalikan `ok: true` tanpa issue, agent berhenti.
+Jangan membuka DOCX/PPTX dan jangan menulis skrip `python-docx`/`python-pptx`
+untuk memeriksa ulang hal yang sudah diperiksa build.
+
+Verifier build mencakup:
+
+| Target | Diperiksa |
+| --- | --- |
+| DOCX | caption (prefix dan field), tabel, alt gambar, field, path absolut di paket |
+| PPTX | jumlah dan isi slide, tabel, gambar, chart, alt |
+
+Yang **tidak** diverifikasi dan tetap menjadi tanggung jawab pengguna:
+
+- tampilan visual dan estetika;
+- pagination Word dan posisi akhir halaman;
+- update field/TOC di Word atau PowerPoint;
+- ekspor PDF;
+- substitusi font di mesin lain.
+
+Inspeksi manual hanya dilakukan bila:
+
+1. `build --json` mengembalikan `ok: false` atau issue;
+2. pengguna memintanya;
+3. tugasnya memang QA visual, bukan verifikasi struktural.
+
+Agent tidak boleh mengklaim "tampilan sudah benar" berdasarkan `ok: true`.
