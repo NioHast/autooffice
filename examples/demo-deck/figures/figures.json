@@ -1,7 +1,7 @@
 {
-  "figures/src/01-flowchart.puml": {
-    "output": "figures/out/01-flowchart.png",
-    "source_sha256": "f01580f847c35d50ff038ef370b2dd2f134a0a7700530d2604b57657a9e28ba7",
-    "output_sha256": "007c5c5e1b858de5fd899953e3192638445c200e5b605e3c4f1a530f20968dd5"
+  "figures/src/01-authoring-flow.puml": {
+    "output": "figures/out/01-authoring-flow.png",
+    "source_sha256": "bf2751828decffd98a8b41b128a38b28aaf001abdacbfb49337a941202045dca",
+    "output_sha256": "dc6e55f2c4e3c71bcc6c579c80778fbdb2a8e16bff6d0f2b915f2e3bf961af1a"
   }
 }

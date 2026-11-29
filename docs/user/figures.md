@@ -138,8 +138,8 @@ misalnya `examples/demo-deck/deck.yaml`:
 
 ```yaml
 diagram1:
-  source: "figures/out/01-flowchart.png"
-  alt: "Diagram alur pengajuan cuti dari mulai sampai selesai"
+  source: "figures/out/01-authoring-flow.png"
+  alt: "Diagram alur authoring deck dari tulis YAML, check, build, sampai verifikasi output"
 ```
 
 `source` menerima PNG atau JPEG. `kind: diagram` dan source `.puml` ditolak

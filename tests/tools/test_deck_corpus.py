@@ -16,16 +16,17 @@ class _FakeBuild:
 
     output: Path
     warnings: tuple[str, ...] = ()
-    slide_count: int = 26
+    slide_count: int = 29
     theme: str = "indigo"
 
 
 def _builder(
     payloads: tuple[bytes, ...],
     *,
-    slide_count: int = 26,
+    slide_count: int = 29,
     slide_counts: tuple[int, ...] | None = None,
     forced_theme: str = "indigo",
+    themes: tuple[str, ...] | None = None,
     warnings: tuple[str, ...] = (),
 ) -> tuple[check_deck_corpus.BuildCallable, list[Path]]:
     """Bangun callable build yang menulis payload sesuai urutan panggilan."""
@@ -46,7 +47,7 @@ def _builder(
             output=output,
             warnings=warnings,
             slide_count=slide_count if slide_counts is None else slide_counts[index],
-            theme=forced_theme,
+            theme=forced_theme if themes is None else themes[index],
         )
 
     return build, calls
@@ -55,7 +56,7 @@ def _builder(
 def _artifact(
     *,
     sha256: str,
-    slides: int = 26,
+    slides: int = 29,
     theme: str = "indigo",
     source: str = "examples/demo-deck/deck.yaml",
 ) -> dict[str, object]:
@@ -74,7 +75,7 @@ def _baseline(
     tmp_path: Path,
     *,
     sha256: str,
-    slides: int = 26,
+    slides: int = 29,
     theme: str = "indigo",
     source: str = "examples/demo-deck/deck.yaml",
 ) -> Path:
@@ -95,17 +96,17 @@ def _two_artifact_baseline(
     tmp_path: Path,
     *,
     demo_sha256: str,
-    showcase_sha256: str,
+    hitam_sha256: str,
 ) -> Path:
-    """Baseline dua artefak dengan hash dan jumlah slide masing-masing."""
+    """Baseline dua artefak demo: tema indigo dan hitam."""
     return _write_baseline(
         tmp_path,
         {
-            "demo": _artifact(sha256=demo_sha256, slides=26),
-            "showcase": _artifact(
-                sha256=showcase_sha256,
+            "demo": _artifact(sha256=demo_sha256, slides=29),
+            "demo-hitam": _artifact(
+                sha256=hitam_sha256,
                 slides=29,
-                source="examples/showcase-deck/deck.yaml",
+                theme="hitam",
             ),
         },
     )
@@ -140,17 +141,18 @@ def test_matching_hash_passes_and_cleans_workspace(
 
 def test_two_artifacts_build_twice_and_report_time(tmp_path: Path) -> None:
     demo = b"demo-bytes"
-    showcase = b"showcase-bytes"
+    hitam = b"hitam-bytes"
     build, calls = _builder(
-        (demo, demo, showcase, showcase),
-        slide_counts=(26, 26, 29, 29),
+        (demo, demo, hitam, hitam),
+        slide_counts=(29, 29, 29, 29),
+        themes=("indigo", "indigo", "hitam", "hitam"),
     )
 
     result = check_deck_corpus.check(
         _two_artifact_baseline(
             tmp_path,
             demo_sha256=hashlib.sha256(demo).hexdigest(),
-            showcase_sha256=hashlib.sha256(showcase).hexdigest(),
+            hitam_sha256=hashlib.sha256(hitam).hexdigest(),
         ),
         build=build,
     )
@@ -162,27 +164,28 @@ def test_two_artifacts_build_twice_and_report_time(tmp_path: Path) -> None:
     assert calls[2].parent != calls[3].parent
     assert calls[0].parent != calls[2].parent
     assert hashlib.sha256(demo).hexdigest() in text
-    assert hashlib.sha256(showcase).hexdigest() in text
+    assert hashlib.sha256(hitam).hexdigest() in text
     assert "[OK] deck-corpus demo" in text
-    assert "[OK] deck-corpus showcase" in text
+    assert "[OK] deck-corpus demo-hitam" in text
     assert "29 slide" in text
     assert "detik" in text
 
 
 def test_wrong_hash_names_the_failing_artifact(tmp_path: Path) -> None:
     demo = b"demo-bytes"
-    showcase = b"showcase-bytes"
+    hitam = b"hitam-bytes"
     expected = "0" * 64
     build, calls = _builder(
-        (demo, demo, showcase, showcase),
-        slide_counts=(26, 26, 29, 29),
+        (demo, demo, hitam, hitam),
+        slide_counts=(29, 29, 29, 29),
+        themes=("indigo", "indigo", "hitam", "hitam"),
     )
 
     result = check_deck_corpus.check(
         _two_artifact_baseline(
             tmp_path,
             demo_sha256=hashlib.sha256(demo).hexdigest(),
-            showcase_sha256=expected,
+            hitam_sha256=expected,
         ),
         build=build,
     )
@@ -192,11 +195,13 @@ def test_wrong_hash_names_the_failing_artifact(tmp_path: Path) -> None:
     assert len(calls) == 4
     assert "[OK] deck-corpus demo" in text
     failures = [
-        message for message in result.messages if message.startswith("[GAGAL] deck-corpus showcase")
+        message
+        for message in result.messages
+        if message.startswith("[GAGAL] deck-corpus demo-hitam")
     ]
     assert failures
-    assert not any(message.startswith("[GAGAL] deck-corpus demo") for message in result.messages)
-    assert hashlib.sha256(showcase).hexdigest() in text
+    assert not any(message.startswith("[GAGAL] deck-corpus demo:") for message in result.messages)
+    assert hashlib.sha256(hitam).hexdigest() in text
     assert expected in text
 
 
@@ -308,7 +313,7 @@ def test_two_different_builds_fail(tmp_path: Path) -> None:
 
 def test_slide_count_mismatch_fails(tmp_path: Path) -> None:
     payload = b"deck"
-    build, _calls = _builder((payload, payload), slide_count=27)
+    build, _calls = _builder((payload, payload), slide_count=30)
 
     result = check_deck_corpus.check(
         _baseline(tmp_path, sha256=hashlib.sha256(payload).hexdigest()),
@@ -316,8 +321,8 @@ def test_slide_count_mismatch_fails(tmp_path: Path) -> None:
     )
 
     assert result.exit_code == 1
-    assert "27" in "\n".join(result.messages)
-    assert "26" in "\n".join(result.messages)
+    assert "30" in "\n".join(result.messages)
+    assert "29" in "\n".join(result.messages)
 
 
 def test_warning_fails(tmp_path: Path) -> None:
@@ -446,14 +451,15 @@ def test_corpus_builds_without_tool_environment(tmp_path: Path) -> None:
     payload = b"deck"
     build, calls = _builder(
         (payload, payload, payload, payload),
-        slide_counts=(26, 26, 29, 29),
+        slide_counts=(29, 29, 29, 29),
+        themes=("indigo", "indigo", "hitam", "hitam"),
     )
 
     result = check_deck_corpus.check(
         _two_artifact_baseline(
             tmp_path,
             demo_sha256=hashlib.sha256(payload).hexdigest(),
-            showcase_sha256=hashlib.sha256(payload).hexdigest(),
+            hitam_sha256=hashlib.sha256(payload).hexdigest(),
         ),
         build=build,
         environ={},
@@ -488,25 +494,18 @@ def test_repository_baseline_is_valid_and_source_exists() -> None:
     )
     artifacts = payload["artifacts"]
 
-    assert set(artifacts) == {"demo", "showcase", "showcase-hitam"}
+    assert set(artifacts) == {"demo", "demo-hitam"}
     demo = artifacts["demo"]
     assert demo["source"] == "examples/demo-deck/deck.yaml"
     assert (check_deck_corpus.REPO_ROOT / demo["source"]).is_file()
-    assert demo["sha256"] == "656c3a2c2a96abe0dd33be76781065a2bfbdf38231f38c0d022ac30107b386f6"
-    assert demo["slides"] == 26
+    assert demo["sha256"] == "e1de0423ab94de9e806a9aeec09037905d03ab88f2121a9b5110b3be8a87d93e"
+    assert demo["slides"] == 29
     assert demo["theme"] == "indigo"
-    showcase = artifacts["showcase"]
-    assert showcase["source"] == "examples/showcase-deck/deck.yaml"
-    assert (check_deck_corpus.REPO_ROOT / showcase["source"]).is_file()
-    assert showcase["sha256"] == "82ca4d586b1e31ef7527d74f483fd4d44f6b63762d644346a2ecbd449eadaaec"
-    assert showcase["slides"] == 29
-    assert showcase["theme"] == "indigo"
-    showcase_hitam = artifacts["showcase-hitam"]
-    assert showcase_hitam["source"] == "examples/showcase-deck/deck.yaml"
-    assert (check_deck_corpus.REPO_ROOT / showcase_hitam["source"]).is_file()
+    demo_hitam = artifacts["demo-hitam"]
+    assert demo_hitam["source"] == "examples/demo-deck/deck.yaml"
+    assert (check_deck_corpus.REPO_ROOT / demo_hitam["source"]).is_file()
     assert (
-        showcase_hitam["sha256"]
-        == "6835d069872bb8b83bd178647b0d839b7163bc74224192c1e875e54fc1bd5801"
+        demo_hitam["sha256"] == "67c5da5da12c14bd79fbec8c68f4bb6bb3ba0f9ecfc406ab603325a062c1e21c"
     )
-    assert showcase_hitam["slides"] == 29
-    assert showcase_hitam["theme"] == "hitam"
+    assert demo_hitam["slides"] == 29
+    assert demo_hitam["theme"] == "hitam"

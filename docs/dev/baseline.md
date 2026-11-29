@@ -1,17 +1,18 @@
 # Baseline keluaran contoh
 
 Halaman ini mencatat baseline byte dan jumlah halaman DOCX untuk tiga contoh,
-serta baseline byte PPTX untuk dua deck v2 (tiga artefak termasuk showcase tema
-hitam). Baseline dipakai sebagai pembanding saat mengubah engine, filter,
+serta baseline byte PPTX untuk satu deck v2 dengan dua artefak tema `indigo`
+dan `hitam`. Baseline dipakai sebagai pembanding saat mengubah engine, filter,
 `reference.docx`, template deck, atau isi contoh; angka di sini bukan jaminan
 kualitas visual.
 
-Baseline deck v2 terakhir diukur pada rebaseline desain deck v2 di branch
-`feat/design-probe`. Baseline DOCX terakhir diukur pada rebaseline 28 November
+Baseline deck v2 terakhir diukur pada konsolidasi demo 29 slide. Baseline DOCX
+terakhir diukur pada rebaseline 28 November
 2026 setelah figures dirender ulang dengan `-secure -nometadata`. Sebelumnya,
 rebaseline di branch `chore/rebaseline` mengukur deck setelah contoh memakai
-gambar statis dan subtitle showcase `s17` berubah, serta DOCX setelah caption
-native, gambar contoh menjadi PNG statis, dan pipeline PlantUML DOCX dihapus.
+gambar statis dan subtitle deck 29 slide `s17` berubah, serta DOCX setelah
+caption native, gambar contoh menjadi PNG statis, dan pipeline PlantUML DOCX
+dihapus.
 
 ## Daftar Isi
 
@@ -178,11 +179,10 @@ Metpen diukur manual pada 2026-11-27:
 diverifikasi gate `deck-corpus`; hash diukur dari dua build terpisah yang
 `cmp` byte-identik.
 
-Demo v2 memakai 4 chart, 2 tabel, 4 picture, dan 26 notes. Showcase v2 memakai
-4 chart, 3 tabel, 4 picture, dan 0 notes. Metpen v2 memakai 0 chart, 3 tabel,
-3 picture, dan 15 notes. Warning dibaca dari array `warnings` di `build.json`;
-ketiganya kosong. Rename berkas demo tidak mengubah hash karena nama berkas
-input tidak masuk byte output.
+Demo v2 kini memakai isi contoh 29 slide: 4 chart, 3 tabel, 4 picture, dan
+0 notes. Metpen v2 memakai 0 chart, 3 tabel, 3 picture, dan 15 notes. Warning
+dibaca dari array `warnings` di `build.json`; keduanya kosong. Rename berkas
+demo tidak mengubah hash karena nama berkas input tidak masuk byte output.
 
 `deck-corpus` membangun artefak dari source YAML dan gambar PNG/JPEG yang
 sudah ada di `figures/out/`; tidak ada render diagram saat gate. Bila baseline
@@ -245,28 +245,30 @@ tabel, picture, dan notes tidak berubah jumlahnya: demo 4 chart, 2 tabel,
 Baseline deck diukur ulang pada 28 November 2026 di branch `chore/rebaseline`
 setelah contoh deck memakai gambar PNG statis di `figures/out/`. Commit
 `22d7d74` (`refactor: contoh deck memakai figures`) mengubah slide `s17`
-showcase: diagram tidak lagi merujuk `.puml`, melainkan PNG statis, dan
+deck 29 slide: diagram tidak lagi merujuk `.puml`, melainkan PNG statis, dan
 subtitle-nya menjadi "Gambar PNG dari sumber PlantUML di figures/src."
-Perubahan subtitle dan gambar itu mengubah byte PPTX showcase, sehingga
-hash-nya berubah; demo tidak berubah. Jumlah slide tetap: demo 26 slide,
-showcase 29 slide; warning kedua deck tetap kosong. Template tidak berubah.
+Perubahan subtitle dan gambar itu mengubah byte PPTX deck itu, sehingga
+hash-nya berubah; demo 26 slide saat itu tidak berubah. Jumlah slide tetap:
+demo 26 slide, deck kedua 29 slide; warning kedua deck tetap kosong. Template
+tidak berubah.
 
-Demo dan showcase dibangun dua kali ke direktori berbeda dan `cmp`
-byte-identik. Build tema `hitam` showcase juga dibangun dua kali dan `cmp`
-byte-identik; hash-nya tidak berubah dan tetap dicatat di
-`examples/showcase-deck/README.md`. Hash baru showcase tema indigo dicatat di
-[`deck-baseline.json`](deck-baseline.json), bukan disalin ke dokumen ini.
+Demo dan deck 29 slide dibangun dua kali ke direktori berbeda dan `cmp`
+byte-identik. Build tema `hitam` deck 29 slide juga dibangun dua kali dan `cmp`
+byte-identik; hash-nya tidak berubah dan dicatat di
+[`deck-baseline.json`](deck-baseline.json). Hash baru tema indigo deck itu
+dicatat di [`deck-baseline.json`](deck-baseline.json), bukan disalin ke
+dokumen ini.
 
 ### Re-baseline figures pasca-hardening
 
 Kelima PNG di `figures/out/` dirender ulang dengan flag `-secure -nometadata`.
 Dimensi piksel kelima PNG identik dengan sebelumnya, sehingga geometri slide
-tidak berubah. Byte PNG yang berubah mengubah byte PPTX demo dan showcase;
-jumlah slide tetap demo 26 dan showcase 29, warning kedua deck tetap kosong,
-dan template tidak berubah. Demo, showcase tema indigo, dan showcase tema
-`hitam` masing-masing dibangun dua kali ke direktori berbeda dan `cmp`
-byte-identik. Hash baru dicatat di [`deck-baseline.json`](deck-baseline.json)
-dan `examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
+tidak berubah. Byte PNG yang berubah mengubah byte PPTX demo dan deck 29
+slide; jumlah slide tetap demo 26 dan deck kedua 29, warning keduanya tetap
+kosong, dan template tidak berubah. Demo, deck 29 slide tema indigo, dan deck
+29 slide tema `hitam` masing-masing dibangun dua kali ke direktori berbeda dan
+`cmp` byte-identik. Hash baru dicatat di
+[`deck-baseline.json`](deck-baseline.json), bukan disalin ke dokumen ini.
 
 ### Re-baseline desain deck v2
 
@@ -276,16 +278,15 @@ layout kecuali cover, closing putih mengikuti cover, serta tabel dengan header
 accent dan kolom pertama body bold. Template kedua theme diregenerasi dari
 token/spec yang sama, sehingga hash template dan artefak deck berubah.
 
-Cover demo dan showcase tidak lagi memakai `summary` metrik atau kicker; role
-penulis tetap didukung sebagai field cover. Revisi review berikutnya
+Cover demo dan deck 29 slide tidak lagi memakai `summary` metrik atau kicker;
+role penulis tetap didukung sebagai field cover. Revisi review berikutnya
 menurunkan bar note ke 6,18–6,86 dan memindahkan nomor slide keluar dari bar,
 serta membuat warna header/border/emphasis tabel mengikuti accent theme. Isi
 slide lain, jumlah slide, jumlah chart/tabel/picture/notes, dan warning tidak
-berubah: demo 26 slide dan showcase 29 slide; warning keduanya kosong. Demo dan showcase tema indigo serta
-showcase tema `hitam` masing-masing dibangun dua kali ke direktori berbeda dan
-`cmp` byte-identik. Hash baru dicatat di
-[`deck-baseline.json`](deck-baseline.json) dan
-`examples/showcase-deck/README.md`, bukan disalin ke dokumen ini.
+berubah: demo 26 slide dan deck kedua 29 slide; warning keduanya kosong. Demo
+dan deck 29 slide tema indigo serta tema `hitam` masing-masing dibangun dua
+kali ke direktori berbeda dan `cmp` byte-identik. Hash baru dicatat di
+[`deck-baseline.json`](deck-baseline.json), bukan disalin ke dokumen ini.
 
 ### Re-baseline deck cleanup dan header seragam
 
@@ -297,19 +298,48 @@ terpisah di bawah plot, dan judul/legend/axis title native dimatikan.
 
 Subtitle media pada `diagram` dan `image-full` juga dihapus; cover tetap
 memakai subtitle. Legend native Slides dimatikan dan corpus tidak lagi
-memerlukan PlantUML/Java. Jumlah slide tidak berubah: demo 26 slide dan
-showcase 29 slide; warning kedua deck tetap kosong. Template kedua theme
+memerlukan PlantUML/Java. Jumlah slide tidak berubah: demo 26 slide dan deck
+kedua 29 slide; warning keduanya tetap kosong. Template kedua theme
 diregenerasi sehingga hash template dan artefak deck berubah.
 
-Hash baru: demo `656c3a2c2a96abe0dd33be76781065a2bfbdf38231f38c0d022ac30107b386f6`,
-showcase indigo `82ca4d586b1e31ef7527d74f483fd4d44f6b63762d644346a2ecbd449eadaaec`,
-dan showcase hitam `6835d069872bb8b83bd178647b0d839b7163bc74224192c1e875e54fc1bd5801`.
+Hash saat itu: demo `656c3a2c2a96abe0dd33be76781065a2bfbdf38231f38c0d022ac30107b386f6`,
+deck 29 slide indigo `82ca4d586b1e31ef7527d74f483fd4d44f6b63762d644346a2ecbd449eadaaec`,
+dan deck 29 slide hitam `6835d069872bb8b83bd178647b0d839b7163bc74224192c1e875e54fc1bd5801`.
 Ketiganya dibangun dua kali ke direktori berbeda dan `cmp` byte-identik.
+
+### Re-baseline konsolidasi demo
+
+Contoh 29 slide dan deck demo 26 slide digabung menjadi satu `examples/demo-deck`
+dengan 29 slide. Isi, aset, figure, dan README diambil dari contoh 29 slide;
+folder deck kedua dihapus. `copy.yaml` demo dipertahankan dan tetap lulus untuk
+teks hasil gabungan tanpa menurunkan severity. Transkrip statis 26 slide
+dihapus karena tidak lagi sesuai; bila `transcripts.md` ditambahkan lagi,
+build menyalinnya ke `out/deck.transcript.md`.
+
+Jumlah slide berubah dari 26 menjadi 29 pada artefak `demo`. Artefak lama
+tema indigo dan hitam dari deck terpisah dihapus, lalu diganti `demo-hitam`
+dengan sumber yang sama seperti `demo` dan tema `hitam`. Corpus kini hanya
+memeriksa dua artefak dari satu sumber:
+
+```text
+demo        indigo, 29 slide
+demo-hitam  hitam, 29 slide
+```
+
+Hash baru: demo indigo
+`e1de0423ab94de9e806a9aeec09037905d03ab88f2121a9b5110b3be8a87d93e`,
+demo hitam
+`67c5da5da12c14bd79fbec8c68f4bb6bb3ba0f9ecfc406ab603325a062c1e21c`.
+Keduanya dibangun dua kali ke direktori berbeda dan `cmp` byte-identik;
+warning kedua build kosong. Penyebab perubahan adalah penggantian isi demo
+dengan contoh 29 slide dan penggantian judul metadata deck; template tidak
+berubah.
 
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-28 untuk rebaseline desain deck v2 di branch
-  `feat/design-probe`; rebaseline figures terakhir di branch
+- Tanggal 2026-11-29 untuk rebaseline konsolidasi demo di branch
+  `feat/consolidate-demo`; rebaseline desain deck v2 diukur 2026-11-28 di
+  branch `feat/design-probe`, rebaseline figures terakhir di branch
   `chore/figures-refresh` (`0f9cdc8`, di-merge di `b7f3e0d`), dan pengukuran
   grid areas `2727234`/`e8c2bc6` tetap tercatat di atas.
 - AutoOffice 4.0.0; gambar PNG/JPEG sudah dirender di `figures/out/`.
@@ -318,10 +348,10 @@ Ketiganya dibangun dua kali ke direktori berbeda dan `cmp` byte-identik.
 
 ### Determinisme
 
-Demo dan metpen masing-masing dibangun dua kali ke direktori temp berbeda.
-`cmp` kedua PPTX lolos (byte-identik), bukan sekadar hash kebetulan sama.
-Transkrip demo juga identik. `build.json` hanya berbeda pada `duration_ms`;
-`output_sha256` sama dengan hash berkas dan `warnings` tetap kosong.
+Demo indigo dan demo hitam masing-masing dibangun dua kali ke direktori temp
+berbeda. `cmp` kedua PPTX lolos (byte-identik), bukan sekadar hash kebetulan
+sama. `build.json` hanya berbeda pada `duration_ms`; `output_sha256` sama
+dengan hash berkas dan `warnings` tetap kosong.
 
 ### Baseline DOCX tetap berlaku
 
@@ -338,18 +368,21 @@ naskah tidak diubah.
 ### Cara menghasilkan ulang
 
 ```bash
-a=$(mktemp -d); b=$(mktemp -d)
+a=$(mktemp -d); b=$(mktemp -d); c=$(mktemp -d); d=$(mktemp -d)
 uv run autooffice build examples/demo-deck/deck.yaml --target pptx --out "$a"
 uv run autooffice build examples/demo-deck/deck.yaml --target pptx --out "$b"
-sha256sum "$a/deck.pptx" "$b/deck.pptx"
+uv run autooffice build examples/demo-deck/deck.yaml --target pptx --theme hitam --out "$c"
+uv run autooffice build examples/demo-deck/deck.yaml --target pptx --theme hitam --out "$d"
+sha256sum "$a/deck.pptx" "$b/deck.pptx" "$c/deck.pptx" "$d/deck.pptx"
 cmp "$a/deck.pptx" "$b/deck.pptx"
+cmp "$c/deck.pptx" "$d/deck.pptx"
 ```
 
-Ulangi dua build terakhir dengan `examples/showcase-deck/deck.yaml` untuk
-showcase, lalu dengan `C:/dev/apps/metpen/deck/deck.v2.yaml` untuk metpen.
-Hitung chart, tabel, picture, dan notes dari PPTX: `ppt/charts/*.xml`,
-`<a:tbl>` dan `<p:pic>` di `ppt/slides/*.xml`, serta `ppt/notesSlides/*.xml`.
-`build.json` memuat `output_sha256`, `template_sha256`, dan `warnings`.
+Untuk metpen, ulangi pola dua build dengan
+`C:/dev/apps/metpen/deck/deck.v2.yaml`. Hitung chart, tabel, picture, dan notes
+dari PPTX: `ppt/charts/*.xml`, `<a:tbl>` dan `<p:pic>` di
+`ppt/slides/*.xml`, serta `ppt/notesSlides/*.xml`. `build.json` memuat
+`output_sha256`, `template_sha256`, dan `warnings`.
 
 ### Aturan perubahan baseline deck
 
