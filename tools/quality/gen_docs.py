@@ -5,7 +5,8 @@ Generator menulis ulang isi blok di antara penanda ``<!-- generated: NAMA -->``
 dan ``<!-- /generated -->`` pada dokumen target. Sumber setiap blok adalah kode
 dan data nyata: parser argparse CLI, konstanta target, kode ``CliError``, skema
 konfigurasi front matter, daftar langkah gate, spec template deck, manifest
-hash template, baseline deck, pin reference DOCX, dan registry ``ERROR_CODES``.
+hash template, baseline deck, pin reference DOCX, dan registry kode error dari
+``ERROR_CODES`` atau ``iter_error_codes()``.
 Keluaran memakai urutan yang stabil tanpa timestamp atau path absolut.
 
 Pemakaian:
@@ -632,44 +633,63 @@ def cli_surface_table() -> str:
 
 
 def _error_codes_module() -> ModuleType:
-    """Modul yang menyediakan registry ERROR_CODES."""
+    """Modul AutoOffice yang menyediakan registry kode error gabungan."""
     try:
         import autooffice.errors as errors
     except ImportError as error:
-        raise BlockError(f"modul registry ERROR_CODES tidak tersedia: {error}") from error
+        raise BlockError(
+            f"modul registry ERROR_CODES/iter_error_codes tidak tersedia: {error}"
+        ) from error
 
     return errors
 
 
-def _error_codes_registry() -> tuple[tuple[str, object], ...]:
-    """Baca registry ERROR_CODES atau gagal dengan pesan yang jelas."""
-    module = _error_codes_module()
-    try:
-        registry = module.ERROR_CODES
-    except AttributeError as error:
-        raise BlockError(
-            "registry ERROR_CODES belum tersedia di autooffice.errors; "
-            "blok error-codes belum dapat dibuat"
-        ) from error
+def _error_code_mapping_items(registry: object) -> tuple[tuple[object, object], ...]:
+    """Pasangan kode dan entri dari ERROR_CODES berbentuk mapping atau urutan."""
     if isinstance(registry, Mapping):
-        items = tuple(registry.items())
-    elif isinstance(registry, (str, bytes)):
+        return tuple(registry.items())
+    if isinstance(registry, (str, bytes)) or not isinstance(registry, Iterable):
         raise BlockError("ERROR_CODES wajib mapping atau urutan entri")
-    else:
-        try:
-            entries = tuple(registry)
-        except TypeError as error:
-            raise BlockError("ERROR_CODES wajib mapping atau urutan entri") from error
-        items = tuple((getattr(entry, "code", None), entry) for entry in entries)
+    return tuple((getattr(entry, "code", None), entry) for entry in registry)
+
+
+def _error_code_iter_items(
+    iterator: Callable[[], Iterable[object]],
+) -> tuple[tuple[object, object], ...]:
+    """Pasangan kode dan keterangan dari hasil iter_error_codes()."""
+    items: list[tuple[object, object]] = []
+    for entry in iterator():
+        if not isinstance(entry, (tuple, list)) or len(entry) < 2:
+            raise BlockError("iter_error_codes() wajib menghasilkan pasangan (kode, keterangan)")
+        items.append((entry[0], entry[1]))
+    return tuple(items)
+
+
+def _error_code_items(module: ModuleType) -> tuple[tuple[object, object], ...]:
+    """Pasangan kode dan entri dari ERROR_CODES atau iter_error_codes()."""
+    if hasattr(module, "ERROR_CODES"):
+        return _error_code_mapping_items(module.ERROR_CODES)
+    iterator = getattr(module, "iter_error_codes", None)
+    if not callable(iterator):
+        raise BlockError(
+            "autooffice.errors tidak menyediakan ERROR_CODES maupun iter_error_codes(); "
+            "blok error-codes belum dapat dibuat"
+        )
+    return _error_code_iter_items(iterator)
+
+
+def _error_codes_registry() -> tuple[tuple[str, object], ...]:
+    """Baca registry dari ERROR_CODES atau iter_error_codes(), lalu validasi."""
+    items = _error_code_items(_error_codes_module())
     if not items:
-        raise BlockError("registry ERROR_CODES kosong")
+        raise BlockError("registry error kosong: ERROR_CODES/iter_error_codes tanpa entri")
     result: list[tuple[str, object]] = []
     seen: set[str] = set()
     for code, entry in items:
         if not isinstance(code, str) or not code:
-            raise BlockError("entri ERROR_CODES tanpa kode teks")
+            raise BlockError("entri ERROR_CODES/iter_error_codes tanpa kode teks")
         if code in seen:
-            raise BlockError(f"ERROR_CODES memuat kode duplikat: {code}")
+            raise BlockError(f"ERROR_CODES/iter_error_codes memuat kode duplikat: {code}")
         seen.add(code)
         result.append((code, entry))
     result.sort(key=lambda item: item[0])
@@ -677,7 +697,7 @@ def _error_codes_registry() -> tuple[tuple[str, object], ...]:
 
 
 def _error_code_description(code: str, entry: object) -> str:
-    """Ambil keterangan teks dari satu entri registry ERROR_CODES."""
+    """Ambil keterangan teks dari satu entri registry error."""
     candidates: tuple[object, ...]
     if isinstance(entry, str):
         candidates = (entry,)
@@ -692,11 +712,11 @@ def _error_code_description(code: str, entry: object) -> str:
     for candidate in candidates:
         if isinstance(candidate, str) and candidate.strip():
             return candidate
-    raise BlockError(f"ERROR_CODES[{code!r}] tidak memuat keterangan teks")
+    raise BlockError(f"entri registry error[{code!r}] tidak memuat keterangan teks")
 
 
 def error_codes_table() -> str:
-    """Bangun tabel kode error dari registry ERROR_CODES."""
+    """Bangun tabel kode error dari registry gabungan autooffice.errors."""
     rows = [
         (f"`{code}`", _error_code_description(code, entry))
         for code, entry in _error_codes_registry()
@@ -726,12 +746,7 @@ BLOCKS: tuple[GeneratedBlock, ...] = (
         cli_surface_table,
         required=False,
     ),
-    GeneratedBlock(
-        "error-codes",
-        "docs/dev/error-codes.md",
-        error_codes_table,
-        required=False,
-    ),
+    GeneratedBlock("error-codes", "docs/dev/error-codes.md", error_codes_table),
 )
 
 

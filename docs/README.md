@@ -34,6 +34,7 @@ bila baru mengenal repo, lalu pilih salah satu pintu berikut:
 | [dev/docx-engine.md](dev/docx-engine.md) | Alur build DOCX, filter, peran section, reference, numbering, dan manifest. |
 | [dev/testing.md](dev/testing.md) | Suite tes, prinsip test, harness konformasi, korpus parity, dan perintah verifikasi. |
 | [dev/quality-gates.md](dev/quality-gates.md) | Gate lokal dan checker deterministik. |
+| [dev/error-codes.md](dev/error-codes.md) | Registry kode error domain `cli`, `deck`, dan `docx` beserta tabel generated. |
 | [dev/quality.md](dev/quality.md) | Batas mutation testing manual dan verifikasi visual. |
 | [dev/repo-map.md](dev/repo-map.md) | Peta direktori dan tanggung jawab berkas. |
 | [dev/contributing.md](dev/contributing.md) | Alur kontribusi dan aturan perubahan. |
