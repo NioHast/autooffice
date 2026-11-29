@@ -18,8 +18,10 @@ pemanggil tidak boleh mencocokkan teks pesan. Awalan kode menunjukkan domain
 pemilik registry:
 
 - `cli`: kegagalan permukaan CLI, misalnya argumen, input, target, atau
-  output. Semua kode berawalan `CLI-`. Sumber:
-  [`src/autooffice/cli/errors.py`](../../src/autooffice/cli/errors.py).
+  output. Kode yang terdaftar di registry memakai awalan `CLI-`, tetapi
+  `CliError` memakai default `CLI` (tanpa tanda hubung) bila pemanggil tidak
+  memberi kode; `CLI` tidak tercantum di tabel karena bukan kode registry.
+  Sumber: [`src/autooffice/cli/errors.py`](../../src/autooffice/cli/errors.py).
 - `deck`: kegagalan authoring, pemeriksaan, dan build deck. Semua kode
   berawalan `DECK-`. Sumber:
   [`src/autooffice/deck/errors.py`](../../src/autooffice/deck/errors.py).
@@ -30,9 +32,13 @@ pemilik registry:
 
 Registry gabungan ada di
 [`src/autooffice/errors.py`](../../src/autooffice/errors.py). Setiap entri tabel
-memetakan satu kode ke arti singkatnya. Kode muncul di pesan error seperti
-`[CODE] path: message` pada `CliError` dan `DeckError`, atau `CODE: message`
-pada `DocxNextError`.
+memetakan satu kode ke arti singkatnya. Format pesan mengikuti kelas error:
+
+- `CliError`: `path: message (CODE)`. `path` opsional; bila tidak ada, pesannya
+  menjadi `message (CODE)`. `CODE` default `CLI`.
+- `DeckError`: `[CODE] path: message`. `path` selalu diisi.
+- `DocxNextError`, termasuk `ConfigError`, `FilterError`, dan `PipelineError`:
+  `CODE: message`.
 
 ## Tabel kode error
 

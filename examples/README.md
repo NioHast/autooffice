@@ -4,6 +4,11 @@ Tiga contoh single-file di direktori ini memakai format `undip-msi`. Setiap
 contoh berdiri sendiri: front matter, naskah, `references.bib`, dan `terms.txt`
 berada dalam satu direktori; aset gambar, bila ada, berada di `gambar/`.
 
+## Deck
+
+Contoh deck v2 ada di [`demo-deck`](demo-deck/README.md). Folder itu memuat
+satu `deck.yaml`, aset, figure, dan `copy.yaml`; tidak ada deck contoh kedua.
+
 ## Matriks fitur
 
 | Fitur | `assignment-single` | `thesis-single` | `proposal-single` |

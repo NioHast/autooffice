@@ -102,6 +102,8 @@ FORBIDDEN_PATHS: tuple[str, ...] = (
     "tests/deck/test_plantuml_integration.py",
     "tests/docx/test_plantuml_stage.py",
     "tests/docx/test_mermaid_docx.py",
+    "examples/showcase-deck",
+    "examples/design-probe",
     "docs/user/mermaid.md",
     "docs/contracts/mermaid.md",
     "tools/visual",
