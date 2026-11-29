@@ -686,7 +686,7 @@ def _error_codes_registry() -> tuple[tuple[str, object], ...]:
     result: list[tuple[str, object]] = []
     seen: set[str] = set()
     for code, entry in items:
-        if not isinstance(code, str) or not code:
+        if not isinstance(code, str) or not code.strip():
             raise BlockError("entri ERROR_CODES/iter_error_codes tanpa kode teks")
         if code in seen:
             raise BlockError(f"ERROR_CODES/iter_error_codes memuat kode duplikat: {code}")

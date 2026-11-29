@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -484,6 +485,23 @@ def test_main_reports_missing_source_without_skip(
     assert code == 1
     assert "sumber tidak ditemukan" in error
     assert "[LEWATI]" not in error
+
+
+DECK_SCHEMA_MARKER = re.compile(r"^\s*schema:\s*[\"']?autooffice\.deck(?:/|[\"']|$)", re.MULTILINE)
+
+
+def test_examples_contain_only_one_deck_source() -> None:
+    """Deck contoh hanya boleh satu: examples/demo-deck/deck.yaml."""
+    examples = check_deck_corpus.REPO_ROOT / "examples"
+    sources = {
+        path.relative_to(check_deck_corpus.REPO_ROOT).as_posix()
+        for path in examples.rglob("*")
+        if path.is_file()
+        and path.suffix.casefold() in {".yaml", ".yml"}
+        and DECK_SCHEMA_MARKER.search(path.read_text(encoding="utf-8"))
+    }
+
+    assert sources == {"examples/demo-deck/deck.yaml"}
 
 
 def test_repository_baseline_is_valid_and_source_exists() -> None:

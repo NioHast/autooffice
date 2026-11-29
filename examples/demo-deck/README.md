@@ -5,9 +5,8 @@ schema `autooffice.deck/v2`, berisi 29 slide dengan tema `indigo`, dan
 menampilkan seluruh 16 layout, varian wajib, serta komponen author yang
 didukung engine. Isinya menjelaskan cara kerja deck v2, bukan data bisnis.
 
-Deck ini menggantikan demo 26 slide dan deck referensi terpisah yang lama.
-Seluruh isi, aset, dan figure kini berada di satu folder `examples/demo-deck`;
-tidak ada deck kedua.
+Seluruh isi, aset, dan figure berada di satu folder `examples/demo-deck`; tidak
+ada deck kedua.
 
 ## Render gambar
 
@@ -15,9 +14,11 @@ Sumber diagram berada di `figures/src/` dan PNG hasil render berada di
 `figures/out/`; manifest `figures/figures.json` mencatat hash keduanya. Render
 gambar sebelum build dari akar repo:
 
+Sesuaikan `PLANTUML_JAR`/`JAVA_BIN` dengan lokasi instalasi masing-masing.
+
 ```bash
-export AUTOOFFICE_PLANTUML=C:/Users/nioha/AppData/Local/Programs/autooffice-plantuml/plantuml.jar
-export AUTOOFFICE_JAVA=C:/Users/nioha/AppData/Local/Programs/autooffice-plantuml/jre/bin/java.exe
+export AUTOOFFICE_PLANTUML="$PLANTUML_JAR"
+export AUTOOFFICE_JAVA="$JAVA_BIN"
 uv run python tools/figures/build.py --root examples/demo-deck --render
 uv run python tools/figures/build.py --root examples/demo-deck --check
 ```
@@ -32,8 +33,7 @@ Jalankan dari akar repo:
 ```bash
 uv run autooffice check examples/demo-deck/deck.yaml
 uv run autooffice build examples/demo-deck/deck.yaml --target pptx
-uv run autooffice build examples/demo-deck/deck.yaml --target pptx \
-  --theme hitam --out C:/Users/nioha/AppData/Local/Temp/opencode/demo-hitam
+uv run autooffice build examples/demo-deck/deck.yaml --theme hitam --target pptx --out out-hitam
 ```
 
 Output indigo ditulis ke `examples/demo-deck/out/deck.pptx` dengan manifest
@@ -128,8 +128,8 @@ berada di `figures/src/` dan dirender menjadi PNG di `figures/out/` oleh
 
 Deck ini tidak menyertakan `transcripts.md` statis. Transkrip bersifat opsional;
 bila berkas itu ada di folder deck, build menyalinnya ke
-`out/deck.transcript.md`. Berkas lama yang masih memuat 26 slide sudah dihapus
-karena tidak lagi sesuai dengan 29 slide saat ini.
+`out/deck.transcript.md`. Berkas lama tidak disertakan karena tidak sesuai
+dengan isi deck saat ini.
 
 `copy.yaml` dipertahankan dan tetap dijalankan oleh `autooffice check` untuk
 teks deck ini. Severity rule tidak diturunkan.

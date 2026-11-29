@@ -392,6 +392,21 @@ def test_error_codes_rejects_blank_iter_code(
         gen_docs.error_codes_table()
 
 
+def test_error_codes_rejects_whitespace_only_iter_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = ModuleType("autooffice.errors")
+
+    def iter_error_codes():
+        yield "   ", "Kode berisi spasi."
+
+    module.iter_error_codes = iter_error_codes
+    monkeypatch.setattr(gen_docs, "_error_codes_module", lambda: module)
+
+    with pytest.raises(gen_docs.BlockError, match="tanpa kode"):
+        gen_docs.error_codes_table()
+
+
 def test_error_codes_reads_real_registry_when_available() -> None:
     from autooffice import errors
 

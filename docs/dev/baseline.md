@@ -14,6 +14,10 @@ gambar statis dan subtitle deck 29 slide `s17` berubah, serta DOCX setelah
 caption native, gambar contoh menjadi PNG statis, dan pipeline PlantUML DOCX
 dihapus.
 
+Hash DOCX dicatat di tabel baseline di bawah karena halaman ini adalah sumber
+baseline DOCX. Hash template dan artefak deck tidak disalin di halaman ini;
+sumbernya `templates.sha256` dan [`deck-baseline.json`](deck-baseline.json).
+
 ## Daftar Isi
 
 - [Apa yang diukur](#apa-yang-diukur)
@@ -28,6 +32,10 @@ dihapus.
 - [Re-baseline `bc14f4e`](#re-baseline-bc14f4e)
 - [Re-baseline grid areas dan varian tabel](#re-baseline-grid-areas-dan-varian-tabel)
 - [Re-baseline images-only](#re-baseline-images-only)
+- [Re-baseline figures pasca-hardening](#re-baseline-figures-pasca-hardening)
+- [Re-baseline desain deck v2](#re-baseline-desain-deck-v2)
+- [Re-baseline deck cleanup dan header seragam](#re-baseline-deck-cleanup-dan-header-seragam)
+- [Re-baseline konsolidasi demo](#re-baseline-konsolidasi-demo)
 - [Kondisi pengukuran deck](#kondisi-pengukuran-1)
 - [Determinisme](#determinisme)
 - [Baseline DOCX tetap berlaku](#baseline-docx-tetap-berlaku)
@@ -106,8 +114,9 @@ tidak menjalankan `Fields.Update`, dan tidak menyimpan DOCX.
 ## Kondisi pengukuran
 
 - Commit rebaseline figures terakhir `0f9cdc8` pada branch
-  `chore/figures-refresh`, di-merge ke `main` di `b7f3e0d`; hash DOCX
-  `67a3fd10`/`5c5fd22e` dan deck `a61c0bfe`/`c7a260ef` berasal dari commit itu.
+  `chore/figures-refresh`, di-merge ke `main` di `b7f3e0d`; baseline DOCX
+  berasal dari commit itu, sedangkan baseline deck mengikuti rebaseline
+  konsolidasi di bawah.
 - Word 16.0 build 16.0.20326 untuk pengukuran halaman dan border.
 - Tanggal pengukuran: 28 November 2026.
 - Pengukuran halaman memakai `measure_table_style.py --pages` dengan Word 16,
@@ -172,12 +181,11 @@ membangun setiap artefak dua kali dan membandingkan hash kedua build dengan
 baseline; hash yang sama menunjukkan output byte-identik. Jangan menyalin hash
 artefak ke dokumen ini.
 
-Metpen diukur manual pada 2026-11-27:
-`C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo) memiliki hash
-`c17cd412a6da2a6115933b2bab77d66c9b385fb1195994c67e2ca537d3f448bf`,
-15 slide, dan 0 warning. Deck itu berada di repo lain sehingga tidak dapat
-diverifikasi gate `deck-corpus`; hash diukur dari dua build terpisah yang
-`cmp` byte-identik.
+Metpen diukur manual pada 2026-11-27 dari
+`C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo): 15 slide dan 0 warning. Deck
+itu berada di repo lain sehingga tidak dapat diverifikasi gate `deck-corpus`;
+hash tidak disalin di sini, tetapi diukur dari dua build terpisah yang `cmp`
+byte-identik.
 
 Demo v2 kini memakai isi contoh 29 slide: 4 chart, 3 tabel, 4 picture, dan
 0 notes. Metpen v2 memakai 0 chart, 3 tabel, 3 picture, dan 15 notes. Warning
@@ -189,9 +197,13 @@ sudah ada di `figures/out/`; tidak ada render diagram saat gate. Bila baseline
 atau build tidak cocok, checker gagal. Mode ketat untuk verifikasi rilis
 mengikuti [quality-gates](quality-gates.md#langkah-gate).
 
+Section re-baseline di bawah adalah catatan historis. Nama branch dan deck lama
+yang disebut di dalamnya bukan path aktif; satu-satunya sumber deck contoh
+adalah `examples/demo-deck/deck.yaml`.
+
 ### Re-baseline `bc14f4e`
 
-Kedua hash deck berubah dari baseline `b2450dc` tanpa perubahan jumlah slide,
+Byte kedua deck berubah dari baseline `b2450dc` tanpa perubahan jumlah slide,
 chart, tabel, picture, notes, maupun warning. Penyebabnya dua perubahan yang
 sudah masuk setelah baseline lama:
 
@@ -302,10 +314,8 @@ memerlukan PlantUML/Java. Jumlah slide tidak berubah: demo 26 slide dan deck
 kedua 29 slide; warning keduanya tetap kosong. Template kedua theme
 diregenerasi sehingga hash template dan artefak deck berubah.
 
-Hash saat itu: demo `656c3a2c2a96abe0dd33be76781065a2bfbdf38231f38c0d022ac30107b386f6`,
-deck 29 slide indigo `82ca4d586b1e31ef7527d74f483fd4d44f6b63762d644346a2ecbd449eadaaec`,
-dan deck 29 slide hitam `6835d069872bb8b83bd178647b0d839b7163bc74224192c1e875e54fc1bd5801`.
-Ketiganya dibangun dua kali ke direktori berbeda dan `cmp` byte-identik.
+Hash saat itu tidak disalin di sini; ketiganya dibangun dua kali ke direktori
+berbeda dan `cmp` byte-identik.
 
 ### Re-baseline konsolidasi demo
 
@@ -326,22 +336,20 @@ demo        indigo, 29 slide
 demo-hitam  hitam, 29 slide
 ```
 
-Hash baru: demo indigo
-`e1de0423ab94de9e806a9aeec09037905d03ab88f2121a9b5110b3be8a87d93e`,
-demo hitam
-`67c5da5da12c14bd79fbec8c68f4bb6bb3ba0f9ecfc406ab603325a062c1e21c`.
-Keduanya dibangun dua kali ke direktori berbeda dan `cmp` byte-identik;
-warning kedua build kosong. Penyebab perubahan adalah penggantian isi demo
-dengan contoh 29 slide dan penggantian judul metadata deck; template tidak
-berubah.
+Hash baru tidak disalin di sini; `deck-baseline.json` memuat hash demo indigo
+dan demo hitam. Keduanya dibangun dua kali ke direktori berbeda dan `cmp`
+byte-identik; warning kedua build kosong. Penyebab perubahan adalah penggantian
+isi demo dengan contoh 29 slide dan penggantian judul metadata deck; template
+tidak berubah.
 
 ### Kondisi pengukuran
 
 - Tanggal 2026-11-29 untuk rebaseline konsolidasi demo di branch
   `feat/consolidate-demo`; rebaseline desain deck v2 diukur 2026-11-28 di
-  branch `feat/design-probe`, rebaseline figures terakhir di branch
-  `chore/figures-refresh` (`0f9cdc8`, di-merge di `b7f3e0d`), dan pengukuran
-  grid areas `2727234`/`e8c2bc6` tetap tercatat di atas.
+  branch `feat/design-probe` (nama branch historis, bukan path contoh),
+  rebaseline figures terakhir di branch `chore/figures-refresh` (`0f9cdc8`,
+  di-merge di `b7f3e0d`), dan pengukuran grid areas `2727234`/`e8c2bc6` tetap
+  tercatat di atas.
 - AutoOffice 4.0.0; gambar PNG/JPEG sudah dirender di `figures/out/`.
 - Tidak ada environment PlantUML/Java yang diperlukan build.
 - Entri ZIP PPTX memakai timestamp tetap `2000-01-01`; tidak ada jam mesin.
@@ -356,8 +364,8 @@ dengan hash berkas dan `warnings` tetap kosong.
 ### Baseline DOCX tetap berlaku
 
 Baseline DOCX terbaru adalah hasil rebaseline 28 November 2026 setelah figures
-dirender ulang dengan `-secure -nometadata`: `67a3fd10` (thesis, 20 halaman),
-`9393d302` (proposal, 9 halaman), dan `5c5fd22e` (assignment, 7 halaman).
+dirender ulang dengan `-secure -nometadata`: thesis 20 halaman, proposal 9
+halaman, dan assignment 7 halaman.
 Perubahan mencakup field `SEQ` caption/persamaan, `TOC \c`, penghapusan
 `w:updateFields`, cache angka build caption, gambar contoh PNG statis, dan
 penghapusan pipeline PlantUML DOCX; style tabel, border, `ListHeading`,
