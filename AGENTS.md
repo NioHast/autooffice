@@ -48,8 +48,10 @@ Aturan berikut mengikat semua perubahan. Checklist rinci ada di
   yang tidak ada.
 - Sumber kebenaran adalah `document.md`, `deck.yaml`, dan aset sumbernya.
   DOCX dan PPTX adalah artefak build dan tidak boleh disunting langsung.
-- Artefak DOCX tidak boleh memuat path absolut di metadata paket; verifikasi
-  menggagalkan build. PPTX belum punya verifier setara.
+- DOCX dan PPTX adalah artefak build; keduanya diverifikasi sebelum output
+  ditulis. DOCX: caption, tabel, alt, field, dan path absolut di paket.
+  PPTX: slide, tabel, gambar, chart, dan alt. Kegagalan verifikasi
+  menggagalkan build.
 - Permukaan resmi hanya package `autooffice`, `tools/quality/`, alat figures di
   bawah `tools/`, dan `tools/mutation/`. Jangan menambah entry point, path,
   atau dependency baru tanpa memperbarui `pyproject.toml` dan `uv.lock`.
