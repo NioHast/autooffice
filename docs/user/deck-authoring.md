@@ -433,8 +433,8 @@ Layout yang memakai slot `diagram1` juga menerima block `image` yang sama:
 
 ```yaml
 diagram1:
-  source: "figures/out/01-flowchart.png"
-  alt: "Diagram alur pengajuan cuti dari mulai sampai selesai"
+  source: "figures/out/01-authoring-flow.png"
+  alt: "Diagram alur authoring deck dari tulis YAML, check, build, sampai verifikasi output"
 ```
 
 `source` menerima PNG atau JPEG. `kind: diagram` dan source `.puml` ditolak
@@ -477,8 +477,10 @@ ditulis ke notes slide dan diverifikasi terhadap IR.
 ## Transkrip pembicara
 
 `transcripts.md` opsional. Bila ada, setiap slide wajib punya tepat satu
-bagian, urutan bebas, dan mapping memakai ID slide. Contoh lengkap:
-[transcripts.md demo deck](../../examples/demo-deck/transcripts.md).
+bagian, urutan bebas, dan mapping memakai ID slide. Kontrak lengkapnya ada di
+[kontrak transcript](../contracts/transcript.md). Contoh deck 29 slide tidak
+menyertakan berkas transkrip statis; berkas itu hanya ditambahkan bila deck
+memang memerlukan naskah pembicara.
 
 ```markdown
 # Transkrip Demo Design System AutoOffice

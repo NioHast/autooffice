@@ -1619,3 +1619,67 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `tests/deck/**`, `tests/design/**`,
     `tests/tools/test_deck_corpus.py`,
     `tools/quality/check_deck_corpus.py`.
+
+## 2026-11-29 - Konsolidasi demo dan contoh 29 slide
+
+- Fase/lane: konsolidasi contoh deck, branch `feat/consolidate-demo`, basis
+  `main` `609d87f`.
+- Masalah:
+  - Dua folder contoh deck harus dipelihara: demo 26 slide dan deck referensi
+    29 slide. Aset dan figure terduplikasi di dua folder.
+  - `copy.yaml` hanya ada di demo, sedangkan isi yang memakai seluruh komponen
+    ada di deck kedua.
+  - `transcripts.md` demo masih memuat 26 bagian dan tidak cocok dengan deck
+    29 slide.
+  - Baseline corpus mencatat tiga artefak dari dua folder, sehingga gate
+    membangun deck yang seharusnya tidak ada lagi.
+- Resolusi:
+  - Isi, aset, figure, dan README deck 29 slide dipindahkan ke
+    `examples/demo-deck`; `examples/showcase-deck` dihapus seluruhnya.
+  - `copy.yaml` demo dipertahankan tanpa menurunkan severity dan lulus untuk
+    teks gabungan.
+  - Figure lama `01-flowchart` dihapus; `01-authoring-flow` dari deck 29 slide
+    menjadi satu-satunya figure. Manifest figures memakai hash yang sudah ada,
+    tanpa render ulang.
+  - `transcripts.md` 26 slide dihapus karena tidak sesuai. Dokumentasi
+    menjelaskan bahwa transkrip opsional disalin build ke
+    `out/deck.transcript.md` bila `transcripts.md` tersedia.
+  - Baseline menjadi dua artefak dari satu sumber:
+    `demo` indigo 29 slide dan `demo-hitam` hitam 29 slide. Entri lama dan
+    referensi path deck kedua dihapus dari baseline, test corpus, README,
+    dokumentasi pengguna, dan dokumentasi baseline.
+- Hash baru:
+  - demo indigo:
+    `e1de0423ab94de9e806a9aeec09037905d03ab88f2121a9b5110b3be8a87d93e`
+  - demo hitam:
+    `67c5da5da12c14bd79fbec8c68f4bb6bb3ba0f9ecfc406ab603325a062c1e21c`
+- Catatan gate:
+  - `uv run autooffice check examples/demo-deck/deck.yaml`: exit 0.
+  - Build indigo dan hitam: exit 0, 29 slide, 4 chart, 3 tabel, 4 gambar,
+    0 warning.
+  - `uv run python tools/figures/build.py --root examples/demo-deck --check`:
+    exit 0 tanpa render.
+  - `uv run python tools/quality/check_deck_corpus.py`: exit 0, 2 artefak
+    (demo indigo dan demo-hitam), tanpa `[LEWATI]`; setiap artefak dibangun
+    dua kali dan hash kedua build sama dengan baseline.
+  - `uv run pytest tests/deck tests/tools/test_deck_corpus.py -q`: 765 passed.
+  - `uv run python tools/quality/check_doc_refs.py`: 88 dokumen, 0 referensi
+    mati.
+  - `uv run python tools/quality/gate.py`: exit 0; pytest penuh 2690 passed,
+    2 skipped (di luar corpus), dan `deck-corpus` melaporkan 2 artefak.
+- Efek samping:
+  - Slide demo berubah dari 26 menjadi 29; hash demo indigo dan hitam berubah.
+  - Artefak `showcase` dan `showcase-hitam` dihapus dari baseline.
+  - Aset tetap satu salinan di `examples/demo-deck/assets`; figure demo lama
+    `01-flowchart.png`/`.puml` dihapus.
+  - Tidak ada perubahan template, engine, figure tool, atau dependency.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `README.md`,
+    `docs/dev/baseline.md`, `docs/dev/deck-baseline.json`,
+    `docs/user/deck-authoring.md`, `docs/user/figures.md`,
+    `examples/demo-deck/README.md`, `examples/demo-deck/deck.yaml`,
+    `examples/demo-deck/figures/**`, `tests/tools/test_deck_corpus.py`.
+- File yang dihapus:
+  - `examples/showcase-deck/**`, `examples/demo-deck/transcripts.md`,
+    `examples/demo-deck/figures/out/01-flowchart.png`,
+    `examples/demo-deck/figures/src/01-flowchart.puml`.

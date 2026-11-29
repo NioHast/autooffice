@@ -2,19 +2,13 @@
   "artifacts": {
     "demo": {
       "source": "examples/demo-deck/deck.yaml",
-      "sha256": "656c3a2c2a96abe0dd33be76781065a2bfbdf38231f38c0d022ac30107b386f6",
-      "slides": 26,
-      "theme": "indigo"
-    },
-    "showcase": {
-      "source": "examples/showcase-deck/deck.yaml",
-      "sha256": "82ca4d586b1e31ef7527d74f483fd4d44f6b63762d644346a2ecbd449eadaaec",
+      "sha256": "e1de0423ab94de9e806a9aeec09037905d03ab88f2121a9b5110b3be8a87d93e",
       "slides": 29,
       "theme": "indigo"
     },
-    "showcase-hitam": {
-      "source": "examples/showcase-deck/deck.yaml",
-      "sha256": "6835d069872bb8b83bd178647b0d839b7163bc74224192c1e875e54fc1bd5801",
+    "demo-hitam": {
+      "source": "examples/demo-deck/deck.yaml",
+      "sha256": "67c5da5da12c14bd79fbec8c68f4bb6bb3ba0f9ecfc406ab603325a062c1e21c",
       "slides": 29,
       "theme": "hitam"
     }
