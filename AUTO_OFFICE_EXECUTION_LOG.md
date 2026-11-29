@@ -1619,3 +1619,42 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `tests/deck/**`, `tests/design/**`,
     `tests/tools/test_deck_corpus.py`,
     `tools/quality/check_deck_corpus.py`.
+
+## 2026-11-29 - Blok error-codes tersambung ke registry gabungan
+
+- Fase/lane: error-codes-docs, branch `fix/error-codes-docs`, basis `main`
+  `609d87f`.
+- Masalah:
+  - `docs/dev/error-codes.md` belum ada sehingga blok `error-codes` tidak punya
+    dokumen integrasi.
+  - `_error_codes_registry()` hanya membaca `module.ERROR_CODES`, sedangkan
+    `autooffice.errors` hanya mengekspor `iter_error_codes()`.
+  - Blok `error-codes` masih opsional dan test registry nyata di-skip.
+- Resolusi:
+  - `_error_codes_registry()` memakai `ERROR_CODES` bila modul menyediakannya
+    dan `iter_error_codes()` bila tidak; pasangan `(kode, keterangan)` dipakai
+    sebagai entri. Kode kosong, kode duplikat, dan registry kosong tetap
+    ditolak, dan pesan error menyebut kedua API.
+  - Halaman `docs/dev/error-codes.md` dibuat dengan penanda generated,
+    menjelaskan domain `cli`, `deck`, dan `docx` serta arti kode. Halaman
+    ditautkan dari `docs/README.md` dan `docs/dev/README.md`.
+  - Blok `error-codes` menjadi wajib. Generator menulis 86 kode dari registry
+    nyata; skip test registry dihapus dan test jalur `iter_error_codes()`
+    ditambahkan.
+- Catatan gate:
+  - `uv run python tools/quality/gen_docs.py`: menulis blok `error-codes`.
+  - `uv run python tools/quality/gen_docs.py --check`: 4 blok sinkron.
+  - `uv run pytest tests/tools/test_gen_docs.py -q`: 42 passed.
+  - `uv run pytest tests/tools/test_gen_docs.py -q -k error_codes -rs`:
+    7 passed, tanpa skip.
+  - `uv run python tools/quality/check_doc_refs.py`: 89 dokumen, 0 referensi
+    mati.
+  - `uv run python tools/quality/check_docs.py`: 90 dokumen, 0 broken.
+  - `uv run python tools/quality/gate.py`: exit 0; 2695 passed, 1 skipped di
+    luar test error-codes, 1 deselected.
+- Efek samping:
+  - Tidak ada perubahan `src/**` atau dependensi.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/README.md`,
+    `docs/dev/README.md`, `docs/dev/error-codes.md`,
+    `tests/tools/test_gen_docs.py`, `tools/quality/gen_docs.py`.

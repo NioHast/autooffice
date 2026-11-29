@@ -14,6 +14,7 @@ DOCUMENTS = (
     "docs/user/cli.md",
     "docs/user/document-format.md",
     "docs/dev/quality-gates.md",
+    "docs/dev/error-codes.md",
 )
 ABSOLUTE_PATH_PATTERN = re.compile(
     r"(?<![\w.])[A-Za-z]:[\\/]|(?<![\w.])/(?:home|Users|root|tmp|usr)/"
@@ -34,7 +35,7 @@ def error_registry(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
 
 
 def _copy_documents(root: Path) -> Path:
-    """Salin tiga dokumen target ke direktori sementara."""
+    """Salin empat dokumen target ke direktori sementara."""
     for name in DOCUMENTS:
         target = root / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -80,7 +81,7 @@ def test_check_passes_on_repository(capsys: pytest.CaptureFixture[str]) -> None:
     output = capsys.readouterr().out
 
     assert code == 0
-    assert "Blok generated sinkron: 3" in output
+    assert "Blok generated sinkron: 4" in output
 
 
 @pytest.mark.parametrize(
@@ -306,7 +307,10 @@ def test_error_codes_requires_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     module = ModuleType("autooffice.errors")
     monkeypatch.setattr(gen_docs, "_error_codes_module", lambda: module)
 
-    with pytest.raises(gen_docs.BlockError, match="ERROR_CODES"):
+    with pytest.raises(
+        gen_docs.BlockError,
+        match=r"ERROR_CODES.*iter_error_codes",
+    ):
         gen_docs.error_codes_table()
 
 
@@ -323,16 +327,83 @@ def test_error_codes_changes_when_registry_changes(
     assert gen_docs.error_codes_table() != first
 
 
+def test_error_codes_reads_iter_codes_without_error_codes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = ModuleType("autooffice.errors")
+
+    def iter_error_codes():
+        yield "TEST-B", "Kedua."
+        yield "TEST-A", "Pertama."
+
+    module.iter_error_codes = iter_error_codes
+    monkeypatch.setattr(gen_docs, "_error_codes_module", lambda: module)
+
+    table = gen_docs.error_codes_table()
+
+    assert table.index("`TEST-A`") < table.index("`TEST-B`")
+    assert "Pertama." in table
+    assert "Kedua." in table
+
+
+def test_error_codes_rejects_empty_iter_registry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = ModuleType("autooffice.errors")
+
+    def iter_error_codes():
+        return iter(())
+
+    module.iter_error_codes = iter_error_codes
+    monkeypatch.setattr(gen_docs, "_error_codes_module", lambda: module)
+
+    with pytest.raises(gen_docs.BlockError, match="kosong"):
+        gen_docs.error_codes_table()
+
+
+def test_error_codes_rejects_duplicate_iter_codes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = ModuleType("autooffice.errors")
+
+    def iter_error_codes():
+        yield "TEST-A", "Pertama."
+        yield "TEST-A", "Kedua."
+
+    module.iter_error_codes = iter_error_codes
+    monkeypatch.setattr(gen_docs, "_error_codes_module", lambda: module)
+
+    with pytest.raises(gen_docs.BlockError, match="duplikat"):
+        gen_docs.error_codes_table()
+
+
+def test_error_codes_rejects_blank_iter_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = ModuleType("autooffice.errors")
+
+    def iter_error_codes():
+        yield "", "Tanpa kode."
+
+    module.iter_error_codes = iter_error_codes
+    monkeypatch.setattr(gen_docs, "_error_codes_module", lambda: module)
+
+    with pytest.raises(gen_docs.BlockError, match="tanpa kode"):
+        gen_docs.error_codes_table()
+
+
 def test_error_codes_reads_real_registry_when_available() -> None:
     from autooffice import errors
 
-    if not hasattr(errors, "ERROR_CODES"):
-        pytest.skip("registry ERROR_CODES belum tersedia")
-
+    real = tuple(errors.iter_error_codes())
     registry = gen_docs._error_codes_registry()
     table = gen_docs.error_codes_table()
-    for code, _ in registry:
+
+    assert real
+    assert registry == tuple(sorted(real))
+    for code, description in real:
         assert f"`{code}`" in table
+        assert description in table
 
 
 @pytest.mark.parametrize(
