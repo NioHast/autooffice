@@ -14,12 +14,11 @@ Sumber diagram berada di `figures/src/` dan PNG hasil render berada di
 `figures/out/`; manifest `figures/figures.json` mencatat hash keduanya. Render
 gambar sebelum build dari akar repo:
 
-Sesuaikan path toolchain di bawah dengan instalasi PlantUML dan Java pada mesin
-masing-masing; nilai berikut hanya placeholder.
+Sesuaikan `PLANTUML_JAR`/`JAVA_BIN` dengan lokasi instalasi masing-masing.
 
 ```bash
-export AUTOOFFICE_PLANTUML=<path-plantuml.jar>
-export AUTOOFFICE_JAVA=<path-java.exe>
+export AUTOOFFICE_PLANTUML="$PLANTUML_JAR"
+export AUTOOFFICE_JAVA="$JAVA_BIN"
 uv run python tools/figures/build.py --root examples/demo-deck --render
 uv run python tools/figures/build.py --root examples/demo-deck --check
 ```
@@ -34,8 +33,7 @@ Jalankan dari akar repo:
 ```bash
 uv run autooffice check examples/demo-deck/deck.yaml
 uv run autooffice build examples/demo-deck/deck.yaml --target pptx
-uv run autooffice build examples/demo-deck/deck.yaml --target pptx \
-  --theme hitam --out <direktori-output-hitam>
+uv run autooffice build examples/demo-deck/deck.yaml --theme hitam --target pptx --out out-hitam
 ```
 
 Output indigo ditulis ke `examples/demo-deck/out/deck.pptx` dengan manifest

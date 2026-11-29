@@ -1722,3 +1722,47 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
   - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/README.md`,
     `docs/dev/README.md`, `docs/dev/error-codes.md`,
     `tests/tools/test_gen_docs.py`, `tools/quality/gen_docs.py`.
+
+## 2026-11-30 - Penutup temuan review akhir
+
+- Fase/lane: final-nits, branch `fix/final-nits`, basis `main` `7b29992`;
+  commit `ad985fe`.
+- Masalah:
+  - `examples/design-probe/` masih menyisakan deck contoh kedua sehingga klaim
+    satu deck tidak benar.
+  - `docs/dev/error-codes.md` menyamakan format `CliError` dengan `DeckError`
+    dan mengklaim semua kode CLI berawalan `CLI-`.
+  - README contoh memuat kalimat historis 26 slide dan path absolut mesin
+    penulis; `docs/dev/baseline.md` menyalin hash deck meski menyatakan hash
+    tidak boleh disalin, TOC belum lengkap, dan `gen_docs.py` menerima kode error
+    whitespace-only.
+- Resolusi:
+  - `examples/design-probe/deck.yaml` dihapus; `examples/showcase-deck` dan
+    `examples/design-probe` masuk daftar path terlarang checker.
+  - Invariant test memastikan satu-satunya sumber deck di `examples/` adalah
+    `examples/demo-deck/deck.yaml`.
+  - Format error didokumentasikan per kelas: `CliError` memakai
+    `path: message (CODE)` dengan default `CLI`, `DeckError` memakai
+    `[CODE] path: message`, dan DOCX memakai `CODE: message`.
+  - Hash deck/template tidak lagi disalin di `docs/dev/baseline.md`; sumbernya
+    `deck-baseline.json` dan `templates.sha256`. TOC dilengkapi, README contoh
+    memakai placeholder shell yang dapat disalin, dan generator menolak kode
+    whitespace-only.
+- Catatan gate:
+  - `uv run python tools/quality/gate.py`: exit 0; pytest penuh 2699 passed,
+    1 skipped, 1 deselected; coverage 91.65%.
+  - `uv run pytest tests/tools/test_gen_docs.py tests/tools/test_deck_corpus.py
+    tests/tools/test_check_doc_refs.py -q`: 81 passed.
+  - `uv run python tools/quality/check_removed_features.py`: 363 berkas,
+    0 pelanggaran.
+  - `uv run python tools/quality/check_deck_corpus.py`: 2 artefak, exit 0.
+- Efek samping:
+  - Tidak ada perubahan `src/**`, template, engine, atau baseline hash.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/dev/baseline.md`,
+    `docs/dev/error-codes.md`, `examples/README.md`,
+    `examples/demo-deck/README.md`, `tests/tools/test_deck_corpus.py`,
+    `tests/tools/test_gen_docs.py`, `tools/quality/check_removed_features.py`,
+    `tools/quality/gen_docs.py`.
+- File yang dihapus:
+  - `examples/design-probe/deck.yaml`.
