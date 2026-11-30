@@ -499,14 +499,15 @@ dengan salah satu cara berikut:
 ## Variasi visual dan DECK-FLAT
 
 Deck yang terlalu monoton secara struktural ditolak **DECK-FLAT** oleh `check`,
-`build`, dan `--dry-run`. Kontrak lengkapnya ada di
-[kontrak kualitas deck](../contracts/deck-quality.md). Ringkasan aturannya:
+`build --target pptx`, `build --target slides`, dan `--dry-run`. Kontrak
+lengkapnya ada di [kontrak kualitas deck](../contracts/deck-quality.md).
+Ringkasan aturannya:
 
 | Aturan | Ambang |
 | --- | --- |
 | Prosa terlalu banyak | Lebih dari 30 persen slide isi, deck minimal 4 slide. |
 | Satu layout terlalu dominan | Lebih dari 50 persen slide isi, deck minimal 6 slide. |
-| Tanpa layout visual | Tidak ada `table`, `chart`, `cards-3`, `flow`, `matrix`, `comparison`, layout gambar, atau varian split-nya. |
+| Tanpa layout visual | Tidak ada `table`, `chart`, `diagram`, `cards-3`, `flow`, `matrix`, `comparison`, layout gambar, atau varian split-nya. |
 | Prosa berurutan | Tiga slide prosa atau lebih berturut-turut. |
 
 Slide isi adalah semua slide kecuali `cover` dan `closing`. Rasio memakai slide
@@ -518,15 +519,21 @@ Contoh pesan:
 
 ```text
 [DECK-FLAT] slides[1,2,3]: 3 slide prose berurutan pada slides[1,2,3]
-(urutan: s02, s03, s04). Gunakan cards-2, image-split-cards, atau list untuk
-bagian ini.
+(urutan: s02, s03, s04). Gunakan cards-3, image-split, table, chart, atau list
+untuk bagian ini.
 ```
 
 Perbaiki dengan menyisipkan layout visual atau memecah rangkaian. Pilihan yang
-aman: `cards-2`, `image-split-cards`, `cards-3`, `comparison`, `matrix`, `flow`,
-`table`, `chart`, `image-full`, atau `image-split`. Layout `list` bukan visual
-untuk aturan ini, tetapi tetap berguna sebagai pemutus rangkaian prosa. Build
-gagal sebelum output ditulis; tidak ada PPTX parsial yang ditinggalkan.
+tersedia: `cards-3`, `image-split`, `table`, `chart`, `diagram`, `comparison`,
+`matrix`, `flow`, `image-full`, atau `chart-split`. Layout
+`list` bukan visual untuk aturan ini, tetapi tetap berguna sebagai pemutus
+rangkaian prosa.
+
+Untuk deck tanpa layout visual, saran yang dipakai adalah `image-split`,
+`diagram`, `table`, `chart`, atau `cards-3`. `cards-2` dan
+`image-split-cards` belum tersedia di `LAYOUT_NAMES`, jadi belum disarankan dan
+belum bisa dipakai. Build dan Slides gagal sebelum output atau state ditulis;
+tidak ada PPTX atau workspace parsial yang ditinggalkan.
 
 ## Gambar
 

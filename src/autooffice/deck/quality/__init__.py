@@ -1,8 +1,10 @@
 """Pemeriksaan kualitas struktural deck v2 tanpa I/O."""
 
 from .flat import (
+    AVAILABLE_VISUAL_LAYOUT_NAMES,
+    NO_VISUAL_RECOMMENDATION,
     PROSE_LAYOUT,
-    RECOMMENDATION,
+    PROSE_RECOMMENDATION,
     RULE_LAYOUT_RATIO,
     RULE_NO_VISUAL,
     RULE_PROSE_RATIO,
@@ -16,8 +18,10 @@ from .flat import (
 )
 
 __all__ = [
+    "AVAILABLE_VISUAL_LAYOUT_NAMES",
+    "NO_VISUAL_RECOMMENDATION",
     "PROSE_LAYOUT",
-    "RECOMMENDATION",
+    "PROSE_RECOMMENDATION",
     "RULE_LAYOUT_RATIO",
     "RULE_NO_VISUAL",
     "RULE_PROSE_RATIO",

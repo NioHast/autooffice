@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from ..errors import DECK_FLAT
 from ..model.ir import DeckIR, SlideIR
+from ..template.spec import LAYOUT_NAMES
 
 PROSE_LAYOUT = "prose"
 STRUCTURAL_LAYOUTS: frozenset[str] = frozenset({"cover", "closing"})
@@ -31,6 +32,7 @@ VISUAL_LAYOUT_NAMES: tuple[str, ...] = (
     "table",
     "chart",
     "chart-split",
+    "diagram",
     "cards-3",
     "cards-2",
     "comparison",
@@ -38,7 +40,13 @@ VISUAL_LAYOUT_NAMES: tuple[str, ...] = (
     "flow",
 )
 VISUAL_LAYOUTS: frozenset[str] = frozenset(VISUAL_LAYOUT_NAMES)
-RECOMMENDATION = "Gunakan cards-2, image-split-cards, atau list untuk bagian ini."
+AVAILABLE_VISUAL_LAYOUT_NAMES: tuple[str, ...] = tuple(
+    name for name in VISUAL_LAYOUT_NAMES if name in LAYOUT_NAMES
+)
+PROSE_RECOMMENDATION = "Gunakan cards-3, image-split, table, chart, atau list untuk bagian ini."
+NO_VISUAL_RECOMMENDATION = (
+    "Gunakan image-split, diagram, table, chart, atau cards-3 untuk bagian ini."
+)
 
 RULE_PROSE_RATIO = "prose-ratio"
 RULE_LAYOUT_RATIO = "layout-ratio"
@@ -106,7 +114,7 @@ def _prose_ratio_issue(
     message = (
         f"prose memakai {len(prose)} dari {len(body)} slide isi "
         f"({percent:.1f}%); batas {PROSE_RATIO_PERCENT}%. "
-        f"Slide prose: {_slide_path(prose)}. {RECOMMENDATION}"
+        f"Slide prose: {_slide_path(prose)}. {PROSE_RECOMMENDATION}"
     )
     return (FlatIssue(RULE_PROSE_RATIO, _slide_path(prose), message),)
 
@@ -127,7 +135,7 @@ def _layout_ratio_issue(
     message = (
         f"layout {layout} muncul pada {count} dari {len(body)} slide isi "
         f"({percent:.1f}%); batas {LAYOUT_RATIO_PERCENT}%. "
-        f"Slide layout ini: {_slide_path(indices)}. {RECOMMENDATION}"
+        f"Slide layout ini: {_slide_path(indices)}. {PROSE_RECOMMENDATION}"
     )
     return (FlatIssue(RULE_LAYOUT_RATIO, _slide_path(indices), message),)
 
@@ -136,8 +144,10 @@ def _no_visual_issue(slides: Sequence[SlideIR]) -> tuple[FlatIssue, ...]:
     """Terapkan aturan deck tanpa satu pun layout visual."""
     if any(slide.layout in VISUAL_LAYOUTS for slide in slides):
         return ()
-    names = ", ".join(VISUAL_LAYOUT_NAMES)
-    message = f"tidak ada layout visual ({names}) pada {len(slides)} slide. {RECOMMENDATION}"
+    names = ", ".join(AVAILABLE_VISUAL_LAYOUT_NAMES)
+    message = (
+        f"tidak ada layout visual ({names}) pada {len(slides)} slide. {NO_VISUAL_RECOMMENDATION}"
+    )
     return (FlatIssue(RULE_NO_VISUAL, "slides", message),)
 
 
@@ -165,7 +175,7 @@ def _prose_run_issue(
     ids = ", ".join(slides[index].slide_id for index in run)
     message = (
         f"{len(run)} slide prose berurutan pada {_slide_path(run)} "
-        f"(urutan: {ids}). {RECOMMENDATION}"
+        f"(urutan: {ids}). {PROSE_RECOMMENDATION}"
     )
     return (FlatIssue(RULE_PROSE_RUN, _slide_path(run), message),)
 
@@ -176,13 +186,15 @@ def _slide_path(indices: Sequence[int]) -> str:
 
 
 __all__ = [
+    "AVAILABLE_VISUAL_LAYOUT_NAMES",
     "LAYOUT_RATIO_MIN_SLIDES",
     "LAYOUT_RATIO_PERCENT",
+    "NO_VISUAL_RECOMMENDATION",
     "PROSE_LAYOUT",
     "PROSE_RATIO_MIN_SLIDES",
     "PROSE_RATIO_PERCENT",
+    "PROSE_RECOMMENDATION",
     "PROSE_RUN_LIMIT",
-    "RECOMMENDATION",
     "RULE_LAYOUT_RATIO",
     "RULE_NO_VISUAL",
     "RULE_PROSE_RATIO",

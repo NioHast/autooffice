@@ -41,6 +41,7 @@ setelah F0 wajib memiliki ADR.
 | [0027-images-only.md](0027-images-only.md) | DOCX/PPTX hanya menerima PNG/JPEG; render PlantUML di engine dihapus, kind `diagram` menjadi `image`, dan figures dirender di luar engine dengan manifest serta figures-check. | diterima; menggantikan 0014 |
 | [0028-deck-speaker-notes-and-kicker.md](0028-deck-speaker-notes-and-kicker.md) | Kicker wajib satu baris di semua layout non-cover; `note` menjadi speaker notes dengan `false` sebagai kosong eksplisit; area/surface/token note dihapus; locator copy `notes` dipertahankan dengan alias `note`. | diterima |
 | [0029-deck-toc-list.md](0029-deck-toc-list.md) | Katalog 18 layout; TOC tiga kartu dengan nomor global dan divider; layout `list` 1..7 butir dengan speaker notes; batas schema, distribusi baris, dan invariant kontrak ikut diperketat. | diterima |
+| [0030-deck-quality.md](0030-deck-quality.md) | `DECK-FLAT` untuk prosa/layout monoton, urutan prosa, dan deck tanpa visual; `diagram` visual; saran hanya layout yang tersedia; cakupan check/build/Slides/dry-run. | diterima |
 
 ## Aturan ADR
 

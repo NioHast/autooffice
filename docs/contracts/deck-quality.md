@@ -1,11 +1,15 @@
 # Kontrak Kualitas Struktural Deck
 
-Status: aktif. Kontrak ini menetapkan kapan `check` dan `build` menolak deck
-karena terlalu monoton secara struktural. Sumber perilaku adalah
-[`quality/flat.py`](../../src/autooffice/deck/quality/flat.py) dan pemanggilnya
-di [`validation.py`](../../src/autooffice/deck/validation.py). Bukti perilaku ada
-di [`tests/deck/test_quality_flat.py`](../../tests/deck/test_quality_flat.py) dan
-[`tests/cli/test_deck_flat.py`](../../tests/cli/test_deck_flat.py).
+Status: aktif. Kontrak ini menetapkan kapan `check`, `build`, `--dry-run`, dan
+target Slides menolak deck karena terlalu monoton secara struktural. Sumber
+perilaku adalah [`quality/flat.py`](../../src/autooffice/deck/quality/flat.py)
+dan pemanggilnya di [`validation.py`](../../src/autooffice/deck/validation.py).
+Bukti perilaku ada di
+[`tests/deck/test_quality_flat.py`](../../tests/deck/test_quality_flat.py),
+[`tests/deck/slides/test_build_slides.py`](../../tests/deck/slides/test_build_slides.py),
+dan [`tests/cli/test_deck_flat.py`](../../tests/cli/test_deck_flat.py).
+Keputusan arsitekturnya dicatat di
+[ADR 0030](../decisions/0030-deck-quality.md).
 
 ## Istilah
 
@@ -15,12 +19,14 @@ di [`tests/deck/test_quality_flat.py`](../../tests/deck/test_quality_flat.py) da
   tidak dihitung untuk rasio dan memutus urutan. Slide `prose` tanpa blok body
   tetap dianggap prosa.
 - **Layout visual**: `image-full`, `image-split`, `image-split-cards`, `table`,
-  `chart`, `chart-split`, `cards-3`, `cards-2`, `comparison`, `matrix`, `flow`.
-  Dua nama pertama yang belum ada di engine tetap masuk himpunan agar kontrak
-  tidak berubah saat layout itu ditambahkan.
-- **Layout non-visual**: `list`, `prose`, `content`, `background`, `toc`,
-  `closing`, `cover`, `kpi`, dan `diagram`. Daftar ini bukan daftar hitam;
-  aturan hanya memakai himpunan visual di atas.
+  `chart`, `chart-split`, `diagram`, `cards-3`, `cards-2`, `comparison`,
+  `matrix`, `flow`. `cards-2` dan `image-split-cards` belum ada di
+  `LAYOUT_NAMES`; keduanya tetap masuk himpunan visual agar kontrak tidak
+  berubah saat layout itu ditambahkan, tetapi tidak boleh disarankan dalam pesan
+  sampai layout benar-benar tersedia.
+- **Layout non-visual**: `cover`, `closing`, `list`, `prose`, `content`,
+  `background`, `toc`, dan `kpi`. Daftar ini bukan daftar hitam; aturan hanya
+  memakai himpunan visual di atas.
 
 ## Aturan DECK-FLAT
 
@@ -60,13 +66,20 @@ nol dan pesan yang menyebut angka, urutan, serta jalan keluar. Contoh:
 
 ```text
 [DECK-FLAT] slides[1,2,3]: 3 slide prose berurutan pada slides[1,2,3]
-(urutan: s02, s03, s04). Gunakan cards-2, image-split-cards, atau list untuk
-bagian ini.
+(urutan: s02, s03, s04). Gunakan cards-3, image-split, table, chart, atau list
+untuk bagian ini.
 ```
 
-Kalimat pengganti wajib berbunyi persis
-`Gunakan cards-2, image-split-cards, atau list untuk bagian ini.` Pesan aturan
-rasio juga menyebut persentase dan batasnya, misalnya
+Saran untuk aturan prosa, urutan prosa, dan rasio layout wajib memakai layout
+yang ada di `LAYOUT_NAMES`:
+`Gunakan cards-3, image-split, table, chart, atau list untuk bagian ini.`
+Saran untuk aturan tanpa layout visual wajib berbunyi:
+`Gunakan image-split, diagram, table, chart, atau cards-3 untuk bagian ini.`
+`list` sengaja tidak disarankan untuk aturan tanpa layout visual karena bukan
+layout visual. `cards-2` dan `image-split-cards` tidak boleh muncul dalam saran
+sampai lane layout tersebut merge. Pesan `no-visual` mencantumkan daftar layout
+visual yang tersedia di `LAYOUT_NAMES`; nama yang belum tersedia tidak ikut
+dicantumkan. Pesan aturan rasio juga menyebut persentase dan batasnya, misalnya
 `9 dari 29 slide isi (31.0%); batas 30%`.
 
 ## Integrasi
@@ -76,8 +89,12 @@ rasio juga menyebut persentase dan batasnya, misalnya
   lebih dulu.
 - `check` menampilkan semua issue `DECK-FLAT`; `require_valid_deck` melempar
   issue pertama sebagai `DeckError`.
-- `build` menjalankan validasi sebelum direktori output, draft, atau manifest
-  dibuat. Deck yang gagal tidak meninggalkan output final.
+- `build --target pptx`, `build --target slides`, dan `--dry-run` menjalankan
+  validasi yang sama sebelum direktori output, workspace, draft, state, atau
+  manifest dibuat. Deck yang gagal tidak meninggalkan direktori output final.
+- `build_slides()` memanggil `require_valid_deck` sebelum `_workspace`, dan
+  `build_deck()` memanggilnya sebelum membuat direktori output atau draft.
+  Keduanya menolak `DECK-FLAT` tanpa menyentuh Google API.
 - Pemeriksaan tidak membaca berkas dan tidak menyentuh template, geometri, atau
   theme.
 
@@ -85,8 +102,8 @@ rasio juga menyebut persentase dan batasnya, misalnya
 
 - Modul quality hanya menerima `DeckIR` dan mengembalikan tuple issue; tidak ada
   I/O, cache, atau state global.
-- Nama layout visual tidak bergantung pada layout yang sudah diimplementasikan
-  engine.
+- Himpunan visual tidak bergantung pada layout yang sudah diimplementasikan
+  engine, tetapi saran pesan hanya memakai layout yang ada di `LAYOUT_NAMES`.
 - Satu deck dapat menghasilkan beberapa issue, tetapi kode selalu `DECK-FLAT`.
 - Path selalu `slides[...]` atau `slides`; tidak ada path berkas pada issue.
 - Deck yang lebih kecil dari ambang aturan 1 atau 2 tetap diperiksa aturan 3
@@ -98,9 +115,12 @@ rasio juga menyebut persentase dan batasnya, misalnya
 | --- | --- |
 | Batas 30 persen lulus dan 31 persen gagal. | `tests/deck/test_quality_flat.py` |
 | Batas 50 persen lulus dan lebih dari 50 persen gagal pada deck minimal enam slide. | `tests/deck/test_quality_flat.py` |
-| Deck tanpa layout visual gagal dengan path `slides`. | `tests/deck/test_quality_flat.py` |
+| Deck tanpa layout visual gagal dengan path `slides`; deck diagram-only lulus. | `tests/deck/test_quality_flat.py` |
 | Tiga prosa berurutan gagal dan dua prosa berurutan lulus. | `tests/deck/test_quality_flat.py` |
 | Deck di bawah empat slide tidak terkena aturan rasio prosa. | `tests/deck/test_quality_flat.py` |
 | Cover dan closing dikecualikan dari rasio, tetapi dihitung untuk total slide. | `tests/deck/test_quality_flat.py` |
-| `check --json` memuat kode, path, dan pesan; build gagal tanpa output. | `tests/cli/test_deck_flat.py` |
+| Saran hanya memuat layout yang ada dan tidak menyebut cards-2/image-split-cards. | `tests/deck/test_quality_flat.py`, `tests/cli/test_deck_flat.py` |
+| `check --json` memuat semua issue, severity, kode, path, dan pesan. | `tests/cli/test_deck_flat.py` |
+| `--dry-run`, target Slides, dan `build_slides()` menolak DECK-FLAT tanpa output. | `tests/cli/test_deck_flat.py`, `tests/deck/slides/test_build_slides.py` |
+| Build gagal tidak membuat direktori output atau state. | `tests/cli/test_deck_flat.py`, `tests/deck/slides/test_build_slides.py` |
 | Demo deck tetap lolos. | `tests/deck/test_quality_flat.py` |

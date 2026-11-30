@@ -8,7 +8,8 @@ from autooffice.deck.config.loader import load_deck
 from autooffice.deck.errors import DECK_FLAT, DeckError
 from autooffice.deck.model.ir import BlockIR, DeckIR, SlideIR
 from autooffice.deck.quality import (
-    RECOMMENDATION,
+    NO_VISUAL_RECOMMENDATION,
+    PROSE_RECOMMENDATION,
     RULE_LAYOUT_RATIO,
     RULE_NO_VISUAL,
     RULE_PROSE_RATIO,
@@ -47,9 +48,27 @@ def _body_prose(kind: str) -> tuple[BlockIR, ...]:
     return (BlockIR(slot="body", kind=kind, payload={"text": "Teks uji."}),)
 
 
-def test_visual_set_includes_future_layout_names() -> None:
+def test_visual_set_includes_diagram_and_future_layout_names() -> None:
+    assert "diagram" in VISUAL_LAYOUTS
     assert {"cards-2", "image-split-cards"} <= VISUAL_LAYOUTS
     assert {"list", "prose", "content", "background", "toc", "closing"}.isdisjoint(VISUAL_LAYOUTS)
+
+
+def test_diagram_only_deck_passes_no_visual() -> None:
+    deck = _deck(["diagram"])
+
+    assert check_flat(deck) == ()
+
+
+def test_recommendations_only_name_available_layouts() -> None:
+    prose_issues = check_flat(_deck(["prose", "prose", "prose", "prose"]))
+    no_visual_issues = check_flat(_deck(["cover", "closing"]))
+    messages = [issue.message for issue in (*prose_issues, *no_visual_issues)]
+
+    assert any(PROSE_RECOMMENDATION in message for message in messages)
+    assert any(NO_VISUAL_RECOMMENDATION in message for message in messages)
+    assert all("cards-2" not in message for message in messages)
+    assert all("image-split-cards" not in message for message in messages)
 
 
 def test_prose_ratio_thirty_percent_passes() -> None:
@@ -82,7 +101,7 @@ def test_prose_ratio_thirty_one_percent_fails() -> None:
     assert [issue.rule for issue in issues] == [RULE_PROSE_RATIO]
     assert issues[0].path == "slides[0,3,6,9,12,15,18,21,24]"
     assert "9 dari 29 slide isi (31.0%)" in issues[0].message
-    assert RECOMMENDATION in issues[0].message
+    assert PROSE_RECOMMENDATION in issues[0].message
 
 
 def test_layout_ratio_fifty_percent_passes() -> None:
@@ -97,6 +116,7 @@ def test_layout_ratio_above_fifty_percent_fails() -> None:
     assert [issue.rule for issue in issues] == [RULE_LAYOUT_RATIO]
     assert issues[0].path == "slides[0,2,4,5]"
     assert "4 dari 6 slide isi (66.7%)" in issues[0].message
+    assert PROSE_RECOMMENDATION in issues[0].message
 
 
 def test_layout_ratio_ignored_below_six_slides() -> None:
@@ -111,7 +131,8 @@ def test_deck_without_visual_layout_fails() -> None:
     assert [issue.rule for issue in issues] == [RULE_NO_VISUAL]
     assert issues[0].path == "slides"
     assert "tidak ada layout visual" in issues[0].message
-    assert RECOMMENDATION in issues[0].message
+    assert NO_VISUAL_RECOMMENDATION in issues[0].message
+    assert "diagram" in issues[0].message
 
 
 def test_three_consecutive_prose_slides_fail() -> None:
@@ -136,6 +157,7 @@ def test_three_consecutive_prose_slides_fail() -> None:
     assert issues[0].path == "slides[1,2,3]"
     assert "3 slide prose berurutan" in issues[0].message
     assert "s02, s03, s04" in issues[0].message
+    assert PROSE_RECOMMENDATION in issues[0].message
 
 
 def test_two_consecutive_prose_slides_pass() -> None:
@@ -248,5 +270,6 @@ slides:
 
     assert caught.value.code == DECK_FLAT
     assert caught.value.path == "slides[0,1,2,3]"
-    assert RECOMMENDATION in caught.value.message
+    assert PROSE_RECOMMENDATION in caught.value.message
     assert not output.exists()
+    assert not output.parent.exists()
