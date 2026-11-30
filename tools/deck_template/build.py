@@ -561,7 +561,7 @@ def _add_matrix_slot(
 
 
 def _card_style(theme: Theme, role: str) -> TextStyle:
-    """Gaya teks satu peran di dalam kartu cards-3."""
+    """Gaya teks satu peran di dalam kartu."""
     typography = theme.typography
     cards = theme.cards.typography
     if role == "kicker":

@@ -158,7 +158,7 @@ class CardTokens:
 
 @dataclass(frozen=True, slots=True)
 class CardTypographyTokens:
-    """Ukuran teks di dalam satu kartu cards-3."""
+    """Ukuran teks di dalam satu kartu."""
 
     kicker_pt: float
     title_pt: float

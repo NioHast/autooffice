@@ -98,9 +98,10 @@ yang menerima `text`, `code`, dan `quote`, memakai urutan tetap:
   `cards-3` menerima tepat tiga item; `cards-2` dan `image-split-cards`
   menerima tepat dua item. Setiap item memiliki `title` wajib, minimal satu
   dari `body` atau `bullets`, serta `kicker`, `metric`, `metric_label`, dan
-  `source` opsional. `bullets` berisi 1 sampai 6 teks, hanya diterima pada
-  `cards-2` dan `image-split-cards`, dan dirender sebagai paragraf berbutir;
-  bila `body` juga ada, body tampil lebih dulu. Ini payload
+  `source` opsional. `bullets` berisi 1 sampai 6 teks satu baris, hanya
+  diterima pada `cards-2` dan `image-split-cards`, dan dirender sebagai
+  paragraf berbutir; newline internal ditolak `DECK-SCHEMA`. Bila `body` juga
+  ada, body tampil lebih dulu. Ini payload
   komposisi layout, bukan tipe block baru; `cards` pada layout lain ditolak
   `DECK-UNKNOWN-KEY`.
 - `group1` sampai `group3`: array 1 sampai 5 teks untuk baris TOC bernomor.
@@ -218,7 +219,7 @@ mengulang rumus itu. Yang menjadi aturan block:
 | Code dan quote memvalidasi field wajib serta field asing; `language` dan tab hanya ditolak pada code. | `tests/deck/test_schema.py` |
 | Code menolak baris melebihi kapasitas monospace, termasuk karakter lebar; quote menolak wrap yang melebihi area. | `tests/deck/test_components.py` |
 | Tabel menghitung token panjang tanpa spasi dan code/quote menghitung karakter lebar. | `tests/deck/test_components.py` |
-| Semua overflow tabel, code, quote, body/bullets kartu, TOC, dan list menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py`, `tests/deck/test_toc_list_layout.py` |
+| Semua overflow tabel, code, quote, title/body/bullets kartu, TOC, dan list menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py`, `tests/deck/test_toc_list_layout.py` |
 | TOC 1..5 label per grup dan list 1..7 butir membentuk baris bernomor dengan divider. | `tests/deck/test_toc_list_layout.py` |
 | Kapasitas code dan quote diuji lewat build serta verifier end-to-end. | `tests/deck/test_build.py` |
 | Tabel native dan chart native terdeteksi pada output. | `tests/deck/test_build.py`, `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |

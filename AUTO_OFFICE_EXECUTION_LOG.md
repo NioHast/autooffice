@@ -2097,3 +2097,52 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `tests/design/test_themes.py`, `tests/tools/test_deck_corpus.py`,
     `tests/tools/test_deck_template.py`,
     `tests/tools/test_deck_template_checker.py`.
+
+## 2026-12-01 - Tutup temuan review cards-2
+
+- Fase/lane: lanjutan Wave 2 kartu, branch `feat/cards-2`, HEAD awal
+  `18c3dbf`.
+- Masalah:
+  - `bullets` kartu menerima newline internal; binder meratakan newline
+    sedangkan verifier membandingkan teks mentah, sehingga input schema-valid
+    dapat gagal `DECK-OUTPUT`.
+  - Beberapa dokumen masih menyebut 18 layout.
+  - `docs/contracts/layout-spec.md` menyebut jumlah shape kartu baru secara
+    keliru, dan `docs/contracts/deck-schema.md` belum memisahkan field
+    `cards-3` dari `cards-2`/`image-split-cards`.
+  - Belum ada pemeriksaan satu baris untuk judul kartu.
+  - `CARD_COUNT` dan `CARD_REQUIRED_FIELDS` diekspor tetapi tidak dipakai.
+- Resolusi:
+  - `_card_bullets` menolak `\n`, `\r`, dan `\r\n` dengan `DECK-SCHEMA` pada
+    path `slides[N].cards[i].bullets[j]`.
+  - README dan README generator tidak lagi menyalin jumlah layout; katalog
+    generated di `docs/contracts/layout-spec.md` menjadi rujukan.
+  - Kontrak layout menuliskan enam peran teks `cards-3` dan tujuh peran teks
+    `cards-2`/`image-split-cards`; kontrak schema memisahkan field per layout.
+  - Copy checker mendokumentasikan field kartu yang diperiksa, termasuk
+    locator `sXX.cards[i].bullets[j]`.
+  - Binder memeriksa judul kartu maksimal satu baris dan gagal `DECK-FIT` di
+    `slides[N].cards[i].title`.
+  - `CARD_COUNT` dan `CARD_REQUIRED_FIELDS` dihapus dari definisi dan ekspor.
+  - Test baru mencakup newline bullets, judul kartu hilang, bullets kosong,
+    overflow title/body/bullets, body+bullets bersamaan, gambar top-align/
+    contain, z-order surface, serta fill/border/radius kartu.
+- Catatan gate:
+  - `uv run pytest tests/deck tests/cli tests/tools/test_deck_template.py -q`:
+    1182 passed.
+  - `uv run python tools/quality/gen_docs.py` dan `--check`: 6 blok sinkron.
+  - `uv run python tools/quality/check_docs.py`: 95 dokumen, 595 tautan,
+    37 TOC, 0 broken.
+  - `uv run python tools/quality/gate.py`: exit 0; pytest penuh 2822 passed,
+    1 skipped, 1 deselected.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `README.md`, `tools/deck_template/README.md`,
+    `docs/contracts/block-spec.md`, `docs/contracts/copy.md`,
+    `docs/contracts/deck-schema.md`, `docs/contracts/layout-spec.md`,
+    `docs/contracts/pptx-renderer.md`, `docs/format/panduan-deck.md`,
+    `docs/user/deck-authoring.md`.
+  - `src/autooffice/deck/config/schema.py`,
+    `src/autooffice/deck/render/binder.py`,
+    `src/autooffice/deck/template/spec.py`, `src/autooffice/design/theme.py`,
+    `src/autooffice/design/tokens.py`, `tools/deck_template/build.py`.
+  - `tests/deck/test_cards2_layout.py`, `tests/deck/test_copy_transcript.py`.

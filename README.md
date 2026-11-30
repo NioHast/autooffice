@@ -105,9 +105,10 @@ PNG di `figures/out/` lewat `tools/figures/build.py`, lalu dirujuk sebagai
 gambar Markdown biasa. Build tidak merender diagram dan tidak memerlukan Java
 atau PlantUML. Rincian ada di [docs/user/figures.md](docs/user/figures.md).
 
-Deck dari YAML. Contoh demo v2 berisi 30 slide; katalog layout memuat 18
-layout dan komponen deck. Target `pptx` memakai family Arial tanpa embedding
-font. Geometri berasal dari template; Liberation Sans dipakai untuk mengukur
+Deck dari YAML. Contoh demo v2 berisi 30 slide; katalog layout lengkap dan
+komponen deck ada di [kontrak layout](docs/contracts/layout-spec.md). Target
+`pptx` memakai family Arial tanpa embedding font. Geometri berasal dari
+template; Liberation Sans dipakai untuk mengukur
 tabel. Slot `diagram1` menunjuk PNG di `figures/out/`, misalnya
 `figures/out/01-authoring-flow.png`; tidak ada `kind: diagram` atau sumber
 `.puml` di `deck.yaml`.

@@ -33,7 +33,6 @@ CARD_LAYOUT_COUNTS: dict[str, int] = {
     "cards-2": 2,
     "image-split-cards": 2,
 }
-CARD_COUNT = CARD_LAYOUT_COUNTS[CARDS_LAYOUT]
 CARD_BULLETS_MAX = 6
 TOC_GROUP_ITEMS_MAX = TOC_GROUP_ROWS
 LIST_ITEMS_MIN = 1
@@ -49,7 +48,6 @@ CARD_FIELD_ORDER: tuple[str, ...] = (
 )
 CARD_FIELDS = frozenset(CARD_FIELD_ORDER)
 CARDS3_FIELDS = CARD_FIELDS - {"bullets"}
-CARD_REQUIRED_FIELDS = frozenset({"title"})
 META_FIELDS = frozenset(
     {
         "title",
@@ -660,8 +658,16 @@ def _quote_payload(value: object, path: str) -> dict[str, object]:
 
 
 def _card_bullets(value: object, path: str) -> tuple[str, ...]:
-    """Validasi bullets kartu: 1 sampai 6 teks literal tanpa math."""
-    return _string_list(value, path, maximum=CARD_BULLETS_MAX)
+    """Validasi bullets kartu: 1 sampai 6 butir satu baris tanpa math."""
+    items = _string_list(value, path, maximum=CARD_BULLETS_MAX)
+    for index, item in enumerate(items):
+        if "\n" in item or "\r" in item:
+            _fail(
+                DECK_SCHEMA,
+                _item(path, index),
+                "bullet kartu wajib satu baris tanpa newline",
+            )
+    return items
 
 
 def _card_item(value: object, path: str, layout: str) -> CardIR:
@@ -1025,7 +1031,6 @@ parse_deck = validate_deck
 __all__ = [
     "CARDS_LAYOUT",
     "CARD_BULLETS_MAX",
-    "CARD_COUNT",
     "CARD_FIELDS",
     "CARD_FIELD_ORDER",
     "CARD_LAYOUT_COUNTS",

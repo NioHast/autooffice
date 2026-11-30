@@ -14,6 +14,8 @@ from autooffice.deck.errors import DECK_FIT, DECK_OUTPUT, DECK_SCHEMA, DECK_UNKN
 from autooffice.deck.render.build import build_deck
 from autooffice.deck.template.contract import LAYOUT_NAMES
 from autooffice.deck.verify.output import verify_output
+from autooffice.design.theme import resolve_theme
+from autooffice.media.validate import image_dimensions
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE_DIR = ROOT / "src" / "autooffice" / "deck" / "data" / "templates"
@@ -206,6 +208,13 @@ def test_cards2_requires_exactly_two_items(tmp_path: Path, count: int) -> None:
     assert "tepat 2 kartu" in str(error)
 
 
+def test_card_requires_title(tmp_path: Path) -> None:
+    cards = [{"body": "Isi tanpa judul."}, {"title": "Kartu dua", "body": "Isi."}]
+    source = _write(tmp_path, _deck(cards))
+
+    _expect_deck_error(source, DECK_SCHEMA, "slides[0].cards[0].title")
+
+
 def test_card_requires_body_or_bullets(tmp_path: Path) -> None:
     cards = [{"title": "Kartu satu"}, {"title": "Kartu dua", "body": "Isi."}]
     source = _write(tmp_path, _deck(cards))
@@ -223,6 +232,33 @@ def test_card_bullets_reject_more_than_six(tmp_path: Path) -> None:
     source = _write(tmp_path, _deck(cards))
 
     _expect_deck_error(source, DECK_SCHEMA, "slides[0].cards[0].bullets")
+
+
+def test_card_bullets_reject_empty_list(tmp_path: Path) -> None:
+    cards = [
+        {"title": "Kartu satu", "bullets": []},
+        {"title": "Kartu dua", "body": "Isi."},
+    ]
+    source = _write(tmp_path, _deck(cards))
+
+    _expect_deck_error(source, DECK_SCHEMA, "slides[0].cards[0].bullets")
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r", "\r\n"])
+def test_card_bullets_reject_internal_newline(tmp_path: Path, newline: str) -> None:
+    cards = [
+        {"title": "Kartu satu", "bullets": [f"Baris pertama{newline}baris kedua"]},
+        {"title": "Kartu dua", "body": "Isi."},
+    ]
+    source = _write(tmp_path, _deck(cards))
+
+    error = _expect_deck_error(
+        source,
+        DECK_SCHEMA,
+        "slides[0].cards[0].bullets[0]",
+    )
+
+    assert "satu baris" in str(error)
 
 
 def test_cards3_rejects_bullets_field(tmp_path: Path) -> None:
@@ -278,6 +314,79 @@ def test_cards2_bullets_overflow_is_deck_fit(tmp_path: Path) -> None:
     assert caught.value.code == DECK_FIT
     assert caught.value.path == "slides[0].cards[0].bullets"
     assert "meluap setelah wrap" in str(caught.value)
+
+
+@pytest.mark.parametrize("layout", ["cards-3", "cards-2", "image-split-cards"])
+def test_card_title_must_fit_one_line(tmp_path: Path, layout: str) -> None:
+    count = 3 if layout == "cards-3" else 2
+    title = "Judul kartu yang sangat panjang dan membungkus ke baris kedua"
+    cards = [{"title": title, "body": "Isi."} for _ in range(count)]
+    source = _write(tmp_path, _deck(cards, layout=layout))
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
+
+    assert caught.value.code == DECK_FIT
+    assert caught.value.path == "slides[0].cards[0].title"
+    assert "maksimal satu baris" in str(caught.value)
+
+
+def test_image_split_cards_body_overflow_is_deck_fit(tmp_path: Path) -> None:
+    cards = [
+        {"title": "Kartu satu", "body": " ".join(["Kata"] * 120)},
+        SPLIT_CARDS[1],
+    ]
+    source = _write(tmp_path, _deck(cards, layout="image-split-cards"))
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
+
+    assert caught.value.code == DECK_FIT
+    assert caught.value.path == "slides[0].cards[0].body"
+
+
+def test_image_split_cards_bullets_overflow_is_deck_fit(tmp_path: Path) -> None:
+    cards = [
+        {"title": "Kartu satu", "body": "Isi."},
+        {
+            "title": "Kartu dua",
+            "bullets": [
+                "Tanpa pembanding dan tanpa uji statistik.",
+                "Angka tidak konsisten: 265 vs 269 dan 69% vs 70%.",
+                "Biaya tidak dihitung; periode pengamatan pendek.",
+            ],
+        },
+    ]
+    source = _write(tmp_path, _deck(cards, layout="image-split-cards"))
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
+
+    assert caught.value.code == DECK_FIT
+    assert caught.value.path == "slides[0].cards[1].bullets"
+
+
+def test_image_split_cards_accepts_body_and_bullets_together(tmp_path: Path) -> None:
+    cards = [
+        {
+            "title": "Kartu satu",
+            "body": "Isi singkat.",
+            "bullets": ["Butir pertama."],
+        },
+        {"title": "Kartu dua", "body": "Isi kartu dua."},
+    ]
+    source = _write(tmp_path, _deck(cards, layout="image-split-cards"))
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+    verify_output(output, load_deck(source))
+
+    slide = Presentation(str(output)).slides[0]
+    assert _text(slide, "card1_body") == "Isi singkat."
+    assert _text(slide, "card1_bullets") == "Butir pertama."
 
 
 def test_cards2_verifier_rejects_wrong_card_count(tmp_path: Path) -> None:
@@ -337,13 +446,28 @@ def test_image_split_cards_builds_image_and_two_cards(tmp_path: Path) -> None:
     verify_output(output, load_deck(source))
 
     slide = Presentation(str(output)).slides[0]
-    names = {shape.name for shape in slide.shapes}
+    ordered = [shape.name for shape in slide.shapes]
+    names = set(ordered)
     assert {"surface_card1", "surface_card2", "card1_body", "card2_bullets"} <= names
     assert "image1" in names
     picture = _shape(slide, "image1")
     assert picture._element.nvPicPr.cNvPr.get("descr") == (  # type: ignore[attr-defined]
         "Meja kerja dengan laptop dan buku catatan"
     )
+    inch = 914400
+    image_width, image_height = image_dimensions(ASSET)
+    assert picture.top == round(1.95 * inch)  # type: ignore[attr-defined]
+    assert picture.left >= round(0.9 * inch)  # type: ignore[attr-defined]
+    assert picture.width <= round(5.2 * inch)  # type: ignore[attr-defined]
+    assert picture.height <= round(4.91 * inch)  # type: ignore[attr-defined]
+    assert picture.width / picture.height == pytest.approx(  # type: ignore[attr-defined]
+        image_width / image_height,
+        rel=0.01,
+    )
+    for index in range(1, 3):
+        surface_index = ordered.index(f"surface_card{index}")
+        assert surface_index < ordered.index(f"card{index}_kicker")
+        assert surface_index < ordered.index(f"card{index}_title")
     assert "note" not in names
     assert "surface_note" not in names
     assert slide.notes_slide.notes_text_frame.text == "Status: paper konferensi Scopus Q3."
@@ -385,6 +509,7 @@ def test_image_split_cards_requires_exactly_two_cards(tmp_path: Path) -> None:
 
 
 def test_image_split_cards_template_geometry_and_shapes() -> None:
+    theme = resolve_theme("indigo")
     presentation = Presentation(str(TEMPLATE_DIR / "template-indigo.pptx"))
     slide = presentation.slides[LAYOUT_NAMES.index("image-split-cards")]
     names = [shape.name for shape in slide.shapes]
@@ -406,6 +531,10 @@ def test_image_split_cards_template_geometry_and_shapes() -> None:
             round(5.98 * inch),
             round(height * inch),
         )
+        assert str(surface.fill.fore_color.rgb) == theme.card.fill.lstrip("#")  # type: ignore[attr-defined]
+        assert str(surface.line.color.rgb) == theme.colors.border.lstrip("#")  # type: ignore[attr-defined]
+        assert surface.line.width == theme.card.border_emu  # type: ignore[attr-defined]
+        assert surface.adjustments[0] == theme.card.radius_ratio  # type: ignore[attr-defined]
         for role in ("kicker", "title", "body", "bullets", "metric", "metric_label", "source"):
             assert f"ph_card{index}_{role}" in names
         assert f"decor_card{index}" not in names

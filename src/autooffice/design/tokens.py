@@ -199,7 +199,7 @@ class CardData(TypedDict):
 
 
 class CardTypographyData(TypedDict):
-    """Ukuran teks di dalam satu kartu cards-3."""
+    """Ukuran teks di dalam satu kartu."""
 
     kicker_pt: float
     title_pt: float

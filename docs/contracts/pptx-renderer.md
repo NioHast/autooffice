@@ -70,13 +70,14 @@ Output:
    menggagalkan build sebelum direktori output/workspace dibuat.
 3. Setelah validasi lolos, `build_deck` membuat direktori output dan workspace
    `.<stem>-*`.
-4. `AsposeBinder.open` membuka template dan memetakan 17 slide layout.
+4. `AsposeBinder.open` membuka template dan memetakan seluruh slide layout.
 5. Untuk setiap slide, binder meng-clone layout, menghapus area yang tidak
    dipakai, mengisi area, mengganti objek media, dan menambahkan notes.
-   Binder juga memeriksa kapasitas area tabel, code, quote, dan body kartu;
-   bila melebihi, build gagal dengan **DECK-FIT** sebelum output final ditulis.
-   Pemeriksaan ini mencakup tabel varian `s`/`m`/`l`, tabel tanpa `size`
-   (default `m`), serta body kartu dengan line spacing absolut dari token.
+   Binder juga memeriksa kapasitas area tabel, code, quote, title kartu, body,
+   dan bullets; bila melebihi, build gagal dengan **DECK-FIT** sebelum output
+   final ditulis. Pemeriksaan ini mencakup tabel varian `s`/`m`/`l`, tabel
+   tanpa `size` (default `m`), title kartu satu baris, serta body/bullets
+   kartu dengan line spacing absolut dari token.
 6. Binder menyimpan draft PPTX. Slide template asli dihapus dari presentasi.
 7. Bila ada math, `inject_math` mengonversi LaTeX ke OMML lewat Pandoc.
 8. `normalize_package` menulis ulang ZIP dengan timestamp tetap dan metadata
@@ -152,13 +153,13 @@ Output:
   [kontrak layout](layout-spec.md#kapasitas-dan-deck-fit); halaman ini tidak
   menyalin rumus.
 - Code memakai wrap mati; quote memakai wrap aktif dan menghitung baris
-  `source`. Body dan bullets kartu memakai line spacing absolut dan metrik font
-  yang sama dengan estimasi binder. Kapasitas keempatnya mengikuti kontrak
-  layout.
+  `source`. Title kartu wajib satu baris; body dan bullets memakai line spacing
+  absolut dan metrik font yang sama dengan estimasi binder. Kapasitas kelimanya
+  mengikuti kontrak layout.
 - Tidak ada autofit, shrink, ellipsis, atau perubahan ukuran font otomatis.
 - Teks umum yang lebih panjang dari area dapat meluber; engine tidak
-  memperbaikinya diam-diam. Semua overflow tabel, code, quote, body, dan bullets
-  kartu gagal dengan **DECK-FIT** saat build, sebelum output final ditulis. `check`
+  memperbaikinya diam-diam. Semua overflow tabel, code, quote, title, body, dan
+  bullets kartu gagal dengan **DECK-FIT** saat build, sebelum output final ditulis. `check`
   dan `--dry-run` tidak menghitung kapasitas.
 
 ## Determinisme dan manifest

@@ -207,10 +207,11 @@ Ketiga layout memakai area bertipe `card`. `cards-3` memakai `card1` sampai
 `card3`; `cards-2` dan `image-split-cards` memakai `card1` dan `card2`.
 Setiap area menghasilkan satu surface kartu dan shape teks internal:
 
-- `cards-3`: `ph_cardN_kicker`, `ph_cardN_title`, `ph_cardN_body`,
-  `ph_cardN_metric`, `ph_cardN_metric_label`, dan `ph_cardN_source`.
-- `cards-2` dan `image-split-cards`: tujuh shape yang sama ditambah
-  `ph_cardN_bullets`.
+- `cards-3`: enam peran teks, yaitu `ph_cardN_kicker`, `ph_cardN_title`,
+  `ph_cardN_body`, `ph_cardN_metric`, `ph_cardN_metric_label`, dan
+  `ph_cardN_source`.
+- `cards-2` dan `image-split-cards`: tujuh peran teks, yaitu enam peran
+  `cards-3` ditambah `ph_cardN_bullets`.
 
 `cards-2` menempatkan dua kartu selebar 5,60 in dan setinggi 4,91 in pada
 x 0,9 dan 6,83. `image-split-cards` menempatkan gambar 5,2 x 4,91 in di kiri
@@ -310,6 +311,9 @@ saat build.
   `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
   `source` ikut dihitung. Total tinggi yang melebihi area menghasilkan
   **DECK-FIT**.
+- Judul kartu wajib muat satu baris pada semua layout kartu. Judul yang
+  membungkus menghasilkan **DECK-FIT** di `slides[N].cards[i].title` agar tidak
+  menabrak body.
 - Body dan bullets kartu: wrap diaktifkan dan diukur dengan metrik font
   Liberation Sans deterministik. Tinggi tiap baris memakai line spacing absolut
   `spcPts` dari token tipografi kartu, bukan persentase relatif, sehingga
@@ -356,6 +360,7 @@ saat build.
 | Spec memuat 20 layout dan area wajib. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
 | Shape kartu `cards-3`, `cards-2`, dan `image-split-cards` lengkap tanpa dekorasi tambahan; surface berada di belakang teks. | `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py` |
 | `cards-2` dan `image-split-cards` memakai dua kartu, bullets shape, dan gambar top-align pada image-split-cards. | `tests/deck/test_cards2_layout.py` |
+| Judul kartu dua baris, body overflow, dan bullets overflow gagal `DECK-FIT` pada path `cards[i].title/body/bullets`. | `tests/deck/test_cards2_layout.py` |
 | TOC 2/5 label bernomor global, baris merata, divider, dan baris kosong hilang. | `tests/deck/test_toc_list_layout.py` |
 | Layout list 1/7 butir, nomor, divider, speaker notes, dan overflow `items[i]`; TOC overflow `groupX[i]`. | `tests/deck/test_toc_list_layout.py` |
 | Area berada di dalam grid dan tidak bertumpuk. | `tests/deck/test_template_contract.py` |

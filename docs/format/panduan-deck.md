@@ -199,16 +199,16 @@ Math adalah isi teks, bukan block:
 ## Overflow dan aksesibilitas
 
 - Tidak ada autofit, shrink, ellipsis, atau pemotongan teks otomatis.
-- Semua tabel (semua varian), code, quote, body, dan bullets kartu diperiksa
-  kapasitasnya dan gagal dengan **DECK-FIT** bila melebihi area. Untuk code,
-  batas lebar per baris juga diperiksa; karakter lebar dihitung 2 dan tab
-  ditolak. Body dan bullets kartu memakai line spacing absolut agar estimasi
-  binder sama dengan render.
+- Semua tabel (semua varian), code, quote, title, body, dan bullets kartu
+  diperiksa kapasitasnya dan gagal dengan **DECK-FIT** bila melebihi area.
+  Judul kartu wajib muat satu baris. Untuk code, batas lebar per baris juga
+  diperiksa; karakter lebar dihitung 2 dan tab ditolak. Body dan bullets kartu
+  memakai line spacing absolut agar estimasi binder sama dengan render.
 - `check` dan `--dry-run` tidak menghitung kapasitas. Keduanya memvalidasi
   schema, template, copy, transkrip, dan aset; **DECK-FIT** baru muncul saat
   build.
-- Teks umum di luar tabel, code, quote, body, dan bullets kartu belum diukur;
-  teks panjang dapat meluber.
+- Teks umum di luar tabel, code, quote, title, body, dan bullets kartu belum
+  diukur; teks panjang dapat meluber.
 - `alt` chart, image, dan diagram wajib.
 - Status metric selalu punya label, tidak hanya warna.
 - Kontras teks dan chart mengikuti token dan test kontras.
@@ -227,7 +227,7 @@ Math adalah isi teks, bukan block:
 
 - Google Slides live belum diverifikasi di gate repo; test memakai fake client.
 - Buka PowerPoint manual dan pixel diff bukan gate otomatis.
-- Warna chart dan overflow teks umum di luar tabel/code/quote/body/bullets
+- Warna chart dan overflow teks umum di luar tabel/code/quote/title/body/bullets
   kartu belum diverifikasi visual.
 - Panduan ini tidak boleh dipakai untuk mengklaim fitur yang tidak ada di
   kode atau kontrak.

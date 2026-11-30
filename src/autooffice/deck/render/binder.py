@@ -914,7 +914,11 @@ class AsposeBinder:
                 if name in available:
                     self.remove_placeholder(name)
                 continue
-            if role == "body":
+            if role == "title":
+                assert isinstance(value, str)
+                self._assert_card_title_fit(name, value, index)
+                self.fill_text(name, value)
+            elif role == "body":
                 assert isinstance(value, str)
                 self._assert_card_body_fit(name, value, index)
                 self.fill_text(name, value)
@@ -925,6 +929,22 @@ class AsposeBinder:
                 self.fill_bullets(name, items)
             else:
                 self.fill_text(name, str(value))
+
+    def _assert_card_title_fit(self, shape_name: str, text: str, index: int) -> None:
+        """Tolak judul kartu yang membungkus menjadi dua baris."""
+        shape = self._shape(shape_name)
+        rect = _geometry(shape)
+        size_pt = self._theme.cards.typography.title_pt
+        lines = _wrapped_line_count(text, rect.width, size_pt, bold=True)
+        required = lines * size_pt * self._theme.typography.title_line_height
+        if lines > 1 or required > rect.height + FIT_EPSILON_PT:
+            raise DeckError(
+                DECK_FIT,
+                f"judul kartu {shape_name.removeprefix('ph_')!r} maksimal satu baris "
+                f"({lines} baris): butuh {required:.1f} pt, "
+                f"tersedia {rect.height:.1f} pt; persingkat judul",
+                path=f"slides[{self._slide_index}].cards[{index}].title",
+            )
 
     def _assert_card_body_fit(self, shape_name: str, text: str, index: int) -> None:
         """Tolak body kartu yang melewati tinggi shape setelah wrap."""

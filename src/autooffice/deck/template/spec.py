@@ -439,7 +439,7 @@ CARD_SAMPLE_KEYS: tuple[str, ...] = (
 
 
 def _card_samples(mapping: Mapping[str, object], path: str) -> dict[str, str]:
-    """Validasi seluruh teks contoh yang membentuk satu kartu cards-3."""
+    """Validasi seluruh teks contoh yang membentuk satu kartu."""
     return {key: _text(_require(mapping, key, path), _field(path, key)) for key in CARD_SAMPLE_KEYS}
 
 

@@ -120,16 +120,19 @@ Sebagian slot menerima mapping, bukan string:
   teks, bukan path aset.
 - `cards`: khusus layout `cards-3`, `cards-2`, dan `image-split-cards`.
   `cards-3` menerima tepat tiga item; `cards-2` dan `image-split-cards`
-  menerima tepat dua item. Setiap item boleh memuat `kicker`, `title`,
-  `body`, `bullets`, `metric`, `metric_label`, dan `source`; `title` wajib,
-  minimal salah satu dari `body` atau `bullets` wajib ada, dan field lain
-  opsional. `bullets` berisi 1 sampai 6 teks dan hanya diterima pada `cards-2`
-  serta `image-split-cards`; `cards-3` menolaknya sebagai kunci asing. `body`
-  dirender lebih dulu, lalu `bullets`, bila keduanya ada. Kunci asing pada item ditolak
-  `DECK-UNKNOWN-KEY` dengan path `slides[N].cards[i].<kunci>`. Field `cards`
-  pada layout lain ditolak `DECK-UNKNOWN-KEY`. Semua field kartu adalah teks
-  biasa: math tidak diproses, sehingga `$5` dan `$x$` diterima dan dirender
-  literal.
+  menerima tepat dua item.
+- Field item `cards-3`: `title` dan `body` wajib; `kicker`, `metric`,
+  `metric_label`, dan `source` opsional. `cards-3` tidak memiliki shape
+  bullets, sehingga kunci `bullets` ditolak sebagai kunci asing.
+- Field item `cards-2` dan `image-split-cards`: `title` wajib; `kicker`,
+  `body`, `bullets`, `metric`, `metric_label`, dan `source` opsional. Minimal
+  salah satu dari `body` atau `bullets` wajib ada. `bullets` berisi 1 sampai 6
+  teks satu baris; newline internal ditolak.
+- Bila `body` dan `bullets` sama-sama ada, body dirender lebih dulu, lalu
+  bullets. Kunci asing pada item ditolak `DECK-UNKNOWN-KEY` dengan path
+  `slides[N].cards[i].<kunci>`. Field `cards` pada layout lain ditolak
+  `DECK-UNKNOWN-KEY`. Semua field kartu adalah teks biasa: math tidak
+  diproses, sehingga `$5` dan `$x$` diterima dan dirender literal.
 - `group1` sampai `group3`: array 1 sampai 5 teks label. Nomor baris dihitung
   binder secara global dari grup pertama yang terisi. Array kosong, lebih dari
   lima item, atau key selain nama grup ditolak.
@@ -194,7 +197,7 @@ code.
   `columns`; `size` hanya `s`, `m`, atau `l`. Varian teks tabel adalah `s`
   11 pt, `m` 13 pt (default), dan `l` 15 pt.
 - Semua angka chart finite; panjang `values` sama dengan `categories`.
-- Semua overflow tabel, code, quote, body/bullets kartu, TOC, dan list
+- Semua overflow tabel, code, quote, title/body/bullets kartu, TOC, dan list
   menghasilkan `DECK-FIT`, bukan warning yang tetap menulis output.
 - `DeckIR` tidak memuat path output, state Google, atau objek remote.
 
@@ -238,7 +241,7 @@ slides:
 | Quote menyimpan `$...$` sebagai teks literal. | `tests/deck/test_schema.py` |
 | `cards-3` menerima tepat tiga kartu; `cards-2` dan `image-split-cards` tepat dua kartu; item wajib `title` dan minimal satu dari `body`/`bullets`; bullets maksimal enam; kunci asing dan `cards` pada layout lain ditolak. | `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py` |
 | Field kartu adalah teks literal; `$5` dan `$x$` diterima tanpa math. | `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py` |
-| Semua overflow tabel, code, quote, body/bullets kartu, TOC, dan list menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py`, `tests/deck/test_toc_list_layout.py` |
+| Semua overflow tabel, code, quote, title/body/bullets kartu, TOC, dan list menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py`, `tests/deck/test_toc_list_layout.py` |
 | TOC 1..5 label per grup dan list 1..7 butir membentuk baris bernomor global. | `tests/deck/test_toc_list_layout.py` |
 | Batas TOC/list dan kunci asing area ditolak dengan kode/path tetap. | `src/autooffice/deck/contracts/schema.py`, `tests/tools/test_check_contracts.py` |
 | `grid.columns` spec tidak sama dengan token theme ditolak `DECK-TEMPLATE`. | `tests/deck/test_template_contract.py` |
