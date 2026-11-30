@@ -2,13 +2,13 @@
   "artifacts": {
     "demo": {
       "source": "examples/demo-deck/deck.yaml",
-      "sha256": "c789202f1e4e5fb57e060565d8478bd0cb64449d4758f2d5052960f33b1b3cb9",
+      "sha256": "7623611e6e475e4dedf8a6bd1c752033902d71b29b726353dee8adedc78ddb75",
       "slides": 30,
       "theme": "indigo"
     },
     "demo-hitam": {
       "source": "examples/demo-deck/deck.yaml",
-      "sha256": "e36e9cc497d92cd015897d0bcbf45fd0961df0869a4167dee7d763ab579338cb",
+      "sha256": "356abbfee2a2cc2526367c36110f9a9dfaafbd06101349952a24f1d82ff691d5",
       "slides": 30,
       "theme": "hitam"
     }

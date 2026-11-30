@@ -13,7 +13,7 @@ pengganti yang dapat langsung dipakai di `deck.yaml`.
 ## Input
 
 - `DeckIR` hasil `load_deck` untuk deck schema `autooffice.deck/v2`.
-- Layout yang terdaftar di `LAYOUT_NAMES`: 18 layout engine saat ini.
+- Layout yang terdaftar di `LAYOUT_NAMES`: 20 layout engine saat ini.
 - Pemeriksaan `check`, `build --target pptx`, `build --target slides`,
   `--dry-run`, `build_deck()`, dan `build_slides()`.
 
@@ -38,8 +38,8 @@ pengganti yang dapat langsung dipakai di `deck.yaml`.
   slide pada ambang minimal.
 - Body `code` dan `quote` tidak dihitung sebagai prosa naratif dan memutus
   urutan.
-- Saran hanya memakai layout yang ada; `cards-2` dan `image-split-cards` tidak
-  disarankan sampai layout itu merge.
+- Saran hanya memakai layout yang ada; `cards-2` dan `image-split-cards` ikut
+  disarankan setelah kedua layout tersedia.
 
 ## Nilai yang dikonfigurasi
 
@@ -55,7 +55,7 @@ di `src/autooffice/deck/quality/flat.py`; perubahan nilainya memerlukan ADR baru
 | Satu layout melebihi 50 persen slide isi | `DECK-FLAT` dengan rasio dan saran layout | `slides[i,...]`, exit 1 |
 | Tidak ada layout visual | `DECK-FLAT` dengan daftar visual dan saran | `slides`, exit 1 |
 | Tiga prosa berurutan | `DECK-FLAT` dengan urutan slide | `slides[i,j,k]`, exit 1 |
-| `cards-2`/`image-split-cards` disebut sebagai saran | pelanggaran kontrak, bukan pesan runtime | test `tests/deck/test_quality_flat.py` |
+| `cards-2`/`image-split-cards` disebut sebagai saran | boleh, karena kedua layout sudah tersedia | test `tests/deck/test_quality_flat.py` |
 
 ## Matriks kasus
 

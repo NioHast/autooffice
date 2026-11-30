@@ -90,14 +90,18 @@ class TableIR:
 
 @dataclass(frozen=True, slots=True)
 class CardIR:
-    """Satu kartu layout cards-3 beserta teks opsionalnya."""
+    """Satu kartu layout kartu beserta teks opsional dan bullets."""
 
     title: str
-    body: str
+    body: str | None = None
+    bullets: tuple[str, ...] = ()
     kicker: str | None = None
     metric: str | None = None
     metric_label: str | None = None
     source: str | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "bullets", tuple(self.bullets))
 
 
 @dataclass(frozen=True, slots=True)

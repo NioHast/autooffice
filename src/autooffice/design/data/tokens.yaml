@@ -135,6 +135,29 @@ cards:
     metric_label_pt: 10.0
     source_pt: 10.0
 
+# Geometri internal kartu cards-2: dua kartu lebar 5,60 in dan tinggi 4,91 in.
+# Body dan bullets memakai shape terpisah; metric, label, dan source berada di
+# bawah keduanya. Semua rect relatif terhadap tepi atas kartu.
+cards2:
+  kicker: {top_emu: 356616, height_emu: 146304}
+  title: {top_emu: 557784, height_emu: 548640}
+  body: {top_emu: 1161288, height_emu: 1097280}
+  bullets: {top_emu: 2286000, height_emu: 1188720}
+  metric: {top_emu: 3502152, height_emu: 384048}
+  metric_label: {top_emu: 3904488, height_emu: 146304}
+  source: {top_emu: 4069080, height_emu: 146304}
+
+# Geometri internal kartu image-split-cards: kartu kanan bertumpuk dengan
+# tinggi 2,35 in. Metric dan label berbagi satu baris; source berada di bawah.
+split_cards:
+  kicker: {top_emu: 228600, height_emu: 146304}
+  title: {top_emu: 374904, height_emu: 246888}
+  body: {top_emu: 621792, height_emu: 384048}
+  bullets: {top_emu: 1005840, height_emu: 384048}
+  metric: {top_emu: 1389888, height_emu: 338328, width_emu: 1554480}
+  metric_label: {top_emu: 1435608, height_emu: 128016, left_emu: 1554480}
+  source: {top_emu: 1755648, height_emu: 128016}
+
 # Baris bernomor TOC: nomor 12 pt bold accent selebar 0,5 in, label 15,5 pt
 # ink, dan divider 1 px. Binder memakai token ini untuk kapasitas dan posisi.
 toc:

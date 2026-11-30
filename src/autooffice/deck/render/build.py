@@ -259,7 +259,16 @@ def _slot_for_placeholder(name: str) -> str:
     ``ph_itemN_num``/``ph_itemN_text``. Keduanya dipetakan ke area author.
     """
     slot = name.removeprefix("ph_")
-    for suffix in ("_value", "_label", "_kicker", "_title", "_body", "_metric", "_source"):
+    for suffix in (
+        "_value",
+        "_label",
+        "_kicker",
+        "_title",
+        "_body",
+        "_bullets",
+        "_metric",
+        "_source",
+    ):
         slot = slot.removesuffix(suffix)
     for marker in ("_num", "_text"):
         position = slot.rfind(marker)

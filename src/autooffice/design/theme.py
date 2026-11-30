@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Literal
+from typing import Literal, cast
 
 from autooffice.design.tokens import ThemeData, TokensData, load_theme
 
@@ -158,7 +158,7 @@ class CardTokens:
 
 @dataclass(frozen=True, slots=True)
 class CardTypographyTokens:
-    """Ukuran teks di dalam satu kartu cards-3."""
+    """Ukuran teks di dalam satu kartu."""
 
     kicker_pt: float
     title_pt: float
@@ -185,6 +185,33 @@ class CardsTokens:
     source_top_emu: int
     source_height_emu: int
     typography: CardTypographyTokens
+
+
+@dataclass(frozen=True, slots=True)
+class CardRoleTokens:
+    """Rect satu peran teks kartu relatif terhadap tepi atas kartu.
+
+    ``left_emu`` dan ``width_emu`` bernilai nol berarti memakai lebar teks
+    kartu penuh; nilai bukan nol menggeser atau mempersempit shape peran itu.
+    """
+
+    top_emu: int
+    height_emu: int
+    left_emu: int = 0
+    width_emu: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class CardStackTokens:
+    """Geometri tujuh peran teks untuk satu layout kartu."""
+
+    kicker: CardRoleTokens
+    title: CardRoleTokens
+    body: CardRoleTokens
+    bullets: CardRoleTokens
+    metric: CardRoleTokens
+    metric_label: CardRoleTokens
+    source: CardRoleTokens
 
 
 @dataclass(frozen=True, slots=True)
@@ -262,6 +289,8 @@ class Theme:
     radius: RadiusTokens
     card: CardTokens
     cards: CardsTokens
+    cards2: CardStackTokens
+    split_cards: CardStackTokens
     toc: TocTokens
     list: ListTokens
     cover: CoverTokens
@@ -269,6 +298,31 @@ class Theme:
     shadow: ShadowTokens
     code: CodeTokens
     quote: QuoteTokens
+
+
+def _card_stack_tokens(data: Mapping[str, object]) -> CardStackTokens:
+    """Bentuk geometri tujuh peran kartu dari data token tervalidasi."""
+
+    def role(name: str) -> CardRoleTokens:
+        value = data[name]
+        if not isinstance(value, Mapping):
+            raise TypeError(f"token kartu {name!r} bukan mapping")
+        return CardRoleTokens(
+            top_emu=cast(int, value["top_emu"]),
+            height_emu=cast(int, value["height_emu"]),
+            left_emu=cast(int, value["left_emu"]),
+            width_emu=cast(int, value["width_emu"]),
+        )
+
+    return CardStackTokens(
+        kicker=role("kicker"),
+        title=role("title"),
+        body=role("body"),
+        bullets=role("bullets"),
+        metric=role("metric"),
+        metric_label=role("metric_label"),
+        source=role("source"),
+    )
 
 
 def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
@@ -402,6 +456,8 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
                 source_pt=tokens["cards"]["typography"]["source_pt"],
             ),
         ),
+        cards2=_card_stack_tokens(tokens["cards2"]),
+        split_cards=_card_stack_tokens(tokens["split_cards"]),
         toc=TocTokens(
             number_pt=tokens["toc"]["number_pt"],
             label_pt=tokens["toc"]["label_pt"],

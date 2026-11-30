@@ -51,6 +51,8 @@ LAYOUT_NAMES: tuple[str, ...] = (
     "comparison",
     "matrix",
     "cards-3",
+    "cards-2",
+    "image-split-cards",
     "list",
 )
 SLOT_KINDS: frozenset[str] = frozenset(
@@ -124,6 +126,7 @@ SLOT_KEYS = frozenset(
         "sample_text",
         "sample_kicker",
         "sample_body",
+        "sample_bullets",
         "sample_metric",
         "sample_metric_label",
         "sample_source",
@@ -172,6 +175,7 @@ class SlotSpec:
     sample_text: str | None = None
     sample_kicker: str | None = None
     sample_body: str | None = None
+    sample_bullets: str | None = None
     sample_metric: str | None = None
     sample_metric_label: str | None = None
     sample_source: str | None = None
@@ -427,6 +431,7 @@ def _parse_anchor(mapping: Mapping[str, object], path: str) -> str | None:
 CARD_SAMPLE_KEYS: tuple[str, ...] = (
     "sample_kicker",
     "sample_body",
+    "sample_bullets",
     "sample_metric",
     "sample_metric_label",
     "sample_source",
@@ -434,7 +439,7 @@ CARD_SAMPLE_KEYS: tuple[str, ...] = (
 
 
 def _card_samples(mapping: Mapping[str, object], path: str) -> dict[str, str]:
-    """Validasi seluruh teks contoh yang membentuk satu kartu cards-3."""
+    """Validasi seluruh teks contoh yang membentuk satu kartu."""
     return {key: _text(_require(mapping, key, path), _field(path, key)) for key in CARD_SAMPLE_KEYS}
 
 
@@ -572,6 +577,7 @@ def _parse_slot(name: str, value: object) -> SlotSpec:
         sample_text=sample_text,
         sample_kicker=None if card is None else card["sample_kicker"],
         sample_body=None if card is None else card["sample_body"],
+        sample_bullets=None if card is None else card["sample_bullets"],
         sample_metric=None if card is None else card["sample_metric"],
         sample_metric_label=None if card is None else card["sample_metric_label"],
         sample_source=None if card is None else card["sample_source"],
@@ -1120,10 +1126,49 @@ CARD_TEXT_ROLES: tuple[str, ...] = (
     "kicker",
     "title",
     "body",
+    "bullets",
     "metric",
     "metric_label",
     "source",
 )
+CARDS3_TEXT_ROLES: tuple[str, ...] = tuple(role for role in CARD_TEXT_ROLES if role != "bullets")
+CARD_TEXT_ROLES_BY_LAYOUT: dict[str, tuple[str, ...]] = {
+    "cards-3": CARDS3_TEXT_ROLES,
+    "cards-2": CARD_TEXT_ROLES,
+    "image-split-cards": CARD_TEXT_ROLES,
+}
+
+
+def _cards3_text_rects(
+    top: int,
+    text_left: int,
+    text_width: int,
+    theme: Theme,
+) -> dict[str, tuple[int, int, int, int]]:
+    """Rect kartu cards-3 dari geometri flat token ``cards``."""
+    cards = theme.cards
+    rects: dict[str, tuple[int, int, int, int]] = {}
+    for role in CARDS3_TEXT_ROLES:
+        role_top = getattr(cards, f"{role}_top_emu")
+        role_height = getattr(cards, f"{role}_height_emu")
+        rects[role] = (text_left, top + role_top, text_width, role_height)
+    return rects
+
+
+def _stack_text_rects(
+    top: int,
+    text_left: int,
+    text_width: int,
+    stack: object,
+) -> dict[str, tuple[int, int, int, int]]:
+    """Rect tujuh peran kartu dari geometri token stack per layout."""
+    rects: dict[str, tuple[int, int, int, int]] = {}
+    for role in CARD_TEXT_ROLES:
+        geometry = getattr(stack, role)
+        left = text_left + geometry.left_emu
+        width = geometry.width_emu or (text_width - geometry.left_emu)
+        rects[role] = (left, top + geometry.top_emu, width, geometry.height_emu)
+    return rects
 
 
 def card_text_rects(
@@ -1131,22 +1176,26 @@ def card_text_rects(
     heights: Sequence[int],
     grid: Grid,
     theme: Theme,
+    layout_id: str = "cards-3",
 ) -> dict[str, tuple[int, int, int, int]]:
-    """Rect seluruh text box di dalam satu kartu cards-3.
+    """Rect seluruh text box di dalam satu kartu untuk layout kartu.
 
-    Posisi vertikal berasal dari token ``cards`` relatif terhadap tepi atas
-    kartu. Padding kiri dan kanan memakai token ``card`` yang sama dengan
-    surface kartu.
+    Posisi vertikal berasal dari token ``cards`` untuk cards-3, ``cards2``
+    untuk cards-2, atau ``split_cards`` untuk image-split-cards, relatif
+    terhadap tepi atas kartu. Padding kiri dan kanan memakai token ``card``
+    yang sama dengan surface kartu.
     """
     left, top, width, height = surface_rect(area, heights, grid, theme)
-    cards = theme.cards
     text_left = left + theme.card.padding_x_emu
     text_width = width - 2 * theme.card.padding_x_emu
-    rects: dict[str, tuple[int, int, int, int]] = {}
-    for role in CARD_TEXT_ROLES:
-        role_top = getattr(cards, f"{role}_top_emu")
-        role_height = getattr(cards, f"{role}_height_emu")
-        rects[role] = (text_left, top + role_top, text_width, role_height)
+    if layout_id == "cards-3":
+        rects = _cards3_text_rects(top, text_left, text_width, theme)
+    elif layout_id == "cards-2":
+        rects = _stack_text_rects(top, text_left, text_width, theme.cards2)
+    elif layout_id == "image-split-cards":
+        rects = _stack_text_rects(top, text_left, text_width, theme.split_cards)
+    else:
+        _fail("cards", f"layout {layout_id!r} tidak memiliki komposisi kartu")
     bottom = max(rect[1] + rect[3] for rect in rects.values())
     if text_width <= 0 or bottom + theme.card.padding_y_emu > top + height:
         _fail("cards", f"komposisi kartu tidak muat pada area {area.name!r}")
@@ -1156,7 +1205,9 @@ def card_text_rects(
 __all__ = [
     "ALIGN_NAMES",
     "ANCHOR_NAMES",
+    "CARDS3_TEXT_ROLES",
     "CARD_TEXT_ROLES",
+    "CARD_TEXT_ROLES_BY_LAYOUT",
     "LAYOUT_NAMES",
     "LIST_ROWS",
     "ROLE_NAMES",

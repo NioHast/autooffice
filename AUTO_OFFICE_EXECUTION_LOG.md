@@ -2006,3 +2006,143 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `src/autooffice/deck/quality/__init__.py`.
   - `tests/deck/test_quality_flat.py`, `tests/cli/test_deck_flat.py`,
     `tests/deck/slides/test_build_slides.py`.
+
+## 2026-11-30 - Layout cards-2 dan image-split-cards
+
+- Fase/lane: Wave 2 layout kartu, branch `feat/cards-2`, basis `main`
+  `f43a215`.
+- Masalah:
+  - `cards-2` belum ada, padahal dua kartu lebar dibutuhkan untuk pasangan
+    kelebihan/kekurangan tanpa tiga kolom sempit.
+  - `image-split-cards` belum ada, sehingga gambar dan dua kartu bertumpuk
+    tidak dapat ditulis dalam satu layout.
+  - `CardIR` hanya menyimpan body; belum ada bullets per kartu, formatting
+    bullet, maupun kapasitas bullets.
+  - `DECK-FLAT` masih menyebut `cards-2` dan `image-split-cards` sebagai layout
+    yang belum tersedia.
+- Resolusi:
+  - Menambahkan layout `cards-2` (dua kartu 5,60 x 4,91 in, gutter 0,33) dan
+    `image-split-cards` (gambar 5,2 x 4,91 in di kiri; dua kartu 5,98 x 2,35
+    in di kanan). Keduanya memakai surface putih, border `#E5E7EB`, radius
+    6 persen, tanpa strip dekorasi.
+  - `CardIR` mendapat `bullets`; body menjadi opsional dan minimal satu dari
+    body/bullets wajib. Schema menerima tepat 2 kartu untuk kedua layout baru,
+    maksimal 6 bullets, dan menolak bullets pada `cards-3`.
+  - Template dan checker menurunkan peran shape per layout: `bullets` hanya
+    ada pada `cards-2` dan `image-split-cards`. Token `cards2` dan
+    `split_cards` menyimpan geometri internal; tipografi tetap memakai
+    `cards.typography`.
+  - Binder mengisi body lalu bullets, mempertahankan bullet char, dan
+    memeriksa kapasitas keduanya dengan pesan **DECK-FIT** di
+    `slides[N].cards[i].body` atau `slides[N].cards[i].bullets`.
+  - Verifier memeriksa jumlah kartu, surface, peran teks, bullet char,
+    picture image-split-cards, dan tidak ada placeholder.
+  - Saran `DECK-FLAT` kini menyebut `cards-2` dan `image-split-cards` karena
+    keduanya sudah ada di `LAYOUT_NAMES`.
+- Rebaseline:
+  - Template indigo `0928e32650557ca2e55660355bb30c3528a7d65d67a52e788d123ef39f701fd8`,
+    hitam `6a6e37ddc00c19b00a4f61a60f86910c2960e3fa74d0c1be6f32f682abac5631`.
+  - Demo indigo `7623611e6e475e4dedf8a6bd1c752033902d71b29b726353dee8adedc78ddb75`,
+    demo hitam `356abbfee2a2cc2526367c36110f9a9dfaafbd06101349952a24f1d82ff691d5`.
+    Demo tidak memakai layout baru; hash berubah karena template berubah.
+  - Baseline DOCX tidak berubah.
+- Contoh pesan DECK-FIT:
+  - `slides[0].cards[0].body: body kartu 'card1_body' meluap setelah wrap
+    (28 baris): butuh 423.4 pt, tersedia 86.4 pt`
+  - `slides[0].cards[0].bullets: bullets kartu 'card1_bullets' meluap setelah
+    wrap (36 baris): butuh 544.3 pt, tersedia 93.6 pt`
+  - Kartu image-split-cards yang lebih pendek dapat menolak tiga baris bullets:
+    `slides[0].cards[1].bullets: bullets kartu 'card2_bullets' meluap setelah
+    wrap (3 baris): butuh 45.4 pt, tersedia 30.2 pt`
+- Catatan gate:
+  - `uv run python tools/deck_template/build.py` dan `--check`: kedua template
+    cocok dengan manifest.
+  - `uv run autooffice check examples/demo-deck/deck.yaml`: bersih.
+  - Build demo indigo dan hitam: 30 slide, 4 chart, 3 tabel, 4 gambar,
+    0 warning; dua build byte-identik.
+  - `uv run python tools/quality/check_deck_corpus.py`: 2 artefak lulus.
+  - `uv run pytest tests/deck tests/design tests/tools/test_deck_template.py
+    tests/tools/test_deck_template_checker.py tests/tools/test_deck_corpus.py
+    -q`: 999 passed.
+  - `uv run python tools/quality/gen_docs.py` dan `--check`: 6 blok sinkron.
+  - `uv run python tools/quality/gate.py`: exit 0; pytest penuh 2810 passed,
+    1 skipped, 1 deselected; coverage 92,02%.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/contracts/block-spec.md`,
+    `docs/contracts/deck-ir.md`, `docs/contracts/deck-quality.md`,
+    `docs/contracts/deck-schema.md`, `docs/contracts/design-token.md`,
+    `docs/contracts/layout-spec.md`, `docs/contracts/pptx-renderer.md`,
+    `docs/decisions/0030-deck-quality.md`, `docs/dev/baseline.md`,
+    `docs/dev/deck-baseline.json`, `docs/dev/lanes/deck-flat.md`,
+    `docs/dev/lanes/deck-v2.md`, `docs/format/panduan-deck.md`,
+    `docs/user/deck-authoring.md`, `examples/demo-deck/README.md`.
+  - `src/autooffice/deck/config/schema.py`,
+    `src/autooffice/deck/contracts/template.py`,
+    `src/autooffice/deck/copy/checker.py`,
+    `src/autooffice/deck/data/template-spec.yaml`,
+    `src/autooffice/deck/data/templates/*`,
+    `src/autooffice/deck/model/ir.py`,
+    `src/autooffice/deck/quality/flat.py`,
+    `src/autooffice/deck/render/binder.py`,
+    `src/autooffice/deck/render/build.py`,
+    `src/autooffice/deck/template/contract.py`,
+    `src/autooffice/deck/template/spec.py`,
+    `src/autooffice/deck/verify/output.py`,
+    `src/autooffice/design/data/tokens.yaml`,
+    `src/autooffice/design/theme.py`, `src/autooffice/design/tokens.py`,
+    `tools/deck_template/build.py`, `tools/quality/check_deck_template.py`.
+  - `tests/cli/test_deck_flat.py`, `tests/deck/test_cards2_layout.py`,
+    `tests/deck/test_packaging.py`, `tests/deck/test_quality_flat.py`,
+    `tests/deck/test_template_contract.py`, `tests/deck/test_template_spec.py`,
+    `tests/design/test_themes.py`, `tests/tools/test_deck_corpus.py`,
+    `tests/tools/test_deck_template.py`,
+    `tests/tools/test_deck_template_checker.py`.
+
+## 2026-12-01 - Tutup temuan review cards-2
+
+- Fase/lane: lanjutan Wave 2 kartu, branch `feat/cards-2`, HEAD awal
+  `18c3dbf`.
+- Masalah:
+  - `bullets` kartu menerima newline internal; binder meratakan newline
+    sedangkan verifier membandingkan teks mentah, sehingga input schema-valid
+    dapat gagal `DECK-OUTPUT`.
+  - Beberapa dokumen masih menyebut 18 layout.
+  - `docs/contracts/layout-spec.md` menyebut jumlah shape kartu baru secara
+    keliru, dan `docs/contracts/deck-schema.md` belum memisahkan field
+    `cards-3` dari `cards-2`/`image-split-cards`.
+  - Belum ada pemeriksaan satu baris untuk judul kartu.
+  - `CARD_COUNT` dan `CARD_REQUIRED_FIELDS` diekspor tetapi tidak dipakai.
+- Resolusi:
+  - `_card_bullets` menolak `\n`, `\r`, dan `\r\n` dengan `DECK-SCHEMA` pada
+    path `slides[N].cards[i].bullets[j]`.
+  - README dan README generator tidak lagi menyalin jumlah layout; katalog
+    generated di `docs/contracts/layout-spec.md` menjadi rujukan.
+  - Kontrak layout menuliskan enam peran teks `cards-3` dan tujuh peran teks
+    `cards-2`/`image-split-cards`; kontrak schema memisahkan field per layout.
+  - Copy checker mendokumentasikan field kartu yang diperiksa, termasuk
+    locator `sXX.cards[i].bullets[j]`.
+  - Binder memeriksa judul kartu maksimal satu baris dan gagal `DECK-FIT` di
+    `slides[N].cards[i].title`.
+  - `CARD_COUNT` dan `CARD_REQUIRED_FIELDS` dihapus dari definisi dan ekspor.
+  - Test baru mencakup newline bullets, judul kartu hilang, bullets kosong,
+    overflow title/body/bullets, body+bullets bersamaan, gambar top-align/
+    contain, z-order surface, serta fill/border/radius kartu.
+- Catatan gate:
+  - `uv run pytest tests/deck tests/cli tests/tools/test_deck_template.py -q`:
+    1182 passed.
+  - `uv run python tools/quality/gen_docs.py` dan `--check`: 6 blok sinkron.
+  - `uv run python tools/quality/check_docs.py`: 95 dokumen, 595 tautan,
+    37 TOC, 0 broken.
+  - `uv run python tools/quality/gate.py`: exit 0; pytest penuh 2822 passed,
+    1 skipped, 1 deselected.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `README.md`, `tools/deck_template/README.md`,
+    `docs/contracts/block-spec.md`, `docs/contracts/copy.md`,
+    `docs/contracts/deck-schema.md`, `docs/contracts/layout-spec.md`,
+    `docs/contracts/pptx-renderer.md`, `docs/format/panduan-deck.md`,
+    `docs/user/deck-authoring.md`.
+  - `src/autooffice/deck/config/schema.py`,
+    `src/autooffice/deck/render/binder.py`,
+    `src/autooffice/deck/template/spec.py`, `src/autooffice/design/theme.py`,
+    `src/autooffice/design/tokens.py`, `tools/deck_template/build.py`.
+  - `tests/deck/test_cards2_layout.py`, `tests/deck/test_copy_transcript.py`.

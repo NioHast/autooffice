@@ -94,10 +94,16 @@ yang menerima `text`, `code`, dan `quote`, memakai urutan tetap:
 - `q1` sampai `q4`: mapping `heading` dan `text`, keduanya wajib.
 - `summary`: metric `value` dan `label`; `status` tidak diterima.
 - `kpi1` sampai `kpi4`: metric `value`, `label`, dan `status` opsional.
-- `cards`: khusus layout `cards-3`, berupa array tepat tiga item. Setiap item
-  memiliki `title` dan `body` wajib serta `kicker`, `metric`, `metric_label`,
-  dan `source` opsional. Ini payload komposisi layout, bukan tipe block baru;
-  `cards` pada layout lain ditolak `DECK-UNKNOWN-KEY`.
+- `cards`: khusus layout `cards-3`, `cards-2`, dan `image-split-cards`.
+  `cards-3` menerima tepat tiga item; `cards-2` dan `image-split-cards`
+  menerima tepat dua item. Setiap item memiliki `title` wajib, minimal satu
+  dari `body` atau `bullets`, serta `kicker`, `metric`, `metric_label`, dan
+  `source` opsional. `bullets` berisi 1 sampai 6 teks satu baris, hanya
+  diterima pada `cards-2` dan `image-split-cards`, dan dirender sebagai
+  paragraf berbutir; newline internal ditolak `DECK-SCHEMA`. Bila `body` juga
+  ada, body tampil lebih dulu. Ini payload
+  komposisi layout, bukan tipe block baru; `cards` pada layout lain ditolak
+  `DECK-UNKNOWN-KEY`.
 - `group1` sampai `group3`: array 1 sampai 5 teks untuk baris TOC bernomor.
   Nomor dihitung global oleh binder dan bukan bagian payload.
 - `items`: array 1 sampai 7 teks untuk layout `list`. Nomor dihitung binder;
@@ -150,8 +156,9 @@ mengulang rumus itu. Yang menjadi aturan block:
 - Semua varian tabel memakai pemeriksaan kapasitas yang sama.
 - Code memakai wrap mati, indentasi spasi, dan menolak tab.
 - Quote memakai wrap aktif dan menghitung baris `source`.
-- Body kartu `cards-3` memakai metrik font, wrap, dan tinggi shape dari token;
-  overflow menghasilkan **DECK-FIT** di `slides[N].cards[i].body`.
+- Body dan bullets kartu memakai metrik font, wrap, dan tinggi shape dari
+  token; overflow menghasilkan **DECK-FIT** di `slides[N].cards[i].body` atau
+  `slides[N].cards[i].bullets`.
 - Baris TOC/list memakai wrap maksimal tiga baris dan tinggi band yang dibagi
   merata; overflow menghasilkan **DECK-FIT** di `slides[N].groupX[i]` atau
   `slides[N].items[i]`.
@@ -212,7 +219,7 @@ mengulang rumus itu. Yang menjadi aturan block:
 | Code dan quote memvalidasi field wajib serta field asing; `language` dan tab hanya ditolak pada code. | `tests/deck/test_schema.py` |
 | Code menolak baris melebihi kapasitas monospace, termasuk karakter lebar; quote menolak wrap yang melebihi area. | `tests/deck/test_components.py` |
 | Tabel menghitung token panjang tanpa spasi dan code/quote menghitung karakter lebar. | `tests/deck/test_components.py` |
-| Semua overflow tabel, code, quote, body kartu, TOC, dan list menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py`, `tests/deck/test_toc_list_layout.py` |
+| Semua overflow tabel, code, quote, title/body/bullets kartu, TOC, dan list menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py`, `tests/deck/test_toc_list_layout.py` |
 | TOC 1..5 label per grup dan list 1..7 butir membentuk baris bernomor dengan divider. | `tests/deck/test_toc_list_layout.py` |
 | Kapasitas code dan quote diuji lewat build serta verifier end-to-end. | `tests/deck/test_build.py` |
 | Tabel native dan chart native terdeteksi pada output. | `tests/deck/test_build.py`, `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |

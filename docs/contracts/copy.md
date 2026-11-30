@@ -38,9 +38,11 @@ opsional, dan pesan. Checker tidak mengubah IR dan tidak menulis berkas.
 - Tidak ada flag untuk melewati checker. Pengecualian hanya `copy.yaml`.
 
 Teks yang diperiksa pada slide: field teks, heading/text `point`/`step`,
-`items` bullet, `value`/`label` metric, sel tabel, serta `title`, `unit`,
-`categories`, dan `legend` chart. `alt` gambar tidak diperiksa oleh copy
-checker.
+`items` bullet, `value`/`label` metric, sel tabel, field kartu `title`,
+`body`, `bullets`, `kicker`, `metric`, `metric_label`, dan `source`, serta
+`title`, `unit`, `categories`, dan `legend` chart. `alt` gambar tidak
+diperiksa oleh copy checker. Butir kartu memakai locator
+`sXX.cards[i].bullets[j]` dan allow-key yang sama.
 
 ## Rule aktif
 
@@ -163,6 +165,7 @@ Aturan schema:
 | --- | --- |
 | Tiga rule aktif, severity default, dan `off`. | `tests/deck/test_copy_config_edges.py`, `tests/deck/test_copy_transcript.py` |
 | Frasa terlarang, dash, dan panjang kalimat. | `tests/deck/test_copy_transcript.py` |
+| Field kartu diperiksa dengan locator `sXX.cards[i].bullets[j]` dan allow-key per butir. | `tests/deck/test_copy_transcript.py` |
 | `extra` per bahasa dan normalisasi. | `tests/deck/test_copy_config_edges.py` |
 | `allow` dengan locator dan reason. | `tests/deck/test_copy_transcript.py` |
 | Rule tidak didukung ditolak saat load. | `tests/deck/test_copy_config_edges.py` |

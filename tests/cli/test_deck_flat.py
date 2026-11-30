@@ -69,8 +69,8 @@ def test_check_json_reports_code_path_and_message(
     assert PROSE_RECOMMENDATION in issues[0]["message"]
     assert NO_VISUAL_RECOMMENDATION in issues[1]["message"]
     assert PROSE_RECOMMENDATION in issues[2]["message"]
-    assert all("cards-2" not in issue["message"] for issue in issues)
-    assert all("image-split-cards" not in issue["message"] for issue in issues)
+    assert all("cards-2" in issue["message"] for issue in issues)
+    assert all("image-split-cards" in issue["message"] for issue in issues)
 
 
 def test_build_fails_before_writing_output(

@@ -43,9 +43,13 @@ VISUAL_LAYOUTS: frozenset[str] = frozenset(VISUAL_LAYOUT_NAMES)
 AVAILABLE_VISUAL_LAYOUT_NAMES: tuple[str, ...] = tuple(
     name for name in VISUAL_LAYOUT_NAMES if name in LAYOUT_NAMES
 )
-PROSE_RECOMMENDATION = "Gunakan cards-3, image-split, table, chart, atau list untuk bagian ini."
+PROSE_RECOMMENDATION = (
+    "Gunakan cards-2, cards-3, image-split, image-split-cards, table, chart, "
+    "atau list untuk bagian ini."
+)
 NO_VISUAL_RECOMMENDATION = (
-    "Gunakan image-split, diagram, table, chart, atau cards-3 untuk bagian ini."
+    "Gunakan image-split, image-split-cards, cards-2, cards-3, diagram, table, "
+    "atau chart untuk bagian ini."
 )
 
 RULE_PROSE_RATIO = "prose-ratio"

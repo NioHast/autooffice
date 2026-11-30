@@ -7,6 +7,8 @@ import pytest
 
 from autooffice.cli.main import main
 from autooffice.deck.copy import (
+    AllowEntry,
+    CopyConfig,
     CopyConfigError,
     Diagnostic,
     check_copy,
@@ -125,6 +127,45 @@ def test_card_body_uses_card_locator_and_copy_rules() -> None:
         ("dash", "cards[0].body"),
     ]
     assert all(item.locator == "s01.cards[0].body" for item in diagnostics)
+
+
+def test_card_bullets_use_per_item_locator_and_allow_key() -> None:
+    card = CardIR(
+        title="Judul bersih",
+        bullets=("Solusi terbaik untuk tim.", "Butir bersih."),
+    )
+    deck = DeckIR(
+        schema="autooffice.deck/v2",
+        meta={"title": "Uji", "author": "Penulis"},
+        theme_name="indigo",
+        slides=(
+            SlideIR(
+                slide_id="s01",
+                layout="cards-2",
+                order=0,
+                blocks=(),
+                cards=(card,),
+            ),
+        ),
+    )
+
+    diagnostics = check_copy(deck)
+
+    assert [(item.rule, item.block_id) for item in diagnostics] == [
+        ("banned_phrases", "cards[0].bullets[0]")
+    ]
+    assert diagnostics[0].locator == "s01.cards[0].bullets[0]"
+
+    config = CopyConfig(
+        allow=(
+            AllowEntry(
+                key="s01.cards[0].bullets[0]",
+                rules=("banned_phrases",),
+                reason="Butir contoh yang disengaja.",
+            ),
+        )
+    )
+    assert check_copy(deck, config) == ()
 
 
 def test_em_dash_and_en_dash_are_errors() -> None:

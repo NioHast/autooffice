@@ -39,6 +39,8 @@ LAYOUT_ORDER = (
     "comparison",
     "matrix",
     "cards-3",
+    "cards-2",
+    "image-split-cards",
     "list",
 )
 REQUIRED_SLOTS = {
@@ -71,6 +73,8 @@ REQUIRED_SLOTS = {
         "q4",
     ),
     "cards-3": ("kicker", "title"),
+    "cards-2": ("kicker", "title"),
+    "image-split-cards": ("kicker", "title", "image1"),
     "list": ("kicker", "title", "items"),
 }
 NEW_LAYOUTS = (
@@ -81,6 +85,8 @@ NEW_LAYOUTS = (
     "comparison",
     "matrix",
     "cards-3",
+    "cards-2",
+    "image-split-cards",
     "list",
 )
 MIN_ONE_OF = {
@@ -153,6 +159,8 @@ def _expected_shapes(spec: dict[str, object]) -> dict[str, dict[str, str]]:
                 shapes[f"ph_{area_name}_kicker"] = str(slot["sample_kicker"])
                 shapes[f"ph_{area_name}_title"] = str(slot["sample"])
                 shapes[f"ph_{area_name}_body"] = str(slot["sample_body"])
+                if layout_id != "cards-3":
+                    shapes[f"ph_{area_name}_bullets"] = str(slot["sample_bullets"])
                 shapes[f"ph_{area_name}_metric"] = str(slot["sample_metric"])
                 shapes[f"ph_{area_name}_metric_label"] = str(slot["sample_metric_label"])
                 shapes[f"ph_{area_name}_source"] = str(slot["sample_source"])
@@ -240,7 +248,7 @@ def test_template_catalog_contains_all_contract_layouts() -> None:
     spec = _load_spec()
 
     assert tuple(spec["layouts"]) == LAYOUT_ORDER
-    assert len(LAYOUT_ORDER) == 18
+    assert len(LAYOUT_ORDER) == 20
 
 
 @pytest.mark.parametrize("theme", THEME_NAMES)

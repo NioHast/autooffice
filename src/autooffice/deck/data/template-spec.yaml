@@ -161,6 +161,23 @@ layouts:
       - {name: card1, x: 0.9, y: 1.95, width: 3.71, height: 4.03, surface: card}
       - {name: card2, x: 4.81, y: 1.95, width: 3.71, height: 4.03, surface: card}
       - {name: card3, x: 8.72, y: 1.95, width: 3.71, height: 4.03, surface: card}
+  cards-2:
+    frame: true
+    align: left
+    areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
+      - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: card1, x: 0.9, y: 1.95, width: 5.60, height: 4.91, surface: card}
+      - {name: card2, x: 6.83, y: 1.95, width: 5.60, height: 4.91, surface: card}
+  image-split-cards:
+    frame: true
+    align: left
+    areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
+      - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: image1, x: 0.9, y: 1.95, width: 5.2, height: 4.91}
+      - {name: card1, x: 6.45, y: 1.95, width: 5.98, height: 2.35, surface: card}
+      - {name: card2, x: 6.45, y: 4.51, width: 5.98, height: 2.35, surface: card}
   list:
     frame: true
     areas:
@@ -246,6 +263,7 @@ slots:
     sample: "Judul kartu pertama"
     sample_kicker: "PAPER UTAMA"
     sample_body: "Ringkasan isi kartu yang menjelaskan konteks utama."
+    sample_bullets: "Butir pertama\nButir kedua"
     sample_metric: "114(1)"
     sample_metric_label: "Engineering Proceedings"
     sample_source: "DOI: 10.3390/engproc2025114010"
@@ -256,6 +274,7 @@ slots:
     sample: "Judul kartu kedua"
     sample_kicker: "METODE"
     sample_body: "Ringkasan isi kartu yang menjelaskan konteks utama."
+    sample_bullets: "Butir pertama\nButir kedua"
     sample_metric: "114(1)"
     sample_metric_label: "Engineering Proceedings"
     sample_source: "DOI: 10.3390/engproc2025114010"
@@ -266,6 +285,7 @@ slots:
     sample: "Judul kartu ketiga"
     sample_kicker: "PENDAMPING"
     sample_body: "Ringkasan isi kartu yang menjelaskan konteks utama."
+    sample_bullets: "Butir pertama\nButir kedua"
     sample_metric: "114(1)"
     sample_metric_label: "Engineering Proceedings"
     sample_source: "DOI: 10.3390/engproc2025114010"

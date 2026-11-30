@@ -23,7 +23,7 @@ menyalin seluruh tabelnya agar tidak basi.
 - [Slide dan area](#slide-dan-area)
 - [Area dan grid](#area-dan-grid)
 - [Katalog layout](#katalog-layout)
-- [Kartu cards-3](#kartu-cards-3)
+- [Kartu cards-3, cards-2, dan image-split-cards](#kartu-cards-3-cards-2-dan-image-split-cards)
 - [Bentuk slot khusus](#bentuk-slot-khusus)
 - [Teks, bullet, dan math](#teks-bullet-dan-math)
 - [Chart](#chart)
@@ -105,7 +105,7 @@ ditulis. Tidak ada token, path output, ID Google, atau state build di `meta`.
 ## Slide dan area
 
 Setiap slide wajib punya `id` berpola `^s[0-9]{2,}$` dan unik. Field `layout`
-wajib dan harus salah satu dari 18 nama layout. Field `note` opsional; isinya
+wajib dan harus salah satu dari 20 nama layout. Field `note` opsional; isinya
 menjadi speaker notes, bukan teks di kanvas. Semua layout non-cover wajib
 menulis `kicker`; cover menerima kicker opsional. Kicker wajib muat satu baris;
 build gagal **DECK-FIT** di `slides[N].kicker` bila kicker membungkus ke judul.
@@ -126,7 +126,7 @@ spec v2 dan divalidasi oleh `LAYOUT_RULES` di
 
 ## Area dan grid
 
-Spec v2 mendukung **grid areas** dan **frame absolut**. Katalog 18 layout
+Spec v2 mendukung **grid areas** dan **frame absolut**. Katalog 20 layout
 memakai frame untuk header yang konsisten: judul `0,78–1,80 in` dan konten
 mulai `1,95 in`. Layout grid tetap tersedia untuk data template lain:
 
@@ -184,15 +184,18 @@ spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
   kontak, dan nomor slide.
 - `prose` menaruh teks langsung di atas background, tanpa kartu. Area `body`
   memakai lebar 9,5 inci dari x 0,9 inci dan tinggi 1,95 sampai 6,86 inci;
-  beberapa paragraf diperbolehkan, sedangkan pemecahan ke `cards-3` atau
-  `list` adalah keputusan author.
+  beberapa paragraf diperbolehkan, sedangkan pemecahan ke kartu atau `list`
+  adalah keputusan author.
 - Judul layout `content` dan `table` wajib muat satu baris; build gagal
   **DECK-FIT** bila judul membungkus, tanpa memotong atau mengecilkan font.
 - Layout isi, penutup, dan media mengikuti area yang dideklarasikan spec.
 - `background` memakai tiga objek `point`; `flow` memakai empat objek `step`;
   `matrix` memakai empat objek kuadran.
-- `cards-3` menampilkan tiga kartu sejajar. Slide wajib memakai `kicker`,
-  `title`, field `cards` berisi tepat tiga item, dan `note` speaker opsional.
+- `cards-3` menampilkan tiga kartu sejajar; `cards-2` menampilkan dua kartu
+  lebar. Keduanya wajib memakai `kicker`, `title`, dan field `cards` dengan
+  jumlah item tetap. `image-split-cards` menampilkan gambar di kiri serta dua
+  kartu bertumpuk di kanan, sehingga wajib memuat `image1` dengan `source`
+  dan `alt`. `note` menjadi speaker notes pada ketiganya.
 - `toc` menampilkan tiga kartu grup berisi baris bernomor; `list` menampilkan
   satu kolom 1 sampai 7 butir bernomor. Speaker notes mengikuti aturan umum
   seperti layout lain.
@@ -203,42 +206,67 @@ spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
 Nama layout dan area adalah kontrak. Layout asing atau area di luar layout
 ditolak dengan `DECK-SCHEMA`/`DECK-UNKNOWN-KEY` yang menyebut path field.
 
-## Kartu cards-3
+## Kartu cards-3, cards-2, dan image-split-cards
 
-`cards-3` adalah payload komposisi, bukan block. Setiap item kartu memiliki
-hierarki sendiri:
+`cards-3`, `cards-2`, dan `image-split-cards` memakai payload komposisi
+`cards`, bukan block. Setiap item kartu memiliki hierarki sendiri:
 
 ```yaml
 - id: s03
-  layout: cards-3
-  kicker: "PAPER ACUAN"
-  title: "Dasar Studi"
+  layout: cards-2
+  kicker: "EVALUASI"
+  title: "Kelebihan dan Kekurangan"
   cards:
-    - kicker: "PAPER UTAMA"
-      title: "Manugu dan Gupta (2025)"
-      body: "Studi kasus gudang pemasok komponen ke lini."
-      metric: "114(1)"
-      metric_label: "Engineering Proceedings"
-      source: "DOI: 10.3390/engproc2025114010"
-    - kicker: "METODE"
-      title: "Campuran"
-      body: "Observasi, diskusi, dan data sebelum-sesudah."
-      source: "Manugu dan Gupta (2025)"
-    - kicker: "PENDAMPING"
-      title: "Empat paper"
-      body: "Kerangka tiga lapis dan hambatan adopsi."
-      source: "Tavana dkk.; Akinbamini dkk."
+    - kicker: "KELEBIHAN"
+      title: "Data lapangan"
+      body: "Data sebelum-sesudah, angka operasional jelas."
+      metric: "265"
+      metric_label: "Temuan"
+      source: "Laporan internal"
+    - kicker: "KEKURANGAN"
+      title: "Satu perusahaan"
+      bullets:
+        - "Tanpa pembanding dan tanpa uji statistik."
+        - "Angka tidak konsisten: 265 vs 269."
   note: "Status: paper konferensi Scopus Q3."
 ```
 
-- `cards` wajib berisi tepat tiga item; jumlah lain ditolak `DECK-SCHEMA`.
-- Setiap item wajib memuat `title` dan `body`.
+`image-split-cards` memakai payload yang sama, ditambah gambar wajib:
+
+```yaml
+- id: s04
+  layout: image-split-cards
+  kicker: "MODEL DATA"
+  title: "Struktur Data"
+  image1:
+    source: "assets/erd.png"
+    alt: "Diagram relasi sembilan entitas"
+  cards:
+    - kicker: "ENTITAS INTI"
+      title: "Klaim dan temuan"
+      body: "Sembilan entitas menyimpan klaim dan temuan."
+    - kicker: "RETENSI DATA"
+      title: "Agregat non-identitas"
+      bullets: ["Data agregat tanpa identitas.", "Retensi mengikuti arsip."]
+  note: "Speaker notes untuk model data."
+```
+
+- `cards-3` wajib berisi tepat tiga item; `cards-2` dan `image-split-cards`
+  wajib berisi tepat dua item. Jumlah lain ditolak `DECK-SCHEMA`.
+- Setiap item wajib memuat `title` dan minimal satu dari `body` atau
+  `bullets`. `bullets` menerima 1 sampai 6 butir satu baris dan hanya tersedia
+  pada `cards-2` serta `image-split-cards`; newline internal ditolak
+  `DECK-SCHEMA`. Bila `body` dan `bullets` keduanya ada, body tampil lebih
+  dulu.
 - `kicker`, `metric`, `metric_label`, dan `source` opsional. Shape opsional
   yang kosong tidak ditampilkan.
+- `image-split-cards` wajib memuat `image1` dengan `source` dan `alt`.
+  Gambar memakai contain, rata atas, dan tidak di-crop.
 - Kunci asing pada item ditolak `DECK-UNKNOWN-KEY`. Field `cards` pada layout
   lain juga ditolak `DECK-UNKNOWN-KEY`.
-- Body kartu yang tidak muat setelah wrap ditolak **DECK-FIT** dengan path
-  `slides[N].cards[i].body`; tidak ada pengecilan font atau pemotongan teks.
+- Body atau bullets kartu yang tidak muat setelah wrap ditolak **DECK-FIT**
+  dengan path `slides[N].cards[i].body` atau
+  `slides[N].cards[i].bullets`; tidak ada pengecilan font atau pemotongan teks.
 - Semua field kartu adalah teks biasa, bukan math. `$5` dan `$x$` diterima
   dan dirender literal; jangan menulis `\$` karena backslash ikut tersimpan.
 
@@ -511,7 +539,7 @@ Ringkasan aturannya:
 | --- | --- |
 | Prosa terlalu banyak | Lebih dari 30 persen slide isi, deck minimal 4 slide. |
 | Satu layout terlalu dominan | Lebih dari 50 persen slide isi, deck minimal 6 slide. |
-| Tanpa layout visual | Tidak ada `table`, `chart`, `diagram`, `cards-3`, `flow`, `matrix`, `comparison`, layout gambar, atau varian split-nya. |
+| Tanpa layout visual | Tidak ada `table`, `chart`, `diagram`, `cards-2`, `cards-3`, `image-split-cards`, `flow`, `matrix`, `comparison`, layout gambar, atau varian split-nya. |
 | Prosa berurutan | Tiga slide prosa atau lebih berturut-turut. |
 
 Slide isi adalah semua slide kecuali `cover` dan `closing`. Rasio memakai slide
@@ -523,21 +551,20 @@ Contoh pesan:
 
 ```text
 [DECK-FLAT] slides[1,2,3]: 3 slide prose berurutan pada slides[1,2,3]
-(urutan: s02, s03, s04). Gunakan cards-3, image-split, table, chart, atau list
-untuk bagian ini.
+(urutan: s02, s03, s04). Gunakan cards-2, cards-3, image-split,
+image-split-cards, table, chart, atau list untuk bagian ini.
 ```
 
 Perbaiki dengan menyisipkan layout visual atau memecah rangkaian. Pilihan yang
-tersedia: `cards-3`, `image-split`, `table`, `chart`, `diagram`, `comparison`,
-`matrix`, `flow`, `image-full`, atau `chart-split`. Layout
-`list` bukan visual untuk aturan ini, tetapi tetap berguna sebagai pemutus
-rangkaian prosa.
+tersedia: `cards-2`, `cards-3`, `image-split`, `image-split-cards`, `table`,
+`chart`, `diagram`, `comparison`, `matrix`, `flow`, `image-full`, atau
+`chart-split`. Layout `list` bukan visual untuk aturan ini, tetapi tetap
+berguna sebagai pemutus rangkaian prosa.
 
 Untuk deck tanpa layout visual, saran yang dipakai adalah `image-split`,
-`diagram`, `table`, `chart`, atau `cards-3`. `cards-2` dan
-`image-split-cards` belum tersedia di `LAYOUT_NAMES`, jadi belum disarankan dan
-belum bisa dipakai. Build dan Slides gagal sebelum output atau state ditulis;
-tidak ada PPTX atau workspace parsial yang ditinggalkan.
+`image-split-cards`, `cards-2`, `cards-3`, `diagram`, `table`, atau `chart`.
+Build dan Slides gagal sebelum output atau state ditulis; tidak ada PPTX atau
+workspace parsial yang ditinggalkan.
 
 ## Gambar
 

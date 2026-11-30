@@ -52,7 +52,8 @@ class BlockIR:
 @dataclass(frozen=True, slots=True)
 class CardIR:
     title: str
-    body: str
+    body: str | None = None
+    bullets: tuple[str, ...] = ()
     kicker: str | None = None
     metric: str | None = None
     metric_label: str | None = None
@@ -81,8 +82,8 @@ class DeckIR:
 `payload` adalah mapping immutable berisi field spesifik slot. `chart` hanya
 diisi untuk block chart. `TableIR` juga tersedia sebagai bentuk tabel native
 yang dipakai binder; ukuran tampil disimpan sebagai `size` (`s`, `m`, `l`;
-default `m`). `CardIR` menyimpan satu kartu `cards-3`; `SlideIR.cards` kosong
-untuk layout lain.
+default `m`). `CardIR` menyimpan satu kartu layout kartu beserta body opsional
+dan `bullets`; `SlideIR.cards` kosong untuk layout non-kartu.
 
 `SlideIR` tidak memiliki field `source` untuk media atau kutipan. `source` hanya
 ada di dalam
@@ -100,8 +101,9 @@ dirender sebagai baris caption. `code`, `text`, `bullets`, `metric`, `table`,
 - `BlockIR.slot` adalah nama area layout, bukan ID block author.
 - `BlockIR.kind` hanya tipe renderer yang dikenal: text, bullets, metric,
   table, chart, image, code, quote. `kind: diagram` ditolak `DECK-SCHEMA`.
-- `SlideIR.cards` berisi tepat tiga `CardIR` hanya pada layout `cards-3`;
-  layout lain memakai tuple kosong.
+- `SlideIR.cards` berisi kartu hanya pada `cards-3` (tiga), `cards-2` (dua),
+  dan `image-split-cards` (dua); layout lain memakai tuple kosong. Setiap
+  `CardIR` wajib punya `title` dan minimal satu dari `body`/`bullets`.
 - Tidak ada `source` pada level `SlideIR` atau `DeckIR`; `source` payload
   image adalah path media, sedangkan `source` payload quote adalah atribusi
   teks.
