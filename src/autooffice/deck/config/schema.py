@@ -24,7 +24,8 @@ TABLE_SIZES: tuple[str, ...] = ("s", "m", "l")
 MAX_TABLE_COLUMNS = 12
 MAX_TABLE_ROWS = 30
 SLIDE_ID_PATTERN = re.compile(r"^s[0-9]{2,}$")
-SLIDE_FIELDS = frozenset({"id", "layout", "notes"})
+SLIDE_FIELDS = frozenset({"id", "layout", "note", "notes"})
+KICKER_SLOT = "kicker"
 COVER_FIELDS = frozenset({"role"})
 CARDS_LAYOUT = "cards-3"
 CARD_COUNT = 3
@@ -191,6 +192,15 @@ def _text(value: object, path: str) -> str:
     if not text:
         _fail(DECK_SCHEMA, path, "wajib berisi teks tidak kosong")
     return text
+
+
+def _speaker_note(value: object, path: str) -> str | None:
+    """Validasi note speaker: teks tidak kosong atau false untuk kosong."""
+    if value is False:
+        return None
+    if isinstance(value, str):
+        return _text(value, path)
+    _fail(DECK_SCHEMA, path, "wajib berupa teks atau false")
 
 
 def _math_text(value: object, path: str) -> str:
@@ -795,6 +805,32 @@ def _slide_cards(
     return _cards_payload(_require(mapping, "cards", path), _field(path, "cards"))
 
 
+def _slide_notes(mapping: Mapping[str, object], path: str) -> str | None:
+    """Baca note speaker; ``notes`` lama tetap diterima sebagai alias."""
+    if "note" in mapping and "notes" in mapping:
+        _fail(
+            DECK_SCHEMA,
+            _field(path, "note"),
+            "note dan notes tidak boleh ditulis bersamaan; gunakan note",
+        )
+    if "note" in mapping:
+        return _speaker_note(mapping["note"], _field(path, "note"))
+    if "notes" in mapping:
+        return _speaker_note(mapping["notes"], _field(path, "notes"))
+    return None
+
+
+def _require_kicker(layout: str, mapping: Mapping[str, object], path: str) -> None:
+    """Tegakkan kicker wajib pada semua layout non-cover."""
+    if layout == "cover" or KICKER_SLOT in mapping:
+        return
+    _fail(
+        DECK_SCHEMA,
+        _field(path, KICKER_SLOT),
+        "kicker wajib diisi pada layout non-cover",
+    )
+
+
 def _slide(
     value: object,
     index: int,
@@ -823,9 +859,8 @@ def _slide(
     extra = {"cards"} if layout == CARDS_LAYOUT else set()
     allowed = SLIDE_FIELDS | {rule.name for rule in rules} | _cover_fields(layout) | extra
     _reject_unknown(mapping, frozenset(allowed), path)
-    notes = None
-    if "notes" in mapping:
-        notes = _text(mapping["notes"], _field(path, "notes"))
+    _require_kicker(layout, mapping, path)
+    notes = _slide_notes(mapping, path)
     cards = _slide_cards(layout, mapping, path)
     blocks: list[BlockIR] = []
     present: set[str] = set()

@@ -65,10 +65,10 @@ def _deck_entries(
         if config.targets.notes and slide.notes is not None and slide.notes.strip():
             yield _TextEntry(
                 slide_id=slide.slide_id,
-                block_id="notes",
+                block_id="note",
                 text=slide.notes,
                 language=language,
-                allow_key=f"{slide.slide_id}.notes",
+                allow_key=f"{slide.slide_id}.note",
             )
 
 

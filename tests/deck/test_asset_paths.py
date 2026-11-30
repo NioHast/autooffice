@@ -28,6 +28,7 @@ def _deck_text(source: str) -> str:
         slides:
           - id: s01
             layout: image-full
+            kicker: KONTEKS
             title: Gambar
             image1: {{source: '{source}', alt: Foto}}
         """
@@ -234,6 +235,7 @@ theme:
 slides:
   - id: s01
     layout: diagram
+    kicker: KONTEKS
     title: Diagram
     diagram1: {source: 'assets\alur.png', alt: Diagram alur}
 """,

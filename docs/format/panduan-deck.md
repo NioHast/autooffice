@@ -47,11 +47,11 @@ judul `y=0,78`, tinggi `1,02`, dan konten mulai `y=1,95`; cover memakai judul
 `1,28` dan closing tetap. Area grid punya `row`, `column`, `column_span`, dan
 `row_span` opsional; area frame punya `x`, `y`, `width`, dan `height`. Area
 tidak boleh bertumpuk dan harus berada di dalam kanvas. Nama area sama dengan
-nama slot author (`title`, `points`, `note`, dan seterusnya).
+nama slot author (`kicker`, `title`, `points`, dan seterusnya).
 
-Generator template menghitung posisi shape dari area dan token. Kicker pada
-layout isi memakai `y=0,55` tinggi `0,24`; chart memakai area `unit` 10 pt muted
-di bawah plot. Binder mempertahankan rect shape tersebut; ia tidak menghitung
+Generator template menghitung posisi shape dari area dan token. Kicker wajib
+pada setiap layout non-cover dan memakai `y=0,55`, tinggi `0,24`, 11 pt bold
+accent, serta kapital; chart memakai area `unit` 10 pt muted di bawah plot. Binder mempertahankan rect shape tersebut; ia tidak menghitung
 ulang posisi dan tidak membuat shape area baru. Jangan menambah field `x`, `y`,
 `width`, `height`, `row`, `column`, `span`, `areas`, atau `position` di YAML
 author.

@@ -29,6 +29,7 @@ from aspose.slides_foss.drawing import Color
 from aspose.slides_foss.export import SaveFormat
 from lxml import etree
 from PIL import ImageFont
+from pptx import Presentation as PptxPresentation
 
 from autooffice.design.fonts import font_path
 from autooffice.design.theme import Theme, resolve_theme
@@ -224,7 +225,7 @@ def _contain_rect(
         picture_width = height * image_width / image_height
     return (
         rect.left + (width - picture_width) / 2,
-        rect.top + (height - picture_height) / 2,
+        rect.top,
         picture_width,
         picture_height,
     )
@@ -264,6 +265,15 @@ def _hide_chart_legends(path: Path, hidden: set[tuple[int, str]]) -> None:
         presentation.save(str(path), SaveFormat.PPTX)
     finally:
         presentation.dispose()
+
+
+def _write_speaker_notes(path: Path, notes: dict[int, str]) -> None:
+    """Tulis speaker notes per slide setelah seluruh part PPTX disimpan."""
+    presentation = PptxPresentation(str(path))
+    for index, text in sorted(notes.items()):
+        slide = presentation.slides[index]
+        slide.notes_slide.notes_text_frame.text = text
+    presentation.save(str(path))
 
 
 def _text_frame(shape: Any, shape_name: str) -> Any:
@@ -698,6 +708,7 @@ class AsposeBinder:
         self._current: Any = None
         self._slide_index = -1
         self._hidden_legends: set[tuple[int, str]] = set()
+        self._notes: dict[int, str] = {}
 
     def __enter__(self) -> AsposeBinder:
         return self
@@ -1102,16 +1113,14 @@ class AsposeBinder:
         placeholder.name = new_name
 
     def add_notes(self, text: str) -> None:
-        """Tambahkan notes slide pada slide aktif lewat portion tanpa reset format."""
-        notes_slide = self._require_current().notes_slide_manager.add_notes_slide()
-        notes_frame = notes_slide.notes_text_frame
-        if notes_frame is None:
+        """Catat speaker notes untuk slide aktif; ditulis setelah PPTX disimpan."""
+        if self._slide_index < 0:
             raise DeckError(
                 DECK_TEMPLATE,
-                "notes slide tidak memiliki text frame",
+                "belum ada slide aktif untuk notes",
                 path="notes",
             )
-        self._replace_paragraphs(notes_frame, _lines(text), "notes")
+        self._notes[self._slide_index] = text
 
     def save(self, path: Path) -> None:
         """Simpan PPTX final tanpa slide template asli."""
@@ -1120,6 +1129,7 @@ class AsposeBinder:
             presentation.slides.remove(template_slide)
         self._template_slides = []
         hidden_legends = set(self._hidden_legends)
+        notes = dict(self._notes)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             presentation.save(str(path), SaveFormat.PPTX)
@@ -1127,6 +1137,8 @@ class AsposeBinder:
             self.close()
         if hidden_legends:
             _hide_chart_legends(path, hidden_legends)
+        if notes:
+            _write_speaker_notes(path, notes)
 
     def close(self) -> None:
         """Lepas presentasi Aspose yang sedang terbuka."""
@@ -1138,6 +1150,7 @@ class AsposeBinder:
         self._current = None
         self._slide_index = -1
         self._hidden_legends = set()
+        self._notes = {}
 
     def _replace_paragraphs(
         self,

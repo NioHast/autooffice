@@ -39,6 +39,7 @@ theme:
 slides:
   - id: s01
     layout: image-full
+    kicker: KONTEKS
     title: Foto Kegiatan
     image1:
       source: assets/foto.png

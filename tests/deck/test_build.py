@@ -40,6 +40,7 @@ slides:
     author: Penulis Uji
   - id: s02
     layout: content
+    kicker: KONTEKS
     title: Isi
     points:
       - Satu
@@ -48,6 +49,7 @@ slides:
     note: Sumber internal
   - id: s03
     layout: table
+    kicker: DATA
     title: Tabel
     table1:
       columns: [Nama, Nilai]
@@ -56,6 +58,7 @@ slides:
         - [B, "2"]
   - id: s04
     layout: diagram
+    kicker: ALUR
     title: Diagram
     diagram1:
       source: assets/foto.png
@@ -72,6 +75,7 @@ theme:
 slides:
   - id: s01
     layout: kpi
+    kicker: METRIK
     title: KPI
     kpi1:
       value: "92%"
@@ -93,16 +97,18 @@ theme:
 slides:
   - id: s01
     layout: content
+    kicker: KONTEKS
     title: Isi
     points:
       - Satu
-    notes: |-
+    note: |-
       Baris pertama
       Baris kedua
 
       Baris keempat
   - id: s02
     layout: content
+    kicker: KONTEKS
     title: Tanpa Notes
     points:
       - Dua
@@ -119,6 +125,7 @@ theme:
 slides:
   - id: s01
     layout: chart
+    kicker: GRAFIK
     title: Penjualan
     chart1:
       kind: bar
@@ -129,12 +136,13 @@ slides:
           values: [10, 20]
   - id: s02
     layout: content
+    kicker: RUMUS
     title: Rumus
-    note: "Nilai $x+1$ benar"
     points:
-      - Satu
+      - "Nilai $x+1$ benar"
   - id: s03
     layout: diagram
+    kicker: ALUR
     title: Diagram
     diagram1:
       source: assets/foto.png
@@ -180,6 +188,7 @@ def _table_deck(
         "slides:\n"
         "  - id: s01\n"
         "    layout: table\n"
+        "    kicker: DATA\n"
         "    title: Tabel\n"
         "    table1: " + json.dumps(table, ensure_ascii=False) + "\n"
     )
@@ -197,6 +206,7 @@ def _prose_deck(body: dict[str, object]) -> str:
         "slides:\n"
         "  - id: s01\n"
         "    layout: prose\n"
+        "    kicker: PROSA\n"
         "    title: Prosa Uji\n"
         "    body: " + json.dumps(body, ensure_ascii=False) + "\n"
     )
@@ -388,6 +398,49 @@ def test_table_colors_follow_theme(tmp_path: Path, theme_name: str) -> None:
     assert color.get("val") == theme.colors.accent.lstrip("#").upper()
 
 
+def _table_run_properties(output: Path) -> list[etree._Element]:
+    """Kumpulkan elemen a:rPr setiap run di tabel native output."""
+    with zipfile.ZipFile(output) as archive:
+        parts = [
+            name
+            for name in archive.namelist()
+            if name.startswith("ppt/slides/slide") and name.endswith(".xml")
+        ]
+        assert len(parts) == 1
+        root = etree.fromstring(archive.read(parts[0]))
+    return [element for table in root.iter(qn("a:tbl")) for element in table.iter(qn("a:rPr"))]
+
+
+@pytest.mark.parametrize("theme_name", ["indigo", "hitam"])
+def test_table_run_fill_precedes_latin_and_matches_accent(
+    tmp_path: Path,
+    theme_name: str,
+) -> None:
+    source = tmp_path / "table.yaml"
+    source.write_text(
+        _table_deck(["Nama", "Nilai"], [["A", "1"], ["B", "2"]], emphasis_column=2),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output, theme=theme_name)
+
+    theme = resolve_theme(theme_name)
+    expected = theme.colors.accent.lstrip("#").upper()
+    properties = _table_run_properties(output)
+    assert properties
+    for run_properties in properties:
+        children = [etree.QName(child).localname for child in run_properties]
+        assert "solidFill" in children
+        assert "latin" in children
+        assert children.index("solidFill") < children.index("latin")
+    header_fill = properties[0].find(qn("a:solidFill"))
+    assert header_fill is not None
+    header_color = header_fill.find(qn("a:srgbClr"))
+    assert header_color is not None
+    assert header_color.get("val") == expected
+
+
 def test_optional_slot_removes_surface(tmp_path: Path) -> None:
     source = tmp_path / "deck.yaml"
     source.write_text(
@@ -400,10 +453,12 @@ theme:
 slides:
   - id: s01
     layout: content
+    kicker: KONTEKS
     title: Tanpa Note
     points: [Satu]
   - id: s02
     layout: toc
+    kicker: KONTEKS
     title: Peta
     group1: [Satu]
 """,
@@ -436,6 +491,7 @@ theme:
 slides:
   - id: s01
     layout: closing
+    kicker: KONTEKS
     title: Selesai
     contact: Tim AutoOffice
 """,
@@ -471,6 +527,7 @@ theme:
 slides:
   - id: s01
     layout: {layout}
+    kicker: KONTEKS
     title: {json.dumps(title, ensure_ascii=False)}
 """
         + body
@@ -578,10 +635,10 @@ def test_table_borders_follow_header_bottom_rule(tmp_path: Path) -> None:
                 assert line.find(qn("a:noFill")) is not None, (row_index, column_index, tag)
 
 
-def test_contain_rect_fits_landscape_and_centers_vertically() -> None:
+def test_contain_rect_fits_landscape_and_aligns_top() -> None:
     left, top, width, height = _contain_rect(_Rect(0.0, 0.0, 800.0, 800.0), 400, 200)
 
-    assert (left, top) == pytest.approx((0.0, 200.0))
+    assert (left, top) == pytest.approx((0.0, 0.0))
     assert (width, height) == pytest.approx((800.0, 400.0))
     assert abs(width - height * (400 / 200)) <= 1.0
 
@@ -638,7 +695,7 @@ def test_image_picture_is_contained_with_source_aspect_ratio(
         expected_height = placeholder.height
         expected_width = round(placeholder.height * image_size[0] / image_size[1])
     expected_left = placeholder.left + (placeholder.width - expected_width) // 2
-    expected_top = placeholder.top + (placeholder.height - expected_height) // 2
+    expected_top = placeholder.top
 
     assert picture.width <= placeholder.width
     assert picture.height <= placeholder.height
@@ -647,7 +704,7 @@ def test_image_picture_is_contained_with_source_aspect_ratio(
     assert abs(picture.left - expected_left) <= 1
     assert abs(picture.top - expected_top) <= 1
     assert abs(picture.width - picture.height * image_ratio) <= 1
-    assert abs((picture.top - placeholder.top) - (placeholder.height - picture.height) / 2) <= 1
+    assert abs(picture.top - placeholder.top) <= 1
     assert abs((picture.left - placeholder.left) - (placeholder.width - picture.width) / 2) <= 1
 
 
@@ -816,6 +873,102 @@ def test_build_renders_notes_exactly(tmp_path: Path) -> None:
     presentation = Presentation(str(output))
     assert presentation.slides[0].notes_slide.notes_text_frame.text == expected
     assert presentation.slides[1].has_notes_slide is False
+
+
+def test_note_false_and_omitted_create_no_speaker_notes(tmp_path: Path) -> None:
+    source = tmp_path / "notes.yaml"
+    source.write_text(
+        """schema: autooffice.deck/v2
+meta:
+  title: Notes
+  author: Penulis
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: content
+    kicker: KONTEKS
+    title: Kosong
+    points: [Satu]
+    note: false
+  - id: s02
+    layout: content
+    kicker: KONTEKS
+    title: Tanpa Note
+    points: [Dua]
+""",
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+
+    presentation = Presentation(str(output))
+    assert presentation.slides[0].has_notes_slide is False
+    assert presentation.slides[1].has_notes_slide is False
+
+
+def test_note_is_speaker_notes_without_slide_shape(tmp_path: Path) -> None:
+    source = tmp_path / "deck.yaml"
+    source.write_text(
+        """schema: autooffice.deck/v2
+meta:
+  title: Notes
+  author: Penulis
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: content
+    kicker: KONTEKS
+    title: Isi
+    points: [Satu]
+    note: |-
+      Baris pertama
+      Baris kedua
+""",
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+
+    slide = Presentation(str(output)).slides[0]
+    assert slide.notes_slide.notes_text_frame.text == "Baris pertama\nBaris kedua"
+    assert all(shape.name not in {"note", "ph_note", "surface_note"} for shape in slide.shapes)
+
+
+def test_verify_output_rejects_note_shape(tmp_path: Path) -> None:
+    source = tmp_path / "deck.yaml"
+    source.write_text(
+        """schema: autooffice.deck/v2
+meta:
+  title: Notes
+  author: Penulis
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: content
+    kicker: KONTEKS
+    title: Isi
+    points: [Satu]
+""",
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+    build_deck(source, output)
+    deck = load_deck(source)
+    presentation = Presentation(str(output))
+    shape = presentation.slides[0].shapes.add_textbox(0, 0, 100000, 100000)
+    shape.name = "note"
+    presentation.save(str(output))
+
+    with pytest.raises(DeckError) as caught:
+        verify_output(output, deck)
+
+    assert caught.value.code == DECK_OUTPUT
+    assert "shape note" in caught.value.message
 
 
 def test_build_prose_code_body_passes_verifier(tmp_path: Path) -> None:

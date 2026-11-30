@@ -32,6 +32,7 @@ theme:
 slides:
   - id: s01
     layout: chart
+    kicker: KONTEKS
     title: Penjualan
     chart1:
       kind: bar
@@ -44,9 +45,9 @@ slides:
       unit: kunjungan
   - id: s02
     layout: content
+    kicker: KONTEKS
     title: Ringkasan
-    note: 'Nilai $\unknowncommand{x}$'
-    points: [Satu, Dua]
+    points: ["Satu", "Nilai $\\unknowncommand{x}$"]
 """
 
 
@@ -223,7 +224,7 @@ def test_build_slides_publishes_and_saves_state_with_warnings(
     assert result.duration_ms >= 0
     assert result.duration == result.duration_ms
     assert any("unknowncommand" in warning for warning in result.warnings)
-    assert any("math slide 's02' shape 'note'" in warning for warning in result.warnings)
+    assert any("math slide 's02' shape 'points'" in warning for warning in result.warnings)
     assert not [path for path in output_dir.glob(".*-slides-*") if path.is_dir()]
 
     saved = load_state(state_file)
@@ -260,7 +261,10 @@ def test_build_slides_publish_failure_keeps_state_and_cleans_workspace(
 ) -> None:
     source = tmp_path / "deck" / "deck.yaml"
     source.parent.mkdir()
-    source.write_text(MATH_CHART_DECK.replace(r"$\unknowncommand{x}$", "biasa"), encoding="utf-8")
+    source.write_text(
+        MATH_CHART_DECK.replace(r"$\\unknowncommand{x}$", "biasa"),
+        encoding="utf-8",
+    )
     state_file = tmp_path / "state.json"
     save_state(new_state(source), state_file)
     before = state_file.read_bytes()

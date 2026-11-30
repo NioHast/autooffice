@@ -55,7 +55,6 @@ class Typography:
     caption_pt: float
     label_pt: float
     kicker_pt: float
-    note_pt: float
     author_pt: float
     affiliation_pt: float
     minimum_pt: float
@@ -65,7 +64,6 @@ class Typography:
     cover_subtitle_line_height: float
     author_line_height: float
     kicker_line_height: float
-    note_line_height: float
     label_line_height: float
     caption_line_height: float
     metric_line_height: float
@@ -193,16 +191,6 @@ class CardsTokens:
 
 
 @dataclass(frozen=True, slots=True)
-class NoteTokens:
-    """Token bar catatan: tinggi, padding, dan rasio radius."""
-
-    height_emu: int
-    padding_x_emu: int
-    padding_y_emu: int
-    radius_ratio: float
-
-
-@dataclass(frozen=True, slots=True)
 class SlideNumberTokens:
     """Rect dan ukuran teks nomor slide."""
 
@@ -257,7 +245,6 @@ class Theme:
     radius: RadiusTokens
     card: CardTokens
     cards: CardsTokens
-    note: NoteTokens
     cover: CoverTokens
     slide_number: SlideNumberTokens
     shadow: ShadowTokens
@@ -309,7 +296,6 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             caption_pt=tokens["typography"]["caption_pt"],
             label_pt=tokens["typography"]["label_pt"],
             kicker_pt=tokens["typography"]["kicker_pt"],
-            note_pt=tokens["typography"]["note_pt"],
             author_pt=tokens["typography"]["author_pt"],
             affiliation_pt=tokens["typography"]["affiliation_pt"],
             minimum_pt=tokens["typography"]["minimum_pt"],
@@ -319,7 +305,6 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             cover_subtitle_line_height=tokens["typography"]["cover_subtitle_line_height"],
             author_line_height=tokens["typography"]["author_line_height"],
             kicker_line_height=tokens["typography"]["kicker_line_height"],
-            note_line_height=tokens["typography"]["note_line_height"],
             label_line_height=tokens["typography"]["label_line_height"],
             caption_line_height=tokens["typography"]["caption_line_height"],
             metric_line_height=tokens["typography"]["metric_line_height"],
@@ -400,12 +385,6 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
                 metric_label_pt=tokens["cards"]["typography"]["metric_label_pt"],
                 source_pt=tokens["cards"]["typography"]["source_pt"],
             ),
-        ),
-        note=NoteTokens(
-            height_emu=tokens["note"]["height_emu"],
-            padding_x_emu=tokens["note"]["padding_x_emu"],
-            padding_y_emu=tokens["note"]["padding_y_emu"],
-            radius_ratio=tokens["note"]["radius_ratio"],
         ),
         cover=CoverTokens(
             bar_width_emu=tokens["cover"]["bar_width_emu"],

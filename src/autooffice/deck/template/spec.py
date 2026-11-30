@@ -80,11 +80,11 @@ ROLE_NAMES: frozenset[str] = frozenset(
         "metric",
         "author",
         "affiliation",
-        "note",
     }
 )
 ALIGN_NAMES: frozenset[str] = frozenset({"left", "center"})
-SURFACE_NAMES: frozenset[str] = frozenset({"card", "note"})
+SURFACE_NAMES: frozenset[str] = frozenset({"card"})
+TEXT_BOX_NAMES: frozenset[str] = frozenset({"surface"})
 ANCHOR_NAMES: frozenset[str] = frozenset({"top", "middle", "bottom"})
 TOP_LEVEL_KEYS = frozenset({"version", "grid", "layouts", "slots"})
 GRID_KEYS = frozenset({"columns"})
@@ -103,9 +103,10 @@ AREA_KEYS = frozenset(
         "width",
         "height",
         "anchor",
+        "text_box",
     }
 )
-FRAME_AREA_KEYS = frozenset({"name", "x", "y", "width", "height", "surface", "anchor"})
+FRAME_AREA_KEYS = frozenset({"name", "x", "y", "width", "height", "surface", "anchor", "text_box"})
 EMU_PER_INCH = 914400
 OVERLAP_TOLERANCE_EMU = 9144
 SLOT_KEYS = frozenset(
@@ -151,6 +152,7 @@ class Area:
     surface: str | None = None
     rect: tuple[int, int, int, int] | None = None
     anchor: str | None = None
+    text_box: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -373,6 +375,26 @@ def _inches(value: object, path: str, *, positive: bool) -> int:
     return round(Fraction(str(value)) * EMU_PER_INCH)
 
 
+def _parse_text_box(
+    mapping: Mapping[str, object],
+    surface: str | None,
+    path: str,
+) -> str | None:
+    """Validasi text_box opsional yang hanya berlaku di atas surface card."""
+    if "text_box" not in mapping:
+        return None
+    text_box = _text(mapping["text_box"], _field(path, "text_box"))
+    if text_box not in TEXT_BOX_NAMES:
+        choices = ", ".join(sorted(TEXT_BOX_NAMES))
+        _fail(
+            _field(path, "text_box"),
+            f"text_box {text_box!r} tidak dikenal; pilihan: {choices}",
+        )
+    if surface != "card":
+        _fail(_field(path, "text_box"), "hanya untuk area dengan surface card")
+    return text_box
+
+
 def _parse_anchor(mapping: Mapping[str, object], path: str) -> str | None:
     """Validasi anchor opsional satu area."""
     if "anchor" not in mapping:
@@ -562,6 +584,7 @@ def _parse_area(index: int, value: object, path: str, *, frame: bool) -> Area:
                 _field(where, "surface"),
                 f"surface {surface!r} tidak dikenal; pilihan: {choices}",
             )
+    text_box = _parse_text_box(mapping, surface, where)
     anchor = _parse_anchor(mapping, where)
     if frame:
         x = _inches(_require(mapping, "x", where), _field(where, "x"), positive=False)
@@ -573,6 +596,7 @@ def _parse_area(index: int, value: object, path: str, *, frame: bool) -> Area:
             surface=surface,
             rect=(x, y, width, height),
             anchor=anchor,
+            text_box=text_box,
         )
     row = _integer(_require(mapping, "row", where), _field(where, "row"))
     column = _integer(_require(mapping, "column", where), _field(where, "column"))
@@ -599,6 +623,7 @@ def _parse_area(index: int, value: object, path: str, *, frame: bool) -> Area:
         row_span=row_span,
         surface=surface,
         anchor=anchor,
+        text_box=text_box,
     )
 
 
@@ -928,20 +953,9 @@ def surface_rect(
     grid: Grid,
     theme: Theme,
 ) -> tuple[int, int, int, int]:
-    """Rect surface di belakang area; bar catatan berpatokan tinggi token."""
-    rect = area_rect(area, heights, grid)
-    if area.surface != "note":
-        return rect
-    left, top, width, height = rect
-    bar_height = theme.note.height_emu
-    if bar_height <= 0:
-        _fail("note.height_emu", "tinggi bar catatan wajib lebih besar dari nol")
-    if bar_height > height:
-        _fail(
-            "layouts",
-            f"tinggi bar catatan {bar_height} melebihi area {area.name!r} {height}",
-        )
-    return (left, top + height - bar_height, width, bar_height)
+    """Rect surface di belakang area."""
+    del theme
+    return area_rect(area, heights, grid)
 
 
 def text_rect(
@@ -957,16 +971,14 @@ def text_rect(
         pad_x = theme.card.padding_x_emu
         pad_y = theme.card.padding_y_emu
         left += pad_x
-        top += pad_y
         width -= 2 * pad_x
-        height -= 2 * pad_y
-    elif area.surface == "note":
-        pad_x = theme.note.padding_x_emu
-        pad_y = theme.note.padding_y_emu
-        left += pad_x
-        top += pad_y
-        width -= 2 * pad_x
-        height -= 2 * pad_y
+        if area.text_box == "surface":
+            # Text box mulai di tepi surface; padding atas dipasang sebagai
+            # margin paragraf sehingga gambar dan body rata atas.
+            height -= pad_y
+        else:
+            top += pad_y
+            height -= 2 * pad_y
     if width <= 0 or height <= 0:
         _fail("layouts", f"surface padding menghabiskan area {area.name!r}")
     return (left, top, width, height)

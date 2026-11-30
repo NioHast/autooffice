@@ -109,7 +109,10 @@ Output:
   `SlideIR.cards`; shape opsional kosong dihapus. Field kartu literal tanpa
   math. Body kartu diperiksa terhadap tinggi shape dengan line spacing absolut
   dan gagal **DECK-FIT** di `slides[N].cards[i].body` bila meluap.
-- Notes: notes slide berisi teks persis dari `SlideIR.notes`.
+- Notes: setelah PPTX disimpan, `SlideIR.notes` ditulis ke notes slide dengan
+  python-pptx. Teks notes sama persis dengan payload `note`; field `note:
+  false` atau yang dihilangkan tidak membuat notes slide. Binder tidak membuat
+  shape note di kanvas.
 - Area yang sudah diisi diganti nama menjadi nama area tanpa `ph_`. Area yang
   tidak dipakai dihapus.
 

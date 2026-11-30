@@ -15,6 +15,7 @@ theme:
 slides:
   - id: s01
     layout: cover
+    kicker: "REFERENSI LAYOUT"
     title: "Semua Layout dalam Satu Deck"
     subtitle: "Contoh referensi untuk 16 layout, varian, dan komponen visual."
     author: "Tim AutoOffice"
@@ -22,11 +23,13 @@ slides:
 
   - id: s02
     layout: cover
+    kicker: "COVER MINIMAL"
     title: "Cover Minimal"
     author: "Tim AutoOffice"
 
   - id: s03
     layout: toc
+    kicker: "PETA DECK"
     title: "Peta Tiga Bagian"
     group1:
       - "Dasar tampilan: cover; toc; content; background."
@@ -40,6 +43,7 @@ slides:
 
   - id: s04
     layout: content
+    kicker: "STRUKTUR SLIDE"
     title: "Content: Butir dan Note"
     points:
       - "Butir langsung menjadi isi utama setelah judul."
@@ -50,6 +54,7 @@ slides:
 
   - id: s05
     layout: content
+    kicker: "STRUKTUR SLIDE"
     title: "Content Tanpa Note"
     points:
       - "Judul langsung diikuti daftar butir."
@@ -73,6 +78,7 @@ slides:
 
   - id: s07
     layout: flow
+    kicker: "ALUR KERJA"
     title: "Flow: Empat Langkah"
     step1:
       heading: "01"
@@ -89,6 +95,7 @@ slides:
 
   - id: s08
     layout: kpi
+    kicker: "METRIK UTAMA"
     title: "KPI: Empat Metrik"
     kpi1:
       value: "16"
@@ -107,6 +114,7 @@ slides:
 
   - id: s09
     layout: kpi
+    kicker: "METRIK TUNGGAL"
     title: "KPI: Satu Metrik"
     kpi1:
       value: "1"
@@ -116,6 +124,7 @@ slides:
 
   - id: s10
     layout: table
+    kicker: "DATA TABEL"
     title: "Table: Dua Kolom"
     table1:
       size: l
@@ -129,6 +138,7 @@ slides:
 
   - id: s11
     layout: table
+    kicker: "DATA TABEL"
     title: "Table: Enam Kolom"
     table1:
       size: s
@@ -144,6 +154,7 @@ slides:
 
   - id: s12
     layout: table
+    kicker: "DATA TABEL"
     title: "Table: Tiga Kolom"
     table1:
       size: m
@@ -156,6 +167,7 @@ slides:
 
   - id: s13
     layout: chart
+    kicker: "VISUALISASI DATA"
     title: "Chart: Bar Vertikal"
     chart1:
       kind: bar
@@ -169,6 +181,7 @@ slides:
 
   - id: s14
     layout: chart
+    kicker: "VISUALISASI DATA"
     title: "Chart: Line"
     chart1:
       kind: line
@@ -184,6 +197,7 @@ slides:
 
   - id: s15
     layout: chart
+    kicker: "VISUALISASI DATA"
     title: "Chart: Donut"
     chart1:
       kind: donut
@@ -202,6 +216,7 @@ slides:
 
   - id: s16
     layout: chart-split
+    kicker: "VISUALISASI DATA"
     title: "Chart-Split: Bar Horizontal"
     chart1:
       kind: bar
@@ -217,6 +232,7 @@ slides:
 
   - id: s17
     layout: diagram
+    kicker: "ALUR PROSES"
     title: "Diagram: Alur Authoring"
     diagram1:
       source: "figures/out/01-authoring-flow.png"
@@ -224,6 +240,7 @@ slides:
 
   - id: s18
     layout: prose
+    kicker: "TEKS DAN MATH"
     title: "Prose: Teks dan Math"
     body: |
       Math inline ditulis di antara dolar, misalnya $a^2 + b^2 = c^2$, lalu dirender tanpa mengubah teks lain. Satu paragraf cukup untuk menunjukkan dukungan math pada teks.
@@ -231,6 +248,7 @@ slides:
 
   - id: s19
     layout: prose
+    kicker: "TEKS NARATIF"
     title: "Prose: Satu Paragraf"
     body: |
       Prosa tanpa butir membuka langsung dengan paragraf isi. Layout ini tetap memakai area body yang sama, sehingga tipografi dan jarak baris tidak berubah.
@@ -238,6 +256,7 @@ slides:
 
   - id: s20
     layout: prose
+    kicker: "TEKS DAN KODE"
     title: "Prose: Blok Code"
     body:
       kind: code
@@ -255,6 +274,7 @@ slides:
 
   - id: s21
     layout: prose
+    kicker: "KUTIPAN"
     title: "Prose: Quote"
     body:
       kind: quote
@@ -264,6 +284,7 @@ slides:
 
   - id: s22
     layout: image-full
+    kicker: "MEDIA VISUAL"
     title: "Image-Full: Dengan Credit"
     image1:
       source: "assets/nature.jpg"
@@ -272,6 +293,7 @@ slides:
 
   - id: s23
     layout: image-full
+    kicker: "MEDIA VISUAL"
     title: "Image-Full: Tanpa Credit"
     image1:
       source: "assets/architecture.jpg"
@@ -279,6 +301,7 @@ slides:
 
   - id: s24
     layout: image-split
+    kicker: "MEDIA DAN TEKS"
     title: "Image-Split: Gambar dan Teks"
     body: "Meja kerja rapi dengan cahaya alami. Gambar memberi jeda visual tanpa mengalihkan pesan."
     image1:
@@ -287,6 +310,7 @@ slides:
 
   - id: s25
     layout: comparison
+    kicker: "PERBANDINGAN"
     title: "Comparison: Dengan Note"
     left_heading: "Panel Kiri"
     left_points:
@@ -302,6 +326,7 @@ slides:
 
   - id: s26
     layout: comparison
+    kicker: "PERBANDINGAN"
     title: "Comparison Tanpa Note"
     left_heading: "Opsi A"
     left_points:
@@ -314,6 +339,7 @@ slides:
 
   - id: s27
     layout: matrix
+    kicker: "MATRIKS"
     title: "Matrix: Empat Kuadran"
     q1:
       heading: "Prioritas"
@@ -331,6 +357,7 @@ slides:
 
   - id: s28
     layout: toc
+    kicker: "PETA RINGKAS"
     title: "Peta Ringkas"
     group1:
       - "Dasar tampilan"
@@ -339,6 +366,7 @@ slides:
 
   - id: s29
     layout: closing
+    kicker: "PENUTUP"
     title: "Closing: Penutup"
     contact: "Tim AutoOffice 2026"
     note: "Deck referensi ini dapat dibuka ulang tanpa koneksi."

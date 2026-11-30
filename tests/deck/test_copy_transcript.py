@@ -51,11 +51,12 @@ def _deck_yaml(title: str, *, notes: str | None = None) -> str:
         "slides:",
         "  - id: s01",
         "    layout: prose",
+        "    kicker: KONTEKS",
         f"    title: {json.dumps(title, ensure_ascii=False)}",
         "    body: Paragraf uji.",
     ]
     if notes is not None:
-        lines.append(f"    notes: {json.dumps(notes, ensure_ascii=False)}")
+        lines.append(f"    note: {json.dumps(notes, ensure_ascii=False)}")
     return "\n".join(lines) + "\n"
 
 
@@ -183,7 +184,7 @@ def test_default_targets_check_notes_and_transcript() -> None:
     notes_diagnostics = check_copy(deck)
     transcript_diagnostics = check_copy(_deck("Judul Bersih"), transcript=transcript)
 
-    assert [item.block_id for item in notes_diagnostics] == ["notes"]
+    assert [item.block_id for item in notes_diagnostics] == ["note"]
     assert [item.block_id for item in transcript_diagnostics] == ["transcript.id"]
 
 

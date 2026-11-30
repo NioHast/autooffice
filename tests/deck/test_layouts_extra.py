@@ -65,7 +65,6 @@ EXPECTED_TEXTS = {
     "prose": {
         "title": "Prosa Uji",
         "body": "Paragraf pertama.\n\nParagraf kedua.",
-        "note": "Sumber prosa",
     },
     "image-full": {
         "title": "Gambar Penuh",
@@ -78,7 +77,6 @@ EXPECTED_TEXTS = {
     "chart-split": {
         "title": "Grafik dan Teks",
         "text1": "Teks pendamping grafik.",
-        "note": "Sumber grafik",
     },
     "comparison": {
         "title": "Perbandingan",
@@ -86,7 +84,6 @@ EXPECTED_TEXTS = {
         "left_points": "Butir kiri satu\nButir kiri dua",
         "right_heading": "Sesudah",
         "right_points": "Butir kanan satu\nButir kanan dua",
-        "note": "Sumber perbandingan",
     },
     "matrix": {
         "title": "Matriks",
@@ -98,14 +95,23 @@ EXPECTED_TEXTS = {
         "q2_text": "Permintaan eksternal meningkat",
         "q3_text": "Kapasitas internal terbatas",
         "q4_text": "Aturan eksternal berubah",
-        "note": "Sumber matriks",
     },
+}
+
+EXPECTED_NOTES = {
+    "prose": "Sumber prosa",
+    "chart-split": "Sumber grafik",
+    "comparison": "Sumber perbandingan",
+    "matrix": "Sumber matriks",
 }
 
 
 def _deck_text(layout: str, body: str, *, slide_id: str = "s01") -> str:
     """Susun satu deck minimal dari layout dan field contoh."""
-    fields = f"layout: {layout}\n{textwrap.dedent(body).strip()}"
+    text = textwrap.dedent(body).strip()
+    if layout != "cover" and "kicker:" not in text:
+        text = f"kicker: KONTEKS\n{text}"
+    fields = f"layout: {layout}\n{text}"
     return (
         "schema: autooffice.deck/v2\n"
         "meta:\n"
@@ -164,6 +170,11 @@ def test_new_layout_builds_and_verifies(tmp_path: Path, layout: str) -> None:
     slide = presentation.slides[0]
     for name, expected in EXPECTED_TEXTS[layout].items():
         assert _shape_text(slide, name) == expected
+    expected_note = EXPECTED_NOTES.get(layout)
+    if expected_note is None:
+        assert slide.has_notes_slide is False
+    else:
+        assert slide.notes_slide.notes_text_frame.text == expected_note
 
 
 @pytest.mark.parametrize(
@@ -224,7 +235,7 @@ def test_image_picture_is_contained_and_alt_is_exact(tmp_path: Path) -> None:
         expected_height = placeholder.height
         expected_width = round(placeholder.height * 400 / 200)
     expected_left = placeholder.left + (placeholder.width - expected_width) // 2
-    expected_top = placeholder.top + (placeholder.height - expected_height) // 2
+    expected_top = placeholder.top
 
     assert picture.width <= placeholder.width
     assert picture.height <= placeholder.height
@@ -234,6 +245,44 @@ def test_image_picture_is_contained_and_alt_is_exact(tmp_path: Path) -> None:
     assert abs(picture.top - expected_top) <= 1
     assert abs(picture.width - picture.height * image_ratio) <= 1
     assert picture._element.nvPicPr.cNvPr.get("descr") == "Foto suasana kegiatan"
+
+
+def test_image_split_top_aligns_picture_with_body_card(tmp_path: Path) -> None:
+    source = _write_deck(tmp_path, "image-split")
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+
+    slide = Presentation(str(output)).slides[0]
+    picture = _picture(slide)
+    surface = _shape(slide, "surface_body")
+    body = _shape(slide, "body")
+    template = Presentation(
+        str(
+            Path(__file__).resolve().parents[2]
+            / "src"
+            / "autooffice"
+            / "deck"
+            / "data"
+            / "templates"
+            / "template-indigo.pptx"
+        )
+    )
+    placeholder = next(
+        shape
+        for item in template.slides
+        for shape in item.shapes
+        if shape.name == "ph_image1" and shape.left > 6_000_000
+    )
+
+    assert abs(picture.top - body.top) <= round(0.02 * 914400)
+    assert abs(body.top - surface.top) <= 1
+    assert body.text_frame.margin_top > 0
+    assert picture.left >= placeholder.left
+    assert abs(picture.top - placeholder.top) <= 1
+    assert picture.left + picture.width <= placeholder.left + placeholder.width + 1
+    assert picture.top + picture.height <= placeholder.top + placeholder.height + 1
+    assert abs(picture.width - picture.height * (400 / 200)) <= 1
 
 
 def test_missing_image_source_fails_with_deck_input(tmp_path: Path) -> None:

@@ -76,12 +76,11 @@ def test_checker_rejects_spec_area_not_matching_template(tmp_path: Path) -> None
         "    areas:\n"
         "      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}\n"
         "      - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}\n"
-        "      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}\n"
-        "      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}",
+        "      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}\n",
         "    areas:\n"
         "      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}\n"
-        "      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}\n"
-        "      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}",
+        "      - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}\n",
+        1,
     )
     spec_path.write_text(text, encoding="utf-8")
 

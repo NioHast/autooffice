@@ -48,7 +48,6 @@ diulang di sini:
 - `cards`: geometri internal kartu `cards-3` (garis aksen dan rect
   kicker/title/body/metric/metric_label/source) serta `cards.typography`
   untuk ukuran teksnya.
-- `note`: tinggi bar, padding, dan rasio radius bar catatan.
 - `cover`: lebar bar tepi dan geometri garis aksen cover.
 - `slide_number`: rect dan ukuran teks nomor slide.
 - `shadow`: card, overlay, dan none.
@@ -63,8 +62,8 @@ diulang di sini:
 `themes.yaml` memuat dua theme dan override warna aksen, cover, serta chart.
 `resolve_theme(name)` menggabungkan token dasar dan override menjadi `Theme`
 immutable. `Theme` membawa `colors`, `chart`, `typography`, `grid`, `spacing`,
-`radius`, `card`, `cards`, `note`, `cover`, `slide_number`, `shadow`, `code`,
-dan `quote`.
+`radius`, `card`, `cards`, `cover`, `slide_number`, `shadow`, `code`, dan
+`quote`.
 
 ## Theme
 

@@ -20,6 +20,7 @@ theme:
 slides:
   - id: s01
     layout: chart
+    kicker: KONTEKS
     title: Penjualan
     chart1:
       kind: bar

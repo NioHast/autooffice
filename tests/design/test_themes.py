@@ -15,7 +15,6 @@ from autooffice.design.theme import (
     CodeTokens,
     CoverTokens,
     GridTokens,
-    NoteTokens,
     QuoteTokens,
     RadiusTokens,
     ShadowTokens,
@@ -122,7 +121,6 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         caption_pt=10.0,
         label_pt=10.0,
         kicker_pt=11.0,
-        note_pt=13.0,
         author_pt=20.0,
         affiliation_pt=14.0,
         minimum_pt=10.0,
@@ -132,7 +130,6 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         cover_subtitle_line_height=1.0,
         author_line_height=1.12,
         kicker_line_height=1.0,
-        note_line_height=1.0,
         label_line_height=1.0,
         caption_line_height=1.0,
         metric_line_height=0.95,
@@ -211,12 +208,6 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
             source_pt=10.0,
         ),
     )
-    assert theme.note == NoteTokens(
-        height_emu=621792,
-        padding_x_emu=256032,
-        padding_y_emu=91440,
-        radius_ratio=0.06,
-    )
     assert theme.cover == CoverTokens(
         bar_width_emu=128016,
         rule_width_emu=1143000,
@@ -281,7 +272,6 @@ def test_typography_and_code_tiers_resolve_from_tokens() -> None:
     assert theme.typography.caption_pt == 10.0
     assert theme.typography.label_pt == 10.0
     assert theme.typography.kicker_pt == 11.0
-    assert theme.typography.note_pt == 13.0
     assert theme.typography.author_pt == 20.0
     assert theme.typography.affiliation_pt == 14.0
     assert theme.typography.kicker_tracking_em > 0
@@ -304,7 +294,6 @@ def test_theme_changes_color_but_not_geometry() -> None:
     assert indigo.spacing == hitam.spacing
     assert indigo.radius == hitam.radius
     assert indigo.card == hitam.card
-    assert indigo.note == hitam.note
     assert indigo.cover == hitam.cover
     assert indigo.slide_number == hitam.slide_number
     assert indigo.shadow == hitam.shadow
@@ -363,7 +352,6 @@ def test_resolved_theme_keeps_contract_shape() -> None:
         "radius",
         "card",
         "cards",
-        "note",
         "cover",
         "slide_number",
         "shadow",

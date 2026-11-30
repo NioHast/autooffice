@@ -531,7 +531,7 @@ def test_code_quote_binder_output_is_byte_identical(tmp_path: Path) -> None:
     content = presentation.slides[2]
     code_shape = next(item for item in content.shapes if item.name == "ph_points")
     code_shape.name = "ph_code"
-    quote_shape = next(item for item in content.shapes if item.name == "ph_note")
+    quote_shape = next(item for item in content.shapes if item.name == "ph_title")
     quote_shape.name = "ph_quote"
     quote_shape.height = Pt(100)
     presentation.save(str(template))

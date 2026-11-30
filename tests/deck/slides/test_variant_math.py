@@ -29,6 +29,7 @@ theme:
 slides:
   - id: s01
     layout: chart
+    kicker: KONTEKS
     title: "Penjualan $x^2$"
     chart1:
       kind: bar
@@ -41,9 +42,9 @@ slides:
       unit: kunjungan
   - id: s02
     layout: content
+    kicker: KONTEKS
     title: Ringkasan
-    note: "Nilai $x^2 + y^2$ benar"
-    points: [Satu, Dua]
+    points: ["Nilai $x^2 + y^2$ benar"]
 """
 
 
@@ -94,7 +95,7 @@ def test_variant_replaces_math_shape_with_picture_and_keeps_other_shapes(
     deck = load_deck(source)
     native_presentation = Presentation(str(native))
     native_title = _shape_by_name(native_presentation.slides[0], "title")
-    native_note = _shape_by_name(native_presentation.slides[1], "note")
+    native_points = _shape_by_name(native_presentation.slides[1], "points")
 
     result = build_slides_variant_result(native, tmp_path / "variant.pptx", deck)
 
@@ -105,10 +106,10 @@ def test_variant_replaces_math_shape_with_picture_and_keeps_other_shapes(
 
     presentation = Presentation(str(result.path))
     title = _shape_by_name(presentation.slides[0], "title")
-    note = _shape_by_name(presentation.slides[1], "note")
+    points = _shape_by_name(presentation.slides[1], "points")
     for picture, before, expected in (
         (title, native_title, "Penjualan x^2"),
-        (note, native_note, "Nilai x^2 + y^2 benar"),
+        (points, native_points, "Nilai x^2 + y^2 benar"),
     ):
         assert picture.shape_type == MSO_SHAPE_TYPE.PICTURE
         assert _descr(picture) == expected
@@ -128,12 +129,11 @@ def test_variant_replaces_math_shape_with_picture_and_keeps_other_shapes(
 
     other = Presentation(str(native)).slides[1]
     variant_other = presentation.slides[1]
-    for name in ("title", "points"):
-        assert _shape_by_name(variant_other, name).text_frame.text == (
-            _shape_by_name(other, name).text_frame.text
-        )
-        assert _shape_by_name(variant_other, name).left == _shape_by_name(other, name).left
-        assert _shape_by_name(variant_other, name).top == _shape_by_name(other, name).top
+    assert _shape_by_name(variant_other, "title").text_frame.text == (
+        _shape_by_name(other, "title").text_frame.text
+    )
+    assert _shape_by_name(variant_other, "title").left == _shape_by_name(other, "title").left
+    assert _shape_by_name(variant_other, "title").top == _shape_by_name(other, "title").top
 
 
 def test_variant_with_math_is_byte_identical(

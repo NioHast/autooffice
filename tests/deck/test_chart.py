@@ -33,6 +33,7 @@ theme:
 slides:
   - id: s01
     layout: chart
+    kicker: KONTEKS
     title: Penjualan
     chart1:
       kind: bar
@@ -47,6 +48,7 @@ slides:
     note: Sumber internal
   - id: s02
     layout: chart
+    kicker: KONTEKS
     title: Adopsi
     chart1:
       kind: line
@@ -60,6 +62,7 @@ slides:
       unit: persen
   - id: s03
     layout: chart
+    kicker: KONTEKS
     title: Komposisi
     chart1:
       kind: donut
@@ -222,6 +225,7 @@ def test_horizontal_bar_uses_bar_clustered(tmp_path: Path) -> None:
 
 
 def test_unit_text_is_optional_below_plot_at_caption_size(tmp_path: Path) -> None:
+    """Unit berada di bawah plot dan tetap di dalam area konten."""
     source = tmp_path / "unit.yaml"
     source.write_text(CHART_DECK, encoding="utf-8")
     output = tmp_path / "out" / "unit.pptx"
@@ -237,8 +241,7 @@ def test_unit_text_is_optional_below_plot_at_caption_size(tmp_path: Path) -> Non
     assert run.font.size.pt == theme.typography.caption_pt
     assert str(run.font.color.rgb) == theme.colors.muted.lstrip("#").upper()
     assert unit.top >= chart.top + chart.height
-    note = next(shape for shape in presentation.slides[0].shapes if shape.name == "note")
-    assert unit.top + unit.height <= note.top
+    assert unit.top + unit.height <= round(6.86 * 914400)
 
     without_unit = tmp_path / "without-unit.yaml"
     without_unit.write_text(
@@ -251,7 +254,7 @@ def test_unit_text_is_optional_below_plot_at_caption_size(tmp_path: Path) -> Non
     assert all(shape.name != "unit" for slide in no_unit.slides for shape in slide.shapes)
 
 
-def test_chart_shapes_do_not_overlap_unit_legend_or_note(
+def test_chart_shapes_do_not_overlap_unit_or_legend(
     chart_source: Path,
     tmp_path: Path,
 ) -> None:
@@ -262,12 +265,11 @@ def test_chart_shapes_do_not_overlap_unit_legend_or_note(
     chart = next(shape for shape in slide.shapes if shape.has_chart)
     legend = next(shape for shape in slide.shapes if shape.name == "legend")
     unit = next(shape for shape in slide.shapes if shape.name == "unit")
-    note = next(shape for shape in slide.shapes if shape.name == "note")
 
     assert chart.left + chart.width <= legend.left
     assert chart.top + chart.height <= unit.top
-    assert legend.top + legend.height <= note.top
-    assert unit.top + unit.height <= note.top
+    assert legend.top + legend.height <= round(6.86 * 914400)
+    assert unit.top + unit.height <= round(6.86 * 914400)
 
 
 @pytest.mark.parametrize("mutation", ["font", "position"])
@@ -308,6 +310,7 @@ theme:
 slides:
   - id: s01
     layout: chart-split
+    kicker: KONTEKS
     title: Split
     chart1:
       kind: bar

@@ -20,7 +20,7 @@ from autooffice.deck.template.contract import (
 from autooffice.deck.template.spec import SpecError, parse_spec
 from autooffice.design.theme import resolve_theme
 
-EXPECTED_COUNTS = (8, 8, 7, 9, 10, 16, 6, 7, 3, 6, 6, 4, 4, 7, 10, 16, 29)
+EXPECTED_COUNTS = (8, 9, 5, 9, 11, 15, 4, 6, 4, 5, 5, 5, 6, 6, 9, 15, 27)
 
 
 def _template_path(theme: str) -> Traversable:
@@ -107,7 +107,7 @@ def test_foreign_surface_is_detected(tmp_path: Path) -> None:
 def test_duplicate_placeholder_is_detected(tmp_path: Path) -> None:
     path = _copy_template(tmp_path, "indigo")
     presentation = _presentation(path)
-    _shape_named(presentation.slides[2], "ph_note").name = "ph_title"
+    _shape_named(presentation.slides[2], "ph_points").name = "ph_title"
     presentation.save(str(path))
 
     report = check_template("indigo", path=path)

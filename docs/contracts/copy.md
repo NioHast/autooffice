@@ -83,11 +83,12 @@ Diagnostic memakai locator stabil:
 
 ```text
 s01.title [banned_phrases]: ...
-s03.notes [sentence_length]: ...
+s03.note [sentence_length]: ...
 s04.points.item2.text [dash]: ...
 ```
 
-`block_id` kosong untuk notes atau transkrip. `allow` dapat memakai:
+`block_id` `note` dipakai untuk speaker notes; transkrip memakai locator
+transkrip. `allow` dapat memakai:
 
 - `slide_id` saja, misalnya `s03`;
 - locator slide dan block, misalnya `s03.chart1`;

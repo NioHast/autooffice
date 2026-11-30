@@ -29,6 +29,7 @@ from ..transcript import write_transcript_copy
 from ..validation import require_valid_deck
 from ..verify.output import verify_output
 from .binder import AsposeBinder, TableIR
+from .xml_order import normalize_package_text_order
 
 BUILD_SCHEMA = "autooffice.deck-build/v1"
 MANIFEST_NAME = "build.json"
@@ -472,6 +473,7 @@ def normalize_package(data: bytes, *, title: str, author: str) -> bytes:
             EMBEDDED_WORKBOOK_SUFFIX
         ):
             parts[name] = _normalize_workbook(parts[name])
+    normalize_package_text_order(parts)
     stream = io.BytesIO()
     with zipfile.ZipFile(
         stream,

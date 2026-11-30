@@ -3,8 +3,9 @@
 `deck.yaml` adalah satu-satunya contoh deck yang didukung. Berkas ini memakai
 schema `autooffice.deck/v2`, berisi 29 slide dengan tema `indigo`, dan
 menampilkan 16 dari 17 layout, varian wajib, serta komponen author yang
-didukung engine. Layout `cards-3` tidak dipakai demo ini. Isinya menjelaskan
-cara kerja deck v2, bukan data bisnis.
+didukung engine. Layout `cards-3` tidak dipakai demo ini. Semua slide memakai
+kicker; field `note` menjadi speaker notes, bukan bar di kanvas. Isinya
+menjelaskan cara kerja deck v2, bukan data bisnis.
 
 Seluruh isi, aset, dan figure berada di satu folder `examples/demo-deck`; tidak
 ada deck kedua.
@@ -48,8 +49,8 @@ memakai direktori output terpisah agar output indigo tetap utuh.
 | s01 | `cover` | Lengkap: subtitle, author, role | text |
 | s02 | `cover` | Minimal: title dan author | text |
 | s03 | `toc` | Tiga grup | text, bullets |
-| s04 | `content` | Butir dan note | text, bullets |
-| s05 | `content` | Tanpa note | text, bullets |
+| s04 | `content` | Butir dan speaker notes | text, bullets, notes |
+| s05 | `content` | Tanpa speaker notes | text, bullets |
 | s06 | `background` | Kicker dan tiga point ber-heading | text |
 | s07 | `flow` | Empat step ber-heading | text |
 | s08 | `kpi` | Empat metrik, satu `status: success` | metric, text |
@@ -69,11 +70,11 @@ memakai direktori output terpisah agar output indigo tetap utuh.
 | s22 | `image-full` | Gambar dan credit | image, text |
 | s23 | `image-full` | Gambar tanpa credit | image, text |
 | s24 | `image-split` | Gambar di kanan, body di kiri | image, text |
-| s25 | `comparison` | Dua panel dan note | text, bullets |
-| s26 | `comparison` | Dua panel tanpa note | text, bullets |
+| s25 | `comparison` | Dua panel dan speaker notes | text, bullets, notes |
+| s26 | `comparison` | Dua panel tanpa speaker notes | text, bullets |
 | s27 | `matrix` | Empat kuadran | text |
 | s28 | `toc` | Satu grup | text, bullets |
-| s29 | `closing` | Contact dan note | text |
+| s29 | `closing` | Contact dan speaker notes | text, notes |
 
 ## Cakupan
 
@@ -83,20 +84,22 @@ memakai direktori output terpisah agar output indigo tetap utuh.
   layout, bukan demo.
 - Cover lengkap dan minimal; toc tiga grup dan satu grup.
 - KPI empat metrik dan satu metrik.
-- Content dengan note dan tanpa note.
+- Content dengan speaker notes dan tanpa speaker notes; semua slide memakai
+  kicker.
 - Tabel dua kolom, enam kolom dengan `emphasis_column`, dan tiga kolom; ukuran
   `s`, `m`, dan `l` masing-masing muncul.
 - Chart bar vertikal, bar horizontal, line, dan donut.
 - Image-full dengan credit dan tanpa credit; image-split memakai gambar dan
   teks.
-- Comparison dengan note dan tanpa note.
+- Comparison dengan speaker notes dan tanpa speaker notes.
 - Prose satu paragraf; blok code dan quote memakai area `body`.
 
 Komponen author yang dipakai:
 
 | Komponen | Jumlah | Slide |
 |---|---:|---|
-| text | 79 field | Semua slide |
+| text | 87 field | Semua slide |
+| notes | 17 field | s04, s08–s16, s18–s21, s25, s27, s29 |
 | bullets | 10 blok | s03, s04, s05, s25, s26, s28 |
 | metric | 5 | s08, s09 |
 | table | 3 | s10, s11, s12 |
@@ -141,7 +144,7 @@ teks deck ini. Severity rule tidak diturunkan.
 Build indigo dijalankan dua kali dengan hasil hash yang sama:
 
 ```text
-output_sha256: 0562d3ed866d2bbb2434dcd2d44b5c911285064e8d89ee05dc63b80d82108d6f
+output_sha256: e8731243585a5d717ef54b96a3ad964847ddc4c52c18e78be4a84e6b5019fbc3
 warnings: []
 slide: 29
 ```
@@ -150,7 +153,7 @@ Build tema kedua juga berhasil:
 
 ```text
 theme: hitam
-output_sha256: ef3da25ef23263d06f1035d2bdad903f5e231519a5d710284a096a10ce69e1cf
+output_sha256: 65646bf9d1a793d23e50511ee0bac517bc579e1058e73570897ae49465e718ad
 warnings: []
 slide: 29
 ```

@@ -7,7 +7,6 @@ from ruamel.yaml import YAML
 
 from autooffice.deck.template.spec import (
     SLOT_KINDS,
-    Area,
     Grid,
     SpecError,
     area_rect,
@@ -88,13 +87,6 @@ def _grid_prose_mapping() -> dict[str, object]:
                 "column_span": 12,
                 "surface": "card",
             },
-            {
-                "name": "note",
-                "row": 2,
-                "column": 0,
-                "column_span": 12,
-                "surface": "note",
-            },
         ),
     )
     return mapping
@@ -157,13 +149,6 @@ def _grid_matrix_mapping() -> dict[str, object]:
                 "row_span": 2,
                 "surface": "card",
             },
-            {
-                "name": "note",
-                "row": 5,
-                "column": 0,
-                "column_span": 12,
-                "surface": "note",
-            },
         ),
     )
     return mapping
@@ -181,7 +166,6 @@ def test_default_spec_is_version_two_grid_area() -> None:
         "kicker",
         "title",
         "points",
-        "note",
     )
     assert all(area.column_span >= 1 for layout in spec.layouts for area in layout.areas)
 
@@ -299,20 +283,22 @@ def test_all_non_cover_closing_headers_use_reference_geometry() -> None:
         assert round(area_rect(first_content, (), grid)[1] / 914400, 2) == 1.95, layout.layout_id
 
 
-def test_content_areas_do_not_overlap_note() -> None:
+def test_content_areas_stay_inside_content_region() -> None:
     spec = default_spec()
     grid = Grid.from_theme(resolve_theme("indigo"))
 
     for layout in spec.layouts:
         if layout.layout_id == "cover":
             continue
-        note = next((area for area in layout.areas if area.name == "note"), None)
-        limit = 6.18 if note is not None else 6.86
+        assert all(area.name != "note" for area in layout.areas), layout.layout_id
         for area in layout.areas:
-            if area.name in {"title", "note"}:
+            if area.name == "title":
                 continue
             rect = area_rect(area, (), grid)
-            assert round((rect[1] + rect[3]) / 914400, 2) <= limit, (layout.layout_id, area.name)
+            assert round((rect[1] + rect[3]) / 914400, 2) <= 6.86, (
+                layout.layout_id,
+                area.name,
+            )
 
 
 def test_media_layouts_have_no_subtitle_area() -> None:
@@ -344,56 +330,83 @@ def test_lead_area_is_removed_from_every_layout() -> None:
     ("layout_id", "companion"),
     [("chart", "legend"), ("chart-split", "text1")],
 )
-def test_chart_plot_unit_and_note_do_not_overlap(layout_id: str, companion: str) -> None:
+def test_chart_plot_unit_and_side_stay_inside_content_region(
+    layout_id: str,
+    companion: str,
+) -> None:
     spec = default_spec()
     grid = Grid.from_theme(resolve_theme("indigo"))
     layout = spec.layout(layout_id)
     plot = next(area for area in layout.areas if area.name == "chart1")
     side = next(area for area in layout.areas if area.name == companion)
     unit = next(area for area in layout.areas if area.name == "unit")
-    note = next(area for area in layout.areas if area.name == "note")
 
     plot_rect = area_rect(plot, (), grid)
     side_rect = area_rect(side, (), grid)
     unit_rect = area_rect(unit, (), grid)
-    note_rect = area_rect(note, (), grid)
 
     assert plot_rect[1] + plot_rect[3] <= unit_rect[1]
-    assert unit_rect[1] + unit_rect[3] <= note_rect[1]
     assert side_rect[1] == plot_rect[1]
-    assert side_rect[1] + side_rect[3] <= note_rect[1]
+    assert unit_rect[1] + unit_rect[3] <= round(6.86 * 914400)
+    assert side_rect[1] + side_rect[3] <= round(6.86 * 914400)
     assert side_rect[0] >= plot_rect[0] + plot_rect[2]
     assert round(plot_rect[1] / 914400, 2) == 1.95
     assert round(plot_rect[3] / 914400, 2) == 3.90
     assert round(unit_rect[1] / 914400, 2) == 5.90
-    assert round(note_rect[1] / 914400, 2) == 6.18
 
 
-def test_note_bar_must_fit_inside_area() -> None:
+def test_image_split_body_text_box_starts_at_surface_top() -> None:
+    spec = default_spec()
     theme = resolve_theme("indigo")
     grid = Grid.from_theme(theme)
-    area = Area(name="note", rect=(0, 0, 914400, 457200), surface="note")
+    layout = spec.layout("image-split")
+    body = next(area for area in layout.areas if area.name == "body")
+    image = next(area for area in layout.areas if area.name == "image1")
+
+    surface = surface_rect(body, (), grid, theme)
+    text = text_rect(body, (), grid, theme)
+    image_rect = area_rect(image, (), grid)
+
+    assert body.surface == "card"
+    assert body.text_box == "surface"
+    assert text[1] == surface[1] == image_rect[1]
+    assert text[2] == surface[2] - 2 * theme.card.padding_x_emu
+    assert text[3] == surface[3] - theme.card.padding_y_emu
+
+
+def test_unknown_text_box_is_rejected() -> None:
+    mapping = _spec_mapping()
+    _area(mapping, "image-split", "body")["text_box"] = "panel"
 
     with pytest.raises(SpecError) as caught:
-        surface_rect(area, (), grid, theme)
+        parse_spec(mapping)
 
-    assert "melebihi area" in caught.value.message
+    assert caught.value.path == "layouts.image-split.areas[2].text_box"
 
 
-def test_content_card_and_note_inset_text_boxes() -> None:
+def test_text_box_requires_card_surface() -> None:
+    mapping = _spec_mapping()
+    area = _area(mapping, "content", "points")
+    area["surface"] = "card"
+    area["text_box"] = "surface"
+    area.pop("surface")
+
+    with pytest.raises(SpecError) as caught:
+        parse_spec(mapping)
+
+    assert caught.value.path == "layouts.content.areas[2].text_box"
+
+
+def test_content_card_inset_text_box() -> None:
     spec = default_spec()
     theme = resolve_theme("indigo")
     grid = Grid.from_theme(theme)
     layout = spec.layout("content")
     heights: tuple[int, ...] = ()
     points = next(area for area in layout.areas if area.name == "points")
-    note = next(area for area in layout.areas if area.name == "note")
 
     card = surface_rect(points, heights, grid, theme)
     card_text = text_rect(points, heights, grid, theme)
-    note_bar = surface_rect(note, heights, grid, theme)
-    note_text = text_rect(note, heights, grid, theme)
-    note_area = area_rect(note, heights, grid)
 
     assert points.surface == "card"
     assert card == area_rect(points, heights, grid)
@@ -403,11 +416,6 @@ def test_content_card_and_note_inset_text_boxes() -> None:
         card[2] - 2 * theme.card.padding_x_emu,
         card[3] - 2 * theme.card.padding_y_emu,
     )
-    assert note.surface == "note"
-    assert note_bar[3] == theme.note.height_emu
-    assert note_bar[1] + note_bar[3] == note_area[1] + note_area[3]
-    assert note_text[0] == note_bar[0] + theme.note.padding_x_emu
-    assert note_text[2] == note_bar[2] - 2 * theme.note.padding_x_emu
 
 
 def test_matrix_text_rects_respect_card_padding() -> None:
@@ -546,7 +554,7 @@ def test_duplicate_area_name_is_rejected() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.prose.areas[1].name"
+    assert caught.value.path == "layouts.prose.areas[2].name"
     assert "duplikat" in caught.value.message
 
 
@@ -557,7 +565,7 @@ def test_unknown_area_name_is_rejected() -> None:
     with pytest.raises(SpecError) as caught:
         parse_spec(mapping)
 
-    assert caught.value.path == "layouts.prose.areas[1].name"
+    assert caught.value.path == "layouts.prose.areas[2].name"
     assert "tidak ada di slots" in caught.value.message
 
 

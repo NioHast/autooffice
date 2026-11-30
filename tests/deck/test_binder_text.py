@@ -4,11 +4,11 @@ import shutil
 from importlib import resources
 from pathlib import Path
 
-from aspose.slides_foss import FontData, NullableBool
+import pytest
 from pptx import Presentation
 from pptx.oxml.ns import qn
-from pptx.util import Pt
 
+from autooffice.deck.errors import DECK_TEMPLATE, DeckError
 from autooffice.deck.render.binder import AsposeBinder
 
 
@@ -88,23 +88,15 @@ def test_fill_bullets_keeps_pPr_bullet_marL_and_indent(tmp_path: Path) -> None:
         assert paragraph.runs[0].font.bold == original_paragraph.runs[0].font.bold
 
 
-def test_add_notes_preserves_portion_format_and_paragraphs(tmp_path: Path) -> None:
+def test_add_notes_writes_speaker_notes_after_save(tmp_path: Path) -> None:
     template = _template_copy(tmp_path)
     output = tmp_path / "out.pptx"
 
     binder = AsposeBinder(theme="indigo")
     binder.open(template)
     binder.clone_layout("content")
-    binder.add_notes("Catatan awal")
-
-    notes_frame = binder._require_current().notes_slide_manager.notes_slide.notes_text_frame
-    assert notes_frame is not None
-    formatting = notes_frame.paragraphs[0].portions[0].portion_format
-    formatting.font_height = 14
-    formatting.latin_font = FontData("Georgia")
-    formatting.font_bold = NullableBool.TRUE
-
     binder.add_notes("Baris pertama\nBaris kedua")
+    binder.clone_layout("content")
     binder.save(output)
 
     served = Presentation(str(output))
@@ -113,8 +105,19 @@ def test_add_notes_preserves_portion_format_and_paragraphs(tmp_path: Path) -> No
         "Baris pertama",
         "Baris kedua",
     ]
-    for paragraph in notes.paragraphs:
-        run = paragraph.runs[0]
-        assert run.font.size == Pt(14)
-        assert run.font.name == "Georgia"
-        assert run.font.bold is True
+    assert served.slides[1].has_notes_slide is False
+
+
+def test_add_notes_without_active_slide_fails(tmp_path: Path) -> None:
+    template = _template_copy(tmp_path)
+
+    binder = AsposeBinder(theme="indigo")
+    binder.open(template)
+    try:
+        with pytest.raises(DeckError) as caught:
+            binder.add_notes("Catatan")
+    finally:
+        binder.close()
+
+    assert caught.value.code == DECK_TEMPLATE
+    assert caught.value.path == "notes"
