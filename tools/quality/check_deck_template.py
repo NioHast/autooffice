@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pemeriksa spec dan kedua template PPTX deck v2 tanpa pytest.
 
-Checker memverifikasi bahwa spec memuat 16 layout grid/frame area, manifest hash
+Checker memverifikasi bahwa spec memuat seluruh layout grid/frame area, manifest hash
 cocok dengan byte template, kedua template memenuhi kontrak placeholder dan
 rect area, serta setiap judul memakai warna ink temanya. Dua berkas template
 dan manifest diperiksa langsung dari package data.
@@ -28,7 +28,7 @@ from autooffice.deck.template.contract import (
     THEME_NAMES,
     check_template,
 )
-from autooffice.deck.template.spec import Spec, SpecError, load_spec
+from autooffice.deck.template.spec import CARD_TEXT_ROLES, Spec, SpecError, load_spec
 from autooffice.design.theme import resolve_theme
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +74,8 @@ def _expected_placeholders(spec: Spec, layout_id: str) -> tuple[str, ...]:
             result.extend((f"ph_{area.name}_value", f"ph_{area.name}_label"))
         elif slot.kind == "matrix":
             result.extend((f"ph_{area.name}_heading", f"ph_{area.name}_text"))
+        elif slot.kind == "card":
+            result.extend(f"ph_{area.name}_{role}" for role in CARD_TEXT_ROLES)
         else:
             result.append(f"ph_{area.name}")
     return tuple(result)
@@ -83,10 +85,14 @@ def _spec_problems(spec: Spec) -> list[str]:
     """Periksa jumlah dan urutan layout yang diturunkan dari spec."""
     problems: list[str] = []
     if len(spec.layouts) != len(LAYOUT_NAMES):
-        problems.append(f"spec.layouts memuat {len(spec.layouts)} layout, wajib 16")
+        problems.append(
+            f"spec.layouts memuat {len(spec.layouts)} layout, wajib {len(LAYOUT_NAMES)}"
+        )
     names = tuple(layout.layout_id for layout in spec.layouts)
     if names != LAYOUT_NAMES:
-        problems.append("spec.layouts wajib memuat 16 layout sesuai urutan kontrak")
+        problems.append(
+            f"spec.layouts wajib memuat {len(LAYOUT_NAMES)} layout sesuai urutan kontrak"
+        )
     return problems
 
 
@@ -203,7 +209,7 @@ def _theme_problems(
         return [f"template-{theme}.pptx tidak dapat diperiksa: {error}"]
     problems.extend(f"template-{theme}.pptx: {item}" for item in report.violations)
     if tuple(report.layouts) != LAYOUT_NAMES:
-        problems.append(f"template-{theme}.pptx tidak memakai 16 layout kontrak")
+        problems.append(f"template-{theme}.pptx tidak memakai {len(LAYOUT_NAMES)} layout kontrak")
     presentation = _presentation(template_dir, theme)
     if presentation is None:
         return [*problems, f"template-{theme}.pptx tidak dapat dibuka"]

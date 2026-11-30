@@ -64,6 +64,18 @@ def _slot_sample_texts(slot: SlotSpec) -> tuple[str, ...]:
         texts.append(slot.sample_label)
     if slot.kind == "matrix" and slot.sample_text is not None:
         texts.append(slot.sample_text)
+    if slot.kind == "card":
+        texts.extend(
+            sample
+            for sample in (
+                slot.sample_kicker,
+                slot.sample_body,
+                slot.sample_metric,
+                slot.sample_metric_label,
+                slot.sample_source,
+            )
+            if sample is not None
+        )
     return tuple(texts)
 
 
@@ -102,10 +114,23 @@ def _payload_texts(value: object) -> set[str]:
 
 
 def _present_texts(slide_ir: SlideIR) -> set[str]:
-    """Teks yang memang berasal dari blok present, bukan sisa template."""
+    """Teks yang memang berasal dari blok dan kartu present, bukan template."""
     texts: set[str] = set()
     for block in slide_ir.blocks:
         texts.update(_payload_texts(block.payload))
+    for card in slide_ir.cards:
+        texts.update(
+            _payload_texts(
+                {
+                    "kicker": card.kicker,
+                    "title": card.title,
+                    "body": card.body,
+                    "metric": card.metric,
+                    "metric_label": card.metric_label,
+                    "source": card.source,
+                }
+            )
+        )
     return texts
 
 
@@ -493,6 +518,76 @@ def _component_violations(
     return violations
 
 
+_CARD_FIELDS: tuple[str, ...] = (
+    "kicker",
+    "title",
+    "body",
+    "metric",
+    "metric_label",
+    "source",
+)
+_CARD_COUNT = 3
+
+
+def _card_field_violations(
+    shapes: Mapping[str, Any],
+    card: Any,
+    index: int,
+    prefix: str,
+) -> list[str]:
+    """Bandingkan setiap shape teks kartu dengan payload CardIR."""
+    violations: list[str] = []
+    for field in _CARD_FIELDS:
+        name = f"card{index}_{field}"
+        shape = shapes.get(name)
+        value = getattr(card, field)
+        if value is None:
+            if shape is not None:
+                violations.append(f"{prefix} kartu[{index - 1}] {field} ada tanpa payload")
+            continue
+        if shape is None or not shape.has_text_frame:
+            violations.append(f"{prefix} kartu[{index - 1}] kehilangan teks {field}")
+            continue
+        if shape.text_frame.text != value:
+            violations.append(
+                f"{prefix} kartu[{index - 1}] {name} {shape.text_frame.text!r} "
+                f"tidak sama dengan payload {value!r}"
+            )
+    return violations
+
+
+def _card_shape_names(shapes: Mapping[str, Any], suffix: str) -> list[str]:
+    """Nama shape kartu berakhiran tertentu, diurutkan."""
+    return sorted(
+        name for name in shapes if name.startswith("card") and name.endswith(f"_{suffix}")
+    )
+
+
+def _card_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
+    """Periksa tiga surface, tiga judul, dan teks kartu cards-3."""
+    if slide_ir.layout != "cards-3":
+        if slide_ir.cards:
+            return [f"{prefix} memuat kartu pada layout {slide_ir.layout!r}"]
+        return []
+    violations: list[str] = []
+    if len(slide_ir.cards) != _CARD_COUNT:
+        violations.append(f"{prefix} memuat {len(slide_ir.cards)} kartu, wajib {_CARD_COUNT}")
+    shapes = {shape.name: shape for shape in slide.shapes}
+    surfaces = sorted(name for name in shapes if name.startswith("surface_card"))
+    expected_surfaces = [f"surface_card{index}" for index in range(1, _CARD_COUNT + 1)]
+    if surfaces != expected_surfaces:
+        violations.append(
+            f"{prefix} surface kartu {surfaces!r} tidak sama dengan {expected_surfaces!r}"
+        )
+    titles = _card_shape_names(shapes, "title")
+    expected_titles = [f"card{index}_title" for index in range(1, _CARD_COUNT + 1)]
+    if titles != expected_titles:
+        violations.append(f"{prefix} judul kartu {titles!r} tidak sama dengan {expected_titles!r}")
+    for index, card in enumerate(slide_ir.cards, start=1):
+        violations.extend(_card_field_violations(shapes, card, index, prefix))
+    return violations
+
+
 def _picture_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
     """Periksa picture gambar dan kesamaan descr dengan alt IR."""
     violations: list[str] = []
@@ -807,6 +902,7 @@ def _slide_violations(
     for part in _layout_sample_parts().get(slide_ir.layout, ()):
         if part in texts and part not in expected_texts:
             violations.append(f"{prefix} memuat teks contoh {part!r}")
+    violations.extend(_card_violations(slide, slide_ir, prefix))
     violations.extend(_table_violations(slide, slide_ir, prefix, theme))
     violations.extend(_picture_violations(slide, slide_ir, prefix))
     violations.extend(_chart_violations(slide, slide_ir, theme, prefix))

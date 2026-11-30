@@ -22,6 +22,7 @@ from autooffice.design.theme import Theme, resolve_theme
 
 from ..errors import DECK_TEMPLATE, DeckError
 from .spec import (
+    CARD_TEXT_ROLES,
     LAYOUT_NAMES,
     Area,
     Grid,
@@ -29,6 +30,8 @@ from .spec import (
     SlotSpec,
     Spec,
     SpecError,
+    card_rule_rect,
+    card_text_rects,
     load_spec,
     matrix_text_rects,
     row_heights,
@@ -108,6 +111,8 @@ def _placeholder_names(area: Area, slot: SlotSpec) -> tuple[str, ...]:
         return (f"{PLACEHOLDER_PREFIX}{area.name}_value", f"{PLACEHOLDER_PREFIX}{area.name}_label")
     if slot.kind == "matrix":
         return (f"{PLACEHOLDER_PREFIX}{area.name}_heading", f"{PLACEHOLDER_PREFIX}{area.name}_text")
+    if slot.kind == "card":
+        return tuple(f"{PLACEHOLDER_PREFIX}{area.name}_{role}" for role in CARD_TEXT_ROLES)
     return (f"{PLACEHOLDER_PREFIX}{area.name}",)
 
 
@@ -174,6 +179,15 @@ def _expected_shapes(
             expected.extend(_metric_rects(area, slot, heights, grid, theme))
         elif slot.kind == "matrix":
             expected.extend(_matrix_rects(area, slot, heights, grid, theme))
+        elif slot.kind == "card":
+            rects = card_text_rects(area, heights, grid, theme)
+            expected.extend(
+                _ExpectedShape(
+                    name=f"{PLACEHOLDER_PREFIX}{area.name}_{role}",
+                    rect=rects[role],
+                )
+                for role in CARD_TEXT_ROLES
+            )
         else:
             expected.append(
                 _ExpectedShape(
@@ -259,21 +273,81 @@ def _geometry_violations(
     return tuple(violations)
 
 
+def _expected_decor(
+    contract: _LayoutContract,
+    slots: Mapping[str, SlotSpec],
+    heights: tuple[int, ...],
+    grid: Grid,
+    theme: Theme,
+) -> tuple[_ExpectedShape, ...]:
+    """Garis aksen kartu cards-3 yang diwajibkan spec."""
+    return tuple(
+        _ExpectedShape(
+            name=f"decor_{area.name}_rule",
+            rect=card_rule_rect(area, heights, grid, theme),
+        )
+        for area in contract.layout.areas
+        if slots[area.name].kind == "card"
+    )
+
+
+def _decor_violations(
+    index: int,
+    contract: _LayoutContract,
+    slide: Slide,
+    context: _CheckContext,
+) -> tuple[str, ...]:
+    """Bandingkan garis aksen kartu dengan rect dari token cards."""
+    heights = (
+        ()
+        if contract.layout.frame
+        else row_heights(
+            contract.layout.rows,
+            context.grid.content_height_emu,
+            context.grid.row_gap_emu,
+        )
+    )
+    shapes = {shape.name: shape for shape in slide.shapes if shape.name.startswith("decor_card")}
+    expected = _expected_decor(
+        contract,
+        context.slots,
+        heights,
+        context.grid,
+        context.theme,
+    )
+    prefix = f"slides[{index}] layout {contract.layout.layout_id!r}"
+    violations: list[str] = []
+    expected_names = {item.name for item in expected}
+    for name in sorted(set(shapes) - expected_names):
+        violations.append(f"{prefix} memuat dekorasi asing {name!r}")
+    for item in expected:
+        shape = shapes.get(item.name)
+        if shape is None:
+            violations.append(f"{prefix} kehilangan dekorasi {item.name!r}")
+            continue
+        actual = (shape.left, shape.top, shape.width, shape.height)
+        if actual != item.rect:
+            violations.append(
+                f"{prefix} dekorasi {item.name!r} memakai rect {actual}, diharapkan {item.rect}"
+            )
+    return tuple(violations)
+
+
 def _surface_violations(
     index: int,
     contract: _LayoutContract,
     slide: Slide,
-    grid: Grid,
-    theme: Theme,
+    context: _CheckContext,
 ) -> tuple[str, ...]:
     """Bandingkan rect shape surface dengan area ber-surface pada spec."""
+    grid = context.grid
     heights = (
         ()
         if contract.layout.frame
         else row_heights(contract.layout.rows, grid.content_height_emu, grid.row_gap_emu)
     )
     shapes = {shape.name: shape for shape in slide.shapes if shape.name.startswith("surface_")}
-    expected = _expected_surfaces(contract, heights, grid, theme)
+    expected = _expected_surfaces(contract, heights, grid, context.theme)
     prefix = f"slides[{index}] layout {contract.layout.layout_id!r}"
     violations: list[str] = []
     expected_names = {item.name for item in expected}
@@ -351,7 +425,8 @@ def check_template(
         contract = contracts[index]
         violations.extend(_slide_violations(index, contract, slide))
         violations.extend(_geometry_violations(index, contract, slide, context))
-        violations.extend(_surface_violations(index, contract, slide, grid, resolved_theme))
+        violations.extend(_surface_violations(index, contract, slide, context))
+        violations.extend(_decor_violations(index, contract, slide, context))
         shape_counts.append(len(slide.shapes))
     for index in range(len(slides), len(contracts)):
         violations.append(

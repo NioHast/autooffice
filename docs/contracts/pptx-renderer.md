@@ -70,7 +70,7 @@ Output:
    menggagalkan build sebelum direktori output/workspace dibuat.
 3. Setelah validasi lolos, `build_deck` membuat direktori output dan workspace
    `.<stem>-*`.
-4. `AsposeBinder.open` membuka template dan memetakan 16 slide layout.
+4. `AsposeBinder.open` membuka template dan memetakan 17 slide layout.
 5. Untuk setiap slide, binder meng-clone layout, menghapus area yang tidak
    dipakai, mengisi area, mengganti objek media, dan menambahkan notes.
    Binder juga memeriksa kapasitas area tabel, code, dan quote; bila melebihi,

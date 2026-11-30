@@ -41,7 +41,7 @@ lebar slide, dan tinggi row berasal dari
 menulis angka geometri.
 
 Spec v2 mendukung row berbobot dan **area** bernama untuk layout grid, tetapi
-katalog 16 layout memakai frame. Semua layout non-cover/non-closing memakai
+katalog 17 layout memakai frame. Semua layout non-cover/non-closing memakai
 judul `y=0,78`, tinggi `1,02`, dan konten mulai `y=1,95`; cover memakai judul
 `1,28` dan closing tetap. Area grid punya `row`, `column`, `column_span`, dan
 `row_span` opsional; area frame punya `x`, `y`, `width`, dan `height`. Area

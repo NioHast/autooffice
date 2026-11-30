@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from ..errors import DECK_SCHEMA, DECK_UNKNOWN_KEY, DeckError
 from ..math.text import split_math
-from ..model.ir import BlockIR, ChartIR, DeckIR, SeriesIR, SlideIR
+from ..model.ir import BlockIR, CardIR, ChartIR, DeckIR, SeriesIR, SlideIR
 from ..template.spec import LAYOUT_NAMES, Spec, default_spec
 
 SCHEMA_ID = "autooffice.deck/v2"
@@ -26,6 +26,10 @@ MAX_TABLE_ROWS = 30
 SLIDE_ID_PATTERN = re.compile(r"^s[0-9]{2,}$")
 SLIDE_FIELDS = frozenset({"id", "layout", "notes"})
 COVER_FIELDS = frozenset({"role"})
+CARDS_LAYOUT = "cards-3"
+CARD_COUNT = 3
+CARD_FIELDS = frozenset({"kicker", "title", "body", "metric", "metric_label", "source"})
+CARD_REQUIRED_FIELDS = frozenset({"title", "body"})
 META_FIELDS = frozenset(
     {
         "title",
@@ -618,6 +622,35 @@ def _quote_payload(value: object, path: str) -> dict[str, object]:
     return payload
 
 
+def _card_item(value: object, path: str) -> CardIR:
+    """Validasi satu item kartu cards-3."""
+    mapping = _mapping(value, path)
+    _reject_unknown(mapping, CARD_FIELDS, path)
+    title = _math_text(_require(mapping, "title", path), _field(path, "title"))
+    body = _math_text(_require(mapping, "body", path), _field(path, "body"))
+    optional = {
+        key: _math_text(mapping[key], _field(path, key))
+        for key in CARD_FIELDS - CARD_REQUIRED_FIELDS
+        if key in mapping
+    }
+    return CardIR(
+        title=title,
+        body=body,
+        kicker=optional.get("kicker"),
+        metric=optional.get("metric"),
+        metric_label=optional.get("metric_label"),
+        source=optional.get("source"),
+    )
+
+
+def _cards_payload(value: object, path: str) -> tuple[CardIR, ...]:
+    """Validasi daftar kartu: tepat tiga item untuk layout cards-3."""
+    items = _items(value, path)
+    if len(items) != CARD_COUNT:
+        _fail(DECK_SCHEMA, path, f"layout {CARDS_LAYOUT} wajib memuat tepat {CARD_COUNT} kartu")
+    return tuple(_card_item(item, _item(path, index)) for index, item in enumerate(items))
+
+
 def _text_payload(value: object, path: str) -> dict[str, object]:
     """Validasi payload teks: string langsung atau mapping dengan field ``text``."""
     if not isinstance(value, Mapping):
@@ -743,6 +776,17 @@ def _cover_role_blocks(
     return (BlockIR(slot="role", kind="text", payload=payload),)
 
 
+def _slide_cards(
+    layout: str,
+    mapping: Mapping[str, object],
+    path: str,
+) -> tuple[CardIR, ...]:
+    """Baca field cards hanya untuk layout cards-3."""
+    if layout != CARDS_LAYOUT:
+        return ()
+    return _cards_payload(_require(mapping, "cards", path), _field(path, "cards"))
+
+
 def _slide(
     value: object,
     index: int,
@@ -768,11 +812,13 @@ def _slide(
             f"layout {layout!r} tidak dikenal; pilihan: {', '.join(layout_names)}",
         )
     rules = rules_by_layout[layout]
-    allowed = SLIDE_FIELDS | {rule.name for rule in rules} | _cover_fields(layout)
+    extra = {"cards"} if layout == CARDS_LAYOUT else set()
+    allowed = SLIDE_FIELDS | {rule.name for rule in rules} | _cover_fields(layout) | extra
     _reject_unknown(mapping, frozenset(allowed), path)
     notes = None
     if "notes" in mapping:
         notes = _text(mapping["notes"], _field(path, "notes"))
+    cards = _slide_cards(layout, mapping, path)
     blocks: list[BlockIR] = []
     present: set[str] = set()
     for rule in rules:
@@ -812,6 +858,7 @@ def _slide(
         order=index,
         blocks=tuple(blocks),
         notes=notes,
+        cards=cards,
     )
 
 
@@ -860,6 +907,9 @@ parse_deck = validate_deck
 
 
 __all__ = [
+    "CARDS_LAYOUT",
+    "CARD_COUNT",
+    "CARD_FIELDS",
     "CHART_KINDS",
     "CHART_ORIENTATIONS",
     "IMAGE_SUFFIXES",

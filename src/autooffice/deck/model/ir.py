@@ -89,14 +89,27 @@ class TableIR:
 
 
 @dataclass(frozen=True, slots=True)
+class CardIR:
+    """Satu kartu layout cards-3 beserta teks opsionalnya."""
+
+    title: str
+    body: str
+    kicker: str | None = None
+    metric: str | None = None
+    metric_label: str | None = None
+    source: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class SlideIR:
-    """Satu slide tervalidasi beserta slot dan notes."""
+    """Satu slide tervalidasi beserta slot, kartu, dan notes."""
 
     slide_id: str
     layout: str
     order: int
     blocks: tuple[BlockIR, ...]
     notes: str | None = None
+    cards: tuple[CardIR, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,4 +125,4 @@ class DeckIR:
         object.__setattr__(self, "meta", _freeze_mapping(self.meta))
 
 
-__all__ = ["BlockIR", "ChartIR", "DeckIR", "SeriesIR", "SlideIR", "TableIR"]
+__all__ = ["BlockIR", "CardIR", "ChartIR", "DeckIR", "SeriesIR", "SlideIR", "TableIR"]

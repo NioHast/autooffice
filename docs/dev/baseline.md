@@ -174,12 +174,22 @@ keduanya. Bila template berubah, perbarui berkas hash itu, bukan tabel manual.
 
 ### Baseline
 
-Baseline artefak tidak disalin di sini. Sumber kebenarannya adalah
-[`deck-baseline.json`](deck-baseline.json), yang memuat `artifacts` dengan
-`source`, `sha256`, `slides`, dan `theme` per artefak. Gate `deck-corpus`
-membangun setiap artefak dua kali dan membandingkan hash kedua build dengan
-baseline; hash yang sama menunjukkan output byte-identik. Jangan menyalin hash
-artefak ke dokumen ini.
+Sumber kebenaran baseline artefak adalah [`deck-baseline.json`](deck-baseline.json),
+yang memuat `artifacts` dengan `source`, `sha256`, `slides`, dan `theme` per
+artefak. Gate `deck-corpus` membangun setiap artefak dua kali dan membandingkan
+hash kedua build dengan baseline; hash yang sama menunjukkan output
+byte-identik. Tabel ringkasan di bawah dihasilkan dari berkas itu oleh
+`tools/quality/gen_docs.py`; jangan menyalin hash secara manual.
+
+<!-- generated: baseline-hashes -->
+| Artefak | sha256 | Keterangan |
+| --- | --- | --- |
+| `examples/demo-deck/deck.yaml` | `0562d3ed866d2bbb2434dcd2d44b5c911285064e8d89ee05dc63b80d82108d6f` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `indigo` |
+| `examples/demo-deck/deck.yaml` | `ef3da25ef23263d06f1035d2bdad903f5e231519a5d710284a096a10ce69e1cf` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `hitam` |
+| `src/autooffice/docx/data/formats/undip-msi/reference.docx` | `2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503` | Pin `REFERENCE_SHA256` kontrak package DOCX |
+| `template-hitam.pptx` | `a5fabe39760d932c73ad7d1100c253b28b867c6c7d3371d68a252f54caed36ff` | Template deck tema `hitam` |
+| `template-indigo.pptx` | `e41acd58a070d7a6e7245022cb441a742bc5b3633a929241e83400beba7336de` | Template deck tema `indigo` |
+<!-- /generated -->
 
 Metpen diukur manual pada 2026-11-27 dari
 `C:/dev/apps/metpen/deck/deck.v2.yaml` (indigo): 15 slide dan 0 warning. Deck
@@ -342,9 +352,18 @@ byte-identik; warning kedua build kosong. Penyebab perubahan adalah penggantian
 isi demo dengan contoh 29 slide dan penggantian judul metadata deck; template
 tidak berubah.
 
+### Re-baseline layout cards-3
+
+Template deck mendapat layout `cards-3`, sehingga jumlah slide template per
+tema bertambah dari 16 menjadi 17. Perubahan template mengubah byte keluaran
+semua deck meski `examples/demo-deck/deck.yaml` tidak memakai layout baru.
+Kedua artefak demo dibangun dua kali ke direktori berbeda, `cmp` byte-identik,
+dan warning kosong. Baseline DOCX tidak berubah.
+
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-29 untuk rebaseline konsolidasi demo di branch
+- Tanggal 2026-11-30 untuk rebaseline layout `cards-3`; 2026-11-29 untuk
+  rebaseline konsolidasi demo di branch
   `feat/consolidate-demo`; rebaseline desain deck v2 diukur 2026-11-28 di
   branch `feat/design-probe` (nama branch historis, bukan path contoh),
   rebaseline figures terakhir di branch `chore/figures-refresh` (`0f9cdc8`,

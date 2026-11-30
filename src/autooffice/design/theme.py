@@ -159,6 +159,40 @@ class CardTokens:
 
 
 @dataclass(frozen=True, slots=True)
+class CardTypographyTokens:
+    """Ukuran teks di dalam satu kartu cards-3."""
+
+    kicker_pt: float
+    title_pt: float
+    body_pt: float
+    metric_pt: float
+    metric_label_pt: float
+    source_pt: float
+
+
+@dataclass(frozen=True, slots=True)
+class CardsTokens:
+    """Geometri internal dan tipografi kartu cards-3."""
+
+    rule_width_emu: int
+    rule_height_emu: int
+    rule_top_emu: int
+    kicker_top_emu: int
+    kicker_height_emu: int
+    title_top_emu: int
+    title_height_emu: int
+    body_top_emu: int
+    body_height_emu: int
+    metric_top_emu: int
+    metric_height_emu: int
+    metric_label_top_emu: int
+    metric_label_height_emu: int
+    source_top_emu: int
+    source_height_emu: int
+    typography: CardTypographyTokens
+
+
+@dataclass(frozen=True, slots=True)
 class NoteTokens:
     """Token bar catatan: tinggi, padding, dan rasio radius."""
 
@@ -222,6 +256,7 @@ class Theme:
     spacing: SpacingTokens
     radius: RadiusTokens
     card: CardTokens
+    cards: CardsTokens
     note: NoteTokens
     cover: CoverTokens
     slide_number: SlideNumberTokens
@@ -340,6 +375,31 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             padding_x_emu=tokens["card"]["padding_x_emu"],
             padding_y_emu=tokens["card"]["padding_y_emu"],
             radius_ratio=tokens["card"]["radius_ratio"],
+        ),
+        cards=CardsTokens(
+            rule_width_emu=tokens["cards"]["rule_width_emu"],
+            rule_height_emu=tokens["cards"]["rule_height_emu"],
+            rule_top_emu=tokens["cards"]["rule_top_emu"],
+            kicker_top_emu=tokens["cards"]["kicker_top_emu"],
+            kicker_height_emu=tokens["cards"]["kicker_height_emu"],
+            title_top_emu=tokens["cards"]["title_top_emu"],
+            title_height_emu=tokens["cards"]["title_height_emu"],
+            body_top_emu=tokens["cards"]["body_top_emu"],
+            body_height_emu=tokens["cards"]["body_height_emu"],
+            metric_top_emu=tokens["cards"]["metric_top_emu"],
+            metric_height_emu=tokens["cards"]["metric_height_emu"],
+            metric_label_top_emu=tokens["cards"]["metric_label_top_emu"],
+            metric_label_height_emu=tokens["cards"]["metric_label_height_emu"],
+            source_top_emu=tokens["cards"]["source_top_emu"],
+            source_height_emu=tokens["cards"]["source_height_emu"],
+            typography=CardTypographyTokens(
+                kicker_pt=tokens["cards"]["typography"]["kicker_pt"],
+                title_pt=tokens["cards"]["typography"]["title_pt"],
+                body_pt=tokens["cards"]["typography"]["body_pt"],
+                metric_pt=tokens["cards"]["typography"]["metric_pt"],
+                metric_label_pt=tokens["cards"]["typography"]["metric_label_pt"],
+                source_pt=tokens["cards"]["typography"]["source_pt"],
+            ),
         ),
         note=NoteTokens(
             height_emu=tokens["note"]["height_emu"],

@@ -81,7 +81,7 @@ def test_check_passes_on_repository(capsys: pytest.CaptureFixture[str]) -> None:
     output = capsys.readouterr().out
 
     assert code == 0
-    assert "Blok generated sinkron: 4" in output
+    assert "Blok generated sinkron: 6" in output
 
 
 @pytest.mark.parametrize(

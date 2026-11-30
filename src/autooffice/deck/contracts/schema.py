@@ -118,8 +118,8 @@ def _thirty_one_rows() -> list[object]:
 
 
 def _layout_catalog_is_complete() -> bool:
-    """Katalog layout schema memuat 16 nama sesuai urutan template."""
-    return len(LAYOUT_NAMES) == 16 and tuple(LAYOUT_RULES) == LAYOUT_NAMES
+    """Katalog layout schema memuat seluruh nama sesuai urutan template."""
+    return tuple(LAYOUT_RULES) == LAYOUT_NAMES
 
 
 def _legacy_block_field(field: str) -> dict[str, object]:

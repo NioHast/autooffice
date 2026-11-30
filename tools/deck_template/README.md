@@ -40,7 +40,7 @@ besar. Tidak ada nilai absolut di spec.
 ## Menambah layout
 
 1. Tambahkan ID layout ke `LAYOUT_NAMES` di [build.py](build.py). Daftar ini
-   adalah kontrak 16 layout di panduan deck; menambah layout berarti mengubah
+   adalah kontrak 17 layout di panduan deck; menambah layout berarti mengubah
    kontrak itu.
 2. Tambahkan blok `layouts.<id>.rows` di
    [`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml).

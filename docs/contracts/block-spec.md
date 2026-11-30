@@ -94,6 +94,10 @@ yang menerima `text`, `code`, dan `quote`, memakai urutan tetap:
 - `q1` sampai `q4`: mapping `heading` dan `text`, keduanya wajib.
 - `summary`: metric `value` dan `label`; `status` tidak diterima.
 - `kpi1` sampai `kpi4`: metric `value`, `label`, dan `status` opsional.
+- `cards`: khusus layout `cards-3`, berupa array tepat tiga item. Setiap item
+  memiliki `title` dan `body` wajib serta `kicker`, `metric`, `metric_label`,
+  dan `source` opsional. Ini payload komposisi layout, bukan tipe block baru;
+  `cards` pada layout lain ditolak `DECK-UNKNOWN-KEY`.
 
 Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 `DECK-UNKNOWN-KEY`.
@@ -142,6 +146,8 @@ mengulang rumus itu. Yang menjadi aturan block:
 - Semua varian tabel memakai pemeriksaan kapasitas yang sama.
 - Code memakai wrap mati, indentasi spasi, dan menolak tab.
 - Quote memakai wrap aktif dan menghitung baris `source`.
+- Body kartu `cards-3` memakai metrik font, wrap, dan tinggi shape dari token;
+  overflow menghasilkan **DECK-FIT** di `slides[N].cards[i].body`.
 - Kapasitas yang terlampaui menghasilkan **DECK-FIT**, bukan autofit, shrink,
   atau warning yang tetap menulis output.
 - Tinggi baris tabel, padding, border header, serta ukuran dan line height code/quote berasal
@@ -198,6 +204,6 @@ mengulang rumus itu. Yang menjadi aturan block:
 | Code dan quote memvalidasi field wajib serta field asing; `language` dan tab hanya ditolak pada code. | `tests/deck/test_schema.py` |
 | Code menolak baris melebihi kapasitas monospace, termasuk karakter lebar; quote menolak wrap yang melebihi area. | `tests/deck/test_components.py` |
 | Tabel menghitung token panjang tanpa spasi dan code/quote menghitung karakter lebar. | `tests/deck/test_components.py` |
-| Semua overflow tabel, code, dan quote menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
+| Semua overflow tabel, code, quote, dan body kartu menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py` |
 | Kapasitas code dan quote diuji lewat build serta verifier end-to-end. | `tests/deck/test_build.py` |
 | Tabel native dan chart native terdeteksi pada output. | `tests/deck/test_build.py`, `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |

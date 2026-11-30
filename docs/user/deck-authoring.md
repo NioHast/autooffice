@@ -23,6 +23,7 @@ menyalin seluruh tabelnya agar tidak basi.
 - [Slide dan area](#slide-dan-area)
 - [Area dan grid](#area-dan-grid)
 - [Katalog layout](#katalog-layout)
+- [Kartu cards-3](#kartu-cards-3)
 - [Bentuk slot khusus](#bentuk-slot-khusus)
 - [Teks, bullet, dan math](#teks-bullet-dan-math)
 - [Chart](#chart)
@@ -103,7 +104,7 @@ ditulis. Tidak ada token, path output, ID Google, atau state build di `meta`.
 ## Slide dan area
 
 Setiap slide wajib punya `id` berpola `^s[0-9]{2,}$` dan unik. Field `layout`
-wajib dan harus salah satu dari 16 nama layout. Field `notes` opsional. Setelah
+wajib dan harus salah satu dari 17 nama layout. Field `notes` opsional. Setelah
 field slide, key mapping adalah nama area layout tersebut.
 
 Author tidak menulis `blocks`, `id` block, `type` block, `role`, `span`, atau
@@ -119,7 +120,7 @@ spec v2 dan divalidasi oleh `LAYOUT_RULES` di
 
 ## Area dan grid
 
-Spec v2 mendukung **grid areas** dan **frame absolut**. Katalog 16 layout
+Spec v2 mendukung **grid areas** dan **frame absolut**. Katalog 17 layout
 memakai frame untuk header yang konsisten: judul `0,78–1,80 in` dan konten
 mulai `1,95 in`. Layout grid tetap tersedia untuk data template lain:
 
@@ -176,12 +177,51 @@ spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
 - Layout isi, penutup, dan media mengikuti area yang dideklarasikan spec.
 - `background` memakai tiga objek `point`; `flow` memakai empat objek `step`;
   `matrix` memakai empat objek kuadran.
+- `cards-3` menampilkan tiga kartu sejajar. Slide memakai `kicker` opsional,
+  `title`, field `cards` berisi tepat tiga item, dan `note` opsional.
 - Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, atau
   `custom` di v2. `code` dan `quote` bukan layout; keduanya block yang
   ditempatkan pada area yang mendukung kind tersebut.
 
 Nama layout dan area adalah kontrak. Layout asing atau area di luar layout
 ditolak dengan `DECK-SCHEMA`/`DECK-UNKNOWN-KEY` yang menyebut path field.
+
+## Kartu cards-3
+
+`cards-3` adalah payload komposisi, bukan block. Setiap item kartu memiliki
+hierarki sendiri:
+
+```yaml
+- id: s03
+  layout: cards-3
+  kicker: "PAPER ACUAN"
+  title: "Dasar Studi"
+  cards:
+    - kicker: "PAPER UTAMA"
+      title: "Manugu dan Gupta (2025)"
+      body: "Studi kasus gudang pemasok komponen ke lini."
+      metric: "114(1)"
+      metric_label: "Engineering Proceedings"
+      source: "DOI: 10.3390/engproc2025114010"
+    - kicker: "METODE"
+      title: "Campuran"
+      body: "Observasi, diskusi, dan data sebelum-sesudah."
+      source: "Manugu dan Gupta (2025)"
+    - kicker: "PENDAMPING"
+      title: "Empat paper"
+      body: "Kerangka tiga lapis dan hambatan adopsi."
+      source: "Tavana dkk.; Akinbamini dkk."
+  note: "Status: paper konferensi Scopus Q3."
+```
+
+- `cards` wajib berisi tepat tiga item; jumlah lain ditolak `DECK-SCHEMA`.
+- Setiap item wajib memuat `title` dan `body`.
+- `kicker`, `metric`, `metric_label`, dan `source` opsional. Shape opsional
+  yang kosong tidak ditampilkan.
+- Kunci asing pada item ditolak `DECK-UNKNOWN-KEY`. Field `cards` pada layout
+  lain juga ditolak `DECK-UNKNOWN-KEY`.
+- Body kartu yang tidak muat setelah wrap ditolak **DECK-FIT** dengan path
+  `slides[N].cards[i].body`; tidak ada pengecilan font atau pemotongan teks.
 
 ## Bentuk slot khusus
 
