@@ -148,7 +148,7 @@ teks deck ini. Severity rule tidak diturunkan.
 Build indigo dijalankan dua kali dengan hasil hash yang sama:
 
 ```text
-output_sha256: a0dbec54776ac98ec405cdf8d3005f30e16786718b5e74c846029011b6e043aa
+output_sha256: c73d8a6c85f6b17055aa142a8b1e646a34785100117d619cde216e3079be5223
 warnings: []
 slide: 30
 ```
@@ -157,7 +157,7 @@ Build tema kedua juga berhasil:
 
 ```text
 theme: hitam
-output_sha256: 1a0763e449936af8b77422ba070c9d42c417067e44eebb8d9f597e7aa20d401b
+output_sha256: a8312a3105d873ce5d1d6abf69495357dff2baebd09093916fcbfca980768b03
 warnings: []
 slide: 30
 ```

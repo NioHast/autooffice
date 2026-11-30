@@ -375,7 +375,7 @@ slides:
       - "Baris kosong dihapus setelah isi dipangkas."
       - "Wrap dibatasi tiga baris agar tidak menabrak divider."
       - "Overflow menghasilkan DECK-FIT pada path items."
-      - "Layout list tidak menerima speaker notes."
+      - "Layout list memakai speaker notes seperti layout lain."
 
   - id: s30
     layout: closing
