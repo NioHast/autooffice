@@ -6,8 +6,8 @@ dan `hitam`. Baseline dipakai sebagai pembanding saat mengubah engine, filter,
 `reference.docx`, template deck, atau isi contoh; angka di sini bukan jaminan
 kualitas visual.
 
-Baseline deck v2 terakhir diukur pada rebaseline kartu tanpa garis aksen dan
-prose tanpa kartu, setelah konsolidasi demo 30 slide. Baseline DOCX
+Baseline deck v2 terakhir diukur pada rebaseline layout `cards-2` dan
+`image-split-cards`, setelah konsolidasi demo 30 slide. Baseline DOCX
 terakhir diukur pada rebaseline 28 November
 2026 setelah figures dirender ulang dengan `-secure -nometadata`. Sebelumnya,
 rebaseline di branch `chore/rebaseline` mengukur deck setelah contoh memakai
@@ -38,6 +38,7 @@ sumbernya `templates.sha256` dan [`deck-baseline.json`](deck-baseline.json).
 - [Re-baseline deck cleanup dan header seragam](#re-baseline-deck-cleanup-dan-header-seragam)
 - [Re-baseline konsolidasi demo](#re-baseline-konsolidasi-demo)
 - [Re-baseline kartu tanpa garis aksen dan prose tanpa kartu](#re-baseline-kartu-tanpa-garis-aksen-dan-prose-tanpa-kartu)
+- [Re-baseline layout cards-2 dan image-split-cards](#re-baseline-layout-cards-2-dan-image-split-cards)
 - [Kondisi pengukuran deck](#kondisi-pengukuran-1)
 - [Determinisme](#determinisme)
 - [Baseline DOCX tetap berlaku](#baseline-docx-tetap-berlaku)
@@ -186,11 +187,11 @@ byte-identik. Tabel ringkasan di bawah dihasilkan dari berkas itu oleh
 <!-- generated: baseline-hashes -->
 | Artefak | sha256 | Keterangan |
 | --- | --- | --- |
-| `examples/demo-deck/deck.yaml` | `c789202f1e4e5fb57e060565d8478bd0cb64449d4758f2d5052960f33b1b3cb9` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `indigo` |
-| `examples/demo-deck/deck.yaml` | `e36e9cc497d92cd015897d0bcbf45fd0961df0869a4167dee7d763ab579338cb` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `hitam` |
+| `examples/demo-deck/deck.yaml` | `7623611e6e475e4dedf8a6bd1c752033902d71b29b726353dee8adedc78ddb75` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `indigo` |
+| `examples/demo-deck/deck.yaml` | `356abbfee2a2cc2526367c36110f9a9dfaafbd06101349952a24f1d82ff691d5` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `hitam` |
 | `src/autooffice/docx/data/formats/undip-msi/reference.docx` | `2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503` | Pin `REFERENCE_SHA256` kontrak package DOCX |
-| `template-hitam.pptx` | `7324fd0fef0c68049b6869115a56f805d9dcc96976ef61a97a763f14f1723179` | Template deck tema `hitam` |
-| `template-indigo.pptx` | `848d7f19acf5bf7cfd230f22528edca2f106fba524ac567385b15f9a3b2fb591` | Template deck tema `indigo` |
+| `template-hitam.pptx` | `6a6e37ddc00c19b00a4f61a60f86910c2960e3fa74d0c1be6f32f682abac5631` | Template deck tema `hitam` |
+| `template-indigo.pptx` | `0928e32650557ca2e55660355bb30c3528a7d65d67a52e788d123ef39f701fd8` | Template deck tema `indigo` |
 <!-- /generated -->
 
 Metpen diukur manual pada 2026-11-27 dari
@@ -432,9 +433,25 @@ byte demo indigo dan hitam berubah karena teks YAML berubah. Kedua artefak
 dibangun dua kali ke direktori berbeda dan byte-identik; warning kosong dan
 jumlah slide tetap 29. Baseline DOCX tidak berubah.
 
+### Re-baseline layout cards-2 dan image-split-cards
+
+Template deck mendapat dua layout baru, `cards-2` dan `image-split-cards`,
+sehingga jumlah slide template per tema bertambah dari 18 menjadi 20.
+`cards-2` memakai dua kartu selebar 5,60 in dan setinggi 4,91 in;
+`image-split-cards` menempatkan gambar 5,2 x 4,91 in di kiri serta dua kartu
+bertumpuk 5,98 x 2,35 in di kanan. Kedua layout memakai shape `bullets`
+per kartu dan tidak memakai strip dekorasi.
+
+Demo tidak memakai layout baru, tetapi byte keluaran kedua artefak berubah
+karena template berubah. Jumlah slide tetap 30, dengan jumlah chart, tabel,
+picture, notes, dan warning sama. Demo indigo dan hitam dibangun dua kali ke
+direktori berbeda dan byte-identik; hash baru dicatat di
+[`deck-baseline.json`](deck-baseline.json). Baseline DOCX tidak berubah.
+
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-30 untuk rebaseline kartu `cards-3` tanpa strip dan `prose`
+- Tanggal 2026-11-30 untuk rebaseline layout `cards-2` dan
+  `image-split-cards`, serta rebaseline kartu `cards-3` tanpa strip dan `prose`
   tanpa kartu; 2026-11-29 untuk rebaseline konsolidasi demo di branch
   `feat/consolidate-demo`; rebaseline desain deck v2 diukur 2026-11-28 di
   branch `feat/design-probe` (nama branch historis, bukan path contoh),

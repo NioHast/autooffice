@@ -22,7 +22,7 @@ from autooffice.design.theme import Theme, resolve_theme
 
 from ..errors import DECK_TEMPLATE, DeckError
 from .spec import (
-    CARD_TEXT_ROLES,
+    CARD_TEXT_ROLES_BY_LAYOUT,
     LAYOUT_NAMES,
     LIST_ROWS,
     TOC_GROUP_ROWS,
@@ -114,14 +114,15 @@ def _load_spec_or_fail(path: Path | None) -> Spec:
         _fail(error.path or "spec", error.message)
 
 
-def _placeholder_names(area: Area, slot: SlotSpec) -> tuple[str, ...]:
-    """Nama shape placeholder untuk satu area sesuai kind slot."""
+def _placeholder_names(area: Area, slot: SlotSpec, layout_id: str) -> tuple[str, ...]:
+    """Nama shape placeholder untuk satu area sesuai kind slot dan layout."""
     if slot.kind == "metric":
         return (f"{PLACEHOLDER_PREFIX}{area.name}_value", f"{PLACEHOLDER_PREFIX}{area.name}_label")
     if slot.kind == "matrix":
         return (f"{PLACEHOLDER_PREFIX}{area.name}_heading", f"{PLACEHOLDER_PREFIX}{area.name}_text")
     if slot.kind == "card":
-        return tuple(f"{PLACEHOLDER_PREFIX}{area.name}_{role}" for role in CARD_TEXT_ROLES)
+        roles = CARD_TEXT_ROLES_BY_LAYOUT[layout_id]
+        return tuple(f"{PLACEHOLDER_PREFIX}{area.name}_{role}" for role in roles)
     if slot.kind == "toc_group":
         return toc_group_placeholder_names(area.name)
     if slot.kind == "list_items":
@@ -136,7 +137,7 @@ def _layout_contracts(spec: Spec) -> tuple[_LayoutContract, ...]:
         placeholders: list[str] = []
         for area in layout.areas:
             slot = spec.slots[area.name]
-            placeholders.extend(_placeholder_names(area, slot))
+            placeholders.extend(_placeholder_names(area, slot, layout.layout_id))
         contracts.append(_LayoutContract(layout=layout, placeholders=tuple(placeholders)))
     names = tuple(contract.layout.layout_id for contract in contracts)
     if names != LAYOUT_NAMES:
@@ -149,7 +150,6 @@ def _layout_contracts(spec: Spec) -> tuple[_LayoutContract, ...]:
 
 def _metric_rects(
     area: Area,
-    slot: SlotSpec,
     heights: tuple[int, ...],
     grid: Grid,
     theme: Theme,
@@ -157,23 +157,26 @@ def _metric_rects(
     """Rect area untuk pasangan shape metric."""
     rect = text_rect(area, heights, grid, theme)
     return tuple(
-        _ExpectedShape(name=name, rect=rect, exact=False) for name in _placeholder_names(area, slot)
+        _ExpectedShape(
+            name=f"{PLACEHOLDER_PREFIX}{area.name}_{suffix}",
+            rect=rect,
+            exact=False,
+        )
+        for suffix in ("value", "label")
     )
 
 
 def _matrix_rects(
     area: Area,
-    slot: SlotSpec,
     heights: tuple[int, ...],
     grid: Grid,
     theme: Theme,
 ) -> tuple[_ExpectedShape, ...]:
     """Rect heading dan teks matrix dari row yang dilintasi area."""
     heading_rect, text_rect_ = matrix_text_rects(area, heights, grid, theme)
-    heading, text = _placeholder_names(area, slot)
     return (
-        _ExpectedShape(name=heading, rect=heading_rect),
-        _ExpectedShape(name=text, rect=text_rect_),
+        _ExpectedShape(name=f"{PLACEHOLDER_PREFIX}{area.name}_heading", rect=heading_rect),
+        _ExpectedShape(name=f"{PLACEHOLDER_PREFIX}{area.name}_text", rect=text_rect_),
     )
 
 
@@ -224,21 +227,22 @@ def _expected_shapes(
     theme: Theme,
 ) -> tuple[_ExpectedShape, ...]:
     """Daftar shape dan rect yang diharapkan untuk satu layout."""
+    layout_id = contract.layout.layout_id
     expected: list[_ExpectedShape] = []
     for area in contract.layout.areas:
         slot = slots[area.name]
         if slot.kind == "metric":
-            expected.extend(_metric_rects(area, slot, heights, grid, theme))
+            expected.extend(_metric_rects(area, heights, grid, theme))
         elif slot.kind == "matrix":
-            expected.extend(_matrix_rects(area, slot, heights, grid, theme))
+            expected.extend(_matrix_rects(area, heights, grid, theme))
         elif slot.kind == "card":
-            rects = card_text_rects(area, heights, grid, theme)
+            rects = card_text_rects(area, heights, grid, theme, layout_id)
             expected.extend(
                 _ExpectedShape(
                     name=f"{PLACEHOLDER_PREFIX}{area.name}_{role}",
                     rect=rects[role],
                 )
-                for role in CARD_TEXT_ROLES
+                for role in CARD_TEXT_ROLES_BY_LAYOUT[layout_id]
             )
         elif slot.kind in {"toc_group", "list_items"}:
             expected.extend(_numbered_expected_shapes(area, slot, heights, grid, theme))

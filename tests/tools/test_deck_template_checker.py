@@ -29,7 +29,7 @@ def test_checker_accepts_repository_templates() -> None:
     assert result.passed is True
     assert result.problems == ()
     assert result.theme_count == 2
-    assert result.layout_count == 18
+    assert result.layout_count == 20
 
 
 def test_checker_cli_accepts_repository_templates(capsys) -> None:

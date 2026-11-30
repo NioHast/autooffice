@@ -1,7 +1,7 @@
 # Kontrak Spesifikasi Layout
 
 Kontrak ini membekukan layout deck v2 sebagai data template, bukan layout
-engine runtime. Author memilih satu dari 18 layout dan mengisi area bernama;
+engine runtime. Author memilih satu dari 20 layout dan mengisi area bernama;
 binder meng-clone slide layout dari template dan mengisi shape yang sudah ada.
 Tidak ada `LayoutPlan`, `rows` author, `span` author, atau perhitungan posisi
 saat build.
@@ -62,7 +62,7 @@ layouts.<nama>:
 - `areas` menempatkan nama area pada grid. `column_span` wajib; `row_span`
   opsional dan default satu baris. Indeks baris dan kolom mengikuti spec.
 - Layout `frame: true` memakai koordinat absolut `x`, `y`, `width`, dan
-  `height` dalam inci. Katalog 18 layout memakai frame agar header dan konten
+  `height` dalam inci. Katalog 20 layout memakai frame agar header dan konten
   mengikuti pengukuran referensi tanpa bergantung pada pembulatan bobot row.
   `rows` tidak boleh ada pada layout frame. Parser tetap menerima layout grid
   untuk data template lain.
@@ -82,7 +82,7 @@ layouts.<nama>:
 - Semua layout memakai `align: left`; cover dan closing memakai blok teks kiri
   dengan bar aksen tepi.
 
-Daftar 18 layout, row, area, dan slot dihasilkan dari spec di bagian
+Daftar 20 layout, row, area, dan slot dihasilkan dari spec di bagian
 [Katalog layout](#katalog-layout). Sumber kebenarannya adalah spec; checker
 `tools/quality/check_deck_template.py` memastikan spec, template, dan schema
 saling cocok.
@@ -116,6 +116,8 @@ Spec versi `2`, grid `12` kolom.
 | `comparison` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `left_heading` (0.90, 1.95, 5.72, 0.30); `right_heading` (6.72, 1.95, 5.72, 0.30); `left_points` (0.90, 2.35, 5.72, 3.83); `right_points` (6.72, 2.35, 5.72, 3.83) |
 | `matrix` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `q1` (0.90, 1.95, 5.72, 2.06); `q2` (6.72, 1.95, 5.72, 2.06); `q3` (0.90, 4.12, 5.72, 2.06); `q4` (6.72, 4.12, 5.72, 2.06) |
 | `cards-3` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `card1` (0.90, 1.95, 3.71, 4.03); `card2` (4.81, 1.95, 3.71, 4.03); `card3` (8.72, 1.95, 3.71, 4.03) |
+| `cards-2` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `card1` (0.90, 1.95, 5.60, 4.91); `card2` (6.83, 1.95, 5.60, 4.91) |
+| `image-split-cards` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `image1` (0.90, 1.95, 5.20, 4.91); `card1` (6.45, 1.95, 5.98, 2.35); `card2` (6.45, 4.51, 5.98, 2.35) |
 | `list` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `items` (0.90, 1.95, 11.53, 4.91) |
 
 **Slot**
@@ -199,21 +201,34 @@ Spec versi `2`, grid `12` kolom.
 - Placeholder asing, placeholder duplikat, atau placeholder wajib yang hilang
   ditolak oleh `assert_template` dengan `DECK-TEMPLATE`.
 
-### Kartu cards-3
+### Kartu cards-3, cards-2, dan image-split-cards
 
-Layout `cards-3` memakai tiga area bertipe `card` (`card1` sampai `card3`).
-Setiap area menghasilkan satu surface kartu dan enam shape teks internal:
-`ph_cardN_kicker`, `ph_cardN_title`, `ph_cardN_body`, `ph_cardN_metric`,
-`ph_cardN_metric_label`, dan `ph_cardN_source`.
+Ketiga layout memakai area bertipe `card`. `cards-3` memakai `card1` sampai
+`card3`; `cards-2` dan `image-split-cards` memakai `card1` dan `card2`.
+Setiap area menghasilkan satu surface kartu dan shape teks internal:
+
+- `cards-3`: `ph_cardN_kicker`, `ph_cardN_title`, `ph_cardN_body`,
+  `ph_cardN_metric`, `ph_cardN_metric_label`, dan `ph_cardN_source`.
+- `cards-2` dan `image-split-cards`: tujuh shape yang sama ditambah
+  `ph_cardN_bullets`.
+
+`cards-2` menempatkan dua kartu selebar 5,60 in dan setinggi 4,91 in pada
+x 0,9 dan 6,83. `image-split-cards` menempatkan gambar 5,2 x 4,91 in di kiri
+serta dua kartu bertumpuk 5,98 x 2,35 in di kanan (y 1,95 dan 4,51). Tidak ada
+strip dekorasi kartu pada kedua layout.
 
 - Surface memakai token `card`: fill putih, border `#E5E7EB`, radius 6 persen,
-  dan padding kartu.
-- Rect internal berasal dari token `cards`; padding horizontal memakai token
-  `card`. Ukuran teks berasal dari `cards.typography`; line spacing ditulis
-  absolut (`spcPts`) agar sama dengan estimasi kapasitas binder.
-- Urutan shape adalah surface lalu seluruh text box kartu.
+  dan padding 0,3 in horizontal serta 0,25 in vertikal.
+- Rect internal berasal dari token `cards` untuk cards-3, `cards2` untuk
+  cards-2, dan `split_cards` untuk image-split-cards; padding horizontal
+  memakai token `card`. Ukuran teks berasal dari `cards.typography`; line
+  spacing ditulis absolut (`spcPts`) agar sama dengan estimasi kapasitas binder.
+- Urutan shape adalah surface lalu seluruh text box kartu. `body` berada
+  sebelum `bullets` bila keduanya ada.
 - Isi kartu berasal dari field slide `cards`, bukan field area `card1` sampai
-  `card3`. Shape opsional yang tidak ada di payload dihapus binder.
+  `card3`. Shape opsional dan bullets kosong dihapus binder.
+- `image-split-cards` mengganti placeholder `ph_image1` dengan picture contain
+  yang rata atas; aspect ratio tetap dan tidak ada crop.
 
 ### Baris bernomor toc dan list
 
@@ -295,18 +310,20 @@ saat build.
   `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
   `source` ikut dihitung. Total tinggi yang melebihi area menghasilkan
   **DECK-FIT**.
-- Body kartu: wrap diaktifkan dan diukur dengan metrik font Liberation Sans
-  deterministik. Tinggi tiap baris memakai line spacing absolut `spcPts` dari
-  token tipografi kartu, bukan persentase relatif, sehingga estimasi binder
-  dan render PowerPoint memakai basis yang sama. Total tinggi yang melebihi
-  shape body menghasilkan **DECK-FIT** di `slides[N].cards[i].body`.
+- Body dan bullets kartu: wrap diaktifkan dan diukur dengan metrik font
+  Liberation Sans deterministik. Tinggi tiap baris memakai line spacing absolut
+  `spcPts` dari token tipografi kartu, bukan persentase relatif, sehingga
+  estimasi binder dan render PowerPoint memakai basis yang sama. Total tinggi
+  yang melebihi shape body menghasilkan **DECK-FIT** di
+  `slides[N].cards[i].body`; bullets menghitung wrap setiap butir dan gagal di
+  `slides[N].cards[i].bullets`.
 - Baris bernomor: jumlah baris dibatasi kapasitas slot (5 untuk TOC, 7 untuk
   list). Wrap maksimal tiga baris dan tinggi hasil wrap harus muat di band
   baris. Pelanggaran menghasilkan **DECK-FIT** di
   `slides[N].groupX[i]` atau `slides[N].items[i]`.
 - Tabel memakai metrik Liberation Sans deterministik; estimasi code, quote,
-  dan body kartu konservatif dan deterministik, bukan pengukuran font runtime.
-  Font tidak di-embed.
+  body, dan bullets kartu konservatif dan deterministik, bukan pengukuran font
+  runtime. Font tidak di-embed.
 - Semua overflow tabel, termasuk tabel tanpa `size` yang memakai default `m`,
   menghasilkan **DECK-FIT**. Tidak ada autofit, shrink font, ellipsis, warning
   diam, atau output final yang tetap ditulis.
@@ -316,7 +333,7 @@ saat build.
 
 ## Invariant
 
-- Tepat 18 layout sesuai urutan kontrak.
+- Tepat 20 layout sesuai urutan kontrak.
 - Grid wajib sama dengan token theme, yaitu 12 kolom; setiap area berada di
   dalam grid.
 - Setiap `weight` row adalah angka positif finite.
@@ -336,8 +353,9 @@ saat build.
 
 | Aturan | Bukti |
 | --- | --- |
-| Spec memuat 18 layout dan area wajib. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
-| Shape kartu `cards-3` lengkap tanpa dekorasi tambahan dan surface berada di belakang teks. | `tests/deck/test_cards_layout.py` |
+| Spec memuat 20 layout dan area wajib. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
+| Shape kartu `cards-3`, `cards-2`, dan `image-split-cards` lengkap tanpa dekorasi tambahan; surface berada di belakang teks. | `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py` |
+| `cards-2` dan `image-split-cards` memakai dua kartu, bullets shape, dan gambar top-align pada image-split-cards. | `tests/deck/test_cards2_layout.py` |
 | TOC 2/5 label bernomor global, baris merata, divider, dan baris kosong hilang. | `tests/deck/test_toc_list_layout.py` |
 | Layout list 1/7 butir, nomor, divider, speaker notes, dan overflow `items[i]`; TOC overflow `groupX[i]`. | `tests/deck/test_toc_list_layout.py` |
 | Area berada di dalam grid dan tidak bertumpuk. | `tests/deck/test_template_contract.py` |
@@ -348,6 +366,6 @@ saat build.
 | Rect area dipertahankan saat objek diganti. | `tests/deck/test_build.py`, `tests/deck/test_binder_edges.py` |
 | Code memakai wrap mati dan batas karakter monospace; quote memakai wrap dan estimasi baris. | `tests/deck/test_components.py` |
 | Token panjang tabel dan karakter lebar code/quote ikut dihitung. | `tests/deck/test_components.py` |
-| Kapasitas code, quote, dan body kartu diverifikasi lewat build end-to-end; kartu memakai line spacing absolut. | `tests/deck/test_build.py`, `tests/deck/test_cards_layout.py` |
+| Kapasitas code, quote, body, dan bullets kartu diverifikasi lewat build end-to-end; kartu memakai line spacing absolut. | `tests/deck/test_build.py`, `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py` |
 | Semua varian tabel dan semua overflow menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
 | Tidak ada sisa placeholder atau teks contoh. | `src/autooffice/deck/verify/output.py`, `tests/deck/test_verify_output_edges.py` |

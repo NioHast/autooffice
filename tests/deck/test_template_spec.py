@@ -159,7 +159,7 @@ def test_default_spec_is_version_two_grid_area() -> None:
 
     assert spec.version == 2
     assert spec.columns == 12
-    assert len(spec.layouts) == 18
+    assert len(spec.layouts) == 20
     content = spec.layout("content")
     assert content.frame is True
     assert tuple(area.name for area in content.areas) == (

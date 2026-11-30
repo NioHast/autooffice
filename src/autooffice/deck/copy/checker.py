@@ -89,15 +89,37 @@ def _block_entries(
         yield from _chart_entries(slide_id, block, language)
 
 
+def _card_bullet_entries(
+    slide_id: str,
+    index: int,
+    items: tuple[str, ...],
+    language: Language,
+) -> Iterator[_TextEntry]:
+    """Teks butir bullets satu kartu dengan locator per butir."""
+    for item_index, item in enumerate(items, start=1):
+        if _is_text(item):
+            locator = f"cards[{index}].bullets[{item_index - 1}]"
+            yield _TextEntry(
+                slide_id,
+                locator,
+                item,
+                language,
+                allow_key=f"{slide_id}.{locator}",
+            )
+
+
 def _card_entries(
     slide_id: str,
     slide: SlideIR,
     language: Language,
 ) -> Iterator[_TextEntry]:
-    """Teks kartu cards-3 dengan locator slide.cards[i].field."""
+    """Teks kartu dengan locator slide.cards[i].field."""
     for index, card in enumerate(slide.cards):
         for field in CARD_FIELD_ORDER:
             value = getattr(card, field)
+            if field == "bullets":
+                yield from _card_bullet_entries(slide_id, index, value, language)
+                continue
             if _is_text(value):
                 locator = f"cards[{index}].{field}"
                 yield _TextEntry(

@@ -8,6 +8,8 @@ import pytest
 
 from autooffice.design import DesignTokenError, resolve_theme
 from autooffice.design.theme import (
+    CardRoleTokens,
+    CardStackTokens,
     CardsTokens,
     CardTokens,
     CardTypographyTokens,
@@ -207,6 +209,28 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
             source_pt=10.0,
         ),
     )
+    assert theme.cards2 == CardStackTokens(
+        kicker=CardRoleTokens(top_emu=356616, height_emu=146304),
+        title=CardRoleTokens(top_emu=557784, height_emu=548640),
+        body=CardRoleTokens(top_emu=1161288, height_emu=1097280),
+        bullets=CardRoleTokens(top_emu=2286000, height_emu=1188720),
+        metric=CardRoleTokens(top_emu=3502152, height_emu=384048),
+        metric_label=CardRoleTokens(top_emu=3904488, height_emu=146304),
+        source=CardRoleTokens(top_emu=4069080, height_emu=146304),
+    )
+    assert theme.split_cards == CardStackTokens(
+        kicker=CardRoleTokens(top_emu=228600, height_emu=146304),
+        title=CardRoleTokens(top_emu=374904, height_emu=246888),
+        body=CardRoleTokens(top_emu=621792, height_emu=384048),
+        bullets=CardRoleTokens(top_emu=1005840, height_emu=384048),
+        metric=CardRoleTokens(top_emu=1389888, height_emu=338328, width_emu=1554480),
+        metric_label=CardRoleTokens(
+            top_emu=1435608,
+            height_emu=128016,
+            left_emu=1554480,
+        ),
+        source=CardRoleTokens(top_emu=1755648, height_emu=128016),
+    )
     assert theme.toc == TocTokens(
         number_pt=12.0,
         label_pt=15.5,
@@ -305,6 +329,8 @@ def test_theme_changes_color_but_not_geometry() -> None:
     assert indigo.spacing == hitam.spacing
     assert indigo.radius == hitam.radius
     assert indigo.card == hitam.card
+    assert indigo.cards2 == hitam.cards2
+    assert indigo.split_cards == hitam.split_cards
     assert indigo.cover == hitam.cover
     assert indigo.slide_number == hitam.slide_number
     assert indigo.shadow == hitam.shadow
@@ -363,6 +389,8 @@ def test_resolved_theme_keeps_contract_shape() -> None:
         "radius",
         "card",
         "cards",
+        "cards2",
+        "split_cards",
         "toc",
         "list",
         "cover",

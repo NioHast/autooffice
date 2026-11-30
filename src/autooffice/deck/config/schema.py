@@ -28,7 +28,13 @@ SLIDE_FIELDS = frozenset({"id", "layout", "note", "notes"})
 KICKER_SLOT = "kicker"
 COVER_FIELDS = frozenset({"role"})
 CARDS_LAYOUT = "cards-3"
-CARD_COUNT = 3
+CARD_LAYOUT_COUNTS: dict[str, int] = {
+    "cards-3": 3,
+    "cards-2": 2,
+    "image-split-cards": 2,
+}
+CARD_COUNT = CARD_LAYOUT_COUNTS[CARDS_LAYOUT]
+CARD_BULLETS_MAX = 6
 TOC_GROUP_ITEMS_MAX = TOC_GROUP_ROWS
 LIST_ITEMS_MIN = 1
 LIST_ITEMS_MAX = LIST_ROWS
@@ -36,12 +42,14 @@ CARD_FIELD_ORDER: tuple[str, ...] = (
     "kicker",
     "title",
     "body",
+    "bullets",
     "metric",
     "metric_label",
     "source",
 )
 CARD_FIELDS = frozenset(CARD_FIELD_ORDER)
-CARD_REQUIRED_FIELDS = frozenset({"title", "body"})
+CARDS3_FIELDS = CARD_FIELDS - {"bullets"}
+CARD_REQUIRED_FIELDS = frozenset({"title"})
 META_FIELDS = frozenset(
     {
         "title",
@@ -651,20 +659,36 @@ def _quote_payload(value: object, path: str) -> dict[str, object]:
     return payload
 
 
-def _card_item(value: object, path: str) -> CardIR:
-    """Validasi satu item kartu cards-3 sebagai teks literal tanpa math."""
+def _card_bullets(value: object, path: str) -> tuple[str, ...]:
+    """Validasi bullets kartu: 1 sampai 6 teks literal tanpa math."""
+    return _string_list(value, path, maximum=CARD_BULLETS_MAX)
+
+
+def _card_item(value: object, path: str, layout: str) -> CardIR:
+    """Validasi satu item kartu sebagai teks literal tanpa math."""
     mapping = _mapping(value, path)
-    _reject_unknown(mapping, CARD_FIELDS, path)
+    allowed = CARDS3_FIELDS if layout == CARDS_LAYOUT else CARD_FIELDS
+    _reject_unknown(mapping, allowed, path)
     title = _text(_require(mapping, "title", path), _field(path, "title"))
-    body = _text(_require(mapping, "body", path), _field(path, "body"))
+    body = _text(mapping["body"], _field(path, "body")) if "body" in mapping else None
+    bullets = (
+        _card_bullets(mapping["bullets"], _field(path, "bullets")) if "bullets" in mapping else ()
+    )
+    if body is None and not bullets:
+        _fail(
+            DECK_SCHEMA,
+            _field(path, "body"),
+            "kartu wajib memuat minimal satu dari body atau bullets",
+        )
     optional = {
         key: _text(mapping[key], _field(path, key))
-        for key in CARD_FIELDS - CARD_REQUIRED_FIELDS
+        for key in ("kicker", "metric", "metric_label", "source")
         if key in mapping
     }
     return CardIR(
         title=title,
         body=body,
+        bullets=bullets,
         kicker=optional.get("kicker"),
         metric=optional.get("metric"),
         metric_label=optional.get("metric_label"),
@@ -672,12 +696,13 @@ def _card_item(value: object, path: str) -> CardIR:
     )
 
 
-def _cards_payload(value: object, path: str) -> tuple[CardIR, ...]:
-    """Validasi daftar kartu: tepat tiga item untuk layout cards-3."""
+def _cards_payload(value: object, path: str, layout: str) -> tuple[CardIR, ...]:
+    """Validasi daftar kartu dengan jumlah tetap sesuai layout kartu."""
+    count = CARD_LAYOUT_COUNTS[layout]
     items = _items(value, path)
-    if len(items) != CARD_COUNT:
-        _fail(DECK_SCHEMA, path, f"layout {CARDS_LAYOUT} wajib memuat tepat {CARD_COUNT} kartu")
-    return tuple(_card_item(item, _item(path, index)) for index, item in enumerate(items))
+    if len(items) != count:
+        _fail(DECK_SCHEMA, path, f"layout {layout} wajib memuat tepat {count} kartu")
+    return tuple(_card_item(item, _item(path, index), layout) for index, item in enumerate(items))
 
 
 def _toc_group_payload(value: object, path: str) -> dict[str, object]:
@@ -843,10 +868,14 @@ def _slide_cards(
     mapping: Mapping[str, object],
     path: str,
 ) -> tuple[CardIR, ...]:
-    """Baca field cards hanya untuk layout cards-3."""
-    if layout != CARDS_LAYOUT:
+    """Baca field cards hanya untuk layout yang memakai komposisi kartu."""
+    if layout not in CARD_LAYOUT_COUNTS:
         return ()
-    return _cards_payload(_require(mapping, "cards", path), _field(path, "cards"))
+    return _cards_payload(
+        _require(mapping, "cards", path),
+        _field(path, "cards"),
+        layout,
+    )
 
 
 def _slide_notes(mapping: Mapping[str, object], path: str) -> str | None:
@@ -900,7 +929,7 @@ def _slide(
             f"layout {layout!r} tidak dikenal; pilihan: {', '.join(layout_names)}",
         )
     rules = rules_by_layout[layout]
-    extra = {"cards"} if layout == CARDS_LAYOUT else set()
+    extra = {"cards"} if layout in CARD_LAYOUT_COUNTS else set()
     allowed = SLIDE_FIELDS | {rule.name for rule in rules} | _cover_fields(layout) | extra
     _reject_unknown(mapping, frozenset(allowed), path)
     _require_kicker(layout, mapping, path)
@@ -995,9 +1024,11 @@ parse_deck = validate_deck
 
 __all__ = [
     "CARDS_LAYOUT",
+    "CARD_BULLETS_MAX",
     "CARD_COUNT",
     "CARD_FIELDS",
     "CARD_FIELD_ORDER",
+    "CARD_LAYOUT_COUNTS",
     "CHART_KINDS",
     "CHART_ORIENTATIONS",
     "IMAGE_SUFFIXES",

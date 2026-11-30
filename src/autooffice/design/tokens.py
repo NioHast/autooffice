@@ -44,6 +44,8 @@ _TOKEN_KEYS = (
     "radius",
     "card",
     "cards",
+    "cards2",
+    "split_cards",
     "toc",
     "list",
     "cover",
@@ -54,6 +56,9 @@ _TOKEN_KEYS = (
     "quote",
 )
 _TABLE_VARIANTS = ("s", "m", "l")
+CARD_STACK_ROLES = ("kicker", "title", "body", "bullets", "metric", "metric_label", "source")
+CARD_ROLE_REQUIRED_KEYS = ("top_emu", "height_emu")
+CARD_ROLE_OPTIONAL_KEYS = ("left_emu", "width_emu")
 _THEME_KEYS = ("label", "mode", "colors", "cover", "chart")
 
 
@@ -222,6 +227,27 @@ class CardsData(TypedDict):
     typography: CardTypographyData
 
 
+class CardRoleData(TypedDict):
+    """Rect satu peran teks kartu relatif terhadap tepi atas kartu."""
+
+    top_emu: int
+    height_emu: int
+    left_emu: int
+    width_emu: int
+
+
+class CardStackData(TypedDict):
+    """Geometri tujuh peran teks kartu untuk satu layout kartu."""
+
+    kicker: CardRoleData
+    title: CardRoleData
+    body: CardRoleData
+    bullets: CardRoleData
+    metric: CardRoleData
+    metric_label: CardRoleData
+    source: CardRoleData
+
+
 class TocData(TypedDict):
     """Ukuran nomor dan label baris TOC, lebar kolom nomor, dan divider."""
 
@@ -297,6 +323,8 @@ class TokensData(TypedDict):
     radius: RadiusData
     card: CardData
     cards: CardsData
+    cards2: CardStackData
+    split_cards: CardStackData
     toc: TocData
     list: ListData
     cover: CoverGeometryData
@@ -409,6 +437,15 @@ def _integer(mapping: Mapping[str, object], key: str, where: str) -> int:
         raise DesignTokenError(f"{where}.{key} wajib berupa bilangan bulat")
     if value <= 0:
         raise DesignTokenError(f"{where}.{key} wajib lebih besar dari nol")
+    return value
+
+
+def _nonnegative_integer(mapping: Mapping[str, object], key: str, where: str) -> int:
+    value = mapping[key]
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise DesignTokenError(f"{where}.{key} wajib berupa bilangan bulat")
+    if value < 0:
+        raise DesignTokenError(f"{where}.{key} wajib nol atau lebih")
     return value
 
 
@@ -733,6 +770,43 @@ def _validate_cards(mapping: Mapping[str, object], where: str) -> CardsData:
     )
 
 
+def _validate_card_role(mapping: Mapping[str, object], where: str) -> CardRoleData:
+    """Validasi rect satu peran teks kartu; left dan width opsional."""
+    allowed = (*CARD_ROLE_REQUIRED_KEYS, *CARD_ROLE_OPTIONAL_KEYS)
+    missing = [key for key in CARD_ROLE_REQUIRED_KEYS if key not in mapping]
+    if missing:
+        raise DesignTokenError(f"{where} kehilangan kunci: {', '.join(missing)}")
+    unexpected = [key for key in mapping if key not in allowed]
+    if unexpected:
+        raise DesignTokenError(f"{where} memuat kunci tak dikenal: {', '.join(unexpected)}")
+    return CardRoleData(
+        top_emu=_nonnegative_integer(mapping, "top_emu", where),
+        height_emu=_integer(mapping, "height_emu", where),
+        left_emu=(_nonnegative_integer(mapping, "left_emu", where) if "left_emu" in mapping else 0),
+        width_emu=(
+            _nonnegative_integer(mapping, "width_emu", where) if "width_emu" in mapping else 0
+        ),
+    )
+
+
+def _validate_card_stack(mapping: Mapping[str, object], where: str) -> CardStackData:
+    """Validasi geometri tujuh peran teks satu layout kartu."""
+    _require_exact(mapping, CARD_STACK_ROLES, where)
+    roles = {
+        role: _validate_card_role(_mapping(mapping[role], f"{where}.{role}"), f"{where}.{role}")
+        for role in CARD_STACK_ROLES
+    }
+    return CardStackData(
+        kicker=roles["kicker"],
+        title=roles["title"],
+        body=roles["body"],
+        bullets=roles["bullets"],
+        metric=roles["metric"],
+        metric_label=roles["metric_label"],
+        source=roles["source"],
+    )
+
+
 def _validate_toc(mapping: Mapping[str, object], where: str) -> TocData:
     """Validasi token baris TOC bernomor."""
     _require_exact(
@@ -841,6 +915,14 @@ def load_tokens() -> TokensData:
         radius=_validate_radius(_mapping(data["radius"], "tokens.radius"), "tokens.radius"),
         card=_validate_card(_mapping(data["card"], "tokens.card"), "tokens.card"),
         cards=_validate_cards(_mapping(data["cards"], "tokens.cards"), "tokens.cards"),
+        cards2=_validate_card_stack(
+            _mapping(data["cards2"], "tokens.cards2"),
+            "tokens.cards2",
+        ),
+        split_cards=_validate_card_stack(
+            _mapping(data["split_cards"], "tokens.split_cards"),
+            "tokens.split_cards",
+        ),
         toc=_validate_toc(_mapping(data["toc"], "tokens.toc"), "tokens.toc"),
         list=_validate_list(_mapping(data["list"], "tokens.list"), "tokens.list"),
         cover=_validate_cover_geometry(_mapping(data["cover"], "tokens.cover"), "tokens.cover"),

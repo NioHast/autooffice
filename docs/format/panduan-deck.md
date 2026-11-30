@@ -41,7 +41,8 @@ lebar slide, dan tinggi row berasal dari
 menulis angka geometri.
 
 Spec v2 mendukung row berbobot dan **area** bernama untuk layout grid, tetapi
-katalog 18 layout (termasuk `cards-3` dan `list`) memakai frame. Semua layout
+katalog 20 layout (termasuk `cards-3`, `cards-2`, `image-split-cards`, dan
+`list`) memakai frame. Semua layout
 non-cover/non-closing memakai
 judul `y=0,78`, tinggi `1,02`, dan konten mulai `y=1,95`; cover memakai judul
 `1,28` dan closing tetap. Area grid punya `row`, `column`, `column_span`, dan
@@ -84,10 +85,13 @@ Prinsip pemilihan:
 - Gunakan `content` untuk satu pesan dengan daftar pendek.
 - Gunakan `prose` untuk satu atau beberapa paragraf, code, atau quote. Teks
   ditulis langsung di atas background tanpa kartu; pemecahan isi menjadi
-  `cards-3` atau `list` adalah keputusan author, bukan aturan layout.
+  kartu atau `list` adalah keputusan author, bukan aturan layout.
 - Gunakan `background`, `flow`, `comparison`, atau `matrix` untuk struktur.
-- Gunakan `cards-3` untuk tiga kartu sejajar dengan hierarki kicker, judul,
-  body, metrik, label metrik, dan sumber per kartu.
+- Gunakan `cards-3` untuk tiga kartu sejajar dan `cards-2` untuk dua kartu
+  lebar. Hierarki per kartu: kicker, judul, body, bullets, metrik, label
+  metrik, dan sumber.
+- Gunakan `image-split-cards` bila gambar perlu berdampingan dengan dua kartu
+  bertumpuk; gambar contain, rata atas, dan tidak di-crop.
 - Gunakan `toc` untuk peta bagian bernomor; tiap kartu grup menerima 1–5 label
   dan nomor berlanjut global antargrup.
 - Gunakan `list` untuk 1–7 butir bernomor penuh halaman. Nomor 12 pt accent,
@@ -98,8 +102,8 @@ Prinsip pemilihan:
 - Gunakan `closing` untuk penutup. Cover dan closing berlatar putih dengan bar
   accent kiri; semua layout lain berlatar `background`.
 - Nomor slide muncul di semua layout kecuali cover dan tidak menggeser area
-  konten. Bar catatan berakhir di y 6,86 in; nomor slide berada di 7,14–7,36,
-  di luar bar.
+  konten; nomor slide berada di 7,14–7,36. Catatan adalah speaker notes, bukan
+  bar di kanvas.
 - Header dan border tabel memakai accent theme; kolom pertama body bold.
   Emphasis memakai `accent_soft` theme.
 
@@ -195,16 +199,16 @@ Math adalah isi teks, bukan block:
 ## Overflow dan aksesibilitas
 
 - Tidak ada autofit, shrink, ellipsis, atau pemotongan teks otomatis.
-- Semua tabel (semua varian), code, quote, dan body kartu `cards-3`
-  diperiksa kapasitasnya dan gagal dengan **DECK-FIT** bila melebihi area.
-  Untuk code, batas lebar per baris juga diperiksa; karakter lebar dihitung 2
-  dan tab ditolak. Body kartu memakai line spacing absolut agar estimasi
+- Semua tabel (semua varian), code, quote, body, dan bullets kartu diperiksa
+  kapasitasnya dan gagal dengan **DECK-FIT** bila melebihi area. Untuk code,
+  batas lebar per baris juga diperiksa; karakter lebar dihitung 2 dan tab
+  ditolak. Body dan bullets kartu memakai line spacing absolut agar estimasi
   binder sama dengan render.
 - `check` dan `--dry-run` tidak menghitung kapasitas. Keduanya memvalidasi
   schema, template, copy, transkrip, dan aset; **DECK-FIT** baru muncul saat
   build.
-- Teks umum di luar tabel, code, quote, dan body kartu belum diukur; teks
-  panjang dapat meluber.
+- Teks umum di luar tabel, code, quote, body, dan bullets kartu belum diukur;
+  teks panjang dapat meluber.
 - `alt` chart, image, dan diagram wajib.
 - Status metric selalu punya label, tidak hanya warna.
 - Kontras teks dan chart mengikuti token dan test kontras.
@@ -223,7 +227,7 @@ Math adalah isi teks, bukan block:
 
 - Google Slides live belum diverifikasi di gate repo; test memakai fake client.
 - Buka PowerPoint manual dan pixel diff bukan gate otomatis.
-- Warna chart dan overflow teks umum di luar tabel/code/quote/body kartu
-  belum diverifikasi visual.
+- Warna chart dan overflow teks umum di luar tabel/code/quote/body/bullets
+  kartu belum diverifikasi visual.
 - Panduan ini tidak boleh dipakai untuk mengklaim fitur yang tidak ada di
   kode atau kontrak.

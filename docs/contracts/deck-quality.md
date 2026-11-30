@@ -20,10 +20,8 @@ Keputusan arsitekturnya dicatat di
   tetap dianggap prosa.
 - **Layout visual**: `image-full`, `image-split`, `image-split-cards`, `table`,
   `chart`, `chart-split`, `diagram`, `cards-3`, `cards-2`, `comparison`,
-  `matrix`, `flow`. `cards-2` dan `image-split-cards` belum ada di
-  `LAYOUT_NAMES`; keduanya tetap masuk himpunan visual agar kontrak tidak
-  berubah saat layout itu ditambahkan, tetapi tidak boleh disarankan dalam pesan
-  sampai layout benar-benar tersedia.
+  `matrix`, `flow`. Seluruh nama itu tersedia di `LAYOUT_NAMES` dan boleh
+  muncul dalam saran pesan.
 - **Layout non-visual**: `cover`, `closing`, `list`, `prose`, `content`,
   `background`, `toc`, dan `kpi`. Daftar ini bukan daftar hitam; aturan hanya
   memakai himpunan visual di atas.
@@ -66,21 +64,19 @@ nol dan pesan yang menyebut angka, urutan, serta jalan keluar. Contoh:
 
 ```text
 [DECK-FLAT] slides[1,2,3]: 3 slide prose berurutan pada slides[1,2,3]
-(urutan: s02, s03, s04). Gunakan cards-3, image-split, table, chart, atau list
-untuk bagian ini.
+(urutan: s02, s03, s04). Gunakan cards-2, cards-3, image-split,
+image-split-cards, table, chart, atau list untuk bagian ini.
 ```
 
 Saran untuk aturan prosa, urutan prosa, dan rasio layout wajib memakai layout
 yang ada di `LAYOUT_NAMES`:
-`Gunakan cards-3, image-split, table, chart, atau list untuk bagian ini.`
+`Gunakan cards-2, cards-3, image-split, image-split-cards, table, chart, atau list untuk bagian ini.`
 Saran untuk aturan tanpa layout visual wajib berbunyi:
-`Gunakan image-split, diagram, table, chart, atau cards-3 untuk bagian ini.`
+`Gunakan image-split, image-split-cards, cards-2, cards-3, diagram, table, atau chart untuk bagian ini.`
 `list` sengaja tidak disarankan untuk aturan tanpa layout visual karena bukan
-layout visual. `cards-2` dan `image-split-cards` tidak boleh muncul dalam saran
-sampai lane layout tersebut merge. Pesan `no-visual` mencantumkan daftar layout
-visual yang tersedia di `LAYOUT_NAMES`; nama yang belum tersedia tidak ikut
-dicantumkan. Pesan aturan rasio juga menyebut persentase dan batasnya, misalnya
-`9 dari 29 slide isi (31.0%); batas 30%`.
+layout visual. Pesan `no-visual` mencantumkan daftar layout visual yang tersedia
+di `LAYOUT_NAMES`. Pesan aturan rasio juga menyebut persentase dan batasnya,
+misalnya `9 dari 29 slide isi (31.0%); batas 30%`.
 
 ## Integrasi
 
@@ -102,8 +98,8 @@ dicantumkan. Pesan aturan rasio juga menyebut persentase dan batasnya, misalnya
 
 - Modul quality hanya menerima `DeckIR` dan mengembalikan tuple issue; tidak ada
   I/O, cache, atau state global.
-- Himpunan visual tidak bergantung pada layout yang sudah diimplementasikan
-  engine, tetapi saran pesan hanya memakai layout yang ada di `LAYOUT_NAMES`.
+- Himpunan visual dan saran pesan hanya memakai layout yang ada di
+  `LAYOUT_NAMES`.
 - Satu deck dapat menghasilkan beberapa issue, tetapi kode selalu `DECK-FLAT`.
 - Path selalu `slides[...]` atau `slides`; tidak ada path berkas pada issue.
 - Deck yang lebih kecil dari ambang aturan 1 atau 2 tetap diperiksa aturan 3
@@ -119,7 +115,7 @@ dicantumkan. Pesan aturan rasio juga menyebut persentase dan batasnya, misalnya
 | Tiga prosa berurutan gagal dan dua prosa berurutan lulus. | `tests/deck/test_quality_flat.py` |
 | Deck di bawah empat slide tidak terkena aturan rasio prosa. | `tests/deck/test_quality_flat.py` |
 | Cover dan closing dikecualikan dari rasio, tetapi dihitung untuk total slide. | `tests/deck/test_quality_flat.py` |
-| Saran hanya memuat layout yang ada dan tidak menyebut cards-2/image-split-cards. | `tests/deck/test_quality_flat.py`, `tests/cli/test_deck_flat.py` |
+| Saran hanya memuat layout yang ada, termasuk cards-2 dan image-split-cards. | `tests/deck/test_quality_flat.py`, `tests/cli/test_deck_flat.py` |
 | `check --json` memuat semua issue, severity, kode, path, dan pesan. | `tests/cli/test_deck_flat.py` |
 | `--dry-run`, target Slides, dan `build_slides()` menolak DECK-FLAT tanpa output. | `tests/cli/test_deck_flat.py`, `tests/deck/slides/test_build_slides.py` |
 | Build gagal tidak membuat direktori output atau state. | `tests/cli/test_deck_flat.py`, `tests/deck/slides/test_build_slides.py` |

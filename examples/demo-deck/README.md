@@ -2,8 +2,9 @@
 
 `deck.yaml` adalah satu-satunya contoh deck yang didukung. Berkas ini memakai
 schema `autooffice.deck/v2`, berisi 30 slide dengan tema `indigo`, dan
-menampilkan 17 dari 18 layout, varian wajib, serta komponen author yang
-didukung engine. Layout `cards-3` tidak dipakai demo ini. Semua slide memakai
+menampilkan 17 dari 20 layout, varian wajib, serta komponen author yang
+didukung engine. Layout `cards-3`, `cards-2`, dan `image-split-cards` tidak
+dipakai demo ini. Semua slide memakai
 kicker; field `note` menjadi speaker notes, bukan bar di kanvas. Isinya
 menjelaskan cara kerja deck v2, bukan data bisnis.
 
@@ -81,8 +82,8 @@ memakai direktori output terpisah agar output indigo tetap utuh.
 
 - 17 layout unik: `cover`, `toc`, `content`, `background`, `flow`, `kpi`,
   `table`, `chart`, `diagram`, `closing`, `prose`, `image-full`, `image-split`,
-  `chart-split`, `comparison`, `matrix`, dan `list`. Layout `cards-3` dicakup
-  test layout, bukan demo.
+  `chart-split`, `comparison`, `matrix`, dan `list`. Layout `cards-3`,
+  `cards-2`, dan `image-split-cards` dicakup test layout, bukan demo.
 - Cover lengkap dan minimal; toc tiga grup dan satu grup bernomor; list
   dengan tujuh butir.
 - KPI empat metrik dan satu metrik.
@@ -148,7 +149,7 @@ teks deck ini. Severity rule tidak diturunkan.
 Build indigo dijalankan dua kali dengan hasil hash yang sama:
 
 ```text
-output_sha256: c789202f1e4e5fb57e060565d8478bd0cb64449d4758f2d5052960f33b1b3cb9
+output_sha256: 7623611e6e475e4dedf8a6bd1c752033902d71b29b726353dee8adedc78ddb75
 warnings: []
 slide: 30
 ```
@@ -157,7 +158,7 @@ Build tema kedua juga berhasil:
 
 ```text
 theme: hitam
-output_sha256: e36e9cc497d92cd015897d0bcbf45fd0961df0869a4167dee7d763ab579338cb
+output_sha256: 356abbfee2a2cc2526367c36110f9a9dfaafbd06101349952a24f1d82ff691d5
 warnings: []
 slide: 30
 ```

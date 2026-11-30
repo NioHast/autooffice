@@ -50,6 +50,7 @@ A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 XML_NS = "http://www.w3.org/XML/1998/namespace"
 EMU_PER_POINT = 12700
 FONT_MEASURE_SIZE = 128
+FIT_EPSILON_PT = 0.01
 
 
 def _a(tag: str) -> str:
@@ -122,7 +123,7 @@ class TemplateBinder(Protocol):
         ...
 
     def fill_card(self, shape_name: str, card: CardIR, index: int) -> None:
-        """Isi satu kartu cards-3 dan sembunyikan shape opsional yang kosong."""
+        """Isi satu kartu dan sembunyikan shape opsional yang kosong."""
         ...
 
     def fill_toc_group(
@@ -896,23 +897,34 @@ class AsposeBinder:
         self.fill_text(f"{base}_label", label)
 
     def fill_card(self, shape_name: str, card: CardIR, index: int) -> None:
-        """Isi satu kartu cards-3; shape opsional kosong dihapus."""
-        values = {
+        """Isi satu kartu; shape opsional dan bullets kosong dihapus."""
+        values: dict[str, object] = {
             "kicker": card.kicker,
             "title": card.title,
             "body": card.body,
+            "bullets": card.bullets or None,
             "metric": card.metric,
             "metric_label": card.metric_label,
             "source": card.source,
         }
+        available = set(self.placeholder_names())
         for role, value in values.items():
             name = f"ph_{shape_name}_{role}"
             if value is None:
-                self.remove_placeholder(name)
+                if name in available:
+                    self.remove_placeholder(name)
                 continue
             if role == "body":
+                assert isinstance(value, str)
                 self._assert_card_body_fit(name, value, index)
-            self.fill_text(name, value)
+                self.fill_text(name, value)
+            elif role == "bullets":
+                assert isinstance(value, tuple)
+                items = tuple(str(item) for item in value)
+                self._assert_card_bullets_fit(name, items, index)
+                self.fill_bullets(name, items)
+            else:
+                self.fill_text(name, str(value))
 
     def _assert_card_body_fit(self, shape_name: str, text: str, index: int) -> None:
         """Tolak body kartu yang melewati tinggi shape setelah wrap."""
@@ -922,12 +934,35 @@ class AsposeBinder:
         line_height = self._theme.typography.line_height
         lines = _wrapped_line_count(text, rect.width, size_pt, bold=False)
         required = lines * size_pt * line_height
-        if required > rect.height:
+        if required > rect.height + FIT_EPSILON_PT:
             raise DeckError(
                 DECK_FIT,
                 f"body kartu {shape_name.removeprefix('ph_')!r} meluap setelah wrap "
                 f"({lines} baris): butuh {required:.1f} pt, tersedia {rect.height:.1f} pt",
                 path=f"slides[{self._slide_index}].cards[{index}].body",
+            )
+
+    def _assert_card_bullets_fit(
+        self,
+        shape_name: str,
+        items: Sequence[str],
+        index: int,
+    ) -> None:
+        """Tolak bullets kartu yang melewati tinggi shape setelah wrap."""
+        shape = self._shape(shape_name)
+        rect = _geometry(shape)
+        size_pt = self._theme.cards.typography.body_pt
+        line_height = self._theme.typography.line_height
+        indent_pt = self._theme.spacing.card_padding_emu / EMU_PER_POINT
+        width = max(1.0, rect.width - indent_pt)
+        lines = sum(_wrapped_line_count(item, width, size_pt, bold=False) for item in items)
+        required = lines * size_pt * line_height
+        if required > rect.height + FIT_EPSILON_PT:
+            raise DeckError(
+                DECK_FIT,
+                f"bullets kartu {shape_name.removeprefix('ph_')!r} meluap setelah wrap "
+                f"({lines} baris): butuh {required:.1f} pt, tersedia {rect.height:.1f} pt",
+                path=f"slides[{self._slide_index}].cards[{index}].bullets",
             )
 
     def fill_toc_group(

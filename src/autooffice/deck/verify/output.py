@@ -14,12 +14,13 @@ from pptx.exc import PackageNotFoundError
 from pptx.oxml.ns import qn
 
 from ...design.theme import Theme, resolve_theme
-from ..config.schema import CARD_COUNT, CARD_FIELD_ORDER
+from ..config.schema import CARD_FIELD_ORDER, CARD_LAYOUT_COUNTS
 from ..errors import DECK_OUTPUT, DeckError
 from ..math.text import split_math
 from ..math.verify import verify_math
 from ..model.ir import DeckIR, SlideIR
 from ..template.spec import (
+    CARD_TEXT_ROLES_BY_LAYOUT,
     LIST_ROWS,
     TOC_GROUP_ROWS,
     SlotSpec,
@@ -79,6 +80,7 @@ def _slot_sample_texts(slot: SlotSpec) -> tuple[str, ...]:
             for sample in (
                 slot.sample_kicker,
                 slot.sample_body,
+                slot.sample_bullets,
                 slot.sample_metric,
                 slot.sample_metric_label,
                 slot.sample_source,
@@ -134,6 +136,7 @@ def _present_texts(slide_ir: SlideIR) -> set[str]:
                     "kicker": card.kicker,
                     "title": card.title,
                     "body": card.body,
+                    "bullets": card.bullets,
                     "metric": card.metric,
                     "metric_label": card.metric_label,
                     "source": card.source,
@@ -527,6 +530,48 @@ def _component_violations(
     return violations
 
 
+def _card_bullets_violations(
+    shape: Any,
+    expected: tuple[str, ...],
+    index: int,
+    prefix: str,
+) -> list[str]:
+    """Periksa teks, jumlah paragraf, dan bullet char shape bullets kartu."""
+    paragraphs = tuple(shape.text_frame.paragraphs)
+    actual = tuple(paragraph.text for paragraph in paragraphs)
+    violations: list[str] = []
+    if actual != expected:
+        violations.append(
+            f"{prefix} kartu[{index - 1}] bullets {actual!r} tidak sama dengan payload {expected!r}"
+        )
+        return violations
+    for paragraph_index, paragraph in enumerate(paragraphs):
+        properties = paragraph._p.pPr
+        bullet = properties.find(qn("a:buChar")) if properties is not None else None
+        if bullet is None or bullet.get("char") != "\u2022":
+            violations.append(
+                f"{prefix} kartu[{index - 1}] bullets paragraf[{paragraph_index}] "
+                "tidak memakai bullet char"
+            )
+    return violations
+
+
+def _card_bullet_field_violations(
+    shape: Any,
+    value: tuple[str, ...],
+    index: int,
+    prefix: str,
+) -> list[str]:
+    """Periksa payload bullets dan shape pasangannya."""
+    if not value:
+        if shape is not None:
+            return [f"{prefix} kartu[{index - 1}] bullets ada tanpa payload"]
+        return []
+    if shape is None or not shape.has_text_frame:
+        return [f"{prefix} kartu[{index - 1}] kehilangan teks bullets"]
+    return _card_bullets_violations(shape, value, index, prefix)
+
+
 def _card_field_violations(
     shapes: Mapping[str, Any],
     card: Any,
@@ -539,6 +584,9 @@ def _card_field_violations(
         name = f"card{index}_{field}"
         shape = shapes.get(name)
         value = getattr(card, field)
+        if field == "bullets":
+            violations.extend(_card_bullet_field_violations(shape, tuple(value), index, prefix))
+            continue
         if value is None:
             if shape is not None:
                 violations.append(f"{prefix} kartu[{index - 1}] {field} ada tanpa payload")
@@ -561,26 +609,39 @@ def _card_shape_names(shapes: Mapping[str, Any], suffix: str) -> list[str]:
     )
 
 
+def _foreign_card_shapes(
+    shapes: Mapping[str, Any], roles: tuple[str, ...], count: int
+) -> list[str]:
+    """Shape berawalan kartu yang bukan peran layout ini."""
+    allowed = {f"card{index}_{role}" for index in range(1, count + 1) for role in roles}
+    return sorted(name for name in shapes if name.startswith("card") and name not in allowed)
+
+
 def _card_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
-    """Periksa tiga surface, tiga judul, dan teks kartu cards-3."""
-    if slide_ir.layout != "cards-3":
+    """Periksa jumlah kartu, surface, peran teks, bullets, dan judul."""
+    count = CARD_LAYOUT_COUNTS.get(slide_ir.layout)
+    if count is None:
         if slide_ir.cards:
             return [f"{prefix} memuat kartu pada layout {slide_ir.layout!r}"]
         return []
     violations: list[str] = []
-    if len(slide_ir.cards) != CARD_COUNT:
-        violations.append(f"{prefix} memuat {len(slide_ir.cards)} kartu, wajib {CARD_COUNT}")
+    if len(slide_ir.cards) != count:
+        violations.append(f"{prefix} memuat {len(slide_ir.cards)} kartu, wajib {count}")
     shapes = {shape.name: shape for shape in slide.shapes}
     surfaces = sorted(name for name in shapes if name.startswith("surface_card"))
-    expected_surfaces = [f"surface_card{index}" for index in range(1, CARD_COUNT + 1)]
+    expected_surfaces = [f"surface_card{index}" for index in range(1, count + 1)]
     if surfaces != expected_surfaces:
         violations.append(
             f"{prefix} surface kartu {surfaces!r} tidak sama dengan {expected_surfaces!r}"
         )
     titles = _card_shape_names(shapes, "title")
-    expected_titles = [f"card{index}_title" for index in range(1, CARD_COUNT + 1)]
+    expected_titles = [f"card{index}_title" for index in range(1, count + 1)]
     if titles != expected_titles:
         violations.append(f"{prefix} judul kartu {titles!r} tidak sama dengan {expected_titles!r}")
+    roles = CARD_TEXT_ROLES_BY_LAYOUT[slide_ir.layout]
+    foreign = _foreign_card_shapes(shapes, roles, count)
+    if foreign:
+        violations.append(f"{prefix} shape kartu asing {foreign!r}")
     for index, card in enumerate(slide_ir.cards, start=1):
         violations.extend(_card_field_violations(shapes, card, index, prefix))
     return violations

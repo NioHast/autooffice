@@ -29,7 +29,7 @@ from autooffice.deck.template.contract import (
     check_template,
 )
 from autooffice.deck.template.spec import (
-    CARD_TEXT_ROLES,
+    CARD_TEXT_ROLES_BY_LAYOUT,
     Spec,
     SpecError,
     list_placeholder_names,
@@ -82,7 +82,8 @@ def _expected_placeholders(spec: Spec, layout_id: str) -> tuple[str, ...]:
         elif slot.kind == "matrix":
             result.extend((f"ph_{area.name}_heading", f"ph_{area.name}_text"))
         elif slot.kind == "card":
-            result.extend(f"ph_{area.name}_{role}" for role in CARD_TEXT_ROLES)
+            roles = CARD_TEXT_ROLES_BY_LAYOUT[layout_id]
+            result.extend(f"ph_{area.name}_{role}" for role in roles)
         elif slot.kind == "toc_group":
             result.extend(toc_group_placeholder_names(area.name))
         elif slot.kind == "list_items":

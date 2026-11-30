@@ -45,15 +45,13 @@ dapat ditindaklanjuti.
    diuji.
 5. Layout visual adalah `image-full`, `image-split`, `image-split-cards`,
    `table`, `chart`, `chart-split`, `diagram`, `cards-3`, `cards-2`,
-   `comparison`, `matrix`, dan `flow`. `diagram` adalah layout visual yang sudah
-   tersedia. `cards-2` dan `image-split-cards` tetap berada di himpunan visual
-   untuk menjaga kontrak saat layout ditambahkan, tetapi tidak boleh muncul
-   dalam saran sampai layout itu benar-benar ada di `LAYOUT_NAMES`.
+   `comparison`, `matrix`, dan `flow`. Seluruh nama itu tersedia di
+   `LAYOUT_NAMES` dan boleh muncul dalam saran.
 6. Saran pesan hanya memakai layout yang tersedia:
-   - aturan prosa, urutan prosa, dan rasio layout: `cards-3`, `image-split`,
-     `table`, `chart`, atau `list`;
-   - aturan tanpa layout visual: `image-split`, `diagram`, `table`, `chart`,
-     atau `cards-3`.
+   - aturan prosa, urutan prosa, dan rasio layout: `cards-2`, `cards-3`,
+     `image-split`, `image-split-cards`, `table`, `chart`, atau `list`;
+   - aturan tanpa layout visual: `image-split`, `image-split-cards`,
+     `cards-2`, `cards-3`, `diagram`, `table`, atau `chart`.
    `list` tidak disarankan untuk aturan tanpa layout visual karena bukan layout
    visual.
 7. Pemeriksaan dipanggil dari `validate_deck_inputs` setelah template, copy,
@@ -89,9 +87,9 @@ dapat ditindaklanjuti.
 - **Menghitung semua layout `prose` termasuk code dan quote sebagai prosa.**
   Ditolak karena code dan quote bukan paragraf prosa dan sudah memberi variasi
   visual. Aturan urutan hanya menangkap prosa naratif.
-- **Menyarankan `cards-2` dan `image-split-cards` sekarang.** Ditolak karena
-  kedua nama belum ada di `LAYOUT_NAMES`; saran harus dapat dipakai tanpa
-  menunggu lane lain.
+- **Menyarankan `cards-2` dan `image-split-cards` sebelum layout tersedia.**
+  Ditolak saat ADR dibuat karena saran harus dapat dipakai. Keduanya kini
+  tersedia dan ikut disarankan.
 - **Memasukkan `diagram` sebagai non-visual.** Ditolak karena `diagram` adalah
   layout gambar penuh yang sama-sama memberi variasi visual seperti
   `image-full`.

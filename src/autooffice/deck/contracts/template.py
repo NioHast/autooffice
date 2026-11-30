@@ -170,9 +170,9 @@ def _code_and_quote_kinds_are_accepted() -> bool:
     return {"code", "quote"}.issubset(SLOT_KINDS)
 
 
-def _layout_catalog_has_eighteen_layouts() -> bool:
-    """Katalog kontrak memuat 18 layout unik."""
-    return len(LAYOUT_NAMES) == 18
+def _layout_catalog_has_twenty_layouts() -> bool:
+    """Katalog kontrak memuat 20 layout unik."""
+    return len(LAYOUT_NAMES) == 20
 
 
 CONTRACT = Contract(
@@ -187,7 +187,7 @@ CONTRACT = Contract(
     ),
     implemented=True,
     invariants=(
-        Invariant("layout_catalog", _layout_catalog_has_eighteen_layouts),
+        Invariant("layout_catalog", _layout_catalog_has_twenty_layouts),
         Invariant("two_themes", lambda: THEME_NAMES == ("indigo", "hitam")),
     ),
     error_codes=(DECK_TEMPLATE,),

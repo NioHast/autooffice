@@ -36,7 +36,7 @@ from pptx.slide import Slide, SlideLayout
 from pptx.util import Emu, Pt
 
 from autooffice.deck.template.spec import (
-    CARD_TEXT_ROLES,
+    CARD_TEXT_ROLES_BY_LAYOUT,
     LIST_ROWS,
     TOC_GROUP_ROWS,
     Area,
@@ -583,7 +583,7 @@ def _card_style(theme: Theme, role: str) -> TextStyle:
             tracking_em=typography.tracking_em,
             line_height=typography.title_line_height,
         )
-    if role == "body":
+    if role in {"body", "bullets"}:
         return TextStyle(
             family=typography.family,
             size_pt=cards.body_pt,
@@ -636,14 +636,15 @@ def _render_card(
     slide: Slide,
     area: Area,
     slot: SlotSpec,
+    layout_id: str,
     theme: Theme,
     heights: tuple[int, ...],
     grid: Grid,
     alignment: PP_ALIGN,
 ) -> None:
     """Render surface sudah dibuat sebelumnya, lalu teks kartu."""
-    rects = card_text_rects(area, heights, grid, theme)
-    for role in CARD_TEXT_ROLES:
+    rects = card_text_rects(area, heights, grid, theme, layout_id)
+    for role in CARD_TEXT_ROLES_BY_LAYOUT[layout_id]:
         left, top, width, height = rects[role]
         shape = slide.shapes.add_textbox(Emu(left), Emu(top), Emu(width), Emu(height))
         shape.name = f"ph_{slot.name}_{role}"
@@ -654,6 +655,7 @@ def _render_card(
             theme,
             alignment=alignment,
             vertical=MSO_ANCHOR.TOP,
+            bullet=role == "bullets",
             absolute_line_spacing=True,
         )
 
@@ -844,6 +846,7 @@ def _render_layout(
                 slide,
                 area,
                 slot,
+                layout.layout_id,
                 theme,
                 heights,
                 grid,

@@ -48,6 +48,10 @@ diulang di sini:
 - `cards`: geometri internal kartu `cards-3` (rect
   kicker/title/body/metric/metric_label/source) serta `cards.typography`
   untuk ukuran teksnya.
+- `cards2`: geometri tujuh peran kartu `cards-2` (kicker/title/body/bullets/
+  metric/metric_label/source).
+- `split_cards`: geometri tujuh peran kartu `image-split-cards`; metric dan
+  label berbagi satu baris dan source berada di bawahnya.
 - `toc`: ukuran nomor/label baris TOC, lebar kolom nomor, dan divider.
 - `list`: ukuran nomor/teks baris list, lebar kolom nomor, dan divider.
 - `cover`: lebar bar tepi dan geometri garis aksen cover.
@@ -64,8 +68,8 @@ diulang di sini:
 `themes.yaml` memuat dua theme dan override warna aksen, cover, serta chart.
 `resolve_theme(name)` menggabungkan token dasar dan override menjadi `Theme`
 immutable. `Theme` membawa `colors`, `chart`, `typography`, `grid`, `spacing`,
-`radius`, `card`, `cards`, `toc`, `list`, `cover`, `slide_number`, `shadow`,
-`code`, dan `quote`.
+`radius`, `card`, `cards`, `cards2`, `split_cards`, `toc`, `list`, `cover`,
+`slide_number`, `shadow`, `code`, dan `quote`.
 
 ## Theme
 
@@ -91,8 +95,9 @@ Nilai warna aktual ada di `themes.yaml`, bukan di dokumen ini.
   dan line-height.
 - Binder memakai token `code` untuk ukuran dan line-height code. Quote memakai
   token `quote` untuk ukuran/italic dan `typography.caption_pt` untuk baris
-  sumber; line-height mengikuti token tipografi. Kartu memakai token `cards`
-  untuk rect internal dan `cards.typography` untuk ukuran teks. TOC dan list
+  sumber; line-height mengikuti token tipografi. Kartu memakai token `cards`,
+  `cards2`, atau `split_cards` untuk rect internal dan `cards.typography` untuk
+  ukuran teks. TOC dan list
   memakai token `toc`/`list` untuk ukuran nomor/teks, lebar kolom nomor, dan
   divider. Semuanya dipakai untuk pemeriksaan kapasitas **DECK-FIT**.
 - Math Slides memakai `theme.colors.ink` sebagai warna teks PNG.
@@ -173,6 +178,6 @@ Kontras dihitung oleh helper dan test, bukan oleh YAML author.
 | Hash template cocok. | `check_deck_template.py` |
 | Token tabel dipakai binder. | `tests/deck/test_build.py` |
 | Varian tabel, kolom pertama bold, serta line-height code/quote memakai token, bukan YAML. | `tests/deck/test_build.py` |
-| Token `cards`/`cards.typography` dipakai template dan binder untuk geometri serta kapasitas kartu. | `tests/deck/test_cards_layout.py`, `tests/design/test_themes.py` |
+| Token `cards`, `cards2`, dan `split_cards` beserta `cards.typography` dipakai template dan binder untuk geometri serta kapasitas kartu. | `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py`, `tests/design/test_themes.py` |
 | Token `toc`/`list` dipakai template dan binder untuk nomor, teks, dan divider baris. | `tests/deck/test_toc_list_layout.py`, `tests/design/test_themes.py` |
 | Font Liberation Sans tersedia untuk pengukuran. | `tests/design/test_design_fonts.py` |
