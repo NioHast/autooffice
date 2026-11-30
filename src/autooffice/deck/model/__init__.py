@@ -1,5 +1,5 @@
 """Model IR deck."""
 
-from .ir import BlockIR, ChartIR, DeckIR, SeriesIR, SlideIR, TableIR
+from .ir import BlockIR, CardIR, ChartIR, DeckIR, SeriesIR, SlideIR, TableIR
 
-__all__ = ["BlockIR", "ChartIR", "DeckIR", "SeriesIR", "SlideIR", "TableIR"]
+__all__ = ["BlockIR", "CardIR", "ChartIR", "DeckIR", "SeriesIR", "SlideIR", "TableIR"]

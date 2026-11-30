@@ -73,9 +73,10 @@ Output:
 4. `AsposeBinder.open` membuka template dan memetakan 17 slide layout.
 5. Untuk setiap slide, binder meng-clone layout, menghapus area yang tidak
    dipakai, mengisi area, mengganti objek media, dan menambahkan notes.
-   Binder juga memeriksa kapasitas area tabel, code, dan quote; bila melebihi,
-   build gagal dengan **DECK-FIT** sebelum output final ditulis. Pemeriksaan
-   ini mencakup tabel varian `s`/`m`/`l` dan tabel tanpa `size` (default `m`).
+   Binder juga memeriksa kapasitas area tabel, code, quote, dan body kartu;
+   bila melebihi, build gagal dengan **DECK-FIT** sebelum output final ditulis.
+   Pemeriksaan ini mencakup tabel varian `s`/`m`/`l`, tabel tanpa `size`
+   (default `m`), serta body kartu dengan line spacing absolut dari token.
 6. Binder menyimpan draft PPTX. Slide template asli dihapus dari presentasi.
 7. Bila ada math, `inject_math` mengonversi LaTeX ke OMML lewat Pandoc.
 8. `normalize_package` menulis ulang ZIP dengan timestamp tetap dan metadata
@@ -103,6 +104,11 @@ Output:
   quote memakai wrap aktif dan menambahkan baris `source` dengan ukuran
   caption. Math tidak diproses pada code atau quote, dan `$...$` tidak perlu
   di-escape di keduanya.
+- Kartu `cards-3`: binder mengisi `cardN_kicker`, `cardN_title`, `cardN_body`,
+  `cardN_metric`, `cardN_metric_label`, dan `cardN_source` dari
+  `SlideIR.cards`; shape opsional kosong dihapus. Field kartu literal tanpa
+  math. Body kartu diperiksa terhadap tinggi shape dengan line spacing absolut
+  dan gagal **DECK-FIT** di `slides[N].cards[i].body` bila meluap.
 - Notes: notes slide berisi teks persis dari `SlideIR.notes`.
 - Area yang sudah diisi diganti nama menjadi nama area tanpa `ph_`. Area yang
   tidak dipakai dihapus.
@@ -119,8 +125,8 @@ Output:
 ## Math dan gambar
 
 - Math hanya diproses dari teks, bullet, metric, dan `point`/`step`. Math tidak
-  diproses pada sel tabel, field chart, notes, transcript, code, atau quote;
-  teks code dan quote disimpan literal.
+  diproses pada sel tabel, field chart, notes, transcript, code, quote, atau
+  field kartu `cards`; teks code, quote, dan kartu disimpan literal.
 - PPTX: Pandoc mengubah LaTeX menjadi elemen `a14:m`/`m:oMath`, lalu
   `inject_math` menyisipkannya ke shape. Pandoc harus tersedia di `PATH`;
   kegagalan menjadi `DECK-RENDER`.
@@ -141,12 +147,13 @@ Output:
   [kontrak layout](layout-spec.md#kapasitas-dan-deck-fit); halaman ini tidak
   menyalin rumus.
 - Code memakai wrap mati; quote memakai wrap aktif dan menghitung baris
-  `source`. Kapasitas keduanya mengikuti kontrak layout.
+  `source`. Body kartu memakai line spacing absolut dan metrik font yang sama
+  dengan estimasi binder. Kapasitas ketiganya mengikuti kontrak layout.
 - Tidak ada autofit, shrink, ellipsis, atau perubahan ukuran font otomatis.
 - Teks umum yang lebih panjang dari area dapat meluber; engine tidak
-  memperbaikinya diam-diam. Semua overflow tabel, code, dan quote gagal dengan
-  **DECK-FIT** saat build, sebelum output final ditulis. `check` dan
-  `--dry-run` tidak menghitung kapasitas.
+  memperbaikinya diam-diam. Semua overflow tabel, code, quote, dan body kartu
+  gagal dengan **DECK-FIT** saat build, sebelum output final ditulis. `check`
+  dan `--dry-run` tidak menghitung kapasitas.
 
 ## Determinisme dan manifest
 
@@ -158,7 +165,8 @@ Output:
   daftar warning, dan durasi. Manifest tidak memuat timestamp absolut atau path
   checkout.
 - Verifier memeriksa jumlah slide, tidak ada placeholder/teks contoh, tabel,
-  picture, chart, notes, math, dan jumlah part chart/workbook.
+  picture, chart, notes, math, tiga surface/tiga judul kartu `cards-3`,
+  konsistensi teks kartu dengan IR, dan jumlah part chart/workbook.
 
 ## Staging Slides
 
@@ -208,3 +216,4 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 | Math OMML. | `tests/deck/test_math.py` |
 | Determinisme paket dan manifest. | `tests/deck/test_packaging.py` |
 | Verifier menolak sisa placeholder/teks contoh. | `tests/deck/test_verify_output_edges.py` |
+| Verifier memeriksa tiga surface, tiga judul, dan teks kartu `cards-3` terhadap IR. | `tests/deck/test_cards_layout.py` |

@@ -45,6 +45,9 @@ diulang di sini:
 - `radius`: `sm`, `md`, dan `lg`.
 - `card`: fill putih, border, padding horizontal/vertikal, dan rasio radius
   kartu.
+- `cards`: geometri internal kartu `cards-3` (garis aksen dan rect
+  kicker/title/body/metric/metric_label/source) serta `cards.typography`
+  untuk ukuran teksnya.
 - `note`: tinggi bar, padding, dan rasio radius bar catatan.
 - `cover`: lebar bar tepi dan geometri garis aksen cover.
 - `slide_number`: rect dan ukuran teks nomor slide.
@@ -60,7 +63,8 @@ diulang di sini:
 `themes.yaml` memuat dua theme dan override warna aksen, cover, serta chart.
 `resolve_theme(name)` menggabungkan token dasar dan override menjadi `Theme`
 immutable. `Theme` membawa `colors`, `chart`, `typography`, `grid`, `spacing`,
-`radius`, `card`, `note`, `cover`, `slide_number`, `shadow`, dan `code`.
+`radius`, `card`, `cards`, `note`, `cover`, `slide_number`, `shadow`, `code`,
+dan `quote`.
 
 ## Theme
 
@@ -86,8 +90,9 @@ Nilai warna aktual ada di `themes.yaml`, bukan di dokumen ini.
   dan line-height.
 - Binder memakai token `code` untuk ukuran dan line-height code. Quote memakai
   token `quote` untuk ukuran/italic dan `typography.caption_pt` untuk baris
-  sumber; line-height mengikuti token tipografi. Keduanya dipakai untuk
-  pemeriksaan kapasitas **DECK-FIT**.
+  sumber; line-height mengikuti token tipografi. Kartu memakai token `cards`
+  untuk rect internal dan `cards.typography` untuk ukuran teks. Ketiganya
+  dipakai untuk pemeriksaan kapasitas **DECK-FIT**.
 - Math Slides memakai `theme.colors.ink` sebagai warna teks PNG.
 - Chart warna per seri tidak ditetapkan runtime oleh binder; color scheme
   theme dipatch dari token chart oleh generator template.
@@ -137,8 +142,9 @@ Kontras dihitung oleh helper dan test, bukan oleh YAML author.
   bergantung pada test token dan review manual.
 - `minimum_pt` dipakai generator untuk menjaga ukuran minimum, bukan autofit
   runtime.
-- Kapasitas tabel, code, dan quote diperiksa secara struktural; hasil visual di
-  PowerPoint tetap perlu review manual.
+- Kapasitas tabel, code, quote, dan body kartu diperiksa secara struktural;
+  hasil visual di PowerPoint tetap perlu review manual. Line spacing kartu
+  ditulis absolut agar estimasi dan render memakai basis yang sama.
 
 ## Invariant
 
@@ -164,4 +170,5 @@ Kontras dihitung oleh helper dan test, bukan oleh YAML author.
 | Hash template cocok. | `check_deck_template.py` |
 | Token tabel dipakai binder. | `tests/deck/test_build.py` |
 | Varian tabel, kolom pertama bold, serta line-height code/quote memakai token, bukan YAML. | `tests/deck/test_build.py` |
+| Token `cards`/`cards.typography` dipakai template dan binder untuk geometri serta kapasitas kartu. | `tests/deck/test_cards_layout.py`, `tests/design/test_themes.py` |
 | Font Liberation Sans tersedia untuk pengukuran. | `tests/design/test_design_fonts.py` |

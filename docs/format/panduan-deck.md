@@ -26,7 +26,7 @@ Status: acuan desain aktif untuk schema `autooffice.deck/v2`.
 
 - Satu deck adalah satu `deck.yaml` schema v2. Tidak ada include, partial,
   `rows` author, `areas` author, layout `custom`, atau koordinat.
-- Sembilan tipe block author; daftar dan aturannya ada di
+- Delapan tipe block author; daftar dan aturannya ada di
   [kontrak block](../contracts/block-spec.md).
 - Target: PPTX native dan Google Slides push satu arah. Tidak ada PDF, HTML,
   DOCX dari YAML, pull, diff, apply, atau key teks.
@@ -41,7 +41,8 @@ lebar slide, dan tinggi row berasal dari
 menulis angka geometri.
 
 Spec v2 mendukung row berbobot dan **area** bernama untuk layout grid, tetapi
-katalog 17 layout memakai frame. Semua layout non-cover/non-closing memakai
+katalog 17 layout (termasuk `cards-3`) memakai frame. Semua layout
+non-cover/non-closing memakai
 judul `y=0,78`, tinggi `1,02`, dan konten mulai `y=1,95`; cover memakai judul
 `1,28` dan closing tetap. Area grid punya `row`, `column`, `column_span`, dan
 `row_span` opsional; area frame punya `x`, `y`, `width`, dan `height`. Area
@@ -83,6 +84,8 @@ Prinsip pemilihan:
 - Gunakan `content` untuk satu pesan dengan daftar pendek.
 - Gunakan `prose` untuk satu paragraf, code, atau quote, bukan daftar.
 - Gunakan `background`, `flow`, `comparison`, atau `matrix` untuk struktur.
+- Gunakan `cards-3` untuk tiga kartu sejajar dengan hierarki kicker, judul,
+  body, metrik, label metrik, dan sumber per kartu.
 - Gunakan `chart`, `table`, `chart-split`, `image-full`, atau `image-split`
   untuk data dan media.
 - Gunakan `toc` untuk peta bagian dan `closing` untuk penutup. Cover dan
@@ -124,8 +127,8 @@ Math adalah isi teks, bukan block:
 - Dolar literal ditulis `\$` pada field yang memproses math.
 - Field yang memproses math mengikuti
   [skema deck](../contracts/deck-schema.md#teks-dan-math). Math tidak
-  diproses pada `code` dan `quote`: keduanya literal, sehingga `Harga $5`
-  tetap `Harga $5`.
+  diproses pada `code`, `quote`, dan field kartu `cards`: semuanya literal,
+  sehingga `Harga $5` tetap `Harga $5`.
 - PPTX memakai Pandoc untuk OMML; Slides memakai matplotlib untuk PNG.
 - Slides memberi warning dan fallback teks polos bila render math gagal.
 - Tidak ada jaminan seluruh LaTeX didukung.
@@ -186,13 +189,16 @@ Math adalah isi teks, bukan block:
 ## Overflow dan aksesibilitas
 
 - Tidak ada autofit, shrink, ellipsis, atau pemotongan teks otomatis.
-- Semua tabel (semua varian), code, dan quote diperiksa kapasitasnya dan gagal
-  dengan **DECK-FIT** bila melebihi area. Untuk code, batas lebar per baris
-  juga diperiksa; karakter lebar dihitung 2 dan tab ditolak.
+- Semua tabel (semua varian), code, quote, dan body kartu `cards-3`
+  diperiksa kapasitasnya dan gagal dengan **DECK-FIT** bila melebihi area.
+  Untuk code, batas lebar per baris juga diperiksa; karakter lebar dihitung 2
+  dan tab ditolak. Body kartu memakai line spacing absolut agar estimasi
+  binder sama dengan render.
 - `check` dan `--dry-run` tidak menghitung kapasitas. Keduanya memvalidasi
   schema, template, copy, transkrip, dan aset; **DECK-FIT** baru muncul saat
   build.
-- Teks umum di luar ketiga block itu belum diukur; teks panjang dapat meluber.
+- Teks umum di luar tabel, code, quote, dan body kartu belum diukur; teks
+  panjang dapat meluber.
 - `alt` chart, image, dan diagram wajib.
 - Status metric selalu punya label, tidak hanya warna.
 - Kontras teks dan chart mengikuti token dan test kontras.
@@ -211,7 +217,7 @@ Math adalah isi teks, bukan block:
 
 - Google Slides live belum diverifikasi di gate repo; test memakai fake client.
 - Buka PowerPoint manual dan pixel diff bukan gate otomatis.
-- Warna chart dan overflow teks umum di luar tabel/code/quote belum
-  diverifikasi visual.
+- Warna chart dan overflow teks umum di luar tabel/code/quote/body kartu
+  belum diverifikasi visual.
 - Panduan ini tidak boleh dipakai untuk mengklaim fitur yang tidak ada di
   kode atau kontrak.

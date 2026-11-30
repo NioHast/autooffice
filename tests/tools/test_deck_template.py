@@ -380,6 +380,7 @@ NOTE_LAYOUTS = (
     "prose",
     "comparison",
     "matrix",
+    "cards-3",
     "closing",
 )
 

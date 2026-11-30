@@ -260,6 +260,7 @@ def _set_text_frame(
     vertical: MSO_ANCHOR,
     margin_emu: int = 0,
     bullet: bool = False,
+    absolute_line_spacing: bool = False,
 ) -> None:
     text_frame = shape.text_frame  # type: ignore[attr-defined]
     text_frame.clear()  # type: ignore[no-untyped-call]
@@ -279,7 +280,9 @@ def _set_text_frame(
         paragraph.alignment = alignment
         paragraph.space_before = Pt(0)
         paragraph.space_after = Pt(0)
-        paragraph.line_spacing = style.line_height
+        paragraph.line_spacing = (
+            Pt(style.size_pt * style.line_height) if absolute_line_spacing else style.line_height
+        )
         if bullet:
             _add_bullet(paragraph, theme)
         for run in paragraph.runs:
@@ -674,6 +677,7 @@ def _render_card(
             theme,
             alignment=alignment,
             vertical=MSO_ANCHOR.TOP,
+            absolute_line_spacing=True,
         )
 
 

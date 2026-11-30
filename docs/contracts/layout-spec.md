@@ -200,7 +200,8 @@ teks internal: `ph_cardN_kicker`, `ph_cardN_title`, `ph_cardN_body`,
   `cards.rule_width_emu`, `cards.rule_height_emu`, dan `cards.rule_top_emu`
   dengan warna accent theme.
 - Rect internal berasal dari token `cards`; padding horizontal memakai token
-  `card`. Ukuran teks berasal dari `cards.typography`.
+  `card`. Ukuran teks berasal dari `cards.typography`; line spacing ditulis
+  absolut (`spcPts`) agar sama dengan estimasi kapasitas binder.
 - Urutan shape adalah surface, garis aksen, lalu seluruh text box kartu agar
   dekorasi tidak menutup teks.
 - Isi kartu berasal dari field slide `cards`, bukan field area `card1` sampai
@@ -239,8 +240,8 @@ layout memakai teks rata kiri. Tidak ada field YAML untuk alignment,
 
 Binder tidak menggeser area untuk menengahkan konten. Bila isi teks umum lebih
 panjang dari rect, PowerPoint dapat menampilkan teks yang meluber; engine tidak
-memperkecil font atau memotong teks secara diam-diam. Tabel, code, dan quote
-memiliki pemeriksaan kapasitas tersendiri.
+memperkecil font atau memotong teks secara diam-diam. Tabel, code, quote, dan
+body kartu memiliki pemeriksaan kapasitas tersendiri.
 
 ## Kapasitas dan DECK-FIT
 
@@ -265,9 +266,14 @@ saat build.
   `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
   `source` ikut dihitung. Total tinggi yang melebihi area menghasilkan
   **DECK-FIT**.
-- Tabel memakai metrik Liberation Sans deterministik; estimasi code dan quote
-  konservatif dan deterministik, bukan pengukuran font runtime. Font tidak
-  di-embed.
+- Body kartu: wrap diaktifkan dan diukur dengan metrik font Liberation Sans
+  deterministik. Tinggi tiap baris memakai line spacing absolut `spcPts` dari
+  token tipografi kartu, bukan persentase relatif, sehingga estimasi binder
+  dan render PowerPoint memakai basis yang sama. Total tinggi yang melebihi
+  shape body menghasilkan **DECK-FIT** di `slides[N].cards[i].body`.
+- Tabel memakai metrik Liberation Sans deterministik; estimasi code, quote,
+  dan body kartu konservatif dan deterministik, bukan pengukuran font runtime.
+  Font tidak di-embed.
 - Semua overflow tabel, termasuk tabel tanpa `size` yang memakai default `m`,
   menghasilkan **DECK-FIT**. Tidak ada autofit, shrink font, ellipsis, warning
   diam, atau output final yang tetap ditulis.
@@ -305,6 +311,6 @@ saat build.
 | Rect area dipertahankan saat objek diganti. | `tests/deck/test_build.py`, `tests/deck/test_binder_edges.py` |
 | Code memakai wrap mati dan batas karakter monospace; quote memakai wrap dan estimasi baris. | `tests/deck/test_components.py` |
 | Token panjang tabel dan karakter lebar code/quote ikut dihitung. | `tests/deck/test_components.py` |
-| Kapasitas code dan quote diverifikasi lewat build end-to-end. | `tests/deck/test_build.py` |
+| Kapasitas code, quote, dan body kartu diverifikasi lewat build end-to-end; kartu memakai line spacing absolut. | `tests/deck/test_build.py`, `tests/deck/test_cards_layout.py` |
 | Semua varian tabel dan semua overflow menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
 | Tidak ada sisa placeholder atau teks contoh. | `src/autooffice/deck/verify/output.py`, `tests/deck/test_verify_output_edges.py` |

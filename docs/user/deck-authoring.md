@@ -222,6 +222,8 @@ hierarki sendiri:
   lain juga ditolak `DECK-UNKNOWN-KEY`.
 - Body kartu yang tidak muat setelah wrap ditolak **DECK-FIT** dengan path
   `slides[N].cards[i].body`; tidak ada pengecilan font atau pemotongan teks.
+- Semua field kartu adalah teks biasa, bukan math. `$5` dan `$x$` diterima
+  dan dirender literal; jangan menulis `\$` karena backslash ikut tersimpan.
 
 ## Bentuk slot khusus
 
@@ -270,10 +272,11 @@ Math adalah isi teks, bukan block:
 - `$...$` untuk inline dan `$$...$$` untuk display.
 - Sintaks hanya diproses pada field teks yang diizinkan
   [skema deck](../contracts/deck-schema.md#teks-dan-math), bukan
-  pada sel tabel, kategori atau legend chart, code, atau quote.
-- Code dan quote literal: `$...$` tidak diproses dan `Harga $5` tetap
-  `Harga $5`. Jangan menulis `\$` di code atau quote karena backslash akan
-  tersimpan.
+  pada sel tabel, kategori atau legend chart, code, quote, atau field kartu
+  `cards`.
+- Code, quote, dan field kartu literal: `$...$` tidak diproses dan `Harga $5`
+  tetap `Harga $5`. Jangan menulis `\$` di code, quote, atau kartu karena
+  backslash akan tersimpan.
 - PPTX mengonversi LaTeX ke OMML lewat Pandoc. Pandoc harus tersedia saat
   build dan hanya dipanggil bila ada math.
 - Slides merender math menjadi PNG lewat matplotlib. Bila render gagal, build
@@ -606,7 +609,7 @@ uv run autooffice build examples/demo-deck/deck.yaml --target pptx --theme hitam
 - Mencari gambar yang dirujuk, termasuk output `figures/out/`. Aset yang hilang
   dilaporkan sebagai `[ERROR] DECK-INPUT` dengan slide, area, dan path. `check`
   tidak merender gambar atau math, dan tidak menghitung kapasitas
-  tabel/code/quote.
+  tabel/code/quote/body kartu.
 - `build` dan `--dry-run` memakai validasi aset yang sama; error `DECK-INPUT`
   muncul sebelum render atau sebelum dry-run dinyatakan valid. Dry-run juga
   tidak menghitung kapasitas; **DECK-FIT** baru muncul saat `build` benar-benar

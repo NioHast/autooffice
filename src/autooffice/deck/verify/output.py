@@ -14,6 +14,7 @@ from pptx.exc import PackageNotFoundError
 from pptx.oxml.ns import qn
 
 from ...design.theme import Theme, resolve_theme
+from ..config.schema import CARD_COUNT, CARD_FIELD_ORDER
 from ..errors import DECK_OUTPUT, DeckError
 from ..math.verify import verify_math
 from ..model.ir import DeckIR, SlideIR
@@ -518,17 +519,6 @@ def _component_violations(
     return violations
 
 
-_CARD_FIELDS: tuple[str, ...] = (
-    "kicker",
-    "title",
-    "body",
-    "metric",
-    "metric_label",
-    "source",
-)
-_CARD_COUNT = 3
-
-
 def _card_field_violations(
     shapes: Mapping[str, Any],
     card: Any,
@@ -537,7 +527,7 @@ def _card_field_violations(
 ) -> list[str]:
     """Bandingkan setiap shape teks kartu dengan payload CardIR."""
     violations: list[str] = []
-    for field in _CARD_FIELDS:
+    for field in CARD_FIELD_ORDER:
         name = f"card{index}_{field}"
         shape = shapes.get(name)
         value = getattr(card, field)
@@ -570,17 +560,17 @@ def _card_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
             return [f"{prefix} memuat kartu pada layout {slide_ir.layout!r}"]
         return []
     violations: list[str] = []
-    if len(slide_ir.cards) != _CARD_COUNT:
-        violations.append(f"{prefix} memuat {len(slide_ir.cards)} kartu, wajib {_CARD_COUNT}")
+    if len(slide_ir.cards) != CARD_COUNT:
+        violations.append(f"{prefix} memuat {len(slide_ir.cards)} kartu, wajib {CARD_COUNT}")
     shapes = {shape.name: shape for shape in slide.shapes}
     surfaces = sorted(name for name in shapes if name.startswith("surface_card"))
-    expected_surfaces = [f"surface_card{index}" for index in range(1, _CARD_COUNT + 1)]
+    expected_surfaces = [f"surface_card{index}" for index in range(1, CARD_COUNT + 1)]
     if surfaces != expected_surfaces:
         violations.append(
             f"{prefix} surface kartu {surfaces!r} tidak sama dengan {expected_surfaces!r}"
         )
     titles = _card_shape_names(shapes, "title")
-    expected_titles = [f"card{index}_title" for index in range(1, _CARD_COUNT + 1)]
+    expected_titles = [f"card{index}_title" for index in range(1, CARD_COUNT + 1)]
     if titles != expected_titles:
         violations.append(f"{prefix} judul kartu {titles!r} tidak sama dengan {expected_titles!r}")
     for index, card in enumerate(slide_ir.cards, start=1):

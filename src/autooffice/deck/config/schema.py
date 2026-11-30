@@ -28,7 +28,15 @@ SLIDE_FIELDS = frozenset({"id", "layout", "notes"})
 COVER_FIELDS = frozenset({"role"})
 CARDS_LAYOUT = "cards-3"
 CARD_COUNT = 3
-CARD_FIELDS = frozenset({"kicker", "title", "body", "metric", "metric_label", "source"})
+CARD_FIELD_ORDER: tuple[str, ...] = (
+    "kicker",
+    "title",
+    "body",
+    "metric",
+    "metric_label",
+    "source",
+)
+CARD_FIELDS = frozenset(CARD_FIELD_ORDER)
 CARD_REQUIRED_FIELDS = frozenset({"title", "body"})
 META_FIELDS = frozenset(
     {
@@ -623,13 +631,13 @@ def _quote_payload(value: object, path: str) -> dict[str, object]:
 
 
 def _card_item(value: object, path: str) -> CardIR:
-    """Validasi satu item kartu cards-3."""
+    """Validasi satu item kartu cards-3 sebagai teks literal tanpa math."""
     mapping = _mapping(value, path)
     _reject_unknown(mapping, CARD_FIELDS, path)
-    title = _math_text(_require(mapping, "title", path), _field(path, "title"))
-    body = _math_text(_require(mapping, "body", path), _field(path, "body"))
+    title = _text(_require(mapping, "title", path), _field(path, "title"))
+    body = _text(_require(mapping, "body", path), _field(path, "body"))
     optional = {
-        key: _math_text(mapping[key], _field(path, key))
+        key: _text(mapping[key], _field(path, key))
         for key in CARD_FIELDS - CARD_REQUIRED_FIELDS
         if key in mapping
     }
@@ -910,6 +918,7 @@ __all__ = [
     "CARDS_LAYOUT",
     "CARD_COUNT",
     "CARD_FIELDS",
+    "CARD_FIELD_ORDER",
     "CHART_KINDS",
     "CHART_ORIENTATIONS",
     "IMAGE_SUFFIXES",

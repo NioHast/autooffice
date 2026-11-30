@@ -111,7 +111,8 @@ Sebagian slot menerima mapping, bukan string:
   `source`; `title` dan `body` wajib, empat field lain opsional. Kunci asing
   pada item ditolak `DECK-UNKNOWN-KEY` dengan path
   `slides[N].cards[i].<kunci>`. Field `cards` pada layout lain ditolak
-  `DECK-UNKNOWN-KEY`.
+  `DECK-UNKNOWN-KEY`. Semua field kartu adalah teks biasa: math tidak
+  diproses, sehingga `$5` dan `$x$` diterima dan dirender literal.
 
 `code` dan `quote` adalah tipe block. `cards` bukan block: ia payload layout
 `cards-3` yang membentuk tiga kartu. Area yang menerima block mengikuti spec
@@ -129,10 +130,11 @@ code.
 - Teks tidak diurai sebagai inline Markdown oleh engine v2.
 - `$...$` dan `$$...$$` adalah sintaks math. Dolar literal memakai `\$`.
 - Math diproses pada teks, bullet, metric, dan `point`/`step`; tidak pada sel
-  tabel, field chart, `notes`, transkrip, `code`, atau `quote`.
-- Pada `code` dan `quote`, teks disimpan literal: `$...$` tidak diproses dan
-  tidak perlu di-escape. `Harga $5` tetap `Harga $5`; menulis `\$` akan
-  menyimpan backslash secara literal.
+  tabel, field chart, `notes`, transkrip, `code`, `quote`, atau field
+  `cards`.
+- Pada `code`, `quote`, dan seluruh field kartu `cards`, teks disimpan
+  literal: `$...$` tidak diproses dan tidak perlu di-escape. `Harga $5` tetap
+  `Harga $5`; menulis `\$` akan menyimpan backslash secara literal.
 - Dolar yang tidak berpasangan ditolak dengan `DECK-SCHEMA` pada field yang
   memproses math.
 - Gambar wajib `alt` non-kosong.
@@ -211,6 +213,7 @@ slides:
 | Code dan quote memvalidasi field wajib serta field asing; `language` dan tab hanya ditolak pada code. | `tests/deck/test_schema.py` |
 | Quote menyimpan `$...$` sebagai teks literal. | `tests/deck/test_schema.py` |
 | `cards-3` menerima tepat tiga kartu; item wajib `title` dan `body`; kunci asing dan `cards` pada layout lain ditolak. | `tests/deck/test_cards_layout.py` |
+| Field kartu adalah teks literal; `$5` dan `$x$` diterima tanpa math. | `tests/deck/test_cards_layout.py` |
 | Semua overflow tabel, code, quote, dan body kartu menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py` |
 | `grid.columns` spec tidak sama dengan token theme ditolak `DECK-TEMPLATE`. | `tests/deck/test_template_contract.py` |
 | Path absolut, URL, `..`, dan ekstensi salah ditolak. | `tests/deck/test_schema.py` |
