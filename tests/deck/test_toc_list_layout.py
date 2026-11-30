@@ -262,6 +262,20 @@ def test_numbered_rows_support_math(tmp_path: Path) -> None:
     assert output.exists()
 
 
+def test_toc_overflow_is_deck_fit_on_group_path(tmp_path: Path) -> None:
+    label = " ".join(["kata"] * 120)
+    source = _write(tmp_path, _deck([_toc_slide(group1=[label])]))
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
+
+    assert caught.value.code == DECK_FIT
+    assert caught.value.path == "slides[0].group1[0]"
+    assert "maksimum 3" in caught.value.message
+    assert not output.exists()
+
+
 def test_list_overflow_is_deck_fit_on_item_path(tmp_path: Path) -> None:
     source = _write(
         tmp_path,

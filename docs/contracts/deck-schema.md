@@ -233,6 +233,7 @@ slides:
 | Field kartu adalah teks literal; `$5` dan `$x$` diterima tanpa math. | `tests/deck/test_cards_layout.py` |
 | Semua overflow tabel, code, quote, body kartu, TOC, dan list menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py`, `tests/deck/test_toc_list_layout.py` |
 | TOC 1..5 label per grup dan list 1..7 butir membentuk baris bernomor global. | `tests/deck/test_toc_list_layout.py` |
+| Batas TOC/list, `note` list, dan kunci asing area ditolak dengan kode/path tetap. | `src/autooffice/deck/contracts/schema.py`, `tests/tools/test_check_contracts.py` |
 | `grid.columns` spec tidak sama dengan token theme ditolak `DECK-TEMPLATE`. | `tests/deck/test_template_contract.py` |
 | Path absolut, URL, `..`, dan ekstensi salah ditolak. | `tests/deck/test_schema.py` |
 | Math tidak berpasangan ditolak; teks tetap literal. | `tests/deck/test_schema.py`, `tests/deck/test_math.py` |

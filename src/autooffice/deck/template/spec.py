@@ -114,7 +114,6 @@ EMU_PER_INCH = 914400
 OVERLAP_TOLERANCE_EMU = 9144
 TOC_GROUP_ROWS = 5
 LIST_ROWS = 7
-NUMBERED_ROW_KINDS = frozenset({"toc_group", "list_items"})
 SLOT_KEYS = frozenset(
     {
         "type",
@@ -1177,7 +1176,6 @@ __all__ = [
     "CARD_TEXT_ROLES",
     "LAYOUT_NAMES",
     "LIST_ROWS",
-    "NUMBERED_ROW_KINDS",
     "ROLE_NAMES",
     "SLOT_KINDS",
     "SPEC_VERSION",

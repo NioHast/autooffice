@@ -30,6 +30,19 @@ Kedua PPTX memakai kanvas 16:9 dari token, satu slide per layout, layout
 `ph_<slot>_value` dan `ph_<slot>_label`. Slot `table`, `chart`, `diagram`, dan
 `image` berupa persegi berlabel, bukan objek native.
 
+## Slot baris bernomor
+
+Slot `type: toc_group` memakai lima baris shape dan slot `type: list_items`
+memakai tujuh baris shape. Setiap baris menghasilkan nomor, teks, dan divider
+dengan nama `ph_<area>_numN`, `ph_<area>_textN`, dan `decor_<area>_divN`; layout
+`list` memakai `ph_itemN_num`, `ph_itemN_text`, dan `decor_itemN_div`.
+
+`sample` pada kedua slot wajib memuat minimal sebanyak baris shape tersebut:
+lima baris untuk `toc_group` dan tujuh baris untuk `list_items`. Generator
+memakai baris sample sebagai teks/nomor contoh template dan mengangkat
+`TemplateError` bila jumlahnya kurang. Binder nanti hanya mempertahankan baris
+yang dipakai deck dan menghapus sisanya; jadi sample tidak boleh dipendekkan.
+
 ## Geometri layout
 
 Katalog layout memakai `frame: true` dengan rect absolut `x`, `y`, `width`,

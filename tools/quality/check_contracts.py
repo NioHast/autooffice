@@ -5,8 +5,10 @@ Checker memuat setiap modul di ``src/autooffice/docx/contracts`` dan
 ``src/autooffice/deck/contracts`` kecuali ``__init__``, memastikan modul
 mengekspor ``CONTRACT``, lalu memeriksa nama jalur kerja, cakupan berkas,
 invarian, kode error, budget, jumlah kasus, dan kesesuaian jumlah kasus dengan
-dokumen kontraknya. Beberapa modul kontrak boleh berbagi satu jalur kerja;
-dokumen jalur tersebut memuat jumlah kasus gabungannya.
+dokumen kontraknya. Invarian kontrak yang sudah implemented dijalankan agar
+nilai yang salah menggagalkan gate, bukan hanya dicek callable-nya. Beberapa
+modul kontrak boleh berbagi satu jalur kerja; dokumen jalur tersebut memuat
+jumlah kasus gabungannya.
 
 Setiap ``ConfigKey`` juga diperiksa terhadap schema nyata ``DocumentConfig``:
 path bertitik wajib dikenal validator front matter, dan ``negative_case`` wajib
@@ -264,6 +266,21 @@ def _validate_invariants(contract: Contract, display: str) -> list[Problem]:
             seen.add(invariant.name)
         if not callable(invariant.check):
             problems.append(Problem(display, f"invariant tidak callable: {invariant.name}"))
+            continue
+        if not contract.implemented:
+            continue
+        try:
+            value = invariant.check()
+        except Exception as error:  # noqa: BLE001
+            problems.append(
+                Problem(
+                    display,
+                    f"invariant {invariant.name} error: {type(error).__name__}: {error}",
+                )
+            )
+            continue
+        if not value:
+            problems.append(Problem(display, f"invariant gagal: {invariant.name}"))
     return problems
 
 

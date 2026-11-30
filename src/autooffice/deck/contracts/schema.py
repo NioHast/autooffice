@@ -56,6 +56,20 @@ def _kpi(payload: dict[str, object]) -> dict[str, object]:
     return deck_payload([slide_payload("kpi", title="KPI", kpi1=payload)])
 
 
+def _toc_deck(**fields: object) -> dict[str, object]:
+    """Payload slide toc dengan grup yang diberikan."""
+    slide = slide_payload("toc", title="Daftar Isi")
+    slide.update(fields)
+    return deck_payload([slide])
+
+
+def _list_deck(**fields: object) -> dict[str, object]:
+    """Payload slide list dengan isi yang diberikan."""
+    slide = slide_payload("list", title="Daftar Butir")
+    slide.update(fields)
+    return deck_payload([slide])
+
+
 def _spec_with_body_kind(kind: str) -> Spec:
     """Spec bawaan dengan area body berubah menjadi kind yang diuji."""
     base = default_spec()
@@ -356,6 +370,41 @@ CONTRACT = Contract(
             lambda: validate_deck(_table({"columns": ["A"], "rows": [["a"]], "size": "xl"})),
             SCHEMA,
             "slides[0].table1.size",
+        ),
+        _error_case(
+            25,
+            "grup toc lebih dari lima label ditolak",
+            lambda: validate_deck(_toc_deck(group1=[f"Butir {index}" for index in range(6)])),
+            SCHEMA,
+            "slides[0].group1",
+        ),
+        _error_case(
+            26,
+            "layout list tanpa items ditolak",
+            lambda: validate_deck(_list_deck(items=[])),
+            SCHEMA,
+            "slides[0].items",
+        ),
+        _error_case(
+            27,
+            "layout list lebih dari tujuh items ditolak",
+            lambda: validate_deck(_list_deck(items=[f"Butir {index}" for index in range(8)])),
+            SCHEMA,
+            "slides[0].items",
+        ),
+        _error_case(
+            28,
+            "kunci items pada toc ditolak",
+            lambda: validate_deck(_toc_deck(group1=["Satu"], items=["Salah"])),
+            UNKNOWN,
+            "slides[0].items",
+        ),
+        _error_case(
+            29,
+            "kunci group pada list ditolak",
+            lambda: validate_deck(_list_deck(items=["Satu"], group1=["Salah"])),
+            UNKNOWN,
+            "slides[0].group1",
         ),
     ),
 )
