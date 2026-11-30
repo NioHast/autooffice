@@ -30,6 +30,7 @@ menyalin seluruh tabelnya agar tidak basi.
 - [Tabel](#tabel)
 - [Code dan quote](#code-dan-quote)
 - [Kapasitas dan DECK-FIT](#kapasitas-dan-deck-fit)
+- [Variasi visual dan DECK-FLAT](#variasi-visual-dan-deck-flat)
 - [Gambar](#gambar)
 - [note](#note)
 - [Aset](#aset)
@@ -483,9 +484,9 @@ dokumen ini. Ringkasnya: semua overflow tabel, code, dan quote gagal dengan
 **DECK-FIT**.
 
 Kapasitas hanya dihitung saat build. `check` dan `--dry-run` tidak menghitung
-kapasitas; keduanya memvalidasi schema, kontrak template, copy, transkrip, dan
-aset. Karena itu **DECK-FIT** baru muncul saat build, bukan saat `check` atau
-`--dry-run`.
+kapasitas; keduanya memvalidasi schema, kontrak template, copy, transkrip, aset,
+dan kualitas struktural. Karena itu **DECK-FIT** baru muncul saat build, bukan
+saat `check` atau `--dry-run`.
 
 Bila kapasitas terlampaui, build gagal dengan **DECK-FIT**. Ini bukan autofit,
 bukan shrink font, dan bukan warning yang tetap menghasilkan output. Perbaiki
@@ -498,6 +499,45 @@ dengan salah satu cara berikut:
 - pecah slide menjadi dua atau lebih;
 - pilih `size` tabel yang lebih kecil (`l` ke `m`, atau `m` ke `s`). Tabel
   tanpa `size` memakai default `m` 13 pt dan tetap diperiksa.
+
+## Variasi visual dan DECK-FLAT
+
+Deck yang terlalu monoton secara struktural ditolak **DECK-FLAT** oleh `check`,
+`build --target pptx`, `build --target slides`, dan `--dry-run`. Kontrak
+lengkapnya ada di [kontrak kualitas deck](../contracts/deck-quality.md).
+Ringkasan aturannya:
+
+| Aturan | Ambang |
+| --- | --- |
+| Prosa terlalu banyak | Lebih dari 30 persen slide isi, deck minimal 4 slide. |
+| Satu layout terlalu dominan | Lebih dari 50 persen slide isi, deck minimal 6 slide. |
+| Tanpa layout visual | Tidak ada `table`, `chart`, `diagram`, `cards-3`, `flow`, `matrix`, `comparison`, layout gambar, atau varian split-nya. |
+| Prosa berurutan | Tiga slide prosa atau lebih berturut-turut. |
+
+Slide isi adalah semua slide kecuali `cover` dan `closing`. Rasio memakai slide
+isi sebagai penyebut, sedangkan ambang minimal memakai total slide. Slide
+`prose` yang body-nya `code` atau `quote` bukan prosa naratif: slide itu tidak
+dihitung dalam rasio prosa dan memutus rangkaian prosa.
+
+Contoh pesan:
+
+```text
+[DECK-FLAT] slides[1,2,3]: 3 slide prose berurutan pada slides[1,2,3]
+(urutan: s02, s03, s04). Gunakan cards-3, image-split, table, chart, atau list
+untuk bagian ini.
+```
+
+Perbaiki dengan menyisipkan layout visual atau memecah rangkaian. Pilihan yang
+tersedia: `cards-3`, `image-split`, `table`, `chart`, `diagram`, `comparison`,
+`matrix`, `flow`, `image-full`, atau `chart-split`. Layout
+`list` bukan visual untuk aturan ini, tetapi tetap berguna sebagai pemutus
+rangkaian prosa.
+
+Untuk deck tanpa layout visual, saran yang dipakai adalah `image-split`,
+`diagram`, `table`, `chart`, atau `cards-3`. `cards-2` dan
+`image-split-cards` belum tersedia di `LAYOUT_NAMES`, jadi belum disarankan dan
+belum bisa dipakai. Build dan Slides gagal sebelum output atau state ditulis;
+tidak ada PPTX atau workspace parsial yang ditinggalkan.
 
 ## Gambar
 

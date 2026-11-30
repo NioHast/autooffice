@@ -5,7 +5,8 @@ Urutan issue bersifat tetap dan dipakai semua pemanggil:
 1. template contract (``assert_template``);
 2. copy config dan copy checker;
 3. transcript;
-4. aset (``require_deck_assets``).
+4. aset (``require_deck_assets``);
+5. kualitas struktural (``check_flat``).
 
 Transcript dibaca lebih dulu sebagai masukan copy checker agar diagnostic teks
 transkrip tetap tersedia, tetapi kegagalan parser-nya dilaporkan pada langkah 3
@@ -20,6 +21,7 @@ from .copy import Diagnostic, check_copy, load_copy_config_for_deck
 from .copy.config import copy_config_path
 from .errors import DECK_INPUT, DeckError
 from .model.ir import DeckIR
+from .quality import check_flat
 from .template.contract import assert_template
 from .transcript import load_transcript
 from .transcript.parser import transcript_path
@@ -125,6 +127,16 @@ def validate_deck_inputs(
         require_deck_assets(deck, source_path)
     except DeckError as error:
         issues.append(_issue(error))
+
+    issues.extend(
+        ValidationIssue(
+            code=issue.code,
+            message=issue.message,
+            path=issue.path,
+            severity="error",
+        )
+        for issue in check_flat(deck)
+    )
 
     return ValidationResult(
         issues=tuple(issues),

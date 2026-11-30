@@ -8,6 +8,7 @@ from pptx import Presentation
 
 from autooffice.deck.config.loader import load_deck
 from autooffice.deck.errors import DECK_FIT, DECK_OUTPUT, DECK_SCHEMA, DECK_UNKNOWN_KEY, DeckError
+from autooffice.deck.quality import VISUAL_LAYOUTS
 from autooffice.deck.render.build import build_deck
 from autooffice.deck.template.contract import LAYOUT_NAMES
 from autooffice.deck.verify.output import verify_output
@@ -21,7 +22,18 @@ ROW_TOLERANCE = 12700
 
 
 def _deck(slides: list[dict[str, object]], *, theme: str = "indigo") -> str:
-    """Susun deck YAML dari daftar slide."""
+    """Susun deck YAML dari daftar slide dengan tabel visual penutup."""
+    if not any(slide.get("layout") in VISUAL_LAYOUTS for slide in slides):
+        slides = [
+            *slides,
+            {
+                "id": "s99",
+                "layout": "table",
+                "kicker": "DATA",
+                "title": "Tabel",
+                "table1": {"columns": ["Nama", "Nilai"], "rows": [["A", "1"]]},
+            },
+        ]
     payload = "\n".join(f"  - {json.dumps(slide, ensure_ascii=False)}" for slide in slides)
     return (
         "schema: autooffice.deck/v2\n"

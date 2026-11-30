@@ -7,6 +7,7 @@ import pytest
 from lxml import etree
 
 import autooffice.deck.render.build as build_module
+from autooffice.deck.errors import DECK_FLAT, DeckError
 from autooffice.deck.slides.build_slides import (
     SlidesClients,
     SlidesOptions,
@@ -22,6 +23,36 @@ from autooffice.deck.slides.state import (
 
 A14_NS = "http://schemas.microsoft.com/office/drawing/2010/main"
 M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+
+FLAT_DECK = """\
+schema: autooffice.deck/v2
+meta:
+  title: Deck Monoton
+  author: Penulis
+theme:
+  name: indigo
+slides:
+  - id: s01
+    layout: prose
+    kicker: PROSA
+    title: Satu
+    body: Paragraf satu.
+  - id: s02
+    layout: prose
+    kicker: PROSA
+    title: Dua
+    body: Paragraf dua.
+  - id: s03
+    layout: prose
+    kicker: PROSA
+    title: Tiga
+    body: Paragraf tiga.
+  - id: s04
+    layout: prose
+    kicker: PROSA
+    title: Empat
+    body: Paragraf empat.
+"""
 
 MATH_CHART_DECK = r"""schema: autooffice.deck/v2
 meta:
@@ -195,6 +226,25 @@ def test_build_slides_without_clients_raises_clear_error(tmp_path: Path) -> None
         build_slides(tmp_path / "deck.yaml", tmp_path / "out")
 
     assert not (tmp_path / "out").exists()
+
+
+def test_build_slides_rejects_flat_deck_before_workspace(tmp_path: Path) -> None:
+    source = tmp_path / "deck" / "deck.yaml"
+    source.parent.mkdir()
+    source.write_text(FLAT_DECK, encoding="utf-8")
+    output_dir = tmp_path / "out"
+
+    with pytest.raises(DeckError) as caught:
+        build_slides(
+            source,
+            output_dir,
+            SlidesOptions(clients=_clients(), state_path=tmp_path / "state.json"),
+        )
+
+    assert caught.value.code == DECK_FLAT
+    assert caught.value.path == "slides[0,1,2,3]"
+    assert not output_dir.exists()
+    assert not (tmp_path / "state.json").exists()
 
 
 def test_build_slides_publishes_and_saves_state_with_warnings(

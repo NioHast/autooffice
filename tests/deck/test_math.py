@@ -31,6 +31,17 @@ A14_M = f"{{{A14_NS}}}m"
 M_OMATH = f"{{{M_NS}}}oMath"
 M_OMATH_PARA = f"{{{M_NS}}}oMathPara"
 
+VISUAL_SLIDE = """\
+  - id: s99
+    layout: table
+    kicker: DATA
+    title: Tabel
+    table1:
+      columns: [Nama, Nilai]
+      rows:
+        - [A, "1"]
+"""
+
 
 def _content_deck(
     *,
@@ -55,7 +66,7 @@ def _content_deck(
     if note is not None:
         lines.append(f"    note: {json.dumps(note, ensure_ascii=False)}")
     lines.append(f"    points: {json.dumps(list(points), ensure_ascii=False)}")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n" + VISUAL_SLIDE
 
 
 def _build(tmp_path: Path, yaml_text: str) -> Path:
@@ -67,14 +78,14 @@ def _build(tmp_path: Path, yaml_text: str) -> Path:
 
 
 def _slide_root(path: Path) -> etree._Element:
-    """Parse satu-satunya part slide pada PPTX satu slide."""
+    """Parse part slide pertama pada PPTX."""
     with zipfile.ZipFile(path) as archive:
         names = sorted(
             name
             for name in archive.namelist()
             if name.startswith("ppt/slides/slide") and name.endswith(".xml")
         )
-        assert len(names) == 1
+        assert names
         return etree.fromstring(archive.read(names[0]))
 
 

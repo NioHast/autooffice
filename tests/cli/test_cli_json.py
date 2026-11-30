@@ -33,6 +33,14 @@ slides:
     points:
       - Satu
       - Dua
+  - id: s03
+    layout: table
+    kicker: DATA
+    title: Tabel
+    table1:
+      columns: [Nama, Nilai]
+      rows:
+        - [A, "1"]
 """
 
 INVALID_YAML = """\
@@ -646,7 +654,7 @@ def test_build_json_deck_success(
     assert stderr == ""
     assert payload["ok"] is True
     assert payload["kind"] == "deck"
-    assert payload["slides"] == 2
+    assert payload["slides"] == 3
     assert payload["pages"] is None
     assert payload["issues"] == []
     assert payload["dry_run"] is False
@@ -719,9 +727,9 @@ def test_deck_build_human_summary(
     assert main(["build", str(source), "--target", "pptx", "--out", str(out)]) == 0
 
     output = capsys.readouterr().out
-    assert "2 slide" in output
+    assert "3 slide" in output
     assert "0 chart" in output
-    assert "0 tabel" in output
+    assert "1 tabel" in output
     assert "0 gambar" in output
     assert "0 warning" in output
     assert "verifier:" in output

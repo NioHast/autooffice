@@ -1,6 +1,7 @@
 # Indeks Kontrak Kerja
-Satu lane aktif, `deck-v2`, memakai kontrak [`deck-v2.md`](deck-v2.md); lane
-baru memakai [`_template.md`](_template.md) dan kontrak selesai diarsipkan di
+Dua lane aktif, `deck-v2` dan `deck-flat`, memakai kontrak
+[`deck-v2.md`](deck-v2.md) dan [`deck-flat.md`](deck-flat.md); lane baru memakai
+[`_template.md`](_template.md) dan kontrak selesai diarsipkan di
 [archive/lanes/](../archive/lanes/). ID lane aktif tercatat di
 [register audit](../audit-register.md).
 
@@ -30,3 +31,4 @@ merge. Contoh:
 | 2.4 filter equations | main @ `e2daee6` | selesai |
 | 2.5 filter terms | main @ `639cc20` | selesai |
 | deck-v2 | `deck-v2.md` | aktif |
+| deck-flat | `deck-flat.md` | aktif |

@@ -50,10 +50,13 @@ def _deck_yaml(title: str, *, notes: str | None = None) -> str:
         "  name: indigo",
         "slides:",
         "  - id: s01",
-        "    layout: prose",
+        "    layout: flow",
         "    kicker: KONTEKS",
         f"    title: {json.dumps(title, ensure_ascii=False)}",
-        "    body: Paragraf uji.",
+        '    step1: {heading: "01", text: "Satu"}',
+        '    step2: {heading: "02", text: "Dua"}',
+        '    step3: {heading: "03", text: "Tiga"}',
+        '    step4: {heading: "04", text: "Empat"}',
     ]
     if notes is not None:
         lines.append(f"    note: {json.dumps(notes, ensure_ascii=False)}")

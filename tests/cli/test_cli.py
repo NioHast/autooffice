@@ -216,6 +216,14 @@ slides:
     layout: cover
     title: Deck Kredensial
     author: Tim AutoOffice
+  - id: s02
+    layout: table
+    kicker: DATA
+    title: Tabel
+    table1:
+      columns: [Nama, Nilai]
+      rows:
+        - [A, "1"]
 """,
         encoding="utf-8",
     )

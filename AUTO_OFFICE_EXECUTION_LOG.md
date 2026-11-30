@@ -1945,3 +1945,64 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `tests/deck/test_toc_list_layout.py`,
     `tests/deck/test_verify_output_edges.py`,
     `tests/tools/test_deck_corpus.py`.
+
+## 2026-11-30 - DECK-FLAT dan saran layout valid
+
+- Fase/lane: `deck-flat`, branch `feat/deck-flat`, basis `main` `02fcfab`;
+  commit awal `d8faa89`.
+- Masalah:
+  - Pesan `DECK-FLAT` menyarankan `cards-2` dan `image-split-cards`, padahal
+    kedua layout itu belum ada di `LAYOUT_NAMES`. Author tidak dapat langsung
+    memakai saran tersebut.
+  - `diagram` belum masuk himpunan layout visual, sehingga deck yang hanya
+    memakai `diagram` dapat salah ditolak `no-visual`.
+  - Jalur `--dry-run`, target Slides, dan `build_slides()` belum punya test
+    penolakan `DECK-FLAT`; test build lama hanya memeriksa berkas, bukan
+    direktori output.
+  - `check --json` belum diuji untuk seluruh issue, severity, dan path.
+  - Kontrak lane, ADR kontrak kualitas, dan entri execution log belum ada.
+- Resolusi:
+  - Saran dipisah per aturan. Aturan prosa, urutan prosa, dan rasio layout
+    memakai `cards-3`, `image-split`, `table`, `chart`, atau `list`. Aturan
+    tanpa layout visual memakai `image-split`, `diagram`, `table`, `chart`,
+    atau `cards-3`. `cards-2` dan `image-split-cards` tetap berada di himpunan
+    visual untuk kompatibilitas kontrak, tetapi tidak muncul di pesan sampai
+    layout itu benar-benar terdaftar.
+  - `diagram` ditambahkan ke `VISUAL_LAYOUTS`; pesan `no-visual` hanya
+    mencantumkan nama visual yang ada di `LAYOUT_NAMES`.
+  - Test baru mencakup `--dry-run`, target Slides, `build_slides()` langsung,
+    direktori output tidak dibuat, serta `check --json` yang memeriksa semua
+    issue, severity, dan path.
+  - Kontrak `docs/contracts/deck-quality.md`, lane `deck-flat`, ADR 0030, dan
+    entri log ini ditambahkan. Indeks lane, register audit, indeks ADR, dan
+    panduan author diperbarui.
+  - Fixture test lama yang memakai deck satu sampai tiga slide tanpa layout
+    visual ditambah slide tabel atau flow. Alasannya, aturan `no-visual` tidak
+    punya ambang minimal sehingga deck fixture lama akan gagal lebih dulu
+    sebelum perilaku yang diuji tercapai. Perubahan ini hanya menyentuh fixture
+    test; template, geometri, deck demo, dan baseline tidak berubah.
+- Efek samping:
+  - Tidak ada perubahan template, hash baseline, output demo, atau geometri.
+  - Jumlah issue `DECK-FLAT` tidak berubah; hanya teks saran dan daftar visual
+    pada pesan `no-visual` yang berubah.
+  - Lane `deck-flat` aktif bersamaan dengan `deck-v2`; kepemilikan path dibagi
+    agar tidak ada pemilik ganda.
+- Catatan gate:
+  - `uv run pytest tests/deck tests/cli tests/tools/test_check_contracts.py -q`:
+    1124 passed.
+  - `uv run python tools/quality/gen_docs.py` dan `--check`: 6 blok sinkron.
+  - `uv run python tools/quality/check_docs.py`: 95 dokumen, 592 tautan,
+    37 TOC, 0 broken.
+  - `uv run python tools/quality/check_lane_contracts.py`: 2 kontrak, 66 kasus,
+    0 pelanggaran.
+  - `uv run python tools/quality/gate.py`: exit 0; pytest penuh 2786 passed,
+    1 skipped, 1 deselected; coverage 92,06%.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/contracts/deck-quality.md`,
+    `docs/user/deck-authoring.md`, `docs/decisions/0030-deck-quality.md`,
+    `docs/decisions/README.md`, `docs/dev/audit-register.md`,
+    `docs/dev/lanes/deck-flat.md`, `docs/dev/lanes/README.md`.
+  - `src/autooffice/deck/quality/flat.py`,
+    `src/autooffice/deck/quality/__init__.py`.
+  - `tests/deck/test_quality_flat.py`, `tests/cli/test_deck_flat.py`,
+    `tests/deck/slides/test_build_slides.py`.
