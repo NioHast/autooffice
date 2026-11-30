@@ -542,7 +542,7 @@ def test_note_false_loads_as_empty_speaker_notes(tmp_path: Path) -> None:
 
 
 def test_note_rejects_non_text_non_false(tmp_path: Path) -> None:
-    for value in ("12", "true", "[Satu]"):
+    for value in ("12", "true", "[Satu]", "null", '""'):
         text = _deck(
             _slide(
                 "content",

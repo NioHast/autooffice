@@ -184,8 +184,27 @@ def test_default_targets_check_notes_and_transcript() -> None:
     notes_diagnostics = check_copy(deck)
     transcript_diagnostics = check_copy(_deck("Judul Bersih"), transcript=transcript)
 
-    assert [item.block_id for item in notes_diagnostics] == ["note"]
+    assert [item.block_id for item in notes_diagnostics] == ["notes"]
     assert [item.block_id for item in transcript_diagnostics] == ["transcript.id"]
+
+
+@pytest.mark.parametrize("locator", ["s01.notes", "s01.note"])
+def test_note_allow_accepts_legacy_and_new_locators(locator: str) -> None:
+    config = loads_copy_config(
+        "\n".join(
+            [
+                "schema: 1",
+                "allow:",
+                f"  - key: {locator}",
+                "    rules: [banned_phrases]",
+                "    reason: catatan pembicara sudah disetujui",
+                "",
+            ]
+        )
+    )
+    deck = _deck("Judul Bersih", notes="Solusi terbaik ada di catatan.")
+
+    assert check_copy(deck, config) == ()
 
 
 def test_targets_can_disable_notes_and_transcript() -> None:

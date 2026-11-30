@@ -319,7 +319,10 @@ def _assert_single_line_title(
     slide: SlideIR,
     blocks: list[BlockIR],
 ) -> None:
-    """Tegakkan judul satu baris pada layout yang mensyaratkannya."""
+    """Tegakkan kicker dan judul satu baris agar tidak saling menimpa."""
+    kicker = next((block for block in blocks if block.slot == "kicker"), None)
+    if kicker is not None:
+        binder.assert_single_line_kicker("ph_kicker", _block_text(kicker), slide.layout)
     if slide.layout not in SINGLE_LINE_TITLE_LAYOUTS:
         return
     title = next((block for block in blocks if block.slot == "title"), None)

@@ -60,8 +60,9 @@ dan `id` block tidak ada di v2.
 - `id` wajib cocok `^s[0-9]{2,}$` dan unik.
 - `layout` wajib salah satu dari 17 nama di `LAYOUT_RULES`.
 - `note` opsional, berupa teks tidak kosong atau `false`. Teks menjadi speaker
-  notes PowerPoint; `false`, field kosong, atau field yang dihilangkan tidak
-  membuat notes slide. Tipe lain ditolak.
+  notes PowerPoint. Hanya `false` atau field yang dihilangkan yang berarti
+  tanpa notes; `null` dan string kosong (`""`) ditolak, demikian juga tipe
+  lain.
 - `notes` lama masih diterima sebagai alias `note`, tetapi tidak boleh ditulis
   bersamaan.
 - Semua layout non-cover wajib punya `kicker`; cover menerima kicker opsional.

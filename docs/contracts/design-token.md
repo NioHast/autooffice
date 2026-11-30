@@ -133,8 +133,9 @@ Kontras dihitung oleh helper dan test, bukan oleh YAML author.
 
 - Token `shadow` dan sebagian token `code` (misalnya `filename`) masih ada di
   data dan tervalidasi, tetapi tidak semua dipakai deck v2. Tidak ada block
-  `divider` atau `spacer`. Kartu konten dan bar catatan adalah shape dekoratif
-  template, bukan block author.
+  `divider` atau `spacer`. Kartu konten adalah shape dekoratif template, bukan
+  block author. Catatan tidak punya token geometri karena `note` menjadi
+  speaker notes, bukan bar di kanvas.
 - Binder tidak menetapkan warna chart per seri. Color scheme theme berasal dari
   token, tetapi pemetaan warna final belum diverifikasi visual.
 - Tidak ada golden visual atau pixel diff. Pemeriksaan warna dan tipografi

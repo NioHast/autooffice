@@ -44,21 +44,21 @@ slides:
   - id: s04
     layout: content
     kicker: "STRUKTUR SLIDE"
-    title: "Content: Butir dan Note"
+    title: "Content: Butir dan Speaker Notes"
     points:
       - "Butir langsung menjadi isi utama setelah judul."
       - "Setiap butir menjadi satu paragraf pada area points."
-      - "Note menutup slide dengan keterangan singkat."
+      - "Speaker notes menyimpan keterangan pembicara, bukan bar di kanvas."
       - "Area opsional boleh dihilangkan pada slide lain."
-    note: "Varian pertama memakai note."
+    note: "Varian pertama memakai speaker notes."
 
   - id: s05
     layout: content
     kicker: "STRUKTUR SLIDE"
-    title: "Content Tanpa Note"
+    title: "Content Tanpa Speaker Notes"
     points:
       - "Judul langsung diikuti daftar butir."
-      - "Note tidak wajib pada layout content."
+      - "Speaker notes tidak wajib pada layout content."
       - "Susunan area tetap sama karena posisi berasal dari template."
       - "Isi yang lebih pendek tidak menggeser area lain."
 
@@ -133,7 +133,7 @@ slides:
         - ["Title", "Judul slide"]
         - ["Kicker", "Label pembuka"]
         - ["Points", "Daftar butir"]
-        - ["Note", "Keterangan penutup"]
+        - ["Speaker notes", "Keterangan pembicara"]
     note: "Ukuran l memakai teks 17 pt."
 
   - id: s11
@@ -311,7 +311,7 @@ slides:
   - id: s25
     layout: comparison
     kicker: "PERBANDINGAN"
-    title: "Comparison: Dengan Note"
+    title: "Comparison: Dengan Speaker Notes"
     left_heading: "Panel Kiri"
     left_points:
       - "Daftar butir pertama"
@@ -322,12 +322,12 @@ slides:
       - "Daftar butir pertama"
       - "Daftar butir kedua"
       - "Daftar butir ketiga"
-    note: "Note menjadi keterangan tambahan di bawah panel."
+    note: "Speaker notes menjadi keterangan tambahan bagi pembicara."
 
   - id: s26
     layout: comparison
     kicker: "PERBANDINGAN"
-    title: "Comparison Tanpa Note"
+    title: "Comparison Tanpa Speaker Notes"
     left_heading: "Opsi A"
     left_points:
       - "Cakupan kecil"

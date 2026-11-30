@@ -106,8 +106,9 @@ ditulis. Tidak ada token, path output, ID Google, atau state build di `meta`.
 Setiap slide wajib punya `id` berpola `^s[0-9]{2,}$` dan unik. Field `layout`
 wajib dan harus salah satu dari 17 nama layout. Field `note` opsional; isinya
 menjadi speaker notes, bukan teks di kanvas. Semua layout non-cover wajib
-menulis `kicker`; cover menerima kicker opsional. Setelah field slide, key
-mapping adalah nama area layout tersebut.
+menulis `kicker`; cover menerima kicker opsional. Kicker wajib muat satu baris;
+build gagal **DECK-FIT** di `slides[N].kicker` bila kicker membungkus ke judul.
+Setelah field slide, key mapping adalah nama area layout tersebut.
 
 Author tidak menulis `blocks`, `id` block, `type` block, `role`, `span`, atau
 koordinat. Nama area sudah menentukan tipe isi dan format teksnya. Contohnya
@@ -151,6 +152,11 @@ layouts:
   `rows` tidak boleh ada pada layout frame.
 - `surface: card` menaruh kartu putih. Text box diinset dari surface oleh
   token. Tidak ada lagi `surface: note`; catatan tidak dirender di kanvas.
+- `text_box: surface` hanya sah bersama `surface: card`. Text box dimulai di
+  tepi atas kartu, sedangkan padding atas dipasang sebagai margin teks; opsi
+  ini dipakai body `image-split` agar gambar dan body rata atas. Kapasitas
+  code/quote memakai tinggi efektif setelah padding, sehingga teks yang
+  meluap ke padding bawah tetap gagal `DECK-FIT`.
 - Jumlah kolom grid mengikuti token theme; spec dengan nilai lain ditolak
   `DECK-TEMPLATE`. Aturan lengkap ada di
   [kontrak layout](../contracts/layout-spec.md).
@@ -504,7 +510,8 @@ diagram1:
 `note` adalah plain text, boleh multiline, dan menjadi speaker notes di PPTX.
 Field ini tidak tampil di kanvas dan bukan transkrip. `note: false` menandai
 catatan kosong secara eksplisit; field yang dihilangkan juga menghasilkan tanpa
-notes slide. Tipe selain string atau `false` ditolak. Saat build, notes
+notes slide. `note: null` dan `note: ""` ditolak, demikian juga tipe selain
+string atau `false`. Saat build, notes
 ditulis setelah PPTX disimpan dan diverifikasi terhadap payload. `notes` lama
 masih diterima sebagai alias, tetapi jangan menulis keduanya bersamaan.
 

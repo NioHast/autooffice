@@ -556,6 +556,34 @@ def test_single_line_title_rejects_wrapped_title(tmp_path: Path, layout: str) ->
     assert not output.exists()
 
 
+def test_kicker_wraps_are_rejected_with_deck_fit(tmp_path: Path) -> None:
+    source = tmp_path / "deck.yaml"
+    source.write_text(
+        "schema: autooffice.deck/v2\n"
+        "meta:\n"
+        "  title: Kicker\n"
+        "  author: Tim\n"
+        "theme:\n"
+        "  name: indigo\n"
+        "slides:\n"
+        "  - id: s01\n"
+        "    layout: content\n"
+        f"    kicker: {json.dumps('KICKER ' * 40)}\n"
+        "    title: Isi\n"
+        "    points: [Satu]\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
+
+    assert caught.value.code == DECK_FIT
+    assert caught.value.path == "slides[0].kicker"
+    assert "kicker layout content maksimal satu baris" in caught.value.message
+    assert not output.exists()
+
+
 @pytest.mark.parametrize("layout", ["content", "table"])
 def test_single_line_title_accepts_normal_title(tmp_path: Path, layout: str) -> None:
     source = tmp_path / "deck.yaml"

@@ -187,7 +187,8 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 
 - Renderer tidak membaca YAML atau menghitung ulang geometri.
 - Renderer tidak menciptakan teks, label, angka, atau caption. Bar cover,
-  garis aksen, kartu, bar catatan, dan nomor slide berasal dari template.
+  garis aksen, kartu, dan nomor slide berasal dari template. Tidak ada shape
+  catatan di kanvas; `note` menjadi speaker notes.
 - Renderer tidak membuat shape area baru; area code, quote, tabel, chart, dan
   gambar sudah ada di template.
 - Semua layout berasal dari template; layout asing ditolak.

@@ -184,8 +184,8 @@ byte-identik. Tabel ringkasan di bawah dihasilkan dari berkas itu oleh
 <!-- generated: baseline-hashes -->
 | Artefak | sha256 | Keterangan |
 | --- | --- | --- |
-| `examples/demo-deck/deck.yaml` | `e8731243585a5d717ef54b96a3ad964847ddc4c52c18e78be4a84e6b5019fbc3` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `indigo` |
-| `examples/demo-deck/deck.yaml` | `65646bf9d1a793d23e50511ee0bac517bc579e1058e73570897ae49465e718ad` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `hitam` |
+| `examples/demo-deck/deck.yaml` | `50fdb21610ea5821a8e21e01a0f8b83ef88536e61a278c3437c7e011840edb33` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `indigo` |
+| `examples/demo-deck/deck.yaml` | `d848e948933de6644900eaa7f49bb1b75e56aab9939906b15c23389892c44c87` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `hitam` |
 | `src/autooffice/docx/data/formats/undip-msi/reference.docx` | `2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503` | Pin `REFERENCE_SHA256` kontrak package DOCX |
 | `template-hitam.pptx` | `ddc6adf7dfa59d07cc3ec92f8b576074e0cd728e80434e654682c1a48dee24a5` | Template deck tema `hitam` |
 | `template-indigo.pptx` | `ef177c3ad7558033e4bd3140ba5c2a3063a05763b7a05afd2767f8eba85ec293` | Template deck tema `indigo` |
@@ -385,6 +385,14 @@ perubahan tampilan yang mengubah byte template dan kedua artefak demo:
 Kedua template diregenerasi sehingga hash `templates.sha256` berubah. Demo
 indigo dan hitam dibangun dua kali ke direktori berbeda dan byte-identik;
 warning keduanya kosong. Jumlah slide tetap 29. Baseline DOCX tidak berubah.
+
+### Re-baseline penutup review layout
+
+Penutupan temuan review mengubah copy demo yang masih menyebut note sebagai
+elemen penutup slide menjadi speaker notes. Template tidak berubah, tetapi
+byte demo indigo dan hitam berubah karena teks YAML berubah. Kedua artefak
+dibangun dua kali ke direktori berbeda dan byte-identik; warning kosong dan
+jumlah slide tetap 29. Baseline DOCX tidak berubah.
 
 ### Kondisi pengukuran
 

@@ -11,7 +11,7 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from autooffice.deck.config.loader import load_deck
-from autooffice.deck.errors import DECK_INPUT, DECK_OUTPUT, DeckError
+from autooffice.deck.errors import DECK_FIT, DECK_INPUT, DECK_OUTPUT, DeckError
 from autooffice.deck.render.build import build_deck
 from autooffice.deck.verify.output import verify_output
 
@@ -134,6 +134,25 @@ def _write_deck(root: Path, layout: str) -> Path:
     (assets / "foto.png").write_bytes(stream.getvalue())
     source = root / "deck.yaml"
     source.write_text(_deck_text(layout, NEW_LAYOUT_BODIES[layout]), encoding="utf-8")
+    return source
+
+
+def _write_image_split_body(root: Path, payload: dict[str, object]) -> Path:
+    """Tulis deck image-split dengan payload body yang diberikan."""
+    assets = root / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    stream = io.BytesIO()
+    Image.new("RGB", (400, 200), "white").save(stream, format="PNG")
+    (assets / "foto.png").write_bytes(stream.getvalue())
+    body = json.dumps(payload, ensure_ascii=False)
+    source = root / "deck.yaml"
+    source.write_text(
+        _deck_text(
+            "image-split",
+            f"title: Gambar Samping\nbody: {body}\nimage1: {{source: assets/foto.png, alt: Foto}}",
+        ),
+        encoding="utf-8",
+    )
     return source
 
 
@@ -283,6 +302,40 @@ def test_image_split_top_aligns_picture_with_body_card(tmp_path: Path) -> None:
     assert picture.left + picture.width <= placeholder.left + placeholder.width + 1
     assert picture.top + picture.height <= placeholder.top + placeholder.height + 1
     assert abs(picture.width - picture.height * (400 / 200)) <= 1
+
+
+@pytest.mark.parametrize(("kind", "lines"), [("code", 20), ("quote", 15)])
+def test_image_split_body_capacity_excludes_top_padding(
+    tmp_path: Path,
+    kind: str,
+    lines: int,
+) -> None:
+    payload = {"kind": kind, "text": "\n".join(["kata"] * lines)}
+    source = _write_image_split_body(tmp_path, payload)
+    output = tmp_path / "out" / "deck.pptx"
+
+    with pytest.raises(DeckError) as caught:
+        build_deck(source, output)
+
+    assert caught.value.code == DECK_FIT
+    assert caught.value.path == "slides[0].body"
+    assert "tersedia 317.5 pt" in caught.value.message
+    assert not output.exists()
+
+
+@pytest.mark.parametrize(("kind", "lines"), [("code", 19), ("quote", 14)])
+def test_image_split_body_capacity_accepts_text_that_fits(
+    tmp_path: Path,
+    kind: str,
+    lines: int,
+) -> None:
+    payload = {"kind": kind, "text": "\n".join(["kata"] * lines)}
+    source = _write_image_split_body(tmp_path, payload)
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+
+    assert output.exists()
 
 
 def test_missing_image_source_fails_with_deck_input(tmp_path: Path) -> None:

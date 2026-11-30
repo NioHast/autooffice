@@ -300,6 +300,29 @@ def _txbody(text_frame: Any, shape_name: str) -> etree._Element:
     return element
 
 
+def _vertical_text_inset_pt(text_frame: Any, shape_name: str) -> float:
+    """Jumlah inset atas dan bawah ``a:bodyPr`` dalam point."""
+    body = _txbody(text_frame, shape_name)
+    body_properties = body.find(_a("bodyPr"))
+    if body_properties is None:
+        return 0.0
+    inset = 0
+    for attribute in ("tIns", "bIns"):
+        raw = body_properties.get(attribute)
+        if raw is None:
+            continue
+        try:
+            inset += int(raw)
+        except ValueError:
+            continue
+    return inset / EMU_PER_POINT
+
+
+def _text_area_height_pt(shape: Any, text_frame: Any, shape_name: str) -> float:
+    """Tinggi teks efektif setelah inset bodyPr, bukan tinggi shape mentah."""
+    return max(0.0, _geometry(shape).height - _vertical_text_inset_pt(text_frame, shape_name))
+
+
 def _paragraph_element(paragraph: Any, shape_name: str) -> etree._Element:
     """Ambil elemen a:p dari paragraph Aspose."""
     element = getattr(paragraph, "_p_element", None)
@@ -781,6 +804,25 @@ class AsposeBinder:
                 path=f"slides[{self._slide_index}].title",
             )
 
+    def assert_single_line_kicker(self, shape_name: str, text: str, layout: str) -> None:
+        """Pastikan kicker muat satu baris agar tidak menabrak judul."""
+        shape = self._shape(shape_name)
+        rect = _geometry(shape)
+        paragraph = shape.text_frame.paragraphs[0]
+        portion = paragraph.portions[0] if paragraph.portions else None
+        size_pt = self._theme.typography.kicker_pt
+        bold = True
+        if portion is not None:
+            size_pt = portion.portion_format.font_height or size_pt
+            bold = portion.portion_format.font_bold == NullableBool.TRUE
+        lines = _wrapped_line_count(text, rect.width, size_pt, bold=bold)
+        if lines > 1:
+            raise DeckError(
+                DECK_FIT,
+                f"kicker layout {layout} maksimal satu baris; persingkat kicker",
+                path=f"slides[{self._slide_index}].kicker",
+            )
+
     def fill_bullets(self, shape_name: str, items: Sequence[str]) -> None:
         """Isi bullets memakai deepcopy paragraf pertama sebagai prototipe."""
         shape = self._shape(shape_name)
@@ -904,12 +946,13 @@ class AsposeBinder:
                 f"{width} unit lebar, maksimum {limit} unit",
             )
         required = len(lines) * code.size_pt * code.line_height
-        if required > rect.height:
+        available = _text_area_height_pt(shape, text_frame, shape_name)
+        if required > available:
             raise _fit_error(
                 shape_name,
                 self._slide_index,
                 required,
-                rect.height,
+                available,
                 f"kode {shape_name.removeprefix('ph_')!r} memuat {len(lines)} baris "
                 f"x {code.size_pt:.2f} pt x {code.line_height:.2f}",
             )
@@ -936,12 +979,13 @@ class AsposeBinder:
         body_count = capacity.quote_line_count(body_lines, rect.width, quote.size_pt)
         source_count = capacity.quote_line_count(source_lines, rect.width, source_pt)
         required = body_count * quote.size_pt * line_height + source_count * source_pt * line_height
-        if required > rect.height:
+        available = _text_area_height_pt(shape, text_frame, shape_name)
+        if required > available:
             raise _fit_error(
                 shape_name,
                 self._slide_index,
                 required,
-                rect.height,
+                available,
                 f"kutipan {shape_name.removeprefix('ph_')!r} meluap setelah wrap "
                 f"({body_count} baris isi dan {source_count} baris sumber)",
             )

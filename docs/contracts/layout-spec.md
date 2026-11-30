@@ -47,11 +47,11 @@ version: 2
 grid: {columns: 12}
 layouts.<nama>:
   rows:   [{weight: <float>}]          # layout grid
-  areas:  [{name, row, column, column_span, row_span?, surface?, anchor?}]
+  areas:  [{name, row, column, column_span, row_span?, surface?, anchor?, text_box?}]
 
 layouts.<nama>:
   frame: true                          # layout frame absolut
-  areas:  [{name, x, y, width, height, surface?, anchor?}]
+  areas:  [{name, x, y, width, height, surface?, anchor?, text_box?}]
 ```
 
 - `rows` adalah daftar row berurutan; `weight` menentukan tinggi relatif
@@ -67,6 +67,12 @@ layouts.<nama>:
   `rows` tidak boleh ada pada layout frame. Parser tetap menerima layout grid
   untuk data template lain.
 - Nama area sama dengan nama slot author. Nama area tidak boleh duplikat.
+- `surface: card` memasang kartu putih di belakang area dan menginset text box
+  dengan padding kartu. `text_box: surface` hanya berlaku bersama
+  `surface: card`: text box dimulai di tepi atas surface, padding atas dipasang
+  sebagai margin teks, dan tinggi shape dikurangi padding bawah. Opsi ini
+  dipakai `image-split` body agar gambar dan body rata atas; kapasitas
+  code/quote memakai tinggi efektif setelah inset, bukan tinggi shape mentah.
 - Setiap area grid harus berada di dalam `grid.columns` dan di dalam jumlah row
   yang dideklarasikan. Area tidak boleh bertumpuk.
 - Area `matrix` dapat memakai frame; heading dan teks dibagi dari line-height
