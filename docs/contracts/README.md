@@ -15,6 +15,7 @@ ditolak.
 | Berkas | Cakupan |
 | --- | --- |
 | [deck-schema.md](deck-schema.md) | Bentuk `deck.yaml` v2, meta, theme, slide, slot, math, path. |
+| [deck-quality.md](deck-quality.md) | Aturan `DECK-FLAT`, rasio prosa/layout, urutan prosa, layout visual. |
 | [deck-ir.md](deck-ir.md) | `DeckIR`, `SlideIR`, `BlockIR`, `ChartIR`, immutability. |
 | [layout-spec.md](layout-spec.md) | Spec v2 grid/frame areas, katalog layout, placeholder, geometri, kapasitas, DECK-FIT. |
 | [block-spec.md](block-spec.md) | Delapan block author (`diagram` ditolak), payload slot khusus, tabel `size`, code, quote, media. |

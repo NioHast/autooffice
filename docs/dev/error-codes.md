@@ -78,6 +78,7 @@ memetakan satu kode ke arti singkatnya. Format pesan mengikuti kelas error:
 | `CONFIG-YAML` | Front matter YAML tidak dapat diparse. |
 | `DECK-COPY-UNSUPPORTED-RULE` | Aturan copy pada konfigurasi deck tidak didukung. |
 | `DECK-FIT` | Konten slide tidak muat pada area layout yang dipilih. |
+| `DECK-FLAT` | Desain deck terlalu monoton secara struktural. |
 | `DECK-INPUT` | Input, aset, atau referensi deck tidak ditemukan atau tidak valid. |
 | `DECK-OUTPUT` | Output deck gagal ditulis atau tidak lolos verifikasi. |
 | `DECK-RENDER` | Render slide atau objek deck gagal. |

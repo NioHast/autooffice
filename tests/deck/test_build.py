@@ -26,6 +26,17 @@ from autooffice.design.theme import resolve_theme
 A14_NS = "http://schemas.microsoft.com/office/drawing/2010/main"
 M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 
+VISUAL_SLIDE = """\
+  - id: s99
+    layout: table
+    kicker: DATA
+    title: Tabel
+    table1:
+      columns: [Nama, Nilai]
+      rows:
+        - [A, "1"]
+"""
+
 DECK_YAML = """\
 schema: autooffice.deck/v2
 meta:
@@ -65,7 +76,8 @@ slides:
       alt: Diagram alur proses
 """
 
-KPI_YAML = """\
+KPI_YAML = (
+    """\
 schema: autooffice.deck/v2
 meta:
   title: KPI
@@ -85,9 +97,12 @@ slides:
       value: "12"
       label: Mitra
 """
+    + VISUAL_SLIDE
+)
 
 
-NOTES_YAML = """\
+NOTES_YAML = (
+    """\
 schema: autooffice.deck/v2
 meta:
   title: Notes
@@ -113,6 +128,8 @@ slides:
     points:
       - Dua
 """
+    + VISUAL_SLIDE
+)
 
 
 COMBINED_YAML = """\
@@ -208,7 +225,7 @@ def _prose_deck(body: dict[str, object]) -> str:
         "    layout: prose\n"
         "    kicker: PROSA\n"
         "    title: Prosa Uji\n"
-        "    body: " + json.dumps(body, ensure_ascii=False) + "\n"
+        "    body: " + json.dumps(body, ensure_ascii=False) + "\n" + VISUAL_SLIDE
     )
 
 
@@ -461,7 +478,8 @@ slides:
     kicker: KONTEKS
     title: Peta
     group1: [Satu]
-""",
+"""
+        + VISUAL_SLIDE,
         encoding="utf-8",
     )
     output = tmp_path / "out" / "deck.pptx"
@@ -494,7 +512,8 @@ slides:
     kicker: KONTEKS
     title: Selesai
     contact: Tim AutoOffice
-""",
+"""
+        + VISUAL_SLIDE,
         encoding="utf-8",
     )
     output = tmp_path / "out" / "deck.pptx"
@@ -531,6 +550,7 @@ slides:
     title: {json.dumps(title, ensure_ascii=False)}
 """
         + body
+        + VISUAL_SLIDE
     )
 
 
@@ -570,7 +590,7 @@ def test_kicker_wraps_are_rejected_with_deck_fit(tmp_path: Path) -> None:
         "    layout: content\n"
         f"    kicker: {json.dumps('KICKER ' * 40)}\n"
         "    title: Isi\n"
-        "    points: [Satu]\n",
+        "    points: [Satu]\n" + VISUAL_SLIDE,
         encoding="utf-8",
     )
     output = tmp_path / "out" / "deck.pptx"
@@ -759,7 +779,7 @@ def test_cover_author_merges_role_and_slide_number_is_filled(tmp_path: Path) -> 
         "    layout: content\n"
         "    kicker: LATAR\n"
         "    title: Isi\n"
-        "    points: [Satu]\n",
+        "    points: [Satu]\n" + VISUAL_SLIDE,
         encoding="utf-8",
     )
     output = tmp_path / "out" / "deck.pptx"
@@ -883,7 +903,7 @@ def test_build_fills_metric_value_and_label(tmp_path: Path) -> None:
     build_deck(source, output)
 
     presentation = Presentation(str(output))
-    assert len(presentation.slides) == 1
+    assert len(presentation.slides) == 2
     assert _shape_text(presentation.slides[0], "kpi1_value") == "92%"
     assert _shape_text(presentation.slides[0], "kpi1_label") == "Kepuasan"
     assert _shape_text(presentation.slides[0], "kpi2_value") == "12"
@@ -924,7 +944,8 @@ slides:
     kicker: KONTEKS
     title: Tanpa Note
     points: [Dua]
-""",
+"""
+        + VISUAL_SLIDE,
         encoding="utf-8",
     )
     output = tmp_path / "out" / "deck.pptx"
@@ -954,7 +975,8 @@ slides:
     note: |-
       Baris pertama
       Baris kedua
-""",
+"""
+        + VISUAL_SLIDE,
         encoding="utf-8",
     )
     output = tmp_path / "out" / "deck.pptx"
@@ -981,7 +1003,8 @@ slides:
     kicker: KONTEKS
     title: Isi
     points: [Satu]
-""",
+"""
+        + VISUAL_SLIDE,
         encoding="utf-8",
     )
     output = tmp_path / "out" / "deck.pptx"

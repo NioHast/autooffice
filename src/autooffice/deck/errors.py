@@ -14,6 +14,7 @@ DECK_OUTPUT = "DECK-OUTPUT"
 DECK_TOOL = "DECK-TOOL"
 DECK_RENDER = "DECK-RENDER"
 DECK_FIT = "DECK-FIT"
+DECK_FLAT = "DECK-FLAT"
 DECK_SLIDES = "DECK-SLIDES"
 DECK_UNSUPPORTED = "DECK-UNSUPPORTED"
 
@@ -31,6 +32,7 @@ class DeckError(AutoOfficeError):
 __all__ = [
     "DECK_COPY_RULE",
     "DECK_FIT",
+    "DECK_FLAT",
     "DECK_INPUT",
     "DECK_OUTPUT",
     "DECK_RENDER",
@@ -50,6 +52,7 @@ __all__ = [
 ERROR_CODES: dict[str, str] = {
     "DECK-COPY-UNSUPPORTED-RULE": "Aturan copy pada konfigurasi deck tidak didukung.",
     "DECK-FIT": "Konten slide tidak muat pada area layout yang dipilih.",
+    "DECK-FLAT": "Desain deck terlalu monoton secara struktural.",
     "DECK-INPUT": "Input, aset, atau referensi deck tidak ditemukan atau tidak valid.",
     "DECK-OUTPUT": "Output deck gagal ditulis atau tidak lolos verifikasi.",
     "DECK-RENDER": "Render slide atau objek deck gagal.",

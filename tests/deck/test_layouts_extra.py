@@ -12,6 +12,7 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from autooffice.deck.config.loader import load_deck
 from autooffice.deck.errors import DECK_FIT, DECK_INPUT, DECK_OUTPUT, DeckError
+from autooffice.deck.quality import VISUAL_LAYOUTS
 from autooffice.deck.render.build import build_deck
 from autooffice.deck.verify.output import verify_output
 
@@ -105,6 +106,17 @@ EXPECTED_NOTES = {
     "matrix": "Sumber matriks",
 }
 
+VISUAL_SLIDE = """\
+  - id: s99
+    layout: table
+    kicker: DATA
+    title: Tabel
+    table1:
+      columns: [Nama, Nilai]
+      rows:
+        - [A, "1"]
+"""
+
 
 def _deck_text(layout: str, body: str, *, slide_id: str = "s01") -> str:
     """Susun satu deck minimal dari layout dan field contoh."""
@@ -126,14 +138,17 @@ def _deck_text(layout: str, body: str, *, slide_id: str = "s01") -> str:
 
 
 def _write_deck(root: Path, layout: str) -> Path:
-    """Tulis deck satu layout dan gambar uji di bawah root."""
+    """Tulis deck satu layout, tabel visual bila perlu, dan gambar uji."""
     assets = root / "assets"
     assets.mkdir(parents=True, exist_ok=True)
     stream = io.BytesIO()
     Image.new("RGB", (400, 200), "white").save(stream, format="PNG")
     (assets / "foto.png").write_bytes(stream.getvalue())
+    text = _deck_text(layout, NEW_LAYOUT_BODIES[layout])
+    if layout not in VISUAL_LAYOUTS:
+        text += VISUAL_SLIDE
     source = root / "deck.yaml"
-    source.write_text(_deck_text(layout, NEW_LAYOUT_BODIES[layout]), encoding="utf-8")
+    source.write_text(text, encoding="utf-8")
     return source
 
 

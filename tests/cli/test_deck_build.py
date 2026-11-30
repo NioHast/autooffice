@@ -27,6 +27,14 @@ slides:
     points:
       - Satu
       - Dua
+  - id: s03
+    layout: table
+    kicker: DATA
+    title: Tabel
+    table1:
+      columns: [Nama, Nilai]
+      rows:
+        - [A, "1"]
 """
 
 INVALID_YAML = """\
@@ -74,7 +82,7 @@ def test_deck_builds_pptx_and_manifest(deck_v2: Path, tmp_path: Path) -> None:
     assert manifest_path.is_file()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["theme"] == "hitam"
-    assert len(Presentation(str(pptx)).slides) == 2
+    assert len(Presentation(str(pptx)).slides) == 3
 
 
 def test_deck_build_ignores_removed_engine_environment(
@@ -192,7 +200,7 @@ def test_deck_dry_run_writes_nothing(
     assert not out.exists()
     assert not (tmp_path / ".autooffice").exists()
     assert "[OK] dry-run" in captured.out
-    assert "[INFO] slide: 2" in captured.out
+    assert "[INFO] slide: 3" in captured.out
     assert "[INFO] target: pptx" in captured.out
 
 
@@ -267,6 +275,14 @@ slides:
       Kalimat ini sengaja dibuat sangat panjang agar melewati batas jumlah kata
       yang ditetapkan oleh copy checker bawaan deck v2 untuk peringatan sehingga
       pengguna melihat peringatan di stdout tanpa menulis berkas
+  - id: s02
+    layout: table
+    kicker: DATA
+    title: Tabel
+    table1:
+      columns: [Nama, Nilai]
+      rows:
+        - [A, "1"]
 """,
         encoding="utf-8",
     )

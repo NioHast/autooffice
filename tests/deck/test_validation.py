@@ -37,7 +37,7 @@ def _deck(
         slides=(
             SlideIR(
                 slide_id="s01",
-                layout="content",
+                layout="image-full" if image_source is not None else "table",
                 order=0,
                 blocks=tuple(blocks),
             ),
