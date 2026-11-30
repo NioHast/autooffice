@@ -7,7 +7,7 @@ meta:
   organization: "AutoOffice"
   date: "2026"
   language: "id-ID"
-  description: "Deck demo untuk 16 layout dan seluruh komponen deck v2."
+  description: "Deck demo untuk 17 layout dan seluruh komponen deck v2."
 
 theme:
   name: indigo
@@ -17,7 +17,7 @@ slides:
     layout: cover
     kicker: "REFERENSI LAYOUT"
     title: "Semua Layout dalam Satu Deck"
-    subtitle: "Contoh referensi untuk 16 layout, varian, dan komponen visual."
+    subtitle: "Contoh referensi untuk 17 layout, varian, dan komponen visual."
     author: "Tim AutoOffice"
     role: "Bukan dokumen bisnis"
 
@@ -365,6 +365,19 @@ slides:
       - "Media dan struktur"
 
   - id: s29
+    layout: list
+    kicker: "DAFTAR BERNOMOR"
+    title: "List: Tujuh Butir Bernomor"
+    items:
+      - "Nomor global berlanjut dari baris pertama sampai terakhir."
+      - "Teks butir memakai 14 pt ink dan divider tipis di bawahnya."
+      - "Baris dipakai didistribusikan merata dari 1,95 sampai 6,86 inci."
+      - "Baris kosong dihapus setelah isi dipangkas."
+      - "Wrap dibatasi tiga baris agar tidak menabrak divider."
+      - "Overflow menghasilkan DECK-FIT pada path items."
+      - "Layout list tidak menerima speaker notes."
+
+  - id: s30
     layout: closing
     kicker: "PENUTUP"
     title: "Closing: Penutup"

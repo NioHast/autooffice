@@ -38,6 +38,12 @@ from autooffice.media.validate import ImageAssetError, image_dimensions
 from ..errors import DECK_FIT, DECK_INPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
 from ..model.ir import CardIR, ChartIR, TableIR
 from ..template.contract import LAYOUT_NAMES
+from ..template.spec import (
+    LIST_ROWS,
+    TOC_GROUP_ROWS,
+    list_row_names,
+    toc_group_row_names,
+)
 from . import capacity
 
 A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -79,6 +85,18 @@ class _CellRole:
     first_column: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class _NumberedRows:
+    """Kontrak satu area baris bernomor untuk binder."""
+
+    area_name: str
+    limit: int
+    row_names: tuple[tuple[str, str, str], ...]
+    size_pt: float
+    divider_emu: int
+    start_number: int
+
+
 @runtime_checkable
 class TemplateBinder(Protocol):
     """Antarmuka minimal binder template PPTX."""
@@ -105,6 +123,19 @@ class TemplateBinder(Protocol):
 
     def fill_card(self, shape_name: str, card: CardIR, index: int) -> None:
         """Isi satu kartu cards-3 dan sembunyikan shape opsional yang kosong."""
+        ...
+
+    def fill_toc_group(
+        self,
+        shape_name: str,
+        items: Sequence[str],
+        start_number: int,
+    ) -> None:
+        """Isi satu grup TOC bernomor dan rapikan baris yang tidak dipakai."""
+        ...
+
+    def fill_list_items(self, shape_name: str, items: Sequence[str]) -> None:
+        """Isi baris layout list bernomor dan hapus baris yang tidak dipakai."""
         ...
 
     def fill_cover_author(self, shape_name: str, author: str, role: str | None) -> None:
@@ -186,6 +217,14 @@ def _geometry(shape: Any) -> _Rect:
         width=float(shape.width),
         height=float(shape.height),
     )
+
+
+def _set_shape_rect(shape: Any, rect: _Rect) -> None:
+    """Terapkan rect point ke shape Aspose."""
+    shape.x = rect.left
+    shape.y = rect.top
+    shape.width = rect.width
+    shape.height = rect.height
 
 
 def _image_bytes(path: Path) -> tuple[bytes, int, int]:
@@ -391,6 +430,24 @@ def _lines(text: str) -> tuple[str, ...]:
 def _slot_path(shape_name: str, slide_index: int) -> str:
     """Path error yang menyebut slide dan slot komponen."""
     return f"slides[{slide_index}].{shape_name.removeprefix('ph_')}"
+
+
+def _numbered_row_cleanup(shape_name: str) -> tuple[str | None, str | None]:
+    """Nama divider dan surface yang ikut hilang saat placeholder baris dihapus."""
+    for row in range(1, LIST_ROWS + 1):
+        number, text, divider = list_row_names(row)
+        if shape_name in {number, text}:
+            return divider, None
+    if not shape_name.startswith("ph_"):
+        return None, None
+    base = shape_name.removeprefix("ph_")
+    for row in range(1, TOC_GROUP_ROWS + 1):
+        for marker in ("_num", "_text"):
+            suffix = f"{marker}{row}"
+            if base.endswith(suffix):
+                area_name = base[: -len(suffix)]
+                return f"decor_{area_name}_div{row}", f"surface_{area_name}"
+    return None, None
 
 
 def _fit_error(
@@ -873,6 +930,141 @@ class AsposeBinder:
                 path=f"slides[{self._slide_index}].cards[{index}].body",
             )
 
+    def fill_toc_group(
+        self,
+        shape_name: str,
+        items: Sequence[str],
+        start_number: int,
+    ) -> None:
+        """Isi grup TOC bernomor dan distribusikan baris yang dipakai."""
+        self._fill_numbered_rows(
+            _NumberedRows(
+                area_name=shape_name,
+                limit=TOC_GROUP_ROWS,
+                row_names=tuple(
+                    toc_group_row_names(shape_name, row) for row in range(1, TOC_GROUP_ROWS + 1)
+                ),
+                size_pt=self._theme.toc.label_pt,
+                divider_emu=self._theme.toc.divider_emu,
+                start_number=start_number,
+            ),
+            items,
+        )
+
+    def fill_list_items(self, shape_name: str, items: Sequence[str]) -> None:
+        """Isi layout list bernomor dan distribusikan baris yang dipakai."""
+        self._fill_numbered_rows(
+            _NumberedRows(
+                area_name=shape_name,
+                limit=LIST_ROWS,
+                row_names=tuple(list_row_names(row) for row in range(1, LIST_ROWS + 1)),
+                size_pt=self._theme.list.text_pt,
+                divider_emu=self._theme.list.divider_emu,
+                start_number=1,
+            ),
+            items,
+        )
+
+    def _fill_numbered_rows(
+        self,
+        config: _NumberedRows,
+        items: Sequence[str],
+    ) -> None:
+        """Isi baris bernomor, distribusikan vertikal, dan hapus baris kosong."""
+        if not 1 <= len(items) <= config.limit:
+            raise DeckError(
+                DECK_UNSUPPORTED,
+                f"area {config.area_name!r} menerima 1 sampai {config.limit} baris, "
+                f"bukan {len(items)}",
+                path=f"slides[{self._slide_index}].{config.area_name}",
+            )
+        rects = self._distribute_numbered_rows(
+            config.row_names,
+            len(items),
+            config.divider_emu,
+        )
+        for index, (label, names, rects_for_row) in enumerate(
+            zip(items, config.row_names, rects, strict=False)
+        ):
+            number, text, divider = (self._shape(name) for name in names)
+            _set_shape_rect(number, rects_for_row[0])
+            _set_shape_rect(text, rects_for_row[1])
+            _set_shape_rect(divider, rects_for_row[2])
+            divider.fill_format.fill_type = FillType.SOLID
+            divider.fill_format.solid_fill_color.color = _color(self._theme.colors.border)
+            divider.line_format.fill_format.fill_type = FillType.NO_FILL
+            self.fill_text(names[0], str(config.start_number + index))
+            self._assert_numbered_text_fit(
+                names[1],
+                label,
+                config.size_pt,
+                path=f"slides[{self._slide_index}].{config.area_name}[{index}]",
+            )
+            self.fill_text(names[1], label)
+        for row in range(len(items) + 1, config.limit + 1):
+            for name in config.row_names[row - 1]:
+                self._remove_shape_if_present(name)
+
+    def _distribute_numbered_rows(
+        self,
+        row_names: tuple[tuple[str, str, str], ...],
+        used: int,
+        divider_emu: int,
+    ) -> tuple[tuple[_Rect, _Rect, _Rect], ...]:
+        """Bagi tinggi total baris template secara merata untuk baris terpakai."""
+        first_number = _geometry(self._shape(row_names[0][0]))
+        first_text = _geometry(self._shape(row_names[0][1]))
+        last_number = _geometry(self._shape(row_names[-1][0]))
+        left = first_number.left
+        top = first_number.top
+        width = first_number.width + first_text.width
+        height = last_number.top + last_number.height - top
+        number_width = first_number.width
+        divider_height = divider_emu / EMU_PER_POINT
+        if width <= number_width or height <= divider_height * used:
+            raise DeckError(
+                DECK_TEMPLATE,
+                f"area baris bernomor {row_names[0][0]!r} tidak cukup untuk {used} baris",
+                path=row_names[0][0],
+            )
+        boundaries = [round(height * index / used) for index in range(used + 1)]
+        rects: list[tuple[_Rect, _Rect, _Rect]] = []
+        for index in range(used):
+            row_top = top + boundaries[index]
+            row_height = boundaries[index + 1] - boundaries[index]
+            number = _Rect(left, row_top, number_width, row_height)
+            text = _Rect(left + number_width, row_top, width - number_width, row_height)
+            divider = _Rect(
+                left,
+                row_top + row_height - divider_height,
+                width,
+                divider_height,
+            )
+            rects.append((number, text, divider))
+        return tuple(rects)
+
+    def _assert_numbered_text_fit(
+        self,
+        shape_name: str,
+        text: str,
+        size_pt: float,
+        *,
+        path: str,
+    ) -> None:
+        """Tolak label baris bernomor yang melewati tiga baris atau tinggi baris."""
+        rect = _geometry(self._shape(shape_name))
+        lines = _wrapped_line_count(text, rect.width, size_pt, bold=False)
+        line_height = self._theme.typography.line_height
+        required = lines * size_pt * line_height
+        if lines > 3 or required > rect.height:
+            raise DeckError(
+                DECK_FIT,
+                f"baris bernomor {shape_name.removeprefix('ph_')!r} meluap setelah wrap "
+                f"({lines} baris, maksimum 3): butuh {required:.1f} pt, "
+                f"tersedia {rect.height:.1f} pt",
+                path=path,
+            )
+
     def fill_cover_author(self, shape_name: str, author: str, role: str | None) -> None:
         """Isi blok penulis cover: nama 20 pt dan peran multi-baris 14 pt."""
         shape = self._shape(shape_name)
@@ -1136,6 +1328,11 @@ class AsposeBinder:
         placeholder = self._shape(shape_name)
         slide = self._require_current()
         slide.shapes.remove(placeholder)
+        decor_name, numbered_surface = _numbered_row_cleanup(shape_name)
+        if decor_name is not None:
+            self._remove_shape_if_present(decor_name)
+        if numbered_surface is not None:
+            self._remove_shape_if_present(numbered_surface)
         base = shape_name.removeprefix("ph_")
         for suffix in ("_value", "_label", "_heading", "_text"):
             if base.endswith(suffix):

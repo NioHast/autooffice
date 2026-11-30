@@ -79,7 +79,7 @@ def _block_entries(
 ) -> Iterator[_TextEntry]:
     if block.kind in _TEXT_KINDS:
         yield from _field_entries(slide_id, block, language, ("heading", "text"))
-    elif block.kind == "bullets":
+    elif block.kind in {"bullets", "toc_group", "list_items"}:
         yield from _bullet_entries(slide_id, block, language)
     elif block.kind == "metric":
         yield from _field_entries(slide_id, block, language, ("value", "label"))

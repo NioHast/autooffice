@@ -220,7 +220,9 @@ def test_deck_catalog_lists_layouts_and_slots() -> None:
     assert "| `cover` | frame |" in table
     assert "`title` (0.90, 1.28, 10.90, 2.20)" in table
     assert "| `body` | `text`, `code`, `quote` | ya | - |" in table
-    assert "| `group1` | `bullets` | tidak | `toc` |" in table
+    assert "| `group1` | `toc_group` | tidak | `toc` |" in table
+    assert "| `items` | `list_items` | ya | - |" in table
+    assert "| `list` | frame |" in table
 
 
 def test_deck_catalog_changes_when_spec_changes(

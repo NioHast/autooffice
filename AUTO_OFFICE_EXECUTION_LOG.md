@@ -1826,3 +1826,62 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `tests/deck/test_copy_transcript.py`, `tests/deck/test_layouts_extra.py`,
     `tests/deck/test_schema.py`, `tests/deck/test_xml_order.py`,
     `tests/tools/test_deck_corpus.py`.
+
+## 2026-11-30 - TOC bernomor dan layout list tahap 2
+
+- Fase/lane: `toc-list` tahap 2, branch `feat/toc-list`, basis `main`
+  `d0360c4`; commit awal `ceea7a1`.
+- Masalah:
+  - Invariant kontrak template masih menghitung 17 layout, padahal kontrak
+    sekarang 18 layout termasuk `list`.
+  - `run_cases` tidak menjalankan invariant dan `check_contracts` hanya
+    memeriksa callable, sehingga invariant yang salah tidak menggagalkan gate.
+  - Kontrak schema belum memuat kasus batas TOC/list: grup lebih dari lima,
+    list kosong atau lebih dari tujuh, dan kunci area asing.
+  - Dokumen lane masih mencatat 24 schema/48 kasus deck dan 138 kasus total.
+  - ADR dan execution log untuk tahap TOC/list belum ada.
+  - Overflow TOC belum diuji; konstanta `NUMBERED_ROW_KINDS` tidak dipakai;
+    README generator belum menjelaskan sample 5/7 baris.
+- Resolusi:
+  - Invariant `layout_catalog` sekarang memeriksa 18 layout melalui
+    `LAYOUT_NAMES`; test deck memanggil setiap `invariant.check()`.
+  - `check_contracts` menjalankan seluruh invariant kontrak `implemented` dan
+    melaporkan invariant yang error atau bernilai salah. Test baru memastikan
+    invariant palsu menggagalkan checker.
+  - Kontrak schema ditambah lima kasus: grup TOC > 5, list items 0, list items
+    8, kunci `items` pada TOC, dan kunci `group1` pada list. Jumlah deck
+    menjadi 53 kasus (29 schema, 8 template, 8 chart, 8 state); total checker
+    143 kasus.
+  - Dokumen lane, kontrak schema/layout, dan test checker diperbarui mengikuti
+    hitungan baru.
+  - ADR 0029 mencatat katalog 18 layout, TOC bernomor, layout `list`, batas
+    schema, distribusi baris, dan konsekuensi baseline.
+  - Test overflow TOC menegakkan **DECK-FIT** di `slides[0].group1[0]`;
+    `NUMBERED_ROW_KINDS` dihapus; README generator mendokumentasikan sample
+    lima baris `toc_group` dan tujuh baris `list_items`.
+- Catatan gate:
+  - `uv run pytest tests/deck tests/tools/test_check_contracts.py
+    tests/tools/test_deck_template.py -q`: 832 passed.
+  - `uv run python tools/quality/check_contracts.py`: 14 kontrak, 143 kasus,
+    0 pelanggaran.
+  - `uv run python tools/quality/gen_docs.py` dan `--check`: 6 blok sinkron.
+  - `uv run python tools/quality/check_docs.py`: 92 dokumen, 577 tautan,
+    0 broken. `check_doc_refs.py`: 91 dokumen, 0 referensi mati.
+  - `uv run python tools/quality/gate.py`: exit 0; pytest penuh 2762 passed,
+    1 skipped, 1 deselected; coverage 92,01%.
+- Efek samping:
+  - Tidak ada perubahan template, deck, atau hash baseline pada tahap ini.
+  - Jumlah kasus kontrak deck naik dari 48 menjadi 53; total seluruh kontrak
+    naik dari 138 menjadi 143.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/decisions/README.md`,
+    `docs/decisions/0029-deck-toc-list.md`,
+    `docs/contracts/deck-schema.md`, `docs/contracts/layout-spec.md`,
+    `docs/dev/lanes/deck-v2.md`,
+    `src/autooffice/deck/contracts/schema.py`,
+    `src/autooffice/deck/contracts/template.py`,
+    `src/autooffice/deck/template/spec.py`,
+    `tests/deck/test_toc_list_layout.py`,
+    `tests/tools/test_check_contracts.py`,
+    `tools/deck_template/README.md`,
+    `tools/quality/check_contracts.py`.

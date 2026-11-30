@@ -11,7 +11,9 @@
 # dalam inci; `rows` tidak boleh ada di layout frame.
 # Nama area sama dengan nama shape `ph_<nama>`; slot metric memakai
 # `ph_<nama>_value` dan `ph_<nama>_label`, slot matrix memakai
-# `ph_<nama>_heading` dan `ph_<nama>_text`.
+# `ph_<nama>_heading` dan `ph_<nama>_text`. Slot toc_group memakai
+# `ph_<area>_numN`/`ph_<area>_textN` beserta `decor_<area>_divN`; slot
+# list_items memakai `ph_itemN_num`/`ph_itemN_text` beserta `decor_itemN_div`.
 #
 # `required` dan `min_one` adalah kontrak pengisian deck, bukan geometri.
 # `accepts` mendaftar kind author yang diterima satu area; bila tidak ada,
@@ -159,6 +161,12 @@ layouts:
       - {name: card1, x: 0.9, y: 1.95, width: 3.71, height: 4.03, surface: card}
       - {name: card2, x: 4.81, y: 1.95, width: 3.71, height: 4.03, surface: card}
       - {name: card3, x: 8.72, y: 1.95, width: 3.71, height: 4.03, surface: card}
+  list:
+    frame: true
+    areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
+      - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: items, x: 0.9, y: 1.95, width: 11.53, height: 4.91}
 
 slots:
   # Teks judul dan pendukung.
@@ -170,10 +178,29 @@ slots:
   contact: {type: text, role: body, sample: "nama@kampus.ac.id", required: true}
   credit: {type: text, role: caption, sample: "Foto: dokumentasi tim"}
 
-  # Isi berbutir dan tiga kolom latar belakang.
-  group1: {type: bullets, role: body, sample: "Bagian 1\nLatar belakang", min_one: toc}
-  group2: {type: bullets, role: body, sample: "Bagian 2\nAnalisis", min_one: toc}
-  group3: {type: bullets, role: body, sample: "Bagian 3\nRekomendasi", min_one: toc}
+  # Isi berbutir dan tiga kolom latar belakang. Grup TOC memakai baris
+  # bernomor; sample berisi lima baris agar template memperlihatkan kapasitas
+  # maksimum.
+  group1:
+    type: toc_group
+    role: body
+    sample: "Bagian 1\nLatar belakang\nRuang lingkup\nMetode\nJadwal"
+    min_one: toc
+  group2:
+    type: toc_group
+    role: body
+    sample: "Bagian 2\nAnalisis\nData\nTemuan\nDiskusi"
+    min_one: toc
+  group3:
+    type: toc_group
+    role: body
+    sample: "Bagian 3\nSolusi\nPenerapan\nHasil\nKesimpulan"
+    min_one: toc
+  items:
+    type: list_items
+    role: body
+    sample: "Butir satu\nButir dua\nButir tiga\nButir empat\nButir lima\nButir enam\nButir tujuh"
+    required: true
   points: {type: bullets, role: body, sample: "Butir pertama\nButir kedua\nButir ketiga", required: true}
   point1: {type: point, role: body, sample: "Kondisi saat ini", required: true}
   point2: {type: point, role: body, sample: "Tantangan utama", required: true}

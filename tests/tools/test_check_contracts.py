@@ -1,20 +1,21 @@
 """Tes checker kontrak memuat kontrak DOCX dan deck v2."""
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from autooffice.deck.contracts import chart as deck_chart
 from autooffice.deck.contracts import schema as deck_schema
 from autooffice.deck.contracts import state as deck_state
 from autooffice.deck.contracts import template as deck_template
-from autooffice.docx.contracts import run_cases
+from autooffice.docx.contracts import Invariant, run_cases
 from tools.quality import check_contracts
 
 ROOT = Path(__file__).resolve().parents[2]
 DECK_LANE = "deck-v2"
 DECK_MODULES = (deck_schema, deck_template, deck_chart, deck_state)
 DECK_CASE_COUNTS = {
-    "DECK-SCHEMA": 24,
+    "DECK-SCHEMA": 29,
     "DECK-TEMPLATE": 8,
     "DECK-CHART": 8,
     "DECK-STATE": 8,
@@ -35,7 +36,7 @@ def test_checker_loads_both_contract_directories() -> None:
 
     assert result.problems == ()
     assert result.contract_count == len(contracts) == 14
-    assert result.case_count == sum(len(contract.cases) for contract in contracts) == 138
+    assert result.case_count == sum(len(contract.cases) for contract in contracts) == 143
     assert len(deck) == 4
     docx_lanes = {contract.lane for contract in contracts if contract.lane != DECK_LANE}
     assert len(docx_lanes) == 10
@@ -58,7 +59,7 @@ def test_deck_case_ids_are_unique() -> None:
     identifiers = [name.split(":", 1)[0] for name in names]
 
     assert len(identifiers) == len(set(identifiers))
-    assert sum(DECK_CASE_COUNTS.values()) == 48
+    assert sum(DECK_CASE_COUNTS.values()) == 53
 
 
 def test_all_deck_contract_cases_pass() -> None:
@@ -67,6 +68,25 @@ def test_all_deck_contract_cases_pass() -> None:
     assert deck
     for contract in deck:
         assert run_cases(contract) == [], contract.lane
+
+
+def test_deck_contract_invariants_hold() -> None:
+    """Setiap invariant deck benar-benar dipanggil dan bernilai benar."""
+    for contract in _deck_contracts():
+        for invariant in contract.invariants:
+            assert invariant.check() is True, f"{contract.lane}/{invariant.name}"
+
+
+def test_checker_executes_false_invariant() -> None:
+    """Checker contracts menggagalkan invariant yang bernilai salah."""
+    broken = replace(
+        deck_template.CONTRACT,
+        invariants=(Invariant("layout_catalog", lambda: False),),
+    )
+
+    problems = check_contracts._validate_invariants(broken, "template.py")
+
+    assert any("invariant gagal: layout_catalog" in problem.message for problem in problems)
 
 
 def test_deck_lane_counts_match_document_matrix() -> None:

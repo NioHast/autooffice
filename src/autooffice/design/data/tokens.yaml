@@ -138,6 +138,22 @@ cards:
     metric_label_pt: 10.0
     source_pt: 10.0
 
+# Baris bernomor TOC: nomor 12 pt bold accent selebar 0,5 in, label 15,5 pt
+# ink, dan divider 1 px. Binder memakai token ini untuk kapasitas dan posisi.
+toc:
+  number_pt: 12.0
+  label_pt: 15.5
+  number_width_emu: 457200
+  divider_emu: 9525
+
+# Layout list penuh halaman: nomor 12 pt bold accent, teks 14 pt ink, dan
+# divider 1 px.
+list:
+  number_pt: 12.0
+  text_pt: 14.0
+  number_width_emu: 457200
+  divider_emu: 9525
+
 # Dekorasi cover: bar aksen 0,14 in, garis 1,25 x 0,05 in berjarak 0,24 in
 # dari bawah subjudul.
 cover:

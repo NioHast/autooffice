@@ -15,6 +15,7 @@ from autooffice.design.theme import (
     CodeTokens,
     CoverTokens,
     GridTokens,
+    ListTokens,
     QuoteTokens,
     RadiusTokens,
     ShadowTokens,
@@ -23,6 +24,7 @@ from autooffice.design.theme import (
     TableTokens,
     TableVariant,
     Theme,
+    TocTokens,
     Typography,
 )
 from autooffice.design.tokens import load_themes, load_tokens, theme_names
@@ -208,6 +210,18 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
             source_pt=10.0,
         ),
     )
+    assert theme.toc == TocTokens(
+        number_pt=12.0,
+        label_pt=15.5,
+        number_width_emu=457200,
+        divider_emu=9525,
+    )
+    assert theme.list == ListTokens(
+        number_pt=12.0,
+        text_pt=14.0,
+        number_width_emu=457200,
+        divider_emu=9525,
+    )
     assert theme.cover == CoverTokens(
         bar_width_emu=128016,
         rule_width_emu=1143000,
@@ -352,6 +366,8 @@ def test_resolved_theme_keeps_contract_shape() -> None:
         "radius",
         "card",
         "cards",
+        "toc",
+        "list",
         "cover",
         "slide_number",
         "shadow",

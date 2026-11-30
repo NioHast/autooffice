@@ -28,10 +28,11 @@ path field yang stabil.
 
 ## Jaminan
 
-- Semua kasus kontrak deck lulus dan memeriksa kode error serta path field.
+- Semua kasus kontrak deck lulus, invariant dijalankan, dan setiap kasus memeriksa
+  kode error serta path field.
 - Pemeriksaan kontrak DOCX tetap berjalan tanpa pengurangan aturan.
 - Modul legacy deck tidak lagi menjadi syarat coverage kritis.
-- Kedua template tetap memiliki 17 layout, placeholder wajib, dan judul `ink`.
+- Kedua template tetap memiliki 18 layout, placeholder wajib, dan judul `ink`.
 
 ## Error mode
 
@@ -44,7 +45,7 @@ path field yang stabil.
 
 ## Matriks kasus
 
-Total 48 kasus: 24 schema, 8 template, 8 chart, dan 8 state.
+Total 53 kasus: 29 schema, 8 template, 8 chart, dan 8 state.
 
 | Kasus | Harapan |
 | --- | --- |
@@ -65,14 +66,19 @@ Total 48 kasus: 24 schema, 8 template, 8 chart, dan 8 state.
 | DECK-SCHEMA-15 | Path diagram absolut ditolak. |
 | DECK-SCHEMA-16 | Alt diagram kosong ditolak. |
 | DECK-SCHEMA-17 | Status metric tidak dikenal ditolak. |
-| DECK-SCHEMA-18 | Field metric asing ditolak. |
+| DECK-SCHEMA-18 | Kind `diagram` ditolak dengan arahan `image`. |
 | DECK-SCHEMA-19 | Dolar inline tidak berpasangan ditolak. |
 | DECK-SCHEMA-20 | Dolar display tidak berpasangan ditolak. |
 | DECK-SCHEMA-21 | Blok `code` diterima pada area `body`. |
 | DECK-SCHEMA-22 | Blok `quote` diterima pada area `body`. |
 | DECK-SCHEMA-23 | Teks `code` kosong ditolak. |
 | DECK-SCHEMA-24 | Ukuran tabel asing ditolak. |
-| DECK-TEMPLATE-01 | Spec memuat 17 layout sesuai urutan. |
+| DECK-SCHEMA-25 | Grup TOC lebih dari lima label ditolak. |
+| DECK-SCHEMA-26 | Layout `list` tanpa `items` ditolak. |
+| DECK-SCHEMA-27 | Layout `list` lebih dari tujuh `items` ditolak. |
+| DECK-SCHEMA-28 | Kunci `items` pada layout `toc` ditolak. |
+| DECK-SCHEMA-29 | Kunci `group1` pada layout `list` ditolak. |
+| DECK-TEMPLATE-01 | Spec memuat 18 layout sesuai urutan. |
 | DECK-TEMPLATE-02 | Area wajib ada di setiap layout spec. |
 | DECK-TEMPLATE-03 | Kedua template lulus kontrak. |
 | DECK-TEMPLATE-04 | Shape asing pada template ditolak. |
@@ -99,7 +105,7 @@ Total 48 kasus: 24 schema, 8 template, 8 chart, dan 8 state.
 
 ## Acceptance
 
-- `uv run python tools/quality/check_contracts.py` memuat 14 kontrak dan 138 kasus.
+- `uv run python tools/quality/check_contracts.py` memuat 14 kontrak dan 143 kasus.
 - `uv run python tools/quality/check_deck_template.py` lulus pada kedua template.
 - `uv run pytest tests/tools -q` lulus untuk checker kontrak, coverage, dan template.
 - `uv run python tools/quality/gate.py` lulus dan menjalankan `deck-template` sebelum pytest.
@@ -123,4 +129,4 @@ Total 48 kasus: 24 schema, 8 template, 8 chart, dan 8 state.
 
 - Perubahan perilaku renderer, binder, dan adapter Google Slides.
 - Penghapusan fisik modul legacy deck; lane ini hanya melepas syarat coverage-nya.
-- Penambahan layout baru di luar 17 layout kontrak.
+- Penambahan layout baru di luar 18 layout kontrak.

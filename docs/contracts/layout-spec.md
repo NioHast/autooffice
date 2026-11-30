@@ -1,7 +1,7 @@
 # Kontrak Spesifikasi Layout
 
 Kontrak ini membekukan layout deck v2 sebagai data template, bukan layout
-engine runtime. Author memilih satu dari 17 layout dan mengisi area bernama;
+engine runtime. Author memilih satu dari 18 layout dan mengisi area bernama;
 binder meng-clone slide layout dari template dan mengisi shape yang sudah ada.
 Tidak ada `LayoutPlan`, `rows` author, `span` author, atau perhitungan posisi
 saat build.
@@ -62,7 +62,7 @@ layouts.<nama>:
 - `areas` menempatkan nama area pada grid. `column_span` wajib; `row_span`
   opsional dan default satu baris. Indeks baris dan kolom mengikuti spec.
 - Layout `frame: true` memakai koordinat absolut `x`, `y`, `width`, dan
-  `height` dalam inci. Katalog 17 layout memakai frame agar header dan konten
+  `height` dalam inci. Katalog 18 layout memakai frame agar header dan konten
   mengikuti pengukuran referensi tanpa bergantung pada pembulatan bobot row.
   `rows` tidak boleh ada pada layout frame. Parser tetap menerima layout grid
   untuk data template lain.
@@ -82,7 +82,7 @@ layouts.<nama>:
 - Semua layout memakai `align: left`; cover dan closing memakai blok teks kiri
   dengan bar aksen tepi.
 
-Daftar 17 layout, row, area, dan slot dihasilkan dari spec di bagian
+Daftar 18 layout, row, area, dan slot dihasilkan dari spec di bagian
 [Katalog layout](#katalog-layout). Sumber kebenarannya adalah spec; checker
 `tools/quality/check_deck_template.py` memastikan spec, template, dan schema
 saling cocok.
@@ -116,6 +116,7 @@ Spec versi `2`, grid `12` kolom.
 | `comparison` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `left_heading` (0.90, 1.95, 5.72, 0.30); `right_heading` (6.72, 1.95, 5.72, 0.30); `left_points` (0.90, 2.35, 5.72, 3.83); `right_points` (6.72, 2.35, 5.72, 3.83) |
 | `matrix` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `q1` (0.90, 1.95, 5.72, 2.06); `q2` (6.72, 1.95, 5.72, 2.06); `q3` (0.90, 4.12, 5.72, 2.06); `q4` (6.72, 4.12, 5.72, 2.06) |
 | `cards-3` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `card1` (0.90, 1.95, 3.71, 4.03); `card2` (4.81, 1.95, 3.71, 4.03); `card3` (8.72, 1.95, 3.71, 4.03) |
+| `list` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `items` (0.90, 1.95, 11.53, 4.91) |
 
 **Slot**
 
@@ -130,10 +131,11 @@ Spec versi `2`, grid `12` kolom.
 | `contact` | `text` | ya | - |
 | `credit` | `text` | tidak | - |
 | `diagram1` | `image` | ya | - |
-| `group1` | `bullets` | tidak | `toc` |
-| `group2` | `bullets` | tidak | `toc` |
-| `group3` | `bullets` | tidak | `toc` |
+| `group1` | `toc_group` | tidak | `toc` |
+| `group2` | `toc_group` | tidak | `toc` |
+| `group3` | `toc_group` | tidak | `toc` |
 | `image1` | `image` | ya | - |
+| `items` | `list_items` | ya | - |
 | `kicker` | `text` | tidak | - |
 | `kpi1` | `metric` | tidak | `kpi` |
 | `kpi2` | `metric` | tidak | `kpi` |
@@ -174,7 +176,10 @@ Spec versi `2`, grid `12` kolom.
   validasi spec/template, bukan saat render.
 - Slot wajib harus ada. Slot opsional yang tidak hadir tidak menggeser area
   lain; posisi shape sudah ditetapkan template.
-- `toc` memakai minimal satu dari `group1` sampai `group3`.
+- `toc` memakai minimal satu dari `group1` sampai `group3`; tiap grup
+  menerima 1 sampai 5 label.
+- `list` wajib memuat `items` berisi 1 sampai 7 butir dan tidak menerima
+  `note`.
 - `kpi` memakai minimal satu dari `kpi1` sampai `kpi4`.
 - Role teks adalah properti slot/template, bukan field YAML.
 - Tidak ada layout custom, block ID bebas, atau `span` author.
@@ -211,6 +216,27 @@ teks internal: `ph_cardN_kicker`, `ph_cardN_title`, `ph_cardN_body`,
   dekorasi tidak menutup teks.
 - Isi kartu berasal dari field slide `cards`, bukan field area `card1` sampai
   `card3`. Shape opsional yang tidak ada di payload dihapus binder.
+
+### Baris bernomor toc dan list
+
+Area `group1` sampai `group3` bertipe `toc_group` dan area `items` pada layout
+`list` bertipe `list_items`. Setiap area menghasilkan lima baris TOC atau tujuh
+baris list. Satu baris terdiri dari nomor `ph_..._numN`, teks `ph_..._textN`,
+dan divider `decor_..._divN`.
+
+- Nomor TOC bersambung global antargrup pada satu slide. Bila `group1` tidak
+  dipakai, nomor dimulai dari 1 pada grup pertama yang terisi.
+- Binder memakai jumlah baris terpakai, membagi tinggi area secara merata,
+  memindahkan nomor/teks/divider ke band barunya, lalu menghapus baris kosong.
+  Divider tetap berada di tepi bawah setiap baris.
+- Nomor memakai token `toc.number_pt` atau `list.number_pt` (12 pt bold accent)
+  dengan kolom token `number_width_emu` (0,5 in). Teks memakai
+  `toc.label_pt` (15,5 pt ink) atau `list.text_pt` (14 pt ink). Divider memakai
+  `divider_emu` (1 px) dan warna `colors.border`.
+- Wrap baris dibatasi tiga baris; overflow menghasilkan **DECK-FIT** pada
+  `slides[N].groupX[i]` atau `slides[N].items[i]`.
+- Surface kartu TOC berada di belakang seluruh baris. Divider berada sebelum
+  nomor dan teks tiap baris agar tidak menutup glyph.
 
 ## Geometri dan token
 
@@ -276,6 +302,10 @@ saat build.
   token tipografi kartu, bukan persentase relatif, sehingga estimasi binder
   dan render PowerPoint memakai basis yang sama. Total tinggi yang melebihi
   shape body menghasilkan **DECK-FIT** di `slides[N].cards[i].body`.
+- Baris bernomor: jumlah baris dibatasi kapasitas slot (5 untuk TOC, 7 untuk
+  list). Wrap maksimal tiga baris dan tinggi hasil wrap harus muat di band
+  baris. Pelanggaran menghasilkan **DECK-FIT** di
+  `slides[N].groupX[i]` atau `slides[N].items[i]`.
 - Tabel memakai metrik Liberation Sans deterministik; estimasi code, quote,
   dan body kartu konservatif dan deterministik, bukan pengukuran font runtime.
   Font tidak di-embed.
@@ -288,7 +318,7 @@ saat build.
 
 ## Invariant
 
-- Tepat 17 layout sesuai urutan kontrak.
+- Tepat 18 layout sesuai urutan kontrak.
 - Grid wajib sama dengan token theme, yaitu 12 kolom; setiap area berada di
   dalam grid.
 - Setiap `weight` row adalah angka positif finite.
@@ -298,6 +328,8 @@ saat build.
 - Placeholder wajib ada dan unik; tidak ada placeholder asing.
 - Semua geometri berasal dari spec/token/template, bukan YAML author.
 - Binder tidak mengubah rect area dan tidak membuat shape area baru.
+- Baris bernomor memakai nomor global dan tinggi baris yang dibagi merata;
+  baris kosong dihapus, bukan dibiarkan sebagai gap.
 - Dua theme menghasilkan geometri yang sama kecuali warna.
 - Template yang hash-nya berbeda dari manifest ditolak checker.
 - Tidak ada `LayoutPlan`, `rows` author, `span`, atau `layout: custom`.
@@ -306,8 +338,10 @@ saat build.
 
 | Aturan | Bukti |
 | --- | --- |
-| Spec memuat 17 layout dan area wajib. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
+| Spec memuat 18 layout dan area wajib. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
 | Shape kartu `cards-3` lengkap, bergaris aksen, dan surface berada di belakang teks. | `tests/deck/test_cards_layout.py` |
+| TOC 2/5 label bernomor global, baris merata, divider, dan baris kosong hilang. | `tests/deck/test_toc_list_layout.py` |
+| Layout list 1/7 butir, nomor, divider, tanpa notes, dan overflow `items[i]`; TOC overflow `groupX[i]`. | `tests/deck/test_toc_list_layout.py` |
 | Area berada di dalam grid dan tidak bertumpuk. | `tests/deck/test_template_contract.py` |
 | Template kedua theme memenuhi placeholder. | `tests/deck/test_template_contract.py`, `check_deck_template.py` |
 | Placeholder asing atau duplikat ditolak. | `tests/deck/test_template_contract.py` |

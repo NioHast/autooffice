@@ -253,10 +253,22 @@ def _fill_chart_text(binder: AsposeBinder, block: BlockIR) -> None:
 
 
 def _slot_for_placeholder(name: str) -> str:
-    """Turunkan id slot dari nama shape placeholder, termasuk shape kartu."""
+    """Turunkan id slot dari nama shape placeholder, termasuk shape kartu dan baris.
+
+    Baris TOC memakai ``ph_<area>_numN``/``ph_<area>_textN``; layout list memakai
+    ``ph_itemN_num``/``ph_itemN_text``. Keduanya dipetakan ke area author.
+    """
     slot = name.removeprefix("ph_")
     for suffix in ("_value", "_label", "_kicker", "_title", "_body", "_metric", "_source"):
         slot = slot.removesuffix(suffix)
+    for marker in ("_num", "_text"):
+        position = slot.rfind(marker)
+        if position > 0 and slot[position + len(marker) :].isdigit():
+            return slot[:position]
+    if slot.startswith("item"):
+        row_text, _, part = slot.partition("_")
+        if row_text[4:].isdigit() and part in {"num", "text"}:
+            return "items"
     return slot
 
 
@@ -338,9 +350,22 @@ def _fill_slide(binder: AsposeBinder, slide: SlideIR, source_dir: Path) -> None:
     chart_blocks = [block for block in blocks if block.kind == "chart"]
     for index, card in enumerate(slide.cards, start=1):
         binder.fill_card(f"card{index}", card, index - 1)
+    toc_number = 1
     for block in blocks:
-        if block.kind != "chart":
-            _fill_block(binder, block, source_dir)
+        if block.kind == "chart":
+            continue
+        if block.kind == "toc_group":
+            items = _as_text_tuple(block.payload.get("items"), block.slot)
+            binder.fill_toc_group(block.slot, items, toc_number)
+            toc_number += len(items)
+            continue
+        if block.kind == "list_items":
+            binder.fill_list_items(
+                block.slot,
+                _as_text_tuple(block.payload.get("items"), block.slot),
+            )
+            continue
+        _fill_block(binder, block, source_dir)
     for block in chart_blocks:
         _fill_chart_text(binder, block)
     _assert_single_line_title(binder, slide, blocks)
@@ -572,7 +597,7 @@ def build_deck(
             author=str(deck.meta.get("author", "")),
         )
         normalized.write_bytes(data)
-        verify_output(normalized, deck)
+        verify_output(normalized, deck, theme=selected_theme)
         if transcript_source is not None:
             transcript_output = output_path.with_name(f"{output_path.stem}.transcript.md")
             write_transcript_copy(transcript_source, transcript_output)

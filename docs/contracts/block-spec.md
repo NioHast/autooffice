@@ -98,6 +98,10 @@ yang menerima `text`, `code`, dan `quote`, memakai urutan tetap:
   memiliki `title` dan `body` wajib serta `kicker`, `metric`, `metric_label`,
   dan `source` opsional. Ini payload komposisi layout, bukan tipe block baru;
   `cards` pada layout lain ditolak `DECK-UNKNOWN-KEY`.
+- `group1` sampai `group3`: array 1 sampai 5 teks untuk baris TOC bernomor.
+  Nomor dihitung global oleh binder dan bukan bagian payload.
+- `items`: array 1 sampai 7 teks untuk layout `list`. Nomor dihitung binder;
+  layout ini tidak menerima `note`.
 
 Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 `DECK-UNKNOWN-KEY`.
@@ -148,6 +152,9 @@ mengulang rumus itu. Yang menjadi aturan block:
 - Quote memakai wrap aktif dan menghitung baris `source`.
 - Body kartu `cards-3` memakai metrik font, wrap, dan tinggi shape dari token;
   overflow menghasilkan **DECK-FIT** di `slides[N].cards[i].body`.
+- Baris TOC/list memakai wrap maksimal tiga baris dan tinggi band yang dibagi
+  merata; overflow menghasilkan **DECK-FIT** di `slides[N].groupX[i]` atau
+  `slides[N].items[i]`.
 - Kapasitas yang terlampaui menghasilkan **DECK-FIT**, bukan autofit, shrink,
   atau warning yang tetap menulis output.
 - Tinggi baris tabel, padding, border header, serta ukuran dan line height code/quote berasal
@@ -205,6 +212,7 @@ mengulang rumus itu. Yang menjadi aturan block:
 | Code dan quote memvalidasi field wajib serta field asing; `language` dan tab hanya ditolak pada code. | `tests/deck/test_schema.py` |
 | Code menolak baris melebihi kapasitas monospace, termasuk karakter lebar; quote menolak wrap yang melebihi area. | `tests/deck/test_components.py` |
 | Tabel menghitung token panjang tanpa spasi dan code/quote menghitung karakter lebar. | `tests/deck/test_components.py` |
-| Semua overflow tabel, code, quote, dan body kartu menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py` |
+| Semua overflow tabel, code, quote, body kartu, TOC, dan list menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py`, `tests/deck/test_toc_list_layout.py` |
+| TOC 1..5 label per grup dan list 1..7 butir membentuk baris bernomor dengan divider. | `tests/deck/test_toc_list_layout.py` |
 | Kapasitas code dan quote diuji lewat build serta verifier end-to-end. | `tests/deck/test_build.py` |
 | Tabel native dan chart native terdeteksi pada output. | `tests/deck/test_build.py`, `tests/deck/test_chart.py`, `tests/deck/test_verify_output_edges.py` |

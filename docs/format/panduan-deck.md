@@ -41,7 +41,7 @@ lebar slide, dan tinggi row berasal dari
 menulis angka geometri.
 
 Spec v2 mendukung row berbobot dan **area** bernama untuk layout grid, tetapi
-katalog 17 layout (termasuk `cards-3`) memakai frame. Semua layout
+katalog 18 layout (termasuk `cards-3` dan `list`) memakai frame. Semua layout
 non-cover/non-closing memakai
 judul `y=0,78`, tinggi `1,02`, dan konten mulai `y=1,95`; cover memakai judul
 `1,28` dan closing tetap. Area grid punya `row`, `column`, `column_span`, dan
@@ -86,11 +86,15 @@ Prinsip pemilihan:
 - Gunakan `background`, `flow`, `comparison`, atau `matrix` untuk struktur.
 - Gunakan `cards-3` untuk tiga kartu sejajar dengan hierarki kicker, judul,
   body, metrik, label metrik, dan sumber per kartu.
+- Gunakan `toc` untuk peta bagian bernomor; tiap kartu grup menerima 1–5 label
+  dan nomor berlanjut global antargrup.
+- Gunakan `list` untuk 1–7 butir bernomor penuh halaman. Nomor 12 pt accent,
+  teks 14 pt ink, divider 1 px, dan baris dibagi merata dari 1,95 sampai
+  6,86 inci. Layout ini tidak menerima speaker notes.
 - Gunakan `chart`, `table`, `chart-split`, `image-full`, atau `image-split`
   untuk data dan media.
-- Gunakan `toc` untuk peta bagian dan `closing` untuk penutup. Cover dan
-  closing berlatar putih dengan bar accent kiri; semua layout lain berlatar
-  `background`.
+- Gunakan `closing` untuk penutup. Cover dan closing berlatar putih dengan bar
+  accent kiri; semua layout lain berlatar `background`.
 - Nomor slide muncul di semua layout kecuali cover dan tidak menggeser area
   konten. Bar catatan berakhir di y 6,86 in; nomor slide berada di 7,14–7,36,
   di luar bar.
