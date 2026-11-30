@@ -516,14 +516,14 @@ def test_repository_baseline_is_valid_and_source_exists() -> None:
     demo = artifacts["demo"]
     assert demo["source"] == "examples/demo-deck/deck.yaml"
     assert (check_deck_corpus.REPO_ROOT / demo["source"]).is_file()
-    assert demo["sha256"] == "e1de0423ab94de9e806a9aeec09037905d03ab88f2121a9b5110b3be8a87d93e"
+    assert demo["sha256"] == "0562d3ed866d2bbb2434dcd2d44b5c911285064e8d89ee05dc63b80d82108d6f"
     assert demo["slides"] == 29
     assert demo["theme"] == "indigo"
     demo_hitam = artifacts["demo-hitam"]
     assert demo_hitam["source"] == "examples/demo-deck/deck.yaml"
     assert (check_deck_corpus.REPO_ROOT / demo_hitam["source"]).is_file()
     assert (
-        demo_hitam["sha256"] == "67c5da5da12c14bd79fbec8c68f4bb6bb3ba0f9ecfc406ab603325a062c1e21c"
+        demo_hitam["sha256"] == "ef3da25ef23263d06f1035d2bdad903f5e231519a5d710284a096a10ce69e1cf"
     )
     assert demo_hitam["slides"] == 29
     assert demo_hitam["theme"] == "hitam"

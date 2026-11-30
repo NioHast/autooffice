@@ -35,7 +35,7 @@ from autooffice.design.theme import Theme, resolve_theme
 from autooffice.media.validate import ImageAssetError, image_dimensions
 
 from ..errors import DECK_FIT, DECK_INPUT, DECK_TEMPLATE, DECK_UNSUPPORTED, DeckError
-from ..model.ir import ChartIR, TableIR
+from ..model.ir import CardIR, ChartIR, TableIR
 from ..template.contract import LAYOUT_NAMES
 from . import capacity
 
@@ -100,6 +100,10 @@ class TemplateBinder(Protocol):
 
     def fill_metric(self, shape_name: str, value: str, label: str) -> None:
         """Isi pasangan placeholder nilai dan label metric."""
+        ...
+
+    def fill_card(self, shape_name: str, card: CardIR, index: int) -> None:
+        """Isi satu kartu cards-3 dan sembunyikan shape opsional yang kosong."""
         ...
 
     def fill_cover_author(self, shape_name: str, author: str, role: str | None) -> None:
@@ -780,6 +784,41 @@ class AsposeBinder:
         base = shape_name.removesuffix("_value").removesuffix("_label")
         self.fill_text(f"{base}_value", value)
         self.fill_text(f"{base}_label", label)
+
+    def fill_card(self, shape_name: str, card: CardIR, index: int) -> None:
+        """Isi satu kartu cards-3; shape opsional kosong dihapus."""
+        values = {
+            "kicker": card.kicker,
+            "title": card.title,
+            "body": card.body,
+            "metric": card.metric,
+            "metric_label": card.metric_label,
+            "source": card.source,
+        }
+        for role, value in values.items():
+            name = f"ph_{shape_name}_{role}"
+            if value is None:
+                self.remove_placeholder(name)
+                continue
+            if role == "body":
+                self._assert_card_body_fit(name, value, index)
+            self.fill_text(name, value)
+
+    def _assert_card_body_fit(self, shape_name: str, text: str, index: int) -> None:
+        """Tolak body kartu yang melewati tinggi shape setelah wrap."""
+        shape = self._shape(shape_name)
+        rect = _geometry(shape)
+        size_pt = self._theme.cards.typography.body_pt
+        line_height = self._theme.typography.line_height
+        lines = _wrapped_line_count(text, rect.width, size_pt, bold=False)
+        required = lines * size_pt * line_height
+        if required > rect.height:
+            raise DeckError(
+                DECK_FIT,
+                f"body kartu {shape_name.removeprefix('ph_')!r} meluap setelah wrap "
+                f"({lines} baris): butuh {required:.1f} pt, tersedia {rect.height:.1f} pt",
+                path=f"slides[{self._slide_index}].cards[{index}].body",
+            )
 
     def fill_cover_author(self, shape_name: str, author: str, role: str | None) -> None:
         """Isi blok penulis cover: nama 20 pt dan peran multi-baris 14 pt."""

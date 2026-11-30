@@ -1,4 +1,4 @@
-"""Kontrak template deck v2: 16 layout area, placeholder, dan kedua tema.
+"""Kontrak template deck v2: layout area, placeholder, dan kedua tema.
 
 Kasus memeriksa spec template sebagai sumber kontrak sekaligus dua berkas PPTX
 yang dikirim bersama paket. Pemeriksaan warna aksen judul memastikan template
@@ -49,13 +49,10 @@ def _spec_mapping(text: str) -> dict[str, object]:
     return loaded
 
 
-def _spec_has_sixteen_layouts() -> bool:
-    """Spec memuat tepat 16 layout sesuai urutan kontrak."""
+def _spec_has_contract_layouts() -> bool:
+    """Spec memuat seluruh layout sesuai urutan kontrak."""
     spec = default_spec()
-    return (
-        len(spec.layouts) == 16
-        and tuple(layout.layout_id for layout in spec.layouts) == LAYOUT_NAMES
-    )
+    return tuple(layout.layout_id for layout in spec.layouts) == LAYOUT_NAMES
 
 
 def _spec_has_required_areas() -> bool:
@@ -185,13 +182,13 @@ CONTRACT = Contract(
     ),
     implemented=True,
     invariants=(
-        Invariant("sixteen_layouts", lambda: len(LAYOUT_NAMES) == 16),
+        Invariant("layout_catalog", lambda: len(LAYOUT_NAMES) == 17),
         Invariant("two_themes", lambda: THEME_NAMES == ("indigo", "hitam")),
     ),
     error_codes=(DECK_TEMPLATE,),
     budget_ms=5000,
     cases=(
-        Case("DECK-TEMPLATE-01: spec memuat 16 layout", _spec_has_sixteen_layouts, True),
+        Case("DECK-TEMPLATE-01: spec memuat seluruh layout", _spec_has_contract_layouts, True),
         Case(
             "DECK-TEMPLATE-02: area wajib ada di spec",
             _spec_has_required_areas,

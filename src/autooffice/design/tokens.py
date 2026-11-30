@@ -43,6 +43,7 @@ _TOKEN_KEYS = (
     "spacing",
     "radius",
     "card",
+    "cards",
     "note",
     "cover",
     "slide_number",
@@ -193,6 +194,38 @@ class CardData(TypedDict):
     radius_ratio: float
 
 
+class CardTypographyData(TypedDict):
+    """Ukuran teks di dalam satu kartu cards-3."""
+
+    kicker_pt: float
+    title_pt: float
+    body_pt: float
+    metric_pt: float
+    metric_label_pt: float
+    source_pt: float
+
+
+class CardsData(TypedDict):
+    """Geometri internal dan tipografi kartu cards-3."""
+
+    rule_width_emu: int
+    rule_height_emu: int
+    rule_top_emu: int
+    kicker_top_emu: int
+    kicker_height_emu: int
+    title_top_emu: int
+    title_height_emu: int
+    body_top_emu: int
+    body_height_emu: int
+    metric_top_emu: int
+    metric_height_emu: int
+    metric_label_top_emu: int
+    metric_label_height_emu: int
+    source_top_emu: int
+    source_height_emu: int
+    typography: CardTypographyData
+
+
 class NoteData(TypedDict):
     """Tinggi, padding, dan rasio radius bar catatan."""
 
@@ -258,6 +291,7 @@ class TokensData(TypedDict):
     spacing: SpacingData
     radius: RadiusData
     card: CardData
+    cards: CardsData
     note: NoteData
     cover: CoverGeometryData
     slide_number: SlideNumberData
@@ -635,6 +669,74 @@ def _validate_card(mapping: Mapping[str, object], where: str) -> CardData:
     )
 
 
+def _validate_cards(mapping: Mapping[str, object], where: str) -> CardsData:
+    _require_exact(
+        mapping,
+        (
+            "rule_width_emu",
+            "rule_height_emu",
+            "rule_top_emu",
+            "kicker_top_emu",
+            "kicker_height_emu",
+            "title_top_emu",
+            "title_height_emu",
+            "body_top_emu",
+            "body_height_emu",
+            "metric_top_emu",
+            "metric_height_emu",
+            "metric_label_top_emu",
+            "metric_label_height_emu",
+            "source_top_emu",
+            "source_height_emu",
+            "typography",
+        ),
+        where,
+    )
+    typography_where = f"{where}.typography"
+    typography = _mapping(mapping["typography"], typography_where)
+    _require_exact(
+        typography,
+        (
+            "kicker_pt",
+            "title_pt",
+            "body_pt",
+            "metric_pt",
+            "metric_label_pt",
+            "source_pt",
+        ),
+        typography_where,
+    )
+    return CardsData(
+        rule_width_emu=_integer(mapping, "rule_width_emu", where),
+        rule_height_emu=_integer(mapping, "rule_height_emu", where),
+        rule_top_emu=_integer(mapping, "rule_top_emu", where),
+        kicker_top_emu=_integer(mapping, "kicker_top_emu", where),
+        kicker_height_emu=_integer(mapping, "kicker_height_emu", where),
+        title_top_emu=_integer(mapping, "title_top_emu", where),
+        title_height_emu=_integer(mapping, "title_height_emu", where),
+        body_top_emu=_integer(mapping, "body_top_emu", where),
+        body_height_emu=_integer(mapping, "body_height_emu", where),
+        metric_top_emu=_integer(mapping, "metric_top_emu", where),
+        metric_height_emu=_integer(mapping, "metric_height_emu", where),
+        metric_label_top_emu=_integer(mapping, "metric_label_top_emu", where),
+        metric_label_height_emu=_integer(mapping, "metric_label_height_emu", where),
+        source_top_emu=_integer(mapping, "source_top_emu", where),
+        source_height_emu=_integer(mapping, "source_height_emu", where),
+        typography=CardTypographyData(
+            kicker_pt=_positive_number(typography, "kicker_pt", typography_where),
+            title_pt=_positive_number(typography, "title_pt", typography_where),
+            body_pt=_positive_number(typography, "body_pt", typography_where),
+            metric_pt=_positive_number(typography, "metric_pt", typography_where),
+            metric_label_pt=_positive_number(
+                typography,
+                "metric_label_pt",
+                typography_where,
+            ),
+            source_pt=_positive_number(typography, "source_pt", typography_where),
+        ),
+    )
+
+
 def _validate_note(mapping: Mapping[str, object], where: str) -> NoteData:
     _require_exact(mapping, ("height_emu", "padding_x_emu", "padding_y_emu", "radius_ratio"), where)
     return NoteData(
@@ -722,6 +824,7 @@ def load_tokens() -> TokensData:
         spacing=_validate_spacing(_mapping(data["spacing"], "tokens.spacing"), "tokens.spacing"),
         radius=_validate_radius(_mapping(data["radius"], "tokens.radius"), "tokens.radius"),
         card=_validate_card(_mapping(data["card"], "tokens.card"), "tokens.card"),
+        cards=_validate_cards(_mapping(data["cards"], "tokens.cards"), "tokens.cards"),
         note=_validate_note(_mapping(data["note"], "tokens.note"), "tokens.note"),
         cover=_validate_cover_geometry(_mapping(data["cover"], "tokens.cover"), "tokens.cover"),
         slide_number=_validate_slide_number(

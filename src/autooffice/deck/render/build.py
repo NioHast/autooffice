@@ -252,9 +252,11 @@ def _fill_chart_text(binder: AsposeBinder, block: BlockIR) -> None:
 
 
 def _slot_for_placeholder(name: str) -> str:
-    """Turunkan id slot dari nama shape placeholder."""
+    """Turunkan id slot dari nama shape placeholder, termasuk shape kartu."""
     slot = name.removeprefix("ph_")
-    return slot.removesuffix("_value").removesuffix("_label")
+    for suffix in ("_value", "_label", "_kicker", "_title", "_body", "_metric", "_source"):
+        slot = slot.removesuffix(suffix)
+    return slot
 
 
 def _drop_unused(binder: AsposeBinder, used: set[str]) -> None:
@@ -281,6 +283,7 @@ def _rename_filled(binder: AsposeBinder, used: set[str], *, skip: set[str] | Non
 def _used_slots(binder: AsposeBinder, slide: SlideIR) -> set[str]:
     """Slot yang wajib dipertahankan pada slide, termasuk legend dan unit chart."""
     used = {block.slot for block in slide.blocks}
+    used.update(f"card{index}" for index in range(1, len(slide.cards) + 1))
     placeholders = set(binder.placeholder_names())
     chart_blocks = [block for block in slide.blocks if block.kind == "chart"]
     if chart_blocks and "ph_legend" in placeholders:
@@ -329,6 +332,8 @@ def _fill_slide(binder: AsposeBinder, slide: SlideIR, source_dir: Path) -> None:
     _drop_unused(binder, used)
     blocks = _prepare_blocks(binder, slide)
     chart_blocks = [block for block in blocks if block.kind == "chart"]
+    for index, card in enumerate(slide.cards, start=1):
+        binder.fill_card(f"card{index}", card, index - 1)
     for block in blocks:
         if block.kind != "chart":
             _fill_block(binder, block, source_dir)

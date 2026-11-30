@@ -38,6 +38,7 @@ LAYOUT_ORDER = (
     "chart-split",
     "comparison",
     "matrix",
+    "cards-3",
 )
 REQUIRED_SLOTS = {
     "cover": ("title", "author"),
@@ -68,8 +69,17 @@ REQUIRED_SLOTS = {
         "q3",
         "q4",
     ),
+    "cards-3": ("kicker", "title"),
 }
-NEW_LAYOUTS = ("prose", "image-full", "image-split", "chart-split", "comparison", "matrix")
+NEW_LAYOUTS = (
+    "prose",
+    "image-full",
+    "image-split",
+    "chart-split",
+    "comparison",
+    "matrix",
+    "cards-3",
+)
 MIN_ONE_OF = {
     "toc": ("group1", "group2", "group3"),
     "kpi": ("kpi1", "kpi2", "kpi3", "kpi4"),
@@ -136,6 +146,13 @@ def _expected_shapes(spec: dict[str, object]) -> dict[str, dict[str, str]]:
             elif slot["type"] == "matrix":
                 shapes[f"ph_{area_name}_heading"] = str(slot["sample"])
                 shapes[f"ph_{area_name}_text"] = str(slot["sample_text"])
+            elif slot["type"] == "card":
+                shapes[f"ph_{area_name}_kicker"] = str(slot["sample_kicker"])
+                shapes[f"ph_{area_name}_title"] = str(slot["sample"])
+                shapes[f"ph_{area_name}_body"] = str(slot["sample_body"])
+                shapes[f"ph_{area_name}_metric"] = str(slot["sample_metric"])
+                shapes[f"ph_{area_name}_metric_label"] = str(slot["sample_metric_label"])
+                shapes[f"ph_{area_name}_source"] = str(slot["sample_source"])
             else:
                 shapes[f"ph_{area_name}"] = str(slot["sample"])
         expected[layout_id] = shapes
@@ -205,11 +222,11 @@ def test_template_layouts_and_shapes_match_spec(theme: str) -> None:
         assert set(names) == set(expected[layout_id])
 
 
-def test_template_catalog_contains_sixteen_layouts() -> None:
+def test_template_catalog_contains_all_contract_layouts() -> None:
     spec = _load_spec()
 
     assert tuple(spec["layouts"]) == LAYOUT_ORDER
-    assert len(LAYOUT_ORDER) == 16
+    assert len(LAYOUT_ORDER) == 17
 
 
 @pytest.mark.parametrize("theme", THEME_NAMES)
@@ -222,7 +239,7 @@ def test_new_layouts_place_text_left(theme: str) -> None:
             if (
                 name in {"ph_image1", "ph_chart1"}
                 or name.startswith("surface_")
-                or name == "decor_slide_number"
+                or name.startswith("decor_")
             ):
                 continue
             alignments = _alignments(shape)
@@ -363,6 +380,7 @@ NOTE_LAYOUTS = (
     "prose",
     "comparison",
     "matrix",
+    "cards-3",
     "closing",
 )
 

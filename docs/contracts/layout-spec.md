@@ -1,7 +1,7 @@
 # Kontrak Spesifikasi Layout
 
 Kontrak ini membekukan layout deck v2 sebagai data template, bukan layout
-engine runtime. Author memilih satu dari 16 layout dan mengisi area bernama;
+engine runtime. Author memilih satu dari 17 layout dan mengisi area bernama;
 binder meng-clone slide layout dari template dan mengisi shape yang sudah ada.
 Tidak ada `LayoutPlan`, `rows` author, `span` author, atau perhitungan posisi
 saat build.
@@ -19,6 +19,7 @@ Lihat juga [ADR 0025](../decisions/0025-deck-grid-areas.md).
 
 - [Input dan output](#input-dan-output)
 - [Bentuk spec](#bentuk-spec)
+- [Katalog layout](#katalog-layout)
 - [Grid areas dan otoritas slot](#grid-areas-dan-otoritas-slot)
 - [Placeholder](#placeholder)
 - [Geometri dan token](#geometri-dan-token)
@@ -61,7 +62,7 @@ layouts.<nama>:
 - `areas` menempatkan nama area pada grid. `column_span` wajib; `row_span`
   opsional dan default satu baris. Indeks baris dan kolom mengikuti spec.
 - Layout `frame: true` memakai koordinat absolut `x`, `y`, `width`, dan
-  `height` dalam inci. Katalog 16 layout memakai frame agar header dan konten
+  `height` dalam inci. Katalog 17 layout memakai frame agar header dan konten
   mengikuti pengukuran referensi tanpa bergantung pada pembulatan bobot row.
   `rows` tidak boleh ada pada layout frame. Parser tetap menerima layout grid
   untuk data template lain.
@@ -75,9 +76,88 @@ layouts.<nama>:
 - Semua layout memakai `align: left`; cover dan closing memakai blok teks kiri
   dengan bar aksen tepi.
 
-Daftar 16 layout, row, area, dan slot tidak diulang di dokumen ini. Sumber
-kebenarannya adalah spec; checker `tools/quality/check_deck_template.py`
-memastikan spec, template, dan schema saling cocok.
+Daftar 17 layout, row, area, dan slot dihasilkan dari spec di bagian
+[Katalog layout](#katalog-layout). Sumber kebenarannya adalah spec; checker
+`tools/quality/check_deck_template.py` memastikan spec, template, dan schema
+saling cocok.
+
+## Katalog layout
+
+Tabel di bawah dihasilkan oleh `tools/quality/gen_docs.py` dari spec template.
+Jangan menyunting isinya manual.
+
+<!-- generated: deck-catalog -->
+Spec versi `2`, grid `12` kolom.
+
+**Layout**
+
+| Layout | Row / frame | Area (nama, koordinat) |
+| --- | --- | --- |
+| `cover` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 1.28, 10.90, 2.20); `subtitle` (0.90, 3.72, 10.90, 0.42); `author` (0.90, 4.72, 8.00, 1.95); `summary` (0.90, 6.67, 4.00, 0.69) |
+| `toc` | frame | `title` (0.90, 0.78, 11.53, 1.02); `group1` (0.90, 1.95, 3.78, 4.91); `group2` (4.78, 1.95, 3.78, 4.91); `group3` (8.66, 1.95, 3.78, 4.91) |
+| `content` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `points` (0.90, 1.95, 11.53, 4.23); `note` (0.90, 6.18, 11.53, 0.68) |
+| `background` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `point1` (0.90, 1.95, 3.78, 4.91); `point2` (4.78, 1.95, 3.78, 4.91); `point3` (8.66, 1.95, 3.78, 4.91) |
+| `flow` | frame | `title` (0.90, 0.78, 11.53, 1.02); `step1` (0.90, 1.95, 2.81, 4.91); `step2` (3.81, 1.95, 2.81, 4.91); `step3` (6.72, 1.95, 2.81, 4.91); `step4` (9.62, 1.95, 2.81, 4.91) |
+| `kpi` | frame | `title` (0.90, 0.78, 11.53, 1.02); `kpi1` (0.90, 1.95, 2.81, 4.23); `kpi2` (3.81, 1.95, 2.81, 4.23); `kpi3` (6.72, 1.95, 2.81, 4.23); `kpi4` (9.62, 1.95, 2.81, 4.23); `note` (0.90, 6.18, 11.53, 0.68) |
+| `table` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `table1` (0.90, 1.95, 11.53, 4.23); `note` (0.90, 6.18, 11.53, 0.68) |
+| `chart` | frame | `title` (0.90, 0.78, 11.53, 1.02); `chart1` (0.90, 1.95, 6.69, 3.90); `legend` (7.69, 1.95, 4.75, 3.90); `unit` (0.90, 5.90, 6.69, 0.20); `note` (0.90, 6.18, 11.53, 0.68) |
+| `diagram` | frame | `title` (0.90, 0.78, 11.53, 1.02); `diagram1` (0.90, 1.95, 11.53, 4.91) |
+| `closing` | frame | `title` (0.90, 1.28, 10.90, 2.20); `contact` (0.90, 3.72, 8.00, 2.20); `note` (0.90, 6.18, 11.53, 0.68) |
+| `prose` | frame | `title` (0.90, 0.78, 11.53, 1.02); `body` (0.90, 1.95, 11.53, 4.23); `note` (0.90, 6.18, 11.53, 0.68) |
+| `image-full` | frame | `title` (0.90, 0.78, 11.53, 1.02); `image1` (0.90, 1.95, 11.53, 4.33); `credit` (0.90, 6.38, 11.53, 0.48) |
+| `image-split` | frame | `title` (0.90, 0.78, 11.53, 1.02); `body` (0.90, 1.95, 6.69, 4.91); `image1` (7.69, 1.95, 4.75, 4.91) |
+| `chart-split` | frame | `title` (0.90, 0.78, 11.53, 1.02); `chart1` (0.90, 1.95, 6.69, 3.90); `text1` (7.69, 1.95, 4.75, 3.90); `unit` (0.90, 5.90, 6.69, 0.20); `note` (0.90, 6.18, 11.53, 0.68) |
+| `comparison` | frame | `title` (0.90, 0.78, 11.53, 1.02); `left_heading` (0.90, 1.95, 5.72, 0.30); `right_heading` (6.72, 1.95, 5.72, 0.30); `left_points` (0.90, 2.35, 5.72, 3.83); `right_points` (6.72, 2.35, 5.72, 3.83); `note` (0.90, 6.18, 11.53, 0.68) |
+| `matrix` | frame | `title` (0.90, 0.78, 11.53, 1.02); `q1` (0.90, 1.95, 5.72, 2.06); `q2` (6.72, 1.95, 5.72, 2.06); `q3` (0.90, 4.12, 5.72, 2.06); `q4` (6.72, 4.12, 5.72, 2.06); `note` (0.90, 6.18, 11.53, 0.68) |
+| `cards-3` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `card1` (0.90, 1.95, 3.71, 4.03); `card2` (4.81, 1.95, 3.71, 4.03); `card3` (8.72, 1.95, 3.71, 4.03); `note` (0.90, 6.18, 11.53, 0.68) |
+
+**Slot**
+
+| Slot | Kind diterima | Required | min_one |
+| --- | --- | --- | --- |
+| `author` | `text` | ya | - |
+| `body` | `text`, `code`, `quote` | ya | - |
+| `card1` | `card` | tidak | - |
+| `card2` | `card` | tidak | - |
+| `card3` | `card` | tidak | - |
+| `chart1` | `chart` | ya | - |
+| `contact` | `text` | ya | - |
+| `credit` | `text` | tidak | - |
+| `diagram1` | `image` | ya | - |
+| `group1` | `bullets` | tidak | `toc` |
+| `group2` | `bullets` | tidak | `toc` |
+| `group3` | `bullets` | tidak | `toc` |
+| `image1` | `image` | ya | - |
+| `kicker` | `text` | tidak | - |
+| `kpi1` | `metric` | tidak | `kpi` |
+| `kpi2` | `metric` | tidak | `kpi` |
+| `kpi3` | `metric` | tidak | `kpi` |
+| `kpi4` | `metric` | tidak | `kpi` |
+| `left_heading` | `text` | ya | - |
+| `left_points` | `bullets` | ya | - |
+| `legend` | `bullets` | tidak | - |
+| `note` | `text` | tidak | - |
+| `point1` | `point` | ya | - |
+| `point2` | `point` | ya | - |
+| `point3` | `point` | ya | - |
+| `points` | `bullets` | ya | - |
+| `q1` | `matrix` | ya | - |
+| `q2` | `matrix` | ya | - |
+| `q3` | `matrix` | ya | - |
+| `q4` | `matrix` | ya | - |
+| `right_heading` | `text` | ya | - |
+| `right_points` | `bullets` | ya | - |
+| `step1` | `step` | ya | - |
+| `step2` | `step` | ya | - |
+| `step3` | `step` | ya | - |
+| `step4` | `step` | ya | - |
+| `subtitle` | `text` | tidak | - |
+| `summary` | `metric` | tidak | - |
+| `table1` | `table` | ya | - |
+| `text1` | `text` | ya | - |
+| `title` | `text` | ya | - |
+| `unit` | `text` | tidak | - |
+<!-- /generated -->
 
 ## Grid areas dan otoritas slot
 
@@ -108,6 +188,24 @@ memastikan spec, template, dan schema saling cocok.
   bila payload chart tidak punya `unit`.
 - Placeholder asing, placeholder duplikat, atau placeholder wajib yang hilang
   ditolak oleh `assert_template` dengan `DECK-TEMPLATE`.
+
+### Kartu cards-3
+
+Layout `cards-3` memakai tiga area bertipe `card` (`card1` sampai `card3`).
+Setiap area menghasilkan satu surface kartu, satu garis aksen, dan enam shape
+teks internal: `ph_cardN_kicker`, `ph_cardN_title`, `ph_cardN_body`,
+`ph_cardN_metric`, `ph_cardN_metric_label`, dan `ph_cardN_source`.
+
+- Surface memakai token `card`; garis aksen `decor_cardN_rule` memakai token
+  `cards.rule_width_emu`, `cards.rule_height_emu`, dan `cards.rule_top_emu`
+  dengan warna accent theme.
+- Rect internal berasal dari token `cards`; padding horizontal memakai token
+  `card`. Ukuran teks berasal dari `cards.typography`; line spacing ditulis
+  absolut (`spcPts`) agar sama dengan estimasi kapasitas binder.
+- Urutan shape adalah surface, garis aksen, lalu seluruh text box kartu agar
+  dekorasi tidak menutup teks.
+- Isi kartu berasal dari field slide `cards`, bukan field area `card1` sampai
+  `card3`. Shape opsional yang tidak ada di payload dihapus binder.
 
 ## Geometri dan token
 
@@ -142,8 +240,8 @@ layout memakai teks rata kiri. Tidak ada field YAML untuk alignment,
 
 Binder tidak menggeser area untuk menengahkan konten. Bila isi teks umum lebih
 panjang dari rect, PowerPoint dapat menampilkan teks yang meluber; engine tidak
-memperkecil font atau memotong teks secara diam-diam. Tabel, code, dan quote
-memiliki pemeriksaan kapasitas tersendiri.
+memperkecil font atau memotong teks secara diam-diam. Tabel, code, quote, dan
+body kartu memiliki pemeriksaan kapasitas tersendiri.
 
 ## Kapasitas dan DECK-FIT
 
@@ -168,9 +266,14 @@ saat build.
   `ceil(lebar_tampil / kapasitas)`, karakter lebar dihitung 2, dan baris
   `source` ikut dihitung. Total tinggi yang melebihi area menghasilkan
   **DECK-FIT**.
-- Tabel memakai metrik Liberation Sans deterministik; estimasi code dan quote
-  konservatif dan deterministik, bukan pengukuran font runtime. Font tidak
-  di-embed.
+- Body kartu: wrap diaktifkan dan diukur dengan metrik font Liberation Sans
+  deterministik. Tinggi tiap baris memakai line spacing absolut `spcPts` dari
+  token tipografi kartu, bukan persentase relatif, sehingga estimasi binder
+  dan render PowerPoint memakai basis yang sama. Total tinggi yang melebihi
+  shape body menghasilkan **DECK-FIT** di `slides[N].cards[i].body`.
+- Tabel memakai metrik Liberation Sans deterministik; estimasi code, quote,
+  dan body kartu konservatif dan deterministik, bukan pengukuran font runtime.
+  Font tidak di-embed.
 - Semua overflow tabel, termasuk tabel tanpa `size` yang memakai default `m`,
   menghasilkan **DECK-FIT**. Tidak ada autofit, shrink font, ellipsis, warning
   diam, atau output final yang tetap ditulis.
@@ -180,7 +283,7 @@ saat build.
 
 ## Invariant
 
-- Tepat 16 layout sesuai urutan kontrak.
+- Tepat 17 layout sesuai urutan kontrak.
 - Grid wajib sama dengan token theme, yaitu 12 kolom; setiap area berada di
   dalam grid.
 - Setiap `weight` row adalah angka positif finite.
@@ -198,7 +301,8 @@ saat build.
 
 | Aturan | Bukti |
 | --- | --- |
-| Spec memuat 16 layout dan area wajib. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
+| Spec memuat 17 layout dan area wajib. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
+| Shape kartu `cards-3` lengkap, bergaris aksen, dan surface berada di belakang teks. | `tests/deck/test_cards_layout.py` |
 | Area berada di dalam grid dan tidak bertumpuk. | `tests/deck/test_template_contract.py` |
 | Template kedua theme memenuhi placeholder. | `tests/deck/test_template_contract.py`, `check_deck_template.py` |
 | Placeholder asing atau duplikat ditolak. | `tests/deck/test_template_contract.py` |
@@ -207,6 +311,6 @@ saat build.
 | Rect area dipertahankan saat objek diganti. | `tests/deck/test_build.py`, `tests/deck/test_binder_edges.py` |
 | Code memakai wrap mati dan batas karakter monospace; quote memakai wrap dan estimasi baris. | `tests/deck/test_components.py` |
 | Token panjang tabel dan karakter lebar code/quote ikut dihitung. | `tests/deck/test_components.py` |
-| Kapasitas code dan quote diverifikasi lewat build end-to-end. | `tests/deck/test_build.py` |
+| Kapasitas code, quote, dan body kartu diverifikasi lewat build end-to-end; kartu memakai line spacing absolut. | `tests/deck/test_build.py`, `tests/deck/test_cards_layout.py` |
 | Semua varian tabel dan semua overflow menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py` |
 | Tidak ada sisa placeholder atau teks contoh. | `src/autooffice/deck/verify/output.py`, `tests/deck/test_verify_output_edges.py` |

@@ -9,7 +9,8 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import TypeIs
 
-from ..model.ir import BlockIR, DeckIR
+from ..config.schema import CARD_FIELD_ORDER
+from ..model.ir import BlockIR, DeckIR, SlideIR
 from ..transcript.model import TranscriptIR
 from .config import DEFAULT_COPY_CONFIG, DEFAULT_MAX_WORDS, CopyConfig, Language
 from .diagnostics import Diagnostic, Severity
@@ -60,6 +61,7 @@ def _deck_entries(
         if config.targets.slides:
             for block in slide.blocks:
                 yield from _block_entries(slide.slide_id, block, language)
+            yield from _card_entries(slide.slide_id, slide, language)
         if config.targets.notes and slide.notes is not None and slide.notes.strip():
             yield _TextEntry(
                 slide_id=slide.slide_id,
@@ -85,6 +87,26 @@ def _block_entries(
         yield from _table_entries(slide_id, block, language)
     elif block.kind == "chart":
         yield from _chart_entries(slide_id, block, language)
+
+
+def _card_entries(
+    slide_id: str,
+    slide: SlideIR,
+    language: Language,
+) -> Iterator[_TextEntry]:
+    """Teks kartu cards-3 dengan locator slide.cards[i].field."""
+    for index, card in enumerate(slide.cards):
+        for field in CARD_FIELD_ORDER:
+            value = getattr(card, field)
+            if _is_text(value):
+                locator = f"cards[{index}].{field}"
+                yield _TextEntry(
+                    slide_id,
+                    locator,
+                    value,
+                    language,
+                    allow_key=f"{slide_id}.{locator}",
+                )
 
 
 def _field_entries(

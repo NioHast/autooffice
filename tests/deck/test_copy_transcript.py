@@ -15,7 +15,7 @@ from autooffice.deck.copy import (
     loads_copy_config,
 )
 from autooffice.deck.errors import DECK_COPY_RULE, DECK_INPUT, DeckError
-from autooffice.deck.model.ir import BlockIR, DeckIR, SlideIR
+from autooffice.deck.model.ir import BlockIR, CardIR, DeckIR, SlideIR
 from autooffice.deck.render.build import build_deck
 from autooffice.deck.transcript import parse_transcript, transcript_path
 
@@ -91,6 +91,36 @@ def test_banned_phrase_is_error_with_slide_and_block() -> None:
         ("banned_phrases", "error", "s01", "title")
     ]
     assert has_errors(diagnostics) is True
+
+
+def test_card_body_uses_card_locator_and_copy_rules() -> None:
+    card = CardIR(
+        title="Judul bersih",
+        body="Solusi terbaik \u2014 cepat.",
+        source="Sumber bersih",
+    )
+    deck = DeckIR(
+        schema="autooffice.deck/v2",
+        meta={"title": "Uji", "author": "Penulis"},
+        theme_name="indigo",
+        slides=(
+            SlideIR(
+                slide_id="s01",
+                layout="cards-3",
+                order=0,
+                blocks=(),
+                cards=(card,),
+            ),
+        ),
+    )
+
+    diagnostics = check_copy(deck)
+
+    assert [(item.rule, item.block_id) for item in diagnostics] == [
+        ("banned_phrases", "cards[0].body"),
+        ("dash", "cards[0].body"),
+    ]
+    assert all(item.locator == "s01.cards[0].body" for item in diagnostics)
 
 
 def test_em_dash_and_en_dash_are_errors() -> None:

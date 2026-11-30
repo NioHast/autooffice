@@ -20,7 +20,7 @@ from autooffice.deck.template.contract import (
 from autooffice.deck.template.spec import SpecError, parse_spec
 from autooffice.design.theme import resolve_theme
 
-EXPECTED_COUNTS = (8, 8, 7, 9, 10, 16, 6, 7, 3, 6, 6, 4, 4, 7, 10, 16)
+EXPECTED_COUNTS = (8, 8, 7, 9, 10, 16, 6, 7, 3, 6, 6, 4, 4, 7, 10, 16, 29)
 
 
 def _template_path(theme: str) -> Traversable:
@@ -52,7 +52,7 @@ def test_repository_templates_pass_contract(theme: str) -> None:
     assert report.violations == ()
     assert report.theme == theme
     assert report.layouts == LAYOUT_NAMES
-    assert len(report.layouts) == 16
+    assert len(report.layouts) == len(LAYOUT_NAMES)
     assert report.shape_counts == EXPECTED_COUNTS
     assert report.shape_count == sum(EXPECTED_COUNTS)
 
@@ -152,10 +152,10 @@ def test_missing_slide_is_detected(tmp_path: Path) -> None:
     report = check_template("indigo", path=path)
 
     assert any(
-        "jumlah slide 15 tidak sama dengan jumlah layout 16" in item for item in report.violations
+        "jumlah slide 16 tidak sama dengan jumlah layout 17" in item for item in report.violations
     )
     assert any("tidak ditemukan" in item for item in report.violations)
-    assert len(report.shape_counts) == 16
+    assert len(report.shape_counts) == 17
 
 
 def test_extra_slide_is_detected(tmp_path: Path) -> None:
@@ -167,10 +167,10 @@ def test_extra_slide_is_detected(tmp_path: Path) -> None:
     report = check_template("indigo", path=path)
 
     assert any(
-        "jumlah slide 17 tidak sama dengan jumlah layout 16" in item for item in report.violations
+        "jumlah slide 18 tidak sama dengan jumlah layout 17" in item for item in report.violations
     )
     assert any("kelebihan slide tanpa layout" in item for item in report.violations)
-    assert len(report.shape_counts) == 17
+    assert len(report.shape_counts) == 18
 
 
 def test_unknown_theme_is_rejected() -> None:

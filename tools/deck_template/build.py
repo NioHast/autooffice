@@ -36,11 +36,15 @@ from pptx.slide import Slide, SlideLayout
 from pptx.util import Emu, Pt
 
 from autooffice.deck.template.spec import (
+    CARD_TEXT_ROLES,
+    Area,
     Grid,
     LayoutSpec,
     SlotSpec,
     Spec,
     area_rect,
+    card_rule_rect,
+    card_text_rects,
     load_spec,
     matrix_text_rects,
     row_heights,
@@ -256,6 +260,7 @@ def _set_text_frame(
     vertical: MSO_ANCHOR,
     margin_emu: int = 0,
     bullet: bool = False,
+    absolute_line_spacing: bool = False,
 ) -> None:
     text_frame = shape.text_frame  # type: ignore[attr-defined]
     text_frame.clear()  # type: ignore[no-untyped-call]
@@ -275,7 +280,9 @@ def _set_text_frame(
         paragraph.alignment = alignment
         paragraph.space_before = Pt(0)
         paragraph.space_after = Pt(0)
-        paragraph.line_spacing = style.line_height
+        paragraph.line_spacing = (
+            Pt(style.size_pt * style.line_height) if absolute_line_spacing else style.line_height
+        )
         if bullet:
             _add_bullet(paragraph, theme)
         for run in paragraph.runs:
@@ -558,6 +565,122 @@ def _add_matrix_slot(
     )
 
 
+def _card_style(theme: Theme, role: str) -> TextStyle:
+    """Gaya teks satu peran di dalam kartu cards-3."""
+    typography = theme.typography
+    cards = theme.cards.typography
+    if role == "kicker":
+        return TextStyle(
+            family=typography.family,
+            size_pt=cards.kicker_pt,
+            weight=typography.weights[2],
+            color=theme.colors.accent,
+            tracking_em=typography.kicker_tracking_em,
+            uppercase=True,
+            line_height=typography.kicker_line_height,
+        )
+    if role == "title":
+        return TextStyle(
+            family=typography.family,
+            size_pt=cards.title_pt,
+            weight=typography.weights[2],
+            color=theme.colors.ink,
+            tracking_em=typography.tracking_em,
+            line_height=typography.title_line_height,
+        )
+    if role == "body":
+        return TextStyle(
+            family=typography.family,
+            size_pt=cards.body_pt,
+            weight=typography.weights[0],
+            color=theme.colors.ink,
+            tracking_em=typography.tracking_em,
+            line_height=typography.line_height,
+        )
+    if role == "metric":
+        return TextStyle(
+            family=typography.family,
+            size_pt=cards.metric_pt,
+            weight=typography.weights[3],
+            color=theme.colors.ink,
+            tracking_em=typography.tracking_em,
+            line_height=typography.metric_line_height,
+        )
+    if role == "metric_label":
+        return TextStyle(
+            family=typography.family,
+            size_pt=cards.metric_label_pt,
+            weight=typography.weights[0],
+            color=theme.colors.muted,
+            tracking_em=typography.tracking_em,
+            line_height=typography.label_line_height,
+        )
+    if role == "source":
+        return TextStyle(
+            family=typography.family,
+            size_pt=cards.source_pt,
+            weight=typography.weights[0],
+            color=theme.colors.muted,
+            tracking_em=typography.tracking_em,
+            line_height=typography.caption_line_height,
+        )
+    raise TemplateError(f"role kartu tidak dikenal: {role}")
+
+
+def _card_sample(slot: SlotSpec, role: str) -> str:
+    """Teks contoh satu shape kartu dari metadata slot."""
+    if role == "title":
+        return slot.sample
+    sample = getattr(slot, f"sample_{role}")
+    if sample is None:
+        raise TemplateError(f"slot kartu '{slot.name}' tidak memiliki sample_{role}")
+    return sample
+
+
+def _render_card(
+    slide: Slide,
+    area: Area,
+    slot: SlotSpec,
+    theme: Theme,
+    heights: tuple[int, ...],
+    grid: Grid,
+    alignment: PP_ALIGN,
+) -> None:
+    """Render surface sudah dibuat sebelumnya, lalu garis aksen dan teks kartu."""
+    rects = card_text_rects(area, heights, grid, theme)
+    rule_left, rule_top, rule_width, rule_height = card_rule_rect(
+        area,
+        heights,
+        grid,
+        theme,
+    )
+    rule = slide.shapes.add_shape(
+        MSO_SHAPE.RECTANGLE,
+        Emu(rule_left),
+        Emu(rule_top),
+        Emu(rule_width),
+        Emu(rule_height),
+    )
+    rule.name = f"decor_{slot.name}_rule"
+    rule.shadow.inherit = False
+    rule.fill.solid()
+    rule.fill.fore_color.rgb = _rgb(theme.colors.accent)
+    rule.line.fill.background()
+    for role in CARD_TEXT_ROLES:
+        left, top, width, height = rects[role]
+        shape = slide.shapes.add_textbox(Emu(left), Emu(top), Emu(width), Emu(height))
+        shape.name = f"ph_{slot.name}_{role}"
+        _set_text_frame(
+            shape,
+            _card_sample(slot, role),
+            _card_style(theme, role),
+            theme,
+            alignment=alignment,
+            vertical=MSO_ANCHOR.TOP,
+            absolute_line_spacing=True,
+        )
+
+
 def _render_layout(
     slide: Slide,
     layout: LayoutSpec,
@@ -584,7 +707,17 @@ def _render_layout(
                 height=height,
             )
         left, top, width, height = text_rect(area, heights, grid, theme)
-        if slot.kind == "metric":
+        if slot.kind == "card":
+            _render_card(
+                slide,
+                area,
+                slot,
+                theme,
+                heights,
+                grid,
+                alignment,
+            )
+        elif slot.kind == "metric":
             _add_metric_slot(
                 slide,
                 slot,

@@ -30,24 +30,27 @@ Kedua PPTX memakai kanvas 16:9 dari token, satu slide per layout, layout
 `ph_<slot>_value` dan `ph_<slot>_label`. Slot `table`, `chart`, `diagram`, dan
 `image` berupa persegi berlabel, bukan objek native.
 
-## Bobot row
+## Geometri layout
 
-`weight` di `layouts.<layout>.rows` adalah tinggi relatif. Tinggi row dihitung
-dari sisa area konten setelah `row_gap` token, lalu dibagi menurut bobot.
-Judul dan catatan memakai bobot kecil; isi, langkah, dan media memakai bobot
-besar. Tidak ada nilai absolut di spec.
+Katalog layout memakai `frame: true` dengan rect absolut `x`, `y`, `width`,
+dan `height` dalam inci. Parser tetap menerima layout grid dengan bobot row
+`weight`; tinggi row dihitung dari sisa area konten setelah `row_gap` token,
+lalu dibagi menurut bobot. Tidak ada koordinat EMU di spec.
 
 ## Menambah layout
 
-1. Tambahkan ID layout ke `LAYOUT_NAMES` di [build.py](build.py). Daftar ini
-   adalah kontrak 16 layout di panduan deck; menambah layout berarti mengubah
-   kontrak itu.
-2. Tambahkan blok `layouts.<id>.rows` di
+1. Tambahkan ID layout ke `LAYOUT_NAMES` di
+   [`src/autooffice/deck/template/spec.py`](../../src/autooffice/deck/template/spec.py).
+   Daftar itu adalah kontrak 17 layout; menambah layout berarti mengubah
+   kontrak tersebut.
+2. Tambahkan blok `layouts.<id>` di
    [`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml).
-   Setiap row berisi `weight` dan urutan `slots`; jumlah span satu row maksimal
-   12.
+   Layout frame memakai `areas: [{name, x, y, width, height, surface?}]`;
+   layout grid memakai `rows` berbobot dan area dengan `row`, `column`,
+   `column_span`, serta `row_span` opsional.
 3. Pakai slot yang sudah ada, atau tambahkan slot global dengan `type`, `role`,
-   `span`, dan `sample`. Untuk `type: metric`, tambahkan juga `sample_label`.
+   dan `sample`. Untuk `type: metric`, tambahkan juga `sample_label`; untuk
+   `type: card`, tambahkan teks contoh internal kartu.
 4. Jalankan build, review visual kedua theme, lalu commit kedua PPTX dan
    `templates.sha256` bersama spec.
 5. Jalankan `uv run python tools/deck_template/build.py --check`.

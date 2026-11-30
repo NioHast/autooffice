@@ -8,7 +8,9 @@ import pytest
 
 from autooffice.design import DesignTokenError, resolve_theme
 from autooffice.design.theme import (
+    CardsTokens,
     CardTokens,
+    CardTypographyTokens,
     ChartPalette,
     CodeTokens,
     CoverTokens,
@@ -184,6 +186,31 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         padding_y_emu=228600,
         radius_ratio=0.06,
     )
+    assert theme.cards == CardsTokens(
+        rule_width_emu=457200,
+        rule_height_emu=36576,
+        rule_top_emu=228600,
+        kicker_top_emu=356616,
+        kicker_height_emu=146304,
+        title_top_emu=557784,
+        title_height_emu=548640,
+        body_top_emu=1161288,
+        body_height_emu=1371600,
+        metric_top_emu=2606040,
+        metric_height_emu=384048,
+        metric_label_top_emu=3035808,
+        metric_label_height_emu=146304,
+        source_top_emu=3309120,
+        source_height_emu=146304,
+        typography=CardTypographyTokens(
+            kicker_pt=10.0,
+            title_pt=18.0,
+            body_pt=14.0,
+            metric_pt=28.0,
+            metric_label_pt=10.0,
+            source_pt=10.0,
+        ),
+    )
     assert theme.note == NoteTokens(
         height_emu=621792,
         padding_x_emu=256032,
@@ -335,6 +362,7 @@ def test_resolved_theme_keeps_contract_shape() -> None:
         "spacing",
         "radius",
         "card",
+        "cards",
         "note",
         "cover",
         "slide_number",

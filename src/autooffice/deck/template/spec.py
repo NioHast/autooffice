@@ -50,6 +50,7 @@ LAYOUT_NAMES: tuple[str, ...] = (
     "chart-split",
     "comparison",
     "matrix",
+    "cards-3",
 )
 SLOT_KINDS: frozenset[str] = frozenset(
     {
@@ -64,6 +65,7 @@ SLOT_KINDS: frozenset[str] = frozenset(
         "matrix",
         "code",
         "quote",
+        "card",
     }
 )
 ROLE_NAMES: frozenset[str] = frozenset(
@@ -114,6 +116,11 @@ SLOT_KEYS = frozenset(
         "sample",
         "sample_label",
         "sample_text",
+        "sample_kicker",
+        "sample_body",
+        "sample_metric",
+        "sample_metric_label",
+        "sample_source",
         "required",
         "min_one",
         "status",
@@ -156,6 +163,11 @@ class SlotSpec:
     sample: str
     sample_label: str | None = None
     sample_text: str | None = None
+    sample_kicker: str | None = None
+    sample_body: str | None = None
+    sample_metric: str | None = None
+    sample_metric_label: str | None = None
+    sample_source: str | None = None
     role_text: str = "body"
     required: bool = False
     min_one: str | None = None
@@ -182,7 +194,7 @@ class LayoutSpec:
 
 @dataclass(frozen=True, slots=True)
 class Spec:
-    """Spec template lengkap: grid, 16 layout, dan metadata slot."""
+    """Spec template lengkap: grid, layout, dan metadata slot."""
 
     version: int
     columns: int
@@ -375,23 +387,53 @@ def _parse_anchor(mapping: Mapping[str, object], path: str) -> str | None:
     return anchor
 
 
+CARD_SAMPLE_KEYS: tuple[str, ...] = (
+    "sample_kicker",
+    "sample_body",
+    "sample_metric",
+    "sample_metric_label",
+    "sample_source",
+)
+
+
+def _card_samples(mapping: Mapping[str, object], path: str) -> dict[str, str]:
+    """Validasi seluruh teks contoh yang membentuk satu kartu cards-3."""
+    return {key: _text(_require(mapping, key, path), _field(path, key)) for key in CARD_SAMPLE_KEYS}
+
+
+def _reject_foreign_samples(
+    kind: str,
+    mapping: Mapping[str, object],
+    path: str,
+    allowed: tuple[str, ...],
+) -> None:
+    """Tolak kunci contoh yang bukan milik kind slot."""
+    for key in ("sample_label", "sample_text", *CARD_SAMPLE_KEYS):
+        if key not in mapping or key in allowed:
+            continue
+        owner = (
+            "card" if key in CARD_SAMPLE_KEYS else "metric" if key == "sample_label" else "matrix"
+        )
+        _fail(_field(path, key), f"hanya untuk slot {owner}")
+
+
 def _parse_slot_samples(
     kind: str,
     mapping: Mapping[str, object],
     path: str,
-) -> tuple[str | None, str | None, str]:
-    """Validasi sample_label, sample_text, dan role_text sesuai kind slot."""
+) -> tuple[str | None, str | None, str, dict[str, str] | None]:
+    """Validasi sample per kind slot dan role teks matrix."""
     sample_label: str | None = None
     sample_text: str | None = None
     role_text = "body"
+    card: dict[str, str] | None = None
     if kind == "metric":
         sample_label = _text(
             _require(mapping, "sample_label", path),
             _field(path, "sample_label"),
         )
-    elif "sample_label" in mapping:
-        _fail(_field(path, "sample_label"), "hanya untuk slot metric")
-    if kind == "matrix":
+        _reject_foreign_samples(kind, mapping, path, ("sample_label",))
+    elif kind == "matrix":
         sample_text = _text(
             _require(mapping, "sample_text", path),
             _field(path, "sample_text"),
@@ -404,12 +446,15 @@ def _parse_slot_samples(
                     _field(path, "role_text"),
                     f"role {role_text!r} tidak dikenal; pilihan: {choices}",
                 )
+        _reject_foreign_samples(kind, mapping, path, ("sample_text", "role_text"))
+    elif kind == "card":
+        card = _card_samples(mapping, path)
+        _reject_foreign_samples(kind, mapping, path, tuple(card))
     else:
-        if "sample_text" in mapping:
-            _fail(_field(path, "sample_text"), "hanya untuk slot matrix")
-        if "role_text" in mapping:
-            _fail(_field(path, "role_text"), "hanya untuk slot matrix")
-    return sample_label, sample_text, role_text
+        _reject_foreign_samples(kind, mapping, path, ())
+    if kind != "matrix" and "role_text" in mapping:
+        _fail(_field(path, "role_text"), "hanya untuk slot matrix")
+    return sample_label, sample_text, role_text, card
 
 
 def _parse_slot_flags(
@@ -478,7 +523,7 @@ def _parse_slot(name: str, value: object) -> SlotSpec:
         choices = ", ".join(sorted(ROLE_NAMES))
         _fail(_field(path, "role"), f"role {role!r} tidak dikenal; pilihan: {choices}")
     sample = _text(_require(mapping, "sample", path), _field(path, "sample"))
-    sample_label, sample_text, role_text = _parse_slot_samples(kind, mapping, path)
+    sample_label, sample_text, role_text, card = _parse_slot_samples(kind, mapping, path)
     required, min_one, status, field = _parse_slot_flags(kind, mapping, path)
     kinds = _parse_slot_kinds(kind, mapping, path)
     return SlotSpec(
@@ -488,6 +533,11 @@ def _parse_slot(name: str, value: object) -> SlotSpec:
         sample=sample,
         sample_label=sample_label,
         sample_text=sample_text,
+        sample_kicker=None if card is None else card["sample_kicker"],
+        sample_body=None if card is None else card["sample_body"],
+        sample_metric=None if card is None else card["sample_metric"],
+        sample_metric_label=None if card is None else card["sample_metric_label"],
+        sample_source=None if card is None else card["sample_source"],
         role_text=role_text,
         required=required,
         min_one=min_one,
@@ -953,9 +1003,64 @@ def matrix_text_rects(
     return (heading, (left, text_top, width, text_height))
 
 
+CARD_TEXT_ROLES: tuple[str, ...] = (
+    "kicker",
+    "title",
+    "body",
+    "metric",
+    "metric_label",
+    "source",
+)
+
+
+def card_rule_rect(
+    area: Area,
+    heights: Sequence[int],
+    grid: Grid,
+    theme: Theme,
+) -> tuple[int, int, int, int]:
+    """Rect garis aksen di dalam kartu cards-3."""
+    left, top, _, _ = surface_rect(area, heights, grid, theme)
+    cards = theme.cards
+    return (
+        left + theme.card.padding_x_emu,
+        top + cards.rule_top_emu,
+        cards.rule_width_emu,
+        cards.rule_height_emu,
+    )
+
+
+def card_text_rects(
+    area: Area,
+    heights: Sequence[int],
+    grid: Grid,
+    theme: Theme,
+) -> dict[str, tuple[int, int, int, int]]:
+    """Rect seluruh text box di dalam satu kartu cards-3.
+
+    Posisi vertikal berasal dari token ``cards`` relatif terhadap tepi atas
+    kartu. Padding kiri dan kanan memakai token ``card`` yang sama dengan
+    surface kartu.
+    """
+    left, top, width, height = surface_rect(area, heights, grid, theme)
+    cards = theme.cards
+    text_left = left + theme.card.padding_x_emu
+    text_width = width - 2 * theme.card.padding_x_emu
+    rects: dict[str, tuple[int, int, int, int]] = {}
+    for role in CARD_TEXT_ROLES:
+        role_top = getattr(cards, f"{role}_top_emu")
+        role_height = getattr(cards, f"{role}_height_emu")
+        rects[role] = (text_left, top + role_top, text_width, role_height)
+    bottom = max(rect[1] + rect[3] for rect in rects.values())
+    if text_width <= 0 or bottom + theme.card.padding_y_emu > top + height:
+        _fail("cards", f"komposisi kartu tidak muat pada area {area.name!r}")
+    return rects
+
+
 __all__ = [
     "ALIGN_NAMES",
     "ANCHOR_NAMES",
+    "CARD_TEXT_ROLES",
     "LAYOUT_NAMES",
     "ROLE_NAMES",
     "SLOT_KINDS",
@@ -968,6 +1073,8 @@ __all__ = [
     "Spec",
     "SpecError",
     "area_rect",
+    "card_rule_rect",
+    "card_text_rects",
     "default_spec",
     "load_spec",
     "matrix_text_rects",

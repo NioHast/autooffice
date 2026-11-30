@@ -147,6 +147,16 @@ layouts:
       - {name: q3, x: 0.9, y: 4.115, width: 5.7167, height: 2.065, surface: card}
       - {name: q4, x: 6.7167, y: 4.115, width: 5.7167, height: 2.065, surface: card}
       - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
+  cards-3:
+    frame: true
+    align: left
+    areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
+      - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
+      - {name: card1, x: 0.9, y: 1.95, width: 3.71, height: 4.03, surface: card}
+      - {name: card2, x: 4.81, y: 1.95, width: 3.71, height: 4.03, surface: card}
+      - {name: card3, x: 8.72, y: 1.95, width: 3.71, height: 4.03, surface: card}
+      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
 
 slots:
   # Teks judul dan pendukung.
@@ -199,3 +209,36 @@ slots:
   unit: {type: text, role: caption, sample: "Satuan", field: false}
   diagram1: {type: image, role: label, sample: "Diagram alur", required: true}
   image1: {type: image, role: label, sample: "Gambar: suasana kegiatan", required: true}
+
+  # Kartu cards-3: satu area per kartu, diisi dari field slide `cards` dan
+  # bukan field author per area. Seluruh teks contoh membentuk shape internal.
+  card1:
+    type: card
+    role: body
+    sample: "Judul kartu pertama"
+    sample_kicker: "PAPER UTAMA"
+    sample_body: "Ringkasan isi kartu yang menjelaskan konteks utama."
+    sample_metric: "114(1)"
+    sample_metric_label: "Engineering Proceedings"
+    sample_source: "DOI: 10.3390/engproc2025114010"
+    field: false
+  card2:
+    type: card
+    role: body
+    sample: "Judul kartu kedua"
+    sample_kicker: "METODE"
+    sample_body: "Ringkasan isi kartu yang menjelaskan konteks utama."
+    sample_metric: "114(1)"
+    sample_metric_label: "Engineering Proceedings"
+    sample_source: "DOI: 10.3390/engproc2025114010"
+    field: false
+  card3:
+    type: card
+    role: body
+    sample: "Judul kartu ketiga"
+    sample_kicker: "PENDAMPING"
+    sample_body: "Ringkasan isi kartu yang menjelaskan konteks utama."
+    sample_metric: "114(1)"
+    sample_metric_label: "Engineering Proceedings"
+    sample_source: "DOI: 10.3390/engproc2025114010"
+    field: false
