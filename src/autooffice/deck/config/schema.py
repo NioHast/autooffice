@@ -876,23 +876,6 @@ def _require_kicker(layout: str, mapping: Mapping[str, object], path: str) -> No
     )
 
 
-def _reject_list_notes(
-    layout: str,
-    mapping: Mapping[str, object],
-    path: str,
-) -> None:
-    """Tolak speaker note pada layout list."""
-    if layout != LIST_LAYOUT:
-        return
-    for key in ("note", "notes"):
-        if key in mapping:
-            _fail(
-                DECK_SCHEMA,
-                _field(path, key),
-                "layout list tidak menerima speaker note",
-            )
-
-
 def _slide(
     value: object,
     index: int,
@@ -921,7 +904,6 @@ def _slide(
     extra = {"cards"} if layout == CARDS_LAYOUT else set()
     allowed = SLIDE_FIELDS | {rule.name for rule in rules} | _cover_fields(layout) | extra
     _reject_unknown(mapping, frozenset(allowed), path)
-    _reject_list_notes(layout, mapping, path)
     _require_kicker(layout, mapping, path)
     notes = _slide_notes(mapping, path)
     cards = _slide_cards(layout, mapping, path)

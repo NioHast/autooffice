@@ -101,7 +101,7 @@ yang menerima `text`, `code`, dan `quote`, memakai urutan tetap:
 - `group1` sampai `group3`: array 1 sampai 5 teks untuk baris TOC bernomor.
   Nomor dihitung global oleh binder dan bukan bagian payload.
 - `items`: array 1 sampai 7 teks untuk layout `list`. Nomor dihitung binder;
-  layout ini tidak menerima `note`.
+  `note` adalah field slide speaker notes dan tidak memengaruhi payload ini.
 
 Payload ini tidak boleh memuat key lain. Schema menolak key asing dengan
 `DECK-UNKNOWN-KEY`.

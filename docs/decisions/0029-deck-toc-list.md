@@ -1,6 +1,6 @@
 # ADR 0029: Katalog 18 Layout, TOC Bernomor, dan Layout List
 
-- Status: diterima
+- Status: diterima; diamandemen (speaker note pada layout `list`)
 - Tanggal: 2026-11-30
 - Pemilik: deck owner
 - Keputusan terkunci: L02, L06
@@ -38,8 +38,8 @@ menutup ketiganya bersama penambahan layout `list` sebagai layout ke-18.
    ink, dan divider 1 px warna border theme.
 4. `list` adalah layout penuh halaman dengan `items` 1 sampai 7 butir. Baris
    memakai nomor 12 pt bold accent, teks 14 pt ink, dan divider 1 px. Baris
-   didistribusikan dari 1,95 sampai 6,86 inci. Layout ini tidak menerima
-   `note` atau alias `notes`.
+   didistribusikan dari 1,95 sampai 6,86 inci. `note` dan alias `notes`
+   mengikuti aturan speaker notes yang sama dengan layout lain.
 5. Wrap baris TOC/list dibatasi tiga baris. Overflow menghasilkan
    **DECK-FIT** pada `slides[N].groupX[i]` atau `slides[N].items[i]`.
 6. Schema menolak grup TOC di atas lima label, list tanpa butir atau di atas
@@ -58,6 +58,9 @@ menutup ketiganya bersama penambahan layout `list` sebagai layout ke-18.
   layout `list`, dan `closing` bergeser ke `s30`.
 - Nomor TOC bergantung pada urutan grup yang terisi, bukan pada indeks grup.
   Menghapus grup pertama membuat grup berikutnya mulai dari nomor 1.
+- `note` dan `notes` pada layout `list` menjadi speaker notes; `false` atau
+  field yang dihilangkan berarti tanpa notes. Speaker notes tidak memengaruhi
+  layout.
 - Distribusi baris berubah mengikuti jumlah butir. Test dan verifier memeriksa
   tinggi baris yang merata, bukan posisi baris tetap lima-slot.
 - Batas 5 dan 7 adalah error schema, bukan **DECK-FIT**; wrap dan tinggi hasil
@@ -73,9 +76,10 @@ menutup ketiganya bersama penambahan layout `list` sebagai layout ke-18.
   dua butir menyisakan ruang mati dan tampak tidak selesai.
 - **Menomori ulang dari 1 di setiap grup.** Ditolak karena daftar isi adalah
   satu urutan global, bukan tiga daftar terpisah.
-- **Mengizinkan `note` pada layout list.** Ditolak karena layout ini adalah
-  daftar penuh halaman; keterangan pembicara tetap dapat dipindah ke layout
-  lain yang mendukung notes.
+- **Melarang `note` pada layout list.** Diamandemen karena `note` adalah
+  speaker notes, bukan bar visual, sehingga tidak memengaruhi layout. Deck ERP
+  18 slide memakai `list` untuk Kesimpulan dan kehilangan note karena larangan
+  lama.
 - **Membiarkan sample lebih pendek dari jumlah baris shape.** Ditolak karena
   generator akan membuat baris tanpa teks contoh dan menyembunyikan kesalahan
   spec; sample wajib cukup untuk seluruh baris.

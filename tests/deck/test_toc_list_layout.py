@@ -238,6 +238,46 @@ def test_list_one_and_seven_items_fill_rows_without_notes(tmp_path: Path) -> Non
         assert str(text_run.font.color.rgb) == theme.colors.ink.lstrip("#").upper()  # type: ignore[attr-defined]
 
 
+def test_list_note_string_and_false_follow_speaker_notes(tmp_path: Path) -> None:
+    source = _write(
+        tmp_path,
+        _deck(
+            [
+                {
+                    "id": "s01",
+                    "layout": "list",
+                    "kicker": "DAFTAR",
+                    "title": "Dengan Catatan",
+                    "items": ["Satu"],
+                    "note": "Catatan pembicara untuk daftar.",
+                },
+                {
+                    "id": "s02",
+                    "layout": "list",
+                    "kicker": "DAFTAR",
+                    "title": "Tanpa Catatan",
+                    "items": ["Satu"],
+                    "note": False,
+                },
+            ]
+        ),
+    )
+    output = tmp_path / "out" / "deck.pptx"
+    deck = load_deck(source)
+
+    assert deck.slides[0].notes == "Catatan pembicara untuk daftar."
+    assert deck.slides[1].notes is None
+
+    build_deck(source, output)
+    verify_output(output, deck)
+
+    presentation = Presentation(str(output))
+    assert presentation.slides[0].notes_slide.notes_text_frame.text == (
+        "Catatan pembicara untuk daftar."
+    )
+    assert presentation.slides[1].has_notes_slide is False
+
+
 def test_numbered_rows_support_math(tmp_path: Path) -> None:
     source = _write(
         tmp_path,
@@ -319,7 +359,7 @@ def test_toc_rejects_six_items_and_unknown_keys(tmp_path: Path) -> None:
     _expect_error(foreign_area, DECK_UNKNOWN_KEY, "slides[0].items")
 
 
-def test_list_rejects_zero_eight_items_and_note(tmp_path: Path) -> None:
+def test_list_rejects_zero_and_eight_items(tmp_path: Path) -> None:
     empty = {
         "id": "s01",
         "layout": "list",
@@ -331,9 +371,6 @@ def test_list_rejects_zero_eight_items_and_note(tmp_path: Path) -> None:
 
     too_many = dict(empty, items=[f"Butir {number}" for number in range(1, 9)])
     _expect_error(_write(tmp_path, _deck([too_many])), DECK_SCHEMA, "slides[0].items")
-
-    noted = dict(empty, items=["Satu"], note="Tidak boleh")
-    _expect_error(_write(tmp_path, _deck([noted])), DECK_SCHEMA, "slides[0].note")
 
     foreign_area = dict(empty, items=["Satu"], group1=["Salah"])
     _expect_error(_write(tmp_path, _deck([foreign_area])), DECK_UNKNOWN_KEY, "slides[0].group1")

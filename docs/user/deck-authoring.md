@@ -118,9 +118,9 @@ koordinat. Nama area sudah menentukan tipe isi dan format teksnya. Contohnya
 Slot wajib harus ada. Slot opsional boleh dihilangkan. `toc` wajib punya
 minimal satu dari `group1` sampai `group3` dan tiap grup berisi 1 sampai 5
 label; `kpi` wajib punya minimal satu dari `kpi1` sampai `kpi4`. Layout `list`
-wajib memuat `items` berisi 1 sampai 7 butir dan tidak menerima `note`. Daftar
-lengkap area wajib dan opsional per layout ada di spec v2 dan divalidasi oleh
-`LAYOUT_RULES` di
+wajib memuat `items` berisi 1 sampai 7 butir; `note` menjadi speaker notes
+seperti layout lain. Daftar lengkap area wajib dan opsional per layout ada di
+spec v2 dan divalidasi oleh `LAYOUT_RULES` di
 [`schema.py`](../../src/autooffice/deck/config/schema.py).
 
 ## Area dan grid

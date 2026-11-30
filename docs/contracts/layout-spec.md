@@ -341,7 +341,7 @@ saat build.
 | Spec memuat 18 layout dan area wajib. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
 | Shape kartu `cards-3` lengkap, bergaris aksen, dan surface berada di belakang teks. | `tests/deck/test_cards_layout.py` |
 | TOC 2/5 label bernomor global, baris merata, divider, dan baris kosong hilang. | `tests/deck/test_toc_list_layout.py` |
-| Layout list 1/7 butir, nomor, divider, tanpa notes, dan overflow `items[i]`; TOC overflow `groupX[i]`. | `tests/deck/test_toc_list_layout.py` |
+| Layout list 1/7 butir, nomor, divider, speaker notes, dan overflow `items[i]`; TOC overflow `groupX[i]`. | `tests/deck/test_toc_list_layout.py` |
 | Area berada di dalam grid dan tidak bertumpuk. | `tests/deck/test_template_contract.py` |
 | Template kedua theme memenuhi placeholder. | `tests/deck/test_template_contract.py`, `check_deck_template.py` |
 | Placeholder asing atau duplikat ditolak. | `tests/deck/test_template_contract.py` |
