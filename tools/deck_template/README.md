@@ -41,7 +41,7 @@ lalu dibagi menurut bobot. Tidak ada koordinat EMU di spec.
 
 1. Tambahkan ID layout ke `LAYOUT_NAMES` di
    [`src/autooffice/deck/template/spec.py`](../../src/autooffice/deck/template/spec.py).
-   Daftar itu adalah kontrak 17 layout; menambah layout berarti mengubah
+   Daftar itu adalah kontrak 18 layout; menambah layout berarti mengubah
    kontrak tersebut.
 2. Tambahkan blok `layouts.<id>` di
    [`template-spec.yaml`](../../src/autooffice/deck/data/template-spec.yaml).

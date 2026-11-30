@@ -6,7 +6,7 @@ dan `hitam`. Baseline dipakai sebagai pembanding saat mengubah engine, filter,
 `reference.docx`, template deck, atau isi contoh; angka di sini bukan jaminan
 kualitas visual.
 
-Baseline deck v2 terakhir diukur pada konsolidasi demo 29 slide. Baseline DOCX
+Baseline deck v2 terakhir diukur pada konsolidasi demo 30 slide. Baseline DOCX
 terakhir diukur pada rebaseline 28 November
 2026 setelah figures dirender ulang dengan `-secure -nometadata`. Sebelumnya,
 rebaseline di branch `chore/rebaseline` mengukur deck setelah contoh memakai
@@ -184,11 +184,11 @@ byte-identik. Tabel ringkasan di bawah dihasilkan dari berkas itu oleh
 <!-- generated: baseline-hashes -->
 | Artefak | sha256 | Keterangan |
 | --- | --- | --- |
-| `examples/demo-deck/deck.yaml` | `50fdb21610ea5821a8e21e01a0f8b83ef88536e61a278c3437c7e011840edb33` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `indigo` |
-| `examples/demo-deck/deck.yaml` | `d848e948933de6644900eaa7f49bb1b75e56aab9939906b15c23389892c44c87` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `hitam` |
+| `examples/demo-deck/deck.yaml` | `a0dbec54776ac98ec405cdf8d3005f30e16786718b5e74c846029011b6e043aa` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `indigo` |
+| `examples/demo-deck/deck.yaml` | `1a0763e449936af8b77422ba070c9d42c417067e44eebb8d9f597e7aa20d401b` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `hitam` |
 | `src/autooffice/docx/data/formats/undip-msi/reference.docx` | `2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503` | Pin `REFERENCE_SHA256` kontrak package DOCX |
-| `template-hitam.pptx` | `ddc6adf7dfa59d07cc3ec92f8b576074e0cd728e80434e654682c1a48dee24a5` | Template deck tema `hitam` |
-| `template-indigo.pptx` | `ef177c3ad7558033e4bd3140ba5c2a3063a05763b7a05afd2767f8eba85ec293` | Template deck tema `indigo` |
+| `template-hitam.pptx` | `a8d4b129bfdab7ad1ad527ebf448c5354a4412ff9f7e43fb1cbb9dfaf7a7eeab` | Template deck tema `hitam` |
+| `template-indigo.pptx` | `a05b7b7fd7b75438b7d7b2f9906f06dc60c4f130c2ee2ac66ae021f998a4c7bd` | Template deck tema `indigo` |
 <!-- /generated -->
 
 Metpen diukur manual pada 2026-11-27 dari
@@ -197,7 +197,7 @@ itu berada di repo lain sehingga tidak dapat diverifikasi gate `deck-corpus`;
 hash tidak disalin di sini, tetapi diukur dari dua build terpisah yang `cmp`
 byte-identik.
 
-Demo v2 kini memakai isi contoh 29 slide: 4 chart, 3 tabel, 4 picture, dan
+Demo v2 kini memakai isi contoh 30 slide: 4 chart, 3 tabel, 4 picture, dan
 17 speaker notes. Metpen v2 memakai 0 chart, 3 tabel, 3 picture, dan 15 notes. Warning
 dibaca dari array `warnings` di `build.json`; keduanya kosong. Rename berkas
 demo tidak mengubah hash karena nama berkas input tidak masuk byte output.
@@ -206,6 +206,19 @@ demo tidak mengubah hash karena nama berkas input tidak masuk byte output.
 sudah ada di `figures/out/`; tidak ada render diagram saat gate. Bila baseline
 atau build tidak cocok, checker gagal. Mode ketat untuk verifikasi rilis
 mengikuti [quality-gates](quality-gates.md#langkah-gate).
+
+### Re-baseline TOC bernomor dan layout list
+
+Kedua template diregenerasi karena layout `toc` dan `list` sekarang memakai
+shape baris bernomor: nomor, teks, dan divider per baris. Hash baru dicatat di
+`templates.sha256`, bukan disalin ke dokumen ini.
+
+Demo berubah karena `s03` dan `s28` kini menampilkan baris TOC bernomor dan
+satu slide `list` baru (`s29`) menambah cakupan layout; `closing` bergeser ke
+`s30`. Jumlah slide menjadi 30, dengan jumlah chart, tabel, picture, dan notes
+tetap. Hash artefak baru dicatat di
+[`deck-baseline.json`](deck-baseline.json) dan dirujuk README demo; checker
+corpus membuktikan dua build byte-identik.
 
 Section re-baseline di bawah adalah catatan historis. Nama branch dan deck lama
 yang disebut di dalamnya bukan path aktif; satu-satunya sumber deck contoh

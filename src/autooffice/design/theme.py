@@ -191,6 +191,26 @@ class CardsTokens:
 
 
 @dataclass(frozen=True, slots=True)
+class TocTokens:
+    """Token baris TOC bernomor."""
+
+    number_pt: float
+    label_pt: float
+    number_width_emu: int
+    divider_emu: int
+
+
+@dataclass(frozen=True, slots=True)
+class ListTokens:
+    """Token baris layout list bernomor."""
+
+    number_pt: float
+    text_pt: float
+    number_width_emu: int
+    divider_emu: int
+
+
+@dataclass(frozen=True, slots=True)
 class SlideNumberTokens:
     """Rect dan ukuran teks nomor slide."""
 
@@ -245,6 +265,8 @@ class Theme:
     radius: RadiusTokens
     card: CardTokens
     cards: CardsTokens
+    toc: TocTokens
+    list: ListTokens
     cover: CoverTokens
     slide_number: SlideNumberTokens
     shadow: ShadowTokens
@@ -385,6 +407,18 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
                 metric_label_pt=tokens["cards"]["typography"]["metric_label_pt"],
                 source_pt=tokens["cards"]["typography"]["source_pt"],
             ),
+        ),
+        toc=TocTokens(
+            number_pt=tokens["toc"]["number_pt"],
+            label_pt=tokens["toc"]["label_pt"],
+            number_width_emu=tokens["toc"]["number_width_emu"],
+            divider_emu=tokens["toc"]["divider_emu"],
+        ),
+        list=ListTokens(
+            number_pt=tokens["list"]["number_pt"],
+            text_pt=tokens["list"]["text_pt"],
+            number_width_emu=tokens["list"]["number_width_emu"],
+            divider_emu=tokens["list"]["divider_emu"],
         ),
         cover=CoverTokens(
             bar_width_emu=tokens["cover"]["bar_width_emu"],

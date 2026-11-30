@@ -58,7 +58,7 @@ ditambah nama area layout. Field `blocks`, `rows`, `areas`, `span`, `defaults`,
 dan `id` block tidak ada di v2.
 
 - `id` wajib cocok `^s[0-9]{2,}$` dan unik.
-- `layout` wajib salah satu dari 17 nama di `LAYOUT_RULES`.
+- `layout` wajib salah satu dari 18 nama di `LAYOUT_RULES`.
 - `note` opsional, berupa teks tidak kosong atau `false`. Teks menjadi speaker
   notes PowerPoint. Hanya `false` atau field yang dihilangkan yang berarti
   tanpa notes; `null` dan string kosong (`""`) ditolak, demikian juga tipe
@@ -69,7 +69,10 @@ dan `id` block tidak ada di v2.
 - Key selain field slide harus nama area layout. Area asing ditolak.
 - Area wajib harus ada. Area opsional boleh dihilangkan. Tidak ada lagi area
   `note` di layout mana pun.
-- `toc` wajib punya minimal satu dari `group1`, `group2`, `group3`.
+- `toc` wajib punya minimal satu dari `group1`, `group2`, `group3`; tiap
+  grup berisi 1 sampai 5 label dan nomor ditampilkan global antargrup.
+- `list` wajib punya `items` berisi 1 sampai 7 teks. `note` dan `notes`
+  ditolak pada layout ini.
 - `kpi` wajib punya minimal satu dari `kpi1`, `kpi2`, `kpi3`, `kpi4`.
 - `cards-3` wajib punya field `cards` berisi tepat tiga item. Field
   `card1` sampai `card3` bukan field author; area itu diisi dari `cards`.
@@ -120,6 +123,12 @@ Sebagian slot menerima mapping, bukan string:
   `slides[N].cards[i].<kunci>`. Field `cards` pada layout lain ditolak
   `DECK-UNKNOWN-KEY`. Semua field kartu adalah teks biasa: math tidak
   diproses, sehingga `$5` dan `$x$` diterima dan dirender literal.
+- `group1` sampai `group3`: array 1 sampai 5 teks label. Nomor baris dihitung
+  binder secara global dari grup pertama yang terisi. Array kosong, lebih dari
+  lima item, atau key selain nama grup ditolak.
+- `items`: array 1 sampai 7 teks butir pada layout `list`. Nomor 1 sampai 7
+  dihitung binder. Array kosong, lebih dari tujuh item, atau `note` ditolak
+  `DECK-SCHEMA`.
 
 `code` dan `quote` adalah tipe block. `cards` bukan block: ia payload layout
 `cards-3` yang membentuk tiga kartu. Area yang menerima block mengikuti spec
@@ -136,9 +145,9 @@ code.
 - Semua teks wajib string tidak kosong setelah `strip`.
 - Teks tidak diurai sebagai inline Markdown oleh engine v2.
 - `$...$` dan `$$...$$` adalah sintaks math. Dolar literal memakai `\$`.
-- Math diproses pada teks, bullet, metric, dan `point`/`step`; tidak pada sel
-  tabel, field chart, `note`, transkrip, `code`, `quote`, atau field
-  `cards`.
+- Math diproses pada teks, bullet, metric, `point`/`step`, `group1` sampai
+  `group3`, dan `items`; tidak pada sel tabel, field chart, `note`, transkrip,
+  `code`, `quote`, atau field `cards`.
 - Pada `code`, `quote`, dan seluruh field kartu `cards`, teks disimpan
   literal: `$...$` tidak diproses dan tidak perlu di-escape. `Harga $5` tetap
   `Harga $5`; menulis `\$` akan menyimpan backslash secara literal.
@@ -178,8 +187,8 @@ code.
   `columns`; `size` hanya `s`, `m`, atau `l`. Varian teks tabel adalah `s`
   11 pt, `m` 13 pt (default), dan `l` 15 pt.
 - Semua angka chart finite; panjang `values` sama dengan `categories`.
-- Semua overflow tabel, code, dan quote menghasilkan `DECK-FIT`, bukan
-  warning yang tetap menulis output.
+- Semua overflow tabel, code, quote, body kartu, TOC, dan list menghasilkan
+  `DECK-FIT`, bukan warning yang tetap menulis output.
 - `DeckIR` tidak memuat path output, state Google, atau objek remote.
 
 ## Contoh minimal
@@ -222,7 +231,8 @@ slides:
 | Quote menyimpan `$...$` sebagai teks literal. | `tests/deck/test_schema.py` |
 | `cards-3` menerima tepat tiga kartu; item wajib `title` dan `body`; kunci asing dan `cards` pada layout lain ditolak. | `tests/deck/test_cards_layout.py` |
 | Field kartu adalah teks literal; `$5` dan `$x$` diterima tanpa math. | `tests/deck/test_cards_layout.py` |
-| Semua overflow tabel, code, quote, dan body kartu menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py` |
+| Semua overflow tabel, code, quote, body kartu, TOC, dan list menghasilkan DECK-FIT. | `tests/deck/test_build.py`, `tests/deck/test_components.py`, `tests/deck/test_cards_layout.py`, `tests/deck/test_toc_list_layout.py` |
+| TOC 1..5 label per grup dan list 1..7 butir membentuk baris bernomor global. | `tests/deck/test_toc_list_layout.py` |
 | `grid.columns` spec tidak sama dengan token theme ditolak `DECK-TEMPLATE`. | `tests/deck/test_template_contract.py` |
 | Path absolut, URL, `..`, dan ekstensi salah ditolak. | `tests/deck/test_schema.py` |
 | Math tidak berpasangan ditolak; teks tetap literal. | `tests/deck/test_schema.py`, `tests/deck/test_math.py` |

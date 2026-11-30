@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from ..errors import DECK_SCHEMA, DECK_UNKNOWN_KEY, DeckError
 from ..math.text import split_math
 from ..model.ir import BlockIR, CardIR, ChartIR, DeckIR, SeriesIR, SlideIR
-from ..template.spec import LAYOUT_NAMES, Spec, default_spec
+from ..template.spec import LAYOUT_NAMES, LIST_ROWS, TOC_GROUP_ROWS, Spec, default_spec
 
 SCHEMA_ID = "autooffice.deck/v2"
 THEME_NAMES: tuple[str, ...] = ("indigo", "hitam")
@@ -28,7 +28,11 @@ SLIDE_FIELDS = frozenset({"id", "layout", "note", "notes"})
 KICKER_SLOT = "kicker"
 COVER_FIELDS = frozenset({"role"})
 CARDS_LAYOUT = "cards-3"
+LIST_LAYOUT = "list"
 CARD_COUNT = 3
+TOC_GROUP_ITEMS_MAX = TOC_GROUP_ROWS
+LIST_ITEMS_MIN = 1
+LIST_ITEMS_MAX = LIST_ROWS
 CARD_FIELD_ORDER: tuple[str, ...] = (
     "kicker",
     "title",
@@ -140,6 +144,8 @@ BLOCK_KINDS = {
     "matrix": "matrix",
     "code": "code",
     "quote": "quote",
+    "toc_group": "toc_group",
+    "list_items": "list_items",
 }
 
 
@@ -252,9 +258,15 @@ def _string_list(
     return tuple(_text(item, _item(path, index)) for index, item in enumerate(raw))
 
 
-def _math_list(value: object, path: str) -> tuple[str, ...]:
+def _math_list(
+    value: object,
+    path: str,
+    *,
+    minimum: int = 1,
+    maximum: int | None = None,
+) -> tuple[str, ...]:
     """Validasi array teks tampil beserta pasangan dolar math."""
-    items = _string_list(value, path)
+    items = _string_list(value, path, minimum=minimum, maximum=maximum)
     for index, item in enumerate(items):
         split_math(item, path=_item(path, index))
     return items
@@ -669,6 +681,39 @@ def _cards_payload(value: object, path: str) -> tuple[CardIR, ...]:
     return tuple(_card_item(item, _item(path, index)) for index, item in enumerate(items))
 
 
+def _toc_group_payload(value: object, path: str) -> dict[str, object]:
+    """Validasi daftar label satu grup TOC bernomor."""
+    return {
+        "items": _math_list(
+            value,
+            path,
+            minimum=1,
+            maximum=TOC_GROUP_ITEMS_MAX,
+        )
+    }
+
+
+def _list_payload(value: object, path: str) -> dict[str, object]:
+    """Validasi daftar butir layout list bernomor."""
+    return {
+        "items": _math_list(
+            value,
+            path,
+            minimum=LIST_ITEMS_MIN,
+            maximum=LIST_ITEMS_MAX,
+        )
+    }
+
+
+def _item_list_payload(kind: str, value: object, path: str) -> dict[str, object]:
+    """Validasi payload daftar teks untuk bullets, TOC, atau list."""
+    if kind == "bullets":
+        return {"items": _math_list(value, path)}
+    if kind == "toc_group":
+        return _toc_group_payload(value, path)
+    return _list_payload(value, path)
+
+
 def _text_payload(value: object, path: str) -> dict[str, object]:
     """Validasi payload teks: string langsung atau mapping dengan field ``text``."""
     if not isinstance(value, Mapping):
@@ -756,8 +801,8 @@ def _block(rule: AreaRule, value: object, path: str) -> BlockIR:
     payload: dict[str, object]
     if kind == "text":
         payload = _text_payload(payload_value, path)
-    elif kind == "bullets":
-        payload = {"items": _math_list(payload_value, path)}
+    elif kind in {"bullets", "toc_group", "list_items"}:
+        payload = _item_list_payload(kind, payload_value, path)
     elif kind == "metric":
         payload = _metric_payload(payload_value, path, with_status=rule.status)
     elif kind in {"point", "step"}:
@@ -831,6 +876,23 @@ def _require_kicker(layout: str, mapping: Mapping[str, object], path: str) -> No
     )
 
 
+def _reject_list_notes(
+    layout: str,
+    mapping: Mapping[str, object],
+    path: str,
+) -> None:
+    """Tolak speaker note pada layout list."""
+    if layout != LIST_LAYOUT:
+        return
+    for key in ("note", "notes"):
+        if key in mapping:
+            _fail(
+                DECK_SCHEMA,
+                _field(path, key),
+                "layout list tidak menerima speaker note",
+            )
+
+
 def _slide(
     value: object,
     index: int,
@@ -859,6 +921,7 @@ def _slide(
     extra = {"cards"} if layout == CARDS_LAYOUT else set()
     allowed = SLIDE_FIELDS | {rule.name for rule in rules} | _cover_fields(layout) | extra
     _reject_unknown(mapping, frozenset(allowed), path)
+    _reject_list_notes(layout, mapping, path)
     _require_kicker(layout, mapping, path)
     notes = _slide_notes(mapping, path)
     cards = _slide_cards(layout, mapping, path)
@@ -959,12 +1022,16 @@ __all__ = [
     "IMAGE_SUFFIXES",
     "LAYOUT_NAMES",
     "LAYOUT_RULES",
+    "LIST_ITEMS_MAX",
+    "LIST_ITEMS_MIN",
+    "LIST_LAYOUT",
     "MAX_TABLE_COLUMNS",
     "MAX_TABLE_ROWS",
     "METRIC_STATUSES",
     "SCHEMA_ID",
     "TABLE_SIZES",
     "THEME_NAMES",
+    "TOC_GROUP_ITEMS_MAX",
     "AreaRule",
     "layout_rules",
     "min_one_groups",

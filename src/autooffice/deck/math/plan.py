@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from ..errors import DECK_UNSUPPORTED, DeckError
 from ..model.ir import BlockIR, DeckIR
+from ..template.spec import list_row_names, toc_group_row_names
 from .text import Segment, needs_rewrite, split_math
 
 
@@ -85,6 +86,24 @@ def _bullet_paragraphs(block: BlockIR, slide_index: int) -> tuple[MathParagraph,
     )
 
 
+def _numbered_shapes(block: BlockIR, slide_index: int) -> tuple[MathShape, ...]:
+    """Shape teks per baris untuk TOC atau list bernomor."""
+    shapes: list[MathShape] = []
+    for index, paragraph in enumerate(_bullet_paragraphs(block, slide_index)):
+        if block.kind == "toc_group":
+            shape_name = toc_group_row_names(block.slot, index + 1)[1]
+        else:
+            shape_name = list_row_names(index + 1)[1]
+        shape = _math_shape(
+            slide_index,
+            shape_name.removeprefix("ph_"),
+            (paragraph,),
+        )
+        if shape is not None:
+            shapes.append(shape)
+    return tuple(shapes)
+
+
 def _metric_shapes(block: BlockIR, slide_index: int) -> tuple[MathShape, ...]:
     """Shape nilai dan label untuk blok metric."""
     result: list[MathShape] = []
@@ -135,6 +154,8 @@ def math_shapes(deck: DeckIR) -> tuple[MathShape, ...]:
                 )
                 if shape is not None:
                     result.append(shape)
+            elif block.kind in {"toc_group", "list_items"}:
+                result.extend(_numbered_shapes(block, slide_index))
             elif block.kind == "metric":
                 result.extend(_metric_shapes(block, slide_index))
     return tuple(result)

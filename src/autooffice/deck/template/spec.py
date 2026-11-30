@@ -51,6 +51,7 @@ LAYOUT_NAMES: tuple[str, ...] = (
     "comparison",
     "matrix",
     "cards-3",
+    "list",
 )
 SLOT_KINDS: frozenset[str] = frozenset(
     {
@@ -66,6 +67,8 @@ SLOT_KINDS: frozenset[str] = frozenset(
         "code",
         "quote",
         "card",
+        "toc_group",
+        "list_items",
     }
 )
 ROLE_NAMES: frozenset[str] = frozenset(
@@ -109,6 +112,9 @@ AREA_KEYS = frozenset(
 FRAME_AREA_KEYS = frozenset({"name", "x", "y", "width", "height", "surface", "anchor", "text_box"})
 EMU_PER_INCH = 914400
 OVERLAP_TOLERANCE_EMU = 9144
+TOC_GROUP_ROWS = 5
+LIST_ROWS = 7
+NUMBERED_ROW_KINDS = frozenset({"toc_group", "list_items"})
 SLOT_KEYS = frozenset(
     {
         "type",
@@ -209,6 +215,16 @@ class Spec:
             if layout.layout_id == layout_id:
                 return layout
         raise KeyError(layout_id)
+
+
+@dataclass(frozen=True, slots=True)
+class NumberedRowLayout:
+    """Jumlah baris dan token baris bernomor satu area."""
+
+    rows: int
+    number_width_emu: int
+    divider_emu: int
+    inset_surface: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -984,6 +1000,92 @@ def text_rect(
     return (left, top, width, height)
 
 
+def toc_group_row_names(area_name: str, row: int) -> tuple[str, str, str]:
+    """Nama shape nomor, teks, dan divider satu baris grup TOC."""
+    return (
+        f"ph_{area_name}_num{row}",
+        f"ph_{area_name}_text{row}",
+        f"decor_{area_name}_div{row}",
+    )
+
+
+def toc_group_placeholder_names(area_name: str) -> tuple[str, ...]:
+    """Placeholder teks semua baris satu grup TOC."""
+    return tuple(
+        name
+        for row in range(1, TOC_GROUP_ROWS + 1)
+        for name in toc_group_row_names(area_name, row)[:2]
+    )
+
+
+def toc_group_decor_names(area_name: str) -> tuple[str, ...]:
+    """Nama divider semua baris satu grup TOC."""
+    return tuple(toc_group_row_names(area_name, row)[2] for row in range(1, TOC_GROUP_ROWS + 1))
+
+
+def list_row_names(row: int) -> tuple[str, str, str]:
+    """Nama shape nomor, teks, dan divider satu baris layout list."""
+    return (f"ph_item{row}_num", f"ph_item{row}_text", f"decor_item{row}_div")
+
+
+def list_placeholder_names() -> tuple[str, ...]:
+    """Placeholder teks semua baris layout list."""
+    return tuple(name for row in range(1, LIST_ROWS + 1) for name in list_row_names(row)[:2])
+
+
+def list_decor_names() -> tuple[str, ...]:
+    """Nama divider semua baris layout list."""
+    return tuple(list_row_names(row)[2] for row in range(1, LIST_ROWS + 1))
+
+
+def numbered_row_rects(
+    area: Area,
+    heights: Sequence[int],
+    grid: Grid,
+    theme: Theme,
+    layout: NumberedRowLayout,
+) -> tuple[
+    tuple[tuple[int, int, int, int], tuple[int, int, int, int], tuple[int, int, int, int]],
+    ...,
+]:
+    """Rect nomor, teks, dan divider per baris yang didistribusikan merata.
+
+    Tinggi satu baris dihitung dari batas band yang dibulatkan kumulatif agar
+    seluruh baris mengisi area tanpa celah pembulatan. Divider ditempatkan di
+    tepi bawah band. Bila ``layout.inset_surface`` benar, koordinat diinset
+    oleh padding kartu dari token ``card``.
+    """
+    if layout.rows <= 0:
+        _fail("layouts", "layout bernomor wajib memiliki minimal satu baris")
+    left, top, width, height = surface_rect(area, heights, grid, theme)
+    if layout.inset_surface and area.surface == "card":
+        left += theme.card.padding_x_emu
+        top += theme.card.padding_y_emu
+        width -= 2 * theme.card.padding_x_emu
+        height -= 2 * theme.card.padding_y_emu
+    if width <= layout.number_width_emu or height <= layout.divider_emu * layout.rows:
+        _fail("layouts", f"area bernomor {area.name!r} tidak cukup untuk {layout.rows} baris")
+    boundaries = [round(height * index / layout.rows) for index in range(layout.rows + 1)]
+    text_left = left + layout.number_width_emu
+    text_width = width - layout.number_width_emu
+    rects: list[
+        tuple[tuple[int, int, int, int], tuple[int, int, int, int], tuple[int, int, int, int]]
+    ] = []
+    for index in range(layout.rows):
+        row_top = top + boundaries[index]
+        row_height = boundaries[index + 1] - boundaries[index]
+        number = (left, row_top, layout.number_width_emu, row_height)
+        text = (text_left, row_top, text_width, row_height)
+        divider = (
+            left,
+            row_top + row_height - layout.divider_emu,
+            width,
+            layout.divider_emu,
+        )
+        rects.append((number, text, divider))
+    return tuple(rects)
+
+
 def matrix_text_rects(
     area: Area,
     heights: Sequence[int],
@@ -1074,13 +1176,17 @@ __all__ = [
     "ANCHOR_NAMES",
     "CARD_TEXT_ROLES",
     "LAYOUT_NAMES",
+    "LIST_ROWS",
+    "NUMBERED_ROW_KINDS",
     "ROLE_NAMES",
     "SLOT_KINDS",
     "SPEC_VERSION",
     "SURFACE_NAMES",
+    "TOC_GROUP_ROWS",
     "Area",
     "Grid",
     "LayoutSpec",
+    "NumberedRowLayout",
     "SlotSpec",
     "Spec",
     "SpecError",
@@ -1088,12 +1194,19 @@ __all__ = [
     "card_rule_rect",
     "card_text_rects",
     "default_spec",
+    "list_decor_names",
+    "list_placeholder_names",
+    "list_row_names",
     "load_spec",
     "matrix_text_rects",
+    "numbered_row_rects",
     "parse_spec",
     "row_heights",
     "row_rect",
     "surface_rect",
     "text_rect",
+    "toc_group_decor_names",
+    "toc_group_placeholder_names",
+    "toc_group_row_names",
     "validate_frame_bounds",
 ]

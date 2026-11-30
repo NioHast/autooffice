@@ -104,7 +104,7 @@ ditulis. Tidak ada token, path output, ID Google, atau state build di `meta`.
 ## Slide dan area
 
 Setiap slide wajib punya `id` berpola `^s[0-9]{2,}$` dan unik. Field `layout`
-wajib dan harus salah satu dari 17 nama layout. Field `note` opsional; isinya
+wajib dan harus salah satu dari 18 nama layout. Field `note` opsional; isinya
 menjadi speaker notes, bukan teks di kanvas. Semua layout non-cover wajib
 menulis `kicker`; cover menerima kicker opsional. Kicker wajib muat satu baris;
 build gagal **DECK-FIT** di `slides[N].kicker` bila kicker membungkus ke judul.
@@ -116,14 +116,16 @@ koordinat. Nama area sudah menentukan tipe isi dan format teksnya. Contohnya
 `table1` selalu tabel pada layout yang menyediakannya.
 
 Slot wajib harus ada. Slot opsional boleh dihilangkan. `toc` wajib punya
-minimal satu dari `group1` sampai `group3`; `kpi` wajib punya minimal satu dari
-`kpi1` sampai `kpi4`. Daftar lengkap area wajib dan opsional per layout ada di
-spec v2 dan divalidasi oleh `LAYOUT_RULES` di
+minimal satu dari `group1` sampai `group3` dan tiap grup berisi 1 sampai 5
+label; `kpi` wajib punya minimal satu dari `kpi1` sampai `kpi4`. Layout `list`
+wajib memuat `items` berisi 1 sampai 7 butir dan tidak menerima `note`. Daftar
+lengkap area wajib dan opsional per layout ada di spec v2 dan divalidasi oleh
+`LAYOUT_RULES` di
 [`schema.py`](../../src/autooffice/deck/config/schema.py).
 
 ## Area dan grid
 
-Spec v2 mendukung **grid areas** dan **frame absolut**. Katalog 17 layout
+Spec v2 mendukung **grid areas** dan **frame absolut**. Katalog 18 layout
 memakai frame untuk header yang konsisten: judul `0,78–1,80 in` dan konten
 mulai `1,95 in`. Layout grid tetap tersedia untuk data template lain:
 
@@ -186,6 +188,8 @@ spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
   `matrix` memakai empat objek kuadran.
 - `cards-3` menampilkan tiga kartu sejajar. Slide wajib memakai `kicker`,
   `title`, field `cards` berisi tepat tiga item, dan `note` speaker opsional.
+- `toc` menampilkan tiga kartu grup berisi baris bernomor; `list` menampilkan
+  satu kolom 1 sampai 7 butir bernomor tanpa speaker notes.
 - Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, atau
   `custom` di v2. `code` dan `quote` bukan layout; keduanya block yang
   ditempatkan pada area yang mendukung kind tersebut.
@@ -231,6 +235,38 @@ hierarki sendiri:
   `slides[N].cards[i].body`; tidak ada pengecilan font atau pemotongan teks.
 - Semua field kartu adalah teks biasa, bukan math. `$5` dan `$x$` diterima
   dan dirender literal; jangan menulis `\$` karena backslash ikut tersimpan.
+
+## TOC bernomor dan layout list
+
+`toc` dan `list` sama-sama memakai baris bernomor. Author hanya menulis array
+teks; nomor, posisi, dan divider dihasilkan binder.
+
+```yaml
+- id: s03
+  layout: toc
+  kicker: "PETA DECK"
+  title: "Peta Tiga Bagian"
+  group1: ["Dasar tampilan", "Struktur"]
+  group2: ["Data", "Chart", "Tabel"]
+
+- id: s29
+  layout: list
+  kicker: "DAFTAR BERNOMOR"
+  title: "Tujuh Butir"
+  items:
+    - "Butir pertama"
+    - "Butir kedua"
+```
+
+- `group1` sampai `group3` masing-masing menerima 1 sampai 5 label. Nomor
+  bersambung global antargrup; grup yang tidak ditulis tidak memakai nomor.
+- `list` wajib memuat `items` berisi 1 sampai 7 butir dan tidak menerima
+  `note` maupun alias `notes`.
+- Baris yang dipakai dibagi merata pada tinggi area; baris kosong dihapus.
+- Teks baris dibatasi tiga baris visual. Overflow menghasilkan **DECK-FIT**
+  pada `slides[N].groupX[i]` atau `slides[N].items[i]`.
+- Nomor memakai 12 pt bold accent pada kolom 0,5 inci; label TOC 15,5 pt ink,
+  teks list 14 pt ink, dan divider 1 px warna border theme.
 
 ## Bentuk slot khusus
 
@@ -534,7 +570,7 @@ masih diterima sebagai alias, tetapi jangan menulis keduanya bersamaan.
 
 `transcripts.md` opsional. Bila ada, setiap slide wajib punya tepat satu
 bagian, urutan bebas, dan mapping memakai ID slide. Kontrak lengkapnya ada di
-[kontrak transcript](../contracts/transcript.md). Contoh deck 29 slide tidak
+[kontrak transcript](../contracts/transcript.md). Contoh deck 30 slide tidak
 menyertakan berkas transkrip statis; berkas itu hanya ditambahkan bila deck
 memang memerlukan naskah pembicara.
 

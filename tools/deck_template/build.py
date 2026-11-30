@@ -37,19 +37,25 @@ from pptx.util import Emu, Pt
 
 from autooffice.deck.template.spec import (
     CARD_TEXT_ROLES,
+    LIST_ROWS,
+    TOC_GROUP_ROWS,
     Area,
     Grid,
     LayoutSpec,
+    NumberedRowLayout,
     SlotSpec,
     Spec,
     area_rect,
     card_rule_rect,
     card_text_rects,
+    list_row_names,
     load_spec,
     matrix_text_rects,
+    numbered_row_rects,
     row_heights,
     surface_rect,
     text_rect,
+    toc_group_row_names,
     validate_frame_bounds,
 )
 from autooffice.design.theme import Theme, resolve_theme
@@ -671,6 +677,146 @@ def _render_card(
         )
 
 
+def _numbered_style(theme: Theme, kind: str, role: str) -> TextStyle:
+    """Gaya nomor atau teks baris bernomor dari token toc/list."""
+    typography = theme.typography
+    if kind == "toc_group":
+        if role == "number":
+            size_pt, weight, color = (
+                theme.toc.number_pt,
+                typography.weights[2],
+                theme.colors.accent,
+            )
+        else:
+            size_pt, weight, color = (
+                theme.toc.label_pt,
+                typography.weights[0],
+                theme.colors.ink,
+            )
+    elif role == "number":
+        size_pt, weight, color = (
+            theme.list.number_pt,
+            typography.weights[2],
+            theme.colors.accent,
+        )
+    else:
+        size_pt, weight, color = (
+            theme.list.text_pt,
+            typography.weights[0],
+            theme.colors.ink,
+        )
+    return TextStyle(
+        family=typography.family,
+        size_pt=size_pt,
+        weight=weight,
+        color=color,
+        tracking_em=typography.tracking_em,
+        line_height=typography.line_height,
+    )
+
+
+def _numbered_names(kind: str, area_name: str) -> tuple[tuple[str, str, str], ...]:
+    """Nama nomor, teks, dan divider setiap baris bernomor."""
+    if kind == "toc_group":
+        return tuple(toc_group_row_names(area_name, row) for row in range(1, TOC_GROUP_ROWS + 1))
+    return tuple(list_row_names(row) for row in range(1, LIST_ROWS + 1))
+
+
+def _render_numbered_rows(
+    slide: Slide,
+    area: Area,
+    slot: SlotSpec,
+    theme: Theme,
+    heights: tuple[int, ...],
+    grid: Grid,
+    alignment: PP_ALIGN,
+    *,
+    kind: str,
+    start_number: int,
+) -> None:
+    """Render baris TOC atau list bernomor beserta divider-nya."""
+    if kind == "toc_group":
+        rows = TOC_GROUP_ROWS
+        number_width = theme.toc.number_width_emu
+        divider_height = theme.toc.divider_emu
+        inset_surface = True
+    else:
+        rows = LIST_ROWS
+        number_width = theme.list.number_width_emu
+        divider_height = theme.list.divider_emu
+        inset_surface = False
+    lines = slot.sample.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if len(lines) < rows:
+        raise TemplateError(
+            f"slot bernomor '{slot.name}' membutuhkan {rows} baris sample, ditemukan {len(lines)}"
+        )
+    names = _numbered_names(kind, slot.name)
+    rects = numbered_row_rects(
+        area,
+        heights,
+        grid,
+        theme,
+        NumberedRowLayout(
+            rows=rows,
+            number_width_emu=number_width,
+            divider_emu=divider_height,
+            inset_surface=inset_surface,
+        ),
+    )
+    number_style = _numbered_style(theme, kind, "number")
+    text_style = _numbered_style(theme, kind, "text")
+    for index, (row_names, row_rects) in enumerate(zip(names, rects, strict=True)):
+        divider_left, divider_top, divider_width, divider_row_height = row_rects[2]
+        divider = slide.shapes.add_shape(
+            MSO_SHAPE.RECTANGLE,
+            Emu(divider_left),
+            Emu(divider_top),
+            Emu(divider_width),
+            Emu(divider_row_height),
+        )
+        divider.name = row_names[2]
+        divider.shadow.inherit = False
+        divider.fill.solid()
+        divider.fill.fore_color.rgb = _rgb(theme.colors.border)
+        divider.line.fill.background()
+
+        number_left, number_top, number_row_width, number_row_height = row_rects[0]
+        number = slide.shapes.add_textbox(
+            Emu(number_left),
+            Emu(number_top),
+            Emu(number_row_width),
+            Emu(number_row_height),
+        )
+        number.name = row_names[0]
+        _set_text_frame(
+            number,
+            str(start_number + index),
+            number_style,
+            theme,
+            alignment=alignment,
+            vertical=MSO_ANCHOR.TOP,
+            absolute_line_spacing=True,
+        )
+
+        text_left, text_top, text_width, text_height = row_rects[1]
+        label = slide.shapes.add_textbox(
+            Emu(text_left),
+            Emu(text_top),
+            Emu(text_width),
+            Emu(text_height),
+        )
+        label.name = row_names[1]
+        _set_text_frame(
+            label,
+            lines[index],
+            text_style,
+            theme,
+            alignment=alignment,
+            vertical=MSO_ANCHOR.TOP,
+            absolute_line_spacing=True,
+        )
+
+
 def _render_layout(
     slide: Slide,
     layout: LayoutSpec,
@@ -682,6 +828,7 @@ def _render_layout(
         () if layout.frame else row_heights(layout.rows, grid.content_height_emu, grid.row_gap_emu)
     )
     alignment = _paragraph_alignment(layout.align)
+    toc_number = 1
     for area in layout.areas:
         slot = slots[area.name]
         if area.surface is not None:
@@ -697,7 +844,21 @@ def _render_layout(
                 height=height,
             )
         left, top, width, height = text_rect(area, heights, grid, theme)
-        if slot.kind == "card":
+        if slot.kind in {"toc_group", "list_items"}:
+            _render_numbered_rows(
+                slide,
+                area,
+                slot,
+                theme,
+                heights,
+                grid,
+                alignment,
+                kind=slot.kind,
+                start_number=toc_number if slot.kind == "toc_group" else 1,
+            )
+            if slot.kind == "toc_group":
+                toc_number += TOC_GROUP_ROWS
+        elif slot.kind == "card":
             _render_card(
                 slide,
                 area,

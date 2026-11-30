@@ -31,7 +31,7 @@ path field yang stabil.
 - Semua kasus kontrak deck lulus dan memeriksa kode error serta path field.
 - Pemeriksaan kontrak DOCX tetap berjalan tanpa pengurangan aturan.
 - Modul legacy deck tidak lagi menjadi syarat coverage kritis.
-- Kedua template tetap memiliki 17 layout, placeholder wajib, dan judul `ink`.
+- Kedua template tetap memiliki 18 layout, placeholder wajib, dan judul `ink`.
 
 ## Error mode
 
@@ -72,7 +72,7 @@ Total 48 kasus: 24 schema, 8 template, 8 chart, dan 8 state.
 | DECK-SCHEMA-22 | Blok `quote` diterima pada area `body`. |
 | DECK-SCHEMA-23 | Teks `code` kosong ditolak. |
 | DECK-SCHEMA-24 | Ukuran tabel asing ditolak. |
-| DECK-TEMPLATE-01 | Spec memuat 17 layout sesuai urutan. |
+| DECK-TEMPLATE-01 | Spec memuat 18 layout sesuai urutan. |
 | DECK-TEMPLATE-02 | Area wajib ada di setiap layout spec. |
 | DECK-TEMPLATE-03 | Kedua template lulus kontrak. |
 | DECK-TEMPLATE-04 | Shape asing pada template ditolak. |
@@ -123,4 +123,4 @@ Total 48 kasus: 24 schema, 8 template, 8 chart, dan 8 state.
 
 - Perubahan perilaku renderer, binder, dan adapter Google Slides.
 - Penghapusan fisik modul legacy deck; lane ini hanya melepas syarat coverage-nya.
-- Penambahan layout baru di luar 17 layout kontrak.
+- Penambahan layout baru di luar 18 layout kontrak.

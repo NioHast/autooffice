@@ -39,6 +39,7 @@ LAYOUT_ORDER = (
     "comparison",
     "matrix",
     "cards-3",
+    "list",
 )
 REQUIRED_SLOTS = {
     "cover": ("title", "author"),
@@ -70,6 +71,7 @@ REQUIRED_SLOTS = {
         "q4",
     ),
     "cards-3": ("kicker", "title"),
+    "list": ("kicker", "title", "items"),
 }
 NEW_LAYOUTS = (
     "prose",
@@ -79,6 +81,7 @@ NEW_LAYOUTS = (
     "comparison",
     "matrix",
     "cards-3",
+    "list",
 )
 MIN_ONE_OF = {
     "toc": ("group1", "group2", "group3"),
@@ -153,6 +156,17 @@ def _expected_shapes(spec: dict[str, object]) -> dict[str, dict[str, str]]:
                 shapes[f"ph_{area_name}_metric"] = str(slot["sample_metric"])
                 shapes[f"ph_{area_name}_metric_label"] = str(slot["sample_metric_label"])
                 shapes[f"ph_{area_name}_source"] = str(slot["sample_source"])
+            elif slot["type"] == "toc_group":
+                lines = str(slot["sample"]).split("\n")
+                start = 1 + 5 * (int(area_name.removeprefix("group")) - 1)
+                for row, line in enumerate(lines, start=1):
+                    shapes[f"ph_{area_name}_num{row}"] = str(start + row - 1)
+                    shapes[f"ph_{area_name}_text{row}"] = line
+            elif slot["type"] == "list_items":
+                lines = str(slot["sample"]).split("\n")
+                for row, line in enumerate(lines, start=1):
+                    shapes[f"ph_item{row}_num"] = str(row)
+                    shapes[f"ph_item{row}_text"] = line
             else:
                 shapes[f"ph_{area_name}"] = str(slot["sample"])
         expected[layout_id] = shapes
@@ -226,7 +240,7 @@ def test_template_catalog_contains_all_contract_layouts() -> None:
     spec = _load_spec()
 
     assert tuple(spec["layouts"]) == LAYOUT_ORDER
-    assert len(LAYOUT_ORDER) == 17
+    assert len(LAYOUT_ORDER) == 18
 
 
 @pytest.mark.parametrize("theme", THEME_NAMES)
@@ -308,6 +322,9 @@ def test_required_placeholders_are_present(theme: str) -> None:
     for slide, layout_id in zip(presentation.slides, LAYOUT_ORDER, strict=True):
         names = set(_shape_names(slide))
         for slot_id in REQUIRED_SLOTS[layout_id]:
+            if slot_id == "items":
+                assert "ph_item1_num" in names
+                continue
             assert any(
                 name in names
                 for name in (
@@ -320,7 +337,10 @@ def test_required_placeholders_are_present(theme: str) -> None:
         group = MIN_ONE_OF.get(layout_id, ())
         if group:
             assert any(
-                f"ph_{slot_id}" in names or f"ph_{slot_id}_value" in names for slot_id in group
+                f"ph_{slot_id}_num1" in names
+                or f"ph_{slot_id}" in names
+                or f"ph_{slot_id}_value" in names
+                for slot_id in group
             )
 
 

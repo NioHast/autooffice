@@ -1,8 +1,8 @@
 # Demo Deck AutoOffice
 
 `deck.yaml` adalah satu-satunya contoh deck yang didukung. Berkas ini memakai
-schema `autooffice.deck/v2`, berisi 29 slide dengan tema `indigo`, dan
-menampilkan 16 dari 17 layout, varian wajib, serta komponen author yang
+schema `autooffice.deck/v2`, berisi 30 slide dengan tema `indigo`, dan
+menampilkan 17 dari 18 layout, varian wajib, serta komponen author yang
 didukung engine. Layout `cards-3` tidak dipakai demo ini. Semua slide memakai
 kicker; field `note` menjadi speaker notes, bukan bar di kanvas. Isinya
 menjelaskan cara kerja deck v2, bukan data bisnis.
@@ -48,7 +48,7 @@ memakai direktori output terpisah agar output indigo tetap utuh.
 |---|---|---|---|
 | s01 | `cover` | Lengkap: subtitle, author, role | text |
 | s02 | `cover` | Minimal: title dan author | text |
-| s03 | `toc` | Tiga grup | text, bullets |
+| s03 | `toc` | Tiga grup bernomor | text, toc_group |
 | s04 | `content` | Butir dan speaker notes | text, bullets, notes |
 | s05 | `content` | Tanpa speaker notes | text, bullets |
 | s06 | `background` | Kicker dan tiga point ber-heading | text |
@@ -73,16 +73,18 @@ memakai direktori output terpisah agar output indigo tetap utuh.
 | s25 | `comparison` | Dua panel dan speaker notes | text, bullets, notes |
 | s26 | `comparison` | Dua panel tanpa speaker notes | text, bullets |
 | s27 | `matrix` | Empat kuadran | text |
-| s28 | `toc` | Satu grup | text, bullets |
-| s29 | `closing` | Contact dan speaker notes | text, notes |
+| s28 | `toc` | Satu grup bernomor | text, toc_group |
+| s29 | `list` | Tujuh butir bernomor tanpa notes | text, list_items |
+| s30 | `closing` | Contact dan speaker notes | text, notes |
 
 ## Cakupan
 
-- 16 layout unik: `cover`, `toc`, `content`, `background`, `flow`, `kpi`,
+- 17 layout unik: `cover`, `toc`, `content`, `background`, `flow`, `kpi`,
   `table`, `chart`, `diagram`, `closing`, `prose`, `image-full`, `image-split`,
-  `chart-split`, `comparison`, dan `matrix`. Layout `cards-3` dicakup test
-  layout, bukan demo.
-- Cover lengkap dan minimal; toc tiga grup dan satu grup.
+  `chart-split`, `comparison`, `matrix`, dan `list`. Layout `cards-3` dicakup
+  test layout, bukan demo.
+- Cover lengkap dan minimal; toc tiga grup dan satu grup bernomor; list
+  dengan tujuh butir.
 - KPI empat metrik dan satu metrik.
 - Content dengan speaker notes dan tanpa speaker notes; semua slide memakai
   kicker.
@@ -98,9 +100,11 @@ Komponen author yang dipakai:
 
 | Komponen | Jumlah | Slide |
 |---|---:|---|
-| text | 87 field | Semua slide |
-| notes | 17 field | s04, s08–s16, s18–s21, s25, s27, s29 |
-| bullets | 10 blok | s03, s04, s05, s25, s26, s28 |
+| text | 89 field | Semua slide |
+| notes | 17 field | s04, s08–s16, s18–s21, s25, s27, s30 |
+| bullets | 6 blok | s04, s05, s25, s26 |
+| toc_group | 4 grup | s03, s28 |
+| list_items | 1 slide | s29 |
 | metric | 5 | s08, s09 |
 | table | 3 | s10, s11, s12 |
 | chart | 4 | s13, s14, s15, s16 |
@@ -144,16 +148,16 @@ teks deck ini. Severity rule tidak diturunkan.
 Build indigo dijalankan dua kali dengan hasil hash yang sama:
 
 ```text
-output_sha256: 50fdb21610ea5821a8e21e01a0f8b83ef88536e61a278c3437c7e011840edb33
+output_sha256: a0dbec54776ac98ec405cdf8d3005f30e16786718b5e74c846029011b6e043aa
 warnings: []
-slide: 29
+slide: 30
 ```
 
 Build tema kedua juga berhasil:
 
 ```text
 theme: hitam
-output_sha256: d848e948933de6644900eaa7f49bb1b75e56aab9939906b15c23389892c44c87
+output_sha256: 1a0763e449936af8b77422ba070c9d42c417067e44eebb8d9f597e7aa20d401b
 warnings: []
-slide: 29
+slide: 30
 ```

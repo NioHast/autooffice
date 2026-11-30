@@ -24,19 +24,29 @@ from ..errors import DECK_TEMPLATE, DeckError
 from .spec import (
     CARD_TEXT_ROLES,
     LAYOUT_NAMES,
+    LIST_ROWS,
+    TOC_GROUP_ROWS,
     Area,
     Grid,
     LayoutSpec,
+    NumberedRowLayout,
     SlotSpec,
     Spec,
     SpecError,
     card_rule_rect,
     card_text_rects,
+    list_decor_names,
+    list_placeholder_names,
+    list_row_names,
     load_spec,
     matrix_text_rects,
+    numbered_row_rects,
     row_heights,
     surface_rect,
     text_rect,
+    toc_group_decor_names,
+    toc_group_placeholder_names,
+    toc_group_row_names,
     validate_frame_bounds,
 )
 
@@ -113,6 +123,10 @@ def _placeholder_names(area: Area, slot: SlotSpec) -> tuple[str, ...]:
         return (f"{PLACEHOLDER_PREFIX}{area.name}_heading", f"{PLACEHOLDER_PREFIX}{area.name}_text")
     if slot.kind == "card":
         return tuple(f"{PLACEHOLDER_PREFIX}{area.name}_{role}" for role in CARD_TEXT_ROLES)
+    if slot.kind == "toc_group":
+        return toc_group_placeholder_names(area.name)
+    if slot.kind == "list_items":
+        return list_placeholder_names()
     return (f"{PLACEHOLDER_PREFIX}{area.name}",)
 
 
@@ -164,6 +178,45 @@ def _matrix_rects(
     )
 
 
+def _numbered_expected_shapes(
+    area: Area,
+    slot: SlotSpec,
+    heights: tuple[int, ...],
+    grid: Grid,
+    theme: Theme,
+) -> tuple[_ExpectedShape, ...]:
+    """Rect seluruh nomor dan teks baris bernomor satu area."""
+    if slot.kind == "toc_group":
+        rows = TOC_GROUP_ROWS
+        number_width = theme.toc.number_width_emu
+        divider = theme.toc.divider_emu
+        inset = True
+        names = tuple(toc_group_row_names(area.name, row) for row in range(1, rows + 1))
+    else:
+        rows = LIST_ROWS
+        number_width = theme.list.number_width_emu
+        divider = theme.list.divider_emu
+        inset = False
+        names = tuple(list_row_names(row) for row in range(1, rows + 1))
+    rects = numbered_row_rects(
+        area,
+        heights,
+        grid,
+        theme,
+        NumberedRowLayout(
+            rows=rows,
+            number_width_emu=number_width,
+            divider_emu=divider,
+            inset_surface=inset,
+        ),
+    )
+    expected: list[_ExpectedShape] = []
+    for row_names, row_rects in zip(names, rects, strict=True):
+        expected.append(_ExpectedShape(name=row_names[0], rect=row_rects[0]))
+        expected.append(_ExpectedShape(name=row_names[1], rect=row_rects[1]))
+    return tuple(expected)
+
+
 def _expected_shapes(
     contract: _LayoutContract,
     slots: Mapping[str, SlotSpec],
@@ -188,6 +241,8 @@ def _expected_shapes(
                 )
                 for role in CARD_TEXT_ROLES
             )
+        elif slot.kind in {"toc_group", "list_items"}:
+            expected.extend(_numbered_expected_shapes(area, slot, heights, grid, theme))
         else:
             expected.append(
                 _ExpectedShape(
@@ -280,15 +335,49 @@ def _expected_decor(
     grid: Grid,
     theme: Theme,
 ) -> tuple[_ExpectedShape, ...]:
-    """Garis aksen kartu cards-3 yang diwajibkan spec."""
-    return tuple(
-        _ExpectedShape(
-            name=f"decor_{area.name}_rule",
-            rect=card_rule_rect(area, heights, grid, theme),
+    """Garis aksen kartu dan divider baris bernomor yang diwajibkan spec."""
+    expected: list[_ExpectedShape] = []
+    for area in contract.layout.areas:
+        slot = slots[area.name]
+        if slot.kind == "card":
+            expected.append(
+                _ExpectedShape(
+                    name=f"decor_{area.name}_rule",
+                    rect=card_rule_rect(area, heights, grid, theme),
+                )
+            )
+            continue
+        if slot.kind not in {"toc_group", "list_items"}:
+            continue
+        if slot.kind == "toc_group":
+            rows = TOC_GROUP_ROWS
+            number_width = theme.toc.number_width_emu
+            divider = theme.toc.divider_emu
+            inset = True
+            decor_names = toc_group_decor_names(area.name)
+        else:
+            rows = LIST_ROWS
+            number_width = theme.list.number_width_emu
+            divider = theme.list.divider_emu
+            inset = False
+            decor_names = list_decor_names()
+        rects = numbered_row_rects(
+            area,
+            heights,
+            grid,
+            theme,
+            NumberedRowLayout(
+                rows=rows,
+                number_width_emu=number_width,
+                divider_emu=divider,
+                inset_surface=inset,
+            ),
         )
-        for area in contract.layout.areas
-        if slots[area.name].kind == "card"
-    )
+        expected.extend(
+            _ExpectedShape(name=name, rect=row_rects[2])
+            for name, row_rects in zip(decor_names, rects, strict=True)
+        )
+    return tuple(expected)
 
 
 def _decor_violations(
@@ -307,7 +396,11 @@ def _decor_violations(
             context.grid.row_gap_emu,
         )
     )
-    shapes = {shape.name: shape for shape in slide.shapes if shape.name.startswith("decor_card")}
+    shapes = {
+        shape.name: shape
+        for shape in slide.shapes
+        if shape.name.startswith(("decor_card", "decor_group", "decor_item"))
+    }
     expected = _expected_decor(
         contract,
         context.slots,

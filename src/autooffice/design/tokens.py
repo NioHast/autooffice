@@ -44,6 +44,8 @@ _TOKEN_KEYS = (
     "radius",
     "card",
     "cards",
+    "toc",
+    "list",
     "cover",
     "slide_number",
     "shadow",
@@ -223,6 +225,24 @@ class CardsData(TypedDict):
     typography: CardTypographyData
 
 
+class TocData(TypedDict):
+    """Ukuran nomor dan label baris TOC, lebar kolom nomor, dan divider."""
+
+    number_pt: float
+    label_pt: float
+    number_width_emu: int
+    divider_emu: int
+
+
+class ListData(TypedDict):
+    """Ukuran nomor dan teks baris list, lebar kolom nomor, dan divider."""
+
+    number_pt: float
+    text_pt: float
+    number_width_emu: int
+    divider_emu: int
+
+
 class SlideNumberData(TypedDict):
     """Rect dan ukuran teks nomor slide."""
 
@@ -280,6 +300,8 @@ class TokensData(TypedDict):
     radius: RadiusData
     card: CardData
     cards: CardsData
+    toc: TocData
+    list: ListData
     cover: CoverGeometryData
     slide_number: SlideNumberData
     shadow: ShadowData
@@ -720,6 +742,36 @@ def _validate_cards(mapping: Mapping[str, object], where: str) -> CardsData:
     )
 
 
+def _validate_toc(mapping: Mapping[str, object], where: str) -> TocData:
+    """Validasi token baris TOC bernomor."""
+    _require_exact(
+        mapping,
+        ("number_pt", "label_pt", "number_width_emu", "divider_emu"),
+        where,
+    )
+    return TocData(
+        number_pt=_positive_number(mapping, "number_pt", where),
+        label_pt=_positive_number(mapping, "label_pt", where),
+        number_width_emu=_integer(mapping, "number_width_emu", where),
+        divider_emu=_integer(mapping, "divider_emu", where),
+    )
+
+
+def _validate_list(mapping: Mapping[str, object], where: str) -> ListData:
+    """Validasi token baris layout list bernomor."""
+    _require_exact(
+        mapping,
+        ("number_pt", "text_pt", "number_width_emu", "divider_emu"),
+        where,
+    )
+    return ListData(
+        number_pt=_positive_number(mapping, "number_pt", where),
+        text_pt=_positive_number(mapping, "text_pt", where),
+        number_width_emu=_integer(mapping, "number_width_emu", where),
+        divider_emu=_integer(mapping, "divider_emu", where),
+    )
+
+
 def _validate_slide_number(mapping: Mapping[str, object], where: str) -> SlideNumberData:
     _require_exact(
         mapping,
@@ -798,6 +850,8 @@ def load_tokens() -> TokensData:
         radius=_validate_radius(_mapping(data["radius"], "tokens.radius"), "tokens.radius"),
         card=_validate_card(_mapping(data["card"], "tokens.card"), "tokens.card"),
         cards=_validate_cards(_mapping(data["cards"], "tokens.cards"), "tokens.cards"),
+        toc=_validate_toc(_mapping(data["toc"], "tokens.toc"), "tokens.toc"),
+        list=_validate_list(_mapping(data["list"], "tokens.list"), "tokens.list"),
         cover=_validate_cover_geometry(_mapping(data["cover"], "tokens.cover"), "tokens.cover"),
         slide_number=_validate_slide_number(
             _mapping(data["slide_number"], "tokens.slide_number"),

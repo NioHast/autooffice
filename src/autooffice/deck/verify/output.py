@@ -16,9 +16,17 @@ from pptx.oxml.ns import qn
 from ...design.theme import Theme, resolve_theme
 from ..config.schema import CARD_COUNT, CARD_FIELD_ORDER
 from ..errors import DECK_OUTPUT, DeckError
+from ..math.text import split_math
 from ..math.verify import verify_math
 from ..model.ir import DeckIR, SlideIR
-from ..template.spec import SlotSpec, default_spec
+from ..template.spec import (
+    LIST_ROWS,
+    TOC_GROUP_ROWS,
+    SlotSpec,
+    default_spec,
+    list_row_names,
+    toc_group_row_names,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -578,6 +586,254 @@ def _card_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
     return violations
 
 
+@dataclass(frozen=True, slots=True)
+class _NumberedArea:
+    """Geometri dan token satu area baris bernomor."""
+
+    name: str
+    kind: str
+    rows: int
+    names: tuple[tuple[str, str, str], ...]
+    number_pt: float
+    text_pt: float
+    divider_emu: int
+    divider_color: str
+
+
+@dataclass(frozen=True, slots=True)
+class _NumberedTextExpectation:
+    """Teks dan gaya yang diharapkan pada satu shape baris bernomor."""
+
+    text: str
+    size_pt: float
+    color: str
+    bold: bool
+    prefix: str
+    label: str
+
+
+@dataclass(frozen=True, slots=True)
+class _NumberedDividerExpectation:
+    """Konteks pemeriksaan divider satu baris bernomor."""
+
+    area: _NumberedArea
+    prefix: str
+    label: str
+
+
+def _renamed_row(names: tuple[str, str, str]) -> tuple[str, str, str]:
+    """Nama baris output tanpa prefix placeholder."""
+    return (
+        names[0].removeprefix("ph_"),
+        names[1].removeprefix("ph_"),
+        names[2].removeprefix("ph_"),
+    )
+
+
+def _numbered_area(area_name: str, kind: str, theme: Theme) -> _NumberedArea:
+    """Bentuk kontrak area bernomor dari kind slot dan token theme."""
+    if kind == "toc_group":
+        return _NumberedArea(
+            name=area_name,
+            kind=kind,
+            rows=TOC_GROUP_ROWS,
+            names=tuple(
+                _renamed_row(toc_group_row_names(area_name, row))
+                for row in range(1, TOC_GROUP_ROWS + 1)
+            ),
+            number_pt=theme.toc.number_pt,
+            text_pt=theme.toc.label_pt,
+            divider_emu=theme.toc.divider_emu,
+            divider_color=theme.colors.border,
+        )
+    return _NumberedArea(
+        name=area_name,
+        kind=kind,
+        rows=LIST_ROWS,
+        names=tuple(_renamed_row(list_row_names(row)) for row in range(1, LIST_ROWS + 1)),
+        number_pt=theme.list.number_pt,
+        text_pt=theme.list.text_pt,
+        divider_emu=theme.list.divider_emu,
+        divider_color=theme.colors.border,
+    )
+
+
+def _numbered_areas(slide_ir: SlideIR, theme: Theme) -> tuple[_NumberedArea, ...]:
+    """Seluruh area bernomor pada layout slide, mengikuti urutan area spec."""
+    spec = default_spec()
+    layout = spec.layout(slide_ir.layout)
+    areas: list[_NumberedArea] = []
+    for area in layout.areas:
+        kind = spec.slots[area.name].kind
+        if kind in {"toc_group", "list_items"}:
+            areas.append(_numbered_area(area.name, kind, theme))
+    return tuple(areas)
+
+
+def _numbered_text_violations(
+    shape: Any,
+    expectation: _NumberedTextExpectation,
+) -> list[str]:
+    """Periksa teks dan gaya satu shape baris bernomor."""
+    violations: list[str] = []
+    if not shape.has_text_frame:
+        return [f"{expectation.prefix} {expectation.label} tidak memiliki text frame"]
+    visible = "".join(
+        segment.value for segment in split_math(expectation.text) if segment.kind == "text"
+    )
+    if shape.text_frame.text != visible:
+        violations.append(
+            f"{expectation.prefix} {expectation.label} "
+            f"{shape.text_frame.text!r} tidak sama dengan IR {expectation.text!r}"
+        )
+    runs = shape.text_frame.paragraphs[0].runs if shape.text_frame.paragraphs else ()
+    if not runs:
+        return [*violations, f"{expectation.prefix} {expectation.label} tidak memiliki run teks"]
+    run = runs[0]
+    if run.font.size is None or abs(run.font.size.pt - expectation.size_pt) > 0.01:
+        actual = None if run.font.size is None else run.font.size.pt
+        violations.append(
+            f"{expectation.prefix} {expectation.label} memakai {actual} pt, "
+            f"wajib {expectation.size_pt} pt"
+        )
+    if run.font.bold is not expectation.bold:
+        violations.append(
+            f"{expectation.prefix} {expectation.label} bold {run.font.bold!r}, "
+            f"wajib {expectation.bold!r}"
+        )
+    try:
+        actual_color = str(run.font.color.rgb).upper()
+    except AttributeError, TypeError:
+        actual_color = ""
+    expected_color = expectation.color.lstrip("#").upper()
+    if actual_color != expected_color:
+        violations.append(
+            f"{expectation.prefix} {expectation.label} berwarna {actual_color}, "
+            f"wajib {expected_color}"
+        )
+    return violations
+
+
+def _numbered_divider_violations(
+    divider: Any,
+    number: Any,
+    text: Any,
+    expectation: _NumberedDividerExpectation,
+) -> list[str]:
+    """Periksa divider baris: ukuran token, lebar, dan posisi di tepi bawah."""
+    area = expectation.area
+    violations: list[str] = []
+    if abs(divider.height - area.divider_emu) > 127:
+        violations.append(
+            f"{expectation.prefix} {expectation.label} divider {divider.height} EMU, "
+            f"wajib {area.divider_emu} EMU"
+        )
+    if divider.left != number.left or abs(divider.width - (number.width + text.width)) > 1:
+        violations.append(
+            f"{expectation.prefix} {expectation.label} divider tidak selebar baris nomor dan teks"
+        )
+    if abs((divider.top + divider.height) - (text.top + text.height)) > 1:
+        violations.append(
+            f"{expectation.prefix} {expectation.label} divider tidak berada di tepi bawah baris"
+        )
+    try:
+        actual_color = str(divider.fill.fore_color.rgb).upper()
+    except AttributeError, TypeError:
+        actual_color = ""
+    expected_color = area.divider_color.lstrip("#").upper()
+    if actual_color != expected_color:
+        violations.append(
+            f"{expectation.prefix} {expectation.label} divider berwarna {actual_color}, "
+            f"wajib border {expected_color}"
+        )
+    return violations
+
+
+def _numbered_violations(
+    slide: Any,
+    slide_ir: SlideIR,
+    theme: Theme,
+    prefix: str,
+) -> list[str]:
+    """Periksa jumlah baris, nomor global, teks, dan divider area bernomor."""
+    areas = _numbered_areas(slide_ir, theme)
+    if not areas:
+        return []
+    shapes = {shape.name: shape for shape in slide.shapes}
+    blocks = {block.slot: block for block in slide_ir.blocks}
+    violations: list[str] = []
+    next_number = 1
+    for area in areas:
+        block = blocks.get(area.name)
+        raw_items = () if block is None else _payload_items(block)
+        used = len(raw_items)
+        actual_names = {name for row_names in area.names for name in row_names if name in shapes}
+        expected_names = {name for row_names in area.names[:used] for name in row_names}
+        missing = sorted(expected_names - actual_names)
+        extra = sorted(actual_names - expected_names)
+        if missing:
+            violations.append(f"{prefix} area {area.name!r} kehilangan baris {missing!r}")
+        if extra:
+            violations.append(f"{prefix} area {area.name!r} menyisakan baris {extra!r}")
+        for index, item in enumerate(raw_items):
+            row_names = area.names[index]
+            label = f"baris {area.name}[{index}]"
+            number = shapes.get(row_names[0])
+            text = shapes.get(row_names[1])
+            divider = shapes.get(row_names[2])
+            if number is not None:
+                violations.extend(
+                    _numbered_text_violations(
+                        number,
+                        _NumberedTextExpectation(
+                            text=str(next_number + index),
+                            size_pt=area.number_pt,
+                            color=theme.colors.accent,
+                            bold=True,
+                            prefix=prefix,
+                            label=f"{label} nomor",
+                        ),
+                    )
+                )
+            if text is not None:
+                violations.extend(
+                    _numbered_text_violations(
+                        text,
+                        _NumberedTextExpectation(
+                            text=item,
+                            size_pt=area.text_pt,
+                            color=theme.colors.ink,
+                            bold=False,
+                            prefix=prefix,
+                            label=f"{label} teks",
+                        ),
+                    )
+                )
+            if divider is not None and number is not None and text is not None:
+                violations.extend(
+                    _numbered_divider_violations(
+                        divider,
+                        number,
+                        text,
+                        _NumberedDividerExpectation(
+                            area=area,
+                            prefix=prefix,
+                            label=label,
+                        ),
+                    )
+                )
+        next_number += used
+    return violations
+
+
+def _payload_items(block: Any) -> tuple[str, ...]:
+    """Ambil array item dari payload block bernomor."""
+    value = block.payload.get("items")
+    if not isinstance(value, (list, tuple)):
+        return ()
+    return tuple(str(item) for item in value)
+
+
 def _picture_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
     """Periksa picture gambar dan kesamaan descr dengan alt IR."""
     violations: list[str] = []
@@ -839,6 +1095,8 @@ def _chart_violations(
 
 def _notes_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
     """Periksa speaker notes persis sama dengan payload note."""
+    if slide_ir.layout == "list" and slide_ir.notes is not None:
+        return [f"{prefix} layout list tidak menerima speaker note"]
     if slide_ir.notes is None:
         if slide.has_notes_slide:
             return [f"{prefix} memuat notes slide tanpa payload note"]
@@ -895,6 +1153,7 @@ def _slide_violations(
         if part in texts and part not in expected_texts:
             violations.append(f"{prefix} memuat teks contoh {part!r}")
     violations.extend(_card_violations(slide, slide_ir, prefix))
+    violations.extend(_numbered_violations(slide, slide_ir, theme, prefix))
     violations.extend(_table_violations(slide, slide_ir, prefix, theme))
     violations.extend(_picture_violations(slide, slide_ir, prefix))
     violations.extend(_chart_violations(slide, slide_ir, theme, prefix))
@@ -928,8 +1187,11 @@ def _chart_part_violations(path: Path, deck: DeckIR) -> list[str]:
     return violations
 
 
-def verify_output(path: Path, deck: DeckIR) -> None:
-    """Buka output dengan python-pptx dan lempar DECK-OUTPUT bila melanggar."""
+def verify_output(path: Path, deck: DeckIR, *, theme: str | None = None) -> None:
+    """Buka output dengan python-pptx dan lempar DECK-OUTPUT bila melanggar.
+
+    ``theme`` opsional menunjuk theme build aktual; default adalah theme di IR.
+    """
     try:
         presentation = Presentation(str(path))
     except (OSError, PackageNotFoundError, ValueError, KeyError, zipfile.BadZipFile) as error:
@@ -941,9 +1203,9 @@ def verify_output(path: Path, deck: DeckIR) -> None:
         violations.append(
             f"jumlah slide {len(presentation.slides)} tidak sama dengan IR {len(deck.slides)}"
         )
-    theme = resolve_theme(deck.theme_name)
+    resolved = resolve_theme(theme if theme is not None else deck.theme_name)
     for index, (slide, slide_ir) in enumerate(zip(presentation.slides, deck.slides, strict=False)):
-        violations.extend(_slide_violations(slide, slide_ir, index, theme))
+        violations.extend(_slide_violations(slide, slide_ir, index, resolved))
     violations.extend(_chart_part_violations(path, deck))
     violations.extend(verify_math(path, deck))
     if violations:

@@ -28,7 +28,14 @@ from autooffice.deck.template.contract import (
     THEME_NAMES,
     check_template,
 )
-from autooffice.deck.template.spec import CARD_TEXT_ROLES, Spec, SpecError, load_spec
+from autooffice.deck.template.spec import (
+    CARD_TEXT_ROLES,
+    Spec,
+    SpecError,
+    list_placeholder_names,
+    load_spec,
+    toc_group_placeholder_names,
+)
 from autooffice.design.theme import resolve_theme
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -76,6 +83,10 @@ def _expected_placeholders(spec: Spec, layout_id: str) -> tuple[str, ...]:
             result.extend((f"ph_{area.name}_heading", f"ph_{area.name}_text"))
         elif slot.kind == "card":
             result.extend(f"ph_{area.name}_{role}" for role in CARD_TEXT_ROLES)
+        elif slot.kind == "toc_group":
+            result.extend(toc_group_placeholder_names(area.name))
+        elif slot.kind == "list_items":
+            result.extend(list_placeholder_names())
         else:
             result.append(f"ph_{area.name}")
     return tuple(result)
