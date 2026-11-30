@@ -190,8 +190,8 @@ byte-identik. Tabel ringkasan di bawah dihasilkan dari berkas itu oleh
 | `examples/demo-deck/deck.yaml` | `7623611e6e475e4dedf8a6bd1c752033902d71b29b726353dee8adedc78ddb75` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `indigo` |
 | `examples/demo-deck/deck.yaml` | `356abbfee2a2cc2526367c36110f9a9dfaafbd06101349952a24f1d82ff691d5` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `hitam` |
 | `src/autooffice/docx/data/formats/undip-msi/reference.docx` | `2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503` | Pin `REFERENCE_SHA256` kontrak package DOCX |
-| `template-hitam.pptx` | `6a6e37ddc00c19b00a4f61a60f86910c2960e3fa74d0c1be6f32f682abac5631` | Template deck tema `hitam` |
-| `template-indigo.pptx` | `0928e32650557ca2e55660355bb30c3528a7d65d67a52e788d123ef39f701fd8` | Template deck tema `indigo` |
+| `template-hitam.pptx` | `5b6ee3b2fe9414d9b4771be67125a3de146f3b6be85959ce081c8fc604288a52` | Template deck tema `hitam` |
+| `template-indigo.pptx` | `5143d534ec8ae61cd237b048876b56aef7d237eb2a001305c8dc1c107064cab1` | Template deck tema `indigo` |
 <!-- /generated -->
 
 Metpen diukur manual pada 2026-11-27 dari
@@ -448,9 +448,26 @@ picture, notes, dan warning sama. Demo indigo dan hitam dibangun dua kali ke
 direktori berbeda dan byte-identik; hash baru dicatat di
 [`deck-baseline.json`](deck-baseline.json). Baseline DOCX tidak berubah.
 
+### Re-baseline geometri teks image-split-cards
+
+Token `split_cards` diperbaiki karena body dan bullets sebelumnya hanya
+mendapat 0,42 in pada kartu 2,35 in, sehingga isi harus dipadatkan ekstrem.
+Kini kicker 0,08–0,22 in, title 0,24–0,54 in, body dan bullets berbagi area
+0,55–1,60 in, metric 1,65–1,97 in, metric label 1,68–1,82 in, dan source
+1,92–2,06 in. Karena body dan bullets memakai satu area, schema hanya
+mengizinkan salah satunya per kartu.
+
+Kedua template diregenerasi sehingga hash `templates.sha256` berubah. Demo
+tidak memakai `image-split-cards` dan layout yang tidak dipakai tidak ikut ke
+dalam paket keluaran, sehingga kedua artefak demo tetap byte-identik dengan
+baseline sebelumnya; [`deck-baseline.json`](deck-baseline.json) tidak berubah.
+Kedua demo dibangun dua kali ke direktori berbeda dan `cmp` byte-identik;
+warning kosong. Baseline DOCX tidak berubah.
+
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-30 untuk rebaseline layout `cards-2` dan
+- Tanggal 2026-12-01 untuk rebaseline geometri teks `image-split-cards`;
+  2026-11-30 untuk rebaseline layout `cards-2` dan
   `image-split-cards`, serta rebaseline kartu `cards-3` tanpa strip dan `prose`
   tanpa kartu; 2026-11-29 untuk rebaseline konsolidasi demo di branch
   `feat/consolidate-demo`; rebaseline desain deck v2 diukur 2026-11-28 di

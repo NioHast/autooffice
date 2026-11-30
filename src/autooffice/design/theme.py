@@ -203,7 +203,11 @@ class CardRoleTokens:
 
 @dataclass(frozen=True, slots=True)
 class CardStackTokens:
-    """Geometri tujuh peran teks untuk satu layout kartu."""
+    """Geometri tujuh peran teks untuk satu layout kartu.
+
+    Pada ``split_cards`` peran ``body`` dan ``bullets`` memakai rect yang sama;
+    schema hanya mengizinkan salah satunya per kartu.
+    """
 
     kicker: CardRoleTokens
     title: CardRoleTokens

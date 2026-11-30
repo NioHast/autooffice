@@ -91,7 +91,9 @@ Prinsip pemilihan:
   lebar. Hierarki per kartu: kicker, judul, body, bullets, metrik, label
   metrik, dan sumber.
 - Gunakan `image-split-cards` bila gambar perlu berdampingan dengan dua kartu
-  bertumpuk; gambar contain, rata atas, dan tidak di-crop.
+  bertumpuk; gambar contain, rata atas, dan tidak di-crop. Body dan bullets
+  berbagi satu area di kartu ini, sehingga setiap kartu memilih salah satu:
+  body saja atau bullets saja. Dua-duanya ditolak `DECK-SCHEMA`.
 - Gunakan `toc` untuk peta bagian bernomor; tiap kartu grup menerima 1–5 label
   dan nomor berlanjut global antargrup.
 - Gunakan `list` untuk 1–7 butir bernomor penuh halaman. Nomor 12 pt accent,

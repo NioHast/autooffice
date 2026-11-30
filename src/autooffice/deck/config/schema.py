@@ -28,6 +28,7 @@ SLIDE_FIELDS = frozenset({"id", "layout", "note", "notes"})
 KICKER_SLOT = "kicker"
 COVER_FIELDS = frozenset({"role"})
 CARDS_LAYOUT = "cards-3"
+SHARED_CARD_TEXT_LAYOUT = "image-split-cards"
 CARD_LAYOUT_COUNTS: dict[str, int] = {
     "cards-3": 3,
     "cards-2": 2,
@@ -671,7 +672,11 @@ def _card_bullets(value: object, path: str) -> tuple[str, ...]:
 
 
 def _card_item(value: object, path: str, layout: str) -> CardIR:
-    """Validasi satu item kartu sebagai teks literal tanpa math."""
+    """Validasi satu item kartu sebagai teks literal tanpa math.
+
+    ``image-split-cards`` memakai satu rect untuk body dan bullets, sehingga
+    hanya satu dari keduanya boleh diisi.
+    """
     mapping = _mapping(value, path)
     allowed = CARDS3_FIELDS if layout == CARDS_LAYOUT else CARD_FIELDS
     _reject_unknown(mapping, allowed, path)
@@ -685,6 +690,13 @@ def _card_item(value: object, path: str, layout: str) -> CardIR:
             DECK_SCHEMA,
             _field(path, "body"),
             "kartu wajib memuat minimal satu dari body atau bullets",
+        )
+    if layout == SHARED_CARD_TEXT_LAYOUT and body is not None and bullets:
+        _fail(
+            DECK_SCHEMA,
+            _field(path, "bullets"),
+            f"layout {layout} memakai satu area untuk body dan bullets; "
+            "tulis salah satu, tidak keduanya",
         )
     optional = {
         key: _text(mapping[key], _field(path, key))

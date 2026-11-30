@@ -219,13 +219,13 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         source=CardRoleTokens(top_emu=4069080, height_emu=146304),
     )
     assert theme.split_cards == CardStackTokens(
-        kicker=CardRoleTokens(top_emu=228600, height_emu=146304),
-        title=CardRoleTokens(top_emu=374904, height_emu=246888),
-        body=CardRoleTokens(top_emu=621792, height_emu=384048),
-        bullets=CardRoleTokens(top_emu=1005840, height_emu=384048),
-        metric=CardRoleTokens(top_emu=1389888, height_emu=338328, width_emu=1554480),
+        kicker=CardRoleTokens(top_emu=73152, height_emu=128016),
+        title=CardRoleTokens(top_emu=219456, height_emu=274320),
+        body=CardRoleTokens(top_emu=502920, height_emu=960120),
+        bullets=CardRoleTokens(top_emu=502920, height_emu=960120),
+        metric=CardRoleTokens(top_emu=1508760, height_emu=292608, width_emu=1554480),
         metric_label=CardRoleTokens(
-            top_emu=1435608,
+            top_emu=1536192,
             height_emu=128016,
             left_emu=1554480,
         ),
@@ -274,6 +274,25 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         axis="#6B7280",
         legend="#374151",
     )
+
+
+def test_split_cards_body_and_bullets_share_one_area() -> None:
+    """Body dan bullets image-split-cards memakai rect yang sama."""
+    split = resolve_theme("indigo").split_cards
+    inch = 914400
+
+    assert split.body == split.bullets
+    assert split.kicker.top_emu == round(0.08 * inch)
+    assert split.title.top_emu == round(0.24 * inch)
+    assert split.body.top_emu == round(0.55 * inch)
+    assert split.body.height_emu == round(1.05 * inch)
+    assert split.body.top_emu + split.body.height_emu == round(1.60 * inch)
+    assert split.metric.top_emu == round(1.65 * inch)
+    assert split.metric.height_emu == round(0.32 * inch)
+    assert split.metric_label.top_emu == round(1.68 * inch)
+    assert split.metric_label.height_emu == round(0.14 * inch)
+    assert split.source.top_emu == round(1.92 * inch)
+    assert split.source.height_emu == round(0.14 * inch)
 
 
 def test_token_chart_defaults_match_indigo_palette() -> None:

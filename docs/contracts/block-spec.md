@@ -100,8 +100,11 @@ yang menerima `text`, `code`, dan `quote`, memakai urutan tetap:
   dari `body` atau `bullets`, serta `kicker`, `metric`, `metric_label`, dan
   `source` opsional. `bullets` berisi 1 sampai 6 teks satu baris, hanya
   diterima pada `cards-2` dan `image-split-cards`, dan dirender sebagai
-  paragraf berbutir; newline internal ditolak `DECK-SCHEMA`. Bila `body` juga
-  ada, body tampil lebih dulu. Ini payload
+  paragraf berbutir; newline internal ditolak `DECK-SCHEMA`. Pada `cards-2`,
+  body dan bullets memakai shape terpisah sehingga keduanya boleh ada; body
+  tampil lebih dulu. Pada `image-split-cards` keduanya berbagi satu area,
+  sehingga kartu wajib memuat tepat satu dari body atau bullets dan kombinasi
+  keduanya ditolak `DECK-SCHEMA` di `slides[N].cards[i].bullets`. Ini payload
   komposisi layout, bukan tipe block baru; `cards` pada layout lain ditolak
   `DECK-UNKNOWN-KEY`.
 - `group1` sampai `group3`: array 1 sampai 5 teks untuk baris TOC bernomor.

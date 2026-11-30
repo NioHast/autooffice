@@ -807,6 +807,19 @@ def _validate_card_stack(mapping: Mapping[str, object], where: str) -> CardStack
     )
 
 
+def _validate_split_cards(mapping: Mapping[str, object], where: str) -> CardStackData:
+    """Validasi geometri kartu image-split-cards dan area bersama body/bullets.
+
+    Schema melarang body dan bullets ditulis bersamaan pada layout ini, jadi
+    kedua peran wajib memakai rect yang sama; token yang memisahkannya akan
+    membuat aturan itu bohong.
+    """
+    stack = _validate_card_stack(mapping, where)
+    if stack["body"] != stack["bullets"]:
+        raise DesignTokenError(f"{where}.bullets wajib memakai rect yang sama dengan body")
+    return stack
+
+
 def _validate_toc(mapping: Mapping[str, object], where: str) -> TocData:
     """Validasi token baris TOC bernomor."""
     _require_exact(
@@ -919,7 +932,7 @@ def load_tokens() -> TokensData:
             _mapping(data["cards2"], "tokens.cards2"),
             "tokens.cards2",
         ),
-        split_cards=_validate_card_stack(
+        split_cards=_validate_split_cards(
             _mapping(data["split_cards"], "tokens.split_cards"),
             "tokens.split_cards",
         ),
