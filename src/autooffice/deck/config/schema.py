@@ -28,7 +28,6 @@ SLIDE_FIELDS = frozenset({"id", "layout", "note", "notes"})
 KICKER_SLOT = "kicker"
 COVER_FIELDS = frozenset({"role"})
 CARDS_LAYOUT = "cards-3"
-LIST_LAYOUT = "list"
 CARD_COUNT = 3
 TOC_GROUP_ITEMS_MAX = TOC_GROUP_ROWS
 LIST_ITEMS_MIN = 1
@@ -876,23 +875,6 @@ def _require_kicker(layout: str, mapping: Mapping[str, object], path: str) -> No
     )
 
 
-def _reject_list_notes(
-    layout: str,
-    mapping: Mapping[str, object],
-    path: str,
-) -> None:
-    """Tolak speaker note pada layout list."""
-    if layout != LIST_LAYOUT:
-        return
-    for key in ("note", "notes"):
-        if key in mapping:
-            _fail(
-                DECK_SCHEMA,
-                _field(path, key),
-                "layout list tidak menerima speaker note",
-            )
-
-
 def _slide(
     value: object,
     index: int,
@@ -921,7 +903,6 @@ def _slide(
     extra = {"cards"} if layout == CARDS_LAYOUT else set()
     allowed = SLIDE_FIELDS | {rule.name for rule in rules} | _cover_fields(layout) | extra
     _reject_unknown(mapping, frozenset(allowed), path)
-    _reject_list_notes(layout, mapping, path)
     _require_kicker(layout, mapping, path)
     notes = _slide_notes(mapping, path)
     cards = _slide_cards(layout, mapping, path)
@@ -1024,7 +1005,6 @@ __all__ = [
     "LAYOUT_RULES",
     "LIST_ITEMS_MAX",
     "LIST_ITEMS_MIN",
-    "LIST_LAYOUT",
     "MAX_TABLE_COLUMNS",
     "MAX_TABLE_ROWS",
     "METRIC_STATUSES",

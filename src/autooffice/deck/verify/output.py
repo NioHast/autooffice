@@ -1095,8 +1095,6 @@ def _chart_violations(
 
 def _notes_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
     """Periksa speaker notes persis sama dengan payload note."""
-    if slide_ir.layout == "list" and slide_ir.notes is not None:
-        return [f"{prefix} layout list tidak menerima speaker note"]
     if slide_ir.notes is None:
         if slide.has_notes_slide:
             return [f"{prefix} memuat notes slide tanpa payload note"]

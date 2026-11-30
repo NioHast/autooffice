@@ -90,7 +90,7 @@ Prinsip pemilihan:
   dan nomor berlanjut global antargrup.
 - Gunakan `list` untuk 1–7 butir bernomor penuh halaman. Nomor 12 pt accent,
   teks 14 pt ink, divider 1 px, dan baris dibagi merata dari 1,95 sampai
-  6,86 inci. Layout ini tidak menerima speaker notes.
+  6,86 inci. Layout ini menerima speaker notes seperti layout lain.
 - Gunakan `chart`, `table`, `chart-split`, `image-full`, atau `image-split`
   untuk data dan media.
 - Gunakan `closing` untuk penutup. Cover dan closing berlatar putih dengan bar

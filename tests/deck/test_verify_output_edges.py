@@ -344,6 +344,20 @@ def test_notes_violations() -> None:
 
     assert output._notes_violations(slide, with_notes, "p") == ["p tidak memiliki notes slide"]
 
+    list_notes = SlideIR(
+        slide_id="s01",
+        layout="list",
+        order=0,
+        blocks=(),
+        notes="Catatan",
+    )
+    assert output._notes_violations(slide, list_notes, "p") == ["p tidak memiliki notes slide"]
+    matching_slide = SimpleNamespace(
+        has_notes_slide=True,
+        notes_slide=SimpleNamespace(notes_text_frame=SimpleNamespace(text="Catatan")),
+    )
+    assert output._notes_violations(matching_slide, list_notes, "p") == []
+
     slide_with_notes = SimpleNamespace(
         has_notes_slide=True,
         notes_slide=SimpleNamespace(notes_text_frame=SimpleNamespace(text="wrong")),

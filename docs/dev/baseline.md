@@ -184,8 +184,8 @@ byte-identik. Tabel ringkasan di bawah dihasilkan dari berkas itu oleh
 <!-- generated: baseline-hashes -->
 | Artefak | sha256 | Keterangan |
 | --- | --- | --- |
-| `examples/demo-deck/deck.yaml` | `a0dbec54776ac98ec405cdf8d3005f30e16786718b5e74c846029011b6e043aa` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `indigo` |
-| `examples/demo-deck/deck.yaml` | `1a0763e449936af8b77422ba070c9d42c417067e44eebb8d9f597e7aa20d401b` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `hitam` |
+| `examples/demo-deck/deck.yaml` | `c73d8a6c85f6b17055aa142a8b1e646a34785100117d619cde216e3079be5223` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `indigo` |
+| `examples/demo-deck/deck.yaml` | `a8312a3105d873ce5d1d6abf69495357dff2baebd09093916fcbfca980768b03` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `hitam` |
 | `src/autooffice/docx/data/formats/undip-msi/reference.docx` | `2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503` | Pin `REFERENCE_SHA256` kontrak package DOCX |
 | `template-hitam.pptx` | `a8d4b129bfdab7ad1ad527ebf448c5354a4412ff9f7e43fb1cbb9dfaf7a7eeab` | Template deck tema `hitam` |
 | `template-indigo.pptx` | `a05b7b7fd7b75438b7d7b2f9906f06dc60c4f130c2ee2ac66ae021f998a4c7bd` | Template deck tema `indigo` |
@@ -219,6 +219,16 @@ satu slide `list` baru (`s29`) menambah cakupan layout; `closing` bergeser ke
 tetap. Hash artefak baru dicatat di
 [`deck-baseline.json`](deck-baseline.json) dan dirujuk README demo; checker
 corpus membuktikan dua build byte-identik.
+
+### Re-baseline koreksi copy layout list
+
+Butir `s29` demo masih menyatakan layout `list` tidak menerima speaker notes,
+padahal sejak ADR 0029 diamandemen layout itu menerima `note` sebagai speaker
+notes. Copy diperbaiki tanpa perubahan template maupun perilaku engine. Byte
+demo indigo dan hitam berubah karena isi YAML berubah; jumlah slide, chart,
+tabel, picture, notes, dan warning tetap. Kedua artefak dibangun dua kali ke
+direktori berbeda dan byte-identik; hash dicatat di
+[`deck-baseline.json`](deck-baseline.json).
 
 Section re-baseline di bawah adalah catatan historis. Nama branch dan deck lama
 yang disebut di dalamnya bukan path aktif; satu-satunya sumber deck contoh
