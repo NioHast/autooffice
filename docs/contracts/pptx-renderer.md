@@ -109,11 +109,13 @@ Output:
   `cardN_bullets`, `cardN_metric`, `cardN_metric_label`, dan `cardN_source`
   dari `SlideIR.cards`; shape opsional kosong dihapus. Layout `cards-3` tidak
   memiliki `bullets`; `cards-2` dan `image-split-cards` memilikinya.
-  `image-split-cards` hanya menerima body atau bullets per kartu karena
-  keduanya berbagi satu rect; schema menolak kombinasi keduanya. Field
-  kartu literal tanpa math. Body dan bullets diperiksa terhadap tinggi shape
-  dengan line spacing absolut dan gagal **DECK-FIT** di
-  `slides[N].cards[i].body` atau `slides[N].cards[i].bullets` bila meluap.
+  `image-split-cards` hanya memiliki kicker, title, body, dan bullets tanpa
+  shape metric, metric label, atau source, serta hanya menerima body atau
+  bullets per kartu karena keduanya berbagi satu rect; schema menolak
+  kombinasi keduanya. Field kartu literal tanpa math. Body dan bullets
+  diperiksa terhadap tinggi shape dengan line spacing absolut dan gagal
+  **DECK-FIT** di `slides[N].cards[i].body` atau
+  `slides[N].cards[i].bullets` bila meluap.
 - Notes: setelah PPTX disimpan, `SlideIR.notes` ditulis ke notes slide dengan
   python-pptx. Teks notes sama persis dengan payload `note`; field `note:
   false` atau yang dihilangkan tidak membuat notes slide. Binder tidak membuat

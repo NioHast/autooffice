@@ -161,9 +161,10 @@ def _expected_shapes(spec: dict[str, object]) -> dict[str, dict[str, str]]:
                 shapes[f"ph_{area_name}_body"] = str(slot["sample_body"])
                 if layout_id != "cards-3":
                     shapes[f"ph_{area_name}_bullets"] = str(slot["sample_bullets"])
-                shapes[f"ph_{area_name}_metric"] = str(slot["sample_metric"])
-                shapes[f"ph_{area_name}_metric_label"] = str(slot["sample_metric_label"])
-                shapes[f"ph_{area_name}_source"] = str(slot["sample_source"])
+                if layout_id != "image-split-cards":
+                    shapes[f"ph_{area_name}_metric"] = str(slot["sample_metric"])
+                    shapes[f"ph_{area_name}_metric_label"] = str(slot["sample_metric_label"])
+                    shapes[f"ph_{area_name}_source"] = str(slot["sample_source"])
             elif slot["type"] == "toc_group":
                 lines = str(slot["sample"]).split("\n")
                 start = 1 + 5 * (int(area_name.removeprefix("group")) - 1)

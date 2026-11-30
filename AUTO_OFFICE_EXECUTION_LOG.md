@@ -2203,3 +2203,64 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `src/autooffice/design/tokens.py`.
   - `tests/deck/test_cards2_layout.py`, `tests/design/test_themes.py`,
     `tests/design/test_tokens_validation.py`.
+
+## 2026-12-01 - Kartu bertumpuk tanpa metric
+
+- Fase/lane: lanjutan `fix/split-cards-geometry`, HEAD awal `3571fb0`.
+- Masalah:
+  - Setelah area body/bullets dibesarkan, metric 28 pt pada kartu 2,35 in
+    tidak muat dan bertumpuk dengan source; label 10 pt juga hanya menyisakan
+    ruang sempit.
+  - Mempertahankan metric, label, dan source berarti mengorbankan area body
+    yang baru diperbaiki.
+- Resolusi:
+  - `image-split-cards` hanya mendukung kicker, title, dan body **atau**
+    bullets. Metric, metric label, dan source dihapus dari layout ini.
+  - Token `split_cards` kini berisi empat peran; body/bullets memakai
+    0,55-2,10 in (height 1,55) dan menyisakan padding bawah 0,25 in.
+    Validator token menolak peran di luar empat itu dan memastikan body dan
+    bullets berbagi rect.
+  - Tipe token dipisah menjadi `SplitCardsTokens`/`SplitCardsData`; template,
+    checker, dan verifier memakai `SPLIT_CARD_TEXT_ROLES` sehingga shape
+    metric/label/source tidak dibuat pada layout ini.
+  - Schema menolak `metric`, `metric_label`, dan `source` pada item kartu
+    `image-split-cards` dengan **DECK-UNKNOWN-KEY**; body dan bullets tetap
+    tepat satu.
+  - Template kedua theme diregenerasi; jumlah shape layout
+    `image-split-cards` turun dari 20 menjadi 14.
+  - Dokumen layout, schema, block, token, authoring, panduan, renderer, dan
+    baseline diperbarui.
+- Rebaseline:
+  - Template indigo `bbb297e62bbdbbedff4a185ee981ad88b0150f092b40d7dea34384f389a38157`,
+    hitam `b7eb74ffe0d293ff72d0761fef9f2c698f21f65e27bd6adfd6a0a2ad75720d7e`.
+  - Demo indigo `7623611e6e475e4dedf8a6bd1c752033902d71b29b726353dee8adedc78ddb75`
+    dan demo hitam `356abbfee2a2cc2526367c36110f9a9dfaafbd06101349952a24f1d82ff691d5`
+    tidak berubah karena demo tidak memakai `image-split-cards`. Dua build per
+    tema byte-identik.
+  - Baseline DOCX tidak berubah.
+- Catatan gate:
+  - `uv run python tools/deck_template/build.py` dan `--check`: kedua template
+    cocok dengan manifest.
+  - `uv run autooffice check examples/demo-deck/deck.yaml`: bersih.
+  - Build demo indigo dan hitam: 30 slide, 4 chart, 3 tabel, 4 gambar,
+    0 warning.
+  - `uv run python tools/quality/check_deck_corpus.py`: 2 artefak lulus.
+  - `uv run pytest tests/deck tests/design tests/tools/test_deck_template.py
+    tests/tools/test_deck_template_checker.py tests/tools/test_deck_corpus.py
+    -q`: 1021 passed.
+  - `uv run python tools/quality/gen_docs.py` dan `--check`: 6 blok sinkron.
+  - `uv run python tools/quality/gate.py`: exit 0.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/contracts/block-spec.md`,
+    `docs/contracts/deck-schema.md`, `docs/contracts/design-token.md`,
+    `docs/contracts/layout-spec.md`, `docs/contracts/pptx-renderer.md`,
+    `docs/dev/baseline.md`, `docs/format/panduan-deck.md`,
+    `docs/user/deck-authoring.md`.
+  - `src/autooffice/deck/config/schema.py`,
+    `src/autooffice/deck/data/templates/*`,
+    `src/autooffice/deck/template/spec.py`,
+    `src/autooffice/design/data/tokens.yaml`, `src/autooffice/design/theme.py`,
+    `src/autooffice/design/tokens.py`.
+  - `tests/deck/test_cards2_layout.py`,
+    `tests/deck/test_template_contract.py`, `tests/design/test_themes.py`,
+    `tests/design/test_tokens_validation.py`, `tests/tools/test_deck_template.py`.

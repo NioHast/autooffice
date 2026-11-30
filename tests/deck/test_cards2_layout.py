@@ -353,9 +353,9 @@ def test_image_split_cards_body_overflow_is_deck_fit(tmp_path: Path) -> None:
     assert caught.value.path == "slides[0].cards[0].body"
 
 
-def test_image_split_cards_body_four_lines_fit(tmp_path: Path) -> None:
+def test_image_split_cards_body_seven_lines_fit(tmp_path: Path) -> None:
     cards = [
-        {"title": "Kartu satu", "body": _body_lines(4)},
+        {"title": "Kartu satu", "body": _body_lines(7)},
         SPLIT_CARDS[1],
     ]
     source = _write(tmp_path, _deck(cards, layout="image-split-cards"))
@@ -364,41 +364,28 @@ def test_image_split_cards_body_four_lines_fit(tmp_path: Path) -> None:
     build_deck(source, output)
     verify_output(output, load_deck(source))
 
-    assert _text(Presentation(str(output)).slides[0], "card1_body") == _body_lines(4)
+    assert _text(Presentation(str(output)).slides[0], "card1_body") == _body_lines(7)
 
 
-def test_split_cards_body_capacity_is_five_lines() -> None:
-    """Kapasitas body = 5 baris; baris keenam melewati tinggi token.
+def test_split_cards_body_capacity_is_seven_lines() -> None:
+    """Kapasitas body = 7 baris; baris kedelapan melewati tinggi token.
 
-    Tinggi token 1,05 in sama dengan 75,6 pt dan lima baris 14 pt x 1,08
-    memakai tepat 75,6 pt, sehingga batas nyata adalah 5 baris.
+    Tinggi token 1,55 in sama dengan 111,6 pt; tujuh baris 14 pt x 1,08
+    memakai 105,84 pt dan delapan baris memakai 120,96 pt.
     """
     theme = resolve_theme("indigo")
     height_pt = theme.split_cards.body.height_emu / 12700
     line_pt = theme.cards.typography.body_pt * theme.typography.line_height
 
-    assert height_pt == pytest.approx(75.6)
-    assert 5 * line_pt == pytest.approx(height_pt)
-    assert 6 * line_pt > height_pt
+    assert height_pt == pytest.approx(111.6)
+    assert 7 * line_pt == pytest.approx(105.84)
+    assert 7 * line_pt <= height_pt
+    assert 8 * line_pt > height_pt
 
 
-def test_image_split_cards_body_five_lines_fill_capacity(tmp_path: Path) -> None:
+def test_image_split_cards_body_eight_lines_is_deck_fit(tmp_path: Path) -> None:
     cards = [
-        {"title": "Kartu satu", "body": _body_lines(5)},
-        SPLIT_CARDS[1],
-    ]
-    source = _write(tmp_path, _deck(cards, layout="image-split-cards"))
-    output = tmp_path / "out" / "deck.pptx"
-
-    build_deck(source, output)
-    verify_output(output, load_deck(source))
-
-    assert _text(Presentation(str(output)).slides[0], "card1_body") == _body_lines(5)
-
-
-def test_image_split_cards_body_six_lines_is_deck_fit(tmp_path: Path) -> None:
-    cards = [
-        {"title": "Kartu satu", "body": _body_lines(6)},
+        {"title": "Kartu satu", "body": _body_lines(8)},
         SPLIT_CARDS[1],
     ]
     source = _write(tmp_path, _deck(cards, layout="image-split-cards"))
@@ -409,15 +396,16 @@ def test_image_split_cards_body_six_lines_is_deck_fit(tmp_path: Path) -> None:
 
     assert caught.value.code == DECK_FIT
     assert caught.value.path == "slides[0].cards[0].body"
-    assert "tersedia 75.6 pt" in str(caught.value)
+    assert "tersedia 111.6 pt" in str(caught.value)
 
 
-def test_image_split_cards_bullets_four_lines_fit(tmp_path: Path) -> None:
+def test_image_split_cards_bullets_five_lines_fit(tmp_path: Path) -> None:
     bullets = [
         "Data agregat tanpa identitas.",
         "Retensi mengikuti kebijakan arsip.",
         "Tanpa pembanding statistik.",
         "Periode pengamatan pendek.",
+        "Satu perusahaan tanpa pembanding.",
     ]
     cards = [{"title": "Kartu satu", "body": "Isi."}, {"title": "Kartu dua", "bullets": bullets}]
     source = _write(tmp_path, _deck(cards, layout="image-split-cards"))
@@ -462,6 +450,33 @@ def test_image_split_cards_rejects_body_and_bullets_together(tmp_path: Path) -> 
 
     assert "satu area" in str(error)
     assert "tidak keduanya" in str(error)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("metric", "265"),
+        ("metric_label", "Temuan"),
+        ("source", "Laporan internal"),
+    ],
+)
+def test_image_split_cards_rejects_metric_and_source(
+    tmp_path: Path,
+    field: str,
+    value: str,
+) -> None:
+    card: dict[str, object] = {"title": "Kartu satu", "body": "Isi singkat."}
+    card[field] = value
+    cards = [card, {"title": "Kartu dua", "body": "Isi kartu dua."}]
+    source = _write(tmp_path, _deck(cards, layout="image-split-cards"))
+
+    error = _expect_deck_error(
+        source,
+        DECK_UNKNOWN_KEY,
+        f"slides[0].cards[0].{field}",
+    )
+
+    assert field in str(error)
 
 
 def test_cards2_verifier_rejects_wrong_card_count(tmp_path: Path) -> None:
@@ -610,8 +625,10 @@ def test_image_split_cards_template_geometry_and_shapes() -> None:
         assert str(surface.line.color.rgb) == theme.colors.border.lstrip("#")  # type: ignore[attr-defined]
         assert surface.line.width == theme.card.border_emu  # type: ignore[attr-defined]
         assert surface.adjustments[0] == theme.card.radius_ratio  # type: ignore[attr-defined]
-        for role in ("kicker", "title", "body", "bullets", "metric", "metric_label", "source"):
+        for role in ("kicker", "title", "body", "bullets"):
             assert f"ph_card{index}_{role}" in names
+        for removed in ("metric", "metric_label", "source"):
+            assert f"ph_card{index}_{removed}" not in names
         assert f"decor_card{index}" not in names
         _assert_split_card_text_rects(slide, surface, theme, index)
 
@@ -627,7 +644,7 @@ def _assert_split_card_text_rects(
     text_width = surface.width - 2 * theme.card.padding_x_emu
     card_bottom = surface.top + surface.height
     rects: dict[str, tuple[int, int, int, int]] = {}
-    for role in ("kicker", "title", "body", "bullets", "metric", "metric_label", "source"):
+    for role in ("kicker", "title", "body", "bullets"):
         geometry = getattr(theme.split_cards, role)
         shape = _shape(slide, f"ph_card{index}_{role}")
         rect = (shape.left, shape.top, shape.width, shape.height)
@@ -643,8 +660,11 @@ def _assert_split_card_text_rects(
         assert shape.top + shape.height <= card_bottom
         rects[role] = rect
     assert rects["body"] == rects["bullets"]
-    assert rects["body"][1] + rects["body"][3] == surface.top + round(1.60 * 914400)
-    assert rects["source"][1] + rects["source"][3] == surface.top + round(2.06 * 914400)
+    assert rects["body"][1] + rects["body"][3] == surface.top + round(2.10 * 914400)
+    assert (
+        rects["body"][1] + rects["body"][3] + theme.card.padding_y_emu
+        == surface.top + surface.height
+    )
 
 
 def test_cards2_template_geometry_and_no_strip() -> None:

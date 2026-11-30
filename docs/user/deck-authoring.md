@@ -253,7 +253,7 @@ ditolak dengan `DECK-SCHEMA`/`DECK-UNKNOWN-KEY` yang menyebut path field.
 
 Kedua kartu pada contoh itu sengaja memakai satu jenis isi: `image-split-cards`
 hanya menerima body **atau** bullets per kartu karena keduanya berbagi satu
-area.
+area. Layout ini juga tidak punya metric, metric label, atau source.
 
 - `cards-3` wajib berisi tepat tiga item; `cards-2` dan `image-split-cards`
   wajib berisi tepat dua item. Jumlah lain ditolak `DECK-SCHEMA`.
@@ -266,8 +266,10 @@ area.
   satu area untuk body dan bullets, sehingga setiap kartu wajib memilih tepat
   satu: body saja atau bullets saja. Kombinasi keduanya ditolak `DECK-SCHEMA`
   di `slides[N].cards[i].bullets`.
-- `kicker`, `metric`, `metric_label`, dan `source` opsional. Shape opsional
-  yang kosong tidak ditampilkan.
+- `kicker` opsional pada semua kartu. `metric`, `metric_label`, dan `source`
+  hanya tersedia pada `cards-3` dan `cards-2`; pada `image-split-cards`
+  ketiganya ditolak `DECK-UNKNOWN-KEY`. Shape opsional yang kosong tidak
+  ditampilkan.
 - `image-split-cards` wajib memuat `image1` dengan `source` dan `alt`.
   Gambar memakai contain, rata atas, dan tidak di-crop.
 - Kunci asing pada item ditolak `DECK-UNKNOWN-KEY`. Field `cards` pada layout

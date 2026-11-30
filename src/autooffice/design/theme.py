@@ -203,11 +203,7 @@ class CardRoleTokens:
 
 @dataclass(frozen=True, slots=True)
 class CardStackTokens:
-    """Geometri tujuh peran teks untuk satu layout kartu.
-
-    Pada ``split_cards`` peran ``body`` dan ``bullets`` memakai rect yang sama;
-    schema hanya mengizinkan salah satunya per kartu.
-    """
+    """Geometri tujuh peran teks untuk satu layout kartu."""
 
     kicker: CardRoleTokens
     title: CardRoleTokens
@@ -216,6 +212,21 @@ class CardStackTokens:
     metric: CardRoleTokens
     metric_label: CardRoleTokens
     source: CardRoleTokens
+
+
+@dataclass(frozen=True, slots=True)
+class SplitCardsTokens:
+    """Geometri empat peran teks kartu image-split-cards.
+
+    Kartu 2,35 in hanya menyediakan kicker, title, body, dan bullets; peran
+    body dan bullets memakai rect yang sama sehingga schema hanya mengizinkan
+    salah satunya per kartu.
+    """
+
+    kicker: CardRoleTokens
+    title: CardRoleTokens
+    body: CardRoleTokens
+    bullets: CardRoleTokens
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,7 +305,7 @@ class Theme:
     card: CardTokens
     cards: CardsTokens
     cards2: CardStackTokens
-    split_cards: CardStackTokens
+    split_cards: SplitCardsTokens
     toc: TocTokens
     list: ListTokens
     cover: CoverTokens
@@ -304,28 +315,39 @@ class Theme:
     quote: QuoteTokens
 
 
+def _card_role_tokens(data: Mapping[str, object], name: str) -> CardRoleTokens:
+    """Bentuk rect satu peran kartu dari data token tervalidasi."""
+    value = data[name]
+    if not isinstance(value, Mapping):
+        raise TypeError(f"token kartu {name!r} bukan mapping")
+    return CardRoleTokens(
+        top_emu=cast(int, value["top_emu"]),
+        height_emu=cast(int, value["height_emu"]),
+        left_emu=cast(int, value["left_emu"]),
+        width_emu=cast(int, value["width_emu"]),
+    )
+
+
 def _card_stack_tokens(data: Mapping[str, object]) -> CardStackTokens:
     """Bentuk geometri tujuh peran kartu dari data token tervalidasi."""
-
-    def role(name: str) -> CardRoleTokens:
-        value = data[name]
-        if not isinstance(value, Mapping):
-            raise TypeError(f"token kartu {name!r} bukan mapping")
-        return CardRoleTokens(
-            top_emu=cast(int, value["top_emu"]),
-            height_emu=cast(int, value["height_emu"]),
-            left_emu=cast(int, value["left_emu"]),
-            width_emu=cast(int, value["width_emu"]),
-        )
-
     return CardStackTokens(
-        kicker=role("kicker"),
-        title=role("title"),
-        body=role("body"),
-        bullets=role("bullets"),
-        metric=role("metric"),
-        metric_label=role("metric_label"),
-        source=role("source"),
+        kicker=_card_role_tokens(data, "kicker"),
+        title=_card_role_tokens(data, "title"),
+        body=_card_role_tokens(data, "body"),
+        bullets=_card_role_tokens(data, "bullets"),
+        metric=_card_role_tokens(data, "metric"),
+        metric_label=_card_role_tokens(data, "metric_label"),
+        source=_card_role_tokens(data, "source"),
+    )
+
+
+def _split_cards_tokens(data: Mapping[str, object]) -> SplitCardsTokens:
+    """Bentuk geometri empat peran kartu image-split-cards."""
+    return SplitCardsTokens(
+        kicker=_card_role_tokens(data, "kicker"),
+        title=_card_role_tokens(data, "title"),
+        body=_card_role_tokens(data, "body"),
+        bullets=_card_role_tokens(data, "bullets"),
     )
 
 
@@ -461,7 +483,7 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             ),
         ),
         cards2=_card_stack_tokens(tokens["cards2"]),
-        split_cards=_card_stack_tokens(tokens["split_cards"]),
+        split_cards=_split_cards_tokens(tokens["split_cards"]),
         toc=TocTokens(
             number_pt=tokens["toc"]["number_pt"],
             label_pt=tokens["toc"]["label_pt"],

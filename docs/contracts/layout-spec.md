@@ -210,8 +210,12 @@ Setiap area menghasilkan satu surface kartu dan shape teks internal:
 - `cards-3`: enam peran teks, yaitu `ph_cardN_kicker`, `ph_cardN_title`,
   `ph_cardN_body`, `ph_cardN_metric`, `ph_cardN_metric_label`, dan
   `ph_cardN_source`.
-- `cards-2` dan `image-split-cards`: tujuh peran teks, yaitu enam peran
-  `cards-3` ditambah `ph_cardN_bullets`.
+- `cards-2`: tujuh peran teks, yaitu enam peran `cards-3` ditambah
+  `ph_cardN_bullets`.
+- `image-split-cards`: empat peran teks, yaitu `ph_cardN_kicker`,
+  `ph_cardN_title`, `ph_cardN_body`, dan `ph_cardN_bullets`. Kartu 2,35 in
+  tidak menyediakan metric, metric label, atau source; ketiga field itu
+  ditolak `DECK-UNKNOWN-KEY` pada layout ini.
 
 `cards-2` menempatkan dua kartu selebar 5,60 in dan setinggi 4,91 in pada
 x 0,9 dan 6,83. `image-split-cards` menempatkan gambar 5,2 x 4,91 in di kiri
@@ -223,11 +227,10 @@ terhadap tepi atas kartu 2,35 in:
 | --- | --- | --- | --- |
 | `kicker` | 0,08 | 0,14 | |
 | `title` | 0,24 | 0,30 | wajib satu baris |
-| `body` | 0,55 | 1,05 | berakhir 1,60; berbagi area dengan bullets |
-| `bullets` | 0,55 | 1,05 | berakhir 1,60; berbagi area dengan body |
-| `metric` | 1,65 | 0,32 | lebar 1,70 in |
-| `metric_label` | 1,68 | 0,14 | mulai pada x 1,70 in |
-| `source` | 1,92 | 0,14 | berakhir 2,06 |
+| `body` | 0,55 | 1,55 | berakhir 2,10; berbagi area dengan bullets |
+| `bullets` | 0,55 | 1,55 | berakhir 2,10; berbagi area dengan body |
+
+Sisa 0,25 in di bawah area isi menjadi padding bawah kartu.
 
 - Surface memakai token `card`: fill putih, border `#E5E7EB`, radius 6 persen,
   dan padding 0,3 in horizontal serta 0,25 in vertikal. Rect teks kartu
@@ -242,6 +245,9 @@ terhadap tepi atas kartu 2,35 in:
   `slides[N].cards[i].bullets`; setiap kartu wajib memilih tepat satu.
   `cards-2` tetap memakai shape body dan bullets terpisah, sehingga keduanya
   boleh ada dan body dirender lebih dulu.
+- `metric`, `metric_label`, dan `source` hanya ada pada `cards-3` dan
+  `cards-2`. Pada `image-split-cards` ketiganya bukan field item kartu dan
+  ditolak `DECK-UNKNOWN-KEY`.
 - Urutan shape adalah surface lalu seluruh text box kartu. `body` berada
   sebelum `bullets` bila keduanya ada.
 - Isi kartu berasal dari field slide `cards`, bukan field area `card1` sampai
@@ -338,8 +344,8 @@ saat build.
   estimasi binder dan render PowerPoint memakai basis yang sama. Total tinggi
   yang melebihi shape body menghasilkan **DECK-FIT** di
   `slides[N].cards[i].body`; bullets menghitung wrap setiap butir dan gagal di
-  `slides[N].cards[i].bullets`. `image-split-cards` memakai satu area 1,05 in
-  (75,6 pt, lima baris body 14 pt) untuk body atau bullets, jadi kartu hanya
+  `slides[N].cards[i].bullets`. `image-split-cards` memakai satu area 1,55 in
+  (111,6 pt, tujuh baris body 14 pt) untuk body atau bullets, jadi kartu hanya
   boleh memuat salah satunya.
 - Baris bernomor: jumlah baris dibatasi kapasitas slot (5 untuk TOC, 7 untuk
   list). Wrap maksimal tiga baris dan tinggi hasil wrap harus muat di band
@@ -380,8 +386,9 @@ saat build.
 | Spec memuat 20 layout dan area wajib. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
 | Shape kartu `cards-3`, `cards-2`, dan `image-split-cards` lengkap tanpa dekorasi tambahan; surface berada di belakang teks. | `tests/deck/test_cards_layout.py`, `tests/deck/test_cards2_layout.py` |
 | `cards-2` dan `image-split-cards` memakai dua kartu, bullets shape, dan gambar top-align pada image-split-cards. | `tests/deck/test_cards2_layout.py` |
-| Rect `split_cards` (kicker/title/body/bullets/metric/metric_label/source) sama dengan token, body dan bullets berbagi area 0,55–1,60 in, dan seluruh teks berada di dalam kartu. | `tests/deck/test_cards2_layout.py`, `tests/design/test_themes.py` |
+| Rect `split_cards` (kicker/title/body/bullets) sama dengan token, body dan bullets berbagi area 0,55–2,10 in, dan seluruh teks berada di dalam kartu; tidak ada shape metric, metric label, atau source. | `tests/deck/test_cards2_layout.py`, `tests/design/test_themes.py` |
 | Body dan bullets `image-split-cards` tidak boleh ditulis bersamaan; `cards-2` tetap menerima keduanya. | `tests/deck/test_cards2_layout.py` |
+| `metric`, `metric_label`, dan `source` ditolak pada item kartu `image-split-cards`. | `tests/deck/test_cards2_layout.py` |
 | Judul kartu dua baris, body overflow, dan bullets overflow gagal `DECK-FIT` pada path `cards[i].title/body/bullets`. | `tests/deck/test_cards2_layout.py` |
 | TOC 2/5 label bernomor global, baris merata, divider, dan baris kosong hilang. | `tests/deck/test_toc_list_layout.py` |
 | Layout list 1/7 butir, nomor, divider, speaker notes, dan overflow `items[i]`; TOC overflow `groupX[i]`. | `tests/deck/test_toc_list_layout.py` |

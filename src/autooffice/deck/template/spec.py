@@ -1132,10 +1132,11 @@ CARD_TEXT_ROLES: tuple[str, ...] = (
     "source",
 )
 CARDS3_TEXT_ROLES: tuple[str, ...] = tuple(role for role in CARD_TEXT_ROLES if role != "bullets")
+SPLIT_CARD_TEXT_ROLES: tuple[str, ...] = ("kicker", "title", "body", "bullets")
 CARD_TEXT_ROLES_BY_LAYOUT: dict[str, tuple[str, ...]] = {
     "cards-3": CARDS3_TEXT_ROLES,
     "cards-2": CARD_TEXT_ROLES,
-    "image-split-cards": CARD_TEXT_ROLES,
+    "image-split-cards": SPLIT_CARD_TEXT_ROLES,
 }
 
 
@@ -1160,10 +1161,11 @@ def _stack_text_rects(
     text_left: int,
     text_width: int,
     stack: object,
+    roles: tuple[str, ...],
 ) -> dict[str, tuple[int, int, int, int]]:
-    """Rect tujuh peran kartu dari geometri token stack per layout."""
+    """Rect peran kartu dari geometri token stack per layout."""
     rects: dict[str, tuple[int, int, int, int]] = {}
-    for role in CARD_TEXT_ROLES:
+    for role in roles:
         geometry = getattr(stack, role)
         left = text_left + geometry.left_emu
         width = geometry.width_emu or (text_width - geometry.left_emu)
@@ -1191,9 +1193,15 @@ def card_text_rects(
     if layout_id == "cards-3":
         rects = _cards3_text_rects(top, text_left, text_width, theme)
     elif layout_id == "cards-2":
-        rects = _stack_text_rects(top, text_left, text_width, theme.cards2)
+        rects = _stack_text_rects(top, text_left, text_width, theme.cards2, CARD_TEXT_ROLES)
     elif layout_id == "image-split-cards":
-        rects = _stack_text_rects(top, text_left, text_width, theme.split_cards)
+        rects = _stack_text_rects(
+            top,
+            text_left,
+            text_width,
+            theme.split_cards,
+            SPLIT_CARD_TEXT_ROLES,
+        )
     else:
         _fail("cards", f"layout {layout_id!r} tidak memiliki komposisi kartu")
     bottom = max(rect[1] + rect[3] for rect in rects.values())
@@ -1213,6 +1221,7 @@ __all__ = [
     "ROLE_NAMES",
     "SLOT_KINDS",
     "SPEC_VERSION",
+    "SPLIT_CARD_TEXT_ROLES",
     "SURFACE_NAMES",
     "TOC_GROUP_ROWS",
     "Area",

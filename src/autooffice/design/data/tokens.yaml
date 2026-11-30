@@ -148,18 +148,15 @@ cards2:
   source: {top_emu: 4069080, height_emu: 146304}
 
 # Geometri internal kartu image-split-cards: kartu kanan bertumpuk dengan
-# tinggi 2,35 in. Kicker, judul, area isi 0,55-1,60 in, lalu metric/label
-# pada 1,65-1,97 in dan source 1,92-2,06 in. Body dan bullets berbagi satu
-# area (top dan height sama), sehingga author memilih salah satunya. Metric
-# dan label berbagi satu baris; source berada di bawahnya.
+# tinggi 2,35 in. Kartu hanya memuat kicker, judul, dan satu area isi
+# 0,55-2,10 in; tidak ada slot metric, metric label, atau source. Body dan
+# bullets berbagi area yang sama (top dan height sama), sehingga author
+# memilih salah satunya. Padding bawah 0,25 in menyisakan 2,10-2,35.
 split_cards:
   kicker: {top_emu: 73152, height_emu: 128016}
   title: {top_emu: 219456, height_emu: 274320}
-  body: {top_emu: 502920, height_emu: 960120}
-  bullets: {top_emu: 502920, height_emu: 960120}
-  metric: {top_emu: 1508760, height_emu: 292608, width_emu: 1554480}
-  metric_label: {top_emu: 1536192, height_emu: 128016, left_emu: 1554480}
-  source: {top_emu: 1755648, height_emu: 128016}
+  body: {top_emu: 502920, height_emu: 1417320}
+  bullets: {top_emu: 502920, height_emu: 1417320}
 
 # Baris bernomor TOC: nomor 12 pt bold accent selebar 0,5 in, label 15,5 pt
 # ink, dan divider 1 px. Binder memakai token ini untuk kapasitas dan posisi.

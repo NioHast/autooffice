@@ -49,6 +49,7 @@ CARD_FIELD_ORDER: tuple[str, ...] = (
 )
 CARD_FIELDS = frozenset(CARD_FIELD_ORDER)
 CARDS3_FIELDS = CARD_FIELDS - {"bullets"}
+SPLIT_CARDS_FIELDS = frozenset({"kicker", "title", "body", "bullets"})
 META_FIELDS = frozenset(
     {
         "title",
@@ -674,11 +675,17 @@ def _card_bullets(value: object, path: str) -> tuple[str, ...]:
 def _card_item(value: object, path: str, layout: str) -> CardIR:
     """Validasi satu item kartu sebagai teks literal tanpa math.
 
-    ``image-split-cards`` memakai satu rect untuk body dan bullets, sehingga
-    hanya satu dari keduanya boleh diisi.
+    ``image-split-cards`` hanya punya kicker, title, body, dan bullets; body
+    dan bullets berbagi satu rect sehingga hanya satu dari keduanya boleh
+    diisi. Field metric, metric label, dan source ditolak sebagai kunci asing.
     """
     mapping = _mapping(value, path)
-    allowed = CARDS3_FIELDS if layout == CARDS_LAYOUT else CARD_FIELDS
+    if layout == CARDS_LAYOUT:
+        allowed = CARDS3_FIELDS
+    elif layout == SHARED_CARD_TEXT_LAYOUT:
+        allowed = SPLIT_CARDS_FIELDS
+    else:
+        allowed = CARD_FIELDS
     _reject_unknown(mapping, allowed, path)
     title = _text(_require(mapping, "title", path), _field(path, "title"))
     body = _text(mapping["body"], _field(path, "body")) if "body" in mapping else None
