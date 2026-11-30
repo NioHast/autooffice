@@ -178,8 +178,8 @@ Spec versi `2`, grid `12` kolom.
   lain; posisi shape sudah ditetapkan template.
 - `toc` memakai minimal satu dari `group1` sampai `group3`; tiap grup
   menerima 1 sampai 5 label.
-- `list` wajib memuat `items` berisi 1 sampai 7 butir dan tidak menerima
-  `note`.
+- `list` wajib memuat `items` 1–7; `note`/`notes` mengikuti aturan speaker
+  notes seperti layout lain.
 - `kpi` memakai minimal satu dari `kpi1` sampai `kpi4`.
 - Role teks adalah properti slot/template, bukan field YAML.
 - Tidak ada layout custom, block ID bebas, atau `span` author.

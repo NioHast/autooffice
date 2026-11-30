@@ -74,7 +74,7 @@ memakai direktori output terpisah agar output indigo tetap utuh.
 | s26 | `comparison` | Dua panel tanpa speaker notes | text, bullets |
 | s27 | `matrix` | Empat kuadran | text |
 | s28 | `toc` | Satu grup bernomor | text, toc_group |
-| s29 | `list` | Tujuh butir bernomor tanpa notes | text, list_items |
+| s29 | `list` | Tujuh butir bernomor | text, list_items |
 | s30 | `closing` | Contact dan speaker notes | text, notes |
 
 ## Cakupan

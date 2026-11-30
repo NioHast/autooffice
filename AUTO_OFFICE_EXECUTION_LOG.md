@@ -1885,3 +1885,63 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `tests/tools/test_check_contracts.py`,
     `tools/deck_template/README.md`,
     `tools/quality/check_contracts.py`.
+
+## 2026-11-30 - Speaker note pada layout list
+
+- Fase/lane: `fix-list-note`, branch `fix/list-note`, basis `main` `f7afe1f`;
+  commit awal `fcfd2bc`, rebaseline demo `e434cdf`.
+- Masalah:
+  - Schema menolak `note`/`notes` pada layout `list` melalui
+    `_reject_list_notes`, dan verifier juga menolak speaker note pada layout
+    itu. Larangan berasal dari masa note masih berupa bar visual.
+  - Deck ERP 18 slide memakai `list` untuk Kesimpulan dan kehilangan speaker
+    note karena aturan tersebut.
+  - Dokumen kontrak, panduan author, ADR 0029, dan copy demo `s29` masih
+    menyatakan layout `list` tidak menerima note.
+  - `LIST_LAYOUT` menjadi ekspor mati setelah helper dihapus; test list belum
+    mencakup alias `notes`.
+- Resolusi:
+  - `_reject_list_notes` beserta pemanggilannya dihapus. `note`/`notes` pada
+    `list` memakai jalur speaker notes generik: string menjadi speaker notes,
+    `false` atau field yang dihilangkan berarti tanpa notes.
+  - Verifier tidak lagi memberi cabang khusus layout `list`; notes
+    dibandingkan dengan payload seperti layout lain.
+  - Test layout list mencakup `note` string, `note: false`, alias `notes`
+    string, dan `notes: false`, termasuk build dan verifikasi PPTX. Ekspektasi
+    penolakan note dihapus.
+  - Dokumen kontrak, panduan author, panduan format, ADR 0029, indeks ADR, dan
+    copy demo disamakan dengan aturan speaker notes generik.
+  - Copy `s29` demo diganti; demo indigo dan hitam di-rebaseline. Hash baru
+    dicatat di `deck-baseline.json`, `baseline.md`, README demo, dan test
+    corpus.
+  - `LIST_LAYOUT` dihapus dari definisi dan `__all__` karena tidak lagi dipakai.
+- Catatan gate:
+  - `uv run pytest tests/deck tests/tools/test_check_contracts.py -q`: 805
+    passed.
+  - `uv run python tools/quality/check_contracts.py`: 14 kontrak, 143 kasus,
+    0 pelanggaran.
+  - `uv run python tools/quality/check_docs.py`: 92 dokumen, 578 tautan,
+    0 broken.
+  - `uv run python tools/quality/gen_docs.py --check`: 6 blok sinkron.
+  - `uv run python tools/quality/check_deck_corpus.py`: 2 artefak; demo indigo
+    `c73d8a6c85f6b17055aa142a8b1e646a34785100117d619cde216e3079be5223`,
+    demo hitam `a8312a3105d873ce5d1d6abf69495357dff2baebd09093916fcbfca980768b03`.
+  - `uv run python tools/quality/gate.py`: exit 0; pytest penuh 2763 passed,
+    1 skipped, 1 deselected; coverage 92,01%.
+- Efek samping:
+  - Template dan baseline DOCX tidak berubah. Hash demo berubah hanya karena
+    copy `s29` pada YAML berubah; jumlah slide, chart, tabel, gambar, notes,
+    dan warning tetap.
+  - Jumlah kasus kontrak dan katalog layout tidak berubah.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/contracts/block-spec.md`,
+    `docs/contracts/deck-schema.md`, `docs/contracts/layout-spec.md`,
+    `docs/decisions/0029-deck-toc-list.md`, `docs/decisions/README.md`,
+    `docs/dev/baseline.md`, `docs/dev/deck-baseline.json`,
+    `docs/format/panduan-deck.md`, `docs/user/deck-authoring.md`,
+    `examples/demo-deck/README.md`, `examples/demo-deck/deck.yaml`,
+    `src/autooffice/deck/config/schema.py`,
+    `src/autooffice/deck/verify/output.py`,
+    `tests/deck/test_toc_list_layout.py`,
+    `tests/deck/test_verify_output_edges.py`,
+    `tests/tools/test_deck_corpus.py`.

@@ -189,7 +189,8 @@ spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
 - `cards-3` menampilkan tiga kartu sejajar. Slide wajib memakai `kicker`,
   `title`, field `cards` berisi tepat tiga item, dan `note` speaker opsional.
 - `toc` menampilkan tiga kartu grup berisi baris bernomor; `list` menampilkan
-  satu kolom 1 sampai 7 butir bernomor tanpa speaker notes.
+  satu kolom 1 sampai 7 butir bernomor. Speaker notes mengikuti aturan umum
+  seperti layout lain.
 - Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, atau
   `custom` di v2. `code` dan `quote` bukan layout; keduanya block yang
   ditempatkan pada area yang mendukung kind tersebut.
@@ -260,8 +261,8 @@ teks; nomor, posisi, dan divider dihasilkan binder.
 
 - `group1` sampai `group3` masing-masing menerima 1 sampai 5 label. Nomor
   bersambung global antargrup; grup yang tidak ditulis tidak memakai nomor.
-- `list` wajib memuat `items` berisi 1 sampai 7 butir dan tidak menerima
-  `note` maupun alias `notes`.
+- `list` wajib memuat `items` berisi 1 sampai 7 butir; `note` dan alias
+  `notes` mengikuti aturan speaker notes seperti layout lain.
 - Baris yang dipakai dibagi merata pada tinggi area; baris kosong dihapus.
 - Teks baris dibatasi tiga baris visual. Overflow menghasilkan **DECK-FIT**
   pada `slides[N].groupX[i]` atau `slides[N].items[i]`.

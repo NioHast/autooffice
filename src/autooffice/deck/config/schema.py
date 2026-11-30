@@ -28,7 +28,6 @@ SLIDE_FIELDS = frozenset({"id", "layout", "note", "notes"})
 KICKER_SLOT = "kicker"
 COVER_FIELDS = frozenset({"role"})
 CARDS_LAYOUT = "cards-3"
-LIST_LAYOUT = "list"
 CARD_COUNT = 3
 TOC_GROUP_ITEMS_MAX = TOC_GROUP_ROWS
 LIST_ITEMS_MIN = 1
@@ -1006,7 +1005,6 @@ __all__ = [
     "LAYOUT_RULES",
     "LIST_ITEMS_MAX",
     "LIST_ITEMS_MIN",
-    "LIST_LAYOUT",
     "MAX_TABLE_COLUMNS",
     "MAX_TABLE_ROWS",
     "METRIC_STATUSES",

@@ -238,7 +238,7 @@ def test_list_one_and_seven_items_fill_rows_without_notes(tmp_path: Path) -> Non
         assert str(text_run.font.color.rgb) == theme.colors.ink.lstrip("#").upper()  # type: ignore[attr-defined]
 
 
-def test_list_note_string_and_false_follow_speaker_notes(tmp_path: Path) -> None:
+def test_list_note_and_notes_follow_speaker_notes(tmp_path: Path) -> None:
     source = _write(
         tmp_path,
         _deck(
@@ -259,6 +259,22 @@ def test_list_note_string_and_false_follow_speaker_notes(tmp_path: Path) -> None
                     "items": ["Satu"],
                     "note": False,
                 },
+                {
+                    "id": "s03",
+                    "layout": "list",
+                    "kicker": "DAFTAR",
+                    "title": "Dengan Alias",
+                    "items": ["Satu"],
+                    "notes": "Catatan alias untuk daftar.",
+                },
+                {
+                    "id": "s04",
+                    "layout": "list",
+                    "kicker": "DAFTAR",
+                    "title": "Tanpa Alias",
+                    "items": ["Satu"],
+                    "notes": False,
+                },
             ]
         ),
     )
@@ -267,6 +283,8 @@ def test_list_note_string_and_false_follow_speaker_notes(tmp_path: Path) -> None
 
     assert deck.slides[0].notes == "Catatan pembicara untuk daftar."
     assert deck.slides[1].notes is None
+    assert deck.slides[2].notes == "Catatan alias untuk daftar."
+    assert deck.slides[3].notes is None
 
     build_deck(source, output)
     verify_output(output, deck)
@@ -276,6 +294,10 @@ def test_list_note_string_and_false_follow_speaker_notes(tmp_path: Path) -> None
         "Catatan pembicara untuk daftar."
     )
     assert presentation.slides[1].has_notes_slide is False
+    assert presentation.slides[2].notes_slide.notes_text_frame.text == (
+        "Catatan alias untuk daftar."
+    )
+    assert presentation.slides[3].has_notes_slide is False
 
 
 def test_numbered_rows_support_math(tmp_path: Path) -> None:
