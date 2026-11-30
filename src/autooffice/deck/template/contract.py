@@ -33,7 +33,6 @@ from .spec import (
     SlotSpec,
     Spec,
     SpecError,
-    card_rule_rect,
     card_text_rects,
     list_decor_names,
     list_placeholder_names,
@@ -335,18 +334,10 @@ def _expected_decor(
     grid: Grid,
     theme: Theme,
 ) -> tuple[_ExpectedShape, ...]:
-    """Garis aksen kartu dan divider baris bernomor yang diwajibkan spec."""
+    """Divider baris bernomor yang diwajibkan spec."""
     expected: list[_ExpectedShape] = []
     for area in contract.layout.areas:
         slot = slots[area.name]
-        if slot.kind == "card":
-            expected.append(
-                _ExpectedShape(
-                    name=f"decor_{area.name}_rule",
-                    rect=card_rule_rect(area, heights, grid, theme),
-                )
-            )
-            continue
         if slot.kind not in {"toc_group", "list_items"}:
             continue
         if slot.kind == "toc_group":
@@ -386,7 +377,7 @@ def _decor_violations(
     slide: Slide,
     context: _CheckContext,
 ) -> tuple[str, ...]:
-    """Bandingkan garis aksen kartu dengan rect dari token cards."""
+    """Bandingkan divider baris bernomor dengan rect dari token toc/list."""
     heights = (
         ()
         if contract.layout.frame
@@ -399,7 +390,7 @@ def _decor_violations(
     shapes = {
         shape.name: shape
         for shape in slide.shapes
-        if shape.name.startswith(("decor_card", "decor_group", "decor_item"))
+        if shape.name.startswith(("decor_group", "decor_item"))
     }
     expected = _expected_decor(
         contract,

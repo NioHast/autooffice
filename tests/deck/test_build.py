@@ -11,6 +11,7 @@ import pytest
 from lxml import etree
 from PIL import Image
 from pptx import Presentation
+from pptx.enum.dml import MSO_FILL
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 
@@ -1045,10 +1046,46 @@ def test_build_prose_quote_body_with_source_passes_verifier(tmp_path: Path) -> N
     ]
 
 
+def test_build_prose_has_no_surface_and_narrow_text_column(tmp_path: Path) -> None:
+    source = tmp_path / "prose.yaml"
+    source.write_text(
+        _prose_deck({"text": "Paragraf pertama.\nParagraf kedua."}),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out" / "deck.pptx"
+
+    build_deck(source, output)
+    verify_output(output, load_deck(source))
+
+    theme = resolve_theme("indigo")
+    slide = Presentation(str(output)).slides[0]
+    names = {shape.name for shape in slide.shapes}
+    body = _shape(slide, "body")
+    inch = 914400
+
+    assert "surface_body" not in names
+    assert not any(name.startswith("surface_") for name in names)
+    assert str(slide.background.fill.fore_color.rgb) == theme.colors.background.lstrip("#")
+    assert body.fill.type == MSO_FILL.BACKGROUND
+    assert (body.left, body.top, body.width, body.height) == (
+        round(0.9 * inch),
+        round(1.95 * inch),
+        round(9.5 * inch),
+        round(4.91 * inch),
+    )
+    paragraphs = body.text_frame.paragraphs
+    assert [paragraph.text for paragraph in paragraphs] == [
+        "Paragraf pertama.",
+        "Paragraf kedua.",
+    ]
+    assert paragraphs[0].runs[0].font.size.pt == theme.typography.body_pt
+    assert paragraphs[0].line_spacing == theme.typography.line_height
+
+
 def test_build_prose_code_overflow_raises_deck_fit_without_output(tmp_path: Path) -> None:
     source = tmp_path / "code.yaml"
     source.write_text(
-        _prose_deck({"kind": "code", "text": "\n".join(["baris"] * 17)}),
+        _prose_deck({"kind": "code", "text": "\n".join(["baris"] * 22)}),
         encoding="utf-8",
     )
     output = tmp_path / "out" / "deck.pptx"
@@ -1059,8 +1096,8 @@ def test_build_prose_code_overflow_raises_deck_fit_without_output(tmp_path: Path
     error = caught.value
     assert error.code == DECK_FIT
     assert error.path == "slides[0].body"
-    assert "butuh 275.4 pt" in error.message
-    assert "tersedia 268.6 pt" in error.message
+    assert "butuh 356.4 pt" in error.message
+    assert "tersedia 353.5 pt" in error.message
     assert not output.exists()
 
 

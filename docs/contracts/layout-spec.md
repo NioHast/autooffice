@@ -109,7 +109,7 @@ Spec versi `2`, grid `12` kolom.
 | `chart` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `chart1` (0.90, 1.95, 6.69, 3.90); `legend` (7.69, 1.95, 4.75, 3.90); `unit` (0.90, 5.90, 6.69, 0.20) |
 | `diagram` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `diagram1` (0.90, 1.95, 11.53, 4.91) |
 | `closing` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 1.28, 10.90, 2.20); `contact` (0.90, 3.72, 8.00, 2.20) |
-| `prose` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `body` (0.90, 1.95, 11.53, 4.23) |
+| `prose` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `body` (0.90, 1.95, 9.50, 4.91) |
 | `image-full` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `image1` (0.90, 1.95, 11.53, 4.33); `credit` (0.90, 6.38, 11.53, 0.48) |
 | `image-split` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `body` (0.90, 1.95, 6.69, 4.91); `image1` (7.69, 1.95, 4.75, 4.91) |
 | `chart-split` | frame | `kicker` (0.90, 0.55, 11.53, 0.24); `title` (0.90, 0.78, 11.53, 1.02); `chart1` (0.90, 1.95, 6.69, 3.90); `text1` (7.69, 1.95, 4.75, 3.90); `unit` (0.90, 5.90, 6.69, 0.20) |
@@ -202,18 +202,16 @@ Spec versi `2`, grid `12` kolom.
 ### Kartu cards-3
 
 Layout `cards-3` memakai tiga area bertipe `card` (`card1` sampai `card3`).
-Setiap area menghasilkan satu surface kartu, satu garis aksen, dan enam shape
-teks internal: `ph_cardN_kicker`, `ph_cardN_title`, `ph_cardN_body`,
-`ph_cardN_metric`, `ph_cardN_metric_label`, dan `ph_cardN_source`.
+Setiap area menghasilkan satu surface kartu dan enam shape teks internal:
+`ph_cardN_kicker`, `ph_cardN_title`, `ph_cardN_body`, `ph_cardN_metric`,
+`ph_cardN_metric_label`, dan `ph_cardN_source`.
 
-- Surface memakai token `card`; garis aksen `decor_cardN_rule` memakai token
-  `cards.rule_width_emu`, `cards.rule_height_emu`, dan `cards.rule_top_emu`
-  dengan warna accent theme.
+- Surface memakai token `card`: fill putih, border `#E5E7EB`, radius 6 persen,
+  dan padding kartu.
 - Rect internal berasal dari token `cards`; padding horizontal memakai token
   `card`. Ukuran teks berasal dari `cards.typography`; line spacing ditulis
   absolut (`spcPts`) agar sama dengan estimasi kapasitas binder.
-- Urutan shape adalah surface, garis aksen, lalu seluruh text box kartu agar
-  dekorasi tidak menutup teks.
+- Urutan shape adalah surface lalu seluruh text box kartu.
 - Isi kartu berasal dari field slide `cards`, bukan field area `card1` sampai
   `card3`. Shape opsional yang tidak ada di payload dihapus binder.
 
@@ -339,7 +337,7 @@ saat build.
 | Aturan | Bukti |
 | --- | --- |
 | Spec memuat 18 layout dan area wajib. | `tools/quality/check_deck_template.py`, `tests/deck/test_template_contract.py` |
-| Shape kartu `cards-3` lengkap, bergaris aksen, dan surface berada di belakang teks. | `tests/deck/test_cards_layout.py` |
+| Shape kartu `cards-3` lengkap tanpa dekorasi tambahan dan surface berada di belakang teks. | `tests/deck/test_cards_layout.py` |
 | TOC 2/5 label bernomor global, baris merata, divider, dan baris kosong hilang. | `tests/deck/test_toc_list_layout.py` |
 | Layout list 1/7 butir, nomor, divider, speaker notes, dan overflow `items[i]`; TOC overflow `groupX[i]`. | `tests/deck/test_toc_list_layout.py` |
 | Area berada di dalam grid dan tidak bertumpuk. | `tests/deck/test_template_contract.py` |

@@ -109,13 +109,13 @@ def test_full_cards_build_and_verify(tmp_path: Path) -> None:
     names = {shape.name for shape in slide.shapes}
     for index in range(1, 4):
         assert f"surface_card{index}" in names
-        assert f"decor_card{index}_rule" in names
         assert f"card{index}_title" in names
         assert f"card{index}_body" in names
     for index, card in enumerate(FULL_CARDS, start=1):
         for field, value in card.items():
             assert _text(slide, f"card{index}_{field}") == value
     assert not any(name.startswith("ph_") for name in names)
+    assert not any(name.startswith("decor_card") for name in names)
 
 
 def test_minimal_cards_hide_optional_shapes(tmp_path: Path) -> None:
@@ -236,17 +236,11 @@ def test_template_cards_have_shapes_styles_and_z_order() -> None:
 
     assert len(presentation.slides) == len(LAYOUT_NAMES)
     assert names[:2] == ["ph_kicker", "ph_title"]
+    assert not any(name.startswith("decor_card") for name in names)
     for index in range(1, 4):
         surface = names.index(f"surface_card{index}")
-        rule = names.index(f"decor_card{index}_rule")
         first_text = names.index(f"ph_card{index}_kicker")
-        assert surface < rule < first_text
-        rule_shape = slide.shapes[rule]
-        assert (rule_shape.width, rule_shape.height) == (
-            theme.cards.rule_width_emu,
-            theme.cards.rule_height_emu,
-        )
-        assert str(rule_shape.fill.fore_color.rgb) == theme.colors.accent.lstrip("#")
+        assert surface < first_text
 
     styles = {
         "kicker": (theme.cards.typography.kicker_pt, theme.colors.accent),
@@ -282,15 +276,12 @@ def test_template_card_geometry_uses_inches_and_tokens() -> None:
         assert surface.top == round(1.95 * inch)  # type: ignore[attr-defined]
         assert surface.width == round(3.71 * inch)  # type: ignore[attr-defined]
         assert surface.height == round(4.03 * inch)  # type: ignore[attr-defined]
+        assert str(surface.fill.fore_color.rgb) == theme.card.fill.lstrip("#")  # type: ignore[attr-defined]
+        assert surface.line.width == theme.card.border_emu  # type: ignore[attr-defined]
+        assert surface.adjustments[0] == theme.card.radius_ratio  # type: ignore[attr-defined]
         if index < len(lefts):
             next_left = round(lefts[index] * inch)
             assert next_left - (surface.left + surface.width) == round(0.20 * inch)  # type: ignore[attr-defined]
-
-        rule = _shape(slide, f"decor_card{index}_rule")
-        assert rule.left == surface.left + theme.card.padding_x_emu  # type: ignore[attr-defined]
-        assert rule.top == surface.top + theme.cards.rule_top_emu  # type: ignore[attr-defined]
-        assert rule.width == theme.cards.rule_width_emu  # type: ignore[attr-defined]
-        assert rule.height == theme.cards.rule_height_emu  # type: ignore[attr-defined]
 
         title = _shape(slide, f"ph_card{index}_title")
         body = _shape(slide, f"ph_card{index}_body")

@@ -207,9 +207,6 @@ class CardTypographyData(TypedDict):
 class CardsData(TypedDict):
     """Geometri internal dan tipografi kartu cards-3."""
 
-    rule_width_emu: int
-    rule_height_emu: int
-    rule_top_emu: int
     kicker_top_emu: int
     kicker_height_emu: int
     title_top_emu: int
@@ -678,9 +675,6 @@ def _validate_cards(mapping: Mapping[str, object], where: str) -> CardsData:
     _require_exact(
         mapping,
         (
-            "rule_width_emu",
-            "rule_height_emu",
-            "rule_top_emu",
             "kicker_top_emu",
             "kicker_height_emu",
             "title_top_emu",
@@ -712,9 +706,6 @@ def _validate_cards(mapping: Mapping[str, object], where: str) -> CardsData:
         typography_where,
     )
     return CardsData(
-        rule_width_emu=_integer(mapping, "rule_width_emu", where),
-        rule_height_emu=_integer(mapping, "rule_height_emu", where),
-        rule_top_emu=_integer(mapping, "rule_top_emu", where),
         kicker_top_emu=_integer(mapping, "kicker_top_emu", where),
         kicker_height_emu=_integer(mapping, "kicker_height_emu", where),
         title_top_emu=_integer(mapping, "title_top_emu", where),

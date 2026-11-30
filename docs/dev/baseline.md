@@ -6,7 +6,8 @@ dan `hitam`. Baseline dipakai sebagai pembanding saat mengubah engine, filter,
 `reference.docx`, template deck, atau isi contoh; angka di sini bukan jaminan
 kualitas visual.
 
-Baseline deck v2 terakhir diukur pada konsolidasi demo 30 slide. Baseline DOCX
+Baseline deck v2 terakhir diukur pada rebaseline kartu tanpa garis aksen dan
+prose tanpa kartu, setelah konsolidasi demo 30 slide. Baseline DOCX
 terakhir diukur pada rebaseline 28 November
 2026 setelah figures dirender ulang dengan `-secure -nometadata`. Sebelumnya,
 rebaseline di branch `chore/rebaseline` mengukur deck setelah contoh memakai
@@ -36,6 +37,7 @@ sumbernya `templates.sha256` dan [`deck-baseline.json`](deck-baseline.json).
 - [Re-baseline desain deck v2](#re-baseline-desain-deck-v2)
 - [Re-baseline deck cleanup dan header seragam](#re-baseline-deck-cleanup-dan-header-seragam)
 - [Re-baseline konsolidasi demo](#re-baseline-konsolidasi-demo)
+- [Re-baseline kartu tanpa garis aksen dan prose tanpa kartu](#re-baseline-kartu-tanpa-garis-aksen-dan-prose-tanpa-kartu)
 - [Kondisi pengukuran deck](#kondisi-pengukuran-1)
 - [Determinisme](#determinisme)
 - [Baseline DOCX tetap berlaku](#baseline-docx-tetap-berlaku)
@@ -184,11 +186,11 @@ byte-identik. Tabel ringkasan di bawah dihasilkan dari berkas itu oleh
 <!-- generated: baseline-hashes -->
 | Artefak | sha256 | Keterangan |
 | --- | --- | --- |
-| `examples/demo-deck/deck.yaml` | `c73d8a6c85f6b17055aa142a8b1e646a34785100117d619cde216e3079be5223` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `indigo` |
-| `examples/demo-deck/deck.yaml` | `a8312a3105d873ce5d1d6abf69495357dff2baebd09093916fcbfca980768b03` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `hitam` |
+| `examples/demo-deck/deck.yaml` | `c789202f1e4e5fb57e060565d8478bd0cb64449d4758f2d5052960f33b1b3cb9` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `indigo` |
+| `examples/demo-deck/deck.yaml` | `e36e9cc497d92cd015897d0bcbf45fd0961df0869a4167dee7d763ab579338cb` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 30 slide, tema `hitam` |
 | `src/autooffice/docx/data/formats/undip-msi/reference.docx` | `2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503` | Pin `REFERENCE_SHA256` kontrak package DOCX |
-| `template-hitam.pptx` | `a8d4b129bfdab7ad1ad527ebf448c5354a4412ff9f7e43fb1cbb9dfaf7a7eeab` | Template deck tema `hitam` |
-| `template-indigo.pptx` | `a05b7b7fd7b75438b7d7b2f9906f06dc60c4f130c2ee2ac66ae021f998a4c7bd` | Template deck tema `indigo` |
+| `template-hitam.pptx` | `7324fd0fef0c68049b6869115a56f805d9dcc96976ef61a97a763f14f1723179` | Template deck tema `hitam` |
+| `template-indigo.pptx` | `848d7f19acf5bf7cfd230f22528edca2f106fba524ac567385b15f9a3b2fb591` | Template deck tema `indigo` |
 <!-- /generated -->
 
 Metpen diukur manual pada 2026-11-27 dari
@@ -229,6 +231,19 @@ demo indigo dan hitam berubah karena isi YAML berubah; jumlah slide, chart,
 tabel, picture, notes, dan warning tetap. Kedua artefak dibangun dua kali ke
 direktori berbeda dan byte-identik; hash dicatat di
 [`deck-baseline.json`](deck-baseline.json).
+
+### Re-baseline kartu tanpa garis aksen dan prose tanpa kartu
+
+Kedua template diregenerasi karena layout `cards-3` tidak lagi memakai shape
+`decor_cardN_rule` dan layout `prose` tidak lagi memakai surface kartu. Body
+prose kini memakai kolom teks 9,5 inci dari x 0,9 inci dengan tinggi 1,95
+sampai 6,86 inci, langsung di atas background. Hash template baru dicatat di
+`templates.sha256`; hash demo indigo dan hitam dicatat di
+[`deck-baseline.json`](deck-baseline.json).
+
+Jumlah slide tetap 30, dengan jumlah chart, tabel, picture, notes, dan warning
+sama. Kedua artefak demo dibangun dua kali ke direktori berbeda dan
+byte-identik.
 
 Section re-baseline di bawah adalah catatan historis. Nama branch dan deck lama
 yang disebut di dalamnya bukan path aktif; satu-satunya sumber deck contoh

@@ -111,7 +111,7 @@ layouts:
     areas:
       - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
-      - {name: body, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}
+      - {name: body, x: 0.9, y: 1.95, width: 9.5, height: 4.91}
   image-full:
     frame: true
     areas:

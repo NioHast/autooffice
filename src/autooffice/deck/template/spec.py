@@ -1126,23 +1126,6 @@ CARD_TEXT_ROLES: tuple[str, ...] = (
 )
 
 
-def card_rule_rect(
-    area: Area,
-    heights: Sequence[int],
-    grid: Grid,
-    theme: Theme,
-) -> tuple[int, int, int, int]:
-    """Rect garis aksen di dalam kartu cards-3."""
-    left, top, _, _ = surface_rect(area, heights, grid, theme)
-    cards = theme.cards
-    return (
-        left + theme.card.padding_x_emu,
-        top + cards.rule_top_emu,
-        cards.rule_width_emu,
-        cards.rule_height_emu,
-    )
-
-
 def card_text_rects(
     area: Area,
     heights: Sequence[int],
@@ -1189,7 +1172,6 @@ __all__ = [
     "Spec",
     "SpecError",
     "area_rect",
-    "card_rule_rect",
     "card_text_rects",
     "default_spec",
     "list_decor_names",

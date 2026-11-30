@@ -82,7 +82,9 @@ menentukan tipe isi dan format; author tidak menulis `role` atau `type`.
 Prinsip pemilihan:
 
 - Gunakan `content` untuk satu pesan dengan daftar pendek.
-- Gunakan `prose` untuk satu paragraf, code, atau quote, bukan daftar.
+- Gunakan `prose` untuk satu atau beberapa paragraf, code, atau quote. Teks
+  ditulis langsung di atas background tanpa kartu; pemecahan isi menjadi
+  `cards-3` atau `list` adalah keputusan author, bukan aturan layout.
 - Gunakan `background`, `flow`, `comparison`, atau `matrix` untuk struktur.
 - Gunakan `cards-3` untuk tiga kartu sejajar dengan hierarki kicker, judul,
   body, metrik, label metrik, dan sumber per kartu.
