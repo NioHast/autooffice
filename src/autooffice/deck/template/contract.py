@@ -390,7 +390,7 @@ def _decor_violations(
     shapes = {
         shape.name: shape
         for shape in slide.shapes
-        if shape.name.startswith(("decor_group", "decor_item"))
+        if shape.name.startswith(("decor_card", "decor_group", "decor_item"))
     }
     expected = _expected_decor(
         contract,

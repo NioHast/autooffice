@@ -434,8 +434,8 @@ jumlah slide tetap 29. Baseline DOCX tidak berubah.
 
 ### Kondisi pengukuran
 
-- Tanggal 2026-11-30 untuk rebaseline layout `cards-3`; 2026-11-29 untuk
-  rebaseline konsolidasi demo di branch
+- Tanggal 2026-11-30 untuk rebaseline kartu `cards-3` tanpa strip dan `prose`
+  tanpa kartu; 2026-11-29 untuk rebaseline konsolidasi demo di branch
   `feat/consolidate-demo`; rebaseline desain deck v2 diukur 2026-11-28 di
   branch `feat/design-probe` (nama branch historis, bukan path contoh),
   rebaseline figures terakhir di branch `chore/figures-refresh` (`0f9cdc8`,
