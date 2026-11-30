@@ -96,14 +96,19 @@ yang menerima `text`, `code`, dan `quote`, memakai urutan tetap:
 - `kpi1` sampai `kpi4`: metric `value`, `label`, dan `status` opsional.
 - `cards`: khusus layout `cards-3`, `cards-2`, dan `image-split-cards`.
   `cards-3` menerima tepat tiga item; `cards-2` dan `image-split-cards`
-  menerima tepat dua item. Setiap item memiliki `title` wajib, minimal satu
-  dari `body` atau `bullets`, serta `kicker`, `metric`, `metric_label`, dan
-  `source` opsional. `bullets` berisi 1 sampai 6 teks satu baris, hanya
-  diterima pada `cards-2` dan `image-split-cards`, dan dirender sebagai
-  paragraf berbutir; newline internal ditolak `DECK-SCHEMA`. Bila `body` juga
-  ada, body tampil lebih dulu. Ini payload
-  komposisi layout, bukan tipe block baru; `cards` pada layout lain ditolak
-  `DECK-UNKNOWN-KEY`.
+  menerima tepat dua item. Setiap item memiliki `title` wajib dan `kicker`
+  opsional. `cards-3` mewajibkan `body` dan menolak `bullets`; `cards-2` dan
+  `image-split-cards` menerima minimal satu dari `body` atau `bullets`.
+  `metric`, `metric_label`, dan `source` opsional hanya pada `cards-3` dan
+  `cards-2`; pada `image-split-cards` ketiganya ditolak `DECK-UNKNOWN-KEY`.
+  `bullets` berisi 1 sampai 6 teks satu baris, hanya diterima pada `cards-2`
+  dan `image-split-cards`, dan dirender sebagai paragraf berbutir; newline
+  internal ditolak `DECK-SCHEMA`. Pada `cards-2`, body dan bullets memakai
+  shape terpisah sehingga keduanya boleh ada; body tampil lebih dulu. Pada
+  `image-split-cards` keduanya berbagi satu area, sehingga kartu wajib memuat
+  tepat satu dari body atau bullets dan kombinasi keduanya ditolak
+  `DECK-SCHEMA` di `slides[N].cards[i].bullets`. Ini payload komposisi layout,
+  bukan tipe block baru; `cards` pada layout lain ditolak `DECK-UNKNOWN-KEY`.
 - `group1` sampai `group3`: array 1 sampai 5 teks untuk baris TOC bernomor.
   Nomor dihitung global oleh binder dan bukan bagian payload.
 - `items`: array 1 sampai 7 teks untuk layout `list`. Nomor dihitung binder;

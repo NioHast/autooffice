@@ -251,15 +251,25 @@ ditolak dengan `DECK-SCHEMA`/`DECK-UNKNOWN-KEY` yang menyebut path field.
   note: "Speaker notes untuk model data."
 ```
 
+Kedua kartu pada contoh itu sengaja memakai satu jenis isi: `image-split-cards`
+hanya menerima body **atau** bullets per kartu karena keduanya berbagi satu
+area. Layout ini juga tidak punya metric, metric label, atau source.
+
 - `cards-3` wajib berisi tepat tiga item; `cards-2` dan `image-split-cards`
   wajib berisi tepat dua item. Jumlah lain ditolak `DECK-SCHEMA`.
 - Setiap item wajib memuat `title` dan minimal satu dari `body` atau
   `bullets`. `bullets` menerima 1 sampai 6 butir satu baris dan hanya tersedia
   pada `cards-2` serta `image-split-cards`; newline internal ditolak
-  `DECK-SCHEMA`. Bila `body` dan `bullets` keduanya ada, body tampil lebih
-  dulu.
-- `kicker`, `metric`, `metric_label`, dan `source` opsional. Shape opsional
-  yang kosong tidak ditampilkan.
+  `DECK-SCHEMA`.
+- `cards-2` memakai shape body dan bullets terpisah, sehingga keduanya boleh
+  ada dalam satu kartu dan body tampil lebih dulu. `image-split-cards` memakai
+  satu area untuk body dan bullets, sehingga setiap kartu wajib memilih tepat
+  satu: body saja atau bullets saja. Kombinasi keduanya ditolak `DECK-SCHEMA`
+  di `slides[N].cards[i].bullets`.
+- `kicker` opsional pada semua kartu. `metric`, `metric_label`, dan `source`
+  hanya tersedia pada `cards-3` dan `cards-2`; pada `image-split-cards`
+  ketiganya ditolak `DECK-UNKNOWN-KEY`. Shape opsional yang kosong tidak
+  ditampilkan.
 - `image-split-cards` wajib memuat `image1` dengan `source` dan `alt`.
   Gambar memakai contain, rata atas, dan tidak di-crop.
 - Kunci asing pada item ditolak `DECK-UNKNOWN-KEY`. Field `cards` pada layout

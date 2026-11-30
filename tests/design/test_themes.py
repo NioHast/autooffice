@@ -23,6 +23,7 @@ from autooffice.design.theme import (
     ShadowTokens,
     SlideNumberTokens,
     SpacingTokens,
+    SplitCardsTokens,
     TableTokens,
     TableVariant,
     Theme,
@@ -218,18 +219,11 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         metric_label=CardRoleTokens(top_emu=3904488, height_emu=146304),
         source=CardRoleTokens(top_emu=4069080, height_emu=146304),
     )
-    assert theme.split_cards == CardStackTokens(
-        kicker=CardRoleTokens(top_emu=228600, height_emu=146304),
-        title=CardRoleTokens(top_emu=374904, height_emu=246888),
-        body=CardRoleTokens(top_emu=621792, height_emu=384048),
-        bullets=CardRoleTokens(top_emu=1005840, height_emu=384048),
-        metric=CardRoleTokens(top_emu=1389888, height_emu=338328, width_emu=1554480),
-        metric_label=CardRoleTokens(
-            top_emu=1435608,
-            height_emu=128016,
-            left_emu=1554480,
-        ),
-        source=CardRoleTokens(top_emu=1755648, height_emu=128016),
+    assert theme.split_cards == SplitCardsTokens(
+        kicker=CardRoleTokens(top_emu=73152, height_emu=128016),
+        title=CardRoleTokens(top_emu=219456, height_emu=274320),
+        body=CardRoleTokens(top_emu=502920, height_emu=1417320),
+        bullets=CardRoleTokens(top_emu=502920, height_emu=1417320),
     )
     assert theme.toc == TocTokens(
         number_pt=12.0,
@@ -274,6 +268,21 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         axis="#6B7280",
         legend="#374151",
     )
+
+
+def test_split_cards_only_has_kicker_title_and_shared_body() -> None:
+    """Kartu image-split-cards tidak punya slot metric, label, atau source."""
+    split = resolve_theme("indigo").split_cards
+    inch = 914400
+
+    assert split.body == split.bullets
+    assert split.kicker.top_emu == round(0.08 * inch)
+    assert split.title.top_emu == round(0.24 * inch)
+    assert split.body.top_emu == round(0.55 * inch)
+    assert split.body.height_emu == round(1.55 * inch)
+    assert split.body.top_emu + split.body.height_emu == round(2.10 * inch)
+    assert split.body.top_emu + split.body.height_emu + 0.25 * inch == round(2.35 * inch)
+    assert {field.name for field in fields(split)} == {"kicker", "title", "body", "bullets"}
 
 
 def test_token_chart_defaults_match_indigo_palette() -> None:

@@ -57,6 +57,7 @@ _TOKEN_KEYS = (
 )
 _TABLE_VARIANTS = ("s", "m", "l")
 CARD_STACK_ROLES = ("kicker", "title", "body", "bullets", "metric", "metric_label", "source")
+SPLIT_CARD_ROLES = ("kicker", "title", "body", "bullets")
 CARD_ROLE_REQUIRED_KEYS = ("top_emu", "height_emu")
 CARD_ROLE_OPTIONAL_KEYS = ("left_emu", "width_emu")
 _THEME_KEYS = ("label", "mode", "colors", "cover", "chart")
@@ -248,6 +249,19 @@ class CardStackData(TypedDict):
     source: CardRoleData
 
 
+class SplitCardsData(TypedDict):
+    """Geometri empat peran teks kartu image-split-cards.
+
+    Kartu 2,35 in hanya menyediakan kicker, title, body, dan bullets; tidak ada
+    slot metric, metric label, atau source.
+    """
+
+    kicker: CardRoleData
+    title: CardRoleData
+    body: CardRoleData
+    bullets: CardRoleData
+
+
 class TocData(TypedDict):
     """Ukuran nomor dan label baris TOC, lebar kolom nomor, dan divider."""
 
@@ -324,7 +338,7 @@ class TokensData(TypedDict):
     card: CardData
     cards: CardsData
     cards2: CardStackData
-    split_cards: CardStackData
+    split_cards: SplitCardsData
     toc: TocData
     list: ListData
     cover: CoverGeometryData
@@ -807,6 +821,29 @@ def _validate_card_stack(mapping: Mapping[str, object], where: str) -> CardStack
     )
 
 
+def _validate_split_cards(mapping: Mapping[str, object], where: str) -> SplitCardsData:
+    """Validasi geometri empat peran kartu image-split-cards.
+
+    Kartu 2,35 in tidak menyediakan slot metric, metric label, atau source.
+    Schema melarang body dan bullets ditulis bersamaan pada layout ini, jadi
+    kedua peran wajib memakai rect yang sama; token yang memisahkannya akan
+    membuat aturan itu bohong.
+    """
+    _require_exact(mapping, SPLIT_CARD_ROLES, where)
+    roles = {
+        role: _validate_card_role(_mapping(mapping[role], f"{where}.{role}"), f"{where}.{role}")
+        for role in SPLIT_CARD_ROLES
+    }
+    if roles["body"] != roles["bullets"]:
+        raise DesignTokenError(f"{where}.bullets wajib memakai rect yang sama dengan body")
+    return SplitCardsData(
+        kicker=roles["kicker"],
+        title=roles["title"],
+        body=roles["body"],
+        bullets=roles["bullets"],
+    )
+
+
 def _validate_toc(mapping: Mapping[str, object], where: str) -> TocData:
     """Validasi token baris TOC bernomor."""
     _require_exact(
@@ -919,7 +956,7 @@ def load_tokens() -> TokensData:
             _mapping(data["cards2"], "tokens.cards2"),
             "tokens.cards2",
         ),
-        split_cards=_validate_card_stack(
+        split_cards=_validate_split_cards(
             _mapping(data["split_cards"], "tokens.split_cards"),
             "tokens.split_cards",
         ),

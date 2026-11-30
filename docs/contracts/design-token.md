@@ -50,8 +50,12 @@ diulang di sini:
   untuk ukuran teksnya.
 - `cards2`: geometri tujuh peran kartu `cards-2` (kicker/title/body/bullets/
   metric/metric_label/source).
-- `split_cards`: geometri tujuh peran kartu `image-split-cards`; metric dan
-  label berbagi satu baris dan source berada di bawahnya.
+- `split_cards`: geometri empat peran kartu `image-split-cards`
+  (kicker/title/body/bullets). Kartu setinggi 2,35 in; kicker 0,08–0,22 in,
+  title 0,24–0,54 in, dan body/bullets berbagi area 0,55–2,10 in dengan
+  padding bawah 0,25 in. Tidak ada token metric, metric label, atau source
+  untuk layout ini. Karena body dan bullets memakai rect yang sama, schema
+  hanya mengizinkan salah satunya per kartu.
 - `toc`: ukuran nomor/label baris TOC, lebar kolom nomor, dan divider.
 - `list`: ukuran nomor/teks baris list, lebar kolom nomor, dan divider.
 - `cover`: lebar bar tepi dan geometri garis aksen cover.
