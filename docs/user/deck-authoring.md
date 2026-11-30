@@ -139,7 +139,7 @@ layouts:
     areas:
       - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
-      - {name: body,  x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}
+      - {name: body,  x: 0.9, y: 1.95, width: 9.5, height: 4.91}
   content:
     frame: true
     areas:
@@ -181,6 +181,10 @@ spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
   cover; `diagram` dan `image-full` memakai `alt` gambar dan `credit`.
 - `closing` memakai latar putih, bar accent kiri, kicker, judul 38 pt,
   kontak, dan nomor slide.
+- `prose` menaruh teks langsung di atas background, tanpa kartu. Area `body`
+  memakai lebar 9,5 inci dari x 0,9 inci dan tinggi 1,95 sampai 6,86 inci;
+  beberapa paragraf diperbolehkan, sedangkan pemecahan ke `cards-3` atau
+  `list` adalah keputusan author.
 - Judul layout `content` dan `table` wajib muat satu baris; build gagal
   **DECK-FIT** bila judul membungkus, tanpa memotong atau mengecilkan font.
 - Layout isi, penutup, dan media mengikuti area yang dideklarasikan spec.

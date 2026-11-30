@@ -45,7 +45,7 @@ diulang di sini:
 - `radius`: `sm`, `md`, dan `lg`.
 - `card`: fill putih, border, padding horizontal/vertikal, dan rasio radius
   kartu.
-- `cards`: geometri internal kartu `cards-3` (garis aksen dan rect
+- `cards`: geometri internal kartu `cards-3` (rect
   kicker/title/body/metric/metric_label/source) serta `cards.typography`
   untuk ukuran teksnya.
 - `toc`: ukuran nomor/label baris TOC, lebar kolom nomor, dan divider.

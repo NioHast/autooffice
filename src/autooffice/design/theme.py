@@ -172,9 +172,6 @@ class CardTypographyTokens:
 class CardsTokens:
     """Geometri internal dan tipografi kartu cards-3."""
 
-    rule_width_emu: int
-    rule_height_emu: int
-    rule_top_emu: int
     kicker_top_emu: int
     kicker_height_emu: int
     title_top_emu: int
@@ -384,9 +381,6 @@ def _theme_from_data(tokens: TokensData, data: ThemeData, name: str) -> Theme:
             radius_ratio=tokens["card"]["radius_ratio"],
         ),
         cards=CardsTokens(
-            rule_width_emu=tokens["cards"]["rule_width_emu"],
-            rule_height_emu=tokens["cards"]["rule_height_emu"],
-            rule_top_emu=tokens["cards"]["rule_top_emu"],
             kicker_top_emu=tokens["cards"]["kicker_top_emu"],
             kicker_height_emu=tokens["cards"]["kicker_height_emu"],
             title_top_emu=tokens["cards"]["title_top_emu"],

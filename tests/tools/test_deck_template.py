@@ -385,6 +385,28 @@ def test_surface_and_cover_decor_shapes_match_tokens() -> None:
 
 
 @pytest.mark.parametrize("theme_name", THEME_NAMES)
+def test_prose_body_has_no_surface_and_narrow_text_column(theme_name: str) -> None:
+    theme = resolve_theme(theme_name)
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme_name}.pptx")
+    slide = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))["prose"]
+    shapes = _shapes_by_name(slide)
+    body = shapes["ph_body"]
+    inch = 914400
+
+    assert "surface_body" not in shapes
+    assert not any(name.startswith("surface_") for name in shapes)
+    assert (body.left, body.top, body.width, body.height) == (
+        round(0.9 * inch),
+        round(1.95 * inch),
+        round(9.5 * inch),
+        round(4.91 * inch),
+    )
+    paragraph = body.text_frame.paragraphs[0]  # type: ignore[attr-defined]
+    assert paragraph.runs[0].font.size.pt == theme.typography.body_pt
+    assert paragraph.line_spacing == theme.typography.line_height
+
+
+@pytest.mark.parametrize("theme_name", THEME_NAMES)
 def test_slide_number_uses_muted_color_with_contrast(theme_name: str) -> None:
     theme = resolve_theme(theme_name)
     presentation = Presentation(TEMPLATE_DIR / f"template-{theme_name}.pptx")

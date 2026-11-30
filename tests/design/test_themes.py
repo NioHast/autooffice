@@ -186,9 +186,6 @@ def test_theme_resolves_geometry_typography_and_code_tokens() -> None:
         radius_ratio=0.06,
     )
     assert theme.cards == CardsTokens(
-        rule_width_emu=457200,
-        rule_height_emu=36576,
-        rule_top_emu=228600,
         kicker_top_emu=356616,
         kicker_height_emu=146304,
         title_top_emu=557784,

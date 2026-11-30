@@ -46,7 +46,6 @@ from autooffice.deck.template.spec import (
     SlotSpec,
     Spec,
     area_rect,
-    card_rule_rect,
     card_text_rects,
     list_row_names,
     load_spec,
@@ -642,26 +641,8 @@ def _render_card(
     grid: Grid,
     alignment: PP_ALIGN,
 ) -> None:
-    """Render surface sudah dibuat sebelumnya, lalu garis aksen dan teks kartu."""
+    """Render surface sudah dibuat sebelumnya, lalu teks kartu."""
     rects = card_text_rects(area, heights, grid, theme)
-    rule_left, rule_top, rule_width, rule_height = card_rule_rect(
-        area,
-        heights,
-        grid,
-        theme,
-    )
-    rule = slide.shapes.add_shape(
-        MSO_SHAPE.RECTANGLE,
-        Emu(rule_left),
-        Emu(rule_top),
-        Emu(rule_width),
-        Emu(rule_height),
-    )
-    rule.name = f"decor_{slot.name}_rule"
-    rule.shadow.inherit = False
-    rule.fill.solid()
-    rule.fill.fore_color.rgb = _rgb(theme.colors.accent)
-    rule.line.fill.background()
     for role in CARD_TEXT_ROLES:
         left, top, width, height = rects[role]
         shape = slide.shapes.add_textbox(Emu(left), Emu(top), Emu(width), Emu(height))
