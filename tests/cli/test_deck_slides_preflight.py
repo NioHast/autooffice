@@ -31,6 +31,7 @@ theme:
 slides:
   - id: s01
     layout: image-full
+    kicker: KONTEKS
     title: Foto
     image1:
       source: assets/hilang.png

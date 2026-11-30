@@ -46,6 +46,8 @@ def slide_payload(
 ) -> dict[str, object]:
     """Bangun satu slide dengan field slot sesuai layout."""
     payload: dict[str, object] = {"id": slide_id, "layout": layout}
+    if layout != "cover":
+        payload["kicker"] = "KONTEKS"
     payload.update(fields)
     return payload
 

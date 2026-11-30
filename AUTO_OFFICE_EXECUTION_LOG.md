@@ -1766,3 +1766,63 @@ Log ini mencatat masalah yang muncul saat eksekusi plan, resolusi yang diambil, 
     `tools/quality/gen_docs.py`.
 - File yang dihapus:
   - `examples/design-probe/deck.yaml`.
+
+## 2026-11-30 - Penutup catatan review layout
+
+- Fase/lane: layout-fixes tahap 1, branch `fix/layout-fixes`, basis `main`
+  `2695605`; commit awal `ac6e397`.
+- Masalah:
+  - Locator copy speaker notes berubah dari `sXX.notes` menjadi `sXX.note`
+    sehingga allow lama tidak lagi menekan temuan.
+  - Kapasitas code/quote pada body `image-split` memakai tinggi shape mentah,
+    padahal `text_box: surface` mengurangi ruang teks dengan padding atas.
+  - Dokumentasi masih menyebut bar catatan, `text_box` belum didokumentasikan,
+    dan copy demo masih menjelaskan note sebagai elemen penutup slide.
+  - Kicker panjang dapat membungkus ke judul tanpa error.
+  - Test urutan XML hanya mencakup `a:rPr` slide, belum `a:defRPr`,
+    `a:endParaRPr`, dan `ppt/notesSlides/`.
+- Resolusi:
+  - Copy checker memakai locator diagnostik stabil `notes`; allow menerima
+    `sXX.notes` dan alias `sXX.note` beserta bentuk `.text`.
+  - Binder menghitung tinggi teks efektif dari `a:bodyPr` (`tIns`/`bIns`) untuk
+    kapasitas code dan quote; teks yang masuk padding bawah gagal **DECK-FIT**.
+  - Kicker dicek satu baris untuk semua layout yang memakainya dan gagal
+    **DECK-FIT** di `slides[N].kicker` dengan pesan yang menyebut layout.
+  - Dokumen kontrak dan panduan author diperbarui: `note` kosong hanya lewat
+    `false`; `null` dan `""` ditolak. Key `text_box: surface` didokumentasikan.
+  - Copy demo yang menyebut note sebagai bar/penutup diganti menjadi speaker
+    notes; judul dan butir demo ikut disesuaikan.
+  - Test XML ditambah untuk `a:defRPr`, `a:endParaRPr`, dan part notes.
+  - ADR 0028 mencatat kicker wajib non-cover, note sebagai speaker notes, dan
+    penghapusan `surface: note`.
+- Catatan gate:
+  - `uv run pytest tests/deck tests/tools/test_deck_template.py
+    tests/deck/test_copy_transcript.py -q`: 815 passed. Path
+    `tests/tools/test_copy_transcript.py` pada instruksi review tidak ada;
+    test copy transcript berada di `tests/deck/`.
+  - `uv run python tools/quality/gen_docs.py` dan `--check`: 6 blok sinkron.
+  - `uv run python tools/quality/check_docs.py`: 91 dokumen, 570 tautan relatif,
+    0 broken.
+  - `uv run python tools/quality/check_deck_corpus.py`: 2 artefak, indigo
+    `50fdb21610ea5821a8e21e01a0f8b83ef88536e61a278c3437c7e011840edb33`,
+    hitam `d848e948933de6644900eaa7f49bb1b75e56aab9939906b15c23389892c44c87`.
+  - `uv run python tools/quality/gate.py`: exit 0; pytest penuh 2750 passed,
+    1 skipped, 1 deselected; coverage 91,74%.
+- Efek samping:
+  - Template tidak berubah pada tahap ini; hash template tetap
+    `ddc6adf7...` (hitam) dan `ef177c3a...` (indigo).
+  - Hash demo berubah karena copy YAML berubah; baseline DOCX tidak berubah.
+- File yang berubah:
+  - `AUTO_OFFICE_EXECUTION_LOG.md`, `docs/decisions/README.md`,
+    `docs/decisions/0028-deck-speaker-notes-and-kicker.md`,
+    `docs/contracts/copy.md`, `docs/contracts/deck-schema.md`,
+    `docs/contracts/design-token.md`, `docs/contracts/layout-spec.md`,
+    `docs/contracts/pptx-renderer.md`, `docs/dev/baseline.md`,
+    `docs/dev/deck-baseline.json`, `docs/user/deck-authoring.md`,
+    `examples/demo-deck/README.md`, `examples/demo-deck/deck.yaml`,
+    `src/autooffice/deck/copy/checker.py`,
+    `src/autooffice/deck/render/binder.py`,
+    `src/autooffice/deck/render/build.py`, `tests/deck/test_build.py`,
+    `tests/deck/test_copy_transcript.py`, `tests/deck/test_layouts_extra.py`,
+    `tests/deck/test_schema.py`, `tests/deck/test_xml_order.py`,
+    `tests/tools/test_deck_corpus.py`.

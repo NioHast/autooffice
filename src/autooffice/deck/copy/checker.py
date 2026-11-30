@@ -278,6 +278,12 @@ def _allowed(config: CopyConfig, entry: _TextEntry, diagnostic: Diagnostic) -> b
     if diagnostic.block_id is not None:
         locator = f"{diagnostic.slide_id}.{diagnostic.block_id}"
         keys.extend((locator, f"{locator}.text"))
+        if diagnostic.block_id in {"note", "notes"}:
+            # Locator speaker notes pernah bernama `notes`; `note` adalah nama
+            # field baru. Keduanya menekan diagnostic yang sama.
+            for alias in ("note", "notes"):
+                alias_locator = f"{diagnostic.slide_id}.{alias}"
+                keys.extend((alias_locator, f"{alias_locator}.text"))
     if entry.allow_key is not None:
         keys.append(entry.allow_key)
     return any(config.allowed(key, diagnostic.rule) for key in keys)

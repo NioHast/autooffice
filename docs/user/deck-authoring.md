@@ -31,7 +31,7 @@ menyalin seluruh tabelnya agar tidak basi.
 - [Code dan quote](#code-dan-quote)
 - [Kapasitas dan DECK-FIT](#kapasitas-dan-deck-fit)
 - [Gambar](#gambar)
-- [notes](#notes)
+- [note](#note)
 - [Aset](#aset)
 - [Transkrip pembicara](#transkrip-pembicara)
 - [Konfigurasi copy checker](#konfigurasi-copy-checker)
@@ -104,8 +104,11 @@ ditulis. Tidak ada token, path output, ID Google, atau state build di `meta`.
 ## Slide dan area
 
 Setiap slide wajib punya `id` berpola `^s[0-9]{2,}$` dan unik. Field `layout`
-wajib dan harus salah satu dari 17 nama layout. Field `notes` opsional. Setelah
-field slide, key mapping adalah nama area layout tersebut.
+wajib dan harus salah satu dari 17 nama layout. Field `note` opsional; isinya
+menjadi speaker notes, bukan teks di kanvas. Semua layout non-cover wajib
+menulis `kicker`; cover menerima kicker opsional. Kicker wajib muat satu baris;
+build gagal **DECK-FIT** di `slides[N].kicker` bila kicker membungkus ke judul.
+Setelah field slide, key mapping adalah nama area layout tersebut.
 
 Author tidak menulis `blocks`, `id` block, `type` block, `role`, `span`, atau
 koordinat. Nama area sudah menentukan tipe isi dan format teksnya. Contohnya
@@ -132,24 +135,28 @@ layouts:
   prose:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: body,  x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}
-      - {name: note,  x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   content:
     frame: true
     areas:
       - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title,  x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}
-      - {name: note,   x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
 ```
 
 - Layout grid memakai `row`/`column` 0-based; `column_span` wajib dan
   `row_span` opsional. `weight` row wajib angka positif finite.
 - Layout `frame: true` memakai `x`, `y`, `width`, dan `height` dalam inci.
   `rows` tidak boleh ada pada layout frame.
-- `surface: card` menaruh kartu putih; `surface: note` menaruh bar catatan.
-  Text box diinset dari surface oleh token.
+- `surface: card` menaruh kartu putih. Text box diinset dari surface oleh
+  token. Tidak ada lagi `surface: note`; catatan tidak dirender di kanvas.
+- `text_box: surface` hanya sah bersama `surface: card`. Text box dimulai di
+  tepi atas kartu, sedangkan padding atas dipasang sebagai margin teks; opsi
+  ini dipakai body `image-split` agar gambar dan body rata atas. Kapasitas
+  code/quote memakai tinggi efektif setelah padding, sehingga teks yang
+  meluap ke padding bawah tetap gagal `DECK-FIT`.
 - Jumlah kolom grid mengikuti token theme; spec dengan nilai lain ditolak
   `DECK-TEMPLATE`. Aturan lengkap ada di
   [kontrak layout](../contracts/layout-spec.md).
@@ -170,15 +177,15 @@ spec v2. Panduan visual ada di [panduan deck](../format/panduan-deck.md).
   opsional; `kicker`/`summary` tetap diterima tetapi tidak dipakai pada model
   cover baru. Tidak ada metrik wajib di cover. Area `subtitle` hanya ada di
   cover; `diagram` dan `image-full` memakai `alt` gambar dan `credit`.
-- `closing` memakai latar putih, bar accent kiri, judul 38 pt, kontak, note,
-  dan nomor slide.
+- `closing` memakai latar putih, bar accent kiri, kicker, judul 38 pt,
+  kontak, dan nomor slide.
 - Judul layout `content` dan `table` wajib muat satu baris; build gagal
   **DECK-FIT** bila judul membungkus, tanpa memotong atau mengecilkan font.
 - Layout isi, penutup, dan media mengikuti area yang dideklarasikan spec.
 - `background` memakai tiga objek `point`; `flow` memakai empat objek `step`;
   `matrix` memakai empat objek kuadran.
-- `cards-3` menampilkan tiga kartu sejajar. Slide memakai `kicker` opsional,
-  `title`, field `cards` berisi tepat tiga item, dan `note` opsional.
+- `cards-3` menampilkan tiga kartu sejajar. Slide wajib memakai `kicker`,
+  `title`, field `cards` berisi tepat tiga item, dan `note` speaker opsional.
 - Tidak ada layout `section`, `bars`, `line`, `donut`, `image-grid`, atau
   `custom` di v2. `code` dan `quote` bukan layout; keduanya block yang
   ditempatkan pada area yang mendukung kind tersebut.
@@ -249,9 +256,10 @@ boleh memakai math seperti field teks lain.
 
 ## Teks, bullet, dan math
 
-Field `title`, `subtitle`, `note`, `credit`, `contact`, dan teks pada
+Field `title`, `subtitle`, `credit`, `contact`, `kicker`, dan teks pada
 `point`/`step` menerima satu string. Field `items` pada `bullets` menerima
-daftar string minimal satu item.
+daftar string minimal satu item. Field `note` bukan teks kanvas; lihat bagian
+[note](#note).
 
 Area `body` pada layout `prose` dan `image-split` menerima string **atau**
 mapping. String dan mapping `{text: ...}` menjadi block `text`; mapping dengan
@@ -486,21 +494,26 @@ diagram1:
 `alt`. Aset yang hilang atau bukan PNG/JPEG valid menghasilkan
 `[ERROR] DECK-INPUT`.
 
-## notes
+## note
 
 ```yaml
 - id: s03
   layout: content
-  notes: |
+  kicker: "KANVAS"
+  note: |
     Tekankan bahwa satu model isi dipakai untuk semua target.
   title: "Kanvas Terang"
   points:
     - "Latar netral dan kartu putih."
 ```
 
-`notes` adalah plain text, boleh multiline, dan menjadi speaker notes di PPTX.
-Notes tidak tampil di kanvas slide dan bukan transkrip. Saat build, notes
-ditulis ke notes slide dan diverifikasi terhadap IR.
+`note` adalah plain text, boleh multiline, dan menjadi speaker notes di PPTX.
+Field ini tidak tampil di kanvas dan bukan transkrip. `note: false` menandai
+catatan kosong secara eksplisit; field yang dihilangkan juga menghasilkan tanpa
+notes slide. `note: null` dan `note: ""` ditolak, demikian juga tipe selain
+string atau `false`. Saat build, notes
+ditulis setelah PPTX disimpan dan diverifikasi terhadap payload. `notes` lama
+masih diterima sebagai alias, tetapi jangan menulis keduanya bersamaan.
 
 ## Aset
 

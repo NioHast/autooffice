@@ -710,20 +710,15 @@ def _unit_style_violations(shape: Any, block: Any, theme: Theme, prefix: str) ->
 
 
 def _unit_rect_violations(
-    slide: Any,
     shape: Any,
     chart_shape: Any,
     block: Any,
     prefix: str,
 ) -> list[str]:
-    """Periksa unit berada di bawah plot dan tidak menimpa note."""
-    violations: list[str] = []
+    """Periksa unit berada di bawah plot chart."""
     if shape.top < chart_shape.top + chart_shape.height:
-        violations.append(f"{prefix} chart {block.slot!r} unit menimpa plot")
-    note = next((item for item in slide.shapes if item.name in {"note", "ph_note"}), None)
-    if note is not None and shape.top + shape.height > note.top:
-        violations.append(f"{prefix} chart {block.slot!r} unit menimpa note")
-    return violations
+        return [f"{prefix} chart {block.slot!r} unit menimpa plot"]
+    return []
 
 
 def _unit_violations(
@@ -749,7 +744,7 @@ def _unit_violations(
         return [f"{prefix} chart {block.slot!r} kehilangan teks unit"]
     violations = _unit_text_violations(shape, block, prefix)
     violations.extend(_unit_style_violations(shape, block, theme, prefix))
-    violations.extend(_unit_rect_violations(slide, shape, chart_shape, block, prefix))
+    violations.extend(_unit_rect_violations(shape, chart_shape, block, prefix))
     return violations
 
 
@@ -843,8 +838,10 @@ def _chart_violations(
 
 
 def _notes_violations(slide: Any, slide_ir: SlideIR, prefix: str) -> list[str]:
-    """Periksa notes slide bila IR memuat notes."""
+    """Periksa speaker notes persis sama dengan payload note."""
     if slide_ir.notes is None:
+        if slide.has_notes_slide:
+            return [f"{prefix} memuat notes slide tanpa payload note"]
         return []
     if not slide.has_notes_slide:
         return [f"{prefix} tidak memiliki notes slide"]
@@ -887,6 +884,11 @@ def _slide_violations(
     placeholders = [shape.name for shape in slide.shapes if shape.name.startswith("ph_")]
     if placeholders:
         violations.append(f"{prefix} menyisakan placeholder {sorted(placeholders)!r}")
+    note_shapes = [
+        shape.name for shape in slide.shapes if shape.name in {"note", "ph_note", "surface_note"}
+    ]
+    if note_shapes:
+        violations.append(f"{prefix} memuat shape note {sorted(note_shapes)!r}")
     texts = _slide_texts(slide)
     expected_texts = _present_texts(slide_ir)
     for part in _layout_sample_parts().get(slide_ir.layout, ()):

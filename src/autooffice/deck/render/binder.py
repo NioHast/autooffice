@@ -29,6 +29,7 @@ from aspose.slides_foss.drawing import Color
 from aspose.slides_foss.export import SaveFormat
 from lxml import etree
 from PIL import ImageFont
+from pptx import Presentation as PptxPresentation
 
 from autooffice.design.fonts import font_path
 from autooffice.design.theme import Theme, resolve_theme
@@ -224,7 +225,7 @@ def _contain_rect(
         picture_width = height * image_width / image_height
     return (
         rect.left + (width - picture_width) / 2,
-        rect.top + (height - picture_height) / 2,
+        rect.top,
         picture_width,
         picture_height,
     )
@@ -266,6 +267,15 @@ def _hide_chart_legends(path: Path, hidden: set[tuple[int, str]]) -> None:
         presentation.dispose()
 
 
+def _write_speaker_notes(path: Path, notes: dict[int, str]) -> None:
+    """Tulis speaker notes per slide setelah seluruh part PPTX disimpan."""
+    presentation = PptxPresentation(str(path))
+    for index, text in sorted(notes.items()):
+        slide = presentation.slides[index]
+        slide.notes_slide.notes_text_frame.text = text
+    presentation.save(str(path))
+
+
 def _text_frame(shape: Any, shape_name: str) -> Any:
     """Ambil text frame shape atau lempar error template."""
     text_frame = getattr(shape, "text_frame", None)
@@ -288,6 +298,29 @@ def _txbody(text_frame: Any, shape_name: str) -> etree._Element:
             path=shape_name,
         )
     return element
+
+
+def _vertical_text_inset_pt(text_frame: Any, shape_name: str) -> float:
+    """Jumlah inset atas dan bawah ``a:bodyPr`` dalam point."""
+    body = _txbody(text_frame, shape_name)
+    body_properties = body.find(_a("bodyPr"))
+    if body_properties is None:
+        return 0.0
+    inset = 0
+    for attribute in ("tIns", "bIns"):
+        raw = body_properties.get(attribute)
+        if raw is None:
+            continue
+        try:
+            inset += int(raw)
+        except ValueError:
+            continue
+    return inset / EMU_PER_POINT
+
+
+def _text_area_height_pt(shape: Any, text_frame: Any, shape_name: str) -> float:
+    """Tinggi teks efektif setelah inset bodyPr, bukan tinggi shape mentah."""
+    return max(0.0, _geometry(shape).height - _vertical_text_inset_pt(text_frame, shape_name))
 
 
 def _paragraph_element(paragraph: Any, shape_name: str) -> etree._Element:
@@ -698,6 +731,7 @@ class AsposeBinder:
         self._current: Any = None
         self._slide_index = -1
         self._hidden_legends: set[tuple[int, str]] = set()
+        self._notes: dict[int, str] = {}
 
     def __enter__(self) -> AsposeBinder:
         return self
@@ -768,6 +802,25 @@ class AsposeBinder:
                 f"judul layout {layout} maksimal satu baris; "
                 "persingkat judul atau gunakan layout lain",
                 path=f"slides[{self._slide_index}].title",
+            )
+
+    def assert_single_line_kicker(self, shape_name: str, text: str, layout: str) -> None:
+        """Pastikan kicker muat satu baris agar tidak menabrak judul."""
+        shape = self._shape(shape_name)
+        rect = _geometry(shape)
+        paragraph = shape.text_frame.paragraphs[0]
+        portion = paragraph.portions[0] if paragraph.portions else None
+        size_pt = self._theme.typography.kicker_pt
+        bold = True
+        if portion is not None:
+            size_pt = portion.portion_format.font_height or size_pt
+            bold = portion.portion_format.font_bold == NullableBool.TRUE
+        lines = _wrapped_line_count(text, rect.width, size_pt, bold=bold)
+        if lines > 1:
+            raise DeckError(
+                DECK_FIT,
+                f"kicker layout {layout} maksimal satu baris; persingkat kicker",
+                path=f"slides[{self._slide_index}].kicker",
             )
 
     def fill_bullets(self, shape_name: str, items: Sequence[str]) -> None:
@@ -893,12 +946,13 @@ class AsposeBinder:
                 f"{width} unit lebar, maksimum {limit} unit",
             )
         required = len(lines) * code.size_pt * code.line_height
-        if required > rect.height:
+        available = _text_area_height_pt(shape, text_frame, shape_name)
+        if required > available:
             raise _fit_error(
                 shape_name,
                 self._slide_index,
                 required,
-                rect.height,
+                available,
                 f"kode {shape_name.removeprefix('ph_')!r} memuat {len(lines)} baris "
                 f"x {code.size_pt:.2f} pt x {code.line_height:.2f}",
             )
@@ -925,12 +979,13 @@ class AsposeBinder:
         body_count = capacity.quote_line_count(body_lines, rect.width, quote.size_pt)
         source_count = capacity.quote_line_count(source_lines, rect.width, source_pt)
         required = body_count * quote.size_pt * line_height + source_count * source_pt * line_height
-        if required > rect.height:
+        available = _text_area_height_pt(shape, text_frame, shape_name)
+        if required > available:
             raise _fit_error(
                 shape_name,
                 self._slide_index,
                 required,
-                rect.height,
+                available,
                 f"kutipan {shape_name.removeprefix('ph_')!r} meluap setelah wrap "
                 f"({body_count} baris isi dan {source_count} baris sumber)",
             )
@@ -1102,16 +1157,14 @@ class AsposeBinder:
         placeholder.name = new_name
 
     def add_notes(self, text: str) -> None:
-        """Tambahkan notes slide pada slide aktif lewat portion tanpa reset format."""
-        notes_slide = self._require_current().notes_slide_manager.add_notes_slide()
-        notes_frame = notes_slide.notes_text_frame
-        if notes_frame is None:
+        """Catat speaker notes untuk slide aktif; ditulis setelah PPTX disimpan."""
+        if self._slide_index < 0:
             raise DeckError(
                 DECK_TEMPLATE,
-                "notes slide tidak memiliki text frame",
+                "belum ada slide aktif untuk notes",
                 path="notes",
             )
-        self._replace_paragraphs(notes_frame, _lines(text), "notes")
+        self._notes[self._slide_index] = text
 
     def save(self, path: Path) -> None:
         """Simpan PPTX final tanpa slide template asli."""
@@ -1120,6 +1173,7 @@ class AsposeBinder:
             presentation.slides.remove(template_slide)
         self._template_slides = []
         hidden_legends = set(self._hidden_legends)
+        notes = dict(self._notes)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             presentation.save(str(path), SaveFormat.PPTX)
@@ -1127,6 +1181,8 @@ class AsposeBinder:
             self.close()
         if hidden_legends:
             _hide_chart_legends(path, hidden_legends)
+        if notes:
+            _write_speaker_notes(path, notes)
 
     def close(self) -> None:
         """Lepas presentasi Aspose yang sedang terbuka."""
@@ -1138,6 +1194,7 @@ class AsposeBinder:
         self._current = None
         self._slide_index = -1
         self._hidden_legends = set()
+        self._notes = {}
 
     def _replace_paragraphs(
         self,

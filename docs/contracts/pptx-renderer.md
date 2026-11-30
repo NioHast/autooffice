@@ -109,7 +109,10 @@ Output:
   `SlideIR.cards`; shape opsional kosong dihapus. Field kartu literal tanpa
   math. Body kartu diperiksa terhadap tinggi shape dengan line spacing absolut
   dan gagal **DECK-FIT** di `slides[N].cards[i].body` bila meluap.
-- Notes: notes slide berisi teks persis dari `SlideIR.notes`.
+- Notes: setelah PPTX disimpan, `SlideIR.notes` ditulis ke notes slide dengan
+  python-pptx. Teks notes sama persis dengan payload `note`; field `note:
+  false` atau yang dihilangkan tidak membuat notes slide. Binder tidak membuat
+  shape note di kanvas.
 - Area yang sudah diisi diganti nama menjadi nama area tanpa `ph_`. Area yang
   tidak dipakai dihapus.
 
@@ -184,7 +187,8 @@ Variant Slides dibentuk dari PPTX native, bukan dari binder kedua:
 
 - Renderer tidak membaca YAML atau menghitung ulang geometri.
 - Renderer tidak menciptakan teks, label, angka, atau caption. Bar cover,
-  garis aksen, kartu, bar catatan, dan nomor slide berasal dari template.
+  garis aksen, kartu, dan nomor slide berasal dari template. Tidak ada shape
+  catatan di kanvas; `note` menjadi speaker notes.
 - Renderer tidak membuat shape area baru; area code, quote, tabel, chart, dan
   gambar sudah ada di template.
 - Semua layout berasal dari template; layout asing ditolak.

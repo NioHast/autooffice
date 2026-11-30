@@ -44,7 +44,6 @@ _TOKEN_KEYS = (
     "radius",
     "card",
     "cards",
-    "note",
     "cover",
     "slide_number",
     "shadow",
@@ -101,7 +100,6 @@ class TypographyData(TypedDict):
     caption_pt: float
     label_pt: float
     kicker_pt: float
-    note_pt: float
     author_pt: float
     affiliation_pt: float
     minimum_pt: float
@@ -111,7 +109,6 @@ class TypographyData(TypedDict):
     cover_subtitle_line_height: float
     author_line_height: float
     kicker_line_height: float
-    note_line_height: float
     label_line_height: float
     caption_line_height: float
     metric_line_height: float
@@ -226,15 +223,6 @@ class CardsData(TypedDict):
     typography: CardTypographyData
 
 
-class NoteData(TypedDict):
-    """Tinggi, padding, dan rasio radius bar catatan."""
-
-    height_emu: int
-    padding_x_emu: int
-    padding_y_emu: int
-    radius_ratio: float
-
-
 class SlideNumberData(TypedDict):
     """Rect dan ukuran teks nomor slide."""
 
@@ -292,7 +280,6 @@ class TokensData(TypedDict):
     radius: RadiusData
     card: CardData
     cards: CardsData
-    note: NoteData
     cover: CoverGeometryData
     slide_number: SlideNumberData
     shadow: ShadowData
@@ -481,7 +468,6 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
             "caption_pt",
             "label_pt",
             "kicker_pt",
-            "note_pt",
             "author_pt",
             "affiliation_pt",
             "minimum_pt",
@@ -491,7 +477,6 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
             "cover_subtitle_line_height",
             "author_line_height",
             "kicker_line_height",
-            "note_line_height",
             "label_line_height",
             "caption_line_height",
             "metric_line_height",
@@ -520,7 +505,6 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         caption_pt=_positive_number(mapping, "caption_pt", where),
         label_pt=_positive_number(mapping, "label_pt", where),
         kicker_pt=_positive_number(mapping, "kicker_pt", where),
-        note_pt=_positive_number(mapping, "note_pt", where),
         author_pt=_positive_number(mapping, "author_pt", where),
         affiliation_pt=_positive_number(mapping, "affiliation_pt", where),
         minimum_pt=_positive_number(mapping, "minimum_pt", where),
@@ -530,7 +514,6 @@ def _validate_typography(mapping: Mapping[str, object], where: str) -> Typograph
         cover_subtitle_line_height=_positive_number(mapping, "cover_subtitle_line_height", where),
         author_line_height=_positive_number(mapping, "author_line_height", where),
         kicker_line_height=_positive_number(mapping, "kicker_line_height", where),
-        note_line_height=_positive_number(mapping, "note_line_height", where),
         label_line_height=_positive_number(mapping, "label_line_height", where),
         caption_line_height=_positive_number(mapping, "caption_line_height", where),
         metric_line_height=_positive_number(mapping, "metric_line_height", where),
@@ -737,16 +720,6 @@ def _validate_cards(mapping: Mapping[str, object], where: str) -> CardsData:
     )
 
 
-def _validate_note(mapping: Mapping[str, object], where: str) -> NoteData:
-    _require_exact(mapping, ("height_emu", "padding_x_emu", "padding_y_emu", "radius_ratio"), where)
-    return NoteData(
-        height_emu=_integer(mapping, "height_emu", where),
-        padding_x_emu=_integer(mapping, "padding_x_emu", where),
-        padding_y_emu=_integer(mapping, "padding_y_emu", where),
-        radius_ratio=_positive_number(mapping, "radius_ratio", where),
-    )
-
-
 def _validate_slide_number(mapping: Mapping[str, object], where: str) -> SlideNumberData:
     _require_exact(
         mapping,
@@ -825,7 +798,6 @@ def load_tokens() -> TokensData:
         radius=_validate_radius(_mapping(data["radius"], "tokens.radius"), "tokens.radius"),
         card=_validate_card(_mapping(data["card"], "tokens.card"), "tokens.card"),
         cards=_validate_cards(_mapping(data["cards"], "tokens.cards"), "tokens.cards"),
-        note=_validate_note(_mapping(data["note"], "tokens.note"), "tokens.note"),
         cover=_validate_cover_geometry(_mapping(data["cover"], "tokens.cover"), "tokens.cover"),
         slide_number=_validate_slide_number(
             _mapping(data["slide_number"], "tokens.slide_number"),

@@ -203,14 +203,6 @@ def _role_style(theme: Theme, role: str, layout_id: str) -> TextStyle:
             colors.ink_secondary,
             typography.tracking_em,
         )
-    elif role == "note":
-        size, weight, color, tracking = (
-            typography.note_pt,
-            weights[0],
-            colors.ink,
-            typography.tracking_em,
-        )
-        line_height = typography.note_line_height
     else:
         raise TemplateError(f"role teks tidak dikenal: {role}")
     return TextStyle(
@@ -259,6 +251,7 @@ def _set_text_frame(
     alignment: PP_ALIGN,
     vertical: MSO_ANCHOR,
     margin_emu: int = 0,
+    margin_top_emu: int = 0,
     bullet: bool = False,
     absolute_line_spacing: bool = False,
 ) -> None:
@@ -269,7 +262,7 @@ def _set_text_frame(
     text_frame.vertical_anchor = vertical
     text_frame.margin_left = Emu(margin_emu)
     text_frame.margin_right = Emu(margin_emu)
-    text_frame.margin_top = Emu(margin_emu)
+    text_frame.margin_top = Emu(margin_top_emu)
     text_frame.margin_bottom = Emu(margin_emu)
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     for index, line in enumerate(lines):
@@ -326,6 +319,7 @@ def _add_text_slot(
     height: int,
     alignment: PP_ALIGN,
     anchor: str | None = None,
+    margin_top_emu: int = 0,
 ) -> None:
     shape = slide.shapes.add_textbox(Emu(left), Emu(top), Emu(width), Emu(height))
     shape.name = f"ph_{slot.name}"
@@ -337,6 +331,7 @@ def _add_text_slot(
         theme,
         alignment=alignment,
         vertical=_area_anchor(anchor, slot.role),
+        margin_top_emu=margin_top_emu,
         bullet=slot.kind == "bullets",
     )
 
@@ -356,19 +351,14 @@ def _add_surface(
         MSO_SHAPE.ROUNDED_RECTANGLE, Emu(left), Emu(top), Emu(width), Emu(height)
     )
     shape.name = f"surface_{name}"
-    if surface == "note":
-        shape.adjustments[0] = theme.note.radius_ratio
-    else:
-        shape.adjustments[0] = theme.card.radius_ratio
+    if surface != "card":
+        raise TemplateError(f"surface {surface!r} tidak dikenal; pilihan: card")
+    shape.adjustments[0] = theme.card.radius_ratio
     shape.shadow.inherit = False
     shape.fill.solid()
-    if surface == "note":
-        shape.fill.fore_color.rgb = _rgb(theme.colors.accent_soft)
-        shape.line.fill.background()
-    else:
-        shape.fill.fore_color.rgb = _rgb(theme.card.fill)
-        shape.line.color.rgb = _rgb(theme.colors.border)
-        shape.line.width = Emu(theme.card.border_emu)
+    shape.fill.fore_color.rgb = _rgb(theme.card.fill)
+    shape.line.color.rgb = _rgb(theme.colors.border)
+    shape.line.width = Emu(theme.card.border_emu)
 
 
 def _add_cover_decor(
@@ -763,6 +753,7 @@ def _render_layout(
                 height=height,
                 alignment=alignment,
                 anchor=area.anchor,
+                margin_top_emu=(theme.card.padding_y_emu if area.text_box == "surface" else 0),
             )
 
 

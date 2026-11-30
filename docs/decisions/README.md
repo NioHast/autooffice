@@ -39,6 +39,7 @@ setelah F0 wajib memiliki ADR.
 | [0025-deck-grid-areas.md](0025-deck-grid-areas.md) | Spec template v2 memakai grid areas: row berbobot dan area bernama yang dapat menempati beberapa baris/kolom, ditambah block `code`/`quote`, varian tabel, dan kegagalan **DECK-FIT**. | diterima |
 | [0026-caption-prefix-verifier.md](0026-caption-prefix-verifier.md) | Parser prefix caption read-only dihidupkan kembali untuk filter dan verifier; label aktif dari config, tanpa penomoran ulang. | diterima; sebagian mengamandemen 0024 |
 | [0027-images-only.md](0027-images-only.md) | DOCX/PPTX hanya menerima PNG/JPEG; render PlantUML di engine dihapus, kind `diagram` menjadi `image`, dan figures dirender di luar engine dengan manifest serta figures-check. | diterima; menggantikan 0014 |
+| [0028-deck-speaker-notes-and-kicker.md](0028-deck-speaker-notes-and-kicker.md) | Kicker wajib satu baris di semua layout non-cover; `note` menjadi speaker notes dengan `false` sebagai kosong eksplisit; area/surface/token note dihapus; locator copy `notes` dipertahankan dengan alias `note`. | diterima |
 
 ## Aturan ADR
 

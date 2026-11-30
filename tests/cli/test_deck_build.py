@@ -22,6 +22,7 @@ slides:
     author: Tim AutoOffice
   - id: s02
     layout: content
+    kicker: KONTEKS
     title: Ringkasan
     points:
       - Satu
@@ -260,6 +261,7 @@ theme:
 slides:
   - id: s01
     layout: prose
+    kicker: KONTEKS
     title: Peringatan
     body: >-
       Kalimat ini sengaja dibuat sangat panjang agar melewati batas jumlah kata

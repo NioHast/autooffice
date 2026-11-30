@@ -65,6 +65,7 @@ class SlideIR:
     layout: str
     order: int
     blocks: tuple[BlockIR, ...]
+    # Field YAML `note` (string atau false) dipetakan ke notes speaker.
     notes: str | None = None
     cards: tuple[CardIR, ...] = ()
 

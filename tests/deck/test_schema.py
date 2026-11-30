@@ -36,7 +36,10 @@ def _deck(
 
 
 def _slide(layout: str, body: str, *, slide_id: str = "s01") -> str:
-    fields = f"layout: {layout}\n{textwrap.dedent(body).strip()}"
+    text = textwrap.dedent(body).strip()
+    if layout != "cover" and "kicker:" not in text:
+        text = f"kicker: KONTEKS\n{text}"
+    fields = f"layout: {layout}\n{text}"
     return f"- id: {slide_id}\n{textwrap.indent(fields, '  ')}"
 
 
@@ -484,7 +487,8 @@ def test_content_notes_and_bullets(tmp_path: Path) -> None:
     deck = _load(tmp_path, _deck(CONTENT_SLIDE))
     blocks = {block.slot: block for block in deck.slides[0].blocks}
 
-    assert deck.slides[0].notes is None
+    assert deck.slides[0].notes == "Sumber: data internal"
+    assert "note" not in blocks
     assert blocks["points"].kind == "bullets"
     assert blocks["points"].payload["items"] == ("Satu", "Dua", "Tiga")
 
@@ -496,7 +500,7 @@ def test_notes_and_optional_meta_are_loaded(tmp_path: Path) -> None:
             """
             title: Isi
             points: [Satu]
-            notes: Catatan pembicara
+            note: Catatan pembicara
             """,
         ),
         meta=(
@@ -518,6 +522,77 @@ def test_notes_and_optional_meta_are_loaded(tmp_path: Path) -> None:
     assert deck.meta["date"] == "2026"
     assert deck.meta["language"] == "id"
     assert deck.meta["description"] == "Deskripsi"
+
+
+def test_note_false_loads_as_empty_speaker_notes(tmp_path: Path) -> None:
+    text = _deck(
+        _slide(
+            "content",
+            """
+            title: Isi
+            points: [Satu]
+            note: false
+            """,
+        )
+    )
+
+    deck = _load(tmp_path, text)
+
+    assert deck.slides[0].notes is None
+
+
+def test_note_rejects_non_text_non_false(tmp_path: Path) -> None:
+    for value in ("12", "true", "[Satu]", "null", '""'):
+        text = _deck(
+            _slide(
+                "content",
+                f"title: Isi\npoints: [Satu]\nnote: {value}",
+            )
+        )
+        _expect_error(tmp_path, text, DECK_SCHEMA, "slides[0].note")
+
+
+def test_note_and_legacy_notes_cannot_be_combined(tmp_path: Path) -> None:
+    text = _deck(
+        _slide(
+            "content",
+            "title: Isi\npoints: [Satu]\nnote: Catatan\nnotes: Catatan lama",
+        )
+    )
+
+    _expect_error(tmp_path, text, DECK_SCHEMA, "slides[0].note")
+
+
+def test_kicker_is_required_on_non_cover_layouts(tmp_path: Path) -> None:
+    text = _deck(
+        """- id: s01
+  layout: content
+  title: Isi
+  points: [Satu]
+"""
+    )
+
+    deck_path = _write(tmp_path, text)
+    with pytest.raises(DeckError) as caught:
+        load_deck(deck_path)
+
+    assert caught.value.code == DECK_SCHEMA
+    assert caught.value.path == "slides[0].kicker"
+    assert "kicker wajib diisi pada layout non-cover" in caught.value.message
+
+
+def test_cover_does_not_require_kicker(tmp_path: Path) -> None:
+    deck = _load(
+        tmp_path,
+        _deck(
+            _slide(
+                "cover",
+                "title: Judul\nauthor: Penulis",
+            )
+        ),
+    )
+
+    assert deck.slides[0].layout == "cover"
 
 
 def test_multiple_slides_keep_order(tmp_path: Path) -> None:
@@ -1397,11 +1472,13 @@ def test_empty_yaml_is_rejected(tmp_path: Path) -> None:
 
 def _payload(layout: str, **fields: object) -> dict[str, object]:
     """Payload deck satu slide untuk validasi tanpa berkas."""
+    slide: dict[str, object] = {"id": "s01", "layout": layout, "kicker": "KONTEKS"}
+    slide.update(fields)
     return {
         "schema": SCHEMA_ID,
         "meta": {"title": "Laporan", "author": "Penulis"},
         "theme": {"name": "indigo"},
-        "slides": [{"id": "s01", "layout": layout, **fields}],
+        "slides": [slide],
     }
 
 

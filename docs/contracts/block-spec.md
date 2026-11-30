@@ -48,8 +48,8 @@ untuk block chart.
 
 ## Tipe block author
 
-- `text`: field `text` wajib. Dipakai area teks seperti `title`, `subtitle`
-  (khusus cover), `body`, `note`, `credit`, dan `contact`.
+- `text`: field `text` wajib. Dipakai area teks seperti `kicker`, `title`,
+  `subtitle` (khusus cover), `body`, `credit`, dan `contact`.
 - `bullets`: field `items` wajib, berisi minimal satu string. Tidak ada field
   `ordered`.
 - `table`: `columns` dan `rows` wajib; `size` opsional dengan nilai `s`, `m`,
@@ -186,8 +186,9 @@ mengulang rumus itu. Yang menjadi aturan block:
   shape.
 - Chart wajib native di PPTX dan linked Sheets chart di Google Slides.
 - Renderer tidak menciptakan teks, label, angka, atau caption untuk block.
-- `notes` adalah field slide, bukan block. `source` pada image adalah path
-  media; `source` pada quote adalah atribusi teks.
+- `note` adalah field slide untuk speaker notes, bukan block dan bukan shape
+  di kanvas. `source` pada image adalah path media; `source` pada quote adalah
+  atribusi teks.
 
 ## Acceptance
 

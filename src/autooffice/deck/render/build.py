@@ -29,6 +29,7 @@ from ..transcript import write_transcript_copy
 from ..validation import require_valid_deck
 from ..verify.output import verify_output
 from .binder import AsposeBinder, TableIR
+from .xml_order import normalize_package_text_order
 
 BUILD_SCHEMA = "autooffice.deck-build/v1"
 MANIFEST_NAME = "build.json"
@@ -318,7 +319,10 @@ def _assert_single_line_title(
     slide: SlideIR,
     blocks: list[BlockIR],
 ) -> None:
-    """Tegakkan judul satu baris pada layout yang mensyaratkannya."""
+    """Tegakkan kicker dan judul satu baris agar tidak saling menimpa."""
+    kicker = next((block for block in blocks if block.slot == "kicker"), None)
+    if kicker is not None:
+        binder.assert_single_line_kicker("ph_kicker", _block_text(kicker), slide.layout)
     if slide.layout not in SINGLE_LINE_TITLE_LAYOUTS:
         return
     title = next((block for block in blocks if block.slot == "title"), None)
@@ -472,6 +476,7 @@ def normalize_package(data: bytes, *, title: str, author: str) -> bytes:
             EMBEDDED_WORKBOOK_SUFFIX
         ):
             parts[name] = _normalize_workbook(parts[name])
+    normalize_package_text_order(parts)
     stream = io.BytesIO()
     with zipfile.ZipFile(
         stream,

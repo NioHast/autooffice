@@ -124,7 +124,7 @@ def test_minimal_cards_hide_optional_shapes(tmp_path: Path) -> None:
         {"title": "Kartu dua", "body": "Isi kartu dua."},
         {"title": "Kartu tiga", "body": "Isi kartu tiga."},
     ]
-    source = _write(tmp_path, _deck(cards, kicker=None))
+    source = _write(tmp_path, _deck(cards))
     output = tmp_path / "out" / "deck.pptx"
 
     build_deck(source, output)
@@ -132,7 +132,7 @@ def test_minimal_cards_hide_optional_shapes(tmp_path: Path) -> None:
 
     slide = Presentation(str(output)).slides[0]
     names = {shape.name for shape in slide.shapes}
-    assert "kicker" not in names
+    assert "kicker" in names
     for index in range(1, 4):
         assert f"card{index}_title" in names
         assert f"card{index}_body" in names

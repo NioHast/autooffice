@@ -19,9 +19,9 @@
 # yang diisi dari payload blok lain, misalnya legend chart. `status: true`
 # hanya berlaku untuk metric.
 #
-# `surface: card` menaruh kartu putih ber-border di belakang area; `surface:
-# note` menaruh bar catatan accent_soft. Text box diinset dari surface memakai
-# token card atau note sehingga teks tidak menempel ke background.
+# `surface: card` menaruh kartu putih ber-border di belakang area. Text box
+# diinset dari surface memakai token card sehingga teks tidak menempel ke
+# background.
 version: 2
 
 grid:
@@ -40,6 +40,7 @@ layouts:
   toc:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: group1, x: 0.9, y: 1.95, width: 3.7777, height: 4.91, surface: card}
       - {name: group2, x: 4.7778, y: 1.95, width: 3.7777, height: 4.91, surface: card}
@@ -50,7 +51,6 @@ layouts:
       - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: points, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}
-      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   background:
     frame: true
     areas:
@@ -62,6 +62,7 @@ layouts:
   flow:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: step1, x: 0.9, y: 1.95, width: 2.8083, height: 4.91, surface: card}
       - {name: step2, x: 3.8083, y: 1.95, width: 2.8083, height: 4.91, surface: card}
@@ -70,83 +71,85 @@ layouts:
   kpi:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: kpi1, x: 0.9, y: 1.95, width: 2.8083, height: 4.23, surface: card}
       - {name: kpi2, x: 3.8083, y: 1.95, width: 2.8083, height: 4.23, surface: card}
       - {name: kpi3, x: 6.7167, y: 1.95, width: 2.8083, height: 4.23, surface: card}
       - {name: kpi4, x: 9.625, y: 1.95, width: 2.8083, height: 4.23, surface: card}
-      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   table:
     frame: true
     areas:
       - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: table1, x: 0.9, y: 1.95, width: 11.53, height: 4.23}
-      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   chart:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: chart1, x: 0.9, y: 1.95, width: 6.6861, height: 3.9}
       - {name: legend, x: 7.6861, y: 1.95, width: 4.7472, height: 3.9}
       - {name: unit, x: 0.9, y: 5.9, width: 6.6861, height: 0.2}
-      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   diagram:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: diagram1, x: 0.9, y: 1.95, width: 11.53, height: 4.91}
   closing:
     frame: true
     align: left
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 1.28, width: 10.9, height: 2.2}
       - {name: contact, x: 0.9, y: 3.72, width: 8.0, height: 2.2}
-      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   prose:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: body, x: 0.9, y: 1.95, width: 11.53, height: 4.23, surface: card}
-      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   image-full:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: image1, x: 0.9, y: 1.95, width: 11.53, height: 4.33}
       - {name: credit, x: 0.9, y: 6.38, width: 11.53, height: 0.48}
   image-split:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
-      - {name: body, x: 0.9, y: 1.95, width: 6.6861, height: 4.91}
+      - {name: body, x: 0.9, y: 1.95, width: 6.6861, height: 4.91, surface: card, text_box: surface}
       - {name: image1, x: 7.6861, y: 1.95, width: 4.7472, height: 4.91}
   chart-split:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: chart1, x: 0.9, y: 1.95, width: 6.6861, height: 3.9}
       - {name: text1, x: 7.6861, y: 1.95, width: 4.7472, height: 3.9}
       - {name: unit, x: 0.9, y: 5.9, width: 6.6861, height: 0.2}
-      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   comparison:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: left_heading, x: 0.9, y: 1.95, width: 5.7167, height: 0.3}
       - {name: right_heading, x: 6.7167, y: 1.95, width: 5.7167, height: 0.3}
       - {name: left_points, x: 0.9, y: 2.35, width: 5.7167, height: 3.83, surface: card}
       - {name: right_points, x: 6.7167, y: 2.35, width: 5.7167, height: 3.83, surface: card}
-      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   matrix:
     frame: true
     areas:
+      - {name: kicker, x: 0.9, y: 0.55, width: 11.53, height: 0.24}
       - {name: title, x: 0.9, y: 0.78, width: 11.53, height: 1.02}
       - {name: q1, x: 0.9, y: 1.95, width: 5.7167, height: 2.065, surface: card}
       - {name: q2, x: 6.7167, y: 1.95, width: 5.7167, height: 2.065, surface: card}
       - {name: q3, x: 0.9, y: 4.115, width: 5.7167, height: 2.065, surface: card}
       - {name: q4, x: 6.7167, y: 4.115, width: 5.7167, height: 2.065, surface: card}
-      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
   cards-3:
     frame: true
     align: left
@@ -156,7 +159,6 @@ layouts:
       - {name: card1, x: 0.9, y: 1.95, width: 3.71, height: 4.03, surface: card}
       - {name: card2, x: 4.81, y: 1.95, width: 3.71, height: 4.03, surface: card}
       - {name: card3, x: 8.72, y: 1.95, width: 3.71, height: 4.03, surface: card}
-      - {name: note, x: 0.9, y: 6.18, width: 11.53, height: 0.68, surface: note}
 
 slots:
   # Teks judul dan pendukung.
@@ -165,7 +167,6 @@ slots:
   subtitle: {type: text, role: subtitle, sample: "Subjudul yang menjelaskan isi deck"}
   author: {type: text, role: author, sample: "Nama Penyusun", required: true}
   body: {type: text, role: body, sample: "Paragraf isi yang menjelaskan pesan utama slide ini", accepts: [text, code, quote], required: true}
-  note: {type: text, role: note, sample: "Sumber: data internal, 2026"}
   contact: {type: text, role: body, sample: "nama@kampus.ac.id", required: true}
   credit: {type: text, role: caption, sample: "Foto: dokumentasi tim"}
 

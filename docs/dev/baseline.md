@@ -184,11 +184,11 @@ byte-identik. Tabel ringkasan di bawah dihasilkan dari berkas itu oleh
 <!-- generated: baseline-hashes -->
 | Artefak | sha256 | Keterangan |
 | --- | --- | --- |
-| `examples/demo-deck/deck.yaml` | `0562d3ed866d2bbb2434dcd2d44b5c911285064e8d89ee05dc63b80d82108d6f` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `indigo` |
-| `examples/demo-deck/deck.yaml` | `ef3da25ef23263d06f1035d2bdad903f5e231519a5d710284a096a10ce69e1cf` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `hitam` |
+| `examples/demo-deck/deck.yaml` | `50fdb21610ea5821a8e21e01a0f8b83ef88536e61a278c3437c7e011840edb33` | Baseline `demo`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `indigo` |
+| `examples/demo-deck/deck.yaml` | `d848e948933de6644900eaa7f49bb1b75e56aab9939906b15c23389892c44c87` | Baseline `demo-hitam`: output PPTX dari `examples/demo-deck/deck.yaml`, 29 slide, tema `hitam` |
 | `src/autooffice/docx/data/formats/undip-msi/reference.docx` | `2940daabad23b746e26fdec33538ef852dff2f9b2801ae1e2aec2cebf4bad503` | Pin `REFERENCE_SHA256` kontrak package DOCX |
-| `template-hitam.pptx` | `3665f3065c79cc55ad9e53a6b3ec2f7166b968e551b97502c9dec3174db486d7` | Template deck tema `hitam` |
-| `template-indigo.pptx` | `5c24a19edb00f7f4750f25fdf7f4900299259ce7f7a85118c9afc4d6c2aa554b` | Template deck tema `indigo` |
+| `template-hitam.pptx` | `ddc6adf7dfa59d07cc3ec92f8b576074e0cd728e80434e654682c1a48dee24a5` | Template deck tema `hitam` |
+| `template-indigo.pptx` | `ef177c3ad7558033e4bd3140ba5c2a3063a05763b7a05afd2767f8eba85ec293` | Template deck tema `indigo` |
 <!-- /generated -->
 
 Metpen diukur manual pada 2026-11-27 dari
@@ -198,7 +198,7 @@ hash tidak disalin di sini, tetapi diukur dari dua build terpisah yang `cmp`
 byte-identik.
 
 Demo v2 kini memakai isi contoh 29 slide: 4 chart, 3 tabel, 4 picture, dan
-0 notes. Metpen v2 memakai 0 chart, 3 tabel, 3 picture, dan 15 notes. Warning
+17 speaker notes. Metpen v2 memakai 0 chart, 3 tabel, 3 picture, dan 15 notes. Warning
 dibaca dari array `warnings` di `build.json`; keduanya kosong. Rename berkas
 demo tidak mengubah hash karena nama berkas input tidak masuk byte output.
 
@@ -361,6 +361,38 @@ Kedua artefak demo dibangun dua kali ke direktori berbeda, `cmp` byte-identik,
 dan warning kosong. Perubahan line spacing kartu setelah itu hanya mengubah
 hash template; hash keluaran demo tetap karena demo tidak memakai `cards-3`.
 Baseline DOCX tidak berubah.
+
+### Re-baseline layout fixes
+
+Rebaseline 30 November 2026 pada branch `fix/layout-fixes` mencakup empat
+perubahan tampilan yang mengubah byte template dan kedua artefak demo:
+
+- Run tabel dinormalisasi ke urutan DrawingML yang valid: `a:solidFill`
+  ditulis sebelum `a:latin`. Sebelumnya Aspose menulis urutan terbalik
+  sehingga PowerPoint mengabaikan warna header. Warna run header tetap accent
+  theme (`4F46E5` untuk indigo, `111827` untuk hitam); latar header tetap
+  putih.
+- Field slide `note` tidak lagi dirender sebagai bar. Nilainya menjadi speaker
+  notes; `note: false` atau field yang dihilangkan tidak membuat notes slide.
+  Seluruh surface dan shape note dihapus dari template, termasuk token tinggi
+  bar note.
+- Kicker wajib pada semua layout non-cover dan ditambahkan ke seluruh 29 slide
+  demo. Cover tetap menerima kicker opsional.
+- `image-split` memakai surface card untuk body dan gambar rata atas; gambar
+  `image-full` juga rata atas. Aspect ratio tetap dan gambar tidak melewati
+  areanya.
+
+Kedua template diregenerasi sehingga hash `templates.sha256` berubah. Demo
+indigo dan hitam dibangun dua kali ke direktori berbeda dan byte-identik;
+warning keduanya kosong. Jumlah slide tetap 29. Baseline DOCX tidak berubah.
+
+### Re-baseline penutup review layout
+
+Penutupan temuan review mengubah copy demo yang masih menyebut note sebagai
+elemen penutup slide menjadi speaker notes. Template tidak berubah, tetapi
+byte demo indigo dan hitam berubah karena teks YAML berubah. Kedua artefak
+dibangun dua kali ke direktori berbeda dan byte-identik; warning kosong dan
+jumlah slide tetap 29. Baseline DOCX tidak berubah.
 
 ### Kondisi pengukuran
 

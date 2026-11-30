@@ -53,15 +53,22 @@ bahasa Inggris bila nilai diawali `en`, selain itu Indonesia.
 
 ## Slide dan slot
 
-Setiap slide adalah mapping dengan field `id`, `layout`, dan `notes` opsional,
+Setiap slide adalah mapping dengan field `id`, `layout`, dan `note` opsional,
 ditambah nama area layout. Field `blocks`, `rows`, `areas`, `span`, `defaults`,
 dan `id` block tidak ada di v2.
 
 - `id` wajib cocok `^s[0-9]{2,}$` dan unik.
 - `layout` wajib salah satu dari 17 nama di `LAYOUT_RULES`.
-- `notes` opsional, teks tidak kosong, boleh multiline.
+- `note` opsional, berupa teks tidak kosong atau `false`. Teks menjadi speaker
+  notes PowerPoint. Hanya `false` atau field yang dihilangkan yang berarti
+  tanpa notes; `null` dan string kosong (`""`) ditolak, demikian juga tipe
+  lain.
+- `notes` lama masih diterima sebagai alias `note`, tetapi tidak boleh ditulis
+  bersamaan.
+- Semua layout non-cover wajib punya `kicker`; cover menerima kicker opsional.
 - Key selain field slide harus nama area layout. Area asing ditolak.
-- Area wajib harus ada. Area opsional boleh dihilangkan.
+- Area wajib harus ada. Area opsional boleh dihilangkan. Tidak ada lagi area
+  `note` di layout mana pun.
 - `toc` wajib punya minimal satu dari `group1`, `group2`, `group3`.
 - `kpi` wajib punya minimal satu dari `kpi1`, `kpi2`, `kpi3`, `kpi4`.
 - `cards-3` wajib punya field `cards` berisi tepat tiga item. Field
@@ -130,7 +137,7 @@ code.
 - Teks tidak diurai sebagai inline Markdown oleh engine v2.
 - `$...$` dan `$$...$$` adalah sintaks math. Dolar literal memakai `\$`.
 - Math diproses pada teks, bullet, metric, dan `point`/`step`; tidak pada sel
-  tabel, field chart, `notes`, transkrip, `code`, `quote`, atau field
+  tabel, field chart, `note`, transkrip, `code`, `quote`, atau field
   `cards`.
 - Pada `code`, `quote`, dan seluruh field kartu `cards`, teks disimpan
   literal: `$...$` tidak diproses dan tidak perlu di-escape. `Harga $5` tetap
@@ -191,7 +198,8 @@ theme:
 slides:
   - id: s01
     layout: content
-    notes: |
+    kicker: "KONTEKS"
+    note: |
       Catatan pembicara untuk slide pertama.
     title: "Satu skema untuk semua target"
     points:

@@ -87,11 +87,14 @@ s03.notes [sentence_length]: ...
 s04.points.item2.text [dash]: ...
 ```
 
-`block_id` kosong untuk notes atau transkrip. `allow` dapat memakai:
+`block_id` `notes` dipakai untuk speaker notes; transkrip memakai locator
+transkrip. `allow` menerima locator stabil `s03.notes` dan alias field baru
+`s03.note` (beserta bentuk `.text` keduanya). `allow` dapat memakai:
 
 - `slide_id` saja, misalnya `s03`;
 - locator slide dan block, misalnya `s03.chart1`;
 - locator field, misalnya `s03.title.text`;
+- locator speaker notes, misalnya `s03.notes` atau `s03.note`;
 - locator transkrip, misalnya `s03.transcript.id`.
 
 `allow.rules` wajib daftar nama rule yang dikenal; bila tidak diisi, entri

@@ -18,6 +18,7 @@ theme:
 slides:
   - id: s01
     layout: chart
+    kicker: KONTEKS
     title: Penjualan
     chart1:
       kind: bar
@@ -30,6 +31,7 @@ slides:
       unit: kunjungan
   - id: s02
     layout: content
+    kicker: KONTEKS
     title: Ringkasan
     points: [Satu, Dua]
 """

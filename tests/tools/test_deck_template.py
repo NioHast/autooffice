@@ -275,7 +275,7 @@ def test_cover_and_closing_text_is_left(theme: str) -> None:
     assert _alignments(closing["ph_title"]) == (PP_ALIGN.LEFT,)
     assert _alignments(cover["ph_summary_value"]) == (PP_ALIGN.LEFT,)
     assert _alignments(cover["ph_summary_label"]) == (PP_ALIGN.LEFT,)
-    assert _alignments(closing["ph_note"]) == (PP_ALIGN.LEFT,)
+    assert _alignments(closing["ph_kicker"]) == (PP_ALIGN.LEFT,)
 
     points = _alignments(content["ph_points"])
     assert points
@@ -334,15 +334,11 @@ def test_surface_and_cover_decor_shapes_match_tokens() -> None:
     layout = spec.layout("content")
     heights: tuple[int, ...] = ()
     points = next(area for area in layout.areas if area.name == "points")
-    note = next(area for area in layout.areas if area.name == "note")
     content = _shapes_by_name(slides["content"])
     card = content["surface_points"]
     points_shape = content["ph_points"]
-    note_bar = content["surface_note"]
-    note_shape = content["ph_note"]
     card_rect = area_rect(points, heights, grid)
 
-    assert note.surface == "note"
     assert (card.left, card.top, card.width, card.height) == card_rect
     assert str(card.fill.fore_color.rgb) == theme.card.fill.lstrip("#")
     assert card.line.width == theme.card.border_emu
@@ -350,9 +346,6 @@ def test_surface_and_cover_decor_shapes_match_tokens() -> None:
     assert card.top + card.height - (points_shape.top + points_shape.height) == (
         theme.card.padding_y_emu
     )
-    assert note_bar.height == theme.note.height_emu
-    assert str(note_bar.fill.fore_color.rgb) == theme.colors.accent_soft.lstrip("#")
-    assert note_shape.left - note_bar.left == theme.note.padding_x_emu
 
     cover = _shapes_by_name(slides["cover"])
     bar = cover["decor_cover_bar"]
@@ -371,41 +364,32 @@ def test_surface_and_cover_decor_shapes_match_tokens() -> None:
     assert str(rule.fill.fore_color.rgb) == theme.colors.accent.lstrip("#")
 
 
-NOTE_LAYOUTS = (
-    "content",
-    "kpi",
-    "table",
-    "chart",
-    "chart-split",
-    "prose",
-    "comparison",
-    "matrix",
-    "cards-3",
-    "closing",
-)
-
-
-def _shape_rect(shape: object) -> tuple[int, int, int, int]:
-    return (shape.left, shape.top, shape.width, shape.height)  # type: ignore[attr-defined]
-
-
 @pytest.mark.parametrize("theme_name", THEME_NAMES)
-def test_note_bar_ends_before_slide_number(theme_name: str) -> None:
+def test_slide_number_uses_muted_color_with_contrast(theme_name: str) -> None:
     theme = resolve_theme(theme_name)
     presentation = Presentation(TEMPLATE_DIR / f"template-{theme_name}.pptx")
     slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
 
-    for layout_id in NOTE_LAYOUTS:
+    for layout_id in LAYOUT_ORDER:
+        if layout_id == "cover":
+            continue
         shapes = _shapes_by_name(slides[layout_id])
-        bar = _shape_rect(shapes["surface_note"])
-        number = _shape_rect(shapes["decor_slide_number"])
-        assert bar[1] + bar[3] <= number[1], layout_id
-        assert bar[3] == theme.note.height_emu
         run = shapes["decor_slide_number"].text_frame.paragraphs[0].runs[0]
         number_color = str(run.font.color.rgb)
         assert number_color == theme.colors.muted.lstrip("#").upper()
         background = theme.colors.surface if layout_id == "closing" else theme.colors.background
         assert contrast_ratio(f"#{number_color}", background) >= 4.5, layout_id
+
+
+@pytest.mark.parametrize("theme_name", THEME_NAMES)
+def test_templates_have_no_note_shapes(theme_name: str) -> None:
+    presentation = Presentation(TEMPLATE_DIR / f"template-{theme_name}.pptx")
+
+    for slide in presentation.slides:
+        names = {shape.name for shape in slide.shapes}
+        assert "ph_note" not in names
+        assert "surface_note" not in names
+        assert "note" not in names
 
 
 @pytest.mark.parametrize("theme_name", THEME_NAMES)
@@ -439,15 +423,27 @@ def test_surface_shapes_are_drawn_before_their_text(theme_name: str) -> None:
 
 
 @pytest.mark.parametrize("theme_name", THEME_NAMES)
-def test_matrix_note_does_not_overlap_quadrant_cards(theme_name: str) -> None:
+def test_all_non_cover_layouts_have_kicker(theme_name: str) -> None:
+    theme = resolve_theme(theme_name)
     presentation = Presentation(TEMPLATE_DIR / f"template-{theme_name}.pptx")
     slides = dict(zip(LAYOUT_ORDER, presentation.slides, strict=True))
-    shapes = _shapes_by_name(slides["matrix"])
-    bar_top = shapes["surface_note"].top
+    accent = theme.colors.accent.lstrip("#").upper()
 
-    for name in ("surface_q1", "surface_q2", "surface_q3", "surface_q4"):
-        rect = _shape_rect(shapes[name])
-        assert rect[1] + rect[3] <= bar_top, name
+    for layout_id in LAYOUT_ORDER:
+        if layout_id == "cover":
+            continue
+        kicker = _shapes_by_name(slides[layout_id])["ph_kicker"]
+        assert (kicker.left, kicker.top, kicker.width, kicker.height) == (
+            822960,
+            502920,
+            10543032,
+            219456,
+        ), layout_id
+        run = kicker.text_frame.paragraphs[0].runs[0]
+        assert run.font.size.pt == 11.0, layout_id
+        assert run.font.bold is True, layout_id
+        assert str(run.font.color.rgb) == accent, layout_id
+        assert run.font._rPr.get("cap") == "all", layout_id
 
 
 def test_check_accepts_repository_templates() -> None:
